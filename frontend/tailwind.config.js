@@ -10,6 +10,9 @@ export default {
             fontFamily: {
                 sans: ['"Plus Jakarta Sans"', 'sans-serif'],
             },
+            animation: {
+                'bounce-slow': 'bounce 3s infinite',
+            },
         },
     },
     plugins: [],

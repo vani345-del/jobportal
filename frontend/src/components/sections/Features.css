@@ -1,0 +1,91 @@
+/* Animations for Features section */
+
+/* Left Group: Icon + Heading - Slide in from top */
+@keyframes slideInFromTop {
+    from {
+        opacity: 0;
+        transform: translateY(-60px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Orange Circle - Scale up from small */
+@keyframes scaleInFromSmall {
+    from {
+        opacity: 0;
+        transform: scale(0);
+    }
+    to {
+        opacity: 0.8;
+        transform: scale(1);
+    }
+}
+
+/* Border decorative elements - Slide in from left and grow */
+@keyframes slideInFromLeftGrow {
+    from {
+        opacity: 0;
+        transform: translateX(-80px) scale(0.5);
+    }
+    to {
+        opacity: 0.9;
+        transform: translateX(0) scale(1);
+    }
+}
+
+/* Apply animations */
+.animate-slide-in-top {
+    animation: slideInFromTop 0.8s ease-out forwards;
+}
+
+.animate-scale-in-small {
+    animation: scaleInFromSmall 0.9s ease-out forwards;
+}
+
+.animate-slide-in-left-grow {
+    animation: slideInFromLeftGrow 1s ease-out forwards;
+}
+
+/* Delay classes for staggered animations */
+.delay-100 {
+    animation-delay: 0.1s;
+}
+
+.delay-200 {
+    animation-delay: 0.2s;
+}
+
+.delay-300 {
+    animation-delay: 0.3s;
+}
+
+.delay-400 {
+    animation-delay: 0.4s;
+}
+
+.delay-500 {
+    animation-delay: 0.5s;
+}
+
+.delay-600 {
+    animation-delay: 0.6s;
+}
+
+/* Notifications Stack - Slide in from left */
+@keyframes slideInNotificationsFromLeft {
+    from {
+        opacity: 0;
+        transform: translateX(-200px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+.animate-slide-notifications-left {
+    animation: slideInNotificationsFromLeft 1s ease-out forwards;
+}

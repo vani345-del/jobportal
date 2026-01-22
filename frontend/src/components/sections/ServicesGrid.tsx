@@ -1,0 +1,201 @@
+import hipanda from '../../assets/homepage/hipanda.png';
+
+const ServicesGrid = () => {
+    const services = [
+        {
+            title: "Job Listings",
+            description: "Browse thousands of job listings",
+            icon: (
+                <svg className="w-6 h-6 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+            ),
+            iconBg: "bg-blue-50",
+            tags: ["cap", "Non- cap", "startup", "Volunteer", "prime ventor"],
+            action: "Explore →",
+            color: "text-[#F97316]"
+        },
+        {
+            title: "Cover Letter Generator",
+            description: "Instantly generate personalized cover letters that highlight your specific fit for a role.",
+            icon: (
+                <svg className="w-6 h-6 text-pink-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+                </svg>
+            ),
+            iconBg: "bg-pink-50",
+            action: "Create →",
+            color: "text-[#F97316]"
+        },
+        {
+            title: "Hot Hiring",
+            description: "Follow the panda trail to companies that are actively hiring and ready to meet their next great talent.",
+            icon: (
+                <svg className="w-6 h-6 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                </svg>
+            ),
+            iconBg: "bg-orange-50",
+            action: "Explore →",
+            color: "text-[#F97316]"
+        },
+        {
+            title: "Visa Categories",
+            description: "Navigate visa requirements easily",
+            icon: (
+                <svg className="w-6 h-6 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+            ),
+            iconBg: "bg-green-50",
+            tags: ["F1", "H1B", "opt", "day 1 cp", "stemopt"],
+            action: "Explore →",
+            color: "text-[#F97316]"
+        },
+        {
+            title: "Attorney Consultation",
+            description: "Get specialized legal career advice regarding contracts, non-competes, and labor rights.",
+            icon: (
+                <svg className="w-6 h-6 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" />
+                </svg>
+            ),
+            iconBg: "bg-indigo-50",
+            action: "Book →",
+            color: "text-[#F97316]"
+        },
+        {
+            title: "1-to-1 Professional consult",
+            description: "Access personal coaching sessions to define your goals and overcome professional hurdles.",
+            icon: (
+                <svg className="w-6 h-6 text-cyan-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+            ),
+            iconBg: "bg-cyan-50",
+            action: "→ Book →",
+            color: "text-[#F97316]"
+        },
+        {
+            title: "Mock Interviews",
+            description: "Practice your pitch and refine your answers with interactive AI-driven interview simulations.",
+            icon: (
+                <svg className="w-6 h-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                </svg>
+            ),
+            iconBg: "bg-red-50",
+            action: "→ Start →",
+            color: "text-[#F97316]"
+        },
+        {
+            title: "Salary Calculator",
+            description: "Know your market value with up-to-date data on compensation trends in your field.",
+            icon: (
+                <svg className="w-6 h-6 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+            ),
+            iconBg: "bg-emerald-50",
+            action: "Calculate →",
+            color: "text-[#F97316]"
+        },
+        {
+            title: "File Your Taxes",
+            description: "Simplify your annual tax filing with tools designed for professionals and freelancers.",
+            icon: (
+                <svg className="w-6 h-6 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l2.25-2.25 2.25 2.25 2.25-2.25 2.25 2.25 2.25-2.25 2.25 2.25z" />
+                </svg>
+            ),
+            iconBg: "bg-purple-50",
+            action: "Start →",
+            color: "text-[#F97316]"
+        }
+    ];
+
+    return (
+        <section className="w-full bg-[#f8f7f2] py-20 px-4 md:px-8 relative overflow-visible">
+            <div className="mx-auto max-w-[1400px]">
+                <div className="flex flex-col lg:flex-row gap-12 lg:gap-20">
+
+                    {/* Left Column: Text Content */}
+                    <div className="lg:w-1/3 flex flex-col items-start pt-10 lg:sticky lg:top-24 h-fit">
+                        {/* Badge */}
+                        <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-[#1e293b] px-4 py-2 text-xs font-semibold text-white shadow-lg">
+                            <span>How panda Service..</span>
+                            <div className="w-4 h-4 rounded-full border-2 border-white/30 flex items-center justify-center">
+                                <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fillRule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clipRule="evenodd" />
+                                </svg>
+                            </div>
+                        </div>
+
+                        {/* Heading */}
+                        <h2 className="text-3xl md:text-4xl lg:text-[42px] font-bold text-[#0F1729] leading-[1.1] mb-4 tracking-tight">
+                            Explore Our Key<br />Services Offered
+                        </h2>
+
+                        {/* Description */}
+                        <p className="text-[#64748B] text-base font-medium leading-relaxed mb-8 max-w-[350px]">
+                            Check out how our tailored services can help you succeed in your career.
+                        </p>
+
+                        {/* Button */}
+                        <div className="relative group cursor-pointer inline-flex flex-col">
+                            <span className="text-[#0F1729] text-lg font-bold mb-1">View all services</span>
+                            <div className="h-[2px] w-full bg-[#0F1729]"></div>
+                        </div>
+                    </div>
+
+                    {/* Right Column: Grid */}
+                    <div className="lg:w-2/3 relative">
+                        {/* Panda Graphic */}
+                        <img
+                            src={hipanda}
+                            alt="Hi Panda"
+                            className="absolute -top-[90px] -right-4 w-[160px] z-10 pointer-events-none"
+                        />
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                            {services.map((service, index) => (
+                                <div key={index} className="bg-white rounded-2xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col items-start h-full min-h-[280px] border border-transparent hover:border-gray-100 justify-between">
+                                    {/* Icon */}
+                                    <div className={`w-12 h-12 rounded-xl ${service.iconBg} flex items-center justify-center mb-4`}>
+                                        {service.icon}
+                                    </div>
+
+                                    {/* Title */}
+                                    <h3 className="text-lg font-bold text-[#0F1729] mb-2">{service.title}</h3>
+
+                                    {/* Description */}
+                                    <p className="text-[#64748B] text-sm leading-relaxed mb-4 flex-1">
+                                        {service.description}
+                                    </p>
+
+                                    {/* Tags (if any) */}
+                                    {service.tags && (
+                                        <div className="flex flex-wrap gap-2 mb-4">
+                                            {service.tags.map((tag, i) => (
+                                                <span key={i} className="bg-gray-100 text-gray-600 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wide">
+                                                    {tag}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {/* Action Link */}
+                                    <button className={`${service.color} font-bold text-sm flex items-center hover:opacity-80 mt-auto`}>
+                                        {service.action}
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+};
+
+export default ServicesGrid;
