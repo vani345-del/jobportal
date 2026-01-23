@@ -1,7 +1,7 @@
 import worldmap from '../../assets/homepage/worldmap.png';
-import bgShadow from '../../assets/homepage/background_shadow.png';
-import border1 from '../../assets/homepage/border1.png';
-import border from '../../assets/homepage/border.png';
+import roundedWorldMap from '../../assets/homepage/roundworldmap.png';
+import orangeCircle from '../../assets/homepage/orangecircle.png';
+import blueSquare from '../../assets/homepage/bluesquare.png';
 import bag from '../../assets/homepage/bag.png';
 import bell from '../../assets/homepage/bell.png';
 import microsoft from '../../assets/homepage/microsoft.png';
@@ -11,11 +11,14 @@ import threeRows from '../../assets/homepage/3rows.png';
 import fileImage from '../../assets/homepage/fileimage.png';
 import idCard from '../../assets/homepage/idcard.png';
 import manIcon from '../../assets/homepage/manicon.png';
-import './Features.css';
+
+import resumeCover from '../../assets/homepage/resumecover.png';
+import textBar from '../../assets/homepage/textbar.png';
+import { motion } from 'framer-motion';
 
 export default function Features() {
     return (
-        <section className="w-full bg-[#fcfbf7] py-20 px-4 md:px-8">
+        <section className="w-full bg-[#f8f7f2] py-20 px-4 md:px-8">
             <div className="mx-auto max-w-[1400px]">
 
                 {/* Section Header */}
@@ -39,277 +42,392 @@ export default function Features() {
                 <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
 
                     {/* Card 1: Job Match */}
-                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[40px] bg-white p-8 md:p-10 shadow-sm transition-all hover:shadow-md h-[500px]">
-                        <div className="h-[302px] w-full relative bg-white rounded-2xl shadow-[0px_0px_10px_rgba(0,0,0,0.05)] border border-gray-100 overflow-visible flex flex-col items-center pt-6 mb-8">
-                            {/* Inner Job Card Header */}
-                            <div className="w-full px-6 flex flex-col z-0 relative">
-                                <div className="w-full flex justify-between items-center mb-4">
-                                    {/* Left Group: Icon + Heading */}
-                                    <div className="flex items-center gap-3 animate-slide-in-top">
-                                        <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center bg-transparent rounded-xl">
-                                            <img src={appleLogo} alt="Apple" className="w-8 h-8 object-contain" />
-                                        </div>
-                                        <div className="flex flex-col items-start gap-0.5">
-                                            <h4 className="font-bold text-[#0F1729] text-base leading-tight">AI Software Engineer</h4>
-                                            <p className="text-[#65758B] text-sm font-normal">Apple Inc</p>
-                                        </div>
-                                    </div>
+                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[20px] p-6 md:p-8 shadow-sm transition-transform duration-300 ease-in-out hover:scale-[0.97] hover:shadow-lg h-full md:min-h-[400px] bg-white">
+                        <div className="absolute top-6 left-6 right-6 md:top-8 md:left-8 md:right-8 h-[256px] bg-[#FFFCFA] rounded-[16px] z-0 flex flex-col"></div>
 
-                                    {/* Right Group: Score */}
-                                    <div className="flex flex-col items-end gap-0.5">
-                                        <div className="text-[#2463EB] font-bold text-xl leading-tight">95%</div>
-                                        <div className="text-[#65758B] text-[11px] font-medium text-right">Score Matched</div>
+                        <div className="h-[220px] w-full relative mb-2 z-10 flex items-center justify-center">
+                            <div className="h-[200px] w-[300px] relative bg-white rounded-2xl shadow-[0px_0px_10px_rgba(0,0,0,0.05)] border border-gray-100 overflow-visible flex flex-col items-center pt-4 transform scale-90 md:scale-100 origin-center top-4">
+                                {/* Inner Job Card Header */}
+                                <motion.div
+                                    initial={{ y: -50, opacity: 0 }}
+                                    whileInView={{ y: 0, opacity: 1 }}
+                                    transition={{ duration: 0.9, ease: "easeOut" }}
+                                    viewport={{ once: true }}
+                                    className="w-full px-4 flex flex-col z-0 relative"
+                                >
+                                    <div className="w-full flex justify-between items-center mb-3">
+                                        {/* Left Group: Icon + Heading */}
+                                        <div className="flex items-center gap-2 animate-slide-in-top">
+                                            <div className="w-10 h-10 flex-shrink-0 flex items-center justify-center bg-transparent rounded-lg">
+                                                <img src={appleLogo} alt="Apple" className="w-6 h-6 object-contain" />
+                                            </div>
+                                            <div className="flex flex-col items-start gap-0.5">
+                                                <h4 className="font-bold text-[#0F1729] text-xs leading-tight">AI Software Engineer</h4>
+                                                <p className="text-[#65758B] text-[10px] font-normal">Apple Inc</p>
+                                            </div>
+                                        </div>
+
+                                        {/* Right Group: Score */}
+                                        <div className="flex flex-col items-end gap-0.5">
+                                            <div className="text-[#2463EB] font-bold text-lg leading-tight">95%</div>
+                                            <div className="text-[#65758B] text-[9px] font-medium text-right">Score Matched</div>
+                                        </div>
                                     </div>
-                                </div>
-                                <div className="w-full h-px bg-gray-100"></div>
+                                    <div className="w-full h-px bg-gray-100"></div>
+                                </motion.div>
                             </div>
 
-                            {/* Notifications Stack Container */}
-                            <div className="absolute top-[35%] left-4 -translate-y-1/2 w-[90%] max-w-[280px]">
+                            {/* Notifications Stack Container - Relative to the 220px container */}
+                            <div className="absolute top-[45%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[90%] max-w-[220px] z-20">
 
                                 {/* Notification 1 (Top - Bag) - Smallest Width, Back */}
-                                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[85%] bg-white rounded-xl shadow-[0px_2px_8px_rgba(0,0,0,0.08)] flex items-center px-3 py-2 gap-2.5 z-10 border border-gray-50">
-                                    <div className="w-8 h-8 rounded-full bg-[#3B82F6] flex items-center justify-center flex-shrink-0">
-                                        <img src={bag} alt="Bag" className="w-10 h-10 object-contain" />
+                                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[85%] bg-white rounded-lg shadow-[0px_1px_4px_rgba(0,0,0,0.06)] flex items-center px-2 py-1.5 gap-1.5 z-10 border border-gray-50">
+                                    <div className="w-6 h-6 rounded-full bg-[#3B82F6] flex items-center justify-center flex-shrink-0">
+                                        <img src={bag} alt="Bag" className="w-7 h-7 object-contain" />
                                     </div>
                                     <div className="flex flex-col min-w-0">
-                                        <p className="font-semibold text-[#1E293B] text-[9px] leading-tight">New Job Alert!</p>
-                                        <p className="font-normal text-[#64748B] text-[8px] truncate">got an new jobs click to explore</p>
+                                        <p className="font-semibold text-[#1E293B] text-[7px] leading-tight">New Job Alert!</p>
+                                        <p className="font-normal text-[#64748B] text-[6px] truncate">got jobs, click explore</p>
                                     </div>
-                                    <span className="ml-auto font-medium text-[#2463EB] text-[8px] whitespace-nowrap">Now</span>
+                                    <span className="ml-auto font-medium text-[#2463EB] text-[6px] whitespace-nowrap">Now</span>
                                 </div>
 
                                 {/* Notification 2 (Middle - Microsoft) - Medium Width */}
-                                <div className="absolute top-[28px] left-1/2 -translate-x-1/2 w-[92%] bg-white rounded-xl shadow-[0px_4px_12px_rgba(0,0,0,0.1)] flex items-center px-3 py-2.5 gap-2.5 z-20 border border-gray-50">
-                                    <div className="w-8 h-8 rounded-full bg-white border border-gray-100 flex items-center justify-center flex-shrink-0">
-                                        <img src={microsoft} alt="Microsoft" className="w-4 h-4 object-contain" />
+                                <div className="absolute top-[22px] left-1/2 -translate-x-1/2 w-[92%] bg-white rounded-lg shadow-[0px_2px_8px_rgba(0,0,0,0.08)] flex items-center px-2 py-2 gap-1.5 z-20 border border-gray-50">
+                                    <div className="w-6 h-6 rounded-full bg-white border border-gray-100 flex items-center justify-center flex-shrink-0">
+                                        <img src={microsoft} alt="Microsoft" className="w-3 h-3 object-contain" />
                                     </div>
                                     <div className="flex flex-col min-w-0 flex-1">
-                                        <p className="font-semibold text-[#1E293B] text-[10px] leading-tight">New Job Alert!</p>
-                                        <p className="font-normal text-[#64748B] text-[9px] truncate">a new position Microsoft matching...</p>
+                                        <p className="font-semibold text-[#1E293B] text-[7px] leading-tight">New Job Alert!</p>
+                                        <p className="font-normal text-[#64748B] text-[6px] truncate">new position Microsoft...</p>
                                     </div>
-                                    <span className="font-medium text-[#2463EB] text-[8px] whitespace-nowrap">Now</span>
+                                    <span className="font-medium text-[#2463EB] text-[6px] whitespace-nowrap">Now</span>
                                 </div>
 
                                 {/* Notification 3 (Bottom - Bell) - Full Width, Front */}
-                                <div className="absolute top-[60px] left-1/2 -translate-x-1/2 w-full bg-white rounded-xl shadow-[0px_8px_20px_rgba(0,0,0,0.12)] flex items-start px-3.5 py-3 gap-3 z-30 border border-gray-50">
-                                    <div className="w-8 h-8 rounded-full bg-[#7C3AED] flex items-center justify-center flex-shrink-0 mt-0.5">
-                                        <img src={bell} alt="Bell" className="w-4 h-4 object-contain" />
-                                    </div>
+                                <div className="absolute top-[48px] left-1/2 -translate-x-1/2 w-full bg-white rounded-lg shadow-[0px_4px_12px_rgba(0,0,0,0.1)] flex items-center pl-12 pr-2.5 py-2 gap-2 z-30 border border-gray-50">
+                                    <img src={bell} alt="Bell" className="absolute left-1 top-[60%] -translate-y-1/2 w-8 h-8 object-contain" />
                                     <div className="flex flex-col min-w-0 flex-1">
-                                        <p className="font-semibold text-[#1E293B] text-[11px] leading-tight">New Job Alert!</p>
-                                        <p className="font-normal text-[#64748B] text-[9px] leading-snug mt-0.5">
-                                            Hurry up! lots of opening are available to today with help of AI <span className="text-[#2463EB] font-bold cursor-pointer hover:underline">Apply Now!</span>
+                                        <p className="font-semibold text-[#1E293B] text-[8px] leading-tight">New Job Alert!</p>
+                                        <p className="font-normal text-[#64748B] text-[7px] leading-snug mt-0.5">
+                                            Lots of openings available! <span className="text-[#2463EB] font-bold cursor-pointer hover:underline">Apply Now</span>
                                         </p>
                                     </div>
-                                    <span className="font-medium text-[#2463EB] text-[8px] whitespace-nowrap">Now</span>
+                                    <span className="font-medium text-[#2463EB] text-[6px] whitespace-nowrap">Now</span>
                                 </div>
 
                                 {/* AI Analysis Active Badge - Overlapping Top Right of Stack */}
-                                <div className="absolute -right-4 top-[15px] bg-white rounded-full shadow-[0px_4px_15px_rgba(0,0,0,0.1)] py-1.5 px-3 flex items-center gap-1.5 z-40 transform -rotate-12 border border-gray-50">
-                                    <div className="w-2.5 h-2.5 rounded-full bg-[#22C55E]"></div>
-                                    <span className="font-semibold text-[#0F1729] text-[10px] whitespace-nowrap">AI Analysis Active</span>
+                                <div className="absolute -right-2 top-[10px] bg-white rounded-full shadow-[0px_2px_8px_rgba(0,0,0,0.08)] py-1 px-2 flex items-center gap-1 z-40 transform -rotate-12 border border-gray-50">
+                                    <div className="w-2 h-2 rounded-full bg-[#22C55E]"></div>
+                                    <span className="font-semibold text-[#0F1729] text-[7px] whitespace-nowrap">AI Active</span>
                                 </div>
                             </div>
 
                             {/* Floating 3D Briefcase - Right Side */}
-                            <div className="absolute top-[80px] right-2 md:-right-4 w-16 h-16 z-50 transform rotate-12 drop-shadow-xl animate-bounce-slow">
-                                <div className="w-14 h-14 bg-[#3B82F6] rounded-2xl flex items-center justify-center border-4 border-white shadow-lg">
-                                    <img src={bag} alt="Floating Bag" className="w-8 h-8 object-contain brightness-0 invert" />
+                            <motion.div
+                                initial={{ scale: 0, opacity: 0 }}
+                                whileInView={{ scale: 1, opacity: 1 }}
+                                transition={{ duration: 0.5, delay: 0.4 }}
+                                className="absolute top-[20px] right-6 md:right-16 w-14 h-14 z-50 drop-shadow-lg pointer-events-none"
+                            >
+                                <div className="w-full h-full animate-bounce-slow">
+                                    <img src={bag} alt="Floating Bag" className="w-full h-full object-contain transform rotate-12" />
                                 </div>
-                            </div>
+                            </motion.div>
 
                             {/* Orange Circle Decor - Bottom Right */}
-                            <div className="absolute bottom-6 right-6 w-10 h-10 rounded-full border-[3px] border-[#F97316] opacity-90 animate-scale-in-small delay-300" />
+                            <motion.img
+                                src={orangeCircle}
+                                alt="Orange Circle"
+                                initial={{ x: 50, opacity: 0 }}
+                                whileInView={{ x: 0, opacity: 1 }}
+                                transition={{ duration: 0.8, delay: 0.2 }}
+                                className="absolute bottom-6 right-6 w-12 h-12 object-contain opacity-80 z-0"
+                            />
                         </div>
 
-                        <div className="flex items-end justify-between">
-                            <div>
-                                <h3 className="mb-2 text-2xl font-bold text-[#0F1729]">Job Match</h3>
-                                <p className="text-base text-[#65758B] max-w-[280px]">
+
+                        <div className="flex flex-col gap-4 mt-10 items-start md:flex-row md:items-end md:justify-between relative z-20">
+                            <div className="" >
+                                <h3 className="text-2xl font-bold text-[#0F1729]">Job Match</h3>
+                                <p className="text-base text-[#65758B] max-w-[300px]">
                                     AI-powered job matching to find your perfect role
                                 </p>
                             </div>
-                            <button className="flex h-[45px] px-6 items-center justify-center gap-[10px] border border-black bg-white text-[16px] font-bold leading-[28px] text-[#0F1729] shadow-[4px_4px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000]">
+                            <button className="flex h-[36px] md:h-[45px] px-4 md:px-6 items-center justify-center gap-[10px] border border-black bg-white text-[14px] md:text-[16px] font-bold leading-[28px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[10px]">
                                 View Jobs
                             </button>
                         </div>
+
                     </div>
 
                     {/* Card 2: Immigration Support */}
-                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[40px] bg-white p-8 md:p-10 shadow-sm transition-all hover:shadow-md h-[500px]">
-                        <div className="h-[280px] w-full relative flex items-center justify-center mb-8">
-                            <img src={worldmap} alt="Immigration World Map" className="w-full h-full object-contain" />
+                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[20px] bg-white p-6 md:p-8 shadow-sm transition-transform duration-300 ease-in-out hover:scale-[0.97] hover:shadow-lg h-full md:min-h-[400px]">
+                        <div className="absolute top-6 left-6 right-6 md:top-8 md:left-8 md:right-8 h-[256px] bg-[#FFFCFA] rounded-[16px] z-0 flex flex-col"></div>
+                        <div className="h-[220px] w-full relative flex items-center justify-center mb-6 z-10">
 
-                            {/* Decorative Background/Shadow */}
-                            <img
-                                src={bgShadow}
-                                alt="Shadow"
-                                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3/4 h-3/4 object-contain opacity-50 pointer-events-none"
+                            <img src={worldmap} alt="Immigration World Map" className="w-[90%] h-full object-contain opacity-60" />
+
+                            {/* Decorative Background/Inverted World Map - Now Top Right */}
+                            {/* Decorative Background/Inverted World Map - Now Top Right */}
+                            <motion.div
+                                initial={{ scale: 0, opacity: 0 }}
+                                whileInView={{ scale: 1, opacity: 1 }}
+                                transition={{ duration: 0.5, delay: 0.2 }}
+                                className="absolute top-6 right-10 md:right-16 w-12 h-12 md:w-16 md:h-16 z-20"
+                            >
+                                <img
+                                    src={roundedWorldMap}
+                                    alt="Rounded World Map"
+                                    className="w-full h-full object-contain animate-bounce-slow"
+                                />
+                            </motion.div>
+
+                            {/* Badge Group (Left) Blue Square */}
+                            <motion.img
+                                src={blueSquare}
+                                alt="Blue Square"
+                                initial={{ y: -50, opacity: 0, rotate: 12 }}
+                                whileInView={{ y: 0, opacity: 0.8, rotate: 12 }}
+                                transition={{ duration: 0.6, delay: 0.1 }}
+                                className="absolute top-8 left-8 w-10 h-10 md:w-12 md:h-12 object-contain"
                             />
 
-                            {/* Badge Group (Left) */}
-                            <img
-                                src={border1}
-                                alt="Border 1"
-                                className="absolute top-10 left-6 w-16 h-16 md:w-20 md:h-20 object-contain drop-shadow-sm opacity-90 animate-slide-in-left-grow delay-100"
-                            />
-
-                            {/* Icon Group (Right) */}
-                            <img
-                                src={border}
-                                alt="Border"
-                                className="absolute top-4 right-6 w-20 h-20 md:w-24 md:h-24 object-contain drop-shadow-sm opacity-90 animate-slide-in-left-grow delay-200"
+                            {/* Icon Group (Right) Orange Circle */}
+                            <motion.img
+                                src={orangeCircle}
+                                alt="Orange Circle"
+                                initial={{ x: 50, opacity: 0 }}
+                                whileInView={{ x: 0, opacity: 1 }}
+                                transition={{ duration: 0.8, delay: 0.3 }}
+                                className="absolute bottom-6 right-6 w-12 h-12 object-contain opacity-80 z-0"
                             />
                         </div>
 
-                        <div className="flex items-end justify-between">
+                        <div className="flex flex-col gap-4 mt-10 items-start md:flex-row md:items-end md:justify-between relative z-20">
                             <div>
                                 <h3 className="mb-2 text-2xl font-bold text-[#0F1729]">Immigration Support</h3>
                                 <p className="text-base text-[#65758B] max-w-[300px]">
                                     Check how your resume performs with ATS systems
                                 </p>
                             </div>
-                            <button className="flex h-[45px] px-6 items-center justify-center gap-[10px] border border-black bg-white text-[16px] font-bold leading-[28px] text-[#0F1729] shadow-[4px_4px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000]">
+                            <button className="flex h-[36px] md:h-[45px] px-4 md:px-6 items-center justify-center gap-[10px] border border-black bg-white text-[14px] md:text-[16px] font-bold leading-[28px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[10px]">
                                 View Details
                             </button>
                         </div>
                     </div>
 
                     {/* Card 3: Resume Builder */}
-                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[40px] bg-white p-8 md:p-10 shadow-sm transition-all hover:shadow-md h-[500px]">
-                        <div className="h-[280px] w-full relative bg-white/50 rounded-2xl mb-8 overflow-hidden flex items-center justify-center">
+                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[20px] bg-white p-6 md:p-8 shadow-sm transition-transform duration-300 ease-in-out hover:scale-[0.97] hover:shadow-lg h-full md:min-h-[400px]">
+                        <div className="absolute top-6 left-6 right-6 md:top-8 md:left-8 md:right-8 h-[256px] bg-[#FFFCFA] rounded-[16px] z-0 flex flex-col"></div>
+                        <div className="h-[220px] w-full relative bg-white/50 rounded-2xl mb-6 overflow-hidden flex items-center justify-center">
 
-                            {/* Shape: Blue Outline (Top Left) */}
-                            <img src={border} alt="Shape" className="absolute top-6 left-6 w-16 h-16 opacity-60 z-0" />
+                            {/* Blue Square - Top Left - Top to Original */}
+                            <motion.img
+                                src={blueSquare}
+                                alt="Blue Square"
+                                initial={{ y: -50, opacity: 0 }}
+                                whileInView={{ y: 0, opacity: 0.8 }}
+                                transition={{ duration: 0.8 }}
+                                className="absolute top-6 left-6 w-12 h-12 opacity-80 z-0 -rotate-12"
+                            />
 
-                            {/* Purple Icon (Top Right) */}
-                            <div className="absolute top-6 right-8 w-14 h-14 bg-[#A855F7] rounded-2xl flex items-center justify-center shadow-lg transform rotate-[10deg] z-20">
-                                <img src={fileImage} alt="File" className="w-8 h-8 object-contain brightness-0 invert" />
-                            </div>
+                            {/* Center Resume Area */}
+                            <div className="relative z-10 w-[180px] flex items-center justify-center mt-8">
+                                <div className="relative w-full">
+                                    {/* Main Resume - Base */}
+                                    <img src={resume} alt="Resume" className="w-full h-auto object-contain shadow-lg bg-white" />
 
-                            {/* Main Resume Image */}
-                            <div className="relative z-10 w-[200px] bg-white shadow-xl rounded-sm overflow-hidden border border-gray-100 transform -rotate-0 mt-4">
-                                <img src={resume} alt="Resume Preview" className="w-full h-auto object-cover opacity-90" />
+                                    {/* Resume Cover - Covers from Right to Left */}
+                                    <motion.div
+                                        initial={{ width: 0 }}
+                                        whileInView={{ width: "85%" }}
+                                        transition={{ duration: 2, ease: "easeInOut" }}
+                                        className="absolute top-0 right-0 h-full overflow-hidden bg-white/0"
+                                        style={{ direction: 'rtl' }}
+                                    >
+                                        <div className="w-[180px] h-full relative">
+                                            <img src={resumeCover} alt="Cover" className="absolute top-0 right-0 w-full h-full object-cover opacity-90" />
+                                        </div>
+                                    </motion.div>
 
-                                {/* Overlay: Floating Toolbar (B I U) */}
-                                <div className="absolute top-[40%] right-[-40px] bg-white rounded-lg shadow-lg border border-gray-100 p-1">
-                                    <img src={threeRows} alt="Editor Toolbar" className="w-32 h-auto" />
+                                    {/* 3 Rows - Left Side Top of Resume - Moved Down */}
+                                    <motion.img
+                                        src={threeRows}
+                                        alt="Toolbar"
+                                        initial={{ y: -30, opacity: 0 }}
+                                        whileInView={{ y: 0, opacity: 1 }}
+                                        transition={{ duration: 0.6, delay: 0.5 }}
+                                        className="absolute top-0 -left-16 w-24 object-contain drop-shadow-md z-30 bg-white rounded-lg p-1"
+                                    />
                                 </div>
                             </div>
 
-                            {/* Orange Circle (Bottom Right) */}
-                            <div className="absolute bottom-10 right-8 w-12 h-12 rounded-full border-2 border-[#F97316] z-0" />
+                            {/* Text Bar - Right Side Middle - Overlaying Resume Cover */}
+                            <motion.img
+                                src={textBar}
+                                alt="Text Bar"
+                                initial={{ x: 20, opacity: 0 }}
+                                whileInView={{ x: 0, opacity: 1 }}
+                                transition={{ duration: 1, delay: 0.8 }}
+                                className="absolute right-12 top-1/2 translate-y-4 w-36 object-contain drop-shadow-sm z-30"
+                            />
 
-                            {/* Floating File Doc (Left) */}
-                            <div className="absolute top-10 left-10 bg-white p-2 rounded-lg shadow-md transform -rotate-12 z-20">
-                                <div className="w-16 h-12 bg-blue-50 rounded border border-blue-100 flex flex-col gap-1 p-1.5 align-center justify-center">
-                                    <div className="w-full h-1 bg-blue-200 rounded-full"></div>
-                                    <div className="w-2/3 h-1 bg-blue-200 rounded-full"></div>
-                                    <div className="w-full h-1 bg-blue-200 rounded-full"></div>
-                                </div>
-                            </div>
+                            {/* Orange Circle - Bottom Right - Right to Original */}
+                            {/* Orange Circle - Bottom Right - Right to Original */}
+                            <motion.img
+                                src={orangeCircle}
+                                alt="Orange Circle"
+                                initial={{ x: 50, opacity: 0 }}
+                                whileInView={{ x: 0, opacity: 1 }}
+                                transition={{ duration: 0.8, delay: 0.2 }}
+                                className="absolute bottom-6 right-6 w-12 h-12 object-contain opacity-80 z-0"
+                            />
+
+                            {/* File Image - Top Right - Slowly Comes */}
+                            <motion.img
+                                src={fileImage}
+                                alt="File"
+                                initial={{ scale: 0.5, opacity: 0, x: 20 }}
+                                whileInView={{ scale: 1, opacity: 1, x: 0 }}
+                                transition={{ duration: 1, delay: 0.6 }}
+                                className="absolute top-6 right-8 z-20 w-20 h-20 object-contain rotate-[12.25deg]"
+                            />
                         </div>
 
-                        <div className="flex items-end justify-between">
+                        <div className="flex flex-col gap-4 mt-0 items-start md:flex-row md:items-end md:justify-between relative z-20">
                             <div>
                                 <h3 className="mb-2 text-2xl font-bold text-[#0F1729]">Resume Builder</h3>
                                 <p className="text-base text-[#65758B] max-w-[300px]">
                                     Create professional resumes in minutes
                                 </p>
                             </div>
-                            <button className="flex h-[45px] px-6 items-center justify-center gap-[10px] border border-black bg-white text-[16px] font-bold leading-[28px] text-[#0F1729] shadow-[4px_4px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000]">
-                                Build now
+                            <button className="flex h-[36px] md:h-[45px] px-4 md:px-6 items-center justify-center gap-[10px] border border-black bg-white text-[14px] md:text-[16px] font-bold leading-[28px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[10px]">
+                                Build Now
                             </button>
                         </div>
                     </div>
 
                     {/* Card 4: 1:1 Expert Consultation */}
-                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[40px] bg-white p-8 md:p-10 shadow-sm transition-all hover:shadow-md h-[500px]">
-                        <div className="h-[280px] w-full relative bg-white/50 rounded-2xl mb-8 flex items-center justify-center">
+                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[20px] bg-white p-6 md:p-8 shadow-sm transition-transform duration-300 ease-in-out hover:scale-[0.97] hover:shadow-lg h-full md:min-h-[400px]">
+                        <div className="absolute top-6 left-6 right-6 md:top-8 md:left-8 md:right-8 h-[256px] bg-[#FFFCFA] rounded-[16px] z-0 flex flex-col"></div>
+                        <div className="h-[220px] w-full relative bg-white/50 rounded-2xl mb-6 flex items-center justify-center">
 
-                            {/* Decorative Background Elements */}
+                            {/* Blue Square - Top Left - Rotated */}
+                            {/* Blue Square - Top Left - Rotated */}
+                            {/* Blue Square - Top Left - Rotated */}
+                            <motion.img
+                                src={blueSquare}
+                                alt="Shape"
+                                initial={{ y: -50, opacity: 0 }}
+                                whileInView={{ y: 0, opacity: 0.8 }}
+                                transition={{ duration: 0.8 }}
+                                className="absolute top-1 left-4 md:left-8 w-14 h-14 opacity-80 -rotate-12 z-0"
+                            />
 
-                            {/* Blue Square Top Left */}
-                            <img src={border} alt="Shape" className="absolute top-4 left-4 w-16 h-16 opacity-80" />
+                            {/* ID Card (Green User Icon) - Bottom Left - Zoom In and Move Up */}
+                            {/* ID Card (Green User Icon) - Bottom Left - Zoom In and Move Up */}
+                            <motion.img
+                                src={idCard}
+                                alt="Green Icon"
+                                initial={{ y: 50, scale: 0.5, opacity: 0 }}
+                                whileInView={{ y: 0, scale: 1.5, opacity: 1 }}
+                                transition={{ type: "spring", stiffness: 100, damping: 20, delay: 0.2 }}
+                                className="absolute top-[60%] -translate-y-1/2 left-2 md:left-4 w-20 h-20 object-contain z-0 md:z-20"
+                            />
 
-                            {/* Green Icon Top Right */}
-                            <div className="absolute top-4 right-4 w-14 h-14 bg-[#22C55E] rounded-2xl flex items-center justify-center shadow-lg transform rotate-6 overflow-hidden">
-                                <img src={idCard} alt="Green Icon" className="w-8 h-8 object-contain brightness-0 invert" />
-                            </div>
+                            {/* Orange Circle - Bottom Right - Right to Original */}
+                            {/* Orange Circle - Bottom Right - Right to Original */}
+                            <motion.img
+                                src={orangeCircle}
+                                alt="Orange Circle"
+                                initial={{ x: 50, opacity: 0 }}
+                                whileInView={{ x: 0, opacity: 1 }}
+                                transition={{ duration: 0.8, delay: 0.3 }}
+                                className="absolute bottom-0 md:-bottom-8 right-4 md:right-8 w-12 h-12 object-contain opacity-90 z-10"
+                            />
 
-                            {/* Orange Circle Bottom Right */}
-                            <div className="absolute bottom-8 right-6 w-12 h-12 rounded-full border-2 border-[#F97316]" />
+                            {/* Rotating Man Icon - Top Right */}
+                            {/* Rotating Man Icon - Top Right */}
+                            <motion.img
+                                src={manIcon}
+                                alt="Man Icon"
+                                initial={{ scale: 0.5, opacity: 0, x: 20 }}
+                                whileInView={{ scale: 1, opacity: 1, x: 0 }}
+                                transition={{ duration: 1, delay: 0.6 }}
+                                className="absolute top-6 right-4 md:right-8 w-14 h-14 object-contain z-20 rotate-[12.25deg]"
+                            />
 
-                            {/* Main Center Card (John Martin) */}
-                            <div className="relative bg-white rounded-2xl shadow-[0px_4px_20px_rgba(0,0,0,0.08)] p-5 px-6 w-[320px] max-w-full z-10 border border-gray-50">
-                                <div className="flex items-start justify-between mb-4">
-                                    <div className="flex gap-3">
-                                        {/* Avatar */}
-                                        <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-100 flex-shrink-0">
-                                            <img src={manIcon} alt="John Martin" className="w-full h-full object-cover" />
+                            {/* Background Card (Peeking Right) */}
+                            <div className="absolute top-[35px] left-1/2 -translate-x-[46%] bg-white rounded-[8px] shadow-sm w-[280px] md:w-[320px] h-[160px] z-0  border border-gray-100"></div>
+
+                            {/* Main Center Card (John Martin) - Moves from Bottom */}
+                            <motion.div
+                                initial={{ y: 100, opacity: 0 }}
+                                whileInView={{ y: 0, opacity: 1 }}
+                                transition={{ duration: 0.8, ease: "easeOut" }}
+                                className="absolute top-[47px] left-1/2 -translate-x-1/2 bg-white rounded-[8px] shadow-lg py-[20px] px-[16px] w-[280px] md:w-[320px] z-10 border border-gray-50 flex flex-col gap-[12px]"
+                            >
+                                <div className="flex justify-between items-start">
+                                    <div className="flex gap-[12px] items-center">
+                                        {/* Single Profile Avatar */}
+                                        <div className="w-12 h-12 rounded-full overflow-hidden">
+                                            <img src="https://i.pravatar.cc/150?img=68" alt="John Martin" className="w-full h-full object-cover" />
                                         </div>
+
                                         <div>
-                                            <h4 className="font-bold text-[#0F1729] text-lg leading-tight">John Martin</h4>
-                                            <p className="text-[#65758B] text-sm">4X Career Consultor</p>
+                                            <h4 className="font-semibold text-[#0F1729] text-[18px] leading-none font-sans">John Martin</h4>
+                                            <p className="text-[#65758B] text-[12px]">4X Career Consultor</p>
                                         </div>
                                     </div>
-                                    {/* Top Performer Badge */}
-                                    <span className="px-2 py-1 bg-blue-50 text-[#2463EB] text-[10px] font-bold rounded-md whitespace-nowrap border border-blue-100">
+                                    <span className="px-2 py-1 bg-white border border-gray-200 text-[#2463EB] text-[9px] font-semibold rounded-full shadow-sm">
                                         Top performer
                                     </span>
                                 </div>
 
-                                <div className="flex items-center gap-2 mb-4 text-sm font-semibold text-[#0F1729]">
+                                <div className="flex items-center gap-[6px] text-[10px] font-semibold">
                                     <span className="text-[#FBBF24]">★ 4.5/5</span>
-                                    <span className="text-[#2463EB]">+1200 candidates are placed job</span>
+                                    <span className="text-[#2463EB] font-bold">+1200 candidates placed</span>
                                 </div>
 
-                                <div className="space-y-2 mb-4">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-4 h-4 rounded-full bg-blue-100 flex items-center justify-center">
-                                            <svg className="w-2.5 h-2.5 text-blue-600" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"></path></svg>
+                                <div className="flex justify-between items-end mt-2">
+                                    <div className="space-y-[4px]">
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-3.5 h-3.5 rounded-full bg-blue-600 flex items-center justify-center">
+                                                <svg className="w-2 h-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path d="M5 13l4 4L19 7" /></svg>
+                                            </div>
+                                            <span className="text-[#0F1729] text-[10px] font-medium">Industry Expert</span>
                                         </div>
-                                        <span className="text-[#65758B] text-xs font-medium">Industry Expert Regurgitation</span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-4 h-4 rounded-full bg-blue-100 flex items-center justify-center">
-                                            <svg className="w-2.5 h-2.5 text-blue-600" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"></path></svg>
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-3.5 h-3.5 rounded-full bg-blue-600 flex items-center justify-center">
+                                                <svg className="w-2 h-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path d="M5 13l4 4L19 7" /></svg>
+                                            </div>
+                                            <span className="text-[#0F1729] text-[10px] font-medium">Top 10 Career Mentor</span>
                                         </div>
-                                        <span className="text-[#65758B] text-xs font-medium">Top 10 Career Mentor</span>
                                     </div>
-                                </div>
 
-                                <div className="w-full flex justify-end">
-                                    <button className="bg-[#2463EB] text-white text-xs font-bold px-4 py-2 rounded-full shadow-md hover:bg-blue-700 transition-colors">
-                                        consult Now
+                                    <button className="bg-[#2463EB] hover:bg-blue-700 text-white text-[10px] font-bold px-3 py-1.5 rounded-full shadow-md transition-colors">
+                                        Consult Now
                                     </button>
                                 </div>
-
-                                {/* Floating Element Left (Simulating Layer) */}
-                                <div className="absolute top-1/2 -left-12 -translate-y-1/2 bg-white rounded-xl shadow-sm p-3 border border-gray-50 scale-90 -z-10 blur-[0.5px]">
-                                    <div className="w-8 h-8 rounded-full bg-gray-200 mb-2"></div>
-                                    <div className="w-20 h-2 bg-gray-100 rounded mb-1"></div>
-                                    <div className="w-16 h-2 bg-gray-100 rounded"></div>
-                                </div>
-                            </div>
+                            </motion.div>
                         </div>
 
-                        <div className="flex items-end justify-between">
+                        <div className="flex flex-col gap-4 mt-10 items-start md:flex-row md:items-end md:justify-between relative z-20">
                             <div>
-                                <h3 className="mb-2 text-2xl font-bold text-[#0F1729]">1 to 1 Consultation with<br />Professional</h3>
+                                <h3 className="mb-2 text-2xl font-bold text-[#0F1729]">1 to 1 Consultation with Professional</h3>
                                 <p className="text-base text-[#65758B] max-w-[300px]">
                                     Get expert career guidance from professionals
                                 </p>
                             </div>
-                            <button className="flex h-[45px] px-6 items-center justify-center gap-[10px] border border-black bg-white text-[16px] font-bold leading-[28px] text-[#0F1729] shadow-[4px_4px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000]">
+                            <button className="flex h-[36px] md:h-[45px] px-4 md:px-6 items-center justify-center gap-[10px] border border-black bg-white text-[14px] md:text-[16px] font-bold leading-[28px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[10px] whitespace-nowrap">
                                 Consult Now
                             </button>
                         </div>
                     </div>
 
-                </div >
-            </div >
+                </div>
+            </div>
         </section >
     );
 }
