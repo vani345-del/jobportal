@@ -54,18 +54,18 @@ export default function SuccessStories() {
                 }
             `}</style>
 
-            {/* Top Border Decoration (Bamboo) - Bigger & Cover */}
-            <div className="absolute top-[-25px] md:top-[-40px] left-0 right-0 h-[60px] md:h-[100px] z-20 overflow-hidden pointer-events-none">
+            {/* Top Border Decoration (Bamboo) */}
+            <div className="absolute top-0 left-0 right-0 w-full z-20 pointer-events-none">
                 <img
                     src={bambostickright}
                     alt="Bamboo Top"
-                    className="w-full h-full object-cover object-bottom opacity-100 shadow-xl filter drop-shadow-md"
+                    className="w-full h-auto min-h-[40px] md:min-h-[60px] object-fill mix-blend-multiply"
                 />
             </div>
 
             <div className="mx-auto max-w-[1400px]">
                 {/* Header */}
-                <div className="text-center mb-16 max-w-3xl mx-auto pt-8">
+                <div className="text-center mb-16 max-w-3xl mx-auto pt-16 md:pt-24">
                     <div className="inline-block bg-[#0F1729] text-white text-xs font-bold px-4 py-1.5 rounded-full mb-6">
                         Testimonial
                     </div>
@@ -79,7 +79,7 @@ export default function SuccessStories() {
                 </div>
 
                 {/* Marquee Container wrapper for hover pause */}
-                <div className="group overflow-hidden -mx-4 md:-mx-8 py-4">
+                <div className="group overflow-hidden -mx-4 md:-mx-8 py-4 mb-16">
                     {/* Sliding Track */}
                     <div className="flex gap-6 w-max animate-scroll px-4">
                         {/* Duplicate list to create seamless loop */}
@@ -119,12 +119,12 @@ export default function SuccessStories() {
                 </div>
             </div>
 
-            {/* Bottom Border Decoration (Bamboo) - Bigger & Cover */}
-            <div className="absolute bottom-[-25px] md:bottom-[-40px] left-0 right-0 h-[60px] md:h-[100px] z-20 overflow-hidden pointer-events-none">
+            {/* Bottom Border Decoration (Bamboo) */}
+            <div className="absolute bottom-0 left-0 right-0 w-full z-20 pointer-events-none">
                 <img
                     src={bambostickright}
                     alt="Bamboo Bottom"
-                    className="w-full h-full object-cover object-top opacity-100 shadow-xl rotate-180 filter drop-shadow-md"
+                    className="w-full h-auto min-h-[40px] md:min-h-[60px] object-fill mix-blend-multiply rotate-180"
                 />
             </div>
         </section>

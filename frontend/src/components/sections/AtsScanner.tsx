@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import headpanda from '../../assets/homepage/headpanda.png';
+import magicStick from '../../assets/homepage/magicstick.png';
+import magicIcon from '../../assets/homepage/magicicon.png';
+import pandaButtonIcon from '../../assets/homepage/pandabuttinicon.png';
 
 export default function AtsScanner() {
     const [openIndex, setOpenIndex] = useState(0);
@@ -49,11 +52,11 @@ export default function AtsScanner() {
 
                 {/* Header Section */}
                 <div className="text-center mb-16 flex flex-col items-center">
-                    <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-[#1e293b] px-5 py-2 text-xs font-semibold text-white shadow-lg">
-                        <span>How Panda AI magic...</span>
-                        <svg className="w-3 h-3 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
-                            <path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" fillRule="evenodd" clipRule="evenodd"></path>
-                        </svg>
+                    <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-[#1e293b] pl-4 pr-2 py-1.5 text-xs font-semibold text-white shadow-lg border border-[#334155]">
+                        <span className="tracking-wide">How Panda AI magic...</span>
+                        <div className="w-6 h-6 flex items-center justify-center">
+                            <img src={magicStick} alt="Magic Stick" className="w-full h-full object-contain" />
+                        </div>
                     </div>
 
                     <h2 className="text-3xl md:text-5xl font-bold text-[#0F1729] leading-tight mb-4">
@@ -109,10 +112,19 @@ export default function AtsScanner() {
                                 <p className="text-xs opacity-90 mb-4 leading-relaxed">
                                     Explore all 26 metrics with a detailed breakdown and actionable tips to help you level up, one smart move at a time
                                 </p>
-                                <button className="w-full bg-[#111827] hover:bg-black text-white text-sm font-bold py-3 rounded-lg flex items-center justify-center gap-2 transition-colors">
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-                                    Panda! check my Resume
-                                </button>
+                                {/* Custom Layered Button: 303x53 Container */}
+                                <div className="relative w-full md:w-[303px] h-[53px] group cursor-pointer select-none">
+                                    {/* Back Layer (Shadow/Stroke): White BG, Black Border - Positioned 12,9 (Down) */}
+                                    <div className="absolute top-[9px] left-[12px] w-[calc(100%-12px)] h-[44px] bg-white border border-black z-0 transition-all duration-200 ease-out"></div>
+
+                                    {/* Front Layer (Button): Black #151414 BG - Positioned 0,0 (Top) */}
+                                    <div className="absolute top-0 left-0 w-[calc(100%-12px)] h-[44px] bg-[#151414] z-10 flex items-center justify-center gap-[7px] transition-all duration-200 ease-out group-hover:translate-x-[2px] group-hover:translate-y-[2px] group-active:translate-x-[6px] group-active:translate-y-[4px]">
+                                        <img src={pandaButtonIcon} alt="Icon" className="w-5 h-5 object-contain" />
+                                        <span className="text-[#FFFFFF] font-bold text-[16px] leading-[100%] tracking-[0%] font-sans">
+                                            Panda! check my Resume
+                                        </span>
+                                    </div>
+                                </div>
                             </div>
                             {/* Decorative circles */}
                             <div className="absolute -bottom-10 -right-10 w-32 h-32 bg-white/10 rounded-full"></div>
@@ -123,7 +135,14 @@ export default function AtsScanner() {
                     {/* Right Column: Accordion */}
                     <div className="lg:w-[55%] pt-4">
                         <div className="flex items-center gap-4 mb-8">
-                            <div className="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center text-2xl">🐼</div>
+                            <div className="relative w-12 h-12 flex-shrink-0 bg-[#FDE047] rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+                                <img src={headpanda} alt="Panda" className="w-10 h-10 object-contain translate-y-0.5" />
+                                <div className="absolute -bottom-1 -right-1 bg-[#EF4444] text-white rounded-full p-0.5 border-2 border-white shadow-sm flex items-center justify-center w-5 h-5">
+                                    <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                                    </svg>
+                                </div>
+                            </div>
                             <div>
                                 <h3 className="text-2xl font-bold text-[#0F1729]">Polish These Branches</h3>
                                 <p className="text-sm text-[#64748B]">Focus on these areas to help your resume climb higher and stand out in the career forest</p>
@@ -150,8 +169,8 @@ export default function AtsScanner() {
 
                                     {openIndex === idx && (
                                         <div className="px-5 pb-6 pt-0 border-t border-transparent">
-                                            <button className="flex items-center gap-2 bg-[#0F1729] text-white text-xs font-bold px-4 py-2 rounded-lg mb-4 hover:bg-black transition-colors">
-                                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                                            <button className="flex items-center gap-2 bg-[#0F1729] text-white text-xs font-bold px-4 py-2.5 rounded-lg mb-5 hover:bg-black transition-colors shadow-sm">
+                                                <img src={magicIcon} alt="Fix" className="w-3.5 h-3.5 object-contain" />
                                                 Fix it Panda!
                                             </button>
 

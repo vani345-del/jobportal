@@ -1,26 +1,95 @@
+import { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import rightFallingPanda from '../../assets/homepage/rightfallingpanda.png';
 import firstSwap from '../../assets/homepage/first_swap.png';
+import interviewPandas from '../../assets/homepage/interviewpandas.png'; // Placeholder for Step 2
+import companyLogos from '../../assets/homepage/companiy (1).png';
 import uploadIcon from '../../assets/homepage/Upload.png';
-import nlpEnhancement from '../../assets/homepage/nlp_enhancement.png';
+import magicIcon from '../../assets/homepage/magicicon.png';
 import jobSearch from '../../assets/homepage/job_search.png';
+import rollImage from '../../assets/homepage/roll.png';
+import bag from '../../assets/homepage/bag.png';
+import bell from '../../assets/homepage/bell.png';
+import microsoft from '../../assets/homepage/microsoft.png';
+
+// Imports for Step 2 Custom UI
+import facebookIcon from '../../assets/homepage/facebook.png';
+import amazonIcon from '../../assets/homepage/amazon.png';
+import appleIcon from '../../assets/homepage/apple.png';
+import netflixIcon from '../../assets/homepage/netflix.png';
+import googleIcon from '../../assets/homepage/google.png';
+import resumePreview from '../../assets/homepage/resume1.png';
+import aiAssistant from '../../assets/homepage/aiassestent.png';
+import benchmark from '../../assets/homepage/benchmark.png';
+import keywordStats from '../../assets/homepage/keyword.png';
 
 export default function ResumeUploadProcess() {
+    const [activeStep, setActiveStep] = useState(1);
+
+    // Auto-cycle steps
+    useEffect(() => {
+        const interval = setInterval(() => {
+            setActiveStep((prev) => (prev === 3 ? 1 : prev + 1));
+        }, 4000);
+        return () => clearInterval(interval);
+    }, []);
+
+    const steps = [
+        {
+            id: 1,
+            title: "01. Upload Resume for Review",
+            description: "Start by uploading your existing resume or create a new one from scratch.",
+            icon: uploadIcon,
+            image: firstSwap,
+            customIcon: false
+        },
+        {
+            id: 2,
+            title: "02 . The Polish Paw Resume",
+            description: "FAANG—company—approved resume, structured to meet top-tier hiring standards",
+            icon: magicIcon,
+            image: null, // Custom Render
+            customIcon: true
+        },
+        {
+            id: 3,
+            title: "03. Get Hired by Top Companies",
+            description: "Competitive compensation packages reaching $150,000 for top-tier candidates.",
+            icon: jobSearch,
+            image: rollImage,
+            customIcon: false
+        }
+    ];
+
     return (
-        <section className="w-full bg-[#10B981] pt-32 pb-20 px-4 md:px-8 relative overflow-hidden">
+        <section className="w-full bg-[#10B981] pt-32 pb-20 px-4 md:px-8 relative overflow-visible">
             {/* Panda Decoration (Top Left) */}
-            <div className="absolute top-0 left-0 w-[200px] md:w-[300px] lg:w-[400px] z-10 pointer-events-none">
+            <div className="absolute -top-8 md:-top-16 lg:-top-24 left-0 w-[150px] md:w-[280px] lg:w-[380px] z-10 pointer-events-none">
                 <img src={rightFallingPanda} alt="Playful Panda" className="w-full h-auto" />
             </div>
 
             <div className="mx-auto max-w-[1240px] relative z-20">
                 {/* Header Section */}
                 <div className="text-center mb-16 flex flex-col items-center">
-                    <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-[#1e293b] px-5 py-2 text-xs font-semibold text-white shadow-lg">
+                    <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-[#1e293b] px-4 py-1.5 text-xs font-semibold text-white shadow-lg border border-white/10">
                         <span>Whats Panda active</span>
                         <div className="flex items-center gap-1 opacity-70">
-                            <span className="w-1 h-1 bg-white rounded-full animate-pulse"></span>
-                            <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse delay-75"></span>
-                            <span className="w-2 h-2 bg-white rounded-full animate-pulse delay-150"></span>
+                            {/* Animated Signal Icon */}
+                            <motion.span
+                                animate={{ opacity: [0.4, 1, 0.4] }}
+                                transition={{ duration: 1.5, repeat: Infinity, delay: 0 }}
+                                className="w-1 h-1 bg-white rounded-full"
+                            />
+                            <motion.span
+                                animate={{ opacity: [0.4, 1, 0.4] }}
+                                transition={{ duration: 1.5, repeat: Infinity, delay: 0.2 }}
+                                className="w-1.5 h-1.5 bg-white rounded-full bg-transparent border border-white"
+                            />
+                            <motion.span
+                                animate={{ opacity: [0.4, 1, 0.4] }}
+                                transition={{ duration: 1.5, repeat: Infinity, delay: 0.4 }}
+                                className="w-2.5 h-2.5 bg-white rounded-full bg-transparent border border-white"
+                            />
                         </div>
                     </div>
 
@@ -29,7 +98,7 @@ export default function ResumeUploadProcess() {
                         with Panda's <span className="text-[#0F1729]">smart scan</span> 🐼
                     </h2>
 
-                    <p className="text-white/80 text-base md:text-lg max-w-2xl text-center font-medium">
+                    <p className="text-white/90 text-base md:text-lg max-w-2xl text-center font-medium">
                         Personalized AI coaching to scale your career canopy. Stop wandering the woods. Step into a smarter ecosystem
                     </p>
                 </div>
@@ -37,83 +106,249 @@ export default function ResumeUploadProcess() {
                 {/* Main Content (2 Cols) */}
                 <div className="flex flex-col lg:flex-row items-center gap-12 lg:gap-20">
 
-                    {/* Left Column: Image with Overlay */}
-                    <div className="lg:w-1/2 relative">
-                        {/* Main Image */}
-                        <div className="rounded-[32px] overflow-hidden shadow-2xl relative">
-                            <img src={firstSwap} alt="Resume Review" className="w-full h-auto object-cover min-h-[500px]" />
+                    {/* Left Column: Dynamic Image with Animation */}
+                    <div className="w-full lg:w-1/2 relative h-[400px] md:h-[500px] flex items-center justify-center">
+                        <AnimatePresence mode='wait'>
+                            <motion.div
+                                key={activeStep}
+                                initial={{ opacity: 0, x: -20, scale: 0.95 }}
+                                animate={{ opacity: 1, x: 0, scale: 1 }}
+                                exit={{ opacity: 0, x: 20, scale: 0.95 }}
+                                transition={{ duration: 0.5 }}
+                                className="relative w-full h-full z-10"
+                            >
+                                {/* Image Wrapper - Conditional Rendering */}
+                                <div className="w-full h-full rounded-[32px] overflow-hidden shadow-2xl bg-white border border-white/10 relative z-0 flex items-center justify-center">
 
-                        </div>
+                                    {(activeStep === 1 || activeStep === 3) && (
+                                        <img
+                                            src={steps[activeStep - 1].image}
+                                            alt={`Step ${activeStep}`}
+                                            className={`w-full h-full ${activeStep === 1 ? 'object-cover' : 'object-contain p-8 bg-white'}`}
+                                        />
+                                    )}
 
-                        {/* Upload Card Overlay - Moved Outside */}
-                        <div className="absolute bottom-8 right-4 md:-right-6 w-[240px] bg-white rounded-2xl p-4 shadow-2xl z-30">
-                            <h4 className="font-bold text-[#0F1729] mb-3 text-sm">Upload Resume</h4>
-                            <div className="border-2 border-dashed border-gray-200 rounded-xl p-4 flex flex-col items-center justify-center text-center bg-gray-50 mb-3">
-                                <svg className="w-6 h-6 text-gray-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                                </svg>
-                                <p className="text-[10px] text-gray-500 leading-relaxed max-w-[140px]">
-                                    Browse and chose the files you want to upload
-                                </p>
-                            </div>
-                            <div className="flex justify-center">
-                                <button className="w-8 h-8 bg-[#10B981] rounded-lg flex items-center justify-center text-white hover:bg-[#059669] transition-colors">
-                                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                    </svg>
-                                </button>
-                            </div>
-                        </div>
+                                    {activeStep === 2 && (
+                                        // Step 2 Custom UI
+                                        <div className="w-full h-full bg-[#E0F2FE] relative p-6 md:p-8 flex flex-col justify-center overflow-hidden">
+                                            {/* Background Pattern */}
+                                            <div className="absolute inset-0 bg-[linear-gradient(rgba(16,185,129,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(16,185,129,0.05)_1px,transparent_1px)] bg-[size:20px_20px] pointer-events-none"></div>
+
+                                            <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 relative z-10 max-w-[420px] mx-auto w-full transform scale-95 md:scale-100 transition-transform">
+                                                {/* Companies Header */}
+                                                <div className="flex items-center gap-3 mb-6">
+                                                    <div className="flex -space-x-2">
+                                                        <img src={facebookIcon} className="w-7 h-7 rounded-full border-2 border-white" alt="FB" />
+                                                        <img src={amazonIcon} className="w-7 h-7 rounded-full border-2 border-white bg-white object-contain p-0.5" alt="Amz" />
+                                                        <img src={appleIcon} className="w-7 h-7 rounded-full border-2 border-white bg-black p-0.5" alt="Apl" />
+                                                        <img src={netflixIcon} className="w-7 h-7 rounded-full border-2 border-white bg-black object-contain" alt="Nflx" />
+                                                        <img src={googleIcon} className="w-7 h-7 rounded-full border-2 border-white bg-white object-contain p-0.5" alt="Ggl" />
+                                                    </div>
+                                                    <span className="text-xs font-semibold text-gray-700">• john_resume.Pdf</span>
+                                                </div>
+
+                                                <div className="flex gap-4">
+                                                    {/* Resume Preview */}
+                                                    <div className="w-[45%] relative shadow-md rounded-lg overflow-hidden border border-gray-100">
+                                                        <img src={resumePreview} alt="Resume" className="w-full h-auto object-cover opacity-90" />
+                                                    </div>
+
+                                                    {/* Stats Column */}
+                                                    <div className="w-[55%] flex flex-col gap-3">
+                                                        {/* AI Assistant */}
+                                                        <motion.img
+                                                            initial={{ scale: 0.9, opacity: 0 }}
+                                                            animate={{ scale: 1, opacity: 1 }}
+                                                            transition={{ delay: 0.2 }}
+                                                            src={aiAssistant}
+                                                            alt="AI Assistant"
+                                                            className="w-full rounded-xl shadow-sm border border-blue-50"
+                                                        />
+
+                                                        <div className="flex gap-2 items-center">
+                                                            {/* Benchmark */}
+                                                            <div className="w-1/2 flex flex-col items-center">
+                                                                <img src={benchmark} alt="Benchmark" className="w-14 h-14 object-contain" />
+                                                                <span className="text-[10px] font-bold text-gray-700 mt-1">92%</span>
+                                                                <span className="text-[8px] text-gray-500">Benchmark</span>
+                                                            </div>
+
+                                                            {/* Keyword */}
+                                                            <motion.div
+                                                                initial={{ x: 20, opacity: 0 }}
+                                                                animate={{ x: 0, opacity: 1 }}
+                                                                transition={{ delay: 0.4 }}
+                                                                className="w-1/2"
+                                                            >
+                                                                <img src={keywordStats} alt="Keywords" className="w-full rounded-lg shadow-sm" />
+                                                            </motion.div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* View Result Button */}
+                                                <button className="w-full mt-6 bg-[#166534] text-white text-sm font-bold py-2.5 rounded-lg shadow-md hover:bg-[#15803d]">
+                                                    View Result
+                                                </button>
+
+                                                {/* Floating Badges */}
+                                                <motion.div
+                                                    initial={{ y: 20, opacity: 0 }}
+                                                    animate={{ y: 0, opacity: 1 }}
+                                                    transition={{ delay: 0.5 }}
+                                                    className="absolute -bottom-4 -left-4 bg-white rounded-xl shadow-[0px_8px_16px_rgba(0,0,0,0.1)] p-3 border border-gray-100 flex flex-col items-center"
+                                                >
+                                                    <span className="text-[10px] text-gray-500 font-semibold uppercase">ATS Score</span>
+                                                    <div className="text-2xl font-bold text-green-600 flex items-center">
+                                                        <span className="text-lg mr-1">↑</span>62%
+                                                    </div>
+                                                </motion.div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Step 1 Overlay Card (Only visible on Step 1) */}
+                                {activeStep === 1 && (
+                                    <motion.div
+                                        initial={{ y: 20, opacity: 0 }}
+                                        animate={{ y: 0, opacity: 1 }}
+                                        transition={{ delay: 0.3 }}
+                                        className="absolute bottom-12 right-4 md:-right-24 w-[220px] md:w-[240px] bg-white rounded-2xl p-4 shadow-[0px_20px_40px_rgba(0,0,0,0.2)] z-30"
+                                    >
+                                        <h4 className="font-bold text-[#0F1729] mb-3 text-sm">Upload Resume</h4>
+                                        <div className="border-2 border-dashed border-gray-200 rounded-xl p-4 flex flex-col items-center justify-center text-center bg-gray-50 mb-3">
+                                            <svg className="w-6 h-6 text-gray-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                                            </svg>
+                                            <p className="text-[10px] text-gray-500 leading-relaxed max-w-[140px]">
+                                                Browse and chose the files you want to upload
+                                            </p>
+                                        </div>
+                                        <div className="flex justify-center">
+                                            <button className="w-8 h-8 bg-[#10B981] rounded-lg flex items-center justify-center text-white hover:bg-[#059669] transition-colors shadow-lg">
+                                                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </motion.div>
+                                )}
+                                {/* Step 3 Notification Overlay (Only visible on Step 3) */}
+                                {activeStep === 3 && (
+                                    <div className="absolute top-6 right-6 z-30 flex flex-col pointer-events-none">
+                                        {/* Notification 1 (Top - Bag) */}
+                                        <motion.div
+                                            initial={{ x: 50, opacity: 0 }}
+                                            animate={{ x: 0, opacity: 1 }}
+                                            transition={{ delay: 0.3 }}
+                                            className="bg-white rounded-lg shadow-xl flex items-center px-3 py-2.5 gap-2 border border-blue-50 max-w-[180px] z-10 relative"
+                                        >
+                                            <div className="w-6 h-6 rounded-full bg-[#3B82F6] flex items-center justify-center flex-shrink-0">
+                                                <img src={bag} alt="Bag" className="w-3.5 h-3.5 object-contain brightness-0 invert" />
+                                            </div>
+                                            <div className="flex flex-col min-w-0">
+                                                <p className="font-bold text-[#1E293B] text-[9px] leading-tight">New Job Alert!</p>
+                                                <p className="font-medium text-[#64748B] text-[8px] truncate">got new jobs click to explore</p>
+                                            </div>
+                                            <span className="ml-auto font-bold text-[#2463EB] text-[7px] whitespace-nowrap">Now</span>
+                                        </motion.div>
+
+                                        {/* Notification 2 (Middle - Microsoft) */}
+                                        <motion.div
+                                            initial={{ x: 50, opacity: 0 }}
+                                            animate={{ x: 0, opacity: 1 }}
+                                            transition={{ delay: 0.5 }}
+                                            className="bg-white rounded-lg shadow-xl flex items-center px-3 py-2.5 gap-2 border border-blue-50 max-w-[190px] -mt-5 ml-6 z-20 relative"
+                                        >
+                                            <div className="w-6 h-6 rounded-full bg-white border border-gray-100 flex items-center justify-center flex-shrink-0 p-1">
+                                                <img src={microsoft} alt="Microsoft" className="w-full h-full object-contain" />
+                                            </div>
+                                            <div className="flex flex-col min-w-0 flex-1">
+                                                <p className="font-bold text-[#1E293B] text-[9px] leading-tight">New Job Alert!</p>
+                                                <p className="font-medium text-[#64748B] text-[8px] truncate">new position Microsoft matching..</p>
+                                            </div>
+                                        </motion.div>
+
+                                        {/* Notification 3 (Bottom - Bell) */}
+                                        <motion.div
+                                            initial={{ x: 50, opacity: 0 }}
+                                            animate={{ x: 0, opacity: 1 }}
+                                            transition={{ delay: 0.7 }}
+                                            className="bg-white rounded-lg shadow-xl flex items-center px-3 py-2.5 gap-2 border border-blue-50 max-w-[210px] -mt-5 ml-12 z-30 relative"
+                                        >
+                                            <div className="w-6 h-6 rounded-full bg-indigo-50 flex items-center justify-center flex-shrink-0">
+                                                <img src={bell} alt="Bell" className="w-3.5 h-3.5 object-contain" />
+                                            </div>
+                                            <div className="flex flex-col min-w-0 flex-1">
+                                                <p className="font-bold text-[#1E293B] text-[9px] leading-tight">New Job Alert!</p>
+                                                <p className="font-medium text-[#64748B] text-[8px] leading-snug mt-0.5">
+                                                    Hurray lot of opening are available <span className="text-[#2463EB] font-bold underline decoration-blue-200">Apply Now!</span>
+                                                </p>
+                                            </div>
+                                        </motion.div>
+                                    </div>
+                                )}
+
+                            </motion.div>
+                        </AnimatePresence>
                     </div>
 
-                    {/* Right Column: Stepper */}
-                    <div className="lg:w-1/2 flex flex-col gap-8 relative pl-6 lg:pl-0">
+                    {/* Right Column: Stepper List */}
+                    <div className="w-full lg:w-1/2 flex flex-col gap-6 relative pl-4 lg:pl-0">
                         {/* Connecting Line */}
-                        <div className="absolute left-[45px] lg:left-[27px] top-12 bottom-12 w-1 bg-white/30 rounded-full hidden md:block"></div>
+                        <div className="absolute left-[34px] lg:left-[27px] top-12 bottom-12 w-1 bg-white/20 rounded-full hidden md:block"></div>
 
-                        {/* Step 1 (Active) */}
-                        <div className="relative flex items-start gap-6 bg-white rounded-2xl p-6 shadow-lg z-10 w-full max-w-[500px]">
-                            {/* Line Cover (for clean connector) */}
-                            <div className="absolute -left-[6px] top-1/2 -translate-y-1/2 w-4 h-16 bg-[#10B981] hidden md:block"></div>
-                            {/* Connector Dot (Hidden for Card) */}
+                        {steps.map((step) => {
+                            const isActive = activeStep === step.id;
 
-                            <div className="w-14 h-14 rounded-xl bg-[#334155] flex items-center justify-center flex-shrink-0 shadow-md">
-                                <img src={uploadIcon} alt="Upload" className="w-8 h-8 object-contain" />
-                            </div>
-                            <div>
-                                <h3 className="text-xl font-bold text-[#0F1729] mb-2">01. Upload Resume for Review</h3>
-                                <p className="text-sm text-[#64748B] leading-relaxed">
-                                    Start by uploading your existing resume or create a new one from scratch.
-                                </p>
-                            </div>
-                        </div>
+                            return (
+                                <div
+                                    key={step.id}
+                                    className={`relative flex items-start lg:items-center gap-6 z-10 w-full transition-all duration-300 cursor-pointer ${isActive
+                                        ? 'bg-white rounded-2xl p-6 shadow-[0px_8px_24px_rgba(0,0,0,0.12)] scale-[1.02]'
+                                        : 'p-4 opacity-80 hover:opacity-100'
+                                        }`}
+                                    onClick={() => setActiveStep(step.id)}
+                                >
+                                    {isActive && (
+                                        <motion.div
+                                            layoutId="activeIndicator"
+                                            className="absolute -left-[6px] top-1/2 -translate-y-1/2 w-1.5 h-12 bg-[#0F1729] rounded-r-full hidden md:block" // Black indicator instead of green
+                                        />
+                                    )}
 
-                        {/* Step 2 */}
-                        <div className="relative flex items-center gap-6 z-10 w-full max-w-[500px]">
-                            <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0 backdrop-blur-sm border border-white/20">
-                                <img src={nlpEnhancement} alt="Polish" className="w-7 h-7 object-contain brightness-0 invert" />
-                            </div>
-                            <div>
-                                <h3 className="text-xl font-bold text-white mb-2">02 . The Polish Paw Resume</h3>
-                                <p className="text-sm text-white/80 leading-relaxed font-medium">
-                                    FAANG—company—approved resume, structured to meet top-tier hiring standards
-                                </p>
-                            </div>
-                        </div>
+                                    {/* Icon Container */}
+                                    <div className={`w-12 h-12 md:w-14 md:h-14 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${isActive
+                                        ? 'bg-[#334155] shadow-md'
+                                        : 'bg-white/10 border border-white/20 backdrop-blur-sm'
+                                        }`}>
+                                        {step.customIcon && step.id === 2 ? (
+                                            /* Filter/Funnel Icon for Step 2 */
+                                            <svg className={`w-6 h-6 md:w-8 md:h-8 ${isActive ? 'text-white' : 'text-white'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                                            </svg>
+                                        ) : (
+                                            <img
+                                                src={step.icon}
+                                                alt={step.title}
+                                                className={`w-6 h-6 md:w-8 md:h-8 object-contain ${isActive ? '' : 'brightness-0 invert'}`}
+                                            />
+                                        )}
+                                    </div>
 
-                        {/* Step 3 */}
-                        <div className="relative flex items-center gap-6 z-10 w-full max-w-[500px]">
-                            <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0 backdrop-blur-sm border border-white/20">
-                                <img src={jobSearch} alt="Hired" className="w-8 h-8 object-contain brightness-0 invert" />
-                            </div>
-                            <div>
-                                <h3 className="text-xl font-bold text-white mb-2">03. Get Hired by Top Companies</h3>
-                                <p className="text-sm text-white/80 leading-relaxed font-medium">
-                                    Competitive compensation packages reaching $150,000 for top-tier candidates.
-                                </p>
-                            </div>
-                        </div>
-
+                                    {/* Text Content */}
+                                    <div className="flex-1">
+                                        <h3 className={`text-lg md:text-xl font-bold mb-1 md:mb-2 transition-colors ${isActive ? 'text-[#0F1729]' : 'text-white'}`}>
+                                            {step.title}
+                                        </h3>
+                                        <p className={`text-sm leading-relaxed transition-colors ${isActive ? 'text-[#64748B]' : 'text-white/80 font-medium'}`}>
+                                            {step.description}
+                                        </p>
+                                    </div>
+                                </div>
+                            );
+                        })}
                     </div>
                 </div>
             </div>
