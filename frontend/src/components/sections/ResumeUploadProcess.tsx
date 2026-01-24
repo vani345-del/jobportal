@@ -2,8 +2,6 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import rightFallingPanda from '../../assets/homepage/rightfallingpanda.png';
 import firstSwap from '../../assets/homepage/first_swap.png';
-import interviewPandas from '../../assets/homepage/interviewpandas.png'; // Placeholder for Step 2
-import companyLogos from '../../assets/homepage/companiy (1).png';
 import uploadIcon from '../../assets/homepage/Upload.png';
 import magicIcon from '../../assets/homepage/magicicon.png';
 import jobSearch from '../../assets/homepage/job_search.png';
@@ -122,7 +120,7 @@ export default function ResumeUploadProcess() {
 
                                     {(activeStep === 1 || activeStep === 3) && (
                                         <img
-                                            src={steps[activeStep - 1].image}
+                                            src={steps[activeStep - 1].image || ''}
                                             alt={`Step ${activeStep}`}
                                             className={`w-full h-full ${activeStep === 1 ? 'object-cover' : 'object-contain p-8 bg-white'}`}
                                         />
