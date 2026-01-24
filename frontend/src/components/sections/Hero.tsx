@@ -59,7 +59,7 @@ export default function Hero() {
                 </p>
 
                 {/* 4. CTA Buttons */}
-                <div className="mt-3 flex flex-col sm:flex-row items-center gap-3 w-full justify-center">
+                <div className="mt-3 flex flex-row items-center gap-3 w-full justify-center">
                     <Link to="/register" className="h-[38px] min-w-[130px] flex items-center justify-center border-2 border-black bg-white text-[12px] md:text-[14px] font-bold text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[1px_1px_0px_0px_#000000]">
                         Start Free trial
                     </Link>
@@ -74,44 +74,44 @@ export default function Hero() {
 
                 {/* 1. Reading Panda (Left) */}
                 <div
-                    className={`absolute bottom-[16%] left-[2%] md:left-[5%] w-[20%] md:w-[13%] min-w-[100px] md:min-w-[150px] transition-all duration-700 ease-out transform ${visiblePandas >= 1 ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-12 scale-95'}`}
+                    className={`absolute bottom-[1%] left-[-2%] md:left-[5%] w-[28%] md:w-[13%] min-w-[100px] md:min-w-[150px] transition-all duration-700 ease-out transform ${visiblePandas >= 1 ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-12 scale-95'}`}
                 >
                     <img src={readingPanda} alt="Reading Panda" className="w-full h-auto drop-shadow-xl" />
                     <img
                         src={atsscore}
                         alt="ATS Score 92%"
-                        className={`absolute -top-6 md:-top-10 left-[50%] md:left-[60%] w-[100px] md:w-[140px] transition-all delay-500 duration-500 ${visiblePandas >= 1 ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`}
+                        className={`absolute -top-6 md:-top-10 left-[20%] md:left-[60%] w-[80px] md:w-[140px] transition-all delay-500 duration-500 ${visiblePandas >= 1 ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`}
                     />
                 </div>
 
-                {/* 2. Sleeping Panda (Center-Left) */}
+                {/* 2. Sleeping Panda (Center-Left) - Hidden on Mobile */}
                 <div
-                    className={`absolute bottom-[8%] left-[30%] md:left-[35%] w-[20%] md:w-[14%] min-w-[110px] md:min-w-[150px] transition-all duration-700 ease-out transform ${visiblePandas >= 2 ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-12 scale-95'}`}
+                    className={`hidden lg:block absolute bottom-[8%] left-[30%] md:left-[35%] w-[20%] md:w-[14%] min-w-[110px] md:min-w-[150px] transition-all duration-700 ease-out transform ${visiblePandas >= 2 ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-12 scale-95'}`}
                 >
                     <img src={sleepingPanda} alt="Sleeping Panda" className="w-full h-auto drop-shadow-lg" />
                 </div>
 
                 {/* 3. Interview Pandas (Center-Right) */}
                 <div
-                    className={`absolute bottom-[10%] right-[20%] md:right-[25%] w-[22%] md:w-[15%] min-w-[120px] md:min-w-[170px] transition-all duration-700 ease-out transform ${visiblePandas >= 3 ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-12 scale-95'}`}
+                    className={`absolute bottom-[2%] right-[35%] md:right-[25%] w-[28%] md:w-[15%] min-w-[110px] md:min-w-[170px] transition-all duration-700 ease-out transform ${visiblePandas >= 3 ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-12 scale-95'}`}
                 >
                     <img src={interviewPandas} alt="Interview Pandas" className="w-full h-auto drop-shadow-xl" />
                     <img
                         src={consultation}
                         alt="1:1 Consultation"
-                        className={`absolute -top-8 md:-top-16 left-1/2 -translate-x-1/2 w-[100px] md:w-[150px] transition-all delay-500 duration-500 ${visiblePandas >= 3 ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`}
+                        className={`absolute -top-8 md:-top-16 left-1/2 -translate-x-1/2 w-[90px] md:w-[150px] z-50 transition-all delay-500 duration-500 ${visiblePandas >= 3 ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`}
                     />
                 </div>
 
                 {/* 4. Rock Panda (Right) */}
                 <div
-                    className={`absolute bottom-[14%] right-[-5%] md:right-[-2%] w-[24%] md:w-[17%] min-w-[130px] md:min-w-[190px] transition-all duration-700 ease-out transform ${visiblePandas >= 4 ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-12 scale-95'}`}
+                    className={`absolute bottom-[3%] right-[-5%] md:right-[-2%] w-[32%] md:w-[17%] min-w-[120px] md:min-w-[190px] transition-all duration-700 ease-out transform ${visiblePandas >= 4 ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-12 scale-95'}`}
                 >
                     <img src={rockPanda} alt="Panda on Rock" className="w-full h-auto drop-shadow-2xl" />
                     <img
                         src={applyJobs}
                         alt="Apply Jobs"
-                        className={`absolute top-[0%] -left-[10px] md:-left-[30px] w-[90px] md:w-[120px] transition-all delay-500 duration-500 ${visiblePandas >= 4 ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`}
+                        className={`absolute top-[-15%] md:top-[0%] -left-[10px] md:-left-[30px] w-[80px] md:w-[120px] transition-all delay-500 duration-500 ${visiblePandas >= 4 ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`}
                     />
                 </div>
 
