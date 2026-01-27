@@ -3,32 +3,32 @@ import grass from '../../assets/homepage/grass.png';
 
 export default function CareerCta() {
     return (
-        <section className="w-full relative pt-20 pb-0 overflow-visible" style={{ background: 'linear-gradient(360deg, #FFFFFF 0%, #B3EBFA 100%)' }}>
+        <section className="w-full relative pt-16 md:pt-20 pb-0 overflow-visible" style={{ background: 'linear-gradient(360deg, #FFFFFF 0%, #B3EBFA 100%)' }}>
             {/* Background Grass */}
             <div className="absolute bottom-0 left-0 right-0 w-full h-[80px] md:h-[140px] z-40 pointer-events-none">
                 <img src={grass} alt="Grass Field" className="w-full h-full object-cover object-top" />
             </div>
 
-            <div className="mx-auto max-w-[1240px] px-4 md:px-8 relative z-20 flex flex-col items-center pb-4">
+            <div className="container-responsive mx-auto max-w-[1240px] relative z-20 flex flex-col items-center pb-4">
 
                 {/* Heading */}
                 <h2 className="text-3xl md:text-5xl font-bold text-[#0F1729] leading-tight mb-4 text-center">
                     "Scale fast, pay calm. Panda<br />
                     hates <span className="text-[#10B981]">pricing surprises.</span>
                 </h2>
-                <p className="text-[#64748B] text-base mb-12 md:mb-16 text-center max-w-lg"> {/* Reduced spacing */}
+                <p className="text-[#64748B] text-base mb-12 md:mb-16 text-center max-w-lg px-4">
                     Choose the plan that fits your career goals
                 </p>
 
                 {/* Pricing Cards Container */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-end w-full max-w-[1024px] pb-10"> {/* Gap 32px, Width 1024px */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-end w-full max-w-[1024px] pb-10">
 
-                    {/* Free Plan - 320x390 */}
-                    <div className="bg-white rounded-[16px] p-8 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full lg:w-[320px] h-auto lg:h-[390px] border border-transparent relative z-10 mb-8 lg:mb-0">
+                    {/* Free Plan */}
+                    <div className="order-2 lg:order-1 bg-white rounded-[24px] p-6 md:p-8 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full h-auto min-h-[390px] border border-transparent relative z-10 mb-8 lg:mb-0">
                         <h3 className="text-xl font-bold text-[#0F1729] mb-4">Free</h3>
                         <div className="flex items-baseline gap-1 mb-2">
-                            <span className="text-5xl font-bold text-[#0F1729]">$0</span>
-                            <span className="text-[#64748B] text-sm">/month</span>
+                            <span className="text-4xl md:text-5xl font-bold text-[#0F1729]">$0</span>
+                            <span className="text-[#64748B] text-xs md:text-sm">/month</span>
                         </div>
                         <p className="text-[#64748B] text-xs mb-6">Perfect for getting started</p>
 
@@ -56,10 +56,10 @@ export default function CareerCta() {
                         </button>
                     </div>
 
-                    {/* Basic Plan - 320x454 */}
-                    <div className="relative z-30 w-full lg:w-[320px] mb-8 lg:mb-0">
+                    {/* Basic Plan (Popular) */}
+                    <div className="order-1 lg:order-2 relative z-30 w-full mb-8 lg:mb-0">
                         {/* Peeking Panda */}
-                        <div className="absolute -top-[80px] left-1/2 -translate-x-1/2 w-[140px] z-10">
+                        <div className="absolute -top-[60px] md:-top-[80px] left-1/2 -translate-x-1/2 w-[120px] md:w-[140px] z-10">
                             <img src={headpanda} alt="Panda" className="w-full h-auto drop-shadow-md" />
                         </div>
 
@@ -68,11 +68,11 @@ export default function CareerCta() {
                             <span className="text-yellow-400">🔥</span> Most Popular
                         </div>
 
-                        <div className="bg-[#2563EB] rounded-[16px] p-8 shadow-2xl flex flex-col items-center text-center w-full h-auto lg:h-[454px] border border-[#2563EB] text-white relative overflow-hidden">
+                        <div className="bg-[#2563EB] rounded-[24px] p-6 md:p-8 shadow-2xl flex flex-col items-center text-center w-full h-auto min-h-[454px] border border-[#2563EB] text-white relative overflow-hidden">
                             <h3 className="text-xl font-bold mb-3 relative z-10">Basic</h3>
                             <div className="flex items-baseline gap-1 mb-2 relative z-10">
-                                <span className="text-5xl font-bold">$9.99</span>
-                                <span className="text-white/70 text-sm">/month</span>
+                                <span className="text-4xl md:text-5xl font-bold">$9.99</span>
+                                <span className="text-white/70 text-xs md:text-sm">/month</span>
                             </div>
                             <p className="text-white/70 text-xs mb-6 relative z-10">Great for active job seekers</p>
 
@@ -98,15 +98,14 @@ export default function CareerCta() {
                         </div>
                     </div>
 
-                    {/* Premium Plan - 320x486 */}
-                    <div className="bg-white rounded-[16px] p-8 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full lg:w-[320px] h-auto lg:h-[486px] border border-transparent relative z-10">
+                    {/* Premium Plan */}
+                    <div className="order-3 lg:order-3 bg-white rounded-[24px] p-6 md:p-8 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full h-auto min-h-[486px] border border-transparent relative z-10">
                         <h3 className="text-xl font-bold text-[#0F1729] mb-4">Premium</h3>
                         <div className="flex items-baseline gap-1 mb-2">
-                            <span className="text-5xl font-bold text-[#0F1729]">$19.99</span>
-                            <span className="text-[#64748B] text-sm">/month</span>
+                            <span className="text-4xl md:text-5xl font-bold text-[#0F1729]">$19.99</span>
+                            <span className="text-[#64748B] text-xs md:text-sm">/month</span>
                         </div>
                         <p className="text-[#64748B] text-xs mb-6">For serious career growth</p>
-
                         <ul className="space-y-3 mb-6 text-left w-full pl-2">
                             {[
                                 "Everything in Basic",

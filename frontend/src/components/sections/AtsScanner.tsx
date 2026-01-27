@@ -47,11 +47,11 @@ export default function AtsScanner() {
     ];
 
     return (
-        <section className="w-full bg-[#fcfbf7] py-20 px-4 md:px-8">
-            <div className="mx-auto max-w-[1200px]">
+        <section className="w-full bg-[#fcfbf7] py-16 md:py-24 px-4 md:px-8">
+            <div className="container-responsive mx-auto max-w-[1240px]">
 
                 {/* Header Section */}
-                <div className="text-center mb-16 flex flex-col items-center">
+                <div className="text-center mb-12 md:mb-16 flex flex-col items-center">
                     <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-[#1e293b] pl-4 pr-2 py-1.5 text-xs font-semibold text-white shadow-lg border border-[#334155]">
                         <span className="tracking-wide">How Panda AI magic...</span>
                         <div className="w-6 h-6 flex items-center justify-center">
@@ -64,27 +64,27 @@ export default function AtsScanner() {
                         with Panda's <span className="text-[#10B981]">smart scan</span> 🐼
                     </h2>
 
-                    <p className="text-[#64748B] text-base md:text-lg max-w-2xl text-center">
+                    <p className="text-[#64748B] text-base md:text-lg max-w-2xl text-center px-4">
                         Personalized AI coaching to scale your career canopy. Stop wandering the woods. Step into a smarter ecosystem
                     </p>
                 </div>
 
                 {/* Main Content Card */}
-                <div className="bg-white rounded-[32px] p-6 md:p-12 shadow-sm border border-gray-100 flex flex-col lg:flex-row gap-12 lg:gap-16">
+                <div className="bg-white rounded-[24px] md:rounded-[32px] p-6 md:p-12 shadow-sm border border-gray-100 flex flex-col lg:flex-row gap-8 lg:gap-16">
 
                     {/* Left Column: Graphics & Score */}
-                    <div className="lg:w-[45%] flex flex-col items-center">
-                        <div className="relative w-full max-w-[320px] aspect-square flex items-center justify-center mb-6">
+                    <div className="lg:w-[45%] flex flex-col items-center shrink-0">
+                        <div className="relative w-full max-w-[280px] md:max-w-[320px] aspect-square flex items-center justify-center mb-6 mt-8 lg:mt-0">
                             {/* Speech Bubble */}
                             <div className="absolute top-0 right-0 z-20 bg-[#F0FDF4] text-[#166534] text-[10px] font-bold px-3 py-1.5 rounded-full shadow-sm rounded-bl-none transform translate-x-2 -translate-y-2">
                                 Hey, just a little<br />more, please
                             </div>
 
                             {/* Panda Head (replicated positioning) */}
-                            <img src={headpanda} alt="Panda" className="absolute top-[-45px] left-1/2 -translate-x-1/2 w-32 z-0" />
+                            <img src={headpanda} alt="Panda" className="absolute top-[-45px] left-1/2 -translate-x-1/2 w-28 md:w-32 z-0" />
 
                             {/* Circular Score Meter (Custom SVG) */}
-                            <div className="relative z-10 w-64 h-64">
+                            <div className="relative z-10 w-56 h-56 md:w-64 md:h-64">
                                 <svg viewBox="0 0 100 100" className="w-full h-full transform -rotate-90">
                                     {/* Track */}
                                     <circle cx="50" cy="50" r="45" stroke="#E2E8F0" strokeWidth="8" fill="none" />
@@ -92,7 +92,7 @@ export default function AtsScanner() {
                                     <circle cx="50" cy="50" r="45" stroke="#F97316" strokeWidth="8" fill="none" strokeDasharray="283" strokeDashoffset="36" strokeLinecap="round" />
                                 </svg>
                                 <div className="absolute inset-0 flex flex-col items-center justify-center pt-4">
-                                    <span className="text-6xl font-bold text-[#F97316]">87<span className="text-2xl text-[#64748B] font-normal">/100</span></span>
+                                    <span className="text-5xl md:text-6xl font-bold text-[#F97316]">87<span className="text-xl md:text-2xl text-[#64748B] font-normal">/100</span></span>
                                 </div>
                             </div>
                         </div>
@@ -112,15 +112,15 @@ export default function AtsScanner() {
                                 <p className="text-xs opacity-90 mb-4 leading-relaxed">
                                     Explore all 26 metrics with a detailed breakdown and actionable tips to help you level up, one smart move at a time
                                 </p>
-                                {/* Custom Layered Button: 303x53 Container */}
-                                <div className="relative w-full md:w-[303px] h-[53px] group cursor-pointer select-none">
-                                    {/* Back Layer (Shadow/Stroke): White BG, Black Border - Positioned 12,9 (Down) */}
-                                    <div className="absolute top-[9px] left-[12px] w-[calc(100%-12px)] h-[44px] bg-white border border-black z-0 transition-all duration-200 ease-out"></div>
+                                {/* Custom Layered Button: Container */}
+                                <div className="relative w-full h-[50px] group cursor-pointer select-none">
+                                    {/* Back Layer (Shadow/Stroke) */}
+                                    <div className="absolute top-[8px] left-[8px] w-[calc(100%-8px)] h-[44px] bg-white border border-black z-0 transition-all duration-200 ease-out"></div>
 
-                                    {/* Front Layer (Button): Black #151414 BG - Positioned 0,0 (Top) */}
-                                    <div className="absolute top-0 left-0 w-[calc(100%-12px)] h-[44px] bg-[#151414] z-10 flex items-center justify-center gap-[7px] transition-all duration-200 ease-out group-hover:translate-x-[2px] group-hover:translate-y-[2px] group-active:translate-x-[6px] group-active:translate-y-[4px]">
+                                    {/* Front Layer (Button) */}
+                                    <div className="absolute top-0 left-0 w-[calc(100%-8px)] h-[44px] bg-[#151414] z-10 flex items-center justify-center gap-[7px] transition-all duration-200 ease-out group-hover:translate-x-[2px] group-hover:translate-y-[2px] group-active:translate-x-[6px] group-active:translate-y-[4px]">
                                         <img src={pandaButtonIcon} alt="Icon" className="w-5 h-5 object-contain" />
-                                        <span className="text-[#FFFFFF] font-bold text-[16px] leading-[100%] tracking-[0%] font-sans">
+                                        <span className="text-[#FFFFFF] font-bold text-[14px] md:text-[16px] leading-[100%] tracking-[0%] font-sans whitespace-nowrap overflow-hidden text-ellipsis px-2">
                                             Panda! check my Resume
                                         </span>
                                     </div>
@@ -133,7 +133,7 @@ export default function AtsScanner() {
                     </div>
 
                     {/* Right Column: Accordion */}
-                    <div className="lg:w-[55%] pt-4">
+                    <div className="lg:w-[55%] pt-4 w-full">
                         <div className="flex items-center gap-4 mb-8">
                             <div className="relative w-12 h-12 flex-shrink-0 bg-[#FDE047] rounded-full flex items-center justify-center border-2 border-white shadow-sm">
                                 <img src={headpanda} alt="Panda" className="w-10 h-10 object-contain translate-y-0.5" />
@@ -144,7 +144,7 @@ export default function AtsScanner() {
                                 </div>
                             </div>
                             <div>
-                                <h3 className="text-2xl font-bold text-[#0F1729]">Polish These Branches</h3>
+                                <h3 className="text-xl md:text-2xl font-bold text-[#0F1729]">Polish These Branches</h3>
                                 <p className="text-sm text-[#64748B]">Focus on these areas to help your resume climb higher and stand out in the career forest</p>
                             </div>
                         </div>
@@ -153,7 +153,7 @@ export default function AtsScanner() {
                             {accordions.map((item, idx) => (
                                 <div key={idx} className={`border rounded-2xl transition-all duration-300 ${openIndex === idx ? 'border-[#10B981] bg-white shadow-md' : 'border-gray-200 bg-white'}`}>
                                     <div
-                                        className="flex items-center justify-between p-5 cursor-pointer"
+                                        className="flex items-center justify-between p-5 cursor-pointer select-none"
                                         onClick={() => setOpenIndex(openIndex === idx ? -1 : idx)}
                                     >
                                         <h4 className="text-lg font-bold text-[#0F1729]">{item.title}</h4>

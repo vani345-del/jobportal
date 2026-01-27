@@ -17,7 +17,7 @@ export default function FaqSection() {
     return (
         <section className="w-full bg-white relative overflow-hidden pt-16 md:pt-24 pb-0">
 
-            <div className="mx-auto max-w-[1240px] px-4 md:px-8 relative z-20 flex flex-col lg:flex-row gap-12 lg:gap-24 mb-0">
+            <div className="container-responsive mx-auto max-w-[1240px] px-4 md:px-8 relative z-20 flex flex-col lg:flex-row gap-8 lg:gap-24 mb-0">
 
                 {/* Left Content */}
                 <div className="lg:w-[40%] flex flex-col items-center lg:items-start text-center lg:text-left relative z-20">

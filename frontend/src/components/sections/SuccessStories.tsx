@@ -38,7 +38,7 @@ export default function SuccessStories() {
     ];
 
     return (
-        <section className="w-full bg-[#FAF9F5] py-24 px-4 relative overflow-hidden">
+        <section className="w-full bg-[#FAF9F5] py-16 md:py-24 px-4 relative overflow-hidden">
             {/* Custom Animation Styles */}
             <style>{`
                 @keyframes scroll {
@@ -63,28 +63,28 @@ export default function SuccessStories() {
                 />
             </div>
 
-            <div className="mx-auto max-w-[1400px]">
+            <div className="container-responsive mx-auto max-w-[1400px]">
                 {/* Header */}
-                <div className="text-center mb-16 max-w-3xl mx-auto pt-16 md:pt-24">
+                <div className="text-center mb-12 md:mb-16 max-w-3xl mx-auto pt-8 md:pt-16">
                     <div className="inline-block bg-[#0F1729] text-white text-xs font-bold px-4 py-1.5 rounded-full mb-6">
                         Testimonial
                     </div>
-                    <h2 className="text-4xl md:text-5xl font-bold text-[#0F1729] leading-tight mb-4">
+                    <h2 className="text-3xl md:text-5xl font-bold text-[#0F1729] leading-tight mb-4">
                         Success Stories Powered by<br />
                         Panda's Smart ATS Scan
                     </h2>
-                    <p className="text-[#64748B] text-base md:text-lg">
+                    <p className="text-[#64748B] text-base md:text-lg px-4">
                         Real users. Real improvements. Panda's ATS scan delivers clear insights that help resumes pass filters and catch recruiter attention
                     </p>
                 </div>
 
                 {/* Marquee Container wrapper for hover pause */}
-                <div className="group overflow-hidden -mx-4 md:-mx-8 py-4 mb-16">
+                <div className="group overflow-hidden -mx-4 md:-mx-8 py-4 mb-8 md:mb-16">
                     {/* Sliding Track */}
-                    <div className="flex gap-6 w-max animate-scroll px-4">
+                    <div className="flex gap-4 md:gap-6 w-max animate-scroll px-4">
                         {/* Duplicate list to create seamless loop */}
                         {[...testimonials, ...testimonials].map((item, idx) => (
-                            <div key={idx} className="w-[320px] md:w-[360px] flex-shrink-0 bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col h-full hover:shadow-md transition-shadow">
+                            <div key={idx} className="w-[280px] md:w-[360px] flex-shrink-0 bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col h-full hover:shadow-md transition-shadow">
                                 {/* Stars */}
                                 <div className="flex gap-1 mb-4">
                                     {[...Array(5)].map((_, i) => (

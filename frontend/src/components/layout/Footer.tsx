@@ -1,14 +1,14 @@
-import logo from '../../assets/homepage/whitelogo.png';
+
+
 
 export default function Footer() {
     return (
         <footer className="w-full bg-[#1A1A1A] text-white pt-16 pb-8 px-4 md:px-8">
-            <div className="mx-auto max-w-[1240px]">
+            <div className="container-responsive mx-auto max-w-[1240px]">
                 {/* Top Section: Logo & Newsletter */}
                 <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-10 mb-12">
                     {/* Brand Info */}
                     <div className="max-w-md">
-                        <img src={logo} alt="CareerPanda" className="h-12 w-auto mb-6 object-contain" />
                         <p className="text-[#9CA3AF] text-base md:text-lg">
                             Grow your network fast 💼 on AI-powered<br className="hidden md:block" /> career platforms."
                         </p>

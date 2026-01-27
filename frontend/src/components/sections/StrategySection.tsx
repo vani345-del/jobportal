@@ -3,7 +3,7 @@ import suitpanda from '../../assets/homepage/suitpanda.png';
 
 export default function StrategySection() {
     return (
-        <section className="w-full relative h-[500px] md:h-[600px] flex items-center justify-center overflow-hidden">
+        <section className="w-full relative min-h-[500px] md:min-h-[600px] flex items-center justify-center overflow-hidden">
             {/* Background Image */}
             <div className="absolute inset-0 z-0">
                 <img
@@ -31,11 +31,11 @@ export default function StrategySection() {
                 </div>
 
                 {/* Panda in Suit - Positioned at Bottom */}
-                <div className="relative w-[280px] md:w-[360px] lg:w-[420px] mt-auto translate-y-4">
+                <div className="relative w-[280px] md:w-[360px] lg:w-[420px] mt-12 md:mt-auto translate-y-4">
                     <img
                         src={suitpanda}
                         alt="Panda in Suit"
-                        className="w-full h-auto drop-shadow-2xl"
+                        className="w-full h-full object-contain drop-shadow-2xl"
                     />
                 </div>
 

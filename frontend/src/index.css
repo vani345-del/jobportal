@@ -11,14 +11,59 @@
     --color-primary: #0F1729;
     --color-secondary: #65758B;
     --color-accent: #2463EB;
+    --color-panda-green: #059669;
+    --color-panda-beige: #F3F1E4;
+    --color-panda-gray: #71717A;
 
     --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    --font-jakarta: "Plus Jakarta Sans", sans-serif;
+    --bg-button-primary: linear-gradient(180deg, #141821 0%, #56575B 100%);
+}
+
+@utility container-responsive {
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1rem;
+    padding-right: 1rem;
+    max-width: 100%;
+
+    @media (min-width: 640px) {
+        max-width: 640px;
+        padding-left: 1.5rem;
+        padding-right: 1.5rem;
+    }
+
+    @media (min-width: 768px) {
+        max-width: 768px;
+        padding-left: 2rem;
+        padding-right: 2rem;
+    }
+
+    @media (min-width: 1024px) {
+        max-width: 1024px;
+        padding-left: 2rem;
+        padding-right: 2rem;
+    }
+
+    @media (min-width: 1280px) {
+        max-width: 1280px;
+        padding-left: 2rem;
+        padding-right: 2rem;
+    }
+
+    @media (min-width: 1440px) {
+        max-width: 1400px;
+        padding-left: 2rem;
+        padding-right: 2rem;
+    }
 }
 
 body {
     background-color: var(--color-background);
     color: var(--color-primary);
     font-family: var(--font-sans);
+    overflow-x: hidden;
 }
 
 @keyframes scroll {

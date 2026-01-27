@@ -116,7 +116,7 @@ const ServicesGrid = () => {
 
     return (
         <section className="w-full bg-[#f8f7f2] py-12 md:py-20 px-4 md:px-8 relative overflow-hidden md:overflow-visible">
-            <div className="mx-auto max-w-[1400px]">
+            <div className="container-responsive mx-auto max-w-[1400px]">
                 <div className="flex flex-col lg:flex-row gap-12 lg:gap-20">
 
                     {/* Left Column: Text Content */}
@@ -156,16 +156,16 @@ const ServicesGrid = () => {
                             className="hidden lg:block absolute -top-[90px] -right-4 w-[160px] z-10 pointer-events-none"
                         />
 
-                        {/* Grid Update: 2 columns on mobile/tablet, 3 columns on desktop */}
-                        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 justify-items-center">
+                        {/* Grid Update: 1 col mobile, 2 cols tablet, 3 cols desktop */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5 justify-items-center sm:justify-items-stretch">
                             {services.map((service, index) => (
                                 <div
                                     key={index}
                                     className={`
                                         bg-white rounded-[12px] 
-                                        w-full max-w-[273px] 
+                                        w-full
                                         h-auto min-h-[220px] md:h-[235px]
-                                        p-4 md:pt-[14px] md:pr-6 md:pb-6 md:pl-6
+                                        p-5 md:pt-[14px] md:pr-6 md:pb-6 md:pl-6
                                         border border-[#E1E7EF]
                                         shadow-[0px_2px_4px_-2px_#0F17290D,0px_4px_6px_-1px_#0F17290D]
                                         flex flex-col items-start 
@@ -187,12 +187,12 @@ const ServicesGrid = () => {
                                     <div className="flex flex-col gap-2 w-full h-full">
                                         <div>
                                             {/* Title */}
-                                            <h3 className="text-[14px] md:text-[16px] font-bold text-[#0F1729] mb-1 leading-tight">
+                                            <h3 className="text-[15px] md:text-[16px] font-bold text-[#0F1729] mb-1 leading-tight">
                                                 {service.title}
                                             </h3>
 
                                             {/* Description */}
-                                            <p className="text-[#64748B] text-[10px] md:text-[12px] leading-relaxed line-clamp-2">
+                                            <p className="text-[#64748B] text-[11px] md:text-[12px] leading-relaxed line-clamp-2 md:line-clamp-3">
                                                 {service.description}
                                             </p>
 
@@ -223,7 +223,7 @@ const ServicesGrid = () => {
 
                         {/* Mobile Button (Centered Bottom) */}
                         <div className="flex lg:hidden justify-center w-full mt-4">
-                            <button className="h-[45px] px-8 items-center justify-center gap-2 bg-[#0F1729] text-white rounded-lg font-bold shadow-md hover:bg-gray-800 transition-all">
+                            <button className="h-[45px] w-full max-w-xs px-8 items-center justify-center gap-2 bg-[#0F1729] text-white rounded-lg font-bold shadow-md hover:bg-gray-800 transition-all">
                                 View All Service
                             </button>
                         </div>
