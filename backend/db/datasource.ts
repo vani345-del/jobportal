@@ -3,6 +3,8 @@ import { config } from 'dotenv';
 
 config();
 
+const isProduction = process.env.NODE_ENV === 'production';
+
 export const connectionSource = new DataSource({
     type: 'postgres',
     url: process.env.DATABASE_URL,
@@ -13,6 +15,7 @@ export const connectionSource = new DataSource({
     database: process.env.DB_NAME || 'careerpanda',
     entities: [__dirname + '/../src/**/*.entity{.ts,.js}'],
     migrations: [__dirname + '/migrations/**/*{.ts,.js}'],
-    synchronize: true, // Enabled for local development (syncs tables automatically)
-    logging: true,     // Useful for local development debugging
+    synchronize: !isProduction, // Sync only in development
+    logging: !isProduction,    // Detailed logs only in development
+    ssl: isProduction ? { rejectUnauthorized: false } : false, // Enable SSL for Railway production
 });
