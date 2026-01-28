@@ -5,6 +5,14 @@ config();
 
 const isProduction = process.env.NODE_ENV === 'production';
 
+console.log('--- Database Connection Debug ---');
+console.log('NODE_ENV:', process.env.NODE_ENV);
+console.log('DATABASE_URL present:', !!process.env.DATABASE_URL);
+if (!process.env.DATABASE_URL) {
+    console.log('Fallback Host:', process.env.DB_HOST || 'localhost');
+}
+console.log('---------------------------------');
+
 export const connectionSource = new DataSource({
     type: 'postgres',
     url: process.env.DATABASE_URL,
