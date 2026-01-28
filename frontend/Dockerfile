@@ -2,15 +2,30 @@
 FROM node:20-alpine AS builder
 WORKDIR /app
 
+# Capture Railway environment variables as Build Args
+ARG VITE_CLERK_PUBLISHABLE_KEY
+ARG VITE_CLERK_SIGN_IN_URL
+ARG VITE_CLERK_SIGN_UP_URL
+ARG VITE_API_URL
+
+# Make them available as ENV for 'npm run build'
+ENV VITE_CLERK_PUBLISHABLE_KEY=$VITE_CLERK_PUBLISHABLE_KEY
+ENV VITE_CLERK_SIGN_IN_URL=$VITE_CLERK_SIGN_IN_URL
+ENV VITE_CLERK_SIGN_UP_URL=$VITE_CLERK_SIGN_UP_URL
+ENV VITE_API_URL=$VITE_API_URL
+
 # Copy package files
 COPY package*.json ./
 
-# Install dependencies
-RUN npm install
+# Install dependencies (including devDeps for build)
+RUN npm ci
 
 # Copy source and build
 COPY . .
 RUN npm run build
+
+# Diagnostic: check where fonts actually are
+RUN find dist -name "*.woff2"
 
 # runtime stage
 FROM node:20-alpine
