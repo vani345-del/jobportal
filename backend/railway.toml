@@ -1,6 +1,10 @@
 [build]
 builder = "nixpacks"
 
+[phases.setup]
+# install ALL deps (including dev) so nest build / typescript are available
+cmds = ["NPM_CONFIG_PRODUCTION=false npm ci"]
+
 [phases.build]
 dependsOn = ["setup"]
 cmds = ["npm run build"]
