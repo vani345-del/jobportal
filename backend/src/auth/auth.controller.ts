@@ -10,10 +10,13 @@ export class AuthController {
     @UseGuards(ClerkAuthGuard)
     async syncUser(@Req() req: any) {
         const clerkUser = req.user;
-        // Clerk token claims include email and name/full_name depending on config
+        console.log('Syncing user from Clerk:', clerkUser.sub);
+
         const email = clerkUser.email || clerkUser.primary_email_address;
         const name = clerkUser.name || clerkUser.full_name || 'User';
         const contactNumber = clerkUser.contactNumber;
+
+        console.log(`User data: Email=${email}, Name=${name}`);
 
         return this.usersService.findOrCreateByClerkId(
             clerkUser.sub,
