@@ -48,7 +48,7 @@ export default function Signup() {
             if (resp.status === "missing_requirements") {
                 // If the only thing missing is a field that Clerk expects us to verify, proceed
                 // Otherwise, show the exact fields required.
-                const actuallyMissingFields = resp.missingFields.filter(f => !resp.unverifiedFields.includes(f));
+                const actuallyMissingFields = resp.missingFields.filter(f => !(resp.unverifiedFields as any[]).includes(f));
 
                 if (actuallyMissingFields.length > 0) {
                     setError(`Clerk needs these fields: ${actuallyMissingFields.join(", ")}`);
