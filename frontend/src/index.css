@@ -1,11 +1,5 @@
 @import "tailwindcss";
 
-@import "@fontsource/plus-jakarta-sans/400.css";
-@import "@fontsource/plus-jakarta-sans/500.css";
-@import "@fontsource/plus-jakarta-sans/600.css";
-@import "@fontsource/plus-jakarta-sans/700.css";
-@import "@fontsource/plus-jakarta-sans/800.css";
-
 @theme {
     --color-background: #F3F1E4;
     --color-primary: #0F1729;

@@ -24,9 +24,6 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Diagnostic: check where fonts actually are
-RUN find dist -name "*.woff2"
-
 # runtime stage
 FROM node:20-alpine
 WORKDIR /app
