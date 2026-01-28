@@ -7,8 +7,8 @@ ENV NPM_CONFIG_PRODUCTION=false
 # copy package files first
 COPY package*.json ./
 
-# use BuildKit cache with a simple id
-RUN --mount=type=cache,id=npm-cache,target=/root/.npm \
+# use BuildKit cache for npm
+RUN --mount=type=cache,target=/root/.npm \
     npm ci
 
 # copy sources and build
