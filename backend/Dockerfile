@@ -4,31 +4,25 @@ WORKDIR /app
 
 ENV NPM_CONFIG_PRODUCTION=false
 
-# copy only backend package files first (for caching)
+# copy package files first
 COPY package*.json ./
 
-# use BuildKit cache for npm cache
+# use BuildKit cache with a simple id
 RUN --mount=type=cache,id=npm-cache,target=/root/.npm \
     npm ci
 
-# copy all backend sources (context: backend/)
+# copy sources and build
 COPY . .
-
-# build (produces ./dist)
 RUN npm run build
 
-# runtime image
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
-# install only production deps
 COPY package*.json ./
 ENV NPM_CONFIG_PRODUCTION=true
 RUN npm ci --omit=dev
 
-# copy the compiled output
 COPY --from=builder /app/dist ./dist
-
 EXPOSE 3000
 CMD ["node", "dist/main.js"]
