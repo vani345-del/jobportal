@@ -21,7 +21,8 @@ export default function Dashboard() {
         const fetchUserData = async () => {
             try {
                 const token = await getToken({ template: 'careerpanda' });
-                const response = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/users/me`, {
+                const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
+                const response = await axios.get(`${baseUrl}/api/users/me`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
                 setUserData(response.data);

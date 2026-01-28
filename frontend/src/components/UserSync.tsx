@@ -11,8 +11,9 @@ export default function UserSync() {
             if (userLoaded && authLoaded && user) {
                 try {
                     const token = await getToken({ template: 'careerpanda' });
+                    const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
                     await axios.post(
-                        `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/auth/sync`,
+                        `${baseUrl}/api/auth/sync`,
                         {},
                         {
                             headers: {
