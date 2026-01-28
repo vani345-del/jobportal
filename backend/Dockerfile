@@ -4,24 +4,37 @@ WORKDIR /app
 
 ENV NPM_CONFIG_PRODUCTION=false
 
-# copy package files first
+# Copy package files
 COPY package*.json ./
+# Copy tsconfig and nest-cli
+COPY tsconfig*.json ./
+COPY nest-cli.json ./
 
-# install dependencies
+# Install all dependencies
 RUN npm ci
 
-# copy sources and build
-COPY . .
+# Copy sources
+COPY src/ ./src/
+
+# Build
 RUN npm run build
+
+# Diagnostic: check build output location
+RUN ls -R dist
 
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
+# Install production dependencies
 COPY package*.json ./
-ENV NPM_CONFIG_PRODUCTION=true
 RUN npm ci --omit=dev
 
+# Copy compiled output from builder
 COPY --from=builder /app/dist ./dist
+
+# Diagnostic: check final output
+RUN ls -la dist
+
 EXPOSE 3000
 CMD ["node", "dist/main.js"]
