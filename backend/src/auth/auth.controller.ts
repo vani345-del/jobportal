@@ -18,11 +18,22 @@ export class AuthController {
 
         console.log(`User data: Email=${email}, Name=${name}`);
 
-        return this.usersService.findOrCreateByClerkId(
+        const user = await this.usersService.findOrCreateByClerkId(
             clerkUser.sub,
             email,
             name,
             contactNumber,
         );
+
+        const activeSub = user.subscriptions?.find(s => s.status === 'active')?.subscription?.name || 'free';
+
+        return {
+            user: {
+                id: user.id,
+                role: user.role?.name || 'student',
+                subscription: activeSub,
+            },
+            token: req.headers.authorization?.split(' ')[1] || '', // Re-return the token if needed or handled by frontend
+        };
     }
 }

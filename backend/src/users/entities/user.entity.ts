@@ -1,4 +1,6 @@
-import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, JoinColumn } from 'typeorm';
+import { Role } from './role.entity';
+import { UserSubscription } from './user-subscription.entity';
 
 @Entity('users')
 export class User {
@@ -17,10 +19,13 @@ export class User {
     @Column({ nullable: true })
     contact_number: string;
 
-    @Column({
-        type: 'enum',
-        enum: ['student', 'admin', 'recruiter', 'author', 'consultant', 'super admin'],
-        default: 'student',
-    })
-    role: string;
+    @ManyToOne(() => Role, (role) => role.users)
+    @JoinColumn({ name: 'role_id' })
+    role: Role;
+
+    @Column({ nullable: true })
+    role_id: number;
+
+    @OneToMany(() => UserSubscription, (userSubscription) => userSubscription.user)
+    subscriptions: UserSubscription[];
 }

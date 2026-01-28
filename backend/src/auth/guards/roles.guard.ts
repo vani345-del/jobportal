@@ -5,16 +5,13 @@ import {
     ForbiddenException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { User } from '../../users/entities/user.entity';
+import { UsersService } from '../../users/users.service';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
     constructor(
         private reflector: Reflector,
-        @InjectRepository(User)
-        private usersRepository: Repository<User>,
+        private usersService: UsersService,
     ) { }
 
     async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -33,11 +30,9 @@ export class RolesGuard implements CanActivate {
             return false;
         }
 
-        const user = await this.usersRepository.findOne({
-            where: { clerk_user_id: clerkUser.sub },
-        });
+        const user = await this.usersService.findByClerkId(clerkUser.sub);
 
-        if (!user || !requiredRoles.includes(user.role)) {
+        if (!user || !user.role || !requiredRoles.includes(user.role.name)) {
             throw new ForbiddenException('Insufficient permissions');
         }
 

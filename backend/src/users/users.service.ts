@@ -2,12 +2,21 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
+import { Role } from './entities/role.entity';
+import { Subscription } from './entities/subscription.entity';
+import { UserSubscription, SubscriptionStatus } from './entities/user-subscription.entity';
 
 @Injectable()
 export class UsersService {
     constructor(
         @InjectRepository(User)
         private usersRepository: Repository<User>,
+        @InjectRepository(Role)
+        private roleRepository: Repository<Role>,
+        @InjectRepository(Subscription)
+        private subscriptionRepository: Repository<Subscription>,
+        @InjectRepository(UserSubscription)
+        private userSubscriptionRepository: Repository<UserSubscription>,
     ) { }
 
     async findOrCreateByClerkId(clerkId: string, email: string, name: string, contactNumber?: string) {
@@ -33,15 +42,36 @@ export class UsersService {
                 console.log('User updated and linked successfully.');
             } else {
                 console.log('Creating new user in database.');
+
+                // Get default role
+                const defaultRole = await this.roleRepository.findOne({ where: { name: 'job seeker' } });
+                if (!defaultRole) {
+                    throw new Error('Default role "job seeker" not found. Please seed the database.');
+                }
+
                 user = this.usersRepository.create({
                     clerk_user_id: clerkId,
                     email,
                     name,
                     contact_number: contactNumber,
-                    role: 'student', // Default role
+                    role_id: defaultRole.id,
                 });
-                await this.usersRepository.save(user);
-                console.log('New user saved successfully.');
+                user = await this.usersRepository.save(user);
+
+                // Assign default free subscription
+                const freeSub = await this.subscriptionRepository.findOne({ where: { name: 'free' } });
+                if (freeSub) {
+                    const userSub = this.userSubscriptionRepository.create({
+                        user: user,
+                        subscription: freeSub,
+                        start_date: new Date(),
+                        end_date: new Date(Date.now() + freeSub.duration_days * 24 * 60 * 60 * 1000),
+                        status: SubscriptionStatus.ACTIVE,
+                    });
+                    await this.userSubscriptionRepository.save(userSub);
+                }
+
+                console.log('New user and subscription saved successfully.');
             }
         } else {
             console.log('User already exists in database.');
@@ -59,6 +89,7 @@ export class UsersService {
     async findByClerkId(clerkId: string) {
         return this.usersRepository.findOne({
             where: { clerk_user_id: clerkId },
+            relations: ['role', 'subscriptions', 'subscriptions.subscription'],
         });
     }
 }

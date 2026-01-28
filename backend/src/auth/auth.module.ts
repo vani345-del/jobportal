@@ -4,10 +4,12 @@ import { UsersModule } from '../users/users.module';
 import { ClerkAuthGuard } from './guards/clerk-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 
+import { SubscriptionGuard } from './guards/subscription.guard';
+
 @Module({
   imports: [UsersModule],
-  providers: [ClerkAuthGuard, RolesGuard],
+  providers: [ClerkAuthGuard, RolesGuard, SubscriptionGuard],
   controllers: [AuthController],
-  exports: [ClerkAuthGuard, RolesGuard],
+  exports: [ClerkAuthGuard, RolesGuard, SubscriptionGuard],
 })
 export class AuthModule { }
