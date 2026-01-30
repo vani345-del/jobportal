@@ -12,7 +12,7 @@ interface NavItemProps {
   label: string;
 }
 
-export default function Navbar(): JSX.Element {
+export default function Navbar(): React.JSX.Element {
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
   const { signOut } = useAuth();
 
@@ -21,30 +21,22 @@ export default function Navbar(): JSX.Element {
   }, [isMenuOpen]);
 
   return (
-    <nav className="sticky top-0 z-50 w-full h-[64px] lg:h-[80px] bg-white/80 backdrop-blur-md border-b border-[#E1E7EF]">
-      <div className="max-w-[1400px] mx-auto px-4 lg:px-8 flex h-full items-center justify-between gap-4">
+    <nav className="sticky top-0 z-50 w-full h-[64px] lg:h-[80px] xl:h-[90px] 2xl:h-[100px] bg-white/80 backdrop-blur-md border-b border-[#E1E7EF]">
+      <div className="max-w-[1400px] xl:max-w-[1800px] 2xl:max-w-[2200px] mx-auto px-4 lg:px-8 xl:px-12 2xl:px-16 flex h-full items-center justify-between gap-4 xl:gap-6 2xl:gap-8">
 
-        {/* LEFT: LOGO — BIGGER SIZE */}
-        <div className="flex-shrink-0 relative z-20 h-full flex items-center">
-          <Link to="/" className="relative h-full flex items-center">
-            <div className="relative h-full flex items-center">
-              <img
-                src={logo}
-                alt="Career Panda Logo"
-                className="
-                  h-[200px]
-                  w-auto max-w-none object-contain
-                  absolute top-1/2 -translate-y-1/2 left-0
-                "
-              />
-              {/* Spacer to reserve horizontal space */}
-              <div className="w-28 lg:w-32 xl:w-36 2xl:w-40 flex-shrink-0" />
-            </div>
+        {/* LEFT: LOGO */}
+        <div className="flex-shrink-0 relative z-20">
+          <Link to="/" className="flex items-center">
+            <img
+              src={logo}
+              alt="Career Panda Logo"
+              className="h-14 md:h-16 lg:h-20 xl:h-24 2xl:h-28 w-auto object-contain"
+            />
           </Link>
         </div>
 
         {/* CENTER: NAV LINKS — HIDDEN ON MOBILE/TABLET, VISIBLE ON LARGE+ */}
-        <div className="hidden lg:flex flex-1 justify-center items-center gap-6 2xl:gap-6 4xl:gap-6 min-w-0">
+        <div className="hidden lg:flex flex-1 justify-center items-center gap-4 xl:gap-6 2xl:gap-8 min-w-0">
           <NavLink to="/">Home</NavLink>
           <NavItem label="AI Builder" />
           <NavLink to="/consultation">Consult</NavLink>
@@ -54,15 +46,15 @@ export default function Navbar(): JSX.Element {
         </div>
 
         {/* RIGHT: ACTION BUTTONS — HIDDEN ON MOBILE/TABLET, VISIBLE ON LARGE+ */}
-        <div className="hidden lg:flex items-center gap-1.5 xl:gap-3 flex-shrink-0">
+        <div className="hidden lg:flex items-center gap-2 xl:gap-3 2xl:gap-4 flex-shrink-0">
           <SignedOut>
             <Link
               to="/login"
               className="
                 rounded-full bg-gray-100
-                px-2.5 xl:px-4 
-                py-1.5 xl:py-2
-                text-xs xl:text-sm
+                px-3 xl:px-5 2xl:px-6
+                py-2 xl:py-2.5 2xl:py-3
+                text-sm xl:text-base 2xl:text-lg
                 font-medium hover:bg-gray-200
                 whitespace-nowrap
                 transition-colors
@@ -74,13 +66,13 @@ export default function Navbar(): JSX.Element {
             <Link
               to="/register"
               className="
-                flex items-center justify-center gap-1 xl:gap-2
-                px-3 xl:px-5
-                h-[34px] xl:h-[40px]
+                flex items-center justify-center gap-2
+                px-4 xl:px-6 2xl:px-8
+                h-[38px] xl:h-[44px] 2xl:h-[50px]
                 border border-black bg-white
-                text-xs xl:text-sm 
+                text-sm xl:text-base 2xl:text-lg
                 font-extrabold
-                shadow-[3px_3px_0_#000] xl:shadow-[5px_5px_0_#000]
+                shadow-[4px_4px_0_#000] xl:shadow-[5px_5px_0_#000] 2xl:shadow-[6px_6px_0_#000]
                 whitespace-nowrap
                 transition-all
                 hover:translate-x-[2px] hover:translate-y-[2px]
@@ -88,7 +80,7 @@ export default function Navbar(): JSX.Element {
               "
             >
               <span>Get Started</span>
-              <span className="hidden xl:inline">→</span>
+              <span>→</span>
             </Link>
           </SignedOut>
 
@@ -97,9 +89,9 @@ export default function Navbar(): JSX.Element {
               to="/dashboard"
               className="
                 rounded-full bg-green-50
-                px-2.5 xl:px-4 
-                py-1.5 xl:py-2
-                text-xs xl:text-sm
+                px-3 xl:px-5 2xl:px-6
+                py-2 xl:py-2.5 2xl:py-3
+                text-sm xl:text-base 2xl:text-lg
                 font-medium text-green-600
                 whitespace-nowrap
                 hover:bg-green-100
@@ -110,12 +102,12 @@ export default function Navbar(): JSX.Element {
             </Link>
 
             <button
-              onClick={signOut}
+              onClick={() => signOut()}
               className="
                 rounded-full bg-red-50
-                px-2.5 xl:px-4 
-                py-1.5 xl:py-2
-                text-xs xl:text-sm
+                px-3 xl:px-5 2xl:px-6
+                py-2 xl:py-2.5 2xl:py-3
+                text-sm xl:text-base 2xl:text-lg
                 font-medium text-red-600
                 whitespace-nowrap
                 hover:bg-red-100
@@ -128,22 +120,21 @@ export default function Navbar(): JSX.Element {
             <Link
               to="/profile"
               className="
-                flex items-center justify-center gap-1
-                px-3 xl:px-5
-                h-[34px] xl:h-[40px]
+                flex items-center justify-center gap-2
+                px-4 xl:px-6 2xl:px-8
+                h-[38px] xl:h-[44px] 2xl:h-[50px]
                 border border-black bg-white
-                text-xs xl:text-sm 
+                text-sm xl:text-base 2xl:text-lg
                 font-extrabold
-                shadow-[3px_3px_0_#000] xl:shadow-[5px_5px_0_#000]
+                shadow-[4px_4px_0_#000] xl:shadow-[5px_5px_0_#000] 2xl:shadow-[6px_6px_0_#000]
                 whitespace-nowrap
                 transition-all
                 hover:translate-x-[2px] hover:translate-y-[2px]
                 hover:shadow-[2px_2px_0_#000] xl:hover:shadow-[3px_3px_0_#000]
               "
             >
-              <span className="hidden xl:inline">My Profile</span>
-              <span className="xl:hidden">Profile</span>
-              <svg className="w-3 h-3 xl:w-4 xl:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <span>My Profile</span>
+              <svg className="w-4 h-4 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
               </svg>
             </Link>
@@ -273,12 +264,12 @@ export default function Navbar(): JSX.Element {
 
 /* ---------- Helpers ---------- */
 
-function NavLink({ to, children }: NavLinkProps): JSX.Element {
+function NavLink({ to, children }: NavLinkProps): React.JSX.Element {
   return (
     <Link
       to={to}
       className="
-        text-sm lg:text-sm xl:text-base 2xl:text-lg
+        text-sm xl:text-base 2xl:text-lg
         font-medium text-[#65758B]
         hover:text-[#0F1729]
         whitespace-nowrap
@@ -290,12 +281,12 @@ function NavLink({ to, children }: NavLinkProps): JSX.Element {
   );
 }
 
-function NavItem({ label }: NavItemProps): JSX.Element {
+function NavItem({ label }: NavItemProps): React.JSX.Element {
   return (
     <div
       className="
-        flex items-center gap-0.5
-        text-sm lg:text-sm xl:text-base 2xl:text-lg
+        flex items-center gap-1
+        text-sm xl:text-base 2xl:text-lg
         font-medium text-[#65758B]
         hover:text-[#0F1729]
         cursor-pointer whitespace-nowrap
@@ -303,7 +294,7 @@ function NavItem({ label }: NavItemProps): JSX.Element {
       "
     >
       <span>{label}</span>
-      <svg className="w-3.5 h-3.5 xl:w-4 xl:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg className="w-4 h-4 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
       </svg>
     </div>
