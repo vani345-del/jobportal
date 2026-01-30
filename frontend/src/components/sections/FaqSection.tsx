@@ -15,50 +15,50 @@ export default function FaqSection() {
     ];
 
     return (
-        <section className="w-full bg-white relative overflow-hidden pt-16 md:pt-24 pb-0">
+        <section className="w-full bg-white relative overflow-hidden pt-16 md:pt-24 xl:pt-32 2xl:pt-40 pb-0">
 
-            <div className="container-responsive mx-auto max-w-[1240px] px-4 md:px-8 relative z-20 flex flex-col lg:flex-row gap-8 lg:gap-24 mb-0">
+            <div className="container-responsive mx-auto max-w-[1240px] xl:max-w-[1800px] 2xl:max-w-[2000px] px-4 md:px-8 xl:px-12 2xl:px-16 relative z-20 flex flex-col lg:flex-row gap-8 lg:gap-24 xl:gap-32 2xl:gap-40 mb-0">
 
                 {/* Left Content */}
                 <div className="lg:w-[40%] flex flex-col items-center lg:items-start text-center lg:text-left relative z-20">
-                    <div className="bg-[#0F1729] text-white text-xs font-bold px-6 py-2.5 rounded-full mb-6 inline-block">
+                    <div className="bg-[#0F1729] text-white text-xs xl:text-sm 2xl:text-base font-bold px-6 xl:px-7 2xl:px-8 py-2.5 xl:py-3 2xl:py-3.5 rounded-full mb-6 xl:mb-8 2xl:mb-10 inline-block">
                         FAQ's
                     </div>
-                    <h2 className="text-3xl md:text-5xl font-bold text-[#0F1729] leading-[1.1] mb-4">
+                    <h2 className="text-3xl md:text-5xl xl:text-6xl 2xl:text-7xl font-bold text-[#0F1729] leading-[1.1] mb-4 xl:mb-5 2xl:mb-6">
                         Explore Our Key<br />
                         Services Offered
                     </h2>
-                    <p className="text-[#64748B] text-base md:text-lg mb-8 md:mb-12 max-w-sm mx-auto lg:mx-0">
+                    <p className="text-[#64748B] text-base md:text-lg xl:text-xl 2xl:text-2xl mb-8 md:mb-12 xl:mb-14 2xl:mb-16 max-w-sm xl:max-w-md 2xl:max-w-lg mx-auto lg:mx-0">
                         Check out how our tailored services can help you succeed in your career.
                     </p>
 
                     {/* Panda Image - Desktop Position (Left Column) */}
-                    <div className="hidden lg:block relative w-full max-w-[320px] mt-auto mb-8 ml-6">
+                    <div className="hidden lg:block relative w-full max-w-[320px] xl:max-w-[480px] 2xl:max-w-[580px] mt-auto mb-8 xl:mb-12 2xl:mb-16 ml-6 xl:ml-10 2xl:ml-12">
                         <img src={faqPanda} alt="Thinking Panda" className="w-full h-auto drop-shadow-xl" />
                     </div>
                 </div>
 
                 {/* Right Content - Accordion */}
-                <div className="lg:w-[60%] flex flex-col gap-4 w-full pb-20 lg:pb-32"> {/* Added padding to push footer/grass spacing for content */}
+                <div className="lg:w-[60%] flex flex-col gap-4 xl:gap-5 2xl:gap-6 w-full pb-20 lg:pb-32 xl:pb-40 2xl:pb-48"> {/* Added padding to push footer/grass spacing for content */}
                     {faqs.map((item, idx) => (
                         <div
                             key={idx}
-                            className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow cursor-pointer w-full"
+                            className="bg-white border border-gray-100 rounded-2xl xl:rounded-3xl overflow-hidden shadow-sm hover:shadow-md transition-shadow cursor-pointer w-full"
                             onClick={() => setOpenIndex(openIndex === idx ? null : idx)}
                         >
-                            <div className="p-5 md:p-6 flex items-center justify-between">
-                                <h3 className="text-[#0F1729] font-bold text-sm md:text-base">{item.question}</h3>
-                                <div className={`w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center transform transition-transform duration-300 ${openIndex === idx ? 'rotate-180 bg-gray-100' : ''}`}>
-                                    <svg className="w-4 h-4 text-[#64748B]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <div className="p-5 md:p-6 xl:p-7 2xl:p-9 flex items-center justify-between">
+                                <h3 className="text-[#0F1729] font-bold text-sm md:text-base xl:text-lg 2xl:text-xl">{item.question}</h3>
+                                <div className={`w-8 h-8 xl:w-10 xl:h-10 2xl:w-12 2xl:h-12 rounded-full bg-gray-50 flex items-center justify-center transform transition-transform duration-300 ${openIndex === idx ? 'rotate-180 bg-gray-100' : ''}`}>
+                                    <svg className="w-4 h-4 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6 text-[#64748B]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                                     </svg>
                                 </div>
                             </div>
 
                             <div
-                                className={`overflow-hidden transition-all duration-300 ease-in-out ${openIndex === idx ? 'max-h-[200px] opacity-100' : 'max-h-0 opacity-0'}`}
+                                className={`overflow-hidden transition-all duration-300 ease-in-out ${openIndex === idx ? 'max-h-[200px] xl:max-h-[240px] 2xl:max-h-[280px] opacity-100' : 'max-h-0 opacity-0'}`}
                             >
-                                <div className="p-6 pt-0 text-[#64748B] text-sm leading-relaxed border-t border-gray-50 mt-2">
+                                <div className="p-6 xl:p-7 2xl:p-9 pt-0 text-[#64748B] text-sm xl:text-base 2xl:text-lg leading-relaxed border-t border-gray-50 mt-2 xl:mt-3 2xl:mt-4">
                                     {item.answer}
                                 </div>
                             </div>

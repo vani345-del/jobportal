@@ -73,3 +73,26 @@ body {
 .animate-scroll {
     animation: scroll 60s linear infinite;
 }
+
+/* Phone Input Redesign */
+.react-tel-input .form-control {
+    @apply !w-full !rounded-xl !border !border-gray-200 !bg-white !py-4 !text-sm !font-medium !placeholder-gray-400 focus:!border-[#008459] focus:!outline-none !transition-all !h-auto !pl-14 !shadow-sm !font-jakarta;
+}
+
+.react-tel-input .flag-dropdown {
+    @apply !rounded-l-xl !border-gray-200 !bg-transparent hover:!bg-transparent !pl-3 !border-r-0;
+}
+
+.react-tel-input .selected-flag {
+    @apply !bg-transparent hover:!bg-transparent;
+}
+
+.react-tel-input .country-list {
+    @apply !shadow-2xl !rounded-xl !border-gray-100 !mt-2;
+}
+
+/* Smooth button transition */
+button {
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+

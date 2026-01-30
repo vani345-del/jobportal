@@ -24,124 +24,116 @@ export default function Hero() {
   }, [])
 
   return (
-    <section className="relative min-h-screen min-h-[100svh] overflow-hidden bg-[#fcfbf7]">
-
-      {/* Background */}
+    <section className="relative h-[calc(100vh-64px)] lg:h-[calc(100vh-80px)] min-h-[500px] flex flex-col overflow-hidden bg-[#fcfbf7] w-full">
+      {/* Background Layer - Use -inset-1 to slightly overscan to prevent edge gaps */}
       <div
-        className="absolute inset-0 z-0 bg-cover bg-bottom"
+        className="absolute -inset-1 z-0 bg-cover bg-center opacity-100"
         style={{ backgroundImage: `url(${herobg})` }}
       />
 
-      {/* Content */}
-      <div className="relative z-10 max-w-[1200px] mx-auto px-6 pt-[clamp(4rem,10vh,8rem)] text-center">
+      {/* Main Content Container */}
+      <div className="relative z-10 w-full h-full flex flex-col items-center flex-1">
 
-        {/* Badge */}
-        <div className="inline-flex items-center gap-3 rounded-full border bg-white/80 px-4 py-1.5 backdrop-blur mb-6">
-          <div className="flex -space-x-2">
-            <img className="h-6 w-6 rounded-full border" src="https://i.pravatar.cc/100?img=12" />
-            <img className="h-6 w-6 rounded-full border" src="https://i.pravatar.cc/100?img=33" />
-            <img className="h-6 w-6 rounded-full border" src="https://i.pravatar.cc/100?img=5" />
+        {/* Upper Content: Text & CTA - Improved vertical centering for mobile and fluid typography */}
+        <div className="flex-1 flex flex-col justify-center sm:justify-start items-center text-center px-4 max-w-[1200px] xl:max-w-[1400px] 2xl:max-w-[2000px] mx-auto z-20 pt-12 sm:pt-6 lg:pt-8 xl:pt-12 2xl:pt-20 mt-0">
+          {/* Badge - Updated with new design specs */}
+          <div className="inline-flex items-center gap-[6px] sm:gap-[15px] rounded-full border border-gray-200/50 bg-[#A6A6A633] px-2 py-1 sm:px-[15px] sm:py-1 mb-1 sm:mb-2 shadow-sm xl:scale-110 2xl:scale-150">
+            <div className="flex -space-x-1 sm:-space-x-2">
+              <img className="h-3.5 w-3.5 sm:h-6 sm:w-6 rounded-full border-2 border-white" src="https://i.pravatar.cc/100?img=12" alt="" />
+              <img className="h-3.5 w-3.5 sm:h-6 sm:w-6 rounded-full border-2 border-white" src="https://i.pravatar.cc/100?img=33" alt="" />
+              <img className="h-3.5 w-3.5 sm:h-6 sm:w-6 rounded-full border-2 border-white" src="https://i.pravatar.cc/100?img=5" alt="" />
+            </div>
+            <span className="text-[8.5px] sm:text-[14px] leading-tight sm:leading-[28px] font-medium text-gray-800">
+              Trusted by 100+ Global Professionals
+            </span>
           </div>
-          <span className="text-[clamp(0.65rem,1vw,0.75rem)] font-semibold">
-            Trusted by 100+ Global Professionals
-          </span>
+
+          {/* Heading - Matched to Reference Image */}
+          <h1 className="font-semibold tracking-[-0.01em] text-[#0F1729] mb-4 sm:mb-2 px-2 text-[clamp(1.15rem,3.8vw,4rem)] 2xl:text-[clamp(4.5rem,4.5vw,7.5rem)] leading-[1.125]">
+            <span className="block">
+              Your Career with a <span className="hidden sm:inline">Little</span>
+            </span>
+            <span className="block">
+              <span className="sm:hidden">Little </span>Panda <span className="text-[#059669]">Magic</span>
+              <span className="hidden sm:inline"> and AI.</span>
+            </span>
+            <span className="block sm:hidden">
+              with AI.
+            </span>
+          </h1>
+
+          {/* Subheading - Shortened for mobile to match reference */}
+          <p className="mx-auto mb-6 sm:mb-2 text-[#65758B] font-normal max-w-[45ch] sm:max-w-[60ch] 2xl:max-w-[80ch] text-[10px] sm:text-[14px] xl:text-[18px] 2xl:text-[26px] px-6 sm:px-6 leading-relaxed sm:leading-[1.285] tracking-tight sm:tracking-normal">
+            The ultimate bamboo forest for global talent: Everything you need to climb the career canopy, crush your visa hurdles, and polish your resume
+            <span className="hidden sm:inline"> —with a panda by your side</span>
+          </p>
+
+          {/* CTA Buttons - Matched to Reference */}
+          <div className="flex flex-row justify-center gap-4 sm:gap-4 xl:gap-6 2xl:gap-8 w-fit mx-auto px-2 sm:px-0 mt-2 sm:mt-2 xl:mt-4">
+            <Link
+              to="/signup"
+              className="h-9 sm:h-10 xl:h-12 2xl:h-16 px-5 sm:px-7 xl:px-10 2xl:px-14 flex items-center justify-center border-2 border-black bg-white text-[11px] sm:text-sm xl:text-base 2xl:text-xl font-bold rounded-none shadow-[4px_4px_0px_0px_#000] sm:shadow-[2px_2px_0px_0px_#000] xl:shadow-[4px_4px_0px_0px_#000] 2xl:shadow-[6px_6px_0px_0px_#000] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_0px_#000] transition-all whitespace-nowrap"
+            >
+              Start Free trial
+            </Link>
+            <button className="h-9 sm:h-10 xl:h-12 2xl:h-16 px-5 sm:px-7 xl:px-10 2xl:px-14 rounded-full border border-gray-300 bg-white text-[11px] sm:text-sm xl:text-base 2xl:text-xl font-bold hover:bg-gray-50 transition-colors whitespace-nowrap">
+              Watch Demo
+            </button>
+          </div>
         </div>
 
-        {/* Heading */}
-        <h1
-          className="font-semibold tracking-tight text-[#0F1729] mb-6"
-          style={{
-            fontSize: 'clamp(2.2rem,5vw,4.5rem)',
-            lineHeight: '1.1',
-          }}
-        >
-          Your Career with a Little <br className="hidden md:block" />
-          Panda <span className="text-[#059669]">Magic</span> and AI
-        </h1>
+        {/* Lower Content: Panda Illustration Scene - Slightly larger pandas with boosted sleeping panda */}
+        <div className="relative w-full h-[22vh] sm:h-[28vh] 2xl:h-[45vh] min-h-[150px] max-h-[200px] sm:max-h-[280px] 2xl:max-h-[600px] max-w-[2200px] pointer-events-none z-10 px-[4%] mt-auto mb-1">
 
-        {/* Subheading */}
-        <p
-          className="mx-auto mb-8 text-[#65758B] font-medium"
-          style={{
-            maxWidth: '42ch',
-            fontSize: 'clamp(1rem,1.6vw,1.15rem)',
-          }}
-        >
-          The ultimate bamboo forest for global talent — climb your career canopy,
-          crush visa hurdles, and polish your resume with a panda by your side.
-        </p>
-
-        {/* CTA */}
-        <div className="flex flex-wrap justify-center gap-4">
-          <Link
-            to="/signup"
-            className="h-12 min-w-[160px] flex items-center justify-center border-2 border-black bg-white font-bold rounded-lg shadow-[4px_4px_0px_0px_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_#000]"
+          {/* Reading Panda (Left) */}
+          <div
+            className={`absolute left-[0%] sm:left-[5%] bottom-[2%] sm:bottom-[5%] transition-all duration-700 ${visible >= 1 ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-8 scale-95'
+              }`}
+            style={{ width: 'clamp(80px, 13vw, 420px)' }}
           >
-            Start Free Trial
-          </Link>
-          <button className="h-12 min-w-[160px] rounded-lg border bg-white font-bold hover:bg-gray-50">
-            Watch Demo
-          </button>
-        </div>
-      </div>
+            <img src={readingPanda} alt="Reading" className="w-full h-auto drop-shadow-xl" />
+            {/* ATS Score Bubble */}
+            <div className="absolute -top-[15%] sm:-top-[20%] left-[10%] sm:left-[25%]" style={{ width: 'clamp(50px, 9vw, 240px)' }}>
+              <img src={atsscore} alt="ATS Score" className="w-full h-auto drop-shadow-lg" />
+            </div>
+          </div>
 
-      {/* Panda Layer */}
-      <div className="relative z-10 mt-[clamp(2rem,6vh,4rem)] h-[clamp(280px,45vh,520px)] max-w-[1600px] mx-auto">
+          {/* Sleeping Panda (Middle Left) - Increased size across all devices */}
+          <div
+            className={`absolute hidden sm:block left-[25%] lg:left-[30%] bottom-[4%] transition-all duration-700 ${visible >= 2 ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-8 scale-95'
+              }`}
+            style={{ width: 'clamp(75px, 13vw, 350px)' }}
+          >
+            <img src={sleepingPanda} alt="Sleeping" className="w-full h-auto drop-shadow-xl" />
+          </div>
 
-        {/* Reading Panda */}
-        <div
-          className={`absolute left-[5%] bottom-0 transition-all duration-700 ${
-            visible >= 1 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-12'
-          }`}
-          style={{ width: 'clamp(180px,18vw,320px)' }}
-        >
-          <img src={readingPanda} />
-          <img
-            src={atsscore}
-            className="absolute -top-[25%] left-[40%]"
-            style={{ width: 'clamp(120px,10vw,200px)' }}
-          />
-        </div>
+          {/* 1:1 Consultation (Centered on Mobile) */}
+          <div
+            className={`absolute left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-[30%] lg:right-[35%] bottom-[2%] sm:bottom-[5%] transition-all duration-700 ${visible >= 3 ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-8 scale-95'
+              }`}
+            style={{ width: 'clamp(100px, 15.5vw, 500px)' }}
+          >
+            <img src={interviewPandas} alt="Interview" className="w-full h-auto drop-shadow-xl" />
+            <div className="absolute -top-[25%] sm:-top-[30%] left-1/2 -translate-x-1/2" style={{ width: 'clamp(65px, 11vw, 300px)' }}>
+              <img src={consultation} alt="Consultation" className="w-full h-auto drop-shadow-lg" />
+            </div>
+          </div>
 
-        {/* Sleeping Panda */}
-        <div
-          className={`absolute left-1/3 bottom-0 transition-all duration-700 ${
-            visible >= 2 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-12'
-          }`}
-          style={{ width: 'clamp(160px,15vw,260px)' }}
-        >
-          <img src={sleepingPanda} />
-        </div>
+          {/* Rock Panda (Right) */}
+          <div
+            className={`absolute right-[0%] sm:right-[4%] bottom-[2%] sm:bottom-[5%] transition-all duration-700 ${visible >= 4 ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-8 scale-95'
+              }`}
+            style={{ width: 'clamp(120px, 18.5vw, 600px)' }}
+          >
+            <img src={rockPanda} alt="Rock" className="w-full h-auto drop-shadow-xl" />
+            {/* Apply Jobs Bubble */}
+            <div className="absolute -top-[12%] sm:-top-[15%] -left-[15%] sm:-left-[10%]" style={{ width: 'clamp(65px, 10vw, 260px)' }}>
+              <img src={applyJobs} alt="Apply Jobs" className="w-full h-auto drop-shadow-lg" />
+            </div>
+          </div>
 
-        {/* Interview Panda */}
-        <div
-          className={`absolute right-1/3 bottom-0 transition-all duration-700 ${
-            visible >= 3 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-12'
-          }`}
-          style={{ width: 'clamp(200px,20vw,360px)' }}
-        >
-          <img src={interviewPandas} />
-          <img
-            src={consultation}
-            className="absolute -top-[30%] left-1/2 -translate-x-1/2"
-            style={{ width: 'clamp(140px,12vw,240px)' }}
-          />
         </div>
 
-        {/* Rock Panda */}
-        <div
-          className={`absolute right-[4%] bottom-0 transition-all duration-700 ${
-            visible >= 4 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-12'
-          }`}
-          style={{ width: 'clamp(220px,22vw,380px)' }}
-        >
-          <img src={rockPanda} />
-          <img
-            src={applyJobs}
-            className="absolute -top-[20%] -left-[15%]"
-            style={{ width: 'clamp(120px,10vw,200px)' }}
-          />
-        </div>
       </div>
     </section>
   )

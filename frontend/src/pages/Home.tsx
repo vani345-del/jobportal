@@ -14,7 +14,7 @@ import StrategySection from '../components/sections/StrategySection';
 
 export default function Home() {
     return (
-        <div className="min-h-screen bg-background text-primary selection:bg-accent selection:text-white">
+        <div className="min-h-screen bg-background text-primary selection:bg-accent selection:text-white overflow-x-hidden">
             <Navbar />
             <Hero />
             <CompanyLogos />

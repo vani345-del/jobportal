@@ -60,52 +60,52 @@ export default function ResumeUploadProcess() {
     ];
 
     return (
-        <section className="w-full bg-[#10B981] pt-24 pb-16 md:pt-32 md:pb-20 px-4 md:px-8 relative overflow-visible">
+        <section className="w-full bg-[#10B981] pt-24 pb-16 md:pt-32 md:pb-20 xl:pt-40 xl:pb-28 2xl:pt-48 2xl:pb-32 px-4 md:px-8 xl:px-12 2xl:px-16 relative overflow-visible">
             {/* Panda Decoration (Top Left) */}
-            <div className="absolute -top-8 md:-top-16 lg:-top-24 left-0 w-[120px] md:w-[280px] lg:w-[380px] z-10 pointer-events-none">
+            <div className="absolute -top-8 md:-top-16 lg:-top-24 xl:-top-32 2xl:-top-40 left-0 w-[120px] md:w-[280px] lg:w-[380px] xl:w-[480px] 2xl:w-[580px] z-10 pointer-events-none">
                 <img src={rightFallingPanda} alt="Playful Panda" className="w-full h-auto" />
             </div>
 
-            <div className="container-responsive mx-auto max-w-[1240px] relative z-20">
+            <div className="container-responsive mx-auto max-w-[1240px] xl:max-w-[1600px] 2xl:max-w-[2000px] relative z-20">
                 {/* Header Section */}
-                <div className="text-center mb-12 md:mb-16 flex flex-col items-center">
-                    <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-[#1e293b] px-4 py-1.5 text-xs font-semibold text-white shadow-lg border border-white/10">
+                <div className="text-center mb-12 md:mb-16 xl:mb-20 2xl:mb-24 flex flex-col items-center">
+                    <div className="mb-6 xl:mb-7 2xl:mb-8 inline-flex items-center gap-2 xl:gap-3 rounded-full bg-[#1e293b] px-4 xl:px-5 2xl:px-6 py-1.5 xl:py-2 2xl:py-2.5 text-xs xl:text-sm 2xl:text-base font-semibold text-white shadow-lg border border-white/10">
                         <span>Whats Panda active</span>
-                        <div className="flex items-center gap-1 opacity-70">
+                        <div className="flex items-center gap-1 xl:gap-1.5 opacity-70">
                             {/* Animated Signal Icon */}
                             <motion.span
                                 animate={{ opacity: [0.4, 1, 0.4] }}
                                 transition={{ duration: 1.5, repeat: Infinity, delay: 0 }}
-                                className="w-1 h-1 bg-white rounded-full"
+                                className="w-1 h-1 xl:w-1.5 xl:h-1.5 2xl:w-2 2xl:h-2 bg-white rounded-full"
                             />
                             <motion.span
                                 animate={{ opacity: [0.4, 1, 0.4] }}
                                 transition={{ duration: 1.5, repeat: Infinity, delay: 0.2 }}
-                                className="w-1.5 h-1.5 bg-white rounded-full bg-transparent border border-white"
+                                className="w-1.5 h-1.5 xl:w-2 xl:h-2 2xl:w-2.5 2xl:h-2.5 bg-white rounded-full bg-transparent border border-white"
                             />
                             <motion.span
                                 animate={{ opacity: [0.4, 1, 0.4] }}
                                 transition={{ duration: 1.5, repeat: Infinity, delay: 0.4 }}
-                                className="w-2.5 h-2.5 bg-white rounded-full bg-transparent border border-white"
+                                className="w-2.5 h-2.5 xl:w-3 xl:h-3 2xl:w-3.5 2xl:h-3.5 bg-white rounded-full bg-transparent border border-white"
                             />
                         </div>
                     </div>
 
-                    <h2 className="text-3xl md:text-5xl font-bold text-white leading-tight mb-4 tracking-tight px-2">
+                    <h2 className="text-3xl md:text-5xl xl:text-6xl 2xl:text-7xl font-bold text-white leading-tight mb-4 xl:mb-5 2xl:mb-6 tracking-tight px-2">
                         Check your resume's ATS score<br />
                         with Panda's <span className="text-[#0F1729]">smart scan</span> 🐼
                     </h2>
 
-                    <p className="text-white/90 text-base md:text-lg max-w-2xl text-center font-medium px-4">
+                    <p className="text-white/90 text-base md:text-lg xl:text-xl 2xl:text-2xl max-w-2xl xl:max-w-3xl 2xl:max-w-4xl text-center font-medium px-4">
                         Personalized AI coaching to scale your career canopy. Stop wandering the woods. Step into a smarter ecosystem
                     </p>
                 </div>
 
                 {/* Main Content (2 Cols) */}
-                <div className="flex flex-col lg:flex-row items-center gap-10 lg:gap-20">
+                <div className="flex flex-col lg:flex-row items-center gap-10 lg:gap-20 xl:gap-24 2xl:gap-32">
 
                     {/* Left Column: Dynamic Image with Animation */}
-                    <div className="w-full lg:w-1/2 relative h-[350px] md:h-[500px] flex items-center justify-center">
+                    <div className="w-full lg:w-1/2 relative h-[350px] md:h-[500px] xl:h-[600px] 2xl:h-[720px] flex items-center justify-center">
                         <AnimatePresence mode='wait'>
                             <motion.div
                                 key={activeStep}
@@ -116,7 +116,7 @@ export default function ResumeUploadProcess() {
                                 className="relative w-full h-full z-10"
                             >
                                 {/* Image Wrapper - Conditional Rendering */}
-                                <div className="w-full h-full rounded-[24px] md:rounded-[32px] overflow-hidden shadow-2xl bg-white border border-white/10 relative z-0 flex items-center justify-center">
+                                <div className="w-full h-full rounded-[24px] md:rounded-[32px] xl:rounded-[40px] 2xl:rounded-[48px] overflow-hidden shadow-2xl bg-white border border-white/10 relative z-0 flex items-center justify-center">
 
                                     {(activeStep === 1 || activeStep === 3) && (
                                         <img
@@ -128,24 +128,24 @@ export default function ResumeUploadProcess() {
 
                                     {activeStep === 2 && (
                                         // Step 2 Custom UI
-                                        <div className="w-full h-full bg-[#E0F2FE] relative p-4 md:p-8 flex flex-col justify-center overflow-hidden">
+                                        <div className="w-full h-full bg-[#E0F2FE] relative p-4 md:p-8 xl:p-10 2xl:p-12 flex flex-col justify-center overflow-hidden">
                                             {/* Background Pattern */}
                                             <div className="absolute inset-0 bg-[linear-gradient(rgba(16,185,129,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(16,185,129,0.05)_1px,transparent_1px)] bg-[size:20px_20px] pointer-events-none"></div>
 
-                                            <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-4 md:p-6 relative z-10 max-w-[420px] mx-auto w-full transform scale-100 transition-transform">
+                                            <div className="bg-white rounded-2xl xl:rounded-3xl shadow-xl border border-gray-100 p-4 md:p-6 xl:p-7 2xl:p-9 relative z-10 max-w-[420px] xl:max-w-[520px] 2xl:max-w-[640px] mx-auto w-full transform scale-100 transition-transform">
                                                 {/* Companies Header */}
-                                                <div className="flex items-center gap-2 md:gap-3 mb-4 md:mb-6">
-                                                    <div className="flex -space-x-2">
-                                                        <img src={facebookIcon} className="w-6 h-6 md:w-7 md:h-7 rounded-full border-2 border-white" alt="FB" />
-                                                        <img src={amazonIcon} className="w-6 h-6 md:w-7 md:h-7 rounded-full border-2 border-white bg-white object-contain p-0.5" alt="Amz" />
-                                                        <img src={appleIcon} className="w-6 h-6 md:w-7 md:h-7 rounded-full border-2 border-white bg-black p-0.5" alt="Apl" />
-                                                        <img src={netflixIcon} className="w-6 h-6 md:w-7 md:h-7 rounded-full border-2 border-white bg-black object-contain" alt="Nflx" />
-                                                        <img src={googleIcon} className="w-6 h-6 md:w-7 md:h-7 rounded-full border-2 border-white bg-white object-contain p-0.5" alt="Ggl" />
+                                                <div className="flex items-center gap-2 md:gap-3 xl:gap-4 mb-4 md:mb-6 xl:mb-7 2xl:mb-8">
+                                                    <div className="flex -space-x-2 xl:-space-x-2.5">
+                                                        <img src={facebookIcon} className="w-6 h-6 md:w-7 md:h-7 xl:w-9 xl:h-9 2xl:w-11 2xl:h-11 rounded-full border-2 border-white" alt="FB" />
+                                                        <img src={amazonIcon} className="w-6 h-6 md:w-7 md:h-7 xl:w-9 xl:h-9 2xl:w-11 2xl:h-11 rounded-full border-2 border-white bg-white object-contain p-0.5" alt="Amz" />
+                                                        <img src={appleIcon} className="w-6 h-6 md:w-7 md:h-7 xl:w-9 xl:h-9 2xl:w-11 2xl:h-11 rounded-full border-2 border-white bg-black p-0.5" alt="Apl" />
+                                                        <img src={netflixIcon} className="w-6 h-6 md:w-7 md:h-7 xl:w-9 xl:h-9 2xl:w-11 2xl:h-11 rounded-full border-2 border-white bg-black object-contain" alt="Nflx" />
+                                                        <img src={googleIcon} className="w-6 h-6 md:w-7 md:h-7 xl:w-9 xl:h-9 2xl:w-11 2xl:h-11 rounded-full border-2 border-white bg-white object-contain p-0.5" alt="Ggl" />
                                                     </div>
-                                                    <span className="text-[10px] md:text-xs font-semibold text-gray-700 truncate">• john_resume.Pdf</span>
+                                                    <span className="text-[10px] md:text-xs xl:text-sm 2xl:text-base font-semibold text-gray-700 truncate">• john_resume.Pdf</span>
                                                 </div>
 
-                                                <div className="flex gap-3 md:gap-4">
+                                                <div className="flex gap-3 md:gap-4 xl:gap-5 2xl:gap-6">
                                                     {/* Resume Preview */}
                                                     <div className="w-[45%] relative shadow-md rounded-lg overflow-hidden border border-gray-100 h-fit">
                                                         <img src={resumePreview} alt="Resume" className="w-full h-auto object-cover opacity-90" />
@@ -163,12 +163,12 @@ export default function ResumeUploadProcess() {
                                                             className="w-full rounded-xl shadow-sm border border-blue-50"
                                                         />
 
-                                                        <div className="flex gap-2 items-center">
+                                                        <div className="flex gap-2 xl:gap-3 items-center">
                                                             {/* Benchmark */}
                                                             <div className="w-1/2 flex flex-col items-center">
-                                                                <img src={benchmark} alt="Benchmark" className="w-10 h-10 md:w-14 md:h-14 object-contain" />
-                                                                <span className="text-[8px] md:text-[10px] font-bold text-gray-700 mt-1">92%</span>
-                                                                <span className="text-[8px] text-gray-500">Benchmark</span>
+                                                                <img src={benchmark} alt="Benchmark" className="w-10 h-10 md:w-14 md:h-14 xl:w-16 xl:h-16 2xl:w-20 2xl:h-20 object-contain" />
+                                                                <span className="text-[8px] md:text-[10px] xl:text-xs 2xl:text-sm font-bold text-gray-700 mt-1">92%</span>
+                                                                <span className="text-[8px] xl:text-[9px] 2xl:text-[10px] text-gray-500">Benchmark</span>
                                                             </div>
 
                                                             {/* Keyword */}
@@ -185,7 +185,7 @@ export default function ResumeUploadProcess() {
                                                 </div>
 
                                                 {/* View Result Button */}
-                                                <button className="w-full mt-4 md:mt-6 bg-[#166534] text-white text-xs md:text-sm font-bold py-2 md:py-2.5 rounded-lg shadow-md hover:bg-[#15803d]">
+                                                <button className="w-full mt-4 md:mt-6 xl:mt-7 2xl:mt-8 bg-[#166534] text-white text-xs md:text-sm xl:text-base 2xl:text-lg font-bold py-2 md:py-2.5 xl:py-3 2xl:py-3.5 rounded-lg xl:rounded-xl shadow-md hover:bg-[#15803d]">
                                                     View Result
                                                 </button>
 
@@ -194,10 +194,10 @@ export default function ResumeUploadProcess() {
                                                     initial={{ y: 20, opacity: 0 }}
                                                     animate={{ y: 0, opacity: 1 }}
                                                     transition={{ delay: 0.5 }}
-                                                    className="absolute -bottom-3 -left-3 md:-bottom-4 md:-left-4 bg-white rounded-xl shadow-[0px_8px_16px_rgba(0,0,0,0.1)] p-2 md:p-3 border border-gray-100 flex flex-col items-center scale-90 md:scale-100"
+                                                    className="absolute -bottom-3 -left-3 md:-bottom-4 md:-left-4 xl:-bottom-5 xl:-left-5 2xl:-bottom-6 2xl:-left-6 bg-white rounded-xl xl:rounded-2xl shadow-[0px_8px_16px_rgba(0,0,0,0.1)] p-2 md:p-3 xl:p-4 2xl:p-5 border border-gray-100 flex flex-col items-center scale-90 md:scale-100"
                                                 >
-                                                    <span className="text-[8px] md:text-[10px] text-gray-500 font-semibold uppercase">ATS Score</span>
-                                                    <div className="text-xl md:text-2xl font-bold text-green-600 flex items-center">
+                                                    <span className="text-[8px] md:text-[10px] xl:text-xs 2xl:text-sm text-gray-500 font-semibold uppercase">ATS Score</span>
+                                                    <div className="text-xl md:text-2xl xl:text-3xl 2xl:text-4xl font-bold text-green-600 flex items-center">
                                                         <span className="text-lg mr-1">↑</span>62%
                                                     </div>
                                                 </motion.div>
@@ -212,20 +212,20 @@ export default function ResumeUploadProcess() {
                                         initial={{ y: 20, opacity: 0 }}
                                         animate={{ y: 0, opacity: 1 }}
                                         transition={{ delay: 0.3 }}
-                                        className="absolute bottom-6 right-2 md:bottom-12 md:right-4 lg:-right-24 w-[180px] md:w-[240px] bg-white rounded-2xl p-3 md:p-4 shadow-[0px_20px_40px_rgba(0,0,0,0.2)] z-30"
+                                        className="absolute bottom-6 right-2 md:bottom-12 md:right-4 lg:-right-24 xl:-right-32 2xl:-right-40 w-[180px] md:w-[240px] xl:w-[300px] 2xl:w-[360px] bg-white rounded-2xl xl:rounded-3xl p-3 md:p-4 xl:p-6 2xl:p-7 shadow-[0px_20px_40px_rgba(0,0,0,0.2)] z-30"
                                     >
-                                        <h4 className="font-bold text-[#0F1729] mb-2 md:mb-3 text-xs md:text-sm">Upload Resume</h4>
-                                        <div className="border-2 border-dashed border-gray-200 rounded-xl p-3 md:p-4 flex flex-col items-center justify-center text-center bg-gray-50 mb-3">
-                                            <svg className="w-5 h-5 md:w-6 md:h-6 text-gray-400 mb-1 md:mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <h4 className="font-bold text-[#0F1729] mb-2 md:mb-3 xl:mb-4 2xl:mb-5 text-xs md:text-sm xl:text-base 2xl:text-lg">Upload Resume</h4>
+                                        <div className="border-2 border-dashed border-gray-200 rounded-xl xl:rounded-2xl p-3 md:p-4 xl:p-5 2xl:p-6 flex flex-col items-center justify-center text-center bg-gray-50 mb-3 xl:mb-4 2xl:mb-5">
+                                            <svg className="w-5 h-5 md:w-6 md:h-6 xl:w-8 xl:h-8 2xl:w-10 2xl:h-10 text-gray-400 mb-1 md:mb-2 xl:mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                                             </svg>
-                                            <p className="text-[9px] md:text-[10px] text-gray-500 leading-relaxed max-w-[140px]">
+                                            <p className="text-[9px] md:text-[10px] xl:text-xs 2xl:text-sm text-gray-500 leading-relaxed max-w-[140px] xl:max-w-[180px] 2xl:max-w-[220px]">
                                                 Browse and chose the files you want to upload
                                             </p>
                                         </div>
                                         <div className="flex justify-center">
-                                            <button className="w-7 h-7 md:w-8 md:h-8 bg-[#10B981] rounded-lg flex items-center justify-center text-white hover:bg-[#059669] transition-colors shadow-lg">
-                                                <svg className="w-4 h-4 md:w-5 md:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <button className="w-7 h-7 md:w-8 md:h-8 xl:w-10 xl:h-10 2xl:w-12 2xl:h-12 bg-[#10B981] rounded-lg xl:rounded-xl flex items-center justify-center text-white hover:bg-[#059669] transition-colors shadow-lg">
+                                                <svg className="w-4 h-4 md:w-5 md:h-5 xl:w-6 xl:h-6 2xl:w-7 2xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                                                 </svg>
                                             </button>
@@ -234,7 +234,7 @@ export default function ResumeUploadProcess() {
                                 )}
                                 {/* Step 3 Notification Overlay (Only visible on Step 3) */}
                                 {activeStep === 3 && (
-                                    <div className="absolute top-4 right-4 md:top-6 md:right-6 z-30 flex flex-col pointer-events-none scale-90 md:scale-100 origin-top-right">
+                                    <div className="absolute top-4 right-4 md:top-6 md:right-6 xl:top-8 xl:right-8 2xl:top-10 2xl:right-10 z-30 flex flex-col pointer-events-none scale-90 md:scale-100 xl:scale-110 2xl:scale-125 origin-top-right">
                                         {/* Notification 1 (Top - Bag) */}
                                         <motion.div
                                             initial={{ x: 50, opacity: 0 }}
@@ -293,9 +293,9 @@ export default function ResumeUploadProcess() {
                     </div>
 
                     {/* Right Column: Stepper List */}
-                    <div className="w-full lg:w-1/2 flex flex-col gap-6 relative pl-4 lg:pl-0">
+                    <div className="w-full lg:w-1/2 flex flex-col gap-6 xl:gap-8 2xl:gap-10 relative pl-4 lg:pl-0">
                         {/* Connecting Line - Hidden on Mobile */}
-                        <div className="absolute left-[34px] lg:left-[27px] top-12 bottom-12 w-1 bg-white/20 rounded-full hidden md:block"></div>
+                        <div className="absolute left-[34px] lg:left-[27px] xl:left-[35px] 2xl:left-[43px] top-12 xl:top-14 2xl:top-16 bottom-12 xl:bottom-14 2xl:bottom-16 w-1 xl:w-1.5 bg-white/20 rounded-full hidden md:block"></div>
 
                         {steps.map((step) => {
                             const isActive = activeStep === step.id;
@@ -303,44 +303,44 @@ export default function ResumeUploadProcess() {
                             return (
                                 <div
                                     key={step.id}
-                                    className={`relative flex items-start lg:items-center gap-4 md:gap-6 z-10 w-full transition-all duration-300 cursor-pointer ${isActive
-                                        ? 'bg-white rounded-2xl p-4 md:p-6 shadow-[0px_8px_24px_rgba(0,0,0,0.12)] scale-[1.02]'
-                                        : 'p-4 opacity-80 hover:opacity-100'
+                                    className={`relative flex items-start lg:items-center gap-4 md:gap-6 xl:gap-8 2xl:gap-10 z-10 w-full transition-all duration-300 cursor-pointer ${isActive
+                                        ? 'bg-white rounded-2xl xl:rounded-3xl p-4 md:p-6 xl:p-8 2xl:p-10 shadow-[0px_8px_24px_rgba(0,0,0,0.12)] scale-[1.02]'
+                                        : 'p-4 xl:p-6 2xl:p-8 opacity-80 hover:opacity-100'
                                         }`}
                                     onClick={() => setActiveStep(step.id)}
                                 >
                                     {isActive && (
                                         <motion.div
                                             layoutId="activeIndicator"
-                                            className="absolute -left-[6px] top-1/2 -translate-y-1/2 w-1.5 h-12 bg-[#0F1729] rounded-r-full hidden md:block" // Black indicator
+                                            className="absolute -left-[6px] top-1/2 -translate-y-1/2 w-1.5 xl:w-2 2xl:w-2.5 h-12 xl:h-16 2xl:h-20 bg-[#0F1729] rounded-r-full hidden md:block" // Black indicator
                                         />
                                     )}
 
                                     {/* Icon Container */}
-                                    <div className={`w-10 h-10 md:w-14 md:h-14 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${isActive
+                                    <div className={`w-10 h-10 md:w-14 md:h-14 xl:w-16 xl:h-16 2xl:w-20 2xl:h-20 rounded-xl xl:rounded-2xl flex items-center justify-center flex-shrink-0 transition-colors ${isActive
                                         ? 'bg-[#334155] shadow-md'
                                         : 'bg-white/10 border border-white/20 backdrop-blur-sm'
                                         }`}>
                                         {step.customIcon && step.id === 2 ? (
                                             /* Filter/Funnel Icon for Step 2 */
-                                            <svg className={`w-5 h-5 md:w-8 md:h-8 ${isActive ? 'text-white' : 'text-white'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <svg className={`w-5 h-5 md:w-8 md:h-8 xl:w-10 xl:h-10 2xl:w-12 2xl:h-12 ${isActive ? 'text-white' : 'text-white'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
                                             </svg>
                                         ) : (
                                             <img
                                                 src={step.icon}
                                                 alt={step.title}
-                                                className={`w-5 h-5 md:w-8 md:h-8 object-contain ${isActive ? '' : 'brightness-0 invert'}`}
+                                                className={`w-5 h-5 md:w-8 md:h-8 xl:w-10 xl:h-10 2xl:w-12 2xl:h-12 object-contain ${isActive ? '' : 'brightness-0 invert'}`}
                                             />
                                         )}
                                     </div>
 
                                     {/* Text Content */}
                                     <div className="flex-1">
-                                        <h3 className={`text-base md:text-xl font-bold mb-1 md:mb-2 transition-colors ${isActive ? 'text-[#0F1729]' : 'text-white'}`}>
+                                        <h3 className={`text-base md:text-xl xl:text-2xl 2xl:text-3xl font-bold mb-1 md:mb-2 xl:mb-3 2xl:mb-4 transition-colors ${isActive ? 'text-[#0F1729]' : 'text-white'}`}>
                                             {step.title}
                                         </h3>
-                                        <p className={`text-xs md:text-sm leading-relaxed transition-colors ${isActive ? 'text-[#64748B]' : 'text-white/80 font-medium'}`}>
+                                        <p className={`text-xs md:text-sm xl:text-base 2xl:text-lg leading-relaxed transition-colors ${isActive ? 'text-[#64748B]' : 'text-white/80 font-medium'}`}>
                                             {step.description}
                                         </p>
                                     </div>

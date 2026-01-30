@@ -115,57 +115,57 @@ const ServicesGrid = () => {
     ];
 
     return (
-        <section className="w-full bg-[#f8f7f2] py-12 md:py-20 px-4 md:px-8 relative overflow-hidden md:overflow-visible">
-            <div className="container-responsive mx-auto max-w-[1400px]">
-                <div className="flex flex-col lg:flex-row gap-12 lg:gap-20">
+        <section className="w-full bg-[#f8f7f2] py-12 md:py-20 xl:py-24 2xl:py-32 px-4 md:px-8 xl:px-12 2xl:px-16 relative overflow-hidden md:overflow-visible">
+            <div className="container-responsive mx-auto max-w-[1400px] xl:max-w-[1800px] 2xl:max-w-[2400px]">
+                <div className="flex flex-col lg:flex-row gap-12 lg:gap-20 xl:gap-28 2xl:gap-40">
 
                     {/* Left Column: Text Content */}
-                    <div className="lg:w-1/3 flex flex-col items-center text-center lg:items-start lg:text-left pt-0 lg:pt-10 lg:sticky lg:top-24 h-fit">
+                    <div className="lg:w-1/3 xl:w-[30%] 2xl:w-[28%] flex flex-col items-center text-center lg:items-start lg:text-left pt-0 lg:pt-10 lg:sticky lg:top-24 h-fit">
                         {/* Badge */}
-                        <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-[#1e293b] px-4 py-2 text-xs font-semibold text-white shadow-lg">
+                        <div className="mb-6 xl:mb-7 2xl:mb-8 inline-flex items-center gap-2 rounded-full bg-[#1e293b] px-4 xl:px-5 2xl:px-6 py-2 xl:py-2.5 2xl:py-3 text-xs xl:text-sm 2xl:text-base font-semibold text-white shadow-lg">
                             <span>How panda Service..</span>
-                            <div className="w-4 h-4 rounded-full border-2 border-white/30 flex items-center justify-center">
-                                <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                            <div className="w-4 h-4 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6 rounded-full border-2 border-white/30 flex items-center justify-center">
+                                <svg className="w-2.5 h-2.5 xl:w-3 xl:h-3 2xl:w-3.5 2xl:h-3.5 text-white" fill="currentColor" viewBox="0 0 20 20">
                                     <path fillRule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clipRule="evenodd" />
                                 </svg>
                             </div>
                         </div>
 
                         {/* Heading */}
-                        <h2 className="text-3xl md:text-4xl lg:text-[42px] font-bold text-[#0F1729] leading-[1.1] mb-4 tracking-tight">
+                        <h2 className="text-3xl md:text-4xl lg:text-[42px] xl:text-[52px] 2xl:text-[64px] font-bold text-[#0F1729] leading-[1.1] mb-4 xl:mb-5 2xl:mb-6 tracking-tight">
                             Explore Our Key<br />Services Offered
                         </h2>
 
                         {/* Description */}
-                        <p className="text-[#64748B] text-base font-medium leading-relaxed mb-8 max-w-[350px]">
+                        <p className="text-[#64748B] text-base xl:text-lg 2xl:text-2xl font-medium leading-relaxed mb-8 xl:mb-10 2xl:mb-12 max-w-[350px] xl:max-w-[450px] 2xl:max-w-[600px]">
                             Check out how our tailored services can help you succeed in your career.
                         </p>
 
                         {/* Desktop Button */}
-                        <button className="hidden lg:inline-flex h-[50px] px-8 items-center justify-center gap-2 bg-[#0F1729] text-white rounded-lg font-bold shadow-md hover:bg-gray-800 hover:shadow-lg transition-all transform hover:-translate-y-0.5">
+                        <button className="hidden lg:inline-flex h-[50px] xl:h-[60px] 2xl:h-[72px] px-8 xl:px-12 2xl:px-16 items-center justify-center gap-2 bg-[#0F1729] text-white rounded-lg xl:text-lg 2xl:text-2xl font-bold shadow-md hover:bg-gray-800 hover:shadow-lg transition-all transform hover:-translate-y-0.5">
                             View all services
                         </button>
                     </div>
 
                     {/* Right Column: Grid */}
-                    <div className="lg:w-2/3 relative flex flex-col gap-10">
+                    <div className="lg:w-2/3 xl:w-[70%] 2xl:w-[72%] relative flex flex-col gap-10">
                         {/* Panda Graphic (Desktop Only) */}
                         <img
                             src={hipanda}
                             alt="Hi Panda"
-                            className="hidden lg:block absolute -top-[90px] -right-4 w-[160px] z-10 pointer-events-none"
+                            className="hidden lg:block absolute -top-[90px] xl:-top-[100px] 2xl:-top-[120px] -right-4 w-[160px] xl:w-[200px] 2xl:w-[260px] z-10 pointer-events-none"
                         />
 
-                        {/* Grid Update: 1 col mobile, 2 cols tablet, 3 cols desktop */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5 justify-items-center sm:justify-items-stretch">
+                        {/* Grid Update: 2 cols mobile/tablet (6 items), 3 cols desktop (all items) */}
+                        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-3 gap-3 md:gap-4 xl:gap-7 2xl:gap-9">
                             {services.map((service, index) => (
                                 <div
                                     key={index}
                                     className={`
-                                        bg-white rounded-[12px] 
+                                        bg-white rounded-lg md:rounded-[12px] xl:rounded-[18px] 2xl:rounded-[24px]
                                         w-full
-                                        h-auto min-h-[220px] md:h-[235px]
-                                        p-5 md:pt-[14px] md:pr-6 md:pb-6 md:pl-6
+                                        h-[200px] md:h-[235px] xl:h-[300px] 2xl:h-[360px]
+                                        p-3.5 md:p-5 xl:p-8 2xl:p-10
                                         border border-[#E1E7EF]
                                         shadow-[0px_2px_4px_-2px_#0F17290D,0px_4px_6px_-1px_#0F17290D]
                                         flex flex-col items-start 
@@ -176,47 +176,44 @@ const ServicesGrid = () => {
                                 >
 
                                     {/* Icon Container */}
-                                    <div className={`w-[40px] h-[40px] md:w-[48px] md:h-[48px] rounded-xl ${service.iconBg} flex items-center justify-center mb-3 md:mb-4 shrink-0`}>
-                                        {/* Cloning element to ensure size */}
-                                        <div className="w-5 h-5 md:w-6 md:h-6 flex items-center justify-center">
+                                    <div className={`w-8 h-8 md:w-[48px] md:h-[48px] xl:w-[64px] xl:h-[64px] 2xl:w-[80px] 2xl:h-[80px] rounded-lg md:rounded-xl xl:rounded-2xl 2xl:rounded-3xl ${service.iconBg} flex items-center justify-center mb-2 md:mb-4 xl:mb-6 2xl:mb-8 shrink-0`}>
+                                        <div className="w-4 h-4 md:w-6 md:h-6 xl:w-8 xl:h-8 2xl:w-10 2xl:h-10 flex items-center justify-center">
                                             {service.icon}
                                         </div>
                                     </div>
 
-                                    {/* Text Container */}
-                                    <div className="flex flex-col gap-2 w-full h-full">
-                                        <div>
-                                            {/* Title */}
-                                            <h3 className="text-[15px] md:text-[16px] font-bold text-[#0F1729] mb-1 leading-tight">
-                                                {service.title}
-                                            </h3>
+                                    {/* Title */}
+                                    <h3 className="text-xs md:text-[16px] xl:text-[20px] 2xl:text-[24px] font-bold text-[#0F1729] mb-1 xl:mb-2 2xl:mb-3 leading-tight line-clamp-2">
+                                        {service.title}
+                                    </h3>
 
-                                            {/* Description */}
-                                            <p className="text-[#64748B] text-[11px] md:text-[12px] leading-relaxed line-clamp-2 md:line-clamp-3">
-                                                {service.description}
-                                            </p>
+                                    {/* Description */}
+                                    <p className="text-[#64748B] text-[9px] md:text-[12px] xl:text-[15px] 2xl:text-[17px] leading-relaxed line-clamp-2 mb-1.5 md:mb-2">
+                                        {service.description}
+                                    </p>
 
-                                            {/* Tags Rendering */}
-                                            {service.tags && (
-                                                <div className="flex flex-wrap gap-1.5 mt-2">
-                                                    {service.tags.map((tag, i) => (
-                                                        <span key={i} className={`px-2 py-0.5 rounded-full text-[9px] font-semibold text-black
-                                                            ${index === 0 ? 'bg-blue-100' : ''}
-                                                            ${index === 3 ? 'bg-green-100' : ''}
-                                                            ${index !== 0 && index !== 3 ? 'bg-gray-100' : ''}
-                                                        `}>
-                                                            {tag}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                            )}
+                                    {/* Tags Rendering */}
+                                    {service.tags && (
+                                        <div className="flex flex-wrap gap-1 md:gap-1.5 xl:gap-2.5 2xl:gap-3 mb-2 md:mb-3 xl:mb-4 2xl:mb-5">
+                                            {service.tags.map((tag, i) => (
+                                                <span key={i} className={`px-1.5 py-0.5 md:px-2 xl:px-3 xl:py-1.5 2xl:px-4 2xl:py-2 rounded-full text-[7px] md:text-[9px] xl:text-[12px] 2xl:text-[14px] font-semibold text-black
+                                                    ${index === 0 ? 'bg-blue-100' : ''}
+                                                    ${index === 3 ? 'bg-green-100' : ''}
+                                                    ${index !== 0 && index !== 3 ? 'bg-gray-100' : ''}
+                                                `}>
+                                                    {tag}
+                                                </span>
+                                            ))}
                                         </div>
+                                    )}
 
-                                        {/* Action Link */}
-                                        <button className={`${service.color} font-bold text-[10px] md:text-xs flex items-center hover:opacity-80 mt-auto gap-1 transition-all group-hover:gap-2`}>
-                                            {service.action}
-                                        </button>
-                                    </div>
+                                    {/* Spacer - pushes button to bottom */}
+                                    <div className="flex-grow"></div>
+
+                                    {/* Action Link */}
+                                    <button className={`${service.color} font-bold text-[9px] md:text-xs xl:text-base 2xl:text-lg flex items-center hover:opacity-80 gap-1 transition-all group-hover:gap-2 mt-auto`}>
+                                        {service.action}
+                                    </button>
                                 </div>
                             ))}
                         </div>
