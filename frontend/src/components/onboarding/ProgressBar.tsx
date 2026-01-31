@@ -1,10 +1,13 @@
-import React from 'react';
+interface ProgressBarProps {
+    currentStep: number;
+    totalSteps: number;
+}
 
 /**
  * Progress bar component for onboarding pages
  * Shows current step out of total steps with visual progress
  */
-const ProgressBar = ({ currentStep, totalSteps }) => {
+const ProgressBar = ({ currentStep, totalSteps }: ProgressBarProps) => {
     const percentage = (currentStep / totalSteps) * 100;
 
     return (

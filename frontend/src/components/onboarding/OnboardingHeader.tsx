@@ -1,10 +1,15 @@
-import React from 'react';
+interface OnboardingHeaderProps {
+    icon: string;
+    title: string;
+    highlight?: string;
+    subtitle: string;
+}
 
 /**
  * Header section with icon and motivational text
  * Used across all onboarding pages
  */
-const OnboardingHeader = ({ icon, title, highlight, subtitle }) => {
+const OnboardingHeader = ({ icon, title, highlight, subtitle }: OnboardingHeaderProps) => {
     return (
         <div className="flex items-start gap-4 mb-8 md:mb-10">
             {/* Icon */}
