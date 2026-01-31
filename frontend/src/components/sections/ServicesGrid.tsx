@@ -157,61 +157,61 @@ const ServicesGrid = () => {
                         />
 
                         {/* Grid Update: 2 cols mobile/tablet (6 items), 3 cols desktop (all items) */}
-                        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-3 gap-3 md:gap-4 lg:gap-5 xl:gap-7 2xl:gap-9">
+                        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-3 gap-3 md:gap-4 lg:gap-5 xl:gap-6 2xl:gap-8">
                             {services.map((service, index) => (
                                 <div
                                     key={index}
                                     className={`
                                         bg-white rounded-lg md:rounded-[12px] lg:rounded-[16px] xl:rounded-[18px] 2xl:rounded-[24px]
                                         w-full
-                                        h-[200px] md:h-[235px] lg:h-[260px] xl:h-[300px] 2xl:h-[360px]
-                                        p-3.5 md:p-5 lg:p-6 xl:p-8 2xl:p-10
+                                        h-[200px] md:h-[235px] lg:h-[260px] xl:h-[320px] 2xl:h-[380px]
+                                        p-3.5 md:p-5 lg:p-5 xl:p-6 2xl:p-8
                                         border border-[#E1E7EF]
                                         shadow-[0px_2px_4px_-2px_#0F17290D,0px_4px_6px_-1px_#0F17290D]
-                                        flex flex-col items-start 
+                                        flex flex-col items-start justify-between
                                         ${index >= 6 ? 'hidden lg:flex' : 'flex'} 
-                                        relative overflow-hidden
+                                        relative overflow-visible
                                         transition-all duration-300 ease-in-out hover:shadow-lg hover:scale-[1.02]
                                     `}
                                 >
 
                                     {/* Icon Container */}
-                                    <div className={`w-8 h-8 md:w-[48px] md:h-[48px] lg:w-[52px] lg:h-[52px] xl:w-[64px] xl:h-[64px] 2xl:w-[80px] 2xl:h-[80px] rounded-lg md:rounded-xl lg:rounded-xl xl:rounded-2xl 2xl:rounded-3xl ${service.iconBg} flex items-center justify-center mb-2 md:mb-4 lg:mb-5 xl:mb-6 2xl:mb-8 shrink-0`}>
-                                        <div className="w-4 h-4 md:w-6 md:h-6 lg:w-7 lg:h-7 xl:w-8 xl:h-8 2xl:w-10 2xl:h-10 flex items-center justify-center">
+                                    <div className={`w-8 h-8 md:w-[48px] md:h-[48px] lg:w-[48px] lg:h-[48px] xl:w-[56px] xl:h-[56px] 2xl:w-[72px] 2xl:h-[72px] rounded-lg md:rounded-xl lg:rounded-xl xl:rounded-2xl 2xl:rounded-3xl ${service.iconBg} flex items-center justify-center mb-2 md:mb-3 lg:mb-3 xl:mb-4 2xl:mb-5 shrink-0`}>
+                                        <div className="w-4 h-4 md:w-6 md:h-6 lg:w-6 lg:h-6 xl:w-7 xl:h-7 2xl:w-9 2xl:h-9 flex items-center justify-center">
                                             {service.icon}
                                         </div>
                                     </div>
 
-                                    {/* Title */}
-                                    <h3 className="text-xs md:text-[16px] lg:text-[18px] xl:text-[20px] 2xl:text-[24px] font-bold text-[#0F1729] mb-1 lg:mb-1.5 xl:mb-2 2xl:mb-3 leading-tight line-clamp-2">
-                                        {service.title}
-                                    </h3>
+                                    {/* Content Wrapper */}
+                                    <div className="flex-1 flex flex-col justify-start w-full overflow-hidden">
+                                        {/* Title */}
+                                        <h3 className="text-xs md:text-[16px] lg:text-[17px] xl:text-[19px] 2xl:text-[22px] font-bold text-[#0F1729] mb-1 lg:mb-1.5 xl:mb-2 2xl:mb-2.5 leading-tight line-clamp-2">
+                                            {service.title}
+                                        </h3>
 
-                                    {/* Description */}
-                                    <p className="text-[#64748B] text-[9px] md:text-[12px] lg:text-[13px] xl:text-[15px] 2xl:text-[17px] leading-relaxed line-clamp-2 mb-1.5 md:mb-2 lg:mb-2.5">
-                                        {service.description}
-                                    </p>
+                                        {/* Description */}
+                                        <p className="text-[#64748B] text-[9px] md:text-[12px] lg:text-[12.5px] xl:text-[14px] 2xl:text-[16px] leading-relaxed line-clamp-2 mb-2 md:mb-2.5 lg:mb-2.5 xl:mb-3 2xl:mb-3.5">
+                                            {service.description}
+                                        </p>
 
-                                    {/* Tags Rendering */}
-                                    {service.tags && (
-                                        <div className="flex flex-wrap gap-1 md:gap-1.5 lg:gap-2 xl:gap-2.5 2xl:gap-3 mb-2 md:mb-3 lg:mb-3.5 xl:mb-4 2xl:mb-5">
-                                            {service.tags.map((tag, i) => (
-                                                <span key={i} className={`px-1.5 py-0.5 md:px-2 lg:px-2.5 lg:py-1 xl:px-3 xl:py-1.5 2xl:px-4 2xl:py-2 rounded-full text-[7px] md:text-[9px] lg:text-[10px] xl:text-[12px] 2xl:text-[14px] font-semibold text-black
-                                                    ${index === 0 ? 'bg-blue-100' : ''}
-                                                    ${index === 3 ? 'bg-green-100' : ''}
-                                                    ${index !== 0 && index !== 3 ? 'bg-gray-100' : ''}
-                                                `}>
-                                                    {tag}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    )}
-
-                                    {/* Spacer - pushes button to bottom */}
-                                    <div className="flex-grow"></div>
+                                        {/* Tags Rendering */}
+                                        {service.tags && (
+                                            <div className="flex flex-wrap gap-1 md:gap-1.5 lg:gap-1.5 xl:gap-2 2xl:gap-2.5 mb-0">
+                                                {service.tags.map((tag, i) => (
+                                                    <span key={i} className={`px-1.5 py-0.5 md:px-2 md:py-0.5 lg:px-2 lg:py-0.5 xl:px-2.5 xl:py-1 2xl:px-3 2xl:py-1.5 rounded-full text-[7px] md:text-[9px] lg:text-[9px] xl:text-[10px] 2xl:text-[12px] font-semibold text-black
+                                                        ${index === 0 ? 'bg-blue-100' : ''}
+                                                        ${index === 3 ? 'bg-green-100' : ''}
+                                                        ${index !== 0 && index !== 3 ? 'bg-gray-100' : ''}
+                                                    `}>
+                                                        {tag}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
 
                                     {/* Action Link */}
-                                    <button className={`${service.color} font-bold text-[9px] md:text-xs lg:text-sm xl:text-base 2xl:text-lg flex items-center hover:opacity-80 gap-1 transition-all group-hover:gap-2 mt-auto`}>
+                                    <button className={`${service.color} font-bold text-[9px] md:text-[10px] lg:text-[11px] xl:text-[13px] 2xl:text-[15px] flex items-center hover:opacity-80 gap-1 transition-all group-hover:gap-2 mt-3 md:mt-3 lg:mt-3 xl:mt-4 2xl:mt-5 shrink-0`}>
                                         {service.action}
                                     </button>
                                 </div>

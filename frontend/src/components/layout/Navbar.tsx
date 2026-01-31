@@ -30,7 +30,7 @@ export default function Navbar(): React.JSX.Element {
             <img
               src={logo}
               alt="Career Panda Logo"
-              className="h-14 md:h-16 lg:h-20 xl:h-24 2xl:h-28 w-auto object-contain"
+              className="h-36 md:h-40 lg:h-48 xl:h-56 2xl:h-64 w-auto object-contain"
             />
           </Link>
         </div>

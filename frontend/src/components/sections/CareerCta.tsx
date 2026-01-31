@@ -77,7 +77,7 @@ export default function CareerCta() {
                             <p className="text-white/70 text-xs lg:text-[13px] xl:text-sm 2xl:text-base mb-6 lg:mb-6.5 xl:mb-7 2xl:mb-8 relative z-10">Great for active job seekers</p>
 
                             <ul className="space-y-3 lg:space-y-3.5 xl:space-y-4 2xl:space-y-5 mb-6 lg:mb-7 xl:mb-8 2xl:mb-10 text-left w-full pl-2 relative z-10">
-                                {
+                                {[
                                     "Advanced Resume Builder",
                                     "Unlimited Job Applications",
                                     "Unlimited ATS Checks",
