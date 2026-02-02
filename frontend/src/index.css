@@ -76,15 +76,28 @@ body {
 
 /* Phone Input Redesign */
 .react-tel-input .form-control {
-    @apply !w-full !rounded-xl !border !border-gray-200 !bg-white !py-4 !text-sm !font-medium !placeholder-gray-400 focus:!border-[#008459] focus:!outline-none !transition-all !h-auto !pl-14 !shadow-sm !font-jakarta;
+    @apply !w-full !rounded-xl !border !border-gray-200 !bg-white !py-4 !text-sm !font-medium !placeholder-gray-400 !transition-all !h-auto !pl-14 !shadow-sm;
+    font-family: "Plus Jakarta Sans", sans-serif !important;
+}
+
+.react-tel-input .form-control:focus {
+    @apply !border-[#008459] !outline-none;
 }
 
 .react-tel-input .flag-dropdown {
-    @apply !rounded-l-xl !border-gray-200 !bg-transparent hover:!bg-transparent !pl-3 !border-r-0;
+    @apply !rounded-l-xl !border-gray-200 !bg-transparent !pl-3 !border-r-0;
+}
+
+.react-tel-input .flag-dropdown:hover {
+    @apply !bg-transparent;
 }
 
 .react-tel-input .selected-flag {
-    @apply !bg-transparent hover:!bg-transparent;
+    @apply !bg-transparent;
+}
+
+.react-tel-input .selected-flag:hover {
+    @apply !bg-transparent;
 }
 
 .react-tel-input .country-list {
@@ -96,3 +109,35 @@ button {
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* Utility to pull content up */
+.pull-up-content {
+    margin-top: -3rem;
+}
+
+@media (min-width: 1280px) {
+    .pull-up-content {
+        margin-top: -4rem;
+    }
+}
+
+@media (min-width: 1536px) {
+    .pull-up-content {
+        margin-top: -5rem;
+    }
+}
+
+@keyframes swing {
+
+    0%,
+    100% {
+        transform: rotate(5deg);
+    }
+
+    50% {
+        transform: rotate(-5deg);
+    }
+}
+
+.animate-swing {
+    animation: swing 3s ease-in-out infinite;
+}

@@ -29,7 +29,7 @@ export default function Features() {
                             <path d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a2.25 2.25 0 00-1.24-1.24l-1.035-.259 1.035-.259a2.25 2.25 0 001.24-1.24l.259-1.035.259 1.035a2.25 2.25 0 001.24 1.24l1.035.259-1.035.259a2.25 2.25 0 00-1.24 1.24z" />
                         </svg>
                     </div>
-                    <h2 className="font-semibold tracking-[-0.01em] text-[#0F1729] text-[clamp(1.15rem,3.8vw,4rem)] 2xl:text-[clamp(4.5rem,4.5vw,7.5rem)] leading-[1.125]">
+                    <h2 className="font-semibold tracking-[-0.01em] text-[#0F1729] text-[clamp(1.15rem,3vw,3.2rem)] 2xl:text-[clamp(3.5rem,4vw,6rem)] leading-[1.125]">
                         Sharpen Your AI Claws with Our <br className="hidden md:block" />
                         <span className="text-[#059669]">Panda-Powered</span> Ecosystem.
                     </h2>
@@ -42,7 +42,7 @@ export default function Features() {
                 <div className="grid grid-cols-1 gap-6 md:gap-8 lg:grid-cols-2 xl:gap-10 2xl:gap-14 [@media(min-width:2400px)]:gap-16 w-full auto-rows-fr">
 
                     {/* Card 1: Job Match */}
-                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] p-6 md:p-8 xl:p-10 2xl:p-12 [@media(min-width:2400px)]:p-16 shadow-sm transition-transform duration-300 ease-in-out hover:scale-[0.99] hover:shadow-lg bg-white min-h-[350px] md:min-h-[380px] lg:h-[340px] xl:h-[380px] 2xl:h-[450px] [@media(min-width:2400px)]:h-[650px] lg:max-h-[340px] xl:max-h-[380px] 2xl:max-h-[450px] [@media(min-width:2400px)]:max-h-[650px]">
+                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] p-6 md:p-8 xl:p-10 2xl:p-12 [@media(min-width:2400px)]:p-16 shadow-sm transition-transform duration-300 ease-in-out hover:scale-[0.99] hover:shadow-lg bg-white min-h-[350px] md:min-h-[380px] lg:h-[380px] xl:h-[380px] 2xl:h-[450px] [@media(min-width:2400px)]:h-[650px] lg:max-h-none xl:max-h-[380px] 2xl:max-h-[450px] [@media(min-width:2400px)]:max-h-[650px]">
                         {/* Background box */}
                         <div className="absolute top-6 left-6 right-6 md:top-8 md:left-8 md:right-8 xl:top-10 xl:left-10 xl:right-10 2xl:top-12 2xl:left-12 2xl:right-12 [@media(min-width:2400px)]:top-16 [@media(min-width:2400px)]:left-16 [@media(min-width:2400px)]:right-16 h-[220px] md:h-[160px] lg:h-[190px] xl:h-[240px] 2xl:h-[260px] [@media(min-width:2400px)]:h-[400px] bg-[#FFFCFA] rounded-[16px] xl:rounded-[20px] 2xl:rounded-[24px] z-0 flex flex-col pointer-events-none"></div>
 
@@ -79,43 +79,43 @@ export default function Features() {
                                 </motion.div>
                             </div>
 
-                            {/* Notifications Stack Container */}
-                            <div className="absolute top-[45%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[90%] max-w-[220px] xl:max-w-[280px] 2xl:max-w-[340px] [@media(min-width:2400px)]:max-w-[380px] z-20">
+                            {/* Notifications Stack Container - Moved up to prevent overflow */}
+                            <div className="absolute top-[48%] xl:top-[55%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[85%] max-w-[200px] xl:max-w-[260px] 2xl:max-w-[320px] [@media(min-width:2400px)]:max-w-[360px] z-20">
 
                                 {/* Notification 1 (Top - Bag) */}
-                                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[85%] xl:w-[88%] 2xl:w-[90%] bg-white rounded-lg xl:rounded-xl 2xl:rounded-2xl shadow-[0px_1px_4px_rgba(0,0,0,0.06)] flex items-center px-2 xl:px-4 2xl:px-5 py-1.5 xl:py-2.5 2xl:py-3 gap-1.5 xl:gap-2.5 2xl:gap-3 z-10 border border-gray-50">
-                                    <div className="w-6 h-6 xl:w-9 xl:h-9 2xl:w-11 2xl:h-11 [@media(min-width:2400px)]:w-12 [@media(min-width:2400px)]:h-12 rounded-full bg-[#3B82F6] flex items-center justify-center flex-shrink-0">
-                                        <img src={bag} alt="Bag" className="w-7 h-7 xl:w-9 xl:h-9 2xl:w-11 2xl:h-11 [@media(min-width:2400px)]:w-12 [@media(min-width:2400px)]:h-12 object-contain" />
+                                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[90%] bg-white rounded-lg xl:rounded-xl 2xl:rounded-2xl shadow-[0px_1px_4px_rgba(0,0,0,0.06)] flex items-center px-2 xl:px-4 2xl:px-5 py-1.5 xl:py-2.5 2xl:py-3 gap-1.5 xl:gap-2.5 2xl:gap-3 z-10 border border-gray-50 scale-[0.85]">
+                                    <div className="w-5 h-5 xl:w-8 xl:h-8 2xl:w-10 2xl:h-10 rounded-full bg-[#3B82F6] flex items-center justify-center flex-shrink-0">
+                                        <img src={bag} alt="Bag" className="w-3 h-3 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6 object-contain" />
                                     </div>
                                     <div className="flex flex-col min-w-0">
-                                        <p className="font-semibold text-[#1E293B] text-[7px] xl:text-[10px] 2xl:text-xs [@media(min-width:2400px)]:text-sm leading-tight">New Job Alert!</p>
-                                        <p className="font-normal text-[#64748B] text-[6px] xl:text-[9px] 2xl:text-[11px] [@media(min-width:2400px)]:text-xs truncate">got jobs, click explore</p>
+                                        <p className="font-semibold text-[#1E293B] text-[6px] xl:text-[9px] 2xl:text-[11px] leading-tight">New Job Alert!</p>
+                                        <p className="font-normal text-[#64748B] text-[5px] xl:text-[8px] 2xl:text-[10px] truncate">got jobs, click explore</p>
                                     </div>
-                                    <span className="ml-auto font-medium text-[#2463EB] text-[6px] xl:text-[9px] 2xl:text-[11px] [@media(min-width:2400px)]:text-xs whitespace-nowrap">Now</span>
+                                    <span className="ml-auto font-medium text-[#2463EB] text-[5px] xl:text-[8px] 2xl:text-[10px] whitespace-nowrap">Now</span>
                                 </div>
 
                                 {/* Notification 2 (Middle - Microsoft) */}
-                                <div className="absolute top-[22px] xl:top-[32px] 2xl:top-[40px] [@media(min-width:2400px)]:top-[45px] left-1/2 -translate-x-1/2 w-[92%] xl:w-[94%] 2xl:w-[96%] bg-white rounded-lg xl:rounded-xl 2xl:rounded-2xl shadow-[0px_2px_8px_rgba(0,0,0,0.08)] flex items-center px-2 xl:px-4 2xl:px-5 py-2 xl:py-3 2xl:py-3.5 gap-1.5 xl:gap-2.5 2xl:gap-3 z-20 border border-gray-50">
-                                    <div className="w-6 h-6 xl:w-9 xl:h-9 2xl:w-11 2xl:h-11 [@media(min-width:2400px)]:w-12 [@media(min-width:2400px)]:h-12 rounded-full bg-white border border-gray-100 flex items-center justify-center flex-shrink-0">
-                                        <img src={microsoft} alt="Microsoft" className="w-3 h-3 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6 [@media(min-width:2400px)]:w-7 [@media(min-width:2400px)]:h-7 object-contain" />
+                                <div className="absolute top-[16px] xl:top-[28px] 2xl:top-[35px] left-1/2 -translate-x-1/2 w-[95%] bg-white rounded-lg xl:rounded-xl 2xl:rounded-2xl shadow-[0px_2px_8px_rgba(0,0,0,0.08)] flex items-center px-2 xl:px-4 2xl:px-5 py-1.5 xl:py-2.5 2xl:py-3 gap-1.5 xl:gap-2.5 2xl:gap-3 z-20 border border-gray-50 scale-[0.92]">
+                                    <div className="w-5 h-5 xl:w-8 xl:h-8 2xl:w-10 2xl:h-10 rounded-full bg-white border border-gray-100 flex items-center justify-center flex-shrink-0">
+                                        <img src={microsoft} alt="Microsoft" className="w-3 h-3 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6 object-contain" />
                                     </div>
                                     <div className="flex flex-col min-w-0 flex-1">
-                                        <p className="font-semibold text-[#1E293B] text-[7px] xl:text-[10px] 2xl:text-xs [@media(min-width:2400px)]:text-sm leading-tight">New Job Alert!</p>
-                                        <p className="font-normal text-[#64748B] text-[6px] xl:text-[9px] 2xl:text-[11px] [@media(min-width:2400px)]:text-xs truncate">new position Microsoft...</p>
+                                        <p className="font-semibold text-[#1E293B] text-[6px] xl:text-[9px] 2xl:text-[11px] leading-tight">New Job Alert!</p>
+                                        <p className="font-normal text-[#64748B] text-[5px] xl:text-[8px] 2xl:text-[10px] truncate">new position Microsoft...</p>
                                     </div>
-                                    <span className="font-medium text-[#2463EB] text-[6px] xl:text-[9px] 2xl:text-[11px] [@media(min-width:2400px)]:text-xs whitespace-nowrap">Now</span>
+                                    <span className="font-medium text-[#2463EB] text-[5px] xl:text-[8px] 2xl:text-[10px] whitespace-nowrap">Now</span>
                                 </div>
 
                                 {/* Notification 3 (Bottom - Bell) */}
-                                <div className="absolute top-[48px] xl:top-[68px] 2xl:top-[85px] [@media(min-width:2400px)]:top-[95px] left-1/2 -translate-x-1/2 w-full bg-white rounded-lg xl:rounded-xl 2xl:rounded-2xl shadow-[0px_4px_12px_rgba(0,0,0,0.1)] flex items-center pl-12 xl:pl-18 2xl:pl-22 [@media(min-width:2400px)]:pl-24 pr-2.5 xl:pr-4 2xl:pr-5 py-2 xl:py-3 2xl:py-3.5 gap-2 xl:gap-3 2xl:gap-3.5 z-30 border border-gray-50">
-                                    <img src={bell} alt="Bell" className="absolute left-1 xl:left-3 2xl:left-4 top-[60%] -translate-y-1/2 w-8 h-8 xl:w-12 xl:h-12 2xl:w-14 2xl:h-14 [@media(min-width:2400px)]:w-16 [@media(min-width:2400px)]:h-16 object-contain" />
+                                <div className="absolute top-[34px] xl:top-[58px] 2xl:top-[75px] left-1/2 -translate-x-1/2 w-full bg-white rounded-lg xl:rounded-xl 2xl:rounded-2xl shadow-[0px_4px_12px_rgba(0,0,0,0.1)] flex items-center pl-10 xl:pl-16 2xl:pl-20 pr-2 xl:pr-4 2xl:pr-5 py-2 xl:py-3 2xl:py-3.5 gap-1.5 xl:gap-2.5 2xl:gap-3 z-30 border border-gray-50">
+                                    <img src={bell} alt="Bell" className="absolute left-2 xl:left-4 top-[50%] -translate-y-1/2 w-6 h-6 xl:w-10 xl:h-10 2xl:w-12 2xl:h-12 object-contain" />
                                     <div className="flex flex-col min-w-0 flex-1">
-                                        <p className="font-semibold text-[#1E293B] text-[8px] xl:text-xs 2xl:text-sm [@media(min-width:2400px)]:text-base leading-tight">New Job Alert!</p>
-                                        <p className="font-normal text-[#64748B] text-[7px] xl:text-[10px] 2xl:text-xs [@media(min-width:2400px)]:text-sm leading-snug mt-0.5">
-                                            Lots of openings available! <span className="text-[#2463EB] font-bold cursor-pointer hover:underline">Apply Now</span>
+                                        <p className="font-semibold text-[#1E293B] text-[7px] xl:text-[10px] 2xl:text-[12px] leading-tight">New Job Alert!</p>
+                                        <p className="font-normal text-[#64748B] text-[6px] xl:text-[9px] 2xl:text-[11px] leading-snug mt-0.5">
+                                            Lots of openings available! <span className="text-[#2463EB] font-bold cursor-pointer hover:underline">Apply</span>
                                         </p>
                                     </div>
-                                    <span className="font-medium text-[#2463EB] text-[6px] xl:text-[9px] 2xl:text-[11px] [@media(min-width:2400px)]:text-xs whitespace-nowrap">Now</span>
+                                    <span className="font-medium text-[#2463EB] text-[5px] xl:text-[8px] 2xl:text-[10px] whitespace-nowrap">Now</span>
                                 </div>
 
                                 {/* AI Analysis Active Badge */}
@@ -156,7 +156,7 @@ export default function Features() {
                                     AI-powered job matching to find your perfect role
                                 </p>
                             </div>
-                            <button className="flex h-[36px] md:h-[45px] lg:h-[42px] xl:h-[48px] 2xl:h-[60px] [@media(min-width:2400px)]:h-[70px] w-auto px-4 md:px-6 lg:px-4 xl:px-6 2xl:px-10 [@media(min-width:2400px)]:px-12 items-center justify-center gap-[10px] xl:gap-[12px] 2xl:gap-[15px] border border-black bg-white text-[14px] md:text-[16px] lg:text-[14px] xl:text-[16px] 2xl:text-[21px] [@media(min-width:2400px)]:text-[24px] font-bold leading-[28px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] xl:shadow-[5px_5px_0px_0px_#000000] 2xl:shadow-[6px_6px_0px_0px_#000000] [@media(min-width:2400px)]:shadow-[7px_7px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[10px] xl:rounded-[12px] 2xl:rounded-[15px] whitespace-nowrap flex-shrink-0">
+                            <button className="flex h-[32px] md:h-[40px] lg:h-[36px] xl:h-[42px] 2xl:h-[50px] [@media(min-width:2400px)]:h-[60px] w-auto px-3 md:px-5 lg:px-3 xl:px-5 2xl:px-8 [@media(min-width:2400px)]:px-10 items-center justify-center gap-[8px] xl:gap-[10px] 2xl:gap-[12px] border border-black bg-white text-[12px] md:text-[14px] lg:text-[12px] xl:text-[14px] 2xl:text-[18px] [@media(min-width:2400px)]:text-[20px] font-bold leading-[24px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] xl:shadow-[5px_5px_0px_0px_#000000] 2xl:shadow-[6px_6px_0px_0px_#000000] [@media(min-width:2400px)]:shadow-[7px_7px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[8px] xl:rounded-[10px] 2xl:rounded-[12px] whitespace-nowrap flex-shrink-0">
                                 View Jobs
                             </button>
                         </div>
@@ -164,7 +164,7 @@ export default function Features() {
                     </div>
 
                     {/* Card 2: Immigration Support */}
-                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] bg-white p-6 md:p-8 xl:p-10 2xl:p-12 [@media(min-width:2400px)]:p-16 shadow-sm transition-transform duration-300 ease-in-out hover:scale-[0.99] hover:shadow-lg min-h-[350px] md:min-h-[380px] lg:h-[340px] xl:h-[380px] 2xl:h-[450px] [@media(min-width:2400px)]:h-[650px] lg:max-h-[340px] xl:max-h-[380px] 2xl:max-h-[450px] [@media(min-width:2400px)]:max-h-[650px]">
+                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] bg-white p-6 md:p-8 xl:p-10 2xl:p-12 [@media(min-width:2400px)]:p-16 shadow-sm transition-transform duration-300 ease-in-out hover:scale-[0.99] hover:shadow-lg min-h-[350px] md:min-h-[380px] lg:h-[380px] xl:h-[380px] 2xl:h-[450px] [@media(min-width:2400px)]:h-[650px] lg:max-h-none xl:max-h-[380px] 2xl:max-h-[450px] [@media(min-width:2400px)]:max-h-[650px]">
                         <div className="absolute top-6 left-6 right-6 md:top-8 md:left-8 md:right-8 xl:top-10 xl:left-10 xl:right-10 2xl:top-12 2xl:left-12 2xl:right-12 [@media(min-width:2400px)]:top-16 [@media(min-width:2400px)]:left-16 [@media(min-width:2400px)]:right-16 h-[220px] md:h-[160px] lg:h-[190px] xl:h-[240px] 2xl:h-[260px] [@media(min-width:2400px)]:h-[400px] bg-[#FFFCFA] rounded-[16px] xl:rounded-[20px] 2xl:rounded-[24px] z-0 flex flex-col pointer-events-none"></div>
                         <div className="h-[200px] md:h-[150px] lg:h-[170px] xl:h-[220px] 2xl:h-[240px] [@media(min-width:2400px)]:h-[360px] w-full relative flex items-center justify-center mb-6 md:mb-6 lg:mb-1 xl:mb-2 2xl:mb-1 z-10">
 
@@ -207,19 +207,19 @@ export default function Features() {
 
                         <div className="flex flex-col gap-3 mt-4 md:mt-4 items-start lg:flex-row lg:items-end lg:justify-between lg:gap-4 xl:gap-6 relative z-20">
                             <div className="flex-1">
-                                <h3 className="text-xl md:text-2xl lg:text-lg xl:text-2xl 2xl:text-4xl [@media(min-width:2400px)]:text-5xl font-bold text-[#0F1729] leading-tight">Immigration Support</h3>
+                                <h3 className="text-xl md:text-2xl lg:text-lg xl:text-2xl 2xl:text-4xl [@media(min-width:2400px)]:text-5xl font-bold text-[#0F1729] leading-tight whitespace-nowrap">Immigration Support</h3>
                                 <p className="text-sm md:text-base lg:text-sm xl:text-base 2xl:text-xl [@media(min-width:2400px)]:text-2xl text-[#65758B] max-w-[300px] lg:max-w-[220px] xl:max-w-[280px] 2xl:max-w-[450px] mt-1">
                                     Check how your resume performs with ATS systems
                                 </p>
                             </div>
-                            <button className="flex h-[36px] md:h-[45px] lg:h-[42px] xl:h-[48px] 2xl:h-[60px] [@media(min-width:2400px)]:h-[70px] w-auto px-4 md:px-6 lg:px-4 xl:px-6 2xl:px-10 [@media(min-width:2400px)]:px-12 items-center justify-center gap-[10px] xl:gap-[12px] 2xl:gap-[15px] border border-black bg-white text-[14px] md:text-[16px] lg:text-[13px] xl:text-[16px] 2xl:text-[21px] [@media(min-width:2400px)]:text-[24px] font-bold leading-[28px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] xl:shadow-[5px_5px_0px_0px_#000000] 2xl:shadow-[6px_6px_0px_0px_#000000] [@media(min-width:2400px)]:shadow-[7px_7px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[10px] xl:rounded-[12px] 2xl:rounded-[15px] whitespace-nowrap flex-shrink-0">
+                            <button className="flex h-[32px] md:h-[40px] lg:h-[36px] xl:h-[42px] 2xl:h-[50px] [@media(min-width:2400px)]:h-[60px] w-auto px-3 md:px-5 lg:px-3 xl:px-5 2xl:px-8 [@media(min-width:2400px)]:px-10 items-center justify-center gap-[8px] xl:gap-[10px] 2xl:gap-[12px] border border-black bg-white text-[12px] md:text-[14px] lg:text-[12px] xl:text-[14px] 2xl:text-[18px] [@media(min-width:2400px)]:text-[20px] font-bold leading-[24px] text-[#0F1729] shadow-[2px_2px_0px_0px_#000000] md:shadow-[3px_3px_0px_0px_#000000] xl:shadow-[4px_4px_0px_0px_#000000] 2xl:shadow-[5px_5px_0px_0px_#000000] [@media(min-width:2400px)]:shadow-[7px_7px_0px_0px_#000000] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[1px_1px_0px_0px_#000000] rounded-[8px] xl:rounded-[10px] 2xl:rounded-[12px] whitespace-nowrap flex-shrink-0">
                                 View Details
                             </button>
                         </div>
                     </div>
 
                     {/* Card 3: Resume Builder */}
-                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] bg-white p-6 md:p-8 xl:p-10 2xl:p-12 [@media(min-width:2400px)]:p-16 shadow-sm transition-transform duration-300 ease-in-out hover:scale-[0.99] hover:shadow-lg min-h-[350px] md:min-h-[380px] lg:h-[340px] xl:h-[380px] 2xl:h-[450px] [@media(min-width:2400px)]:h-[650px] lg:max-h-[340px] xl:max-h-[380px] 2xl:max-h-[450px] [@media(min-width:2400px)]:max-h-[650px]">
+                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] bg-white p-6 md:p-8 xl:p-10 2xl:p-12 [@media(min-width:2400px)]:p-16 shadow-sm transition-transform duration-300 ease-in-out hover:scale-[0.99] hover:shadow-lg min-h-[350px] md:min-h-[380px] lg:h-[380px] xl:h-[380px] 2xl:h-[450px] [@media(min-width:2400px)]:h-[650px] lg:max-h-none xl:max-h-[380px] 2xl:max-h-[450px] [@media(min-width:2400px)]:max-h-[650px]">
                         <div className="absolute top-6 left-6 right-6 md:top-8 md:left-8 md:right-8 xl:top-10 xl:left-10 xl:right-10 2xl:top-12 2xl:left-12 2xl:right-12 [@media(min-width:2400px)]:top-16 [@media(min-width:2400px)]:left-16 [@media(min-width:2400px)]:right-16 h-[220px] md:h-[160px] lg:h-[190px] xl:h-[240px] 2xl:h-[260px] [@media(min-width:2400px)]:h-[400px] bg-[#FFFCFA] rounded-[16px] xl:rounded-[20px] 2xl:rounded-[24px] z-0 flex flex-col pointer-events-none"></div>
                         <div className="h-[200px] md:h-[150px] lg:h-[170px] xl:h-[220px] 2xl:h-[240px] [@media(min-width:2400px)]:h-[380px] w-full relative bg-white/50 rounded-2xl mb-6 md:mb-6 overflow-hidden flex items-center justify-center transform scale-90 sm:scale-100">
 
@@ -234,7 +234,8 @@ export default function Features() {
                             />
 
                             {/* Center Resume Area */}
-                            <div className="relative z-10 w-[150px] md:w-[140px] lg:w-[160px] xl:w-[190px] 2xl:w-[260px] [@media(min-width:2400px)]:w-[290px] flex items-center justify-center mt-4 md:mt-8 lg:mt-8 xl:mt-10 2xl:mt-14">
+                            {/* Center Resume Area - Adjusted size and position to prevent clipping */}
+                            <div className="relative z-10 w-[130px] md:w-[110px] lg:w-[130px] xl:w-[150px] 2xl:w-[200px] [@media(min-width:2400px)]:w-[240px] flex items-center justify-center">
                                 <div className="relative w-full">
                                     {/* Main Resume - Base */}
                                     <img src={resume} alt="Resume" className="w-full h-auto object-contain shadow-lg bg-white" />
@@ -247,7 +248,7 @@ export default function Features() {
                                         className="absolute top-0 right-0 h-full overflow-hidden bg-white/0"
                                         style={{ direction: 'rtl' }}
                                     >
-                                        <div className="w-[150px] md:w-[140px] lg:w-[160px] xl:w-[190px] 2xl:w-[260px] [@media(min-width:2400px)]:w-[290px] h-full relative">
+                                        <div className="w-[130px] md:w-[110px] lg:w-[130px] xl:w-[150px] 2xl:w-[200px] [@media(min-width:2400px)]:w-[240px] h-full relative">
                                             <img src={resumeCover} alt="Cover" className="absolute top-0 right-0 w-full h-full object-cover opacity-90" />
                                         </div>
                                     </motion.div>
@@ -302,14 +303,14 @@ export default function Features() {
                                     Create professional resumes in minutes
                                 </p>
                             </div>
-                            <button className="flex h-[36px] md:h-[45px] lg:h-[42px] xl:h-[48px] 2xl:h-[60px] [@media(min-width:2400px)]:h-[70px] w-auto px-4 md:px-6 lg:px-4 xl:px-6 2xl:px-10 [@media(min-width:2400px)]:px-12 items-center justify-center gap-[10px] xl:gap-[12px] 2xl:gap-[15px] border border-black bg-white text-[14px] md:text-[16px] lg:text-[14px] xl:text-[16px] 2xl:text-[21px] [@media(min-width:2400px)]:text-[24px] font-bold leading-[28px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] xl:shadow-[5px_5px_0px_0px_#000000] 2xl:shadow-[6px_6px_0px_0px_#000000] [@media(min-width:2400px)]:shadow-[7px_7px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[10px] xl:rounded-[12px] 2xl:rounded-[15px] whitespace-nowrap flex-shrink-0">
+                            <button className="flex h-[32px] md:h-[40px] lg:h-[36px] xl:h-[42px] 2xl:h-[50px] [@media(min-width:2400px)]:h-[60px] w-auto px-3 md:px-5 lg:px-3 xl:px-5 2xl:px-8 [@media(min-width:2400px)]:px-10 items-center justify-center gap-[8px] xl:gap-[10px] 2xl:gap-[12px] border border-black bg-white text-[12px] md:text-[14px] lg:text-[12px] xl:text-[14px] 2xl:text-[18px] [@media(min-width:2400px)]:text-[20px] font-bold leading-[24px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] xl:shadow-[5px_5px_0px_0px_#000000] 2xl:shadow-[6px_6px_0px_0px_#000000] [@media(min-width:2400px)]:shadow-[7px_7px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[8px] xl:rounded-[10px] 2xl:rounded-[12px] whitespace-nowrap flex-shrink-0">
                                 Build Now
                             </button>
                         </div>
                     </div>
 
                     {/* Card 4: 1:1 Expert Consultation */}
-                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] bg-white p-6 md:p-8 xl:p-10 2xl:p-12 [@media(min-width:2400px)]:p-16 shadow-sm transition-transform duration-300 ease-in-out hover:scale-[0.99] hover:shadow-lg min-h-[350px] md:min-h-[380px] lg:h-[340px] xl:h-[380px] 2xl:h-[450px] [@media(min-width:2400px)]:h-[650px] lg:max-h-[340px] xl:max-h-[380px] 2xl:max-h-[450px] [@media(min-width:2400px)]:max-h-[650px]">
+                    <div className="group relative flex flex-col justify-between overflow-hidden rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] bg-white p-6 md:p-8 xl:p-10 2xl:p-12 [@media(min-width:2400px)]:p-16 shadow-sm transition-transform duration-300 ease-in-out hover:scale-[0.99] hover:shadow-lg min-h-[350px] md:min-h-[380px] lg:h-[380px] xl:h-[380px] 2xl:h-[450px] [@media(min-width:2400px)]:h-[650px] lg:max-h-none xl:max-h-[380px] 2xl:max-h-[450px] [@media(min-width:2400px)]:max-h-[650px]">
 
                         {/* Background box */}
                         <div className="absolute top-6 left-6 right-6 md:top-8 md:left-8 md:right-8 xl:top-10 xl:left-10 xl:right-10 2xl:top-12 2xl:left-12 2xl:right-12 [@media(min-width:2400px)]:top-16 [@media(min-width:2400px)]:left-16 [@media(min-width:2400px)]:right-16 h-[220px] md:h-[160px] lg:h-[190px] xl:h-[240px] 2xl:h-[260px] [@media(min-width:2400px)]:h-[400px] bg-[#FFFCFA] rounded-[16px] xl:rounded-[20px] 2xl:rounded-[24px] z-0 flex flex-col pointer-events-none"></div>
@@ -334,7 +335,7 @@ export default function Features() {
                                 initial={{ y: 50, scale: 0.5, opacity: 0 }}
                                 whileInView={{ y: 0, scale: 1.5, opacity: 1 }}
                                 transition={{ type: "spring", stiffness: 100, damping: 20, delay: 0.2 }}
-                                className="absolute top-[60%] -translate-y-1/2 left-2 md:left-4 lg:left-5 xl:left-7 2xl:left-10 [@media(min-width:2400px)]:left-12 w-16 h-16 md:w-20 md:h-20 lg:w-16 lg:h-16 xl:w-20 xl:h-20 2xl:w-28 2xl:h-28 [@media(min-width:2400px)]:w-32 [@media(min-width:2400px)]:h-32 object-contain z-0 md:z-20"
+                                className="absolute top-[60%] -translate-y-1/2 left-2 md:left-4 lg:left-5 xl:left-7 2xl:left-10 [@media(min-width:2400px)]:left-12 w-16 h-16 md:w-20 md:h-20 lg:w-16 lg:h-16 xl:w-20 xl:h-20 2xl:w-28 2xl:h-28 [@media(min-width:2400px)]:w-32 [@media(min-width:2400px)]:h-32 object-contain z-0"
                             />
 
                             {/* Orange Circle - Bottom Right */}
@@ -365,7 +366,7 @@ export default function Features() {
                                 initial={{ y: 100, opacity: 0 }}
                                 whileInView={{ y: 0, opacity: 1 }}
                                 transition={{ duration: 0.8, ease: "easeOut" }}
-                                className="absolute top-[47px] md:top-[38px] lg:top-[47px] xl:top-[48px] 2xl:top-[57px] [@media(min-width:2400px)]:top-[68px] left-1/2 -translate-x-1/2 bg-white rounded-[8px] xl:rounded-[12px] 2xl:rounded-[14px] shadow-lg py-[16px] px-[14px] md:py-[18px] md:px-[14px] lg:py-[14px] lg:px-[12px] xl:py-[18px] xl:px-[14px] 2xl:py-[22px] 2xl:px-[18px] [@media(min-width:2400px)]:py-[26px] [@media(min-width:2400px)]:px-[22px] w-[260px] md:w-[260px] lg:w-[240px] xl:w-[300px] 2xl:w-[360px] [@media(min-width:2400px)]:w-[420px] z-10 border border-gray-50 flex flex-col gap-[10px] md:gap-[10px] lg:gap-[9px] xl:gap-[11px] 2xl:gap-[13px] [@media(min-width:2400px)]:gap-[15px]"
+                                className="absolute top-[47px] md:top-[38px] lg:top-[47px] xl:top-[48px] 2xl:top-[57px] [@media(min-width:2400px)]:top-[68px] left-1/2 -translate-x-1/2 bg-white rounded-[8px] xl:rounded-[12px] 2xl:rounded-[14px] shadow-lg py-[16px] px-[14px] md:py-[18px] md:px-[14px] lg:py-[14px] lg:px-[12px] xl:py-[18px] xl:px-[14px] 2xl:py-[22px] 2xl:px-[18px] [@media(min-width:2400px)]:py-[26px] [@media(min-width:2400px)]:px-[22px] w-[260px] md:w-[260px] lg:w-[240px] xl:w-[300px] 2xl:w-[360px] [@media(min-width:2400px)]:w-[420px] z-30 border border-gray-50 flex flex-col gap-[10px] md:gap-[10px] lg:gap-[9px] xl:gap-[11px] 2xl:gap-[13px] [@media(min-width:2400px)]:gap-[15px]"
                             >
                                 <div className="flex justify-between items-start">
                                     <div className="flex gap-[10px] md:gap-[12px] lg:gap-[9px] xl:gap-[11px] 2xl:gap-[13px] [@media(min-width:2400px)]:gap-[15px] items-center">
@@ -419,7 +420,7 @@ export default function Features() {
                                     Get expert career guidance from professionals
                                 </p>
                             </div>
-                            <button className="flex h-[36px] md:h-[45px] lg:h-[42px] xl:h-[48px] 2xl:h-[60px] [@media(min-width:2400px)]:h-[70px] w-auto px-4 md:px-6 lg:px-4 xl:px-6 2xl:px-10 [@media(min-width:2400px)]:px-12 items-center justify-center gap-[10px] xl:gap-[12px] 2xl:gap-[15px] border border-black bg-white text-[14px] md:text-[16px] lg:text-[13px] xl:text-[16px] 2xl:text-[21px] [@media(min-width:2400px)]:text-[24px] font-bold leading-[28px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] xl:shadow-[5px_5px_0px_0px_#000000] 2xl:shadow-[6px_6px_0px_0px_#000000] [@media(min-width:2400px)]:shadow-[7px_7px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[10px] xl:rounded-[12px] 2xl:rounded-[15px] whitespace-nowrap flex-shrink-0">
+                            <button className="flex h-[32px] md:h-[40px] lg:h-[36px] xl:h-[42px] 2xl:h-[50px] [@media(min-width:2400px)]:h-[60px] w-auto px-3 md:px-5 lg:px-3 xl:px-5 2xl:px-8 [@media(min-width:2400px)]:px-10 items-center justify-center gap-[8px] xl:gap-[10px] 2xl:gap-[12px] border border-black bg-white text-[12px] md:text-[14px] lg:text-[12px] xl:text-[14px] 2xl:text-[18px] [@media(min-width:2400px)]:text-[20px] font-bold leading-[24px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] xl:shadow-[5px_5px_0px_0px_#000000] 2xl:shadow-[6px_6px_0px_0px_#000000] [@media(min-width:2400px)]:shadow-[7px_7px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[8px] xl:rounded-[10px] 2xl:rounded-[12px] whitespace-nowrap flex-shrink-0">
                                 Consult Now
                             </button>
                         </div>

@@ -61,8 +61,9 @@ export default function ResumeUploadProcess() {
 
     return (
         <section className="w-full bg-[#10B981] pt-24 pb-16 md:pt-32 md:pb-20 lg:pt-36 lg:pb-24 xl:pt-40 xl:pb-28 2xl:pt-48 2xl:pb-32 px-4 md:px-8 lg:px-10 xl:px-12 2xl:px-16 relative overflow-visible">
-            {/* Panda Decoration (Top Left) */}
-            <div className="absolute -top-8 md:-top-16 lg:-top-28 xl:-top-32 2xl:-top-40 left-0 w-[120px] md:w-[280px] lg:w-[430px] xl:w-[480px] 2xl:w-[580px] z-10 pointer-events-none">
+            {/* Panda Decoration (Top Left) - Animated Falling/Swinging */}
+            {/* Panda Decoration (Top Left) - Animated Falling/Swinging */}
+            <div className="absolute -top-8 md:-top-16 lg:-top-28 xl:-top-32 2xl:-top-40 left-0 w-[120px] md:w-[280px] lg:w-[430px] xl:w-[480px] 2xl:w-[580px] z-10 pointer-events-none animate-swing origin-top-left">
                 <img src={rightFallingPanda} alt="Playful Panda" className="w-full h-auto" />
             </div>
 

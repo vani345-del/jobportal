@@ -6,7 +6,7 @@ export default function CommunityHub() {
         <section className="w-full bg-[#f8f7f2] py-16 md:py-24 lg:py-26 xl:py-28 2xl:py-36 px-4 md:px-8 lg:px-10 xl:px-12 2xl:px-16 relative overflow-hidden">
 
             {/* Top Right Decoration - Left Falling Panda (Hanging) */}
-            <div className="absolute top-0 right-0 w-[140px] md:w-[280px] lg:w-[380px] xl:w-[450px] 2xl:w-[550px] z-10 pointer-events-none">
+            <div className="absolute top-0 right-0 w-[140px] md:w-[280px] lg:w-[380px] xl:w-[450px] 2xl:w-[550px] z-10 pointer-events-none animate-swing origin-top-right">
                 <img src={leftFallingPanda} alt="Panda hanging" className="w-full h-auto" />
             </div>
 
