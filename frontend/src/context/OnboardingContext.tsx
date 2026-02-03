@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useAuth } from '@clerk/clerk-react';
+import axios from 'axios';
 
 interface OnboardingPreferences {
     roles: string;
@@ -37,7 +39,7 @@ export const useOnboarding = () => {
  * Ensures onboarding is shown only once per user
  */
 export const OnboardingProvider = ({ children }: { children: React.ReactNode }) => {
-    // const { getToken } = useAuth(); // Not needed for local-only
+    const { getToken, isLoaded, isSignedIn } = useAuth();
     const [onboardingData, setOnboardingData] = useState({
         jobIntent: null,
         resume: null,
@@ -53,10 +55,10 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
     // Check if onboarding is completed on mount
     useEffect(() => {
         checkOnboardingStatus();
-    }, []);
+    }, [isLoaded, isSignedIn]);
 
     /**
-     * Check onboarding status from localStorage
+     * Check onboarding status from localStorage first, then sync with backend
      */
     const checkOnboardingStatus = async () => {
         try {
@@ -77,13 +79,35 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
     };
 
     /**
-     * Complete onboarding - Save to localStorage only (as requested)
+     * Complete onboarding - Save to both localStorage and backend
      */
     const completeOnboarding = async () => {
         try {
-            // Store in localStorage
+            // Store in localStorage immediately
             localStorage.setItem('onboardingCompleted', 'true');
             setIsOnboardingCompleted(true);
+
+            // Sync with backend if signed in
+            if (isLoaded && isSignedIn) {
+                try {
+                    const token = await getToken({ template: 'careerpanda' });
+                    const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
+                    
+                    await axios.patch(
+                        `${baseUrl}/api/auth/onboarding/complete`,
+                        {},
+                        {
+                            headers: {
+                                Authorization: `Bearer ${token}`,
+                            },
+                        }
+                    );
+                    console.log('Onboarding status synced with backend');
+                } catch (backendError) {
+                    console.error('Failed to sync onboarding with backend:', backendError);
+                    // Continue anyway - localStorage is updated
+                }
+            }
 
             return true;
         } catch (error) {

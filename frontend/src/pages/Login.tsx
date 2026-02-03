@@ -1,16 +1,23 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useSignIn } from '@clerk/clerk-react';
+import { useSignIn, useAuth } from '@clerk/clerk-react';
 import logo from '../assets/finallogo.png';
 
 export default function Login() {
     const { isLoaded, signIn, setActive } = useSignIn();
+    const { isSignedIn } = useAuth();
+    const navigate = useNavigate();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
-    const navigate = useNavigate();
+
+    // Redirect if already signed in
+    if (isSignedIn) {
+        navigate('/dashboard', { replace: true });
+        return null;
+    }
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -39,12 +46,23 @@ export default function Login() {
     };
 
     const handleOAuth = (strategy: 'oauth_google' | 'oauth_linkedin_oidc') => {
-        if (!isLoaded) return;
-        signIn.authenticateWithRedirect({
-            strategy,
-            redirectUrl: '/sso-callback',
-            redirectUrlComplete: '/dashboard',
-        });
+        if (!isLoaded) {
+            console.error('SignIn not loaded');
+            return;
+        }
+        try {
+            signIn.authenticateWithRedirect({
+                strategy,
+                redirectUrl: '/sso-callback',
+                redirectUrlComplete: '/sso-callback',
+            }).catch((error) => {
+                console.error('OAuth error:', error);
+                setError('Failed to initiate OAuth. Please try again.');
+            });
+        } catch (error) {
+            console.error('OAuth authentication error:', error);
+            setError('OAuth provider is not configured. Please check with support.');
+        }
     };
 
     return (
@@ -143,9 +161,10 @@ export default function Login() {
                 <div className="w-full max-w-[480px] xl:max-w-[580px] 2xl:max-w-[720px] [@media(min-width:2560px)]:max-w-[850px] my-auto">
                     <div className="bg-white rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] [@media(min-width:2560px)]:rounded-[32px] px-6 pb-6 pt-1 md:px-8 md:pb-8 md:pt-2 xl:px-10 xl:pb-10 xl:pt-2 2xl:px-14 2xl:pb-14 2xl:pt-3 [@media(min-width:2560px)]:px-16 [@media(min-width:2560px)]:pb-16 [@media(min-width:2560px)]:pt-4 shadow-[0_20px_50px_rgba(0,0,0,0.04)] border border-gray-100">
                         <div className="flex flex-col items-center mb-3 xl:mb-4 2xl:mb-5 [@media(min-width:2560px)]:mb-6 text-center">
-                            <img src={logo} alt="CareerPanda" className="w-56 md:w-64 xl:w-72 2xl:w-80 [@media(min-width:2560px)]:w-96 h-auto object-contain mx-auto mb-0" />
-                            <h2 className="text-xl lg:text-2xl xl:text-3xl 2xl:text-4xl [@media(min-width:2560px)]:text-5xl font-bold text-gray-900 -mt-2 xl:-mt-3 2xl:-mt-4 [@media(min-width:2560px)]:-mt-5 mb-2 xl:mb-3 2xl:mb-4 [@media(min-width:2560px)]:mb-5 font-jakarta">Welcome Back</h2>
-                            <p className="text-gray-500 text-xs xl:text-sm 2xl:text-base [@media(min-width:2560px)]:text-xl leading-relaxed max-w-[320px] xl:max-w-[400px] 2xl:max-w-[500px] [@media(min-width:2560px)]:max-w-[600px] font-jakarta">
+                            {/* Layout adjustments verified */}
+                            <img src={logo} alt="CareerPanda" className="w-72 md:w-80 xl:w-96 2xl:w-[28rem] [@media(min-width:2560px)]:w-[36rem] h-auto object-contain mx-auto -mt-8 md:-mt-12 xl:-mt-16 2xl:-mt-20 mb-0" />
+                            <h2 className="text-2xl lg:text-3xl xl:text-4xl 2xl:text-5xl [@media(min-width:2560px)]:text-6xl font-bold text-gray-900 -mt-20 md:-mt-24 xl:-mt-32 2xl:-mt-40 [@media(min-width:2560px)]:-mt-48 mb-2 xl:mb-3 2xl:mb-4 [@media(min-width:2560px)]:mb-5 font-jakarta">Welcome Back</h2>
+                            <p className="text-gray-500 text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl leading-relaxed max-w-[320px] xl:max-w-[400px] 2xl:max-w-[500px] [@media(min-width:2560px)]:max-w-[600px] font-jakarta">
                                 Sign in to continue your professional growth and career development
                             </p>
                         </div>
@@ -160,7 +179,7 @@ export default function Login() {
                             </button>
                             <button
                                 onClick={() => handleOAuth('oauth_linkedin_oidc')}
-                                className="flex items-center justify-center gap-2 2xl:gap-3 [@media(min-width:2560px)]:gap-4 w-full py-2.5 xl:py-3 2xl:py-4 [@media(min-width:2560px)]:py-5 px-4 border border-gray-200 rounded-xl 2xl:rounded-[18px] [@media(min-width:2560px)]:rounded-2xl hover:bg-gray-50 transition-all font-bold text-xs xl:text-sm 2xl:text-base [@media(min-width:2560px)]:text-xl text-gray-700 shadow-sm font-jakarta"
+                                className="flex items-center justify-center gap-2 2xl:gap-3 [@media(min-width:2560px)]:gap-4 w-full py-2.5 xl:py-3 2xl:py-4 [@media(min-width:2560px)]:py-5 px-4 border border-gray-200 rounded-xl 2xl:rounded-[18px] [@media(min-width:2560px)]:rounded-2xl hover:bg-gray-50 transition-all font-bold text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl text-gray-700 shadow-sm font-jakarta"
                             >
                                 <img src="https://www.svgrepo.com/show/475661/linkedin-color.svg" className="w-4 h-4 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6 [@media(min-width:2560px)]:w-8 [@media(min-width:2560px)]:h-8 flex-shrink-0" alt="" />
                                 <span>Continue with LinkedIn</span>
@@ -171,7 +190,7 @@ export default function Login() {
                             <div className="absolute inset-0 flex items-center">
                                 <div className="w-full border-t border-gray-100"></div>
                             </div>
-                            <span className="relative px-3 xl:px-4 2xl:px-5 [@media(min-width:2560px)]:px-6 text-[9px] xl:text-xs 2xl:text-sm [@media(min-width:2560px)]:text-base font-bold text-gray-400 bg-white uppercase tracking-[0.1em] font-jakarta">
+                            <span className="relative px-3 xl:px-4 2xl:px-5 [@media(min-width:2560px)]:px-6 text-xs xl:text-sm 2xl:text-base [@media(min-width:2560px)]:text-lg font-bold text-gray-400 bg-white uppercase tracking-[0.1em] font-jakarta">
                                 or login with email
                             </span>
                         </div>
@@ -197,7 +216,7 @@ export default function Login() {
                                     required
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
-                                    className="w-full rounded-xl 2xl:rounded-[18px] [@media(min-width:2560px)]:rounded-2xl border border-gray-200 bg-white px-10 xl:px-12 2xl:px-14 [@media(min-width:2560px)]:px-16 py-2.5 xl:py-3 2xl:py-4 [@media(min-width:2560px)]:py-5 text-xs xl:text-sm 2xl:text-base [@media(min-width:2560px)]:text-xl font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none transition-all shadow-sm font-jakarta"
+                                    className="w-full rounded-xl 2xl:rounded-[18px] [@media(min-width:2560px)]:rounded-2xl border border-gray-200 bg-white px-10 xl:px-12 2xl:px-14 [@media(min-width:2560px)]:px-16 py-2.5 xl:py-3 2xl:py-4 [@media(min-width:2560px)]:py-5 text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none transition-all shadow-sm font-jakarta"
                                     placeholder="Enter Your Email Address"
                                 />
                             </div>
@@ -228,23 +247,23 @@ export default function Login() {
                             </div>
 
                             <div className="flex items-center justify-between px-1">
-                                <label className="flex items-center gap-1.5 2xl:gap-2 [@media(min-width:2560px)]:gap-2 text-[10px] xl:text-xs 2xl:text-sm [@media(min-width:2560px)]:text-base font-bold text-gray-500 cursor-pointer font-jakarta">
-                                    <input type="checkbox" className="w-3 h-3 xl:w-4 xl:h-4 2xl:w-[18px] 2xl:h-[18px] [@media(min-width:2560px)]:w-5 [@media(min-width:2560px)]:h-5 rounded border-gray-300 text-[#008459] focus:ring-[#008459]" />
+                                <label className="flex items-center gap-1.5 2xl:gap-2 [@media(min-width:2560px)]:gap-2 text-xs xl:text-sm 2xl:text-base [@media(min-width:2560px)]:text-lg font-bold text-gray-500 cursor-pointer font-jakarta">
+                                    <input type="checkbox" className="w-4 h-4 xl:w-5 xl:h-5 2xl:w-[20px] 2xl:h-[20px] [@media(min-width:2560px)]:w-6 [@media(min-width:2560px)]:h-6 rounded border-gray-300 text-[#008459] focus:ring-[#008459]" />
                                     Remember me
                                 </label>
-                                <a href="#" className="text-[10px] xl:text-xs 2xl:text-sm [@media(min-width:2560px)]:text-base font-bold text-[#008459] hover:underline font-jakarta transition-all">Forgot password?</a>
+                                <a href="#" className="text-xs xl:text-sm 2xl:text-base [@media(min-width:2560px)]:text-lg font-bold text-[#008459] hover:underline font-jakarta transition-all">Forgot password?</a>
                             </div>
 
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="w-full rounded-xl 2xl:rounded-[18px] [@media(min-width:2560px)]:rounded-2xl py-3 xl:py-4 2xl:py-5 [@media(min-width:2560px)]:py-6 text-sm xl:text-base 2xl:text-xl [@media(min-width:2560px)]:text-2xl font-bold text-white bg-[#111827] hover:bg-black transition-all disabled:opacity-50 mt-4 xl:mt-6 2xl:mt-8 [@media(min-width:2560px)]:mt-10 shadow-[0_10px_20px_rgba(0,0,0,0.1)] active:scale-[0.98] font-jakarta"
+                                className="w-full rounded-xl 2xl:rounded-[18px] [@media(min-width:2560px)]:rounded-2xl py-3 xl:py-4 2xl:py-5 [@media(min-width:2560px)]:py-6 text-base xl:text-lg 2xl:text-2xl [@media(min-width:2560px)]:text-3xl font-bold text-white bg-[#111827] hover:bg-black transition-all disabled:opacity-50 mt-4 xl:mt-6 2xl:mt-8 [@media(min-width:2560px)]:mt-10 shadow-[0_10px_20px_rgba(0,0,0,0.1)] active:scale-[0.98] font-jakarta"
                             >
                                 {loading ? 'Processing...' : 'Sign In Now!'}
                             </button>
                         </form>
 
-                        <p className="mt-4 xl:mt-6 2xl:mt-8 [@media(min-width:2560px)]:mt-10 text-center text-xs xl:text-sm 2xl:text-base [@media(min-width:2560px)]:text-lg font-medium text-gray-500 font-jakarta">
+                        <p className="mt-4 xl:mt-6 2xl:mt-8 [@media(min-width:2560px)]:mt-10 text-center text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl font-medium text-gray-500 font-jakarta">
                             Don't have an account? <Link to="/register" className="text-[#008459] hover:underline font-bold ml-1 transition-colors">Create Account</Link>
                         </p>
                     </div>

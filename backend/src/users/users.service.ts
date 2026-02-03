@@ -19,17 +19,21 @@ export class UsersService {
         private userSubscriptionRepository: Repository<UserSubscription>,
     ) { }
 
-    async findOrCreateByClerkId(clerkId: string, email: string, name: string, contactNumber?: string) {
+    async findOrCreateByClerkId(clerkId: string, email: string, name: string, contactNumber?: string): Promise<{ user: User; isNewUser: boolean }> {
         console.log(`Checking database for clerkId: ${clerkId}`);
         let user = await this.usersRepository.findOne({
             where: { clerk_user_id: clerkId },
+            relations: ['role', 'subscriptions', 'subscriptions.subscription'],
         });
+
+        let isNewUser = false;
 
         if (!user) {
             console.log(`User not found by Clerk ID. Checking email: ${email}`);
             // Check if a user with this email already exists
             const existingUser = await this.usersRepository.findOne({
                 where: { email },
+                relations: ['role', 'subscriptions', 'subscriptions.subscription'],
             });
 
             if (existingUser) {
@@ -39,9 +43,15 @@ export class UsersService {
                 existingUser.name = name; // Update name in case it changed
                 if (contactNumber) existingUser.contact_number = contactNumber;
                 user = await this.usersRepository.save(existingUser);
+                // Reload with relations
+                user = await this.usersRepository.findOne({
+                    where: { id: user.id },
+                    relations: ['role', 'subscriptions', 'subscriptions.subscription'],
+                }) as User;
                 console.log('User updated and linked successfully.');
             } else {
                 console.log('Creating new user in database.');
+                isNewUser = true;
 
                 // Get default role
                 const defaultRole = await this.roleRepository.findOne({ where: { name: 'job seeker' } });
@@ -55,6 +65,7 @@ export class UsersService {
                     name,
                     contact_number: contactNumber,
                     role_id: defaultRole.id,
+                    onboarding_completed: false,
                 });
                 user = await this.usersRepository.save(user);
 
@@ -71,6 +82,12 @@ export class UsersService {
                     await this.userSubscriptionRepository.save(userSub);
                 }
 
+                // Reload with relations
+                user = await this.usersRepository.findOne({
+                    where: { id: user.id },
+                    relations: ['role', 'subscriptions', 'subscriptions.subscription'],
+                }) as User;
+
                 console.log('New user and subscription saved successfully.');
             }
         } else {
@@ -83,7 +100,7 @@ export class UsersService {
             }
         }
 
-        return user;
+        return { user, isNewUser };
     }
 
     async findByClerkId(clerkId: string) {
@@ -91,5 +108,18 @@ export class UsersService {
             where: { clerk_user_id: clerkId },
             relations: ['role', 'subscriptions', 'subscriptions.subscription'],
         });
+    }
+
+    async completeOnboarding(clerkId: string): Promise<User> {
+        const user = await this.usersRepository.findOne({
+            where: { clerk_user_id: clerkId },
+        });
+
+        if (!user) {
+            throw new Error('User not found');
+        }
+
+        user.onboarding_completed = true;
+        return this.usersRepository.save(user);
     }
 }

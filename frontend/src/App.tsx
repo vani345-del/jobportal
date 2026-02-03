@@ -6,17 +6,21 @@ import VerifyEmail from './pages/VerifyEmail'
 import ProtectedRoute from './components/ProtectedRoute'
 import Dashboard from './pages/Dashboard'
 import { OnboardingProvider } from './context/OnboardingContext'
+import { SSOProvider } from './context/SSOContext'
 import OnboardingOne from './pages/onboarding/OnboardingOne'
 import OnboardingTwo from './pages/onboarding/OnboardingTwo'
 import OnboardingThree from './pages/onboarding/OnboardingThree'
 import OnboardingSuccess from './pages/onboarding/OnboardingSuccess'
 import SSOCallback from './pages/SSOCallback'
+import UserSync from './components/UserSync'
 
 export default function App() {
   return (
     <BrowserRouter>
-      <OnboardingProvider>
-        <Routes>
+      <SSOProvider>
+        <UserSync />
+        <OnboardingProvider>
+          <Routes>
           {/* Onboarding Routes - UNPROTECTED FOR TESTING */}
           <Route path="/onboarding/step-1" element={<OnboardingOne />} />
           <Route path="/onboarding/step-2" element={<OnboardingTwo />} />
@@ -48,6 +52,7 @@ export default function App() {
           <Route path="/consultation" element={<Home />} />
         </Routes>
       </OnboardingProvider>
+    </SSOProvider>
     </BrowserRouter>
   )
 }

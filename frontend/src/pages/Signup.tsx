@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useSignUp } from '@clerk/clerk-react';
+import { useSignUp, useAuth, useSignIn } from '@clerk/clerk-react';
 import logo from '../assets/finallogo.png';
 import PhoneInput from 'react-phone-input-2';
 import 'react-phone-input-2/lib/style.css';
 
 export default function Signup() {
     const { isLoaded, signUp } = useSignUp();
+    const { signIn, isLoaded: signInLoaded } = useSignIn();
+    const { isSignedIn } = useAuth();
+    const navigate = useNavigate();
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [contactNumber, setContactNumber] = useState('');
@@ -16,7 +19,12 @@ export default function Signup() {
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-    const navigate = useNavigate();
+
+    // Redirect if already signed in
+    if (isSignedIn) {
+        navigate('/dashboard', { replace: true });
+        return null;
+    }
 
     const handleSignup = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -66,12 +74,24 @@ export default function Signup() {
     };
 
     const handleOAuth = (strategy: 'oauth_google' | 'oauth_linkedin_oidc') => {
-        if (!isLoaded) return;
-        signUp.authenticateWithRedirect({
-            strategy,
-            redirectUrl: '/sso-callback',
-            redirectUrlComplete: '/onboarding/step-1',
-        });
+        if (!signInLoaded || !isLoaded) {
+            console.error('Clerk not loaded');
+            return;
+        }
+        try {
+            // Use signIn for OAuth to handle both new and existing users elegantly
+            signIn.authenticateWithRedirect({
+                strategy,
+                redirectUrl: '/sso-callback',
+                redirectUrlComplete: '/sso-callback',
+            }).catch((error) => {
+                console.error('OAuth error:', error);
+                setError('Failed to initiate OAuth. Please try again.');
+            });
+        } catch (error) {
+            console.error('OAuth authentication error:', error);
+            setError('OAuth provider is not configured. Please check with support.');
+        }
     };
 
     return (
@@ -169,10 +189,16 @@ export default function Signup() {
             <div className="w-full lg:w-1/2 flex items-center justify-center px-4 py-2 md:px-6 md:py-3 lg:px-8 lg:py-4 2xl:px-10 2xl:py-5 [@media(min-width:2560px)]:px-12 [@media(min-width:2560px)]:py-6 overflow-y-auto">
                 <div className="w-full max-w-[480px] xl:max-w-[580px] 2xl:max-w-[720px] [@media(min-width:2560px)]:max-w-[850px] my-auto">
                     <div className="bg-white rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] [@media(min-width:2560px)]:rounded-[32px] px-6 pb-6 pt-1 md:px-8 md:pb-8 md:pt-2 xl:px-10 xl:pb-10 xl:pt-2 2xl:px-14 2xl:pb-14 2xl:pt-3 [@media(min-width:2560px)]:px-16 [@media(min-width:2560px)]:pb-16 [@media(min-width:2560px)]:pt-4 shadow-[0_20px_50px_rgba(0,0,0,0.04)] border border-gray-100">
-                        <div className="flex flex-col items-center mb-1.5 xl:mb-2 2xl:mb-2.5 [@media(min-width:2560px)]:mb-3 text-center">
-                            <img src={logo} alt="CareerPanda" className="w-56 md:w-64 xl:w-72 2xl:w-80 [@media(min-width:2560px)]:w-96 h-auto object-contain mx-auto mb-0" />
-                            <h2 className="text-lg lg:text-xl xl:text-2xl 2xl:text-3xl [@media(min-width:2560px)]:text-4xl font-bold text-gray-900 -mt-2 xl:-mt-3 2xl:-mt-4 [@media(min-width:2560px)]:-mt-5 mb-1 xl:mb-1.5 2xl:mb-2 [@media(min-width:2560px)]:mb-3 font-jakarta">Create Your Account</h2>
-                            <p className="text-gray-500 text-[10px] xl:text-xs 2xl:text-sm [@media(min-width:2560px)]:text-base leading-relaxed max-w-[300px] xl:max-w-[380px] 2xl:max-w-[480px] [@media(min-width:2560px)]:max-w-[580px] font-jakarta">
+                        {/* Logo section - keep logo size, reduce gaps */}
+                        <div className="flex flex-col items-center text-center mb-3 xl:mb-3.5 2xl:mb-4 [@media(min-width:2560px)]:mb-5">
+                            {/* Layout adjustments verified */}
+                            <img
+                                src={logo}
+                                alt="CareerPanda"
+                                className="w-72 md:w-80 xl:w-96 2xl:w-[28rem] [@media(min-width:2560px)]:w-[36rem] h-auto object-contain mx-auto block -mt-8 md:-mt-12 xl:-mt-16 2xl:-mt-20 mb-0"
+                            />
+                            <h2 className="text-2xl lg:text-3xl xl:text-4xl 2xl:text-5xl [@media(min-width:2560px)]:text-6xl font-bold text-gray-900 -mt-20 md:-mt-24 xl:-mt-32 2xl:-mt-40 [@media(min-width:2560px)]:-mt-48 mb-2 xl:mb-3 2xl:mb-4 [@media(min-width:2560px)]:mb-5 font-jakarta">Create Your Account!</h2>
+                            <p className="text-gray-500 text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl leading-relaxed max-w-[320px] xl:max-w-[400px] 2xl:max-w-[500px] [@media(min-width:2560px)]:max-w-[600px] font-jakarta">
                                 Build a strong, job-ready career profile with AI-powered tools and insights
                             </p>
                         </div>
@@ -187,7 +213,7 @@ export default function Signup() {
                             </button>
                             <button
                                 onClick={() => handleOAuth('oauth_linkedin_oidc')}
-                                className="flex items-center justify-center gap-2 2xl:gap-2.5 [@media(min-width:2560px)]:gap-3 w-full py-2 xl:py-2.5 2xl:py-3 [@media(min-width:2560px)]:py-4 px-3 border border-gray-200 rounded-xl 2xl:rounded-[16px] [@media(min-width:2560px)]:rounded-2xl hover:bg-gray-50 transition-all font-bold text-[10px] xl:text-xs 2xl:text-sm [@media(min-width:2560px)]:text-base text-gray-700 shadow-sm font-jakarta"
+                                className="flex items-center justify-center gap-2 2xl:gap-3 [@media(min-width:2560px)]:gap-4 w-full py-2.5 xl:py-3 2xl:py-4 [@media(min-width:2560px)]:py-5 px-4 border border-gray-200 rounded-xl 2xl:rounded-[18px] [@media(min-width:2560px)]:rounded-2xl hover:bg-gray-50 transition-all font-bold text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl text-gray-700 shadow-sm font-jakarta"
                             >
                                 <img src="https://www.svgrepo.com/show/475661/linkedin-color.svg" className="w-3.5 h-3.5 xl:w-4 xl:h-4 2xl:w-5 2xl:h-5 [@media(min-width:2560px)]:w-6 [@media(min-width:2560px)]:h-6 flex-shrink-0" alt="" />
                                 <span>Sign Up with LinkedIn</span>
@@ -198,7 +224,7 @@ export default function Signup() {
                             <div className="absolute inset-0 flex items-center">
                                 <div className="w-full border-t border-gray-100"></div>
                             </div>
-                            <span className="relative px-2.5 xl:px-3 2xl:px-4 [@media(min-width:2560px)]:px-5 text-[8px] xl:text-[10px] 2xl:text-xs [@media(min-width:2560px)]:text-sm font-bold text-gray-400 bg-white uppercase tracking-[0.1em] font-jakarta">
+                            <span className="relative px-3 xl:px-4 2xl:px-5 [@media(min-width:2560px)]:px-6 text-xs xl:text-sm 2xl:text-base [@media(min-width:2560px)]:text-lg font-bold text-gray-400 bg-white uppercase tracking-[0.1em] font-jakarta">
                                 or sign up with email
                             </span>
                         </div>
@@ -225,7 +251,7 @@ export default function Signup() {
                                     required
                                     value={fullName}
                                     onChange={(e) => setFullName(e.target.value)}
-                                    className="w-full rounded-xl 2xl:rounded-[16px] [@media(min-width:2560px)]:rounded-2xl border border-gray-200 bg-white px-9 xl:px-10 2xl:px-12 [@media(min-width:2560px)]:px-14 py-2 xl:py-2.5 2xl:py-3 [@media(min-width:2560px)]:py-4 text-[10px] xl:text-xs 2xl:text-sm [@media(min-width:2560px)]:text-base font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none transition-all shadow-sm font-jakarta"
+                                    className="w-full rounded-xl 2xl:rounded-[18px] [@media(min-width:2560px)]:rounded-2xl border border-gray-200 bg-white px-10 xl:px-12 2xl:px-14 [@media(min-width:2560px)]:px-16 py-2.5 xl:py-3 2xl:py-4 [@media(min-width:2560px)]:py-5 text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none transition-all shadow-sm font-jakarta"
                                     placeholder="Enter Your Full Name"
                                 />
                             </div>
@@ -242,7 +268,7 @@ export default function Signup() {
                                     required
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
-                                    className="w-full rounded-xl 2xl:rounded-[16px] [@media(min-width:2560px)]:rounded-2xl border border-gray-200 bg-white px-9 xl:px-10 2xl:px-12 [@media(min-width:2560px)]:px-14 py-2 xl:py-2.5 2xl:py-3 [@media(min-width:2560px)]:py-4 text-[10px] xl:text-xs 2xl:text-sm [@media(min-width:2560px)]:text-base font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none transition-all shadow-sm font-jakarta"
+                                    className="w-full rounded-xl 2xl:rounded-[18px] [@media(min-width:2560px)]:rounded-2xl border border-gray-200 bg-white px-10 xl:px-12 2xl:px-14 [@media(min-width:2560px)]:px-16 py-2.5 xl:py-3 2xl:py-4 [@media(min-width:2560px)]:py-5 text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none transition-all shadow-sm font-jakarta"
                                     placeholder="Enter Your Email Address"
                                 />
                             </div>
@@ -254,7 +280,7 @@ export default function Signup() {
                                     value={contactNumber}
                                     onChange={(phone) => setContactNumber(phone)}
                                     containerClass="!w-full"
-                                    inputClass="!w-full !rounded-xl 2xl:!rounded-[16px] [@media(min-width:2560px)]:!rounded-2xl !border !border-gray-200 !bg-white !py-2 xl:!py-2.5 2xl:!py-3 [@media(min-width:2560px)]:!py-4 !text-[10px] xl:!text-xs 2xl:!text-sm [@media(min-width:2560px)]:!text-base !font-medium !placeholder-gray-400 focus:!border-[#008459] focus:!outline-none !transition-all !h-auto !pl-9 xl:!pl-10 2xl:!pl-12 [@media(min-width:2560px)]:!pl-14 !shadow-sm font-jakarta"
+                                    inputClass="!w-full !rounded-xl 2xl:!rounded-[18px] [@media(min-width:2560px)]:!rounded-2xl !border !border-gray-200 !bg-white !py-2.5 xl:!py-3 2xl:!py-4 [@media(min-width:2560px)]:!py-5 !text-sm xl:!text-base 2xl:!text-lg [@media(min-width:2560px)]:!text-2xl !font-medium !placeholder-gray-400 focus:!border-[#008459] focus:!outline-none !transition-all !h-auto !pl-10 xl:!pl-12 2xl:!pl-14 [@media(min-width:2560px)]:!pl-16 !shadow-sm font-jakarta"
                                     buttonClass="!rounded-l-xl 2xl:!rounded-l-[16px] [@media(min-width:2560px)]:!rounded-l-2xl !border-gray-200 !bg-transparent hover:!bg-transparent !pl-2.5"
                                     dropdownClass="!shadow-lg !rounded-xl !border-gray-200"
                                     searchClass="!p-3 !rounded-lg"
@@ -274,7 +300,7 @@ export default function Signup() {
                                     required
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
-                                    className="w-full rounded-xl 2xl:rounded-[16px] [@media(min-width:2560px)]:rounded-2xl border border-gray-200 bg-white px-9 xl:px-10 2xl:px-12 [@media(min-width:2560px)]:px-14 py-2 xl:py-2.5 2xl:py-3 [@media(min-width:2560px)]:py-4 text-[10px] xl:text-xs 2xl:text-sm [@media(min-width:2560px)]:text-base font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none transition-all shadow-sm font-jakarta"
+                                    className="w-full rounded-xl 2xl:rounded-[18px] [@media(min-width:2560px)]:rounded-2xl border border-gray-200 bg-white px-10 xl:px-12 2xl:px-14 [@media(min-width:2560px)]:px-16 py-2.5 xl:py-3 2xl:py-4 [@media(min-width:2560px)]:py-5 text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none transition-all shadow-sm font-jakarta"
                                     placeholder="Password"
                                 />
                                 <button
@@ -300,7 +326,7 @@ export default function Signup() {
                                     required
                                     value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
-                                    className="w-full rounded-xl 2xl:rounded-[16px] [@media(min-width:2560px)]:rounded-2xl border border-gray-200 bg-white px-9 xl:px-10 2xl:px-12 [@media(min-width:2560px)]:px-14 py-2 xl:py-2.5 2xl:py-3 [@media(min-width:2560px)]:py-4 text-[10px] xl:text-xs 2xl:text-sm [@media(min-width:2560px)]:text-base font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none transition-all shadow-sm font-jakarta"
+                                    className="w-full rounded-xl 2xl:rounded-[18px] [@media(min-width:2560px)]:rounded-2xl border border-gray-200 bg-white px-10 xl:px-12 2xl:px-14 [@media(min-width:2560px)]:px-16 py-2.5 xl:py-3 2xl:py-4 [@media(min-width:2560px)]:py-5 text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none transition-all shadow-sm font-jakarta"
                                     placeholder="Confirm Password"
                                 />
                                 <button
@@ -318,13 +344,13 @@ export default function Signup() {
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="w-full rounded-xl 2xl:rounded-[16px] [@media(min-width:2560px)]:rounded-2xl py-2 xl:py-2.5 2xl:py-3.5 [@media(min-width:2560px)]:py-5 text-xs xl:text-sm 2xl:text-lg [@media(min-width:2560px)]:text-xl font-bold text-white bg-[#111827] hover:bg-black transition-all disabled:opacity-50 mt-2 xl:mt-2.5 2xl:mt-4 [@media(min-width:2560px)]:mt-6 shadow-[0_10px_20px_rgba(0,0,0,0.1)] active:scale-[0.98] font-jakarta"
+                                className="w-full rounded-xl 2xl:rounded-[18px] [@media(min-width:2560px)]:rounded-2xl py-3 xl:py-4 2xl:py-5 [@media(min-width:2560px)]:py-6 text-base xl:text-lg 2xl:text-2xl [@media(min-width:2560px)]:text-3xl font-bold text-white bg-[#111827] hover:bg-black transition-all disabled:opacity-50 mt-4 xl:mt-6 2xl:mt-8 [@media(min-width:2560px)]:mt-10 shadow-[0_10px_20px_rgba(0,0,0,0.1)] active:scale-[0.98] font-jakarta"
                             >
                                 {loading ? 'Processing...' : 'Sign Up Now!'}
                             </button>
                         </form>
 
-                        <p className="mt-2 xl:mt-2.5 2xl:mt-4 [@media(min-width:2560px)]:mt-6 text-center text-[10px] xl:text-xs 2xl:text-sm [@media(min-width:2560px)]:text-base font-medium text-gray-500 font-jakarta">
+                        <p className="mt-4 xl:mt-6 2xl:mt-8 [@media(min-width:2560px)]:mt-10 text-center text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl font-medium text-gray-500 font-jakarta">
                             Already have an account? <Link to="/login" className="text-[#008459] hover:underline font-bold ml-1 transition-colors">Log In</Link>
                         </p>
                     </div>

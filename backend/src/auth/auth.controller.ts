@@ -1,4 +1,4 @@
-import { Controller, Post, UseGuards, Req } from '@nestjs/common';
+import { Controller, Post, UseGuards, Req, Patch, Body } from '@nestjs/common';
 import { UsersService } from '../users/users.service';
 import { ClerkAuthGuard } from './guards/clerk-auth.guard';
 
@@ -18,7 +18,7 @@ export class AuthController {
 
         console.log(`User data: Email=${email}, Name=${name}`);
 
-        const user = await this.usersService.findOrCreateByClerkId(
+        const { user, isNewUser } = await this.usersService.findOrCreateByClerkId(
             clerkUser.sub,
             email,
             name,
@@ -32,8 +32,24 @@ export class AuthController {
                 id: user.id,
                 role: user.role?.name || 'student',
                 subscription: activeSub,
+                onboardingCompleted: user.onboarding_completed,
             },
-            token: req.headers.authorization?.split(' ')[1] || '', // Re-return the token if needed or handled by frontend
+            isNewUser,
+            token: req.headers.authorization?.split(' ')[1] || '',
+        };
+    }
+
+    @Patch('onboarding/complete')
+    @UseGuards(ClerkAuthGuard)
+    async completeOnboarding(@Req() req: any) {
+        const clerkUser = req.user;
+        console.log('Completing onboarding for user:', clerkUser.sub);
+
+        const user = await this.usersService.completeOnboarding(clerkUser.sub);
+
+        return {
+            success: true,
+            onboardingCompleted: user.onboarding_completed,
         };
     }
 }

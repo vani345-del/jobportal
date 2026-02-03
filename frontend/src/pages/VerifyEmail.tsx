@@ -32,7 +32,8 @@ export default function VerifyEmail() {
 
             if (result.status === "complete") {
                 await setActive({ session: result.createdSessionId });
-                navigate("/");
+                // New users go to onboarding
+                navigate("/onboarding/step-1");
             } else if (result.status === "missing_requirements") {
                 setError(`Missing requirements: ${result.unverifiedFields?.join(", ") || "Please check your details"}.`);
                 console.error("Missing requirements:", result);
@@ -44,7 +45,8 @@ export default function VerifyEmail() {
             if (firstError?.code === "already_verified" || signUp.status === "complete") {
                 if (signUp.createdSessionId) {
                     await setActive({ session: signUp.createdSessionId });
-                    navigate("/");
+                    // New users go to onboarding
+                    navigate("/onboarding/step-1");
                     return;
                 }
             }
@@ -71,22 +73,44 @@ export default function VerifyEmail() {
     if (!isLoaded) return null;
 
     return (
-        <div className="flex min-h-screen bg-[#FDFCF7] items-center justify-center p-6 lg:p-12 font-sans">
-            <div className="w-full max-w-[480px] bg-white rounded-[40px] p-10 lg:p-14 shadow-[0_10px_50px_rgba(0,0,0,0.04)] border border-black/[0.05] text-center">
-
-                <div className="w-20 h-20 bg-panda-green/10 rounded-full flex items-center justify-center mx-auto mb-8">
-                    <svg className="w-10 h-10 text-panda-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+        <div
+            className="flex min-h-screen items-center justify-center p-6 lg:p-12 font-sans relative"
+            style={{ background: 'linear-gradient(68.02deg, #F3F1E4 18.76%, #DDFFF4 98.03%)' }}
+        >
+            {/* Back to Sign Up Absolute Link */}
+            <div className="absolute top-6 left-6 md:top-10 md:left-12">
+                <button
+                    onClick={() => navigate('/register')}
+                    className="flex items-center gap-2 text-gray-700 hover:text-black font-medium transition-colors"
+                >
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M15 19L8 12L15 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
+                    Back to Sign Up
+                </button>
+            </div>
+
+            <div className="w-full max-w-[600px] bg-white rounded-[32px] p-8 md:p-12 lg:p-16 text-center shadow-[0_10px_40px_rgba(0,0,0,0.04)]">
+
+                {/* Header Image */}
+                <div className="flex justify-center mb-6">
+                    <img
+                        src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770126562/Group_4_htgtem.png"
+                        alt="Email Verification"
+                        className="h-24 md:h-28 object-contain"
+                    />
                 </div>
 
-                <h2 className="text-[32px] font-bold text-[#111827] mb-2 uppercase tracking-tight">Verify Email</h2>
-                <p className="text-[#6B7280] text-[15px] font-medium leading-relaxed mb-10">
-                    Enter the 6-digit verification code sent to your email to activate your account.
+                <h2 className="text-2xl md:text-[32px] font-bold text-[#1F2937] mb-3 md:mb-4">Verify your Email Address</h2>
+                <p className="text-[#6B7280] text-sm md:text-base font-medium mb-1">
+                    Please verify your email address to continue
+                </p>
+                <p className="text-[#9CA3AF] text-xs md:text-sm mb-8">
+                    Enter the code sent to your email
                 </p>
 
                 {error && (
-                    <div className="mb-6 rounded-2xl bg-red-50 border border-red-100 p-4 text-xs font-semibold text-red-600">
+                    <div className="mb-6 rounded-xl bg-red-50 border border-red-100 p-3 text-sm font-semibold text-red-600">
                         {error}
                     </div>
                 )}
@@ -99,7 +123,7 @@ export default function VerifyEmail() {
                             maxLength={6}
                             value={code}
                             onChange={(e) => setCode(e.target.value)}
-                            className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB]/50 px-4 py-5 text-center text-[32px] font-black tracking-[0.4em] text-[#111827] focus:border-panda-green focus:bg-white focus:outline-none focus:ring-4 focus:ring-panda-green/5 transition-all outline-none"
+                            className="w-full rounded-xl border border-[#E5E7EB] bg-gray-50 px-4 py-4 md:py-5 text-center text-2xl md:text-3xl font-bold tracking-[0.5em] text-[#111827] focus:border-teal-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 transition-all placeholder:tracking-normal outline-none"
                             placeholder="000000"
                         />
                     </div>
@@ -107,20 +131,31 @@ export default function VerifyEmail() {
                     <button
                         type="submit"
                         disabled={loading}
-                        style={{ background: 'var(--bg-button-primary)' }}
-                        className="w-full rounded-2xl py-4 text-base font-bold text-white shadow-xl shadow-gray-900/10 transition-all hover:opacity-90 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50"
+                        className="w-full rounded-xl py-3.5 md:py-4 text-base font-semibold text-white transition-all hover:opacity-90 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 shadow-lg"
+                        style={{ backgroundColor: '#2C313C' }} // Dark button color from design
                     >
                         {loading ? "Verifying..." : "Verify Code"}
                     </button>
                 </form>
 
-                <div className="mt-10 pt-10 border-t border-[#F3F4F6]">
+                <div className="mt-8 flex flex-col items-center gap-4">
                     <button
                         onClick={handleResend}
                         disabled={resending}
-                        className="text-sm font-bold text-panda-green hover:underline flex items-center justify-center gap-2 mx-auto disabled:opacity-50"
+                        className="text-sm font-medium text-gray-500 hover:text-teal-600 transition-colors disabled:opacity-50"
                     >
                         {resending ? "Resending..." : "Didn't receive a code? Resend"}
+                    </button>
+
+                    <button
+                        onClick={() => navigate('/')}
+                        className="flex items-center gap-2 text-teal-600 font-semibold hover:text-teal-700 transition-colors text-sm"
+                    >
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M19 12H5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M12 19L5 12L12 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                        Back to Home
                     </button>
                 </div>
             </div>
