@@ -55,7 +55,7 @@ export default function Hero() {
   }, [])
 
   return (
-    <section className="relative h-[calc(100vh-64px)] lg:h-[calc(100vh-80px)] min-h-[500px] flex flex-col overflow-hidden bg-[#fcfbf7] w-full">
+    <section className="relative h-[calc(100dvh-64px)] lg:h-[calc(100dvh-80px)] min-h-[500px] flex flex-col overflow-hidden bg-[#fcfbf7] w-full">
       {/* Background Layer - Use -inset-1 to slightly overscan to prevent edge gaps */}
       <div
         className="absolute -inset-1 z-0 bg-cover bg-center opacity-100"
@@ -66,7 +66,8 @@ export default function Hero() {
       <div className="relative z-10 w-full h-full flex flex-col items-center flex-1">
 
         {/* Upper Content: Text & CTA - Improved vertical centering for mobile and fluid typography */}
-        <div className="flex-1 flex flex-col justify-start items-center text-center px-4 max-w-full sm:max-w-[640px] md:max-w-[800px] lg:max-w-[1100px] xl:max-w-[1400px] 2xl:max-w-[1600px] min-[2100px]:max-w-[3000px] mx-auto z-20 pt-12 sm:pt-4 md:pt-6 lg:pt-10 xl:pt-12 2xl:pt-16 min-[2100px]:pt-32 mt-0">
+        {/* Added mb-12 to create buffer for the floating 'Consultation' bubble from the section below */}
+        <div className="flex-1 flex flex-col justify-start items-center text-center px-4 max-w-full sm:max-w-[640px] md:max-w-[800px] lg:max-w-[1100px] xl:max-w-[1400px] 2xl:max-w-[1600px] min-[2100px]:max-w-[3000px] mx-auto z-20 pt-6 sm:pt-4 md:pt-6 lg:pt-10 xl:pt-12 2xl:pt-16 min-[2100px]:pt-32 mt-0 mb-8 sm:mb-12">
           {/* Badge - Updated with new design specs */}
           <div className="inline-flex items-center gap-[6px] sm:gap-[15px] rounded-full border border-gray-200/50 bg-[#A6A6A633] px-2 py-1 sm:px-[15px] sm:py-1 mb-1 sm:mb-2 shadow-sm xl:scale-105 2xl:scale-100 min-[2100px]:scale-[2] min-[2100px]:mb-12">
             <div className="flex -space-x-1 sm:-space-x-2">
