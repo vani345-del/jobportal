@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-const cloudinaryBase = "https://res.cloudinary.com/dinjlr7se/image/upload/w_auto,q_auto,f_auto"
+const cloudinaryBase = "https://res.cloudinary.com/dinjlr7se/image/upload/q_auto,f_auto"
 
 // Dictionary of Cloudinary Public IDs. 
 // Please update the values below with the exact filenames from your Cloudinary dashboard (including the random suffixes like '_sp6rls').
@@ -69,9 +69,9 @@ export default function Hero() {
       <div className="relative z-10 w-full h-full flex flex-col items-center flex-1">
 
         {/* Upper Content: Text & CTA - Tightened vertical spacing for mobile safety */}
-        <div className="hero-content-max-width flex flex-col justify-start min-[1440px]:justify-center min-[1440px]:flex-1 items-center text-center px-4 max-w-full sm:max-w-[640px] md:max-w-[800px] lg:max-w-[1100px] xl:max-w-[1240px] min-[1440px]:max-w-[1400px] 2xl:max-w-[1600px] min-[1920px]:max-w-[1800px] mx-auto z-20 pt-4 sm:pt-4 md:pt-6 lg:pt-10 xl:pt-12 min-[1440px]:pt-0 mt-0 mb-2 sm:mb-8 lg:mb-12 min-[1440px]:mb-0">
+        <div className="hero-content-max-width flex flex-col justify-start min-[1440px]:justify-center min-[1440px]:flex-1 items-center text-center px-4 max-w-full sm:max-w-[640px] md:max-w-[800px] lg:max-w-[1100px] xl:max-w-[1240px] min-[1440px]:max-w-[1400px] 2xl:max-w-[1600px] min-[2000px]:max-w-[1800px] min-[2100px]:max-w-[2600px] mx-auto z-20 pt-4 sm:pt-4 md:pt-6 lg:pt-10 xl:pt-12 min-[1440px]:pt-0 mt-0 mb-2 sm:mb-8 lg:mb-12 min-[1440px]:mb-0">
           {/* Badge - Updated with new design specs */}
-          <div className="hero-badge-large inline-flex items-center gap-[6px] sm:gap-[15px] rounded-full border border-gray-200/50 bg-[#A6A6A633] px-2 py-1 sm:px-[15px] sm:py-1 mb-1 sm:mb-2 min-[1440px]:mb-4 min-[1920px]:mb-8 shadow-sm xl:scale-105 min-[1440px]:scale-110 2xl:scale-125 min-[1920px]:scale-150">
+          <div className="hero-badge-large inline-flex items-center gap-[6px] sm:gap-[15px] rounded-full border border-gray-200/50 bg-[#A6A6A633] px-2 py-1 sm:px-[15px] sm:py-1 mb-1 sm:mb-2 min-[1440px]:mb-4 min-[2000px]:mb-8 min-[2100px]:mb-16 min-[2100px]:mt-6 shadow-sm xl:scale-105 min-[1440px]:scale-110 2xl:scale-125 min-[2000px]:scale-150 min-[2100px]:scale-[2.2]">
             <div className="flex -space-x-1 sm:-space-x-2">
               <img className="h-3.5 w-3.5 sm:h-6 sm:w-6 rounded-full border-2 border-white" src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/man_pvrvbi.jpg" alt="" />
               <img className="h-3.5 w-3.5 sm:h-6 sm:w-6 rounded-full border-2 border-white" src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/100_ustzr3.jpg" alt="" />
@@ -83,7 +83,7 @@ export default function Hero() {
           </div>
 
           {/* Heading - Matched to Reference Image */}
-          <h1 className="hero-title-large font-semibold tracking-[-0.01em] text-[#0F1729] mb-2 sm:mb-3 min-[1440px]:mb-4 min-[1920px]:mb-6 px-2 text-[26px] xs:text-[30px] sm:text-[2.2rem] md:text-[2.5rem] lg:text-[3.75rem] xl:text-[4rem] min-[1440px]:text-[4.5rem] min-[1600px]:text-[5.5rem] min-[1920px]:text-[6.5rem] leading-[1.1] min-[1440px]:leading-[1.1] min-[1920px]:leading-[1.05]">
+          <h1 className="hero-title-large font-semibold tracking-[-0.01em] text-[#0F1729] mb-2 sm:mb-3 min-[1440px]:mb-4 min-[2000px]:mb-6 px-2 text-[26px] xs:text-[30px] sm:text-[2.2rem] md:text-[2.5rem] lg:text-[3.75rem] xl:text-[4rem] min-[1440px]:text-[4.5rem] min-[1600px]:text-[5.5rem] min-[2000px]:text-[6.5rem] min-[2100px]:text-[8rem] leading-[1.1] min-[1440px]:leading-[1.1] min-[2000px]:leading-[1.05] min-[2100px]:leading-[1.05]">
             <span className="block">
               Your Career with a <span className="hidden sm:inline">Little</span>
             </span>
@@ -97,7 +97,7 @@ export default function Hero() {
           </h1>
 
           {/* Subheading - Shortened for mobile to match reference */}
-          <p className="hero-subtitle-large mx-auto mb-3 sm:mb-2 lg:mb-4 min-[1440px]:mb-6 min-[1920px]:mb-10 text-[#65758B] font-normal max-w-[45ch] sm:max-w-[50ch] lg:max-w-[60ch] 2xl:max-w-[65ch] text-[9px] sm:text-[11px] md:text-[12px] lg:text-[14px] xl:text-[16px] min-[1440px]:text-[18px] min-[1600px]:text-[20px] min-[1920px]:text-[24px] px-6 sm:px-6 leading-relaxed sm:leading-[1.5] tracking-tight sm:tracking-normal">
+          <p className="hero-subtitle-large mx-auto mb-3 sm:mb-2 lg:mb-4 min-[1440px]:mb-6 min-[2000px]:mb-10 text-[#65758B] font-normal max-w-[45ch] sm:max-w-[50ch] lg:max-w-[60ch] 2xl:max-w-[65ch] min-[2100px]:max-w-[60ch] text-[9px] sm:text-[11px] md:text-[12px] lg:text-[14px] xl:text-[16px] min-[1440px]:text-[18px] min-[1600px]:text-[20px] min-[2000px]:text-[24px] min-[2100px]:text-[2rem] px-6 sm:px-6 leading-relaxed sm:leading-[1.5] tracking-tight sm:tracking-normal">
             The ultimate bamboo forest for global talent: Everything you need to climb the career canopy, crush your visa hurdles, and polish your resume
             <span className="hidden sm:inline"> —with a panda by your side</span>
           </p>
@@ -106,11 +106,11 @@ export default function Hero() {
           <div className="flex flex-row justify-center gap-4 sm:gap-4 lg:gap-6 min-[1440px]:gap-8 2xl:gap-10 w-fit mx-auto px-2 sm:px-0 mt-1 sm:mt-1 xl:mt-2">
             <Link
               to="/signup"
-              className="hero-btn-large h-9 sm:h-9 md:h-10 lg:h-12 min-[1440px]:h-14 min-[1600px]:h-16 min-[1920px]:h-20 px-5 sm:px-5 md:px-7 xl:px-10 min-[1440px]:px-12 min-[1600px]:px-14 min-[1920px]:px-16 flex items-center justify-center border-2 border-black bg-white text-[11px] sm:text-xs md:text-sm lg:text-base min-[1440px]:text-lg min-[1600px]:text-xl min-[1920px]:text-2xl font-bold rounded-none shadow-[4px_4px_0px_0px_#000] sm:shadow-[2px_2px_0px_0px_#000] xl:shadow-[5px_5px_0px_0px_#000] 2xl:shadow-[6px_6px_0px_0px_#000] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_0px_#000] transition-all whitespace-nowrap"
+              className="hero-btn-large h-9 sm:h-9 md:h-10 lg:h-12 min-[1440px]:h-14 min-[1600px]:h-16 min-[2000px]:h-20 min-[2100px]:h-32 px-5 sm:px-5 md:px-7 xl:px-10 min-[1440px]:px-12 min-[1600px]:px-14 min-[2000px]:px-16 min-[2100px]:px-24 flex items-center justify-center border-2 border-black bg-white text-[11px] sm:text-xs md:text-sm lg:text-base min-[1440px]:text-lg min-[1600px]:text-xl min-[2000px]:text-2xl min-[2100px]:text-5xl font-bold rounded-none shadow-[4px_4px_0px_0px_#000] sm:shadow-[2px_2px_0px_0px_#000] xl:shadow-[5px_5px_0px_0px_#000] 2xl:shadow-[6px_6px_0px_0px_#000] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_0px_#000] transition-all whitespace-nowrap"
             >
               Start Free trial
             </Link>
-            <button className="hero-btn-large h-9 sm:h-9 md:h-10 lg:h-12 min-[1440px]:h-14 min-[1600px]:h-16 min-[1920px]:h-20 px-5 sm:px-5 md:px-7 xl:px-10 min-[1440px]:px-12 min-[1600px]:px-14 min-[1920px]:px-16 rounded-full border border-gray-300 bg-white text-[11px] sm:text-xs md:text-sm lg:text-base min-[1440px]:text-lg min-[1600px]:text-xl min-[1920px]:text-2xl font-bold hover:bg-gray-50 transition-colors whitespace-nowrap">
+            <button className="hero-btn-large h-9 sm:h-9 md:h-10 lg:h-12 min-[1440px]:h-14 min-[1600px]:h-16 min-[2000px]:h-20 min-[2100px]:h-32 px-5 sm:px-5 md:px-7 xl:px-10 min-[1440px]:px-12 min-[1600px]:px-14 min-[2000px]:px-16 min-[2100px]:px-24 rounded-full border border-gray-300 bg-white text-[11px] sm:text-xs md:text-sm lg:text-base min-[1440px]:text-lg min-[1600px]:text-xl min-[2000px]:text-2xl min-[2100px]:text-5xl font-bold hover:bg-gray-50 transition-colors whitespace-nowrap">
               Watch Demo
             </button>
           </div>
