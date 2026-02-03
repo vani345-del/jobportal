@@ -83,7 +83,7 @@ export default function Hero() {
           </div>
 
           {/* Heading - Matched to Reference Image */}
-          <h1 className="hero-title-large font-semibold tracking-[-0.01em] text-[#0F1729] mb-2 sm:mb-3 min-[1440px]:mb-4 min-[2000px]:mb-6 px-2 text-[26px] xs:text-[30px] sm:text-[2.2rem] md:text-[2.5rem] lg:text-[3.25rem] xl:text-[3.75rem] min-[1440px]:text-[4rem] min-[1600px]:text-[4.75rem] min-[2000px]:text-[5.5rem] min-[2100px]:text-[7rem] leading-[1.1] min-[1440px]:leading-[1.1] min-[2000px]:leading-[1.05] min-[2100px]:leading-[1.05]">
+          <h1 className="hero-title-large font-semibold tracking-[-0.01em] text-[#0F1729] mb-2 sm:mb-3 min-[1440px]:mb-4 min-[2000px]:mb-6 px-2 text-[26px] xs:text-[30px] sm:text-[2.2rem] md:text-[2.5rem] lg:text-[2.75rem] xl:text-[3rem] min-[1440px]:text-[4rem] min-[1600px]:text-[4.75rem] min-[2000px]:text-[5.5rem] min-[2100px]:text-[7rem] leading-[1.1] min-[1440px]:leading-[1.1] min-[2000px]:leading-[1.05] min-[2100px]:leading-[1.05]">
             <span className="block">
               Your Career with a <span className="hidden sm:inline">Little</span>
             </span>
@@ -97,7 +97,7 @@ export default function Hero() {
           </h1>
 
           {/* Subheading - Shortened for mobile to match reference */}
-          <p className="hero-subtitle-large mx-auto mb-3 sm:mb-2 lg:mb-4 min-[1440px]:mb-6 min-[2000px]:mb-10 text-[#65758B] font-normal max-w-[45ch] sm:max-w-[50ch] lg:max-w-[60ch] 2xl:max-w-[65ch] min-[2100px]:max-w-[60ch] text-[9px] sm:text-[11px] md:text-[12px] lg:text-[14px] xl:text-[16px] min-[1440px]:text-[16px] min-[1600px]:text-[18px] min-[2000px]:text-[20px] min-[2100px]:text-[2rem] px-6 sm:px-6 leading-relaxed sm:leading-[1.5] tracking-tight sm:tracking-normal">
+          <p className="hero-subtitle-large mx-auto mb-3 sm:mb-2 lg:mb-4 min-[1440px]:mb-6 min-[2000px]:mb-10 text-[#65758B] font-normal max-w-[45ch] sm:max-w-[50ch] lg:max-w-[60ch] 2xl:max-w-[65ch] min-[2100px]:max-w-[60ch] text-[9px] sm:text-[11px] md:text-[12px] lg:text-[13px] xl:text-[14px] min-[1440px]:text-[16px] min-[1600px]:text-[18px] min-[2000px]:text-[20px] min-[2100px]:text-[2rem] px-6 sm:px-6 leading-relaxed sm:leading-[1.5] tracking-tight sm:tracking-normal">
             The ultimate bamboo forest for global talent: Everything you need to climb the career canopy, crush your visa hurdles, and polish your resume
             <span className="hidden sm:inline"> —with a panda by your side</span>
           </p>
