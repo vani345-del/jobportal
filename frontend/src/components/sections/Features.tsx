@@ -1,19 +1,19 @@
-import worldmap from '../../assets/homepage/worldmap.png';
-import roundedWorldMap from '../../assets/homepage/roundworldmap.png';
-import orangeCircle from '../../assets/homepage/orangecircle.png';
-import blueSquare from '../../assets/homepage/bluesquare.png';
-import bag from '../../assets/homepage/bag.png';
-import bell from '../../assets/homepage/bell.png';
-import microsoft from '../../assets/homepage/microsoft.png';
-import appleLogo from '../../assets/homepage/Vector.png';
-import resume from '../../assets/homepage/resume.png';
-import threeRows from '../../assets/homepage/3rows.png';
-import fileImage from '../../assets/homepage/fileimage.png';
-import idCard from '../../assets/homepage/idcard.png';
-import manIcon from '../../assets/homepage/manicon.png';
+const worldmap = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091686/worldmap_tywkxp.png";
+const roundedWorldMap = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091686/roundworldmap_q8hdgn.png";
+const orangeCircle = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091685/orangecircle_xsmozh.png";
+const blueSquare = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091684/bluesquare_swv1tm.png";
+const bag = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091685/bag_jczke6.png";
+const bell = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091684/bell_axbldc.png";
+const microsoft = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091685/microsoft_ce4lpk.png";
+const appleLogo = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091686/apple_pwoujd.png";
+const resume = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/resume1_st4j0i.png";
+const threeRows = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091684/3rows_iw6isr.png";
+const fileImage = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091685/fileimage_vmjsr7.png";
+const idCard = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091685/idcard_fdhyg2.png";
+const manIcon = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091684/manicon_yw2lmq.png";
 
-import resumeCover from '../../assets/homepage/resumecover.png';
-import textBar from '../../assets/homepage/textbar.png';
+const resumeCover = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/resumecover_k9xmio.png";
+const textBar = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/textbar_avi2vh.png";
 import { motion } from 'framer-motion';
 
 export default function Features() {
@@ -77,51 +77,51 @@ export default function Features() {
                                     </div>
                                     <div className="w-full h-px bg-gray-100"></div>
                                 </motion.div>
-                            </div>
 
-                            {/* Notifications Stack Container - Moved up to prevent overflow */}
-                            <div className="absolute top-[48%] xl:top-[55%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[85%] max-w-[200px] xl:max-w-[260px] 2xl:max-w-[320px] [@media(min-width:2400px)]:max-w-[360px] z-20">
+                                {/* Notifications Stack Container - Moved inside Card for better responsive scaling */}
+                                <div className="notification-stack absolute top-[48%] xl:top-[50%] min-[1440px]:top-[48%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[85%] max-w-[200px] xl:max-w-[260px] min-[1440px]:max-w-[230px] 2xl:max-w-[320px] [@media(min-width:2400px)]:max-w-[360px] z-20 min-[1440px]:scale-90 2xl:scale-100 origin-center">
 
-                                {/* Notification 1 (Top - Bag) */}
-                                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[90%] bg-white rounded-lg xl:rounded-xl 2xl:rounded-2xl shadow-[0px_1px_4px_rgba(0,0,0,0.06)] flex items-center px-2 xl:px-4 2xl:px-5 py-1.5 xl:py-2.5 2xl:py-3 gap-1.5 xl:gap-2.5 2xl:gap-3 z-10 border border-gray-50 scale-[0.85]">
-                                    <div className="w-5 h-5 xl:w-8 xl:h-8 2xl:w-10 2xl:h-10 rounded-full bg-[#3B82F6] flex items-center justify-center flex-shrink-0">
-                                        <img src={bag} alt="Bag" className="w-3 h-3 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6 object-contain" />
+                                    {/* Notification 1 (Top - Bag) */}
+                                    <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[90%] bg-white rounded-lg xl:rounded-xl 2xl:rounded-2xl shadow-[0px_1px_4px_rgba(0,0,0,0.06)] flex items-center px-2 xl:px-4 2xl:px-5 py-1.5 xl:py-2.5 2xl:py-3 gap-1.5 xl:gap-2.5 2xl:gap-3 z-10 border border-gray-50 scale-[0.85]">
+                                        <div className="w-5 h-5 xl:w-8 xl:h-8 2xl:w-10 2xl:h-10 rounded-full bg-[#3B82F6] flex items-center justify-center flex-shrink-0">
+                                            <img src={bag} alt="Bag" className="w-3 h-3 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6 object-contain" />
+                                        </div>
+                                        <div className="flex flex-col min-w-0">
+                                            <p className="font-semibold text-[#1E293B] text-[6px] xl:text-[9px] 2xl:text-[11px] leading-tight">New Job Alert!</p>
+                                            <p className="font-normal text-[#64748B] text-[5px] xl:text-[8px] 2xl:text-[10px] truncate">got jobs, click explore</p>
+                                        </div>
+                                        <span className="ml-auto font-medium text-[#2463EB] text-[5px] xl:text-[8px] 2xl:text-[10px] whitespace-nowrap">Now</span>
                                     </div>
-                                    <div className="flex flex-col min-w-0">
-                                        <p className="font-semibold text-[#1E293B] text-[6px] xl:text-[9px] 2xl:text-[11px] leading-tight">New Job Alert!</p>
-                                        <p className="font-normal text-[#64748B] text-[5px] xl:text-[8px] 2xl:text-[10px] truncate">got jobs, click explore</p>
-                                    </div>
-                                    <span className="ml-auto font-medium text-[#2463EB] text-[5px] xl:text-[8px] 2xl:text-[10px] whitespace-nowrap">Now</span>
-                                </div>
 
-                                {/* Notification 2 (Middle - Microsoft) */}
-                                <div className="absolute top-[16px] xl:top-[28px] 2xl:top-[35px] left-1/2 -translate-x-1/2 w-[95%] bg-white rounded-lg xl:rounded-xl 2xl:rounded-2xl shadow-[0px_2px_8px_rgba(0,0,0,0.08)] flex items-center px-2 xl:px-4 2xl:px-5 py-1.5 xl:py-2.5 2xl:py-3 gap-1.5 xl:gap-2.5 2xl:gap-3 z-20 border border-gray-50 scale-[0.92]">
-                                    <div className="w-5 h-5 xl:w-8 xl:h-8 2xl:w-10 2xl:h-10 rounded-full bg-white border border-gray-100 flex items-center justify-center flex-shrink-0">
-                                        <img src={microsoft} alt="Microsoft" className="w-3 h-3 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6 object-contain" />
+                                    {/* Notification 2 (Middle - Microsoft) */}
+                                    <div className="absolute top-[16px] xl:top-[28px] 2xl:top-[35px] left-1/2 -translate-x-1/2 w-[95%] bg-white rounded-lg xl:rounded-xl 2xl:rounded-2xl shadow-[0px_2px_8px_rgba(0,0,0,0.08)] flex items-center px-2 xl:px-4 2xl:px-5 py-1.5 xl:py-2.5 2xl:py-3 gap-1.5 xl:gap-2.5 2xl:gap-3 z-20 border border-gray-50 scale-[0.92]">
+                                        <div className="w-5 h-5 xl:w-8 xl:h-8 2xl:w-10 2xl:h-10 rounded-full bg-white border border-gray-100 flex items-center justify-center flex-shrink-0">
+                                            <img src={microsoft} alt="Microsoft" className="w-3 h-3 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6 object-contain" />
+                                        </div>
+                                        <div className="flex flex-col min-w-0 flex-1">
+                                            <p className="font-semibold text-[#1E293B] text-[6px] xl:text-[9px] 2xl:text-[11px] leading-tight">New Job Alert!</p>
+                                            <p className="font-normal text-[#64748B] text-[5px] xl:text-[8px] 2xl:text-[10px] truncate">new position Microsoft...</p>
+                                        </div>
+                                        <span className="font-medium text-[#2463EB] text-[5px] xl:text-[8px] 2xl:text-[10px] whitespace-nowrap">Now</span>
                                     </div>
-                                    <div className="flex flex-col min-w-0 flex-1">
-                                        <p className="font-semibold text-[#1E293B] text-[6px] xl:text-[9px] 2xl:text-[11px] leading-tight">New Job Alert!</p>
-                                        <p className="font-normal text-[#64748B] text-[5px] xl:text-[8px] 2xl:text-[10px] truncate">new position Microsoft...</p>
-                                    </div>
-                                    <span className="font-medium text-[#2463EB] text-[5px] xl:text-[8px] 2xl:text-[10px] whitespace-nowrap">Now</span>
-                                </div>
 
-                                {/* Notification 3 (Bottom - Bell) */}
-                                <div className="absolute top-[34px] xl:top-[58px] 2xl:top-[75px] left-1/2 -translate-x-1/2 w-full bg-white rounded-lg xl:rounded-xl 2xl:rounded-2xl shadow-[0px_4px_12px_rgba(0,0,0,0.1)] flex items-center pl-10 xl:pl-16 2xl:pl-20 pr-2 xl:pr-4 2xl:pr-5 py-2 xl:py-3 2xl:py-3.5 gap-1.5 xl:gap-2.5 2xl:gap-3 z-30 border border-gray-50">
-                                    <img src={bell} alt="Bell" className="absolute left-2 xl:left-4 top-[50%] -translate-y-1/2 w-6 h-6 xl:w-10 xl:h-10 2xl:w-12 2xl:h-12 object-contain" />
-                                    <div className="flex flex-col min-w-0 flex-1">
-                                        <p className="font-semibold text-[#1E293B] text-[7px] xl:text-[10px] 2xl:text-[12px] leading-tight">New Job Alert!</p>
-                                        <p className="font-normal text-[#64748B] text-[6px] xl:text-[9px] 2xl:text-[11px] leading-snug mt-0.5">
-                                            Lots of openings available! <span className="text-[#2463EB] font-bold cursor-pointer hover:underline">Apply</span>
-                                        </p>
+                                    {/* Notification 3 (Bottom - Bell) */}
+                                    <div className="absolute top-[34px] xl:top-[58px] 2xl:top-[75px] left-1/2 -translate-x-1/2 w-full bg-white rounded-lg xl:rounded-xl 2xl:rounded-2xl shadow-[0px_4px_12px_rgba(0,0,0,0.1)] flex items-center pl-10 xl:pl-16 2xl:pl-20 pr-2 xl:pr-4 2xl:pr-5 py-2 xl:py-3 2xl:py-3.5 gap-1.5 xl:gap-2.5 2xl:gap-3 z-30 border border-gray-50">
+                                        <img src={bell} alt="Bell" className="absolute left-2 xl:left-4 top-[50%] -translate-y-1/2 w-6 h-6 xl:w-10 xl:h-10 2xl:w-12 2xl:h-12 object-contain" />
+                                        <div className="flex flex-col min-w-0 flex-1">
+                                            <p className="font-semibold text-[#1E293B] text-[7px] xl:text-[10px] 2xl:text-[12px] leading-tight">New Job Alert!</p>
+                                            <p className="font-normal text-[#64748B] text-[6px] xl:text-[9px] 2xl:text-[11px] leading-snug mt-0.5">
+                                                Lots of openings available! <span className="text-[#2463EB] font-bold cursor-pointer hover:underline">Apply</span>
+                                            </p>
+                                        </div>
+                                        <span className="font-medium text-[#2463EB] text-[5px] xl:text-[8px] 2xl:text-[10px] whitespace-nowrap">Now</span>
                                     </div>
-                                    <span className="font-medium text-[#2463EB] text-[5px] xl:text-[8px] 2xl:text-[10px] whitespace-nowrap">Now</span>
-                                </div>
 
-                                {/* AI Analysis Active Badge */}
-                                <div className="absolute -right-2 xl:-right-4 2xl:-right-5 top-[10px] xl:top-[15px] 2xl:top-[18px] bg-white rounded-full shadow-[0px_2px_8px_rgba(0,0,0,0.08)] py-1 xl:py-2 2xl:py-2.5 px-2 xl:px-4 2xl:px-5 flex items-center gap-1 xl:gap-2 2xl:gap-2.5 z-40 transform -rotate-12 border border-gray-50">
-                                    <div className="w-2 h-2 xl:w-3 xl:h-3 2xl:w-3.5 2xl:h-3.5 rounded-full bg-[#22C55E]"></div>
-                                    <span className="font-semibold text-[#0F1729] text-[7px] xl:text-[10px] 2xl:text-xs [@media(min-width:2400px)]:text-sm whitespace-nowrap">AI Active</span>
+                                    {/* AI Analysis Active Badge */}
+                                    <div className="notification-badge absolute -right-2 xl:-right-4 2xl:-right-5 top-[10px] xl:top-[15px] 2xl:top-[18px] bg-white rounded-full shadow-[0px_2px_8px_rgba(0,0,0,0.08)] py-1 xl:py-2 2xl:py-2.5 px-2 xl:px-4 2xl:px-5 flex items-center gap-1 xl:gap-2 2xl:gap-2.5 z-40 transform -rotate-12 border border-gray-50">
+                                        <div className="w-2 h-2 xl:w-3 xl:h-3 2xl:w-3.5 2xl:h-3.5 rounded-full bg-[#22C55E]"></div>
+                                        <span className="font-semibold text-[#0F1729] text-[7px] xl:text-[10px] 2xl:text-xs [@media(min-width:2400px)]:text-sm whitespace-nowrap">AI Active</span>
+                                    </div>
                                 </div>
                             </div>
 
@@ -372,7 +372,7 @@ export default function Features() {
                                     <div className="flex gap-[10px] md:gap-[12px] lg:gap-[9px] xl:gap-[11px] 2xl:gap-[13px] [@media(min-width:2400px)]:gap-[15px] items-center">
                                         {/* Single Profile Avatar */}
                                         <div className="w-10 h-10 md:w-12 md:h-12 lg:w-9 lg:h-9 xl:w-11 xl:h-11 2xl:w-13 2xl:h-13 [@media(min-width:2400px)]:w-15 [@media(min-width:2400px)]:h-15 rounded-full overflow-hidden">
-                                            <img src="https://i.pravatar.cc/150?img=68" alt="John Martin" className="w-full h-full object-cover" />
+                                            <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/man_pvrvbi.jpg" alt="John Martin" className="w-full h-full object-cover" />
                                         </div>
 
                                         <div>

@@ -141,3 +141,54 @@ button {
 .animate-swing {
     animation: swing 3s ease-in-out infinite;
 }
+
+/* Large Screen Optimizations (2560px+) */
+@media (min-width: 2500px) {
+    .hero-title-large {
+        font-size: 8rem !important;
+        line-height: 1.05 !important;
+    }
+
+    .hero-subtitle-large {
+        font-size: 2rem !important;
+        max-width: 60ch !important;
+    }
+
+    .hero-btn-large {
+        height: 8rem !important;
+        /* h-32 equivalent */
+        font-size: 2.5rem !important;
+        /* text-5xl equivalent */
+        padding-left: 6rem !important;
+        padding-right: 6rem !important;
+    }
+
+    .hero-badge-large {
+        transform: scale(2) !important;
+        margin-bottom: 4rem !important;
+        margin-top: 4rem !important;
+    }
+
+    .hero-content-max-width {
+        max-width: 2600px !important;
+    }
+
+    .hero-illustration-height {
+        height: 60vh !important;
+        max-height: 1200px !important;
+    }
+}
+
+/* Notification Stack Safe Container */
+.notification-stack {
+    width: 85%;
+    /* Ensure it never touches the very edges, leaving room for the badge */
+    max-width: calc(100% - 24px);
+}
+
+/* Responsive adjustment for the badge to prevent overflow on small screens */
+@media (max-width: 400px) {
+    .notification-stack .notification-badge {
+        right: 0 !important;
+    }
+}
