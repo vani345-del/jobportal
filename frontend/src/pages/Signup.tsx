@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useSignUp, useAuth, useSignIn } from '@clerk/clerk-react';
+import { useSignUp, useAuth } from '@clerk/clerk-react';
 import logo from '../assets/finallogo.png';
 import PhoneInput from 'react-phone-input-2';
 import 'react-phone-input-2/lib/style.css';
 
 export default function Signup() {
     const { isLoaded, signUp } = useSignUp();
-    const { signIn, isLoaded: signInLoaded } = useSignIn();
     const { isSignedIn } = useAuth();
     const navigate = useNavigate();
     const [fullName, setFullName] = useState('');
