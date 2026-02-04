@@ -163,7 +163,7 @@ export default function Login() {
                         <div className="flex flex-col items-center mb-3 xl:mb-4 2xl:mb-5 [@media(min-width:2560px)]:mb-6 text-center">
                             {/* Layout adjustments verified */}
                             <img src={logo} alt="CareerPanda" className="w-72 md:w-80 xl:w-96 2xl:w-[28rem] [@media(min-width:2560px)]:w-[36rem] h-auto object-contain mx-auto -mt-8 md:-mt-12 xl:-mt-16 2xl:-mt-20 mb-0" />
-                            <h2 className="text-2xl lg:text-3xl xl:text-4xl 2xl:text-5xl [@media(min-width:2560px)]:text-6xl font-bold text-gray-900 -mt-28 md:-mt-24 xl:-mt-32 2xl:-mt-40 [@media(min-width:2560px)]:-mt-48 mb-2 xl:mb-3 2xl:mb-4 [@media(min-width:2560px)]:mb-5 font-jakarta">Welcome Back</h2>
+                            <h2 className="text-2xl lg:text-3xl xl:text-4xl 2xl:text-5xl [@media(min-width:2560px)]:text-6xl font-bold text-gray-900 -mt-28 md:-mt-24 lg:-mt-32 xl:-mt-44 2xl:-mt-56 [@media(min-width:2560px)]:-mt-64 mb-2 xl:mb-3 2xl:mb-4 [@media(min-width:2560px)]:mb-5 font-jakarta">Welcome Back</h2>
                             <p className="text-gray-500 text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl leading-relaxed max-w-[320px] xl:max-w-[400px] 2xl:max-w-[500px] [@media(min-width:2560px)]:max-w-[600px] font-jakarta">
                                 Sign in to continue your professional growth and career development
                             </p>
