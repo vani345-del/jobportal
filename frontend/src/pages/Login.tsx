@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useSignIn, useAuth } from '@clerk/clerk-react';
+import { useSignIn, useAuth, useSignUp } from '@clerk/clerk-react';
 import logo from '../assets/finallogo.png';
 
 export default function Login() {
     const { isLoaded, signIn, setActive } = useSignIn();
+    const { signUp } = useSignUp();
     const { isSignedIn } = useAuth();
     const navigate = useNavigate();
     const [email, setEmail] = useState('');
@@ -46,12 +47,12 @@ export default function Login() {
     };
 
     const handleOAuth = (strategy: 'oauth_google' | 'oauth_linkedin_oidc') => {
-        if (!isLoaded) {
-            console.error('SignIn not loaded');
+        if (!isLoaded || !signUp) {
+            console.error('SignUp not loaded');
             return;
         }
         try {
-            signIn.authenticateWithRedirect({
+            signUp.authenticateWithRedirect({
                 strategy,
                 redirectUrl: '/sso-callback',
                 redirectUrlComplete: '/sso-callback',
@@ -162,8 +163,8 @@ export default function Login() {
                     <div className="bg-white rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] [@media(min-width:2560px)]:rounded-[32px] px-6 pb-6 pt-1 md:px-8 md:pb-8 md:pt-2 xl:px-10 xl:pb-10 xl:pt-2 2xl:px-14 2xl:pb-14 2xl:pt-3 [@media(min-width:2560px)]:px-16 [@media(min-width:2560px)]:pb-16 [@media(min-width:2560px)]:pt-4 shadow-[0_20px_50px_rgba(0,0,0,0.04)] border border-gray-100">
                         <div className="flex flex-col items-center mb-3 xl:mb-4 2xl:mb-5 [@media(min-width:2560px)]:mb-6 text-center">
                             {/* Layout adjustments verified */}
-                            <img src={logo} alt="CareerPanda" className="w-72 md:w-80 xl:w-96 2xl:w-[28rem] [@media(min-width:2560px)]:w-[36rem] h-auto object-contain mx-auto -mt-8 md:-mt-12 xl:-mt-16 2xl:-mt-20 mb-0" />
-                            <h2 className="text-2xl lg:text-3xl xl:text-4xl 2xl:text-5xl [@media(min-width:2560px)]:text-6xl font-bold text-gray-900 -mt-28 md:-mt-24 lg:-mt-32 xl:-mt-44 2xl:-mt-56 [@media(min-width:2560px)]:-mt-64 mb-2 xl:mb-3 2xl:mb-4 [@media(min-width:2560px)]:mb-5 font-jakarta">Welcome Back</h2>
+                            <img src={logo} alt="CareerPanda" className="w-72 md:w-80 xl:w-96 2xl:w-[28rem] [@media(min-width:2560px)]:w-[36rem] h-auto object-contain mx-auto -mt-8 md:-mt-12 lg:-mt-16 xl:-mt-16 2xl:-mt-20 mb-0" />
+                            <h2 className="text-2xl lg:text-3xl xl:text-4xl 2xl:text-5xl [@media(min-width:2560px)]:text-6xl font-bold text-gray-900 -mt-28 md:-mt-24 lg:-mt-28 xl:-mt-44 2xl:-mt-56 [@media(min-width:2560px)]:-mt-64 mb-2 xl:mb-3 2xl:mb-4 [@media(min-width:2560px)]:mb-5 font-jakarta">Welcome Back</h2>
                             <p className="text-gray-500 text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl leading-relaxed max-w-[320px] xl:max-w-[400px] 2xl:max-w-[500px] [@media(min-width:2560px)]:max-w-[600px] font-jakarta">
                                 Sign in to continue your professional growth and career development
                             </p>
