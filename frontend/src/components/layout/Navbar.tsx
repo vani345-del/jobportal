@@ -30,7 +30,7 @@ export default function Navbar(): React.JSX.Element {
             <img
               src={logo}
               alt="Career Panda Logo"
-              className="h-36 md:h-40 lg:h-48 xl:h-56 2xl:h-64 w-auto object-contain"
+              className="h-48 md:h-40 lg:h-48 xl:h-56 2xl:h-64 w-auto object-contain"
             />
           </Link>
         </div>
@@ -160,14 +160,14 @@ export default function Navbar(): React.JSX.Element {
         <div className="lg:hidden fixed inset-x-0 top-[64px] h-[calc(100vh-64px)] bg-white border-t shadow-xl z-50 overflow-y-auto">
           <div className="flex flex-col gap-3 p-5">
             {/* Navigation Links */}
-            <Link 
-              to="/" 
+            <Link
+              to="/"
               className="text-base font-medium text-[#0F1729] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Home
             </Link>
-            
+
             <div className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors flex items-center justify-between">
               <span>AI Resume Builder</span>
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -175,8 +175,8 @@ export default function Navbar(): React.JSX.Element {
               </svg>
             </div>
 
-            <Link 
-              to="/consultation" 
+            <Link
+              to="/consultation"
               className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
@@ -190,16 +190,16 @@ export default function Navbar(): React.JSX.Element {
               </svg>
             </div>
 
-            <Link 
-              to="/ats-check" 
+            <Link
+              to="/ats-check"
               className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               ATS Score Checker
             </Link>
 
-            <Link 
-              to="/blog" 
+            <Link
+              to="/blog"
               className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useOnboarding } from '../../context/OnboardingContext';
 import ProgressBar from '../../components/onboarding/ProgressBar';
 import OnboardingHeader from '../../components/onboarding/OnboardingHeader';
+import logo from '../../assets/blacklogo1.png';
 
 const OnboardingTwo = () => {
     const navigate = useNavigate();
@@ -49,7 +50,7 @@ const OnboardingTwo = () => {
                 <div className="flex-shrink-0 flex flex-col gap-[1vh] mb-[1vh]">
                     <div className="flex items-start justify-between">
                         <ProgressBar currentStep={2} totalSteps={3} />
-                        <img src="/src/assets/blacklogo1.png" alt="CareerPanda" className="h-20 sm:h-24 md:h-28 lg:h-32 2xl:h-36 object-contain" />
+                        <img src={logo} alt="CareerPanda" className="h-20 sm:h-24 md:h-28 lg:h-32 2xl:h-36 object-contain" />
                     </div>
                     <OnboardingHeader
                         icon="https://res.cloudinary.com/dinjlr7se/image/upload/v1769835923/onbording2resumeicon_eg3nc5.png"

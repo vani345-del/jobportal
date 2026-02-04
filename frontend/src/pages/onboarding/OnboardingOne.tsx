@@ -4,6 +4,7 @@ import { useOnboarding } from '../../context/OnboardingContext';
 import ProgressBar from '../../components/onboarding/ProgressBar';
 import OnboardingHeader from '../../components/onboarding/OnboardingHeader';
 import OptionCard from '../../components/onboarding/OptionCard';
+import logo from '../../assets/blacklogo1.png';
 
 const OnboardingOne = () => {
     const navigate = useNavigate();
@@ -63,7 +64,7 @@ const OnboardingOne = () => {
                     <div className="flex items-center justify-between gap-4">
                         <ProgressBar currentStep={1} totalSteps={3} />
                         <img
-                            src="/src/assets/blacklogo1.png"
+                            src={logo}
                             alt="CareerPanda"
                             className="h-20 sm:h-24 md:h-28 lg:h-32 2xl:h-36 object-contain"
                         />

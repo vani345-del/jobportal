@@ -74,13 +74,14 @@ export default function Signup() {
     };
 
     const handleOAuth = (strategy: 'oauth_google' | 'oauth_linkedin_oidc') => {
-        if (!signInLoaded || !isLoaded) {
+        if (!isLoaded) {
             console.error('Clerk not loaded');
             return;
         }
         try {
-            // Use signIn for OAuth to handle both new and existing users elegantly
-            signIn.authenticateWithRedirect({
+            // Use signUp for OAuth to ensure new users are created correctly
+            // validation errors or missing fields will be handled by Clerk's complete signup flow
+            signUp.authenticateWithRedirect({
                 strategy,
                 redirectUrl: '/sso-callback',
                 redirectUrlComplete: '/sso-callback',
@@ -197,7 +198,7 @@ export default function Signup() {
                                 alt="CareerPanda"
                                 className="w-72 md:w-80 xl:w-96 2xl:w-[28rem] [@media(min-width:2560px)]:w-[36rem] h-auto object-contain mx-auto block -mt-8 md:-mt-12 xl:-mt-16 2xl:-mt-20 mb-0"
                             />
-                            <h2 className="text-2xl lg:text-3xl xl:text-4xl 2xl:text-5xl [@media(min-width:2560px)]:text-6xl font-bold text-gray-900 -mt-20 md:-mt-24 xl:-mt-32 2xl:-mt-40 [@media(min-width:2560px)]:-mt-48 mb-2 xl:mb-3 2xl:mb-4 [@media(min-width:2560px)]:mb-5 font-jakarta">Create Your Account!</h2>
+                            <h2 className="text-2xl lg:text-3xl xl:text-4xl 2xl:text-5xl [@media(min-width:2560px)]:text-6xl font-bold text-gray-900 -mt-28 md:-mt-24 xl:-mt-32 2xl:-mt-40 [@media(min-width:2560px)]:-mt-48 mb-2 xl:mb-3 2xl:mb-4 [@media(min-width:2560px)]:mb-5 font-jakarta">Create Your Account!</h2>
                             <p className="text-gray-500 text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl leading-relaxed max-w-[320px] xl:max-w-[400px] 2xl:max-w-[500px] [@media(min-width:2560px)]:max-w-[600px] font-jakarta">
                                 Build a strong, job-ready career profile with AI-powered tools and insights
                             </p>
