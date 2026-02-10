@@ -90,6 +90,7 @@ const JOBS = [
 ];
 
 export default function MyJobs() {
+    // Fix for build errors: added strict types to variants
     const [activeFilter, setActiveFilter] = useState('all');
 
     const containerVariants: Variants = {
