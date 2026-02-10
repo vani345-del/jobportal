@@ -1,9 +1,6 @@
-import { useEffect, useState } from 'react';
-import { useAuth, useUser } from '@clerk/clerk-react';
-import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { useUser } from '@clerk/clerk-react';
 import Navbar from '../../components/layout/Navbar';
-import { Search, FileText, CheckCircle, ArrowRight, ChevronRight, ChevronLeft, MapPin, Briefcase } from 'lucide-react';
+import { Search, CheckCircle, ChevronRight, ChevronLeft, MapPin, Briefcase, ArrowRight } from 'lucide-react';
 
 // --- MOCK DATA ---
 
@@ -140,14 +137,7 @@ function CarouselButton({ direction, onClick }: { direction: 'left' | 'right', o
 }
 
 export default function Dashboard() {
-    const { getToken, signOut } = useAuth();
     const { user } = useUser();
-    const navigate = useNavigate();
-
-    const handleLogout = async () => {
-        await signOut();
-        navigate('/login');
-    };
 
     return (
         <div className="min-h-screen bg-[#fcfbf7]">

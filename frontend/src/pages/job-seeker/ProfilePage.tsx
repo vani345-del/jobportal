@@ -223,7 +223,7 @@ export default function ProfilePage() {
     const [editingItem, setEditingItem] = useState<any>(null);
 
     // Mock Data for "Filled" State (Experience)
-    const [experiences, setExperiences] = useState([
+    const [experiences] = useState([
         {
             id: 1,
             role: "UX Researcher I",

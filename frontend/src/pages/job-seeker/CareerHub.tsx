@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import Navbar from '../../components/layout/Navbar';
-import { Search, Filter, MoreVertical, Edit2, Trash2, ArrowRight, PlayCircle } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Search, Filter, Edit2, Trash2, PlayCircle } from 'lucide-react';
 
 // --- TYPES ---
 

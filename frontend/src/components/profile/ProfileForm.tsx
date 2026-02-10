@@ -1,6 +1,6 @@
 
 import { useState } from 'react';
-import { Search, Upload, Plus, Calendar, GraduationCap, User } from 'lucide-react';
+import { Search, Plus, Calendar, GraduationCap, User } from 'lucide-react';
 
 type SectionType = 'profile' | 'about' | 'experience' | 'education' | 'projects' | 'certifications' | 'publications' | string;
 

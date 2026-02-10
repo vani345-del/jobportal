@@ -1,10 +1,8 @@
-import { useNavigate } from "react-router-dom";
+
 import {
     Bookmark,
     MapPin,
-    Clock,
     Briefcase,
-    DollarSign,
     ArrowRight
 } from "lucide-react";
 
