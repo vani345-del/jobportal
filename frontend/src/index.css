@@ -51,6 +51,12 @@
         padding-left: 2rem;
         padding-right: 2rem;
     }
+
+    @media (min-width: 2500px) {
+        max-width: 2400px;
+        padding-left: 4rem;
+        padding-right: 4rem;
+    }
 }
 
 body {

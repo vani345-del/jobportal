@@ -20,7 +20,7 @@ export default function SSOCallback() {
                 try {
                     const token = await getToken({ template: 'careerpanda' });
                     const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
-
+                    
                     const response = await axios.post(
                         `${baseUrl}/api/auth/sync`,
                         {},
@@ -32,16 +32,14 @@ export default function SSOCallback() {
                     );
 
                     const { isNewUser, user } = response.data;
-
+                    
                     // Store onboarding status
                     localStorage.setItem('onboardingCompleted', String(user.onboardingCompleted));
 
                     // Redirect based on onboarding status - use replace to prevent back button issues
                     if (isNewUser || !user.onboardingCompleted) {
-                        // New user OR first time syncing -> Onboarding
                         navigate('/onboarding/step-1', { replace: true });
                     } else {
-                        // Existing user with completed onboarding -> Dashboard
                         navigate('/dashboard', { replace: true });
                     }
                 } catch (error) {

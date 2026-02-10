@@ -1,16 +1,16 @@
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
-import Hero from '../components/sections/Hero';
-import CompanyLogos from '../components/sections/CompanyLogos';
-import Features from '../components/sections/Features';
-import ServicesGrid from '../components/sections/ServicesGrid';
-import AtsScanner from '../components/sections/AtsScanner';
-import ResumeUploadProcess from '../components/sections/ResumeUploadProcess';
-import CommunityHub from '../components/sections/CommunityHub';
-import SuccessStories from '../components/sections/SuccessStories';
-import CareerCta from '../components/sections/CareerCta';
-import FaqSection from '../components/sections/FaqSection';
-import StrategySection from '../components/sections/StrategySection';
+import Hero from '../components/homepage/Hero';
+import CompanyLogos from '../components/homepage/CompanyLogos';
+import Features from '../components/homepage/Features';
+import ServicesGrid from '../components/homepage/ServicesGrid';
+import AtsScanner from '../components/homepage/AtsScanner';
+import ResumeUploadProcess from '../components/homepage/ResumeUploadProcess';
+import CommunityHub from '../components/homepage/CommunityHub';
+import SuccessStories from '../components/homepage/SuccessStories';
+import CareerCta from '../components/homepage/CareerCta';
+import FaqSection from '../components/homepage/FaqSection';
+import StrategySection from '../components/homepage/StrategySection';
 
 export default function Home() {
     return (

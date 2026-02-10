@@ -1,8 +1,8 @@
 import { useState } from 'react';
 const headpanda = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1770107131/headpanda_yhhkgq.png';
-import magicStick from '../../assets/homepage/magicstick.png';
-import magicIcon from '../../assets/homepage/magicicon.png';
-import pandaButtonIcon from '../../assets/homepage/pandabuttinicon.png';
+const magicStick = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770374949/magicstick_eobs2m.png";
+const magicIcon = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770374949/magicicon_gdcrdh.png";
+const pandaButtonIcon = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770374948/pandabuttinicon_jdmqxe.png";
 
 export default function AtsScanner() {
     const [openIndex, setOpenIndex] = useState(0);
@@ -219,9 +219,9 @@ export default function AtsScanner() {
                                                         onClick={(e) => handleFix(e, idx)}
                                                         className={`flex items-center gap-1.5 lg:gap-2 xl:gap-2.5 2xl:gap-3 min-[2560px]:gap-5 text-[10px] lg:text-xs xl:text-[13px] 2xl:text-base min-[2560px]:text-xl font-['Plus_Jakarta_Sans'] font-medium px-3 lg:px-4 xl:px-4.5 2xl:px-6 min-[2560px]:px-10 py-2 lg:py-2.5 xl:py-2.75 2xl:py-3.5 min-[2560px]:py-5 rounded-lg lg:rounded-xl xl:rounded-[14px] 2xl:rounded-2xl min-[2560px]:rounded-3xl mb-4 lg:mb-5 xl:mb-6 2xl:mb-8 min-[2560px]:mb-12 shadow-sm transition-all duration-300
                                                     ${isFixed
-                                                                    ? 'bg-[linear-gradient(360deg,#22C55E_0%,#059669_51.8%)] text-white cursor-default'
-                                                                    : 'bg-[#0F1729] text-white hover:bg-black font-bold'
-                                                                }
+                                                                ? 'bg-[linear-gradient(360deg,#22C55E_0%,#059669_51.8%)] text-white cursor-default'
+                                                                : 'bg-[#0F1729] text-white hover:bg-black font-bold'
+                                                            }
                                                 `}
                                                     >
                                                         {isFixed ? (
