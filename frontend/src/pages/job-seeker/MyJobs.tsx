@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, type Variants } from 'framer-motion';
 import Navbar from '../../components/layout/Navbar';
 import { Search, MapPin, Briefcase, Clock, ChevronDown, Bookmark, CheckCircle, Clock3, XCircle } from 'lucide-react';
 
@@ -92,7 +92,7 @@ const JOBS = [
 export default function MyJobs() {
     const [activeFilter, setActiveFilter] = useState('all');
 
-    const containerVariants = {
+    const containerVariants: Variants = {
         hidden: { opacity: 0 },
         visible: {
             opacity: 1,
@@ -100,12 +100,12 @@ export default function MyJobs() {
         }
     };
 
-    const itemVariants = {
+    const itemVariants: Variants = {
         hidden: { opacity: 0, y: 20 },
         visible: {
             opacity: 1,
             y: 0,
-            transition: { duration: 0.5, ease: "easeOut" }
+            transition: { duration: 0.5, ease: "easeOut" as const }
         }
     };
 
