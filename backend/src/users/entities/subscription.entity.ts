@@ -1,7 +1,7 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany, CreateDateColumn } from 'typeorm';
 import { UserSubscription } from './user-subscription.entity';
 
-@Entity('subscriptions')
+@Entity({ name: 'subscriptions', schema: 'md' })
 export class Subscription {
     @PrimaryGeneratedColumn()
     id: number;

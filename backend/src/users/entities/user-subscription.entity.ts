@@ -8,7 +8,7 @@ export enum SubscriptionStatus {
     CANCELLED = 'cancelled',
 }
 
-@Entity('user_subscriptions')
+@Entity({ name: 'user_subscriptions', schema: 'cp' })
 export class UserSubscription {
     @PrimaryGeneratedColumn()
     id: number;

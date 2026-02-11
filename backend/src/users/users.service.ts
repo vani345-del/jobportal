@@ -28,6 +28,11 @@ export class UsersService {
 
         let isNewUser = false;
 
+        // Split name into first and last name
+        const nameParts = name.trim().split(' ');
+        const firstName = nameParts[0] || '';
+        const lastName = nameParts.slice(1).join(' ') || '';
+
         if (!user) {
             console.log(`User not found by Clerk ID. Checking email: ${email}`);
             // Check if a user with this email already exists
@@ -41,6 +46,8 @@ export class UsersService {
                 // Link the new Clerk ID to the existing user
                 existingUser.clerk_user_id = clerkId;
                 existingUser.name = name; // Update name in case it changed
+                existingUser.first_name = firstName;
+                existingUser.last_name = lastName;
                 if (contactNumber) existingUser.contact_number = contactNumber;
                 user = await this.usersRepository.save(existingUser);
                 // Reload with relations
@@ -59,17 +66,66 @@ export class UsersService {
                     throw new Error('Default role "job seeker" not found. Please seed the database.');
                 }
 
-                user = this.usersRepository.create({
-                    clerk_user_id: clerkId,
-                    email,
-                    name,
-                    contact_number: contactNumber,
-                    role_id: defaultRole.id,
-                    onboarding_completed: false,
-                });
-                user = await this.usersRepository.save(user);
+                try {
+                    user = this.usersRepository.create({
+                        clerk_user_id: clerkId,
+                        email,
+                        name,
+                        first_name: firstName,
+                        last_name: lastName,
+                        contact_number: contactNumber,
+                        role_id: defaultRole.id,
+                        onboarding_completed: false,
+                    });
+                    user = await this.usersRepository.save(user);
 
-                // Assign default free subscription
+                    // Assign default free subscription
+                    const freeSub = await this.subscriptionRepository.findOne({ where: { name: 'free' } });
+                    if (freeSub) {
+                        const userSub = this.userSubscriptionRepository.create({
+                            user: user,
+                            subscription: freeSub,
+                            start_date: new Date(),
+                            end_date: new Date(Date.now() + freeSub.duration_days * 24 * 60 * 60 * 1000),
+                            status: SubscriptionStatus.ACTIVE,
+                        });
+                        await this.userSubscriptionRepository.save(userSub);
+                    }
+
+                    console.log('New user and subscription saved successfully.');
+                } catch (error) {
+                    if (error.code === '23505') { // Unique constraint violation code
+                        console.log('User creation race condition detected. Fetching existing user.');
+                        user = await this.usersRepository.findOne({
+                            where: { clerk_user_id: clerkId },
+                            relations: ['role', 'subscriptions', 'subscriptions.subscription'],
+                        }) as User;
+                        isNewUser = false;
+                    } else {
+                        throw error;
+                    }
+                }
+
+                // Reload with relations if it was a new user (and we didn't just fetch it in catch block)
+                if (isNewUser) {
+                    user = await this.usersRepository.findOne({
+                        where: { id: user.id },
+                        relations: ['role', 'subscriptions', 'subscriptions.subscription'],
+                    }) as User;
+                }
+            }
+        } else {
+            console.log('User already exists in database.');
+            if (contactNumber && !user.contact_number) {
+                // Update contact number if it was missing
+                user.contact_number = contactNumber;
+                await this.usersRepository.save(user);
+                console.log('User contact number updated.');
+            }
+
+            // Check if user has any subscriptions
+            if (!user.subscriptions || user.subscriptions.length === 0) {
+                console.log('User exists but has no subscription. Assigning default free subscription.');
                 const freeSub = await this.subscriptionRepository.findOne({ where: { name: 'free' } });
                 if (freeSub) {
                     const userSub = this.userSubscriptionRepository.create({
@@ -80,23 +136,14 @@ export class UsersService {
                         status: SubscriptionStatus.ACTIVE,
                     });
                     await this.userSubscriptionRepository.save(userSub);
+                    console.log('Default free subscription assigned to existing user.');
+
+                    // Reload user to include the new subscription
+                    user = await this.usersRepository.findOne({
+                        where: { id: user.id },
+                        relations: ['role', 'subscriptions', 'subscriptions.subscription'],
+                    }) as User;
                 }
-
-                // Reload with relations
-                user = await this.usersRepository.findOne({
-                    where: { id: user.id },
-                    relations: ['role', 'subscriptions', 'subscriptions.subscription'],
-                }) as User;
-
-                console.log('New user and subscription saved successfully.');
-            }
-        } else {
-            console.log('User already exists in database.');
-            if (contactNumber && !user.contact_number) {
-                // Update contact number if it was missing
-                user.contact_number = contactNumber;
-                await this.usersRepository.save(user);
-                console.log('User contact number updated.');
             }
         }
 
