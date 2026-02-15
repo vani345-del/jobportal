@@ -15,7 +15,6 @@ RUN npm ci
 
 # Copy sources
 COPY src/ ./src/
-COPY db/ ./db/
 
 # Build
 RUN npm run build
