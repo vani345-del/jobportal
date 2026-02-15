@@ -178,25 +178,24 @@ function ProfileHeader({
 
                 {/* Banner */}
                 {/* Banner */}
-                <div className="h-[162px] md:h-48 2xl:h-56 bg-[#F0FDF4] relative overflow-hidden group">
+                <div className="h-[180px] md:h-48 2xl:h-56 bg-[#F0FDF4] relative overflow-hidden group">
                     <img
                         src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770870998/Gemini_Generated_Image_rkqod0rkqod0rkqo_1_a2gdkh.png"
                         alt="Profile Banner"
                         className="w-full h-full object-cover object-center md:object-[center_30%] select-none"
                     />
 
-                    {/* Logo Overlay - Absolute Top Left Corner */}
-                    <div className="absolute top-0 left-0 z-20 pointer-events-none">
+                    <div className="absolute top-0 left-0 z-20 pointer-events-none -mt-4 md:-mt-6 2xl:-mt-8">
                         <img
                             src={Logo}
                             alt="CareerPanda"
-                            className="block m-0 h-36 md:h-40 lg:h-48 xl:h-56 2xl:h-56 w-auto object-contain object-left-top drop-shadow-sm"
+                            className="block m-0 h-24 md:h-32 lg:h-40 xl:h-48 2xl:h-56 w-auto object-contain object-left-top drop-shadow-sm"
                         />
                     </div>
 
-                    {/* Banner Text - Shifted right on mobile to avoid massive logo */}
-                    <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none px-4 pl-32 sm:pl-40 md:pl-4 pt-10 sm:pt-12 md:pt-0 -translate-y-2 sm:-translate-y-1">
-                        <h1 className="text-[16px] leading-[1.15] md:text-3xl md:leading-[1.15] 2xl:text-4xl 2xl:leading-[1.05] font-playfair font-bold text-[#0F172A] tracking-[0px] text-center drop-shadow-sm">
+                    {/* Banner Text - Shifted right on mobile to avoid logo, and pushed up to avoid avatar */}
+                    <div className="absolute inset-0 flex items-start justify-center z-10 pointer-events-none px-4 pl-32 sm:pl-40 md:pl-4 pt-12 md:pt-14 2xl:pt-16 -translate-y-1 md:translate-y-0">
+                        <h1 className="text-[17px] leading-[1.2] sm:text-lg md:text-3xl md:leading-[1.15] 2xl:text-4xl 2xl:leading-[1.05] font-playfair font-bold text-[#0F172A] tracking-[0px] text-center drop-shadow-sm">
                             Always choose the path <br /> that's <span className="text-[#059669] font-bold font-playfair">right for you....</span>
                         </h1>
                     </div>
@@ -258,9 +257,8 @@ function ProfileHeader({
                         </button>
                     </div>
 
-                    {/* Main Content Grid - Adjusted margin to clear the avatar */}
-                    {/* Reduced space between avatar and name as requested */}
-                    <div className="mt-8 md:mt-16 grid grid-cols-1 md:grid-cols-3 gap-8">
+                    {/* Main Content Grid - Pulled up closer to avatar */}
+                    <div className="mt-4 md:mt-8 2xl:mt-10 grid grid-cols-1 md:grid-cols-3 gap-8">
 
                         {/* Left: User Details (2 cols wide) */}
                         <div className="md:col-span-2 space-y-3">

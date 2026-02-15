@@ -143,7 +143,7 @@ export default function Dashboard() {
         <div className="min-h-screen bg-[#fcfbf7]">
             <DashboardNavbar />
 
-            <main className="max-w-4xl lg:max-w-5xl xl:max-w-7xl 2xl:max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 xl:px-16 2xl:px-16 py-6 md:py-10 2xl:py-16 space-y-10 md:space-y-14 2xl:space-y-14">
+            <main className="max-w-4xl lg:max-w-5xl xl:max-w-7xl 2xl:max-w-[1800px] mx-auto px-6 sm:px-8 lg:px-12 xl:px-16 2xl:px-16 py-6 md:py-10 2xl:py-16 space-y-10 md:space-y-14 2xl:space-y-14">
 
                 {/* 1. Header & Banner */}
                 <div>
