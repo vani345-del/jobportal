@@ -15,6 +15,12 @@ import OnboardingSuccess from './pages/onboarding/OnboardingSuccess'
 import SSOCallback from './pages/SSOCallback'
 import UserSync from './components/UserSync'
 import ProfilePage from './pages/job-seeker/ProfilePage'
+import JobsPage from './pages/job-seeker/JobsPage'
+import MyJobs from './pages/job-seeker/MyJobs'
+import Companies from './pages/job-seeker/Companies'
+import CareerHub from './pages/job-seeker/CareerHub'
+import ResumeBuilder from './pages/job-seeker/ResumeBuilder'
+import SuccessStories from './pages/job-seeker/SuccessStories'
 import PlaceholderPage from './pages/job-seeker/PlaceholderPage'
 
 export default function App() {
@@ -37,13 +43,16 @@ export default function App() {
                 <Route path="success" element={<ProtectedRoute><OnboardingSuccess /></ProtectedRoute>} />
               </Route>
 
-              {/* Feature Placeholders - PROTECTED */}
-              <Route path="/jobs" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
-              <Route path="/my-jobs" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
-              <Route path="/companies" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
-              <Route path="/career-hub" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
+              {/* Feature Routes - PROTECTED */}
+              <Route path="/jobs" element={<ProtectedRoute><JobsPage /></ProtectedRoute>} />
+              <Route path="/my-jobs" element={<ProtectedRoute><MyJobs /></ProtectedRoute>} />
+              <Route path="/companies" element={<ProtectedRoute><Companies /></ProtectedRoute>} />
+              <Route path="/resume-builder" element={<ProtectedRoute><ResumeBuilder /></ProtectedRoute>} />
+              <Route path="/career-hub" element={<ProtectedRoute><CareerHub /></ProtectedRoute>} />
+              <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />
+
+              {/* Remaining Placeholders */}
               <Route path="/resources" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
-              <Route path="/success-stories" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
               <Route path="/notifications" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
               <Route path="/ats-check" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
               <Route path="/consultation" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />

@@ -29,7 +29,7 @@ export default function DashboardNavbar() {
         { label: 'Jobs', path: '/jobs', icon: Briefcase },
         { label: 'My Jobs', path: '/my-jobs', icon: ClipboardCheck },
         { label: 'Companies', path: '/companies', icon: Building2 },
-        { label: 'AI Resume Builder', path: '/ats-check', icon: FileText }, // Using existing route if possible
+        { label: 'AI Resume Builder', path: '/resume-builder', icon: FileText },
         { label: 'Career Hub', path: '/career-hub', icon: LifeBuoy },
         { label: 'Consultation', path: '/consultation', icon: MessageCircleQuestion },
         { label: 'Resource', path: '/resources', icon: BookOpen },
