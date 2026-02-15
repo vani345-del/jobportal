@@ -111,9 +111,9 @@ const TOOLS = [
 
 function SectionHeader({ title, onExpand }: { title: string, onExpand?: () => void }) {
     return (
-        <div className="flex justify-between items-end mb-4 2xl:mb-8">
-            <h2 className="text-xl md:text-3xl 2xl:text-4xl font-bold text-gray-900 flex items-center gap-2">
-                {title.startsWith("Panda") && <span className="text-2xl md:text-4xl 2xl:text-5xl">🐼</span>}
+        <div className="flex justify-between items-end mb-4 2xl:mb-6">
+            <h2 className="text-xl md:text-3xl 2xl:text-3xl font-bold text-gray-900 flex items-center gap-2">
+                {title.startsWith("Panda") && <span className="text-2xl md:text-4xl 2xl:text-4xl">🐼</span>}
                 {title}
             </h2>
             {onExpand && (
@@ -143,7 +143,7 @@ export default function Dashboard() {
         <div className="min-h-screen bg-[#fcfbf7]">
             <DashboardNavbar />
 
-            <main className="max-w-4xl lg:max-w-5xl xl:max-w-7xl 2xl:max-w-[1920px] mx-auto px-6 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 py-6 md:py-10 2xl:py-24 space-y-10 md:space-y-14 2xl:space-y-16">
+            <main className="max-w-4xl lg:max-w-5xl xl:max-w-7xl 2xl:max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 xl:px-16 2xl:px-16 py-6 md:py-10 2xl:py-16 space-y-10 md:space-y-14 2xl:space-y-14">
 
                 {/* 1. Header & Banner */}
                 <div>
@@ -198,15 +198,15 @@ export default function Dashboard() {
                 </div>
 
                 {/* 3. Tools Grid (2 rows x 3 cols) */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6 2xl:gap-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6 2xl:gap-6">
                     {TOOLS.map((tool, idx) => (
-                        <div key={idx} className="bg-white p-5 md:p-6 2xl:p-8 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all flex items-start gap-4 cursor-pointer group hover:-translate-y-1">
-                            <div className="w-12 h-12 md:w-14 md:h-14 2xl:w-20 2xl:h-20 shrink-0">
+                        <div key={idx} className="bg-white p-5 md:p-6 2xl:p-6 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all flex items-start gap-4 cursor-pointer group hover:-translate-y-1">
+                            <div className="w-12 h-12 md:w-14 md:h-14 2xl:w-16 2xl:h-16 shrink-0">
                                 <img src={tool.image} alt={tool.title} className="w-full h-full object-contain" />
                             </div>
                             <div>
-                                <h4 className="font-bold text-gray-900 text-sm md:text-lg 2xl:text-xl mb-1.5 group-hover:text-[#059669] transition-colors">{tool.title}</h4>
-                                <p className="text-xs md:text-sm 2xl:text-base text-gray-500 leading-relaxed">{tool.desc}</p>
+                                <h4 className="font-bold text-gray-900 text-sm md:text-lg 2xl:text-lg mb-1.5 group-hover:text-[#059669] transition-colors">{tool.title}</h4>
+                                <p className="text-xs md:text-sm 2xl:text-sm text-gray-500 leading-relaxed">{tool.desc}</p>
                             </div>
                         </div>
                     ))}
@@ -217,14 +217,14 @@ export default function Dashboard() {
                     <SectionHeader title="My Career Docs" onExpand={() => { }} />
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
                         {/* Resume Card */}
-                        <div className="bg-white p-5 md:p-6 2xl:p-8 rounded-2xl border border-gray-100 shadow-sm flex gap-5 md:gap-6 hover:shadow-md transition-shadow">
-                            <div className="w-24 h-32 md:w-32 md:h-40 2xl:w-40 2xl:h-56 bg-gray-50 border border-gray-200 rounded-lg flex items-center justify-center text-[8px] md:text-xs text-gray-400 p-2 overflow-hidden shrink-0">
+                        <div className="bg-white p-5 md:p-6 2xl:p-6 rounded-2xl border border-gray-100 shadow-sm flex gap-5 md:gap-6 hover:shadow-md transition-shadow">
+                            <div className="w-24 h-32 md:w-32 md:h-40 2xl:w-36 2xl:h-48 bg-gray-50 border border-gray-200 rounded-lg flex items-center justify-center text-[8px] md:text-xs text-gray-400 p-2 overflow-hidden shrink-0">
                                 [Resume Preview]
                             </div>
                             <div className="flex flex-col justify-between flex-1 py-1">
                                 <div>
                                     <div className="flex justify-between items-start mb-2">
-                                        <h4 className="font-bold text-sm md:text-lg 2xl:text-2xl text-gray-900 leading-tight">DIYA AGARWAL_SDE</h4>
+                                        <h4 className="font-bold text-sm md:text-lg 2xl:text-xl text-gray-900 leading-tight">DIYA AGARWAL_SDE</h4>
                                         <button className="bg-[#059669] text-white text-[10px] md:text-xs px-2 py-1 rounded-md font-semibold md:px-3 md:py-1.5">Default</button>
                                     </div>
                                     <p className="text-[10px] md:text-xs text-gray-400">Edited 45m ago</p>
@@ -239,14 +239,14 @@ export default function Dashboard() {
                         </div>
 
                         {/* Cover Letter Card */}
-                        <div className="bg-white p-5 md:p-6 2xl:p-8 rounded-2xl border border-gray-100 shadow-sm flex gap-5 md:gap-6 hover:shadow-md transition-shadow">
-                            <div className="w-24 h-32 md:w-32 md:h-40 2xl:w-40 2xl:h-56 bg-gray-50 border border-gray-200 rounded-lg flex items-center justify-center text-[8px] md:text-xs text-gray-400 p-2 overflow-hidden shrink-0">
+                        <div className="bg-white p-5 md:p-6 2xl:p-6 rounded-2xl border border-gray-100 shadow-sm flex gap-5 md:gap-6 hover:shadow-md transition-shadow">
+                            <div className="w-24 h-32 md:w-32 md:h-40 2xl:w-36 2xl:h-48 bg-gray-50 border border-gray-200 rounded-lg flex items-center justify-center text-[8px] md:text-xs text-gray-400 p-2 overflow-hidden shrink-0">
                                 [Cover Letter Preview]
                             </div>
                             <div className="flex flex-col justify-between flex-1 py-1">
                                 <div>
                                     <div className="flex justify-between items-start mb-2">
-                                        <h4 className="font-bold text-sm md:text-lg 2xl:text-2xl text-gray-900 leading-tight">DIYA AGARWAL_SDE</h4>
+                                        <h4 className="font-bold text-sm md:text-lg 2xl:text-xl text-gray-900 leading-tight">DIYA AGARWAL_SDE</h4>
                                         <button className="bg-[#059669] text-white text-[10px] md:text-xs px-2 py-1 rounded-md font-semibold md:px-3 md:py-1.5">Default</button>
                                     </div>
                                     <p className="text-[10px] md:text-xs text-gray-400">Edited Oct 23</p>
