@@ -55,8 +55,6 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
         setSearchQuery("");
     };
 
-    const selectedOption = options.find(opt => opt.name === value);
-
     return (
         <div className={`relative ${className}`} ref={wrapperRef}>
             {label && (

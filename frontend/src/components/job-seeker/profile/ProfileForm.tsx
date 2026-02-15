@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { Search, Plus, Calendar, GraduationCap, User, X, BookOpen } from 'lucide-react';
-import SearchableSelect from '../common/SearchableSelect';
+import SearchableSelect from '../../common/SearchableSelect';
 import { useAuth } from '@clerk/clerk-react';
 import { useDispatch } from 'react-redux';
-import type { AppDispatch } from '../../store';
-import { updateUserProfile } from '../../store/slices/profile/userSlice';
-import { createExperience } from '../../store/slices/profile/experienceSlice';
-import { createEducation } from '../../store/slices/profile/educationSlice';
-import { getApiUrl, API_ENDPOINTS } from '../../config/api';
-import { useToast } from '../../context/ToastContext';
+import type { AppDispatch } from '../../../store';
+import { updateUserProfile } from '../../../store/slices/profile/userSlice';
+import { createExperience } from '../../../store/slices/profile/experienceSlice';
+import { createEducation } from '../../../store/slices/profile/educationSlice';
+import { getApiUrl, API_ENDPOINTS } from '../../../config/api';
+import { useToast } from '../../../context/ToastContext';
 
 type SectionType = 'profile' | 'about' | 'experience' | 'education' | 'projects' | 'certifications' | 'publications' | string;
 
@@ -238,7 +238,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                 };
 
                 if (formData.id) {
-                    const { updateExperience } = await import('../../store/slices/profile/experienceSlice');
+                    const { updateExperience } = await import('../../../store/slices/profile/experienceSlice');
                     await dispatch(updateExperience({ token, id: formData.id, data: experienceData })).unwrap();
                     showToast('Experience updated successfully');
                 } else {
@@ -263,7 +263,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                     description: formData.description || '',
                 };
 
-                const { updateEducation } = await import('../../store/slices/profile/educationSlice');
+                const { updateEducation } = await import('../../../store/slices/profile/educationSlice');
 
                 if (formData.id) {
                     await dispatch(updateEducation({ token, id: formData.id, data: educationData })).unwrap();
@@ -288,7 +288,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                     skill_ids: expSelectedSkills.map(s => s.id), // Reusing expSelectedSkills for project skills in the modal
                 };
 
-                const { createProject, updateProject } = await import('../../store/slices/profile/projectSlice');
+                const { createProject, updateProject } = await import('../../../store/slices/profile/projectSlice');
 
                 if (formData.id) {
                     await dispatch(updateProject({ token, id: formData.id, data: projectData })).unwrap();
@@ -312,7 +312,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                     credential_url: formData.credential_url,
                 };
 
-                const { createCertification, updateCertification } = await import('../../store/slices/profile/certificationSlice');
+                const { createCertification, updateCertification } = await import('../../../store/slices/profile/certificationSlice');
 
                 if (formData.id) {
                     await dispatch(updateCertification({ token, id: formData.id, data: certificationData })).unwrap();
@@ -339,7 +339,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                     abstract: formData.abstract,
                 };
 
-                const { createPublication, updatePublication } = await import('../../store/slices/profile/publicationSlice');
+                const { createPublication, updatePublication } = await import('../../../store/slices/profile/publicationSlice');
 
                 if (!formData.type || !formData.title) {
                     alert('Please fill in both Type and Title fields for the publication.');
@@ -691,7 +691,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     label="Degree *"
                                     options={masterDegrees}
                                     value={formData.degree || ''}
-                                    onChange={(val) => setFormData(prev => ({ ...prev, degree: val, field_of_study: '' }))}
+                                    onChange={(val: string) => setFormData(prev => ({ ...prev, degree: val, field_of_study: '' }))}
                                     placeholder="Select Degree Field"
                                     icon={<GraduationCap size={18} />}
                                 />
@@ -703,7 +703,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 label="Field of Study *"
                                 options={masterFieldsOfStudy.filter(f => !formData.degree || f.degree?.name === formData.degree)}
                                 value={formData.field_of_study || (initialData as any)?.field_of_study || ''}
-                                onChange={(val) => setFormData(prev => ({ ...prev, field_of_study: val }))}
+                                onChange={(val: string) => setFormData(prev => ({ ...prev, field_of_study: val }))}
                                 placeholder="Select Field of Study"
                                 icon={<BookOpen size={18} />}
                                 disabled={!formData.degree}
@@ -1296,7 +1296,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         label="Highest Degree"
                                         options={masterDegrees}
                                         value={formData.degree || (initialData as any)?.degree || ''}
-                                        onChange={(val) => setFormData(prev => ({ ...prev, degree: val, field_of_study: '' }))}
+                                        onChange={(val: string) => setFormData(prev => ({ ...prev, degree: val, field_of_study: '' }))}
                                         placeholder="Select Degree"
                                         icon={<GraduationCap size={18} />}
                                     />
@@ -1306,7 +1306,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         label="Field of Study"
                                         options={masterFieldsOfStudy.filter(f => !formData.degree || f.degree?.name === formData.degree)}
                                         value={formData.field_of_study || (initialData as any)?.field_of_study || (initialData as any)?.fieldOfStudy || ''}
-                                        onChange={(val) => setFormData(prev => ({ ...prev, field_of_study: val }))}
+                                        onChange={(val: string) => setFormData(prev => ({ ...prev, field_of_study: val }))}
                                         placeholder="Select Field of Study"
                                         icon={<BookOpen size={18} />}
                                         disabled={!formData.degree && !initialData?.degree}
