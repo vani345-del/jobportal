@@ -1,0 +1,1437 @@
+import { useState, useEffect, useRef } from 'react';
+import { Search, Plus, Calendar, GraduationCap, User, X, BookOpen } from 'lucide-react';
+import SearchableSelect from '../common/SearchableSelect';
+import { useAuth } from '@clerk/clerk-react';
+import { useDispatch } from 'react-redux';
+import type { AppDispatch } from '../../store';
+import { updateUserProfile } from '../../store/slices/profile/userSlice';
+import { createExperience } from '../../store/slices/profile/experienceSlice';
+import { createEducation } from '../../store/slices/profile/educationSlice';
+import { getApiUrl, API_ENDPOINTS } from '../../config/api';
+import { useToast } from '../../context/ToastContext';
+
+type SectionType = 'profile' | 'about' | 'experience' | 'education' | 'projects' | 'certifications' | 'publications' | string;
+
+interface ProfileFormProps {
+    type: SectionType;
+    initialData?: any;
+    onClose: () => void;
+}
+
+export default function ProfileForm({ type, initialData, onClose }: ProfileFormProps) {
+    const [formData, setFormData] = useState<Record<string, any>>(initialData || {});
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isMediaUploading, setIsMediaUploading] = useState(false);
+    const mediaInputRef = useRef<HTMLInputElement>(null);
+    const [skillSearch, setSkillSearch] = useState('');
+    const [searchResults, setSearchResults] = useState<any[]>([]);
+    const [selectedSkills, setSelectedSkills] = useState<any[]>([]);
+    const [showResults, setShowResults] = useState(false);
+    const [expSelectedSkills, setExpSelectedSkills] = useState<any[]>(initialData?.skills || []);
+    const [masterDegrees, setMasterDegrees] = useState<any[]>([]);
+    const [masterFieldsOfStudy, setMasterFieldsOfStudy] = useState<any[]>([]);
+    const searchRef = useRef<HTMLDivElement>(null);
+    const { getToken } = useAuth();
+
+    const dispatch = useDispatch<AppDispatch>();
+    const { showToast } = useToast();
+
+    useEffect(() => {
+        if (type === 'about') {
+            const initialSkills = (initialData?.profile_skills || initialData?.skills || []).map((ps: any) => ({
+                id: ps.skill?.id || ps.id,
+                name: ps.skill?.name || ps.name,
+                proficiency: ps.proficiency || 1,
+                yearsExperience: ps.years_experience || ps.yearsExperience || 0,
+                lastUsedYear: ps.last_used_year || ps.lastUsedYear || new Date().getFullYear()
+            }));
+            setSelectedSkills(initialSkills);
+        } else if (type === 'experience' || type === 'projects') {
+            setExpSelectedSkills(initialData?.skills || []);
+        }
+
+        const fetchDegrees = async () => {
+            try {
+                const token = await getToken();
+                const [degreesRes, fieldsRes] = await Promise.all([
+                    fetch(getApiUrl(API_ENDPOINTS.profile.masterDegrees), {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    }),
+                    fetch(getApiUrl(API_ENDPOINTS.profile.masterFieldsOfStudy), {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    })
+                ]);
+
+                if (degreesRes.ok) {
+                    const data = await degreesRes.json();
+                    setMasterDegrees(data);
+                }
+                if (fieldsRes.ok) {
+                    const data = await fieldsRes.json();
+                    setMasterFieldsOfStudy(data);
+                }
+            } catch (error) {
+                console.error('Error fetching master data:', error);
+            }
+        };
+        fetchDegrees();
+    }, [initialData, type, getToken]);
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+        const { name, value } = e.target;
+        setFormData((prev) => ({ ...prev, [name]: value }));
+    };
+
+    useEffect(() => {
+        const searchSkills = async () => {
+            if (!showResults && skillSearch.length < 2) {
+                setSearchResults([]);
+                return;
+            }
+            try {
+                const token = await getToken();
+                const response = await fetch(`${getApiUrl(API_ENDPOINTS.profile.skillsSearch)}?q=${skillSearch}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    setSearchResults(data);
+                    setShowResults(true);
+                }
+            } catch (error) {
+                console.error('Error searching skills:', error);
+            }
+        };
+
+        const timeoutId = setTimeout(searchSkills, 300);
+        return () => clearTimeout(timeoutId);
+    }, [skillSearch, getToken]);
+
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
+                setShowResults(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const handleSelectSkill = (skill: any) => {
+        if (type === 'experience' || type === 'projects') {
+            if (expSelectedSkills.find(s => s.id === skill.id)) {
+                setSkillSearch('');
+                setShowResults(false);
+                return;
+            }
+            setExpSelectedSkills([...expSelectedSkills, skill]);
+        } else {
+            if (selectedSkills.length >= 5) return;
+            if (selectedSkills.find(s => s.id === skill.id)) return;
+            setSelectedSkills([...selectedSkills, {
+                ...skill,
+                proficiency: 1,
+                yearsExperience: 0,
+                lastUsedYear: new Date().getFullYear()
+            }]);
+        }
+        setSkillSearch('');
+        setShowResults(false);
+    };
+
+    const handleRemoveSkill = (skillId: number) => {
+        if (type === 'experience' || type === 'projects') {
+            setExpSelectedSkills(expSelectedSkills.filter(s => s.id !== skillId));
+        } else {
+            setSelectedSkills(selectedSkills.filter(s => s.id !== skillId));
+        }
+    };
+
+    const handleSkillDetailChange = (skillId: number, field: string, value: any) => {
+        setSelectedSkills(selectedSkills.map(s => s.id === skillId ? { ...s, [field]: value } : s));
+    };
+
+    const handleMediaUpload = async (file: File) => {
+        const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
+        const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
+
+        if (!cloudName || !uploadPreset) {
+            console.error('Missing Cloudinary configuration');
+            return;
+        }
+
+        try {
+            setIsMediaUploading(true);
+            const data = new FormData();
+            data.append('file', file);
+            data.append('upload_preset', uploadPreset);
+
+            const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+                method: 'POST',
+                body: data,
+            });
+
+            if (response.ok) {
+                const payload = await response.json();
+                const url = payload.secure_url;
+
+                // Update the appropriate field based on section type
+                const fieldName = type === 'projects' ? 'project_url' : 'credential_url';
+                setFormData(prev => ({ ...prev, [fieldName]: url }));
+            }
+        } catch (error) {
+            console.error('Media upload failed:', error);
+        } finally {
+            setIsMediaUploading(false);
+        }
+    };
+
+    const normalizeDate = (value?: any) => {
+        if (!value) return undefined;
+
+        // Handle Date objects
+        if (value instanceof Date) {
+            if (isNaN(value.getTime())) return undefined;
+            return value.toISOString().split('T')[0];
+        }
+
+        // Ensure we're dealing with a string
+        const dateStr = String(value);
+
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+
+        const match = dateStr.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        if (match) {
+            const [, day, month, year] = match;
+            return `${year}-${month}-${day}`;
+        }
+
+        const parsed = new Date(dateStr);
+        if (!Number.isNaN(parsed.getTime())) {
+            return parsed.toISOString().slice(0, 10);
+        }
+
+        return undefined;
+    };
+
+    const handleSubmit = async () => {
+        try {
+            setIsSubmitting(true);
+            const token = await getToken();
+
+            if (!token) {
+                console.error("No token found");
+                return;
+            }
+
+            // Handle experience form submission
+            if (type === 'experience') {
+                const experienceData = {
+                    title: formData.title || formData.role || '',
+                    company_name: formData.company_name || formData.company || '',
+                    location: formData.location || '',
+                    start_date: normalizeDate(formData.start_date || formData.startDate) || new Date().toISOString().split('T')[0],
+                    end_date: formData.is_current ? null : normalizeDate(formData.end_date || formData.endDate),
+                    is_current: formData.is_current !== undefined ? !!formData.is_current : (!!formData.isCurrent || false),
+                    description: formData.description || '',
+                    skill_ids: expSelectedSkills.map(s => s.id),
+                };
+
+                if (formData.id) {
+                    const { updateExperience } = await import('../../store/slices/profile/experienceSlice');
+                    await dispatch(updateExperience({ token, id: formData.id, data: experienceData })).unwrap();
+                    showToast('Experience updated successfully');
+                } else {
+                    await dispatch(createExperience({ token, data: experienceData })).unwrap();
+                    showToast('Experience added successfully');
+                }
+                onClose();
+                return;
+            }
+
+
+            // Handle education form submission
+            if (type === 'education') {
+                const educationData = {
+                    school_name: formData.school_name || formData.schoolName || '',
+                    degree: formData.degree || '',
+                    field_of_study: formData.field_of_study || formData.fieldOfStudy || '',
+                    start_date: normalizeDate(formData.start_date || formData.startDate) || '',
+                    end_date: normalizeDate(formData.end_date || formData.endDate) || '',
+                    gpa: formData.gpa ? String(formData.gpa) : undefined,
+                    location: formData.location || '',
+                    description: formData.description || '',
+                };
+
+                const { updateEducation } = await import('../../store/slices/profile/educationSlice');
+
+                if (formData.id) {
+                    await dispatch(updateEducation({ token, id: formData.id, data: educationData })).unwrap();
+                    showToast('Education updated successfully');
+                } else {
+                    await dispatch(createEducation({ token, data: educationData })).unwrap();
+                    showToast('Education added successfully');
+                }
+                onClose();
+                return;
+            }
+
+            // Handle projects form submission
+            if (type === 'projects') {
+                const projectData = {
+                    title: formData.title || '',
+                    description: formData.description || '',
+                    project_url: formData.project_url || formData.projectUrl || '',
+                    technologies: formData.technologies || '',
+                    start_date: normalizeDate(formData.start_date || formData.startDate) || new Date().toISOString().split('T')[0],
+                    end_date: normalizeDate(formData.end_date || formData.endDate) || null,
+                    skill_ids: expSelectedSkills.map(s => s.id), // Reusing expSelectedSkills for project skills in the modal
+                };
+
+                const { createProject, updateProject } = await import('../../store/slices/profile/projectSlice');
+
+                if (formData.id) {
+                    await dispatch(updateProject({ token, id: formData.id, data: projectData })).unwrap();
+                    showToast('Project updated successfully');
+                } else {
+                    await dispatch(createProject({ token, data: projectData })).unwrap();
+                    showToast('Project added successfully');
+                }
+                onClose();
+                return;
+            }
+
+            // Handle certifications form submission
+            if (type === 'certifications') {
+                const certificationData = {
+                    name: formData.name,
+                    issuer: formData.issuer,
+                    issue_date: normalizeDate(formData.issue_date),
+                    expiry_date: normalizeDate(formData.expiry_date),
+                    credential_id: formData.credential_id,
+                    credential_url: formData.credential_url,
+                };
+
+                const { createCertification, updateCertification } = await import('../../store/slices/profile/certificationSlice');
+
+                if (formData.id) {
+                    await dispatch(updateCertification({ token, id: formData.id, data: certificationData })).unwrap();
+                    showToast('Certification updated successfully');
+                } else {
+                    await dispatch(createCertification({ token, data: certificationData })).unwrap();
+                    showToast('Certification added successfully');
+                }
+                onClose();
+                return;
+            }
+
+            // Handle publications form submission
+            if (type === 'publications') {
+                const publicationData = {
+                    type: formData.type,
+                    title: formData.title,
+                    authors: formData.authors,
+                    journal: formData.journal,
+                    volume: formData.volume,
+                    issue: formData.issue,
+                    issue_date: normalizeDate(formData.issue_date),
+                    url: formData.url,
+                    abstract: formData.abstract,
+                };
+
+                const { createPublication, updatePublication } = await import('../../store/slices/profile/publicationSlice');
+
+                if (!formData.type || !formData.title) {
+                    alert('Please fill in both Type and Title fields for the publication.');
+                    setIsSubmitting(false);
+                    return;
+                }
+
+                if (formData.id) {
+                    await dispatch(updatePublication({ token, id: formData.id, data: publicationData })).unwrap();
+                    showToast('Publication updated successfully');
+                } else {
+                    await dispatch(createPublication({ token, data: publicationData })).unwrap();
+                    showToast('Publication added successfully');
+                }
+                onClose();
+                return;
+            }
+
+            // Handle profile/about form submission
+            if (type === 'about') {
+                const response = await fetch(getApiUrl(API_ENDPOINTS.profile.about), {
+                    method: 'PATCH',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        about: formData.about,
+                        skills: selectedSkills.map(s => ({
+                            skillId: s.id,
+                            proficiency: Number(s.proficiency),
+                            yearsExperience: Number(s.yearsExperience),
+                            lastUsedYear: Number(s.lastUsedYear)
+                        }))
+                    })
+                });
+
+                if (!response.ok) throw new Error('Failed to update about section');
+                showToast('About section updated successfully');
+                onClose();
+                setTimeout(() => window.location.reload(), 1000); // Give time for toast
+                return;
+            }
+
+            const payload: any = {
+                first_name: formData.first_name,
+                last_name: formData.last_name,
+                preferred_name: formData.preferred_name,
+                pronoun: formData.pronoun,
+                current_position: formData.current_position,
+                current_company: formData.current_company,
+                current_company_start_date: formData.current_company_start_date,
+                university: formData.university,
+                industry: formData.industry,
+                location: formData.location,
+                currently_active_on: formData.currently_active_on,
+                website_url: formData.website_url,
+                website_label: formData.website_label,
+                degree: formData.degree,
+                field_of_study: formData.field_of_study,
+                about: formData.about
+            };
+
+            await dispatch(updateUserProfile({ token, data: payload })).unwrap();
+
+            showToast('Profile updated successfully');
+            onClose();
+            setTimeout(() => window.location.reload(), 1000);
+        } catch (error: any) {
+            console.error('Error updating profile:', error);
+            // Detailed error logging for publications to help debug 500 errors
+            if (type === 'publications') {
+                console.error('Publication submission failed:', {
+                    payload: formData,
+                    errorResponse: error.response?.data,
+                    statusCode: error.response?.status
+                });
+            }
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    // Common Button Style
+    const SubmitButton = ({ text = "Apply Now" }: { text?: string }) => (
+        <div className="flex justify-end pt-3 sm:pt-6 2xl:pt-8">
+            <button
+                onClick={handleSubmit}
+                disabled={isSubmitting}
+                className="bg-[#059669] text-white px-4 py-2 md:px-6 md:py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-xs md:text-sm 2xl:text-xl hover:bg-[#047857] transition-all shadow-sm"
+            >
+                {text}
+            </button>
+        </div>
+    );
+
+    const renderFields = () => {
+        switch (type) {
+            case 'about':
+                return (
+                    <div className="space-y-4 md:space-y-6 2xl:space-y-10">
+                        {/* About Section */}
+                        <div className="space-y-1.5 md:space-y-2 2xl:space-y-4">
+                            <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-base font-medium italic">Tell others about yourself, your interests, and your goals</p>
+                            <textarea
+                                name="about"
+                                onChange={handleChange}
+                                value={formData.about || ''}
+                                className="w-full bg-[#F1F5F9] border-none rounded-lg md:rounded-xl p-3 md:p-4 2xl:p-6 text-xs md:text-sm 2xl:text-xl text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-[#059669] focus:outline-none resize-none min-h-[100px] md:min-h-[120px] 2xl:min-h-[200px]"
+                                placeholder="Write Something About Yourself..."
+                            ></textarea>
+                        </div>
+
+                        {/* Skill Set Section */}
+                        <div className="space-y-1.5 md:space-y-2 pt-1 md:pt-2 2xl:pt-4 2xl:space-y-4">
+                            <h3 className="text-sm md:text-lg 2xl:text-3xl font-bold text-[#0F1729]">Add Skill Set</h3>
+                            <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-base font-medium">Show your top skills — add up to 5 skills you want to be known for. They'll also appear in your Skills section</p>
+
+                            {/* Selected Skills */}
+                            <div className="space-y-3 mb-4">
+                                {selectedSkills.map((skill) => (
+                                    <div key={skill.id} className="bg-white border border-gray-200 rounded-lg p-3 md:p-4 shadow-sm">
+                                        <div className="flex justify-between items-center mb-3">
+                                            <span className="font-bold text-[#0F172A] text-sm md:text-base 2xl:text-2xl">{skill.name}</span>
+                                            <button onClick={() => handleRemoveSkill(skill.id)} className="text-red-500 hover:text-red-700">
+                                                <X className="w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                            </button>
+                                        </div>
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                            <div>
+                                                <label className="block text-[10px] md:text-xs 2xl:text-lg font-medium text-gray-500 mb-1">Proficiency (1-10)</label>
+                                                <select
+                                                    value={skill.proficiency || 1}
+                                                    onChange={(e) => handleSkillDetailChange(skill.id, 'proficiency', e.target.value)}
+                                                    className="w-full bg-[#F1F5F9] border-none rounded-md py-1.5 px-2 text-xs md:text-sm 2xl:text-xl"
+                                                >
+                                                    {[...Array(10)].map((_, i) => (
+                                                        <option key={i + 1} value={i + 1}>{i + 1}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="block text-[10px] md:text-xs 2xl:text-lg font-medium text-gray-500 mb-1">Years Exp</label>
+                                                <input
+                                                    type="number"
+                                                    value={skill.yearsExperience || 0}
+                                                    onChange={(e) => handleSkillDetailChange(skill.id, 'yearsExperience', e.target.value)}
+                                                    className="w-full bg-[#F1F5F9] border-none rounded-md py-1.5 px-2 text-xs md:text-sm 2xl:text-xl"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[10px] md:text-xs 2xl:text-lg font-medium text-gray-500 mb-1">Last Used</label>
+                                                <input
+                                                    type="number"
+                                                    value={skill.lastUsedYear || new Date().getFullYear()}
+                                                    onChange={(e) => handleSkillDetailChange(skill.id, 'lastUsedYear', e.target.value)}
+                                                    className="w-full bg-[#F1F5F9] border-none rounded-md py-1.5 px-2 text-xs md:text-sm 2xl:text-xl"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="relative" ref={searchRef}>
+                                <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                <input
+                                    type="text"
+                                    value={skillSearch}
+                                    onChange={(e) => setSkillSearch(e.target.value)}
+                                    onFocus={() => setShowResults(true)}
+                                    className="w-full bg-[#F1F5F9] border-none rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-5 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-[#059669] focus:outline-none"
+                                    placeholder="Search Your Skills"
+                                />
+
+                                {showResults && searchResults.length > 0 && type === 'about' && (
+                                    <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                                        {searchResults.map((skill) => (
+                                            <button
+                                                key={skill.id}
+                                                onClick={() => handleSelectSkill(skill)}
+                                                className="w-full text-left px-4 py-2 hover:bg-gray-100 text-xs md:text-sm 2xl:text-xl"
+                                            >
+                                                {skill.name}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <SubmitButton />
+                    </div>
+                );
+
+            case 'experience':
+                return (
+                    <div className="space-y-3.5 md:space-y-5 2xl:space-y-8">
+                        <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-base font-medium italic -mt-1">Tell others about Current job experience, your interests, and your goals</p>
+
+                        <div className="space-y-3 md:space-y-4 2xl:space-y-8">
+                            {/* Role */}
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Role *</label>
+                                <div className="relative">
+                                    <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                    <input
+                                        name="title"
+                                        type="text"
+                                        value={formData.title || formData.role || (initialData as any)?.title || ''}
+                                        onChange={handleChange}
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        placeholder="Frontend Developer"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Company */}
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Company*</label>
+                                <div className="relative">
+                                    <GraduationCap className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                    <input
+                                        name="company_name"
+                                        type="text"
+                                        value={formData.company_name || formData.company || (initialData as any)?.company_name || (initialData as any)?.companyName || ''}
+                                        onChange={handleChange}
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        placeholder="Google"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Dates */}
+                            <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
+                                <div>
+                                    <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
+                                    <div className="relative">
+                                        <input
+                                            name="start_date"
+                                            type="date"
+                                            value={formData.start_date || (initialData as any)?.start_date || (initialData as any)?.startDate || ''}
+                                            onChange={handleChange}
+                                            className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                            placeholder="DD - MM - YYYY"
+                                        />
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
+                                    <div className="relative">
+                                        <input
+                                            name="end_date"
+                                            type="date"
+                                            value={formData.end_date || (initialData as any)?.end_date || (initialData as any)?.endDate || ''}
+                                            onChange={handleChange}
+                                            className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                            placeholder="DD - MM - YYYY"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Description */}
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Description</label>
+                                <textarea
+                                    name="description"
+                                    value={formData.description || ''}
+                                    onChange={handleChange}
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[70px] md:min-h-[80px] 2xl:min-h-[150px]"
+                                    placeholder="Any Have Additional details about your education."
+                                ></textarea>
+                            </div>
+                        </div>
+
+                        {/* Skill Set Section in Experience */}
+                        <div className="space-y-1.5 md:space-y-2 pt-3 md:pt-4 2xl:pt-8 2xl:space-y-4">
+                            <h3 className="text-sm md:text-lg 2xl:text-3xl font-bold text-[#0F1729]">Add Skill Set</h3>
+                            <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-base font-medium">Show your top skills — add up to 5 skills you want to be known for. They'll also appear in your Skills section</p>
+                            {/* Selected Experience Skills */}
+                            <div className="flex flex-wrap gap-2 mb-3">
+                                {expSelectedSkills.map((skill) => (
+                                    <div key={skill.id} className="bg-[#ECFDF5] text-[#059669] px-3 py-1.5 rounded-full flex items-center gap-2 text-xs md:text-sm font-medium border border-[#A7F3D0]">
+                                        <span>{skill.name}</span>
+                                        <button onClick={() => handleRemoveSkill(skill.id)} className="hover:text-red-500">
+                                            <X size={14} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="relative" ref={type === 'experience' ? searchRef : null}>
+                                <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                <input
+                                    type="text"
+                                    value={skillSearch}
+                                    onChange={(e) => setSkillSearch(e.target.value)}
+                                    onFocus={() => setShowResults(true)}
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-700 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                    placeholder="Search Your Skills"
+                                />
+
+                                {showResults && searchResults.length > 0 && type === 'experience' && (
+                                    <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                                        {searchResults.map((skill) => (
+                                            <button
+                                                key={skill.id}
+                                                onClick={() => handleSelectSkill(skill)}
+                                                className="w-full text-left px-4 py-3 hover:bg-gray-50 border-b border-gray-50 last:border-none text-xs md:text-sm 2xl:text-xl transition-colors"
+                                            >
+                                                {skill.name}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <SubmitButton text="Save Changes" />
+                    </div>
+                );
+
+            case 'education':
+                return (
+                    <div className="space-y-3 md:space-y-4 2xl:space-y-8">
+                        <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-base font-medium italic -mt-1">Add details about your education.</p>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
+                            {/* School */}
+                            <div className="col-span-1 md:col-span-1">
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">School/Institution *</label>
+                                <div className="relative">
+                                    <GraduationCap className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                    <input
+                                        name="school_name"
+                                        type="text"
+                                        onChange={handleChange}
+                                        value={formData.school_name || (initialData as any)?.school_name || initialData?.schoolName || ''}
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        placeholder="Enter school/college Name"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Degree */}
+                            <div className="col-span-1 md:col-span-1">
+                                <SearchableSelect
+                                    label="Degree *"
+                                    options={masterDegrees}
+                                    value={formData.degree || ''}
+                                    onChange={(val) => setFormData(prev => ({ ...prev, degree: val, field_of_study: '' }))}
+                                    placeholder="Select Degree Field"
+                                    icon={<GraduationCap size={18} />}
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <SearchableSelect
+                                label="Field of Study *"
+                                options={masterFieldsOfStudy.filter(f => !formData.degree || f.degree?.name === formData.degree)}
+                                value={formData.field_of_study || (initialData as any)?.field_of_study || ''}
+                                onChange={(val) => setFormData(prev => ({ ...prev, field_of_study: val }))}
+                                placeholder="Select Field of Study"
+                                icon={<BookOpen size={18} />}
+                                disabled={!formData.degree}
+                            />
+                        </div>
+
+
+                        {/* Dates */}
+                        <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
+                                <input
+                                    name="start_date"
+                                    type="date"
+                                    onChange={handleChange}
+                                    value={formData.start_date || (initialData as any)?.start_date || (initialData as any)?.startDate || ''}
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    placeholder="Enter the date"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
+                                <input
+                                    name="end_date"
+                                    type="date"
+                                    onChange={handleChange}
+                                    value={formData.end_date || (initialData as any)?.end_date || (initialData as any)?.endDate || ''}
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    placeholder="Enter the end date"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Location */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Location *</label>
+                            <div className="relative">
+                                <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                <input
+                                    name="location"
+                                    type="text"
+                                    onChange={handleChange}
+                                    value={formData.location || ''}
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    placeholder="Chennai, TamilNadu"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Grade/GPA */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Grade/GPA</label>
+                            <input
+                                name="gpa"
+                                type="text"
+                                onChange={handleChange}
+                                value={formData.gpa || ''}
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                placeholder="8.0"
+                            />
+                        </div>
+
+                        {/* Description */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Description</label>
+                            <textarea
+                                name="description"
+                                onChange={handleChange}
+                                value={formData.description || ''}
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[80px] md:min-h-[100px] 2xl:min-h-[180px]"
+                                placeholder="Any additional details about your education."
+                            />
+                        </div>
+
+                        <SubmitButton />
+                    </div>
+                );
+
+            case 'projects':
+                return (
+                    <div className="space-y-3 md:space-y-4 2xl:space-y-8">
+                        <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-base font-medium italic -mt-1">Share details about your project.</p>
+
+                        {/* Project Title */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Project Title *</label>
+                            <div className="relative">
+                                <GraduationCap className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                <input
+                                    name="title"
+                                    type="text"
+                                    onChange={handleChange}
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    placeholder="Enter your Project Ttile"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Description */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Description</label>
+                            <input
+                                name="description"
+                                type="text"
+                                onChange={handleChange}
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                placeholder="Add Your Project Description"
+                            />
+                        </div>
+
+                        {/* Project Technologies / Skills */}
+                        <div className="space-y-1.5 md:space-y-2 2xl:space-y-4">
+                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800">Technologies Used</label>
+                            <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-base font-medium">Search and add skills/technologies used in this project</p>
+
+                            {/* Selected Project Skills */}
+                            <div className="flex flex-wrap gap-2 mb-3">
+                                {expSelectedSkills.map((skill) => (
+                                    <div key={skill.id} className="bg-[#ECFDF5] text-[#059669] px-3 py-1.5 rounded-full flex items-center gap-2 text-xs md:text-sm font-medium border border-[#A7F3D0]">
+                                        <span>{skill.name}</span>
+                                        <button onClick={() => handleRemoveSkill(skill.id)} className="hover:text-red-500">
+                                            <X size={14} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="relative" ref={type === 'projects' ? searchRef : null}>
+                                <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                <input
+                                    type="text"
+                                    value={skillSearch}
+                                    onChange={(e) => setSkillSearch(e.target.value)}
+                                    onFocus={() => setShowResults(true)}
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-700 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                    placeholder="Search Technologies (e.g. React, Python)"
+                                />
+
+                                {showResults && searchResults.length > 0 && type === 'projects' && (
+                                    <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                                        {searchResults.map((skill) => (
+                                            <button
+                                                key={skill.id}
+                                                onClick={() => handleSelectSkill(skill)}
+                                                className="w-full text-left px-4 py-3 hover:bg-gray-50 border-b border-gray-50 last:border-none text-xs md:text-sm 2xl:text-xl transition-colors"
+                                            >
+                                                {skill.name}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Project Link */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Project Link</label>
+                            <div className="relative">
+                                <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                <input
+                                    name="project_url"
+                                    type="text"
+                                    onChange={handleChange}
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    placeholder="Enter your Project Link"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Dates */}
+                        <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
+                                <div className="relative">
+                                    <input
+                                        name="startDate"
+                                        type="text"
+                                        onFocus={(e) => e.target.type = 'date'}
+                                        onBlur={(e) => e.target.type = 'text'}
+                                        onChange={handleChange}
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        placeholder="Enter start date"
+                                    />
+                                    <Calendar className="absolute right-2 md:right-3 2xl:right-5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
+                                <div className="relative">
+                                    <input
+                                        name="endDate"
+                                        type="text"
+                                        onFocus={(e) => e.target.type = 'date'}
+                                        onBlur={(e) => e.target.type = 'text'}
+                                        onChange={handleChange}
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        placeholder="Enter End Date"
+                                    />
+                                    <Calendar className="absolute right-2 md:right-3 2xl:right-5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Media */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Media</label>
+                            <input
+                                type="file"
+                                ref={mediaInputRef}
+                                className="hidden"
+                                accept="image/*"
+                                onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) handleMediaUpload(file);
+                                }}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => mediaInputRef.current?.click()}
+                                disabled={isMediaUploading}
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2.5 md:py-3 2xl:py-5 px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-400 flex items-center gap-2 hover:bg-gray-50 transition-colors"
+                            >
+                                <Plus className="text-black w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                <span>{isMediaUploading ? 'Uploading...' : 'Add Media file'}</span>
+                            </button>
+
+                            {/* Media Preview if URL exists and is an image */}
+                            {formData.project_url && (formData.project_url.match(/\.(jpeg|jpg|gif|png|webp)$/i) || formData.project_url.includes('cloudinary.com')) && (
+                                <div className="mt-3 relative group rounded-lg overflow-hidden border border-gray-100 shadow-sm inline-block">
+                                    <img src={formData.project_url} alt="Preview" className="h-20 md:h-24 2xl:h-32 w-auto object-cover" />
+                                    <button
+                                        type="button"
+                                        onClick={() => setFormData(prev => ({ ...prev, project_url: '' }))}
+                                        className="absolute top-1 right-1 bg-black/50 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                                    >
+                                        <X size={12} />
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+
+                        <SubmitButton />
+                    </div>
+                );
+
+            case 'certifications':
+                return (
+                    <div className="space-y-3 md:space-y-4 2xl:space-y-8">
+                        <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-base font-medium italic -mt-1">Share details about your yourself.</p>
+
+                        {/* Name */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Certification Name *</label>
+                            <input
+                                name="name"
+                                type="text"
+                                onChange={handleChange}
+                                value={formData.name || ''}
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                placeholder="Eg: Google Cloud Bootcamp"
+                            />
+                        </div>
+
+                        {/* Organization */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Issuing Organization *</label>
+                            <input
+                                name="issuer"
+                                type="text"
+                                onChange={handleChange}
+                                value={formData.issuer || ''}
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                placeholder="Google Cloud"
+                            />
+                        </div>
+
+                        {/* Dates */}
+                        <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Issue Date *</label>
+                                <div className="relative">
+                                    <input
+                                        name="issue_date"
+                                        type="date"
+                                        onChange={handleChange}
+                                        value={formData.issue_date || ''}
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        placeholder="DD - MM - YYYY"
+                                    />
+                                    <Calendar className="absolute right-2 md:right-3 2xl:right-5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
+                                <div className="relative">
+                                    <input
+                                        name="expiry_date"
+                                        type="date"
+                                        onChange={handleChange}
+                                        value={formData.expiry_date || ''}
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        placeholder="DD - MM - YYYY"
+                                    />
+                                    <Calendar className="absolute right-2 md:right-3 2xl:right-5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Credential ID */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Credential ID</label>
+                            <input
+                                name="credential_id"
+                                type="text"
+                                onChange={handleChange}
+                                value={formData.credential_id || ''}
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                placeholder="Eg: 12345ABC"
+                            />
+                        </div>
+
+                        {/* Credential URL */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Credential URL</label>
+                            <input
+                                name="credential_url"
+                                type="text"
+                                onChange={handleChange}
+                                value={formData.credential_url || ''}
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                placeholder="https://"
+                            />
+                        </div>
+
+                        {/* Media */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Media</label>
+                            <input
+                                type="file"
+                                ref={mediaInputRef}
+                                className="hidden"
+                                accept="image/*"
+                                onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) handleMediaUpload(file);
+                                }}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => mediaInputRef.current?.click()}
+                                disabled={isMediaUploading}
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2.5 md:py-3 2xl:py-5 px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-400 flex items-center gap-2 hover:bg-gray-50 transition-colors"
+                            >
+                                <Plus className="text-black w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                <span>{isMediaUploading ? 'Uploading...' : 'Add Media file'}</span>
+                            </button>
+
+                            {/* Media Preview if URL exists and is an image */}
+                            {formData.credential_url && (formData.credential_url.match(/\.(jpeg|jpg|gif|png|webp)$/i) || formData.credential_url.includes('cloudinary.com')) && (
+                                <div className="mt-3 relative group rounded-lg overflow-hidden border border-gray-100 shadow-sm inline-block">
+                                    <img src={formData.credential_url} alt="Preview" className="h-20 md:h-24 2xl:h-32 w-auto object-cover" />
+                                    <button
+                                        type="button"
+                                        onClick={() => setFormData(prev => ({ ...prev, credential_url: '' }))}
+                                        className="absolute top-1 right-1 bg-black/50 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                                    >
+                                        <X size={12} />
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+
+                        <SubmitButton />
+                    </div>
+                );
+
+            case 'publications':
+                return (
+                    <div className="space-y-3 md:space-y-4 2xl:space-y-8">
+                        <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-base font-medium italic -mt-1">Add your Publication and patent rights</p>
+
+                        <div className="space-y-3 md:space-y-4 2xl:space-y-8">
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Type *</label>
+                                <select
+                                    name="type"
+                                    onChange={handleChange}
+                                    value={formData.type || ''}
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none appearance-none bg-white"
+                                >
+                                    <option value="">Select Type</option>
+                                    <option value="publication">publication</option>
+                                    <option value="patent">patent</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Title *</label>
+                                <input name="title" onChange={handleChange} value={formData.title || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Publication Title" />
+                            </div>
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Authors</label>
+                                <input name="authors" onChange={handleChange} value={formData.authors || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Author names" />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Journal</label>
+                                <input name="journal" onChange={handleChange} value={formData.journal || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Journal name" />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
+                                <div>
+                                    <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Issue Date</label>
+                                    <input name="issue_date" onChange={handleChange} value={formData.issue_date || ''} type="date" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">URL</label>
+                                    <input name="url" onChange={handleChange} value={formData.url || ''} type="url" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="https://" />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
+                                <div>
+                                    <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Volume</label>
+                                    <input name="volume" onChange={handleChange} value={formData.volume || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Volume" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Issue</label>
+                                    <input name="issue" onChange={handleChange} value={formData.issue || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Issue" />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Abstract</label>
+                                <textarea name="abstract" onChange={handleChange} value={formData.abstract || ''} className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none min-h-[80px] md:min-h-[100px] 2xl:min-h-[180px]" placeholder="Brief abstract..."></textarea>
+                            </div>
+                        </div>
+                        <SubmitButton />
+                    </div>
+                );
+
+            case 'profile':
+                return (
+                    <div className="space-y-6 md:space-y-8 2xl:space-y-12 pb-6">
+
+                        {/* 1. Basic Information */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2 mb-3">
+                                <User className="text-[#059669] w-5 h-5 2xl:w-6 2xl:h-6" />
+                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-2xl">Basic Information</h3>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">First Name*</label>
+                                    <input
+                                        name="first_name"
+                                        type="text"
+                                        onChange={handleChange}
+                                        value={formData.first_name || (initialData as any)?.first_name || initialData?.firstName || ''}
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        placeholder="Enter your first name"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Last Name*</label>
+                                    <input
+                                        name="last_name"
+                                        type="text"
+                                        onChange={handleChange}
+                                        value={formData.last_name || (initialData as any)?.last_name || initialData?.lastName || ''}
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        placeholder="Enter your last name"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Preferred Name (Optional)</label>
+                                    <input
+                                        name="preferred_name"
+                                        type="text"
+                                        onChange={handleChange}
+                                        value={formData.preferred_name || (initialData as any)?.preferred_name || initialData?.preferredName || ''}
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        placeholder="How should we call you?"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Pronoun</label>
+                                    <select
+                                        name="pronoun"
+                                        onChange={handleChange}
+                                        value={formData.pronoun || ''}
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-500 focus:ring-1 focus:ring-[#059669] focus:outline-none bg-white appearance-none cursor-pointer"
+                                    >
+                                        <option value="">Select pronoun</option>
+                                        <option value="he/him">He/Him</option>
+                                        <option value="she/her">She/Her</option>
+                                        <option value="they/them">They/Them</option>
+                                        <option value="other">Other</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 2. Professional Details */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2 mb-3">
+                                <Search className="text-[#059669] w-5 h-5 2xl:w-6 2xl:h-6" />
+                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-2xl">Professional Details</h3>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Current Position</label>
+                                    <input
+                                        name="current_position"
+                                        type="text"
+                                        onChange={handleChange}
+                                        value={formData.current_position || (initialData as any)?.current_position || initialData?.currentPosition || ''}
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        placeholder="e.g. Senior Product Manager"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Current Company</label>
+                                    <input
+                                        name="current_company"
+                                        type="text"
+                                        onChange={handleChange}
+                                        value={formData.current_company || (initialData as any)?.current_company || initialData?.currentCompany || ''}
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        placeholder="e.g. Google"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Start Date</label>
+                                    <div className="relative">
+                                        <input
+                                            name="current_company_start_date"
+                                            type="date"
+                                            onChange={handleChange}
+                                            value={normalizeDate(
+                                                formData.current_company_start_date ||
+                                                (initialData as any)?.current_company_start_date ||
+                                                initialData?.currentCompanyStartDate
+                                            ) || ''}
+                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                            placeholder="Select a date"
+                                        />
+                                        <Calendar className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 2xl:w-6 2xl:h-6" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 3. Education Qualification & Industry */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2 mb-3">
+                                <GraduationCap className="text-[#059669] w-5 h-5 2xl:w-6 2xl:h-6" />
+                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-2xl">Education Qualification & Industry</h3>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">University/Institution Name</label>
+                                    <input
+                                        name="university"
+                                        type="text"
+                                        onChange={handleChange}
+                                        value={formData.university || ''}
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        placeholder="Enter college or university name"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">industry</label>
+                                    <input
+                                        name="industry"
+                                        type="text"
+                                        onChange={handleChange}
+                                        value={formData.industry || ''}
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        placeholder="Enter your field"
+                                    />
+                                </div>
+                                <div>
+                                    <SearchableSelect
+                                        label="Highest Degree"
+                                        options={masterDegrees}
+                                        value={formData.degree || (initialData as any)?.degree || ''}
+                                        onChange={(val) => setFormData(prev => ({ ...prev, degree: val, field_of_study: '' }))}
+                                        placeholder="Select Degree"
+                                        icon={<GraduationCap size={18} />}
+                                    />
+                                </div>
+                                <div>
+                                    <SearchableSelect
+                                        label="Field of Study"
+                                        options={masterFieldsOfStudy.filter(f => !formData.degree || f.degree?.name === formData.degree)}
+                                        value={formData.field_of_study || (initialData as any)?.field_of_study || (initialData as any)?.fieldOfStudy || ''}
+                                        onChange={(val) => setFormData(prev => ({ ...prev, field_of_study: val }))}
+                                        placeholder="Select Field of Study"
+                                        icon={<BookOpen size={18} />}
+                                        disabled={!formData.degree && !initialData?.degree}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 4. Location */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2 mb-3">
+                                {/* Target icon or similar */}
+                                <div className="text-[#059669]">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
+                                </div>
+                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-2xl">Location</h3>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Current Location*</label>
+                                <div className="relative">
+                                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 2xl:w-6 2xl:h-6" />
+                                    <input
+                                        name="location"
+                                        type="text"
+                                        onChange={handleChange}
+                                        value={formData.location || ''}
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 pl-9 pr-3 text-sm 2xl:py-4 2xl:pl-12 2xl:pr-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        placeholder="Search your current location"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 5. Open to Work for */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2 mb-3">
+                                <span className="text-[#059669]">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                                </span>
+                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-2xl">open to Work for</h3>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Currently Active on</label>
+                                    <select
+                                        name="currently_active_on"
+                                        onChange={handleChange}
+                                        value={formData.currently_active_on || (initialData as any)?.currently_active_on || initialData?.currentlyActiveOn || ''}
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-500 focus:ring-1 focus:ring-[#059669] focus:outline-none bg-white appearance-none cursor-pointer"
+                                    >
+                                        <option value="">Choose your Active part</option>
+                                        <option value="Immediate">Immediate Joiner</option>
+                                        <option value="Notice Period">Serving Notice Period</option>
+                                        <option value="Exploratory">Casually Exploring</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 6. Portfolio */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2 mb-3">
+                                <span className="text-[#059669]">
+                                    {/* Link Icon */}
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                                </span>
+                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-2xl">Portfolio or Personal Website</h3>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Enter Website Link</label>
+                                    <input
+                                        name="website_url"
+                                        type="text"
+                                        onChange={handleChange}
+                                        value={formData.website_url || (initialData as any)?.website_url || initialData?.websiteUrl || ''}
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        placeholder="https://www.behance.net"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Link Text</label>
+                                    <input
+                                        name="website_label"
+                                        type="text"
+                                        onChange={handleChange}
+                                        value={formData.website_label || (initialData as any)?.website_label || initialData?.websiteLabel || ''}
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        placeholder="Enter your Text"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end gap-3 pt-4 sm:pt-6 2xl:pt-8 border-t border-gray-50 mt-4">
+                            <button
+                                onClick={onClose}
+                                className="px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-medium text-gray-500 hover:text-gray-700 transition-all border border-gray-200 text-sm 2xl:text-xl"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleSubmit}
+                                disabled={isSubmitting}
+                                className="bg-[#059669] text-white px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-sm 2xl:text-xl hover:bg-[#047857] transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                {isSubmitting ? 'Saving...' : 'Save Profile'}
+                            </button>
+                        </div>
+                    </div>
+                );
+
+            default:
+                return (
+                    <p className="text-gray-500">Form for {type} is under construction.</p>
+                );
+        }
+    };
+
+    return (
+        <div className="pt-2 2xl:pt-4">
+            {renderFields()}
+        </div>
+    );
+}

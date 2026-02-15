@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth } from '@clerk/clerk-react';
 import axios from 'axios';
+import { API_BASE_URL } from '../config/api';
 
 interface OnboardingPreferences {
     roles: string;
@@ -91,10 +92,9 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
             if (isLoaded && isSignedIn) {
                 try {
                     const token = await getToken({ template: 'careerpanda' });
-                    const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
-                    
+
                     await axios.patch(
-                        `${baseUrl}/api/auth/onboarding/complete`,
+                        `${API_BASE_URL}/api/auth/onboarding/complete`,
                         {},
                         {
                             headers: {

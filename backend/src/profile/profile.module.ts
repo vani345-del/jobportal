@@ -1,0 +1,33 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ProfileController } from './controllers/profile.controller';
+import { ExperienceService } from './services/experience.service';
+import { ProjectService } from './services/project.service';
+import { EducationService } from './services/education.service';
+import { CertificationService } from './services/certification.service';
+import { PublicationService } from './services/publication.service';
+import { Experience } from './entities/experience.entity';
+import { Project } from './entities/project.entity';
+import { Education } from './entities/education.entity';
+import { Resume } from './entities/resume.entity';
+import { Certification } from './entities/certification.entity';
+import { Publication } from './entities/publication.entity';
+import { Skill } from './entities/skill.entity';
+import { ProfileSkill } from './entities/profile-skill.entity';
+import { SkillsService } from './services/skills.service';
+import { Degree } from './entities/degree.entity';
+import { FieldOfStudy } from './entities/field-of-study.entity';
+import { DegreeService } from './services/degree.service';
+import { FieldOfStudyService } from './services/field-of-study.service';
+import { UsersModule } from '../users/users.module';
+
+@Module({
+    imports: [
+        TypeOrmModule.forFeature([Experience, Project, Education, Certification, Publication, Resume, Skill, ProfileSkill, Degree, FieldOfStudy]),
+        UsersModule,
+    ],
+    controllers: [ProfileController],
+    providers: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, DegreeService, FieldOfStudyService],
+    exports: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, DegreeService, FieldOfStudyService],
+})
+export class ProfileModule { }

@@ -1,5 +1,5 @@
 
-import Navbar from '../../components/layout/Navbar';
+import DashboardNavbar from '../../components/layout/DashboardNavbar';
 import JobCard from '../../components/jobs/JobCard';
 import {
     ResumeBuilderWidget,
@@ -111,7 +111,7 @@ const MOCK_JOBS = [
 export default function JobsPage() {
     return (
         <div className="min-h-screen bg-[#FDFBF7] font-sans">
-            <Navbar />
+            <DashboardNavbar />
 
             <div className="max-w-[1400px] xl:max-w-[1800px] mx-auto px-4 lg:px-8 py-8">
 

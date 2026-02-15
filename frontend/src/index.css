@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -11,6 +12,7 @@
 
     --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
     --font-jakarta: "Plus Jakarta Sans", sans-serif;
+    --font-playfair: "Playfair Display", serif;
     --bg-button-primary: linear-gradient(180deg, #141821 0%, #56575B 100%);
 }
 

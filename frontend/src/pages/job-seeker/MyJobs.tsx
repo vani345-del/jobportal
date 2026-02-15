@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, type Variants } from 'framer-motion';
-import Navbar from '../../components/layout/Navbar';
+import DashboardNavbar from '../../components/layout/DashboardNavbar';
 import { Search, MapPin, Briefcase, Clock, ChevronDown, Bookmark, CheckCircle, Clock3, XCircle } from 'lucide-react';
 
 // --- MOCK DATA ---
@@ -112,7 +112,7 @@ export default function MyJobs() {
 
     return (
         <div className="min-h-screen bg-[#F3F1E4] font-[Inter,sans-serif]">
-            <Navbar />
+            <DashboardNavbar />
 
             <motion.main
                 className="max-w-[1440px] mx-auto px-4 md:px-8 py-8 md:py-12 space-y-8"

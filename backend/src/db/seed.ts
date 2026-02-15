@@ -6,6 +6,10 @@ import { User } from '../users/entities/user.entity';
 import { UserSubscription } from '../users/entities/user-subscription.entity';
 import { Subscription } from '../users/entities/subscription.entity';
 
+import { Resume } from '../profile/entities/resume.entity';
+import { Experience } from '../profile/entities/experience.entity';
+import { Project } from '../profile/entities/project.entity';
+
 config();
 
 const AppDataSource = new DataSource({
@@ -14,14 +18,14 @@ const AppDataSource = new DataSource({
     // schema removed, using entity decorators
     synchronize: true,
     logging: true,
-    entities: [Role, User, UserSubscription, Subscription],
+    entities: [Role, User, UserSubscription, Subscription, Resume, Experience, Project],
     ssl: { rejectUnauthorized: false },
 });
 
 async function seed() {
     console.log('🌱 Starting database seeding...');
     console.log('📍 Database URL:', process.env.DATABASE_URL?.split('@')[1] || 'Not set');
-    console.log('📂 Schemas: cp (users), md (roles/subs)');
+    console.log('📂 Schemas: cp (users, user_subs, resumes...), md (roles, subs)');
 
     await AppDataSource.initialize();
     console.log('✅ Database connection established');

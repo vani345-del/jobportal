@@ -1,23 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { SignedIn, SignedOut, useAuth, UserButton } from '@clerk/clerk-react';
+import { Link } from 'react-router-dom';
+import { SignedIn, SignedOut, useAuth } from '@clerk/clerk-react';
 import logo from '../../assets/finallogo.png';
-import {
-  LayoutGrid,
-  Briefcase,
-  ClipboardCheck,
-  Building2,
-  FileText,
-  LifeBuoy,
-  MessageSquare,
-  File,
-  BookOpen,
-  Bell,
-  User,
-  Menu,
-  X,
-  ChevronDown
-} from 'lucide-react';
 
 interface NavLinkProps {
   to: string;
@@ -26,114 +10,21 @@ interface NavLinkProps {
 
 interface NavItemProps {
   label: string;
-  icon?: React.ReactNode;
 }
 
 export default function Navbar(): React.JSX.Element {
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
   const { signOut } = useAuth();
-  const location = useLocation();
-
-  // Check if we are on a dashboard/app page
-  // We treat these pages as "Job Seeker" pages that need the specific navbar
-  const isAppPage = location.pathname.startsWith('/dashboard') ||
-    location.pathname.startsWith('/profile') ||
-    location.pathname.startsWith('/jobs') ||
-    location.pathname.startsWith('/my-jobs') ||
-    location.pathname.startsWith('/companies') ||
-    location.pathname.startsWith('/resume-builder') ||
-    location.pathname.startsWith('/career-hub') ||
-    location.pathname.startsWith('/success-stories');
 
   useEffect(() => {
     document.body.style.overflow = isMenuOpen ? 'hidden' : 'auto';
   }, [isMenuOpen]);
 
-  // Render different navbars based on context
-  if (isAppPage) {
-    return <JobSeekerNavbar />;
-  }
-
-  // Default Public Navbar
-  return <PublicNavbar isMenuOpen={isMenuOpen} setIsMenuOpen={setIsMenuOpen} signOut={signOut} />;
-}
-
-// --- JOB SEEKER NAVBAR (DASHBOARD) ---
-// Matches the specific screenshot design provided by the user
-function JobSeekerNavbar() {
-  const location = useLocation();
-  const currentPage = location.pathname;
-
-  const navItems = [
-    { label: 'Dashboard', path: '/dashboard', icon: <LayoutGrid size={20} /> },
-    { label: 'Jobs', path: '/jobs', icon: <Briefcase size={20} /> },
-    { label: 'My Jobs', path: '/my-jobs', icon: <ClipboardCheck size={20} /> },
-    { label: 'Companies', path: '/companies', icon: <Building2 size={20} /> },
-    { label: 'AI Resume Builder', path: '/resume-builder', icon: <FileText size={20} /> },
-    { label: 'Career Hub', path: '/career-hub', icon: <LifeBuoy size={20} /> },
-    { label: 'Consultation', path: '/consultation', icon: <MessageSquare size={20} /> },
-    { label: 'Resource', path: '/resources', icon: <File size={20} /> },
-    { label: 'Success Stories', path: '/success-stories', icon: <BookOpen size={20} /> },
-    { label: 'Notification', path: '/notifications', icon: <Bell size={20} /> },
-    { label: 'Profile', path: '/profile', icon: <User size={20} /> },
-  ];
-
-  return (
-    <nav className="sticky top-0 z-50 w-full bg-white border-b border-gray-200 shadow-sm">
-      <div className="max-w-[1920px] mx-auto px-4 lg:px-6">
-        <div className="flex items-center justify-between h-[80px]">
-
-          {/* LEFT: Logo */}
-          <div className="flex-shrink-0 flex items-center relative z-20">
-            <Link to="/dashboard">
-              <img
-                src={logo}
-                alt="Career Panda"
-                className="h-28 md:h-32 lg:h-40 xl:h-48 2xl:h-56 w-auto object-contain"
-              />
-            </Link>
-          </div>
-
-          {/* RIGHT: Nav Items */}
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-            {navItems.map((item) => {
-              const isActive = currentPage === item.path;
-              return (
-                <Link
-                  key={item.label}
-                  to={item.path}
-                  className={`
-                                        flex flex-col items-center justify-center gap-1.5 px-3 py-2 min-w-[80px]
-                                        transition-colors duration-200 group
-                                        ${isActive ? 'text-[#059669]' : 'text-gray-500 hover:text-[#059669]'}
-                                    `}
-                >
-                  <div className={`
-                                        p-1 rounded-lg transition-all
-                                        ${isActive ? 'bg-green-50' : 'group-hover:bg-gray-50'}
-                                    `}>
-                    {item.icon}
-                  </div>
-                  <span className="text-[10px] xl:text-xs font-medium whitespace-nowrap">
-                    {item.label}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </nav>
-  );
-}
-
-// --- PUBLIC NAVBAR ---
-function PublicNavbar({ isMenuOpen, setIsMenuOpen, signOut }: any) {
   return (
     <nav className="sticky top-0 z-50 w-full h-[64px] lg:h-[80px] xl:h-[90px] 2xl:h-[100px] bg-white/80 backdrop-blur-md border-b border-[#E1E7EF]">
       <div className="max-w-[1400px] xl:max-w-[1800px] 2xl:max-w-[2200px] mx-auto px-4 lg:px-8 xl:px-12 2xl:px-16 flex h-full items-center justify-between gap-4 xl:gap-6 2xl:gap-8">
 
-        {/* 1. Left: Logo */}
+        {/* LEFT: LOGO */}
         <div className="flex-shrink-0 relative z-20">
           <Link to="/" className="flex items-center">
             <img
@@ -144,8 +35,8 @@ function PublicNavbar({ isMenuOpen, setIsMenuOpen, signOut }: any) {
           </Link>
         </div>
 
-        {/* 2. Center: Navigation Links */}
-        <div className="hidden lg:flex flex-1 justify-center items-center gap-6 xl:gap-8 2xl:gap-10 min-w-0">
+        {/* CENTER: NAV LINKS — HIDDEN ON MOBILE/TABLET, VISIBLE ON LARGE+ */}
+        <div className="hidden lg:flex flex-1 justify-center items-center gap-4 xl:gap-6 2xl:gap-8 min-w-0">
           <NavLink to="/">Home</NavLink>
           <NavItem label="AI Builder" />
           <NavLink to="/consultation">Consult</NavLink>
@@ -154,82 +45,192 @@ function PublicNavbar({ isMenuOpen, setIsMenuOpen, signOut }: any) {
           <NavLink to="/blog">Blog</NavLink>
         </div>
 
-        {/* 3. Right: Action Buttons */}
-        <div className="hidden lg:flex items-center gap-3 xl:gap-4 2xl:gap-5 flex-shrink-0">
+        {/* RIGHT: ACTION BUTTONS — HIDDEN ON MOBILE/TABLET, VISIBLE ON LARGE+ */}
+        <div className="hidden lg:flex items-center gap-2 xl:gap-3 2xl:gap-4 flex-shrink-0">
           <SignedOut>
             <Link
               to="/login"
-              className="text-gray-600 font-bold hover:text-black transition-colors px-4 py-2"
+              className="
+                rounded-full bg-gray-100
+                px-3 xl:px-5 2xl:px-6
+                py-2 xl:py-2.5 2xl:py-3
+                text-sm xl:text-base 2xl:text-lg
+                font-medium hover:bg-gray-200
+                whitespace-nowrap
+                transition-colors
+              "
             >
               Login
             </Link>
+
             <Link
               to="/register"
               className="
-                                flex items-center justify-center gap-2
-                                px-5 xl:px-7 2xl:px-8
-                                h-[44px] xl:h-[50px] 2xl:h-[56px]
-                                border-2 border-black bg-white
-                                text-base xl:text-lg 2xl:text-xl
-                                font-bold text-black
-                                shadow-[4px_4px_0_#000]
-                                hover:shadow-[2px_2px_0_#000] hover:translate-x-[2px] hover:translate-y-[2px]
-                                transition-all
-                                rounded-lg
-                            "
+                flex items-center justify-center gap-2
+                px-4 xl:px-6 2xl:px-8
+                h-[38px] xl:h-[44px] 2xl:h-[50px]
+                border border-black bg-white
+                text-sm xl:text-base 2xl:text-lg
+                font-extrabold
+                shadow-[4px_4px_0_#000] xl:shadow-[5px_5px_0_#000] 2xl:shadow-[6px_6px_0_#000]
+                whitespace-nowrap
+                transition-all
+                hover:translate-x-[2px] hover:translate-y-[2px]
+                hover:shadow-[2px_2px_0_#000] xl:hover:shadow-[3px_3px_0_#000]
+              "
             >
               <span>Get Started</span>
-              <span className="text-xl">→</span>
+              <span>→</span>
             </Link>
           </SignedOut>
 
           <SignedIn>
+            <button
+              onClick={() => signOut()}
+              className="
+                rounded-full bg-red-50
+                px-3 xl:px-5 2xl:px-6
+                py-2 xl:py-2.5 2xl:py-3
+                text-sm xl:text-base 2xl:text-lg
+                font-medium text-red-600
+                whitespace-nowrap
+                hover:bg-red-100
+                transition-colors
+              "
+            >
+              Logout
+            </button>
+
             <Link
               to="/dashboard"
               className="
-                                flex items-center gap-2
-                                px-5 py-2.5
-                                bg-[#0F1729] text-white
-                                rounded-full font-bold
-                                hover:bg-black transition-colors shadow-lg
-                            "
+                flex items-center justify-center gap-2
+                px-4 xl:px-6 2xl:px-8
+                h-[38px] xl:h-[44px] 2xl:h-[50px]
+                border border-black bg-white
+                text-sm xl:text-base 2xl:text-lg
+                font-extrabold
+                shadow-[4px_4px_0_#000] xl:shadow-[5px_5px_0_#000] 2xl:shadow-[6px_6px_0_#000]
+                whitespace-nowrap
+                transition-all
+                hover:translate-x-[2px] hover:translate-y-[2px]
+                hover:shadow-[2px_2px_0_#000] xl:hover:shadow-[3px_3px_0_#000]
+              "
             >
-              <LayoutGrid size={18} />
-              Go to Dashboard
+              <span>Dashboard</span>
+              <svg className="w-4 h-4 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+              </svg>
             </Link>
-            <UserButton afterSignOutUrl="/" />
           </SignedIn>
         </div>
 
-        {/* Mobile Menu Toggle */}
+        {/* RIGHT: HAMBURGER MENU — VISIBLE ONLY ON MOBILE/TABLET */}
         <button
           onClick={() => setIsMenuOpen(!isMenuOpen)}
-          className="lg:hidden p-2 text-gray-700"
+          className="lg:hidden ml-auto p-2 rounded-lg hover:bg-gray-100 transition-colors flex-shrink-0"
+          aria-label="Toggle menu"
         >
-          {isMenuOpen ? <X size={28} /> : <Menu size={28} />}
+          <svg className="w-6 h-6 text-[#0F1729]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            {isMenuOpen
+              ? <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              : <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />}
+          </svg>
         </button>
       </div>
 
-      {/* Mobile Menu */}
+      {/* MOBILE/TABLET MENU — VISIBLE ONLY ON MOBILE/TABLET */}
       {isMenuOpen && (
-        <div className="lg:hidden fixed inset-0 top-[64px] bg-white z-40 overflow-y-auto p-6">
-          <div className="flex flex-col gap-6 text-center">
-            <Link to="/" className="text-xl font-bold text-gray-800" onClick={() => setIsMenuOpen(false)}>Home</Link>
-            <Link to="/consultation" className="text-xl font-bold text-gray-800" onClick={() => setIsMenuOpen(false)}>Consultation</Link>
-            <Link to="/ats-check" className="text-xl font-bold text-gray-800" onClick={() => setIsMenuOpen(false)}>ATS Check</Link>
-            <Link to="/blog" className="text-xl font-bold text-gray-800" onClick={() => setIsMenuOpen(false)}>Blog</Link>
+        <div className="lg:hidden fixed inset-x-0 top-[64px] h-[calc(100vh-64px)] bg-white border-t shadow-xl z-50 overflow-y-auto">
+          <div className="flex flex-col gap-3 p-5">
+            {/* Navigation Links */}
+            <Link
+              to="/"
+              className="text-base font-medium text-[#0F1729] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              onClick={() => setIsMenuOpen(false)}
+            >
+              Home
+            </Link>
 
-            <div className="h-px bg-gray-100 my-2"></div>
+            <div className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors flex items-center justify-between">
+              <span>AI Resume Builder</span>
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
 
-            <SignedOut>
-              <Link to="/login" className="text-xl font-bold text-gray-600" onClick={() => setIsMenuOpen(false)}>Login</Link>
-              <Link to="/register" className="bg-black text-white py-3 rounded-lg font-bold text-lg" onClick={() => setIsMenuOpen(false)}>Get Started</Link>
-            </SignedOut>
+            <Link
+              to="/consultation"
+              className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              onClick={() => setIsMenuOpen(false)}
+            >
+              Consultation
+            </Link>
 
-            <SignedIn>
-              <Link to="/dashboard" className="bg-[#059669] text-white py-3 rounded-lg font-bold text-lg" onClick={() => setIsMenuOpen(false)}>Go to Dashboard</Link>
-              <button onClick={() => signOut()} className="text-red-600 font-bold">Logout</button>
-            </SignedIn>
+            <div className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors flex items-center justify-between">
+              <span>Resources</span>
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+
+            <Link
+              to="/ats-check"
+              className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              onClick={() => setIsMenuOpen(false)}
+            >
+              ATS Score Checker
+            </Link>
+
+            <Link
+              to="/blog"
+              className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              onClick={() => setIsMenuOpen(false)}
+            >
+              Blog
+            </Link>
+
+            {/* Action Buttons */}
+            <div className="flex flex-col gap-2.5 mt-4 pt-4 border-t border-gray-100">
+              <SignedOut>
+                <Link
+                  to="/login"
+                  className="w-full text-center rounded-full bg-gray-100 px-4 py-2.5 text-sm font-medium hover:bg-gray-200 transition-colors"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  Login
+                </Link>
+
+                <Link
+                  to="/register"
+                  className="w-full flex items-center justify-center gap-2 h-[44px] border border-black bg-white text-base font-bold shadow-[4px_4px_0_#000] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_#000]"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  <span>Get Started</span>
+                  <span>→</span>
+                </Link>
+              </SignedOut>
+
+              <SignedIn>
+                <button
+                  onClick={() => { signOut(); setIsMenuOpen(false); }}
+                  className="w-full text-center rounded-full bg-red-50 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-100 transition-colors"
+                >
+                  Logout
+                </button>
+
+                <Link
+                  to="/dashboard"
+                  className="w-full flex items-center justify-center gap-2 h-[44px] border border-black bg-white text-base font-bold shadow-[4px_4px_0_#000] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_#000]"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  <span>Dashboard</span>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                  </svg>
+                </Link>
+              </SignedIn>
+            </div>
           </div>
         </div>
       )}
@@ -237,7 +238,7 @@ function PublicNavbar({ isMenuOpen, setIsMenuOpen, signOut }: any) {
   );
 }
 
-// --- HELPERS ---
+/* ---------- Helpers ---------- */
 
 function NavLink({ to, children }: NavLinkProps): React.JSX.Element {
   return (
@@ -245,7 +246,7 @@ function NavLink({ to, children }: NavLinkProps): React.JSX.Element {
       to={to}
       className="
         text-sm xl:text-base 2xl:text-lg
-        font-bold text-[#4B5563]
+        font-medium text-[#65758B]
         hover:text-[#0F1729]
         whitespace-nowrap
         transition-colors
@@ -262,14 +263,16 @@ function NavItem({ label }: NavItemProps): React.JSX.Element {
       className="
         flex items-center gap-1
         text-sm xl:text-base 2xl:text-lg
-        font-bold text-[#4B5563]
+        font-medium text-[#65758B]
         hover:text-[#0F1729]
         cursor-pointer whitespace-nowrap
         transition-colors
       "
     >
       <span>{label}</span>
-      <ChevronDown size={14} strokeWidth={3} />
+      <svg className="w-4 h-4 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+      </svg>
     </div>
   );
 }

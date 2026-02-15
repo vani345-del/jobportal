@@ -1,0 +1,112 @@
+import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
+import axios from 'axios';
+import type { User, UpdateProfileData } from '../../../types/user';
+import { getApiUrl, API_ENDPOINTS } from '../../../config/api';
+
+// State interface
+interface UserState {
+    profile: User | null;
+    status: 'idle' | 'loading' | 'succeeded' | 'failed';
+    error: string | null;
+}
+
+const initialState: UserState = {
+    profile: null,
+    status: 'idle',
+    error: null,
+};
+
+// No normalization needed - backend returns snake_case which matches our types
+
+// Async Thunks
+
+// 1. Fetch User Profile
+export const fetchUserProfile = createAsyncThunk(
+    'user/fetchProfile',
+    async ({ token }: { token: string }) => {
+        try {
+            const response = await axios.get(getApiUrl(API_ENDPOINTS.users.me), {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            console.log('📥 [FRONTEND] fetchUserProfile - Received from API:', {
+                id: response.data.id,
+                email: response.data.email,
+                first_name: response.data.first_name,
+                last_name: response.data.last_name,
+                current_position: response.data.current_position,
+                current_company: response.data.current_company,
+                location: response.data.location,
+                website_url: response.data.website_url,
+                currently_active_on: response.data.currently_active_on,
+            });
+            return response.data;
+        } catch (error: any) {
+            console.error('❌ [FRONTEND] fetchUserProfile - Error:', error);
+            throw new Error(error.response?.data?.message || 'Failed to fetch profile');
+        }
+    }
+);
+
+// 2. Update User Profile
+export const updateUserProfile = createAsyncThunk<User, { token: string; data: UpdateProfileData }>(
+    'user/updateUserProfile',
+    async ({ token, data }, { rejectWithValue }) => {
+        try {
+            // Data is already in snake_case format matching backend expectations
+            const response = await axios.patch(getApiUrl(API_ENDPOINTS.users.me), data, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            return response.data;
+        } catch (error: any) {
+            return rejectWithValue(error.response?.data?.message || 'Failed to update profile');
+        }
+    }
+);
+
+const userSlice = createSlice({
+    name: 'user',
+    initialState,
+    reducers: {
+        clearUserError(state) {
+            state.error = null;
+        },
+        resetUserState(state) {
+            state.profile = null;
+            state.status = 'idle';
+            state.error = null;
+        }
+    },
+    extraReducers: (builder) => {
+        // Fetch User Profile
+        builder.addCase(fetchUserProfile.pending, (state) => {
+            state.status = 'loading';
+            state.error = null;
+        });
+        builder.addCase(fetchUserProfile.fulfilled, (state, action: PayloadAction<User>) => {
+            state.status = 'succeeded';
+            state.profile = action.payload;
+        });
+        builder.addCase(fetchUserProfile.rejected, (state, action) => {
+            state.status = 'failed';
+            state.error = action.payload as string;
+        });
+
+        // Update User Profile
+        builder.addCase(updateUserProfile.pending, (state) => {
+            state.status = 'loading';
+        });
+        builder.addCase(updateUserProfile.fulfilled, (state, action: PayloadAction<User>) => {
+            state.status = 'succeeded';
+            // Optimistically update or just replace specific fields if needed
+            // But since the backend returns the updated user, we just replace it.
+            state.profile = action.payload;
+        });
+        builder.addCase(updateUserProfile.rejected, (state, action) => {
+            state.status = 'failed';
+            state.error = action.payload as string;
+        });
+    }
+});
+
+export const { clearUserError, resetUserState } = userSlice.actions;
+export default userSlice.reducer;

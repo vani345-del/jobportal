@@ -74,7 +74,7 @@ export default function VerifyEmail() {
 
     return (
         <div
-            className="flex min-h-screen items-center justify-center p-6 lg:p-12 font-sans relative"
+            className="flex min-h-screen items-center justify-center p-4 md:p-8 lg:p-12 font-sans relative overflow-x-hidden"
             style={{ background: 'linear-gradient(68.02deg, #F3F1E4 18.76%, #DDFFF4 98.03%)' }}
         >
             {/* Back to Sign Up Absolute Link */}
@@ -90,22 +90,22 @@ export default function VerifyEmail() {
                 </button>
             </div>
 
-            <div className="w-full max-w-[600px] bg-white rounded-[32px] p-8 md:p-12 lg:p-16 text-center shadow-[0_10px_40px_rgba(0,0,0,0.04)]">
+            <div className="w-full max-w-[320px] xs:max-w-[380px] sm:max-w-[440px] md:max-w-[480px] lg:max-w-[520px] 2xl:max-w-[600px] bg-white rounded-[24px] md:rounded-[32px] p-6 md:p-10 lg:p-12 text-center shadow-[0_10px_40px_rgba(0,0,0,0.04)] transition-all">
 
                 {/* Header Image */}
-                <div className="flex justify-center mb-6">
+                <div className="flex justify-center mb-4 md:mb-6">
                     <img
                         src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770126562/Group_4_htgtem.png"
                         alt="Email Verification"
-                        className="h-24 md:h-28 object-contain"
+                        className="h-20 md:h-24 lg:h-28 object-contain"
                     />
                 </div>
 
-                <h2 className="text-2xl md:text-[32px] font-bold text-[#1F2937] mb-3 md:mb-4">Verify your Email Address</h2>
-                <p className="text-[#6B7280] text-sm md:text-base font-medium mb-1">
+                <h2 className="text-xl md:text-2xl lg:text-[28px] 2xl:text-[32px] font-bold text-[#1F2937] mb-2 md:mb-4">Verify your Email Address</h2>
+                <p className="text-[#6B7280] text-xs md:text-sm lg:text-base font- Jakarta transition-all font-medium mb-1">
                     Please verify your email address to continue
                 </p>
-                <p className="text-[#9CA3AF] text-xs md:text-sm mb-8">
+                <p className="text-[#9CA3AF] text-[10px] md:text-xs lg:text-sm mb-6 md:mb-8">
                     Enter the code sent to your email
                 </p>
 
@@ -115,7 +115,7 @@ export default function VerifyEmail() {
                     </div>
                 )}
 
-                <form className="space-y-6" onSubmit={handleVerify}>
+                <form className="space-y-4 md:space-y-6" onSubmit={handleVerify}>
                     <div className="relative">
                         <input
                             type="text"
@@ -123,7 +123,7 @@ export default function VerifyEmail() {
                             maxLength={6}
                             value={code}
                             onChange={(e) => setCode(e.target.value)}
-                            className="w-full rounded-xl border border-[#E5E7EB] bg-gray-50 px-4 py-4 md:py-5 text-center text-2xl md:text-3xl font-bold tracking-[0.5em] text-[#111827] focus:border-teal-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 transition-all placeholder:tracking-normal outline-none"
+                            className="w-full rounded-xl border border-[#E5E7EB] bg-gray-50 px-4 py-3 md:py-4 lg:py-5 text-center text-xl md:text-2xl lg:text-3xl font-bold tracking-[0.5em] text-[#111827] focus:border-teal-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 transition-all placeholder:tracking-normal outline-none"
                             placeholder="000000"
                         />
                     </div>
@@ -131,14 +131,14 @@ export default function VerifyEmail() {
                     <button
                         type="submit"
                         disabled={loading}
-                        className="w-full rounded-xl py-3.5 md:py-4 text-base font-semibold text-white transition-all hover:opacity-90 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 shadow-lg"
+                        className="w-full rounded-xl py-3 md:py-3.5 lg:py-4 text-sm md:text-base font-semibold text-white transition-all hover:opacity-90 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 shadow-lg"
                         style={{ backgroundColor: '#2C313C' }} // Dark button color from design
                     >
                         {loading ? "Verifying..." : "Verify Code"}
                     </button>
                 </form>
 
-                <div className="mt-8 flex flex-col items-center gap-4">
+                <div className="mt-6 md:mt-8 flex flex-col items-center gap-3 md:gap-4">
                     <button
                         onClick={handleResend}
                         disabled={resending}

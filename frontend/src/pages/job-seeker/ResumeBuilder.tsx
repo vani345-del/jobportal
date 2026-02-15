@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import Navbar from '../../components/layout/Navbar';
+import DashboardNavbar from '../../components/layout/DashboardNavbar';
 import { Search, Filter, MoreVertical, Edit2, Trash2, FileText, Download, ArrowRight, Wand2 } from 'lucide-react';
 
 // --- TYPES ---
@@ -110,7 +110,7 @@ export default function ResumeBuilder() {
 
     return (
         <div className="min-h-screen bg-[#F3F1E4] font-[Inter,sans-serif]">
-            <Navbar />
+            <DashboardNavbar />
 
             <main className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 space-y-12">
 

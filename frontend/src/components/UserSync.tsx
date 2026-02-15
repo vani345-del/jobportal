@@ -3,6 +3,7 @@ import { useUser, useAuth } from '@clerk/clerk-react';
 import { useSSO } from '../context/SSOContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
+import { API_BASE_URL } from '../config/api';
 
 interface SyncResponse {
     user: {
@@ -28,10 +29,9 @@ export default function UserSync() {
             if (userLoaded && authLoaded && user && !synced && !isProcessingSSO) {
                 try {
                     const token = await getToken({ template: 'careerpanda' });
-                    const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
 
                     const response = await axios.post<SyncResponse>(
-                        `${baseUrl}/api/auth/sync`,
+                        `${API_BASE_URL}/api/auth/sync`,
                         {},
                         {
                             headers: {
@@ -62,8 +62,10 @@ export default function UserSync() {
             }
         };
 
-        syncUser();
-    }, [user, userLoaded, authLoaded, getToken, navigate, location.pathname, synced, isProcessingSSO]);
+        if (userLoaded && authLoaded && user && !synced && !isProcessingSSO) {
+            syncUser();
+        }
+    }, [user, userLoaded, authLoaded, synced, isProcessingSSO]);
 
     return null;
 }

@@ -10,13 +10,13 @@ export class AuthController {
     @UseGuards(ClerkAuthGuard)
     async syncUser(@Req() req: any) {
         const clerkUser = req.user;
-        console.log('Syncing user from Clerk:', clerkUser.sub);
+
 
         const email = clerkUser.email || clerkUser.primary_email_address;
         const name = clerkUser.name || clerkUser.full_name || 'User';
         const contactNumber = clerkUser.contactNumber;
 
-        console.log(`User data: Email=${email}, Name=${name}`);
+
 
         const { user, isNewUser } = await this.usersService.findOrCreateByClerkId(
             clerkUser.sub,
@@ -45,7 +45,11 @@ export class AuthController {
         const clerkUser = req.user;
         console.log('Completing onboarding for user:', clerkUser.sub);
 
-        const user = await this.usersService.completeOnboarding(clerkUser.sub);
+        const email = clerkUser.email || clerkUser.primary_email_address;
+        const name = clerkUser.name || clerkUser.full_name || 'User';
+        const contactNumber = clerkUser.contactNumber;
+
+        const user = await this.usersService.completeOnboarding(clerkUser.sub, email, name, contactNumber);
 
         return {
             success: true,

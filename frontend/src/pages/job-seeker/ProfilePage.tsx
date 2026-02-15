@@ -1,8 +1,23 @@
+﻿import { useState, useEffect, useRef, type ReactNode } from 'react';
+import DashboardNavbar from '../../components/layout/DashboardNavbar';
+import ProfileForm from '../../components/job-seeker/profile/ProfileForm';
+import ProfileProgressBar from '../../components/job-seeker/profile/ProfileProgressBar';
+import { Plus, GraduationCap, User, X, MapPin, ExternalLink } from 'lucide-react';
+import { FiEdit } from "react-icons/fi";
 
-import { useState, useEffect, type ReactNode } from 'react';
-import Navbar from '../../components/layout/Navbar';
-import ProfileForm from '../../components/profile/ProfileForm';
-import { Plus, User, X, Pencil, MapPin } from 'lucide-react';
+// ... (existing imports)
+
+
+import { useDispatch, useSelector } from 'react-redux';
+import { useAuth } from '@clerk/clerk-react';
+import { fetchUserProfile, updateUserProfile } from '../../store/slices/profile/userSlice';
+import { fetchExperiences } from '../../store/slices/profile/experienceSlice';
+import { fetchEducations } from '../../store/slices/profile/educationSlice';
+import { fetchCertifications } from '../../store/slices/profile/certificationSlice';
+import { fetchPublications } from '../../store/slices/profile/publicationSlice';
+import type { RootState, AppDispatch } from '../../store';
+import Logo from '../../assets/finallogo.png';
+
 
 // --- INTERNAL COMPONENTS ---
 
@@ -37,10 +52,10 @@ function Modal({ isOpen, onClose, title, children }: ModalProps) {
             />
 
             {/* Modal Content */}
-            <div className="relative bg-white rounded-2xl w-full max-w-2xl 2xl:max-w-5xl shadow-2xl transform transition-all scale-100 opacity-100 flex flex-col max-h-[90vh]">
+            <div className="relative bg-white rounded-2xl w-full max-w-2xl 2xl:max-w-4xl shadow-2xl transform transition-all scale-100 opacity-100 flex flex-col max-h-[90vh]">
                 {/* Header */}
-                <div className="flex items-center justify-between p-4 md:p-6 2xl:p-10 border-b border-gray-100">
-                    <h3 className="text-sm md:text-2xl 2xl:text-4xl font-bold text-gray-900">{title}</h3>
+                <div className="flex items-center justify-between p-4 md:p-6 2xl:p-8 border-b border-gray-100">
+                    <h3 className="text-sm md:text-2xl 2xl:text-3xl font-bold text-gray-900">{title}</h3>
                     <button
                         onClick={onClose}
                         className="p-2 2xl:p-3 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition-colors"
@@ -50,7 +65,7 @@ function Modal({ isOpen, onClose, title, children }: ModalProps) {
                 </div>
 
                 {/* Body */}
-                <div className="p-6 2xl:p-10 overflow-y-auto">
+                <div className="p-6 2xl:p-8 overflow-y-auto">
                     {children}
                 </div>
             </div>
@@ -60,84 +75,324 @@ function Modal({ isOpen, onClose, title, children }: ModalProps) {
 
 // 2. PROFILE HEADER COMPONENT
 interface ProfileHeaderProps {
-    name: string;
-    completionPercentage: number;
+    profile: any; // User type ideally
     onEditProfile: () => void;
+    onAvatarClick: () => void;
+    onAvatarChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+    isAvatarUploading: boolean;
+    avatarInputRef: React.RefObject<HTMLInputElement>;
 }
 
-function ProfileHeader({ name, completionPercentage, onEditProfile }: ProfileHeaderProps) {
-    return (
-        <div className="w-full mb-8">
-            {/* Alert / Progress Bar */}
-            <div className="w-full bg-[#059669] rounded-xl p-4 md:p-6 mb-8 shadow-lg relative overflow-visible">
-                <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-white mb-2">
-                    <span className="font-medium text-xs md:text-base">Hey {name}! Your profile’s not complete yet — let’s finish it up.</span>
-                    <span className="font-bold text-xs bg-white/20 px-3 py-1 rounded-full">{completionPercentage}% Completed</span>
-                </div>
-                {/* Custom Progress Bar Track */}
-                <div className="w-full h-2 bg-white/30 rounded-full relative mt-2">
-                    {/* Progress Bar Fill - White */}
-                    <div
-                        className="h-full bg-white rounded-full transition-all duration-1000 ease-out relative"
-                        style={{ width: `${Math.max(completionPercentage, 2)}%` }} // Ensure at least a tiny bit is visible for the icon
-                    >
-                        {/* Panda Face Icon - Absolute positioned at the end of the fill */}
-                        <div className="absolute -right-3 -top-3 w-8 h-8 bg-white rounded-full shadow-md flex items-center justify-center border-2 border-[#059669] transform translate-x-1/2">
-                            <span role="img" aria-label="panda" className="text-sm">🐼</span>
+function ProfileHeader({
+    profile,
+    onEditProfile,
+    onAvatarClick,
+    onAvatarChange,
+    isAvatarUploading,
+    avatarInputRef
+}: ProfileHeaderProps) {
+    // Derived data
+    // Handle both camelCase (type) and snake_case (runtime api response)
+    const firstName = profile?.firstName || (profile as any)?.first_name;
+    const lastName = profile?.lastName || (profile as any)?.last_name;
+    const preferredName = profile?.preferredName || (profile as any)?.preferred_name;
+    const displayFirstName = preferredName || firstName;
+    const fullName = (displayFirstName && lastName) ? `${displayFirstName} ${lastName}`.trim() : (profile?.name || "Job Seeker");
+
+    const currentPosition = profile?.currentPosition || (profile as any)?.current_position;
+    const currentCompany = profile?.currentCompany || (profile as any)?.current_company;
+
+    // Build tagline based on available data - matching Figma design
+    let tagline = "";
+    if (currentPosition && currentCompany) {
+        tagline = `${currentPosition} at ${currentCompany}`;
+        // Add industry or additional context if available
+        if (profile?.industry) {
+            tagline += ` | ${profile.industry}`;
+        }
+    } else if (currentPosition) {
+        tagline = currentPosition;
+    } else if (currentCompany) {
+        tagline = `Working at ${currentCompany}`;
+    } else {
+        tagline = "Ready to start your career journey";
+    }
+
+    const rawLocation = profile?.location || (profile as any)?.location;
+    const locationFromParts = [profile?.city, profile?.state, profile?.country]
+        .filter(Boolean)
+        .join(', ');
+    const location = rawLocation || locationFromParts || "Add your location";
+    const websiteUrl = profile?.websiteUrl || (profile as any)?.website_url;
+    const websiteLabel = profile?.websiteLabel || (profile as any)?.website_label || "Portfolio";
+
+    // "Open to Remote" - could be a field in future, for now show if user is actively looking
+    const activeStatus = profile?.currentlyActiveOn || (profile as any)?.currently_active_on;
+    const isOpenToRemote = !!activeStatus; // Show "Open to Remote" if user has active status set
+
+    // University data
+    const university = profile?.university;
+
+    // EMPTY STATE LOGIC
+    // Header is considered "empty" if taglines/location are defaults and no avatar/job info is present
+    const isDefaultTagline = tagline === "Ready to start your career journey";
+    const isDefaultLocation = location === "Add your location";
+    const hasJobInfo = !!(currentPosition || currentCompany);
+    const hasAvatar = !!profile?.avatar;
+
+    const isEmptyState = isDefaultTagline && isDefaultLocation && !hasJobInfo && !hasAvatar;
+
+    if (isEmptyState) {
+        return (
+            <div className="w-full mb-6">
+                <div className="w-full bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 p-2">
+                    {/* Simplified Banner for Empty State */}
+                    <div className="h-32 md:h-40 rounded-xl bg-[#E6FFFA] relative">
+                        {/* Simplified Avatar */}
+                        <div className="absolute -bottom-12 left-8 md:left-12 z-20">
+                            <div className="w-24 h-24 md:w-40 md:h-40 rounded-full border-[6px] border-white bg-[#E6FFFA] flex items-center justify-center text-[#059669]">
+                                <User size={48} className="md:w-20 md:h-20" />
+                            </div>
                         </div>
+                    </div>
+
+                    <div className="px-8 md:px-12 pt-16 pb-6 flex items-center justify-between">
+                        <h4 className="text-xl md:text-3xl 2xl:text-5xl font-bold text-[#0F1729]">{fullName}</h4>
+                        <button
+                            onClick={onEditProfile}
+                            className="flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors text-sm md:text-base font-medium"
+                        >
+                            <span>Add your Profile</span>
+                            <Plus size={18} className="text-[#059669]" />
+                        </button>
                     </div>
                 </div>
             </div>
+        );
+    }
 
-            {/* Main Profile Card - Split Background */}
-            <div className="w-full rounded-2xl overflow-hidden shadow-sm border border-gray-100">
+    return (
+        <div className="w-full mb-6">
+            {/* Main Profile Card */}
+            <div className="w-full bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 mb-6">
 
-                {/* Top Half - Colored Background */}
-                <div className="h-32 bg-[#F0FDFA] relative">
-                    {/* Avatar - Slightly overlapping the bottom edge */}
-                    <div className="absolute -bottom-10 left-8">
+                {/* Banner */}
+                {/* Banner */}
+                <div className="h-[162px] md:h-48 2xl:h-56 bg-[#F0FDF4] relative overflow-hidden group">
+                    <img
+                        src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770870998/Gemini_Generated_Image_rkqod0rkqod0rkqo_1_a2gdkh.png"
+                        alt="Profile Banner"
+                        className="w-full h-full object-cover object-center md:object-[center_30%] select-none"
+                    />
+
+                    {/* Logo Overlay - Absolute Top Left Corner */}
+                    <div className="absolute top-0 left-0 z-20 pointer-events-none">
+                        <img
+                            src={Logo}
+                            alt="CareerPanda"
+                            className="block m-0 h-36 md:h-40 lg:h-48 xl:h-56 2xl:h-56 w-auto object-contain object-left-top drop-shadow-sm"
+                        />
+                    </div>
+
+                    {/* Banner Text - Shifted right on mobile to avoid massive logo */}
+                    <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none px-4 pl-32 sm:pl-40 md:pl-4 pt-10 sm:pt-12 md:pt-0 -translate-y-2 sm:-translate-y-1">
+                        <h1 className="text-[16px] leading-[1.15] md:text-3xl md:leading-[1.15] 2xl:text-4xl 2xl:leading-[1.05] font-playfair font-bold text-[#0F172A] tracking-[0px] text-center drop-shadow-sm">
+                            Always choose the path <br /> that's <span className="text-[#059669] font-bold font-playfair">right for you....</span>
+                        </h1>
+                    </div>
+
+
+                </div>
+
+                {/* Profile Info Section */}
+                <div className="px-6 pb-6 md:px-10 md:pb-10 relative">
+
+                    {/* Avatar Container - Perfectly centered on the border line */}
+                    <div className="absolute -top-16 md:-top-20 2xl:-top-22 left-6 md:left-10 z-20">
                         <div className="relative group">
-                            <div className="w-24 h-24 md:w-32 md:h-32 rounded-full bg-[#E0F2FE] border-4 border-white flex items-center justify-center text-[#059669] overflow-hidden shadow-md">
-                                <User size={48} strokeWidth={1.5} />
+                            <div className="w-32 h-32 md:w-40 md:h-40 2xl:w-44 2xl:h-44 rounded-full border-[6px] border-white bg-white shadow-lg overflow-hidden relative">
+                                {profile?.avatar ? (
+                                    <img src={profile.avatar} alt="Profile" className="w-full h-full object-cover" />
+                                ) : (
+                                    <div className="w-full h-full bg-[#E2E8F0] flex items-center justify-center text-gray-400">
+                                        <User size={64} />
+                                    </div>
+                                )}
+
+                                {/* Image Upload Overlay */}
+                                <button
+                                    type="button"
+                                    onClick={onAvatarClick}
+                                    disabled={isAvatarUploading}
+                                    className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer disabled:cursor-not-allowed"
+                                >
+                                    <div className="bg-white/20 p-2 rounded-full backdrop-blur-sm">
+                                        <div className="bg-white p-2 rounded-full text-gray-700">
+                                            <span className="sr-only">Upload Photo</span>
+                                            {isAvatarUploading ? (
+                                                <span className="text-xs font-semibold text-gray-700">Uploading...</span>
+                                            ) : (
+                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2-3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                                            )}
+                                        </div>
+                                    </div>
+                                </button>
+                            </div>
+                            <input
+                                ref={avatarInputRef}
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={onAvatarChange}
+                            />
+                        </div>
+                    </div>
+
+                    {/* Controls (Top Right of white area) */}
+                    <div className="flex justify-end pt-4 mb-2">
+                        <button
+                            onClick={onEditProfile}
+                            className="p-2 hover:bg-gray-100 rounded-full text-[#059669] hover:text-[#047857] transition-colors border border-gray-200 bg-white shadow-sm"
+                        >
+                            <FiEdit size={18} />
+                        </button>
+                    </div>
+
+                    {/* Main Content Grid - Adjusted margin to clear the avatar */}
+                    {/* Reduced space between avatar and name as requested */}
+                    <div className="mt-8 md:mt-16 grid grid-cols-1 md:grid-cols-3 gap-8">
+
+                        {/* Left: User Details (2 cols wide) */}
+                        <div className="md:col-span-2 space-y-3">
+                            <div>
+                                <h4 className="text-xl md:text-3xl 2xl:text-4xl font-bold text-[#0F1729] mb-1">{fullName}</h4>
+                                <p className="text-gray-500 font-jakarta font-medium text-[14px] leading-[18px] md:text-xl 2xl:text-2xl mb-3">{tagline}</p>
+
+                                <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600 mb-2">
+                                    <div className="flex items-center gap-1">
+                                        <MapPin size={16} className="text-blue-600" />
+                                        <span>{location}</span>
+                                    </div>
+                                    <button className="text-[#059669] font-medium hover:underline">Contact Info</button>
+                                </div>
+
+                                {websiteUrl && (
+                                    <div className="flex items-center gap-1.5 text-sm text-gray-600 mb-4">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-blue-500"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+                                        <a href={websiteUrl} target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 transition-colors">{websiteLabel}</a>
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Tags/Badges */}
+                            <div className="flex flex-wrap gap-3 mt-4">
+                                {isOpenToRemote && (
+                                    <div className="flex items-center gap-2 bg-[#059669] text-white px-4 py-2 rounded-lg text-sm font-medium font-jakarta">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h6v18h-6M10 17l5-5-5-5M13.8 12H3" /></svg>
+                                        <span>Open to Remote</span>
+                                    </div>
+                                )}
+                                {activeStatus && (
+                                    <div className="flex items-center gap-2 bg-[#3B82F6] text-white px-4 py-2 rounded-lg text-sm font-medium font-jakarta">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                                        <span>{activeStatus}</span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Right: Quick Stats/Info */}
+                        <div className="flex flex-col justify-center space-y-4 border-l-0 pl-0 md:border-l md:border-gray-100 md:pl-8 mt-4 md:mt-0">
+                            {/* Company */}
+                            {currentCompany && (
+                                <div className="flex items-start gap-3">
+                                    <div className="w-10 h-10 rounded bg-white border border-gray-100 flex items-center justify-center p-1.5 shrink-0 shadow-sm">
+                                        <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/768px-Google_%22G%22_logo.svg.png" alt="Company" className="w-full h-full object-contain" />
+                                    </div>
+                                    <div>
+                                        <h4 className="font-bold text-gray-900 text-sm font-jakarta">{currentPosition || "Employee"}</h4>
+                                        <p className="text-xs text-gray-500 font-jakarta">at {currentCompany}</p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Education */}
+                            {university && (
+                                <div className="flex items-start gap-3">
+                                    <div className="w-10 h-10 rounded bg-white border border-gray-100 flex items-center justify-center p-1.5 shrink-0 shadow-sm">
+                                        <GraduationCap className="text-red-500 w-6 h-6" />
+                                    </div>
+                                    <div>
+                                        <h4 className="font-bold text-gray-900 text-sm font-jakarta">{university}</h4>
+                                        <p className="text-xs text-gray-500 font-jakarta">in {location !== "Add your location" ? location.split(',')[0] : "Location"}</p>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Action Cards Row - Moved inside */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8 w-full">
+                        {/* Active Looking Card */}
+                        <div className="bg-[linear-gradient(180deg,#FEFFFF_0%,#D4F4FD_100%)] border border-[#D1FAE5] rounded-xl p-2 md:p-4 flex items-center gap-2 md:gap-3 shadow-sm w-full">
+                            <div className="w-10 h-10 md:w-14 md:h-14 bg-transparent rounded-lg flex items-center justify-center shrink-0">
+                                <img
+                                    src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770980583/Gemini_Generated_Image_4hn74p4hn74p4hn7-removebg-preview_1_fszzx3.png"
+                                    alt="Active"
+                                    className="w-full h-full object-contain"
+                                />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <h3 className="font-bold text-gray-900 text-sm md:text-2xl 2xl:text-2xl mb-0.5 md:mb-1 leading-tight">Actively looking for a role</h3>
+                                <p className="text-[10px] md:text-lg 2xl:text-lg text-gray-500 mb-2 md:mb-3 truncate">User Experience designer, Product design</p>
+                                <button className="flex items-center gap-1.5 bg-[#059669] hover:bg-[#047857] text-white px-2.5 py-1 md:px-3 md:py-1.5 rounded-full text-[9px] md:text-xs font-bold transition-colors">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="md:w-[14px] md:h-[14px]"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                                    Job Portal
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* ATS Score Card */}
+                        <div className="bg-[linear-gradient(180deg,#FEFFFF_0%,#D4F4FD_100%)] border border-[#BAE6FD] rounded-xl p-2 md:p-4 flex items-center gap-2 md:gap-3 shadow-sm w-full">
+                            <div className="w-10 h-10 md:w-14 md:h-14 bg-transparent rounded-full flex items-center justify-center shrink-0 relative overflow-hidden">
+                                <img
+                                    src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770980582/speedometer_3563395_1_rud5je.png"
+                                    alt="ATS Score"
+                                    className="w-full h-full object-contain"
+                                />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <h3 className="font-bold text-gray-900 text-sm md:text-2xl 2xl:text-2xl mb-0.5 md:mb-1 leading-tight">Check your ATS score?</h3>
+                                <p className="text-[10px] md:text-lg 2xl:text-lg text-gray-500 mb-2 md:mb-3 truncate">User Experience designer</p>
+                                <button className="bg-[#059669] hover:bg-[#047857] text-white px-3 py-1 md:px-4 md:py-2 rounded-full text-[9px] md:text-sm font-bold transition-colors">
+                                    Check Score
+                                </button>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                {/* Bottom Half - White Background */}
-                <div className="bg-white px-8 pb-8 pt-12 flex flex-col md:flex-row justify-between items-start md:items-center">
 
-                    {/* Info */}
-                    <div className="text-center md:text-left w-full md:w-auto">
-                        <h1 className="text-xl md:text-3xl font-bold text-[#0F1729] mb-1">{name}</h1>
-                        <p className="text-gray-500 font-medium text-sm md:text-base">Add Your Title / Job Seeker</p>
-                    </div>
-
-                    {/* Edit Action Button */}
-                    <button
-                        onClick={onEditProfile}
-                        className="mt-4 md:mt-0 flex items-center gap-2 text-[#059669] font-bold text-sm md:text-base hover:text-[#047857] transition-colors"
-                    >
-                        <span>Add your Profile</span>
-                        <div className="bg-[#059669] text-white rounded-full p-1">
-                            <Plus size={16} />
-                        </div>
-                    </button>
-                </div>
             </div>
         </div>
     );
 }
 
-// 3. PROFILE SECTION COMPONENT
+
+
+
+// 3. PROFILE SECTION COMPONENT (Kept as is)
 interface ProfileSectionProps {
     title: string;
-    illustration: string;
-    description: string;
-    buttonText: string;
-    onAddClick: () => void;
+    illustration?: string;
+    description?: string;
+    buttonText?: string;
+    onAddClick?: () => void;
     isEmpty?: boolean;
     children?: ReactNode;
+    action?: ReactNode;
+    className?: string;
 }
 
 function ProfileSection({
@@ -146,27 +401,35 @@ function ProfileSection({
     description,
     buttonText,
     onAddClick,
-    isEmpty = true,
-    children
+    isEmpty,
+    children,
+    action,
+    className = ""
 }: ProfileSectionProps) {
-    return (
-        /* The OUTERMOST container is now the colored box itself, which contains the header */
-        <div className={`w-full mb-3 md:mb-5 lg:mb-6 xl:mb-6 2xl:mb-8 rounded-lg md:rounded-xl lg:rounded-xl xl:rounded-xl 2xl:rounded-2xl p-3 md:p-3 lg:p-4 xl:p-4 2xl:p-6 border border-[#E0F2FE] shadow-sm ${isEmpty ? 'bg-[#F0FDFA]' : 'bg-white'}`}>
+    // Determine if we should show the standard empty state
+    // If isEmpty is explicitly true, OR if we have an illustration but no children, treat as empty state
+    const showStandardEmpty = (isEmpty === true) || (!!illustration && !children);
 
-            {/* Section Header INSIDE the colored container */}
+    return (
+        /* The OUTERMOST container */
+        <div className={`w-full mb-3 md:mb-5 lg:mb-6 xl:mb-6 2xl:mb-8 rounded-lg md:rounded-xl lg:rounded-xl xl:rounded-xl 2xl:rounded-2xl p-3 md:p-3 lg:p-4 xl:p-4 2xl:p-6 border border-[#E2E8F0] shadow-sm ${showStandardEmpty ? 'bg-[#F0FDF4]' : 'bg-white'} ${className}`}>
+
+            {/* Section Header */}
             <div className="flex justify-between items-center mb-2 md:mb-3 xl:mb-4 2xl:mb-4">
-                <h2 className="text-xs md:text-lg lg:text-xl xl:text-2xl 2xl:text-3xl font-bold text-[#0F1729] pl-1 md:pl-2 xl:pl-2 2xl:pl-3">{title}</h2>
-                {/* The '+' button is now ALWAYS visible as per design screenshot (Top right corner of the colored box) */}
-                <button
-                    onClick={onAddClick}
-                    className="bg-white rounded-full p-1.5 md:p-2 lg:p-2.5 xl:p-2.5 2xl:p-2.5 shadow-sm border border-gray-100 text-[#059669] hover:bg-gray-50 transition-colors"
-                >
-                    <Plus size={16} className="md:w-5 md:h-5 lg:w-6 lg:h-6 xl:w-6 xl:h-6 2xl:w-6 2xl:h-6" />
-                </button>
+                <h2 className="text-lg md:text-2xl lg:text-3xl 2xl:text-3xl font-bold text-[#0F1729] pl-1 md:pl-2 xl:pl-2 2xl:pl-3">{title}</h2>
+                {action ? action : (onAddClick && (
+                    <button
+                        onClick={onAddClick}
+                        className="bg-white rounded-full p-1.5 md:p-2 shadow-sm border border-gray-100 text-[#059669] hover:bg-gray-50 transition-colors flex items-center justify-center"
+                        style={{ width: '32px', height: '32px' }}
+                    >
+                        <Plus strokeWidth={3} size={20} />
+                    </button>
+                ))}
             </div>
 
             {/* Main Content Area */}
-            {isEmpty ? (
+            {showStandardEmpty && illustration && description && buttonText ? (
                 /* Empty State - Inner White Container Pattern */
                 <div className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 flex flex-col items-center justify-center text-center w-full">
                     {/* The Illustration */}
@@ -178,21 +441,21 @@ function ProfileSection({
                         />
                     </div>
 
-                    <p className="text-[#1E293B] text-[10px] md:text-sm lg:text-base xl:text-base 2xl:text-sm mb-2 md:mb-3 lg:mb-4 xl:mb-4 2xl:mb-6 max-w-[180px] md:max-w-xs lg:max-w-sm xl:max-w-md 2xl:max-w-md leading-tight transition-all" style={{ fontFamily: 'Plus Jakarta Sans', fontWeight: 500 }}>
+                    <p className="text-[#1E293B] text-sm md:text-base lg:text-lg mb-3 md:mb-4 lg:mb-5 max-w-[200px] md:max-w-md lg:max-w-lg leading-relaxed transition-all" style={{ fontFamily: 'Plus Jakarta Sans', fontWeight: 500 }}>
                         {description}
                     </p>
 
-                    {/* The Action Button - Black/Dark Gray with White + */}
+                    {/* The Action Button */}
                     <button
                         onClick={onAddClick}
-                        className="group flex items-center gap-1.5 md:gap-2 lg:gap-3 xl:gap-3 2xl:gap-3 bg-[#334155] hover:bg-black text-white px-3 py-1.5 md:px-4 md:py-2 lg:px-5 lg:py-2.5 xl:px-5 xl:py-2.5 2xl:px-6 2xl:py-3 rounded-md md:rounded-lg lg:rounded-lg xl:rounded-xl 2xl:rounded-xl font-semibold text-[10px] md:text-xs lg:text-sm xl:text-sm 2xl:text-sm transition-all duration-300 shadow-md transform hover:-translate-y-0.5"
+                        className="group flex items-center gap-2 md:gap-3 bg-[#334155] hover:bg-black text-white px-4 py-2 md:px-5 md:py-2.5 lg:px-6 lg:py-3 rounded-lg md:rounded-xl font-semibold text-xs md:text-sm lg:text-base transition-all duration-300 shadow-md transform hover:-translate-y-0.5"
                     >
                         <span>{buttonText}</span>
                         <Plus size={14} className="md:w-[18px] md:h-[18px] lg:w-5 lg:h-5 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6" />
                     </button>
                 </div>
             ) : (
-                /* Filled State - Also inside the colored box if desired, or simpler */
+                /* Filled State / Children */
                 <div className="bg-white rounded-xl p-4">
                     {children}
                 </div>
@@ -214,173 +477,787 @@ const IMAGES = {
 };
 
 export default function ProfilePage() {
-    const [activeModal, setActiveModal] = useState<string | null>(null);
+    const [expandedExperienceIds, setExpandedExperienceIds] = useState<Record<number, boolean>>({});
+    const [experienceOverflowIds, setExperienceOverflowIds] = useState<Record<number, boolean>>({});
+    const [expandedProjectIds, setExpandedProjectIds] = useState<Record<number, boolean>>({});
+    const [projectOverflowIds, setProjectOverflowIds] = useState<Record<number, boolean>>({});
+    const experienceDescRefs = useRef<Record<number, HTMLParagraphElement | null>>({});
+    const projectDescRefs = useRef<Record<number, HTMLParagraphElement | null>>({});
 
-    // Mock Data for "Not Filled" State
-    const profileName = "Morgan Maxwell";
-    const completionPercentage = 0;
+    const dispatch = useDispatch<AppDispatch>();
+    const { profile, status, error } = useSelector((state: RootState) => state.user);
+    const { experiences } = useSelector((state: RootState) => state.experiences);
+    const { educations } = useSelector((state: RootState) => state.educations);
+    const { projects } = useSelector((state: RootState) => state.projects);
+    const { certifications } = useSelector((state: RootState) => state.certifications);
+    const { publications } = useSelector((state: RootState) => state.publications);
+
+    useEffect(() => {
+        const measureOverflow = () => {
+            const nextExperience: Record<number, boolean> = {};
+            const nextProjects: Record<number, boolean> = {};
+
+            experiences?.forEach((exp) => {
+                if (!exp.id) return;
+                const el = experienceDescRefs.current[exp.id];
+                if (!el) return;
+                const style = window.getComputedStyle(el);
+                const lineHeight = Number.parseFloat(style.lineHeight || '0');
+                const maxHeight = lineHeight * 3 + 1;
+                nextExperience[exp.id] = el.scrollHeight > maxHeight;
+            });
+
+            projects?.forEach((project) => {
+                if (!project.id) return;
+                const el = projectDescRefs.current[project.id];
+                if (!el) return;
+                const style = window.getComputedStyle(el);
+                const lineHeight = Number.parseFloat(style.lineHeight || '0');
+                const maxHeight = lineHeight * 3 + 1;
+                nextProjects[project.id] = el.scrollHeight > maxHeight;
+            });
+
+            setExperienceOverflowIds(nextExperience);
+            setProjectOverflowIds(nextProjects);
+        };
+
+        const rafId = window.requestAnimationFrame(measureOverflow);
+        window.addEventListener('resize', measureOverflow);
+        return () => {
+            window.cancelAnimationFrame(rafId);
+            window.removeEventListener('resize', measureOverflow);
+        };
+    }, [experiences, projects]);
+    const isLoading = status === 'loading';
+    const { getToken, isSignedIn } = useAuth();
+    const [activeModal, setActiveModal] = useState<string | null>(null);
+    const [isAvatarUploading, setIsAvatarUploading] = useState(false);
+    const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+    const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string | undefined;
+    const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string | undefined;
+
+    const getAuthToken = async () => {
+        const templateToken = await getToken({ template: 'careerpanda' });
+        if (templateToken) return templateToken;
+        return getToken();
+    };
+
+    const handleAvatarClick = () => {
+        if (isAvatarUploading) return;
+        avatarInputRef.current?.click();
+    };
+
+    const handleAvatarChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        if (!file.type.startsWith('image/')) {
+            console.error('Invalid file type. Please upload an image.');
+            event.target.value = '';
+            return;
+        }
+
+        if (!cloudName || !uploadPreset) {
+            console.error('Missing Cloudinary configuration. Set VITE_CLOUDINARY_CLOUD_NAME and VITE_CLOUDINARY_UPLOAD_PRESET.');
+            event.target.value = '';
+            return;
+        }
+
+        try {
+            setIsAvatarUploading(true);
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('upload_preset', uploadPreset);
+
+            const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+                method: 'POST',
+                body: formData,
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to upload avatar');
+            }
+
+            const payload = await response.json();
+            const uploadedUrl = payload?.secure_url || payload?.url;
+
+            if (!uploadedUrl) {
+                throw new Error('Upload succeeded but no URL was returned');
+            }
+
+            const token = await getAuthToken();
+            if (!token) {
+                throw new Error('No auth token available');
+            }
+
+            await dispatch(updateUserProfile({ token, data: { avatar: uploadedUrl } })).unwrap();
+        } catch (uploadError) {
+            console.error('Avatar upload failed:', uploadError);
+        } finally {
+            setIsAvatarUploading(false);
+            event.target.value = '';
+        }
+    };
+
+    const resumeAbout = (profile as any)?.resumes?.find((resume: any) => resume?.is_default)?.about
+        ?? (profile as any)?.resumes?.[0]?.about;
+    const aboutText = profile?.about || resumeAbout;
+
+    const profileSkills = ((profile as any)?.resumes?.find((resume: any) => resume?.is_default)?.profile_skills
+        ?? (profile as any)?.resumes?.[0]?.profile_skills) || [];
+    const hasAboutData = Boolean((aboutText || '').trim()) || profileSkills.length > 0;
+
+    useEffect(() => {
+        const loadData = async () => {
+            if (isSignedIn) {
+                const token = await getAuthToken();
+                if (token) {
+                    dispatch(fetchUserProfile({ token }));
+                    dispatch(fetchExperiences(token));
+                    dispatch(fetchEducations(token));
+                    dispatch(fetchCertifications(token));
+                    dispatch(fetchPublications(token));
+                    const { fetchProjects } = await import('../../store/slices/profile/projectSlice');
+                    dispatch(fetchProjects(token));
+                }
+            }
+        };
+        loadData();
+    }, [dispatch, isSignedIn, getToken]);
+
+    // Derived Data
+    // Toast & Navigation
 
     const [editingItem, setEditingItem] = useState<any>(null);
 
-    // Mock Data for "Filled" State (Experience)
-    const [experiences] = useState([
-        {
-            id: 1,
-            role: "UX Researcher I",
-            company: "Google",
-            location: "Chennai,tail nadu, India",
-            startDate: "2022-02-20",
-            endDate: "", // Present
-            current: true,
-            workType: "On-site",
-            description: "A UX Designer at Google is responsible for creating useful, intuitive, and human-centered experiences for products used by billions of people. The role goes beyond visual design — it's about solving real problems through research, design thinking, and collaboration.\nUX Designers at Google work closely with product managers, engineers, UX researchers, and content designers to shape products from early ideas to final execution.",
-            logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/768px-Google_%22G%22_logo.svg.png"
-        }
-    ]);
-
-
     const handleOpenModal = (section: string, item: any = null) => {
-        setEditingItem(item);
+        if (section === 'about') {
+            // Ensure about + skills are populated from resume data
+            setEditingItem({
+                ...profile,
+                about: aboutText,
+                profile_skills: profileSkills,
+            });
+        } else if (section === 'profile') {
+            // Pass the current profile data from Redux to the form
+            setEditingItem(profile);
+        } else if (section === 'experience' && item) {
+            setEditingItem({
+                ...item,
+                role: item.title,
+                company: item.companyName || item.company_name,
+                startDate: item.startDate || item.start_date,
+                endDate: item.endDate || item.end_date,
+                isCurrent: item.isCurrent !== undefined ? item.isCurrent : item.is_current
+            });
+        } else if (section === 'education' && item) {
+            setEditingItem({
+                ...item,
+                schoolName: item.schoolName || item.school_name,
+                fieldOfStudy: item.fieldOfStudy || item.field_of_study,
+                startDate: item.startDate || item.start_date,
+                endDate: item.endDate || item.end_date,
+            });
+        } else if (section === 'projects' && item) {
+            setEditingItem({
+                ...item,
+                projectUrl: item.projectUrl || item.project_url,
+                startDate: item.startDate || item.start_date,
+                endDate: item.endDate || item.end_date,
+            });
+        } else {
+            setEditingItem(item);
+        }
         setActiveModal(section);
     };
 
     const handleCloseModal = () => {
         setEditingItem(null);
         setActiveModal(null);
+        // Refresh profile on close if needed
+        if (isSignedIn) {
+            getAuthToken().then(token => {
+                if (token) {
+                    dispatch(fetchUserProfile({ token }));
+                    dispatch(fetchCertifications(token));
+                    dispatch(fetchPublications(token));
+                }
+            });
+        }
     };
 
     return (
         <div className="min-h-screen bg-[#fcfbf7]">
-            {/* Global Navbar */}
-            <Navbar />
+            <DashboardNavbar />
 
-            {/* Main Content */}
-            <main className="max-w-4xl lg:max-w-5xl xl:max-w-6xl 2xl:max-w-[1920px] mx-auto px-6 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 py-6 md:py-8 2xl:py-24 transition-all duration-300">
-
-                {/* Profile Header */}
-                <ProfileHeader
-                    name={profileName}
-                    completionPercentage={completionPercentage}
-                    onEditProfile={() => handleOpenModal('profile')}
+            {/* Profile Completion Progress Bar */}
+            {!isLoading && !error && (
+                <ProfileProgressBar
+                    userData={profile}
+                    experiences={experiences}
+                    educations={educations}
+                    projects={projects}
+                    certifications={certifications}
+                    skills={profileSkills}
                 />
+            )}
 
-                {/* 1. About Section */}
-                <div className="w-full mb-3 md:mb-5 lg:mb-6 xl:mb-6 2xl:mb-8 p-0">
-                    <div className="flex justify-between items-center mb-2 md:mb-3 xl:mb-4 2xl:mb-4">
-                        <h2 className="text-xs md:text-lg lg:text-xl xl:text-2xl 2xl:text-3xl font-bold text-[#0F1729] pl-1 md:pl-2 xl:pl-2 2xl:pl-3">About</h2>
+            <div className="w-full max-w-7xl mx-auto px-4 md:px-8 py-8">
+                {isLoading ? (
+                    <div className="flex justify-center py-20">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#059669]"></div>
+                    </div>
+                ) : error ? (
+                    <div className="text-center py-20 text-red-500 bg-white rounded-xl shadow-sm border border-red-100 p-8">
+                        <p className="text-lg font-bold mb-2">Error loading profile</p>
+                        <p>{error}</p>
                         <button
-                            onClick={() => handleOpenModal('about')}
-                            className="bg-white rounded-full p-1.5 md:p-2 lg:p-2.5 xl:p-2.5 2xl:p-2.5 shadow-sm border border-gray-100 text-[#059669] hover:bg-gray-50 transition-colors"
+                            onClick={() => window.location.reload()}
+                            className="mt-4 px-4 py-2 bg-[#059669] text-white rounded-lg hover:bg-[#047857] transition-colors"
                         >
-                            <Plus size={16} className="md:w-5 md:h-5 lg:w-6 lg:h-6 xl:w-6 xl:h-6 2xl:w-6 2xl:h-6" />
+                            Retry
                         </button>
                     </div>
-                    <div className="w-full bg-white rounded-lg shadow-sm border border-gray-100 p-3 md:p-4 lg:p-5 min-h-[100px] flex items-center justify-center text-gray-400 italic">
-                        "Add your Quote/Bio!"
-                    </div>
-                </div>
+                ) : (
+                    <>
+                        <ProfileHeader
+                            profile={profile}
+                            onEditProfile={() => handleOpenModal('profile')}
+                            onAvatarClick={handleAvatarClick}
+                            onAvatarChange={handleAvatarChange}
+                            isAvatarUploading={isAvatarUploading}
+                            avatarInputRef={avatarInputRef as any}
+                        />
 
-                {/* 2. Experience */}
-                <ProfileSection
-                    title="Experience"
-                    illustration={IMAGES.experience}
-                    description="Add work experience to improve job matches"
-                    buttonText="Add Your Experience"
-                    onAddClick={() => handleOpenModal('experience')}
-                    isEmpty={experiences.length === 0}
-                >
-                    <div className="space-y-4">
-                        {experiences.map((exp) => (
-                            <div key={exp.id} className="border border-gray-100 rounded-xl p-4 md:p-6 relative hover:shadow-md transition-shadow">
-                                {/* Edit Button */}
-                                <button
-                                    onClick={() => handleOpenModal('experience', exp)}
-                                    className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-[#F0FDFA] rounded-full transition-colors border border-gray-100"
-                                >
-                                    <Pencil size={18} />
-                                </button>
-
-                                <div className="flex gap-4 items-start">
-                                    {/* Logo */}
-                                    <div className="w-12 h-12 md:w-14 md:h-14 flex-shrink-0 bg-white shadow-sm border border-gray-100 rounded-full overflow-hidden flex items-center justify-center p-2">
-                                        <img src={exp.logo} alt={exp.company} className="w-full h-full object-contain" />
-                                    </div>
-
-                                    {/* Content */}
-                                    <div className="flex-1">
-                                        <h3 className="text-base md:text-xl font-bold text-[#0F1729]">{exp.role}</h3>
-                                        <p className="text-sm md:text-base text-gray-600 font-medium mb-1">{exp.company}</p>
-
-                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs md:text-sm text-gray-500 mb-3 md:mb-4">
-                                            <div className="flex items-center gap-1">
-                                                <MapPin size={14} className="text-blue-500" />
-                                                <span>{exp.location}</span>
-                                            </div>
-                                            <div className="flex items-center gap-1">
-                                                <span>{new Date(exp.startDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                                                <span>•</span>
-                                                <span className={`px-2 py-0.5 rounded-full text-[10px] md:text-xs font-semibold ${exp.current ? 'bg-[#F0FDFA] text-[#059669]' : 'bg-gray-100 text-gray-600'}`}>
-                                                    {exp.current ? 'Present' : exp.endDate}
-                                                </span>
-                                            </div>
-                                            <div className="flex items-center gap-1">
-                                                <span>📄</span>
-                                                <span>{exp.workType}</span>
-                                            </div>
-                                        </div>
-
-                                        <p className="text-xs md:text-sm text-gray-600 leading-relaxed whitespace-pre-line">
-                                            {exp.description}
+                        {/* Profile Sections Stack */}
+                        <div className="space-y-8">
+                            {/* About Section */}
+                            <ProfileSection
+                                title="About"
+                                action={
+                                    <button
+                                        onClick={() => handleOpenModal('about')}
+                                        className="p-2 hover:bg-gray-100 rounded-full text-[#059669] hover:text-[#047857] transition-colors border border-transparent hover:border-gray-200"
+                                        aria-label={hasAboutData ? 'Edit about' : 'Add about'}
+                                    >
+                                        {hasAboutData ? <FiEdit size={18} /> : <Plus strokeWidth={3} size={18} />}
+                                    </button>
+                                }
+                            >
+                                {aboutText ? (
+                                    <div className="space-y-4">
+                                        <p className="text-gray-600 leading-relaxed whitespace-pre-line"
+                                            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 500, fontStyle: 'italic', fontSize: '18px' }}>
+                                            {aboutText}
                                         </p>
+
+                                        {profileSkills.length > 0 && (
+                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-2">
+                                                <div className="flex items-center gap-2">
+                                                    <div className="w-5 h-5 2xl:w-7 2xl:h-7 flex items-center justify-center">
+                                                        <img
+                                                            src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771074026/Frame_yu3yts.png"
+                                                            alt="Skill Icon"
+                                                            className="w-full h-full object-contain"
+                                                        />
+                                                    </div>
+                                                    <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
+                                                        {profileSkills.slice(0, 5).map((ps: any) => (
+                                                            <span key={ps.skill_id} className="px-2 py-0.5 md:px-3 md:py-1 bg-[#EFF6FF] text-[#1D4ED8] border border-[#DBEAFE] rounded-full text-[10px] md:text-xs 2xl:text-base font-semibold transition-all hover:bg-[#DBEAFE]">
+                                                                {ps.skill?.name}
+                                                            </span>
+                                                        ))}
+                                                        {profileSkills.length > 5 && (
+                                                            <span className="text-[#3B82F6] text-[10px] md:text-xs 2xl:text-base font-bold ml-1 bg-white px-2 py-0.5 rounded-full border border-blue-100 italic">
+                                                                + {profileSkills.length - 5} Skills
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="flex flex-col items-center justify-center py-8 text-center border-2 border-dashed border-gray-100 rounded-xl bg-gray-50/50">
+                                        <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-3">
+                                            <User size={24} className="text-gray-400" />
+                                        </div>
+                                        <h3 className="font-bold text-gray-900 mb-1">No about info added yet</h3>
+                                        <p className="text-sm text-gray-500 max-w-xs mb-4">Add a summary to tell recruiters about yourself.</p>
+                                        <button onClick={() => handleOpenModal('about')} className="text-[#059669] font-bold text-sm hover:underline">
+                                            Add About
+                                        </button>
+                                    </div>
+                                )}
+                            </ProfileSection>
+
+                            {experiences && experiences.length > 0 ? (
+                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-10 shadow-sm border border-[#E2E8F0]">
+                                    <div className="flex items-center justify-between mb-6 md:mb-8">
+                                        <h3 className="text-lg md:text-2xl lg:text-3xl 2xl:text-3xl font-bold text-[#0F1729]">Experience</h3>
+                                        <button
+                                            onClick={() => handleOpenModal('experience')}
+                                            className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
+                                            aria-label="Add experience"
+                                        >
+                                            <Plus strokeWidth={3} size={20} />
+                                        </button>
+                                    </div>
+                                    <div className="space-y-4">
+                                        {experiences.map((exp: any) => {
+                                            // Calculate duration
+                                            const startDateRaw = exp.startDate || exp.start_date;
+                                            const endDateRaw = exp.endDate || exp.end_date;
+                                            const isCurrent = exp.isCurrent !== undefined ? exp.isCurrent : exp.is_current;
+
+                                            if (!startDateRaw) return null;
+
+                                            const startDate = new Date(startDateRaw);
+                                            const endDate = isCurrent ? new Date() : new Date(endDateRaw!);
+                                            const diffMonths = (endDate.getFullYear() - startDate.getFullYear()) * 12 +
+                                                (endDate.getMonth() - startDate.getMonth());
+                                            const years = Math.floor(diffMonths / 12);
+                                            const months = diffMonths % 12;
+                                            const duration = years > 0
+                                                ? `${years} year${years > 1 ? 's' : ''} ${months > 0 ? `${months} month${months > 1 ? 's' : ''}` : ''}`
+                                                : `${months} month${months > 1 ? 's' : ''}`;
+
+                                            return (
+                                                <div key={exp.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
+                                                    <button
+                                                        onClick={() => handleOpenModal('experience', exp)}
+                                                        className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
+                                                        aria-label="Edit experience"
+                                                    >
+                                                        <FiEdit className="w-4 h-4" />
+                                                    </button>
+                                                    {/* Job Title */}
+                                                    <h4 className="text-base md:text-xl 2xl:text-2xl font-bold text-[#0F1729] mb-2">{exp.title}</h4>
+
+                                                    {/* Company Name */}
+                                                    <p className="text-sm md:text-lg 2xl:text-xl text-gray-800 font-medium mb-2">{exp.companyName || exp.company_name}</p>
+
+                                                    {/* Location */}
+                                                    {exp.location && (
+                                                        <div className="flex items-center gap-1 text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
+                                                            <MapPin className="w-3 h-3 md:w-4 md:h-4 2xl:w-5 2xl:h-5" />
+                                                            <span>{exp.location}</span>
+                                                        </div>
+                                                    )}
+
+                                                    {/* Date Range with Duration */}
+                                                    <div className="flex items-center gap-2 mb-3">
+                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                            {startDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
+                                                            {isCurrent ? 'Present' : endDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                                                            {' '}({duration})
+                                                        </p>
+                                                    </div>
+
+                                                    {/* Description */}
+                                                    {exp.description && (
+                                                        <div className="mt-3">
+                                                            <p
+                                                                ref={(el) => {
+                                                                    experienceDescRefs.current[exp.id] = el;
+                                                                }}
+                                                                className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[20px] leading-[1.4] tracking-[0px] ${expandedExperienceIds[exp.id] ? '' : 'line-clamp-3'}`}
+                                                            >
+                                                                {exp.description}
+                                                            </p>
+                                                            {experienceOverflowIds[exp.id] && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        setExpandedExperienceIds((prev) => ({
+                                                                            ...prev,
+                                                                            [exp.id]: !prev[exp.id],
+                                                                        }))
+                                                                    }
+                                                                    className="mt-2 text-[#059669] text-xs md:text-sm font-semibold hover:underline"
+                                                                >
+                                                                    {expandedExperienceIds[exp.id] ? 'Show less' : 'Show more'}
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    )}
+
+                                                    {/* Skills */}
+                                                    {exp.skills && exp.skills.length > 0 && (
+                                                        <div className="mt-4 flex flex-wrap gap-2">
+                                                            {exp.skills.map((skill: any) => (
+                                                                <span
+                                                                    key={skill.id}
+                                                                    className="px-2.5 py-1 bg-gray-50 text-gray-600 text-[10px] md:text-xs 2xl:text-base rounded-md border border-gray-100 font-medium"
+                                                                >
+                                                                    {skill.name}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 </div>
-                            </div>
-                        ))}
-                    </div>
-                </ProfileSection>
+                            ) : (
+                                <ProfileSection
+                                    title="Experience"
+                                    illustration={IMAGES.experience}
+                                    description="Add your work experience to build your career profile and get better job matches."
+                                    buttonText="Add Experience"
+                                    onAddClick={() => handleOpenModal('experience')}
+                                />
+                            )}
 
-                {/* 3. Education Qualification */}
-                <ProfileSection
-                    title="Education Qualification"
-                    illustration={IMAGES.education}
-                    description="Add your Education qualification to improve job matches"
-                    buttonText="Add Your Education"
-                    onAddClick={() => handleOpenModal('education')}
-                />
+                            {/* Education */}
+                            {educations && educations.length > 0 ? (
+                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-10 shadow-sm border border-[#E2E8F0]">
+                                    <div className="flex items-center justify-between mb-6 md:mb-8">
+                                        <h3 className="text-lg md:text-xl lg:text-2xl 2xl:text-3xl font-bold text-[#0F1729]">Education Qualification</h3>
+                                        <button
+                                            onClick={() => handleOpenModal('education')}
+                                            className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
+                                            aria-label="Add education"
+                                        >
+                                            <Plus strokeWidth={3} size={20} />
+                                        </button>
+                                    </div>
+                                    <div className="space-y-4">
+                                        {educations.map((edu: any) => {
+                                            const startDateRaw = edu.startDate || edu.start_date;
+                                            const endDateRaw = edu.endDate || edu.end_date;
+                                            if (!startDateRaw) return null;
+                                            const startDate = new Date(startDateRaw);
+                                            const endDate = endDateRaw ? new Date(endDateRaw) : null;
 
-                {/* 4. Projects */}
-                <ProfileSection
-                    title="Projects"
-                    illustration={IMAGES.projects}
-                    description="Add your Projects to improve job matches"
-                    buttonText="Add New Projects"
-                    onAddClick={() => handleOpenModal('projects')}
-                />
+                                            return (
+                                                <div key={edu.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
+                                                    <button
+                                                        onClick={() => handleOpenModal('education', edu)}
+                                                        className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
+                                                        aria-label="Edit education"
+                                                    >
+                                                        <FiEdit className="w-4 h-4" />
+                                                    </button>
 
-                {/* 5. Certification Completion */}
-                <ProfileSection
-                    title="Certification Completion"
-                    illustration={IMAGES.certifications}
-                    description="Add your Certificates to improve job matches"
-                    buttonText="Add Your Certificates"
-                    onAddClick={() => handleOpenModal('certifications')}
-                />
+                                                    <h4 className="text-base md:text-xl 2xl:text-2xl font-bold text-[#0F1729] mb-1">{edu.schoolName || edu.school_name}</h4>
+                                                    <p className="text-sm md:text-lg 2xl:text-xl text-gray-800 font-medium mb-2">{edu.degree} in {edu.fieldOfStudy || edu.field_of_study}</p>
 
-                {/* 6. Publications & Patents */}
-                <ProfileSection
-                    title="Publications & Patents"
-                    illustration={IMAGES.publications}
-                    description="Add your Publication and patent rights"
-                    buttonText="Add New Publication"
-                    onAddClick={() => handleOpenModal('publications')}
-                />
-            </main>
+                                                    {edu.location && (
+                                                        <div className="flex items-center gap-1 text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
+                                                            <MapPin className="w-3 h-3 md:w-4 md:h-4 2xl:w-5 2xl:h-5" />
+                                                            <span>{edu.location}</span>
+                                                        </div>
+                                                    )}
 
-            {/* Dynamic Modal */}
+                                                    <div className="flex items-center gap-2 mb-2">
+                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                            {startDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })} - {' '}
+                                                            {endDate ? endDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Present'}
+                                                        </p>
+                                                    </div>
+
+                                                    {edu.gpa && (
+                                                        <span className="inline-block bg-blue-50 text-blue-600 text-xs md:text-sm px-3 py-1 rounded-full font-medium">
+                                                            Grade: {edu.gpa}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            ) : (
+                                <ProfileSection
+                                    title="Education Qualification"
+                                    illustration={IMAGES.education}
+                                    description="Add your educational background to showcase your qualifications."
+                                    buttonText="Add Education"
+                                    onAddClick={() => handleOpenModal('education')}
+                                />
+                            )}
+
+                            {/* Projects */}
+                            {projects && projects.length > 0 ? (
+                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-10 shadow-sm border border-[#E2E8F0]">
+                                    <div className="flex items-center justify-between mb-6 md:mb-8">
+                                        <h3 className="text-lg md:text-xl lg:text-2xl 2xl:text-3xl font-bold text-[#0F1729]">Projects</h3>
+                                        <button
+                                            onClick={() => handleOpenModal('projects')}
+                                            className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
+                                            aria-label="Add project"
+                                        >
+                                            <Plus strokeWidth={3} size={20} />
+                                        </button>
+                                    </div>
+                                    <div className="space-y-4">
+                                        {projects.map((project: any) => {
+                                            const startDateRaw = project.startDate || project.start_date;
+                                            const endDateRaw = project.endDate || project.end_date;
+                                            if (!startDateRaw) return null;
+                                            const startDate = new Date(startDateRaw);
+                                            const endDate = endDateRaw ? new Date(endDateRaw) : null;
+
+                                            return (
+                                                <div key={project.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
+                                                    <button
+                                                        onClick={() => handleOpenModal('projects', project)}
+                                                        className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
+                                                        aria-label="Edit project"
+                                                    >
+                                                        <FiEdit className="w-4 h-4" />
+                                                    </button>
+                                                    {/* Project Title */}
+                                                    <h4 className="text-base md:text-xl 2xl:text-2xl font-bold text-[#0f172a] mb-2">{project.title}</h4>
+
+                                                    {/* Project URL */}
+                                                    {(project.projectUrl || project.project_url) && (
+                                                        <a href={project.projectUrl || project.project_url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm 2xl:text-base hover:underline mb-2 inline-flex items-center gap-1">
+                                                            🔗 View Project
+                                                        </a>
+                                                    )}
+
+                                                    {/* Description */}
+                                                    {project.description && (
+                                                        <div className="mt-3">
+                                                            <p
+                                                                ref={(el) => {
+                                                                    projectDescRefs.current[project.id] = el;
+                                                                }}
+                                                                className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[20px] leading-[1.4] tracking-[0px] ${expandedProjectIds[project.id] ? '' : 'line-clamp-3'}`}
+                                                            >
+                                                                {project.description}
+                                                            </p>
+                                                            {projectOverflowIds[project.id] && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        setExpandedProjectIds((prev) => ({
+                                                                            ...prev,
+                                                                            [project.id]: !prev[project.id],
+                                                                        }))
+                                                                    }
+                                                                    className="mt-2 text-[#059669] text-xs md:text-sm font-semibold hover:underline"
+                                                                >
+                                                                    {expandedProjectIds[project.id] ? 'Show less' : 'Show more'}
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    )}
+
+                                                    {/* Skills */}
+                                                    {project.skills && project.skills.length > 0 && (
+                                                        <div className="mt-4 flex flex-wrap gap-2">
+                                                            {project.skills.map((skill: any) => (
+                                                                <span
+                                                                    key={skill.id}
+                                                                    className="px-2.5 py-1 bg-gray-50 text-gray-600 text-[10px] md:text-xs 2xl:text-base rounded-md border border-gray-100 font-medium"
+                                                                >
+                                                                    {skill.name}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    )}
+
+                                                    {/* Date Range */}
+                                                    <div className="flex items-center gap-2 mt-2 mb-3">
+                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                            {startDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
+                                                            {endDate ? endDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Ongoing'}
+                                                        </p>
+                                                    </div>
+
+                                                    {/* Project Media Preview */}
+                                                    {(project.projectUrl || project.project_url) && ((project.projectUrl || project.project_url).match(/\.(jpeg|jpg|gif|png|webp)$/i) || (project.projectUrl || project.project_url).includes('cloudinary.com')) && (
+                                                        <div className="mt-3 mb-4 rounded-xl overflow-hidden border border-gray-100 shadow-sm max-h-48 md:max-h-64 2xl:max-h-72">
+                                                            <img
+                                                                src={project.projectUrl || project.project_url}
+                                                                alt={project.title}
+                                                                className="w-full h-full object-cover"
+                                                                onError={(e) => (e.currentTarget.parentElement!.style.display = 'none')}
+                                                            />
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            ) : (
+                                <ProfileSection
+                                    title="Projects"
+                                    illustration={IMAGES.projects}
+                                    description="Add your Projects to improve job matches"
+                                    buttonText="Add New Projects"
+                                    onAddClick={() => handleOpenModal('projects')}
+                                />
+                            )}
+
+                            {/* Certifications */}
+                            {certifications && certifications.length > 0 ? (
+                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-10 shadow-sm border border-[#E2E8F0]">
+                                    <div className="flex items-center justify-between mb-6 md:mb-8">
+                                        <h3 className="text-lg md:text-xl lg:text-2xl 2xl:text-3xl font-bold text-[#0F1729]">Certifications</h3>
+                                        <button
+                                            onClick={() => handleOpenModal('certifications')}
+                                            className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
+                                            aria-label="Add certification"
+                                        >
+                                            <Plus strokeWidth={3} size={20} />
+                                        </button>
+                                    </div>
+                                    <div className="space-y-4">
+                                        {certifications.map((cert) => {
+                                            const issueDate = new Date(cert.issue_date);
+                                            const expiryDate = cert.expiry_date ? new Date(cert.expiry_date) : null;
+
+                                            return (
+                                                <div key={cert.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
+                                                    <button
+                                                        onClick={() => handleOpenModal('certifications', cert)}
+                                                        className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
+                                                        aria-label="Edit certification"
+                                                    >
+                                                        <FiEdit className="w-4 h-4" />
+                                                    </button>
+                                                    <h4 className="text-base md:text-xl 2xl:text-2xl font-bold text-[#0f172a] mb-2">{cert.name}</h4>
+                                                    <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-2xl leading-[1.4] mb-3">{cert.issuer}</p>
+
+                                                    <div className="flex items-center gap-2 mt-2 mb-3">
+                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                            {issueDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
+                                                            {expiryDate ? expiryDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'No Expiry'}
+                                                        </p>
+                                                    </div>
+
+                                                    {cert.credential_id && (
+                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">Credential ID: {cert.credential_id}</p>
+                                                    )}
+
+                                                    {cert.credential_url && (
+                                                        <a href={cert.credential_url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm 2xl:text-base hover:underline">
+                                                            View Credential
+                                                        </a>
+                                                    )}
+
+                                                    {/* Certification Media Preview */}
+                                                    {cert.credential_url && (cert.credential_url.match(/\.(jpeg|jpg|gif|png|webp)$/i) || cert.credential_url.includes('cloudinary.com')) && (
+                                                        <div className="mt-4 rounded-xl overflow-hidden border border-gray-100 shadow-sm max-h-48 md:max-h-64 2xl:max-h-80">
+                                                            <img
+                                                                src={cert.credential_url}
+                                                                alt={cert.name}
+                                                                className="w-full h-full object-cover"
+                                                                onError={(e) => (e.currentTarget.parentElement!.style.display = 'none')}
+                                                            />
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            ) : (
+                                <ProfileSection
+                                    title="Certification Completion"
+                                    illustration={IMAGES.certifications}
+                                    description="Add your Certificates to improve job matches"
+                                    buttonText="Add Your Certificates"
+                                    onAddClick={() => handleOpenModal('certifications')}
+                                />
+                            )}
+
+                            {/* Publications */}
+                            {publications && publications.length > 0 ? (
+                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-10 shadow-sm border border-[#E2E8F0]">
+                                    <div className="flex items-center justify-between mb-6 md:mb-8">
+                                        <h3 className="text-lg md:text-xl lg:text-2xl 2xl:text-3xl font-bold text-[#0F1729]">Publications & Patents</h3>
+                                        <button
+                                            onClick={() => handleOpenModal('publications')}
+                                            className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
+                                            aria-label="Add publication"
+                                        >
+                                            <Plus strokeWidth={3} size={20} />
+                                        </button>
+                                    </div>
+                                    <div className="space-y-4">
+                                        {publications.map((pub) => {
+                                            const issueDate = pub.issue_date ? new Date(pub.issue_date) : null;
+
+                                            return (
+                                                <div key={pub.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
+                                                    <button
+                                                        onClick={() => handleOpenModal('publications', pub)}
+                                                        className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
+                                                        aria-label="Edit publication"
+                                                    >
+                                                        <FiEdit className="w-4 h-4" />
+                                                    </button>
+                                                    <h4 className="text-base md:text-lg 2xl:text-2xl font-bold text-[#0F1729] mb-2">{pub.title}</h4>
+
+                                                    {pub.type && (
+                                                        <p className="text-sm md:text-base 2xl:text-xl text-gray-800 font-medium mb-2">{pub.type}</p>
+                                                    )}
+
+                                                    {pub.authors && (
+                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">Authors: {pub.authors}</p>
+                                                    )}
+
+                                                    {(pub.journal || pub.volume || pub.issue) && (
+                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
+                                                            {pub.journal || 'Journal'}{pub.volume ? ` • Vol ${pub.volume}` : ''}{pub.issue ? ` • Issue ${pub.issue}` : ''}
+                                                        </p>
+                                                    )}
+
+                                                    {issueDate && (
+                                                        <div className="flex items-center gap-2 mt-2 mb-3">
+                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                                {issueDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                                                            </p>
+                                                        </div>
+                                                    )}
+
+                                                    {pub.abstract && (
+                                                        <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-[16px] 2xl:text-lg leading-[1.4] mt-3">
+                                                            {pub.abstract}
+                                                        </p>
+                                                    )}
+
+                                                    {pub.url && (
+                                                        <a href={pub.url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm 2xl:text-base hover:underline inline-flex items-center gap-1 mt-2">
+                                                            <ExternalLink className="w-3 h-3 md:w-4 md:h-4" />
+                                                            View Publication
+                                                        </a>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            ) : (
+                                <ProfileSection
+                                    title="Publications & Patents"
+                                    illustration={IMAGES.publications}
+                                    description="Add your Publication and patent rights"
+                                    buttonText="Add New Publication"
+                                    onAddClick={() => handleOpenModal('publications')}
+                                />
+                            )}
+                        </div>
+                    </>
+                )}
+            </div>
+
             <Modal
                 isOpen={!!activeModal}
                 onClose={handleCloseModal}
-                title={activeModal ? (activeModal === 'profile' || activeModal === 'about' ? 'Edit ' : 'Add ') + activeModal.charAt(0).toUpperCase() + activeModal.slice(1) : ''}
+                title={activeModal
+                    ? activeModal === 'about'
+                        ? `${hasAboutData ? 'Edit' : 'Add'} About & Skills`
+                        : `${editingItem ? 'Edit ' : 'Add '}${activeModal.charAt(0).toUpperCase() + activeModal.slice(1)}`
+                    : ''}
             >
                 {activeModal && (
                     <ProfileForm
@@ -390,7 +1267,7 @@ export default function ProfilePage() {
                     />
                 )}
             </Modal>
-
         </div>
     );
 }
+

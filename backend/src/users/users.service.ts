@@ -5,6 +5,7 @@ import { User } from './entities/user.entity';
 import { Role } from './entities/role.entity';
 import { Subscription } from './entities/subscription.entity';
 import { UserSubscription, SubscriptionStatus } from './entities/user-subscription.entity';
+import { Resume } from '../profile/entities/resume.entity';
 
 @Injectable()
 export class UsersService {
@@ -17,10 +18,12 @@ export class UsersService {
         private subscriptionRepository: Repository<Subscription>,
         @InjectRepository(UserSubscription)
         private userSubscriptionRepository: Repository<UserSubscription>,
+        @InjectRepository(Resume)
+        private resumeRepository: Repository<Resume>,
     ) { }
 
     async findOrCreateByClerkId(clerkId: string, email: string, name: string, contactNumber?: string): Promise<{ user: User; isNewUser: boolean }> {
-        console.log(`Checking database for clerkId: ${clerkId}`);
+
         let user = await this.usersRepository.findOne({
             where: { clerk_user_id: clerkId },
             relations: ['role', 'subscriptions', 'subscriptions.subscription'],
@@ -34,7 +37,7 @@ export class UsersService {
         const lastName = nameParts.slice(1).join(' ') || '';
 
         if (!user) {
-            console.log(`User not found by Clerk ID. Checking email: ${email}`);
+
             // Check if a user with this email already exists
             const existingUser = await this.usersRepository.findOne({
                 where: { email },
@@ -45,7 +48,6 @@ export class UsersService {
                 console.log(`Found existing user by email. Linking Clerk ID.`);
                 // Link the new Clerk ID to the existing user
                 existingUser.clerk_user_id = clerkId;
-                existingUser.name = name; // Update name in case it changed
                 existingUser.first_name = firstName;
                 existingUser.last_name = lastName;
                 if (contactNumber) existingUser.contact_number = contactNumber;
@@ -66,18 +68,25 @@ export class UsersService {
                     throw new Error('Default role "job seeker" not found. Please seed the database.');
                 }
 
+                console.log('User Entity Metadata:', {
+                    tableName: this.usersRepository.metadata.tableName,
+                    schema: this.usersRepository.metadata.schema,
+                    database: this.usersRepository.metadata.connection.options.database
+                });
+
                 try {
                     user = this.usersRepository.create({
                         clerk_user_id: clerkId,
                         email,
-                        name,
                         first_name: firstName,
                         last_name: lastName,
                         contact_number: contactNumber,
                         role_id: defaultRole.id,
                         onboarding_completed: false,
                     });
+                    console.log('Attempting to save new user:', user);
                     user = await this.usersRepository.save(user);
+                    console.log('New user saved successfully. ID:', user.id);
 
                     // Assign default free subscription
                     const freeSub = await this.subscriptionRepository.findOne({ where: { name: 'free' } });
@@ -90,10 +99,22 @@ export class UsersService {
                             status: SubscriptionStatus.ACTIVE,
                         });
                         await this.userSubscriptionRepository.save(userSub);
+                        console.log('Subscription saved for user:', user.id);
                     }
 
-                    console.log('New user and subscription saved successfully.');
+                    // Create default resume immediately to prevent race conditions
+                    const defaultResume = this.resumeRepository.create({
+                        user_id: user.id,
+                        is_default: true,
+                        headline: 'My Resume',
+                        version: 1
+                    });
+                    await this.resumeRepository.save(defaultResume);
+                    console.log('Default resume created for new user:', user.id);
+
+                    console.log('New user, subscription, and resume transaction complete.');
                 } catch (error) {
+                    console.error('Error saving user:', error);
                     if (error.code === '23505') { // Unique constraint violation code
                         console.log('User creation race condition detected. Fetching existing user.');
                         user = await this.usersRepository.findOne({
@@ -101,6 +122,7 @@ export class UsersService {
                             relations: ['role', 'subscriptions', 'subscriptions.subscription'],
                         }) as User;
                         isNewUser = false;
+                        console.log('Race condition resolved. Found user ID:', user.id);
                     } else {
                         throw error;
                     }
@@ -145,6 +167,19 @@ export class UsersService {
                     }) as User;
                 }
             }
+
+            // Check if existing user has any resumes
+            const resumeCount = await this.resumeRepository.count({ where: { user_id: user.id } });
+            if (resumeCount === 0) {
+                console.log('Existing user has no resume. Creating default resume.');
+                const defaultResume = this.resumeRepository.create({
+                    user_id: user.id,
+                    is_default: true,
+                    headline: 'My Resume',
+                    version: 1
+                });
+                await this.resumeRepository.save(defaultResume);
+            }
         }
 
         return { user, isNewUser };
@@ -153,11 +188,44 @@ export class UsersService {
     async findByClerkId(clerkId: string) {
         return this.usersRepository.findOne({
             where: { clerk_user_id: clerkId },
+            relations: [
+                'role',
+                'subscriptions',
+                'subscriptions.subscription',
+                'resumes',
+                'resumes.profile_skills',
+                'resumes.profile_skills.skill'
+            ],
+        });
+    }
+
+    async findByEmail(email: string) {
+        return this.usersRepository.findOne({
+            where: { email },
             relations: ['role', 'subscriptions', 'subscriptions.subscription'],
         });
     }
 
-    async completeOnboarding(clerkId: string): Promise<User> {
+    async completeOnboarding(clerkId: string, email?: string, name?: string, contactNumber?: string): Promise<User> {
+        let user = await this.usersRepository.findOne({
+            where: { clerk_user_id: clerkId },
+        });
+
+        if (!user) {
+            if (email && name) {
+                console.log('User not found during onboarding completion. Creating user...');
+                const result = await this.findOrCreateByClerkId(clerkId, email, name, contactNumber);
+                user = result.user;
+            } else {
+                throw new Error('User not found and cannot create without email and name');
+            }
+        }
+
+        user.onboarding_completed = true;
+        return this.usersRepository.save(user);
+    }
+
+    async updateProfile(clerkId: string, data: Partial<User> & { about?: string }): Promise<User> {
         const user = await this.usersRepository.findOne({
             where: { clerk_user_id: clerkId },
         });
@@ -166,7 +234,46 @@ export class UsersService {
             throw new Error('User not found');
         }
 
-        user.onboarding_completed = true;
-        return this.usersRepository.save(user);
+        // Extract 'about' field separately (it goes to Resume, not User)
+        const { about, ...userData } = data;
+
+        // Apply updates to User (excluding 'about')
+        console.log('DEBUG updateProfile - userData (without about):', userData);
+        Object.assign(user, userData);
+        const savedUser = await this.usersRepository.save(user);
+
+        // Update Resume 'about' if provided
+        if (about !== undefined) {
+            console.log('DEBUG updateProfile - Saving about to Resume:', about);
+            let resume = await this.resumeRepository.findOne({
+                where: { user_id: user.id, is_default: true }
+            });
+
+            if (!resume) {
+                // If no default resume, find any resume or create one
+                resume = await this.resumeRepository.findOne({
+                    where: { user_id: user.id }
+                });
+
+                if (!resume) {
+                    console.log('DEBUG updateProfile - Creating new resume with about');
+                    resume = this.resumeRepository.create({
+                        user: user,
+                        is_default: true,
+                        about: about
+                    });
+                } else {
+                    console.log('DEBUG updateProfile - Updating existing resume (non-default) with about');
+                    resume.about = about;
+                }
+            } else {
+                console.log('DEBUG updateProfile - Updating default resume with about');
+                resume.about = about;
+            }
+            const savedResume = await this.resumeRepository.save(resume);
+            console.log('DEBUG updateProfile - Resume saved, about value:', savedResume.about);
+        }
+
+        return this.findByClerkId(clerkId) as Promise<User>;
     }
 }

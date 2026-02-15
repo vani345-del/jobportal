@@ -17,7 +17,7 @@ export class UserSubscription {
     @JoinColumn({ name: 'user_id' })
     user: User;
 
-    @Column()
+    @Column({ nullable: true })
     user_id: number;
 
     @ManyToOne(() => Subscription, (subscription) => subscription.userSubscriptions)

@@ -1,0 +1,117 @@
+import React from 'react';
+import { Sparkles } from 'lucide-react';
+
+interface ProfileProgressBarProps {
+    userData: any;
+    experiences: any[];
+    educations: any[];
+    projects: any[];
+    certifications: any[];
+    skills: any[];
+}
+
+const ProfileProgressBar: React.FC<ProfileProgressBarProps> = ({
+    userData,
+    experiences,
+    educations,
+    projects,
+    certifications,
+    skills
+}) => {
+    const calculateCompletion = () => {
+        let earnedPoints = 0;
+
+        // 1. Basic Info (20%) - First Name, Last Name, Location
+        if (userData?.first_name && userData?.last_name && userData?.location) {
+            earnedPoints += 20;
+        } else if (userData?.first_name || userData?.last_name) {
+            earnedPoints += 10;
+        }
+
+        // 2. About (10%) - Bio/Summary (any content)
+        if (userData?.about && userData.about.trim().length > 0) {
+            earnedPoints += 10;
+        }
+
+        // 3. Experience (15%) - At least one entry
+        if (experiences && experiences.length > 0) {
+            earnedPoints += 15;
+        }
+
+        // 4. Education (15%) - At least one entry
+        if (educations && educations.length > 0) {
+            earnedPoints += 15;
+        }
+
+        // 5. Skills (10%) - At least one skill
+        if (skills && skills.length > 0) {
+            earnedPoints += 10;
+        }
+
+        // 6. Projects (15%) - At least one project
+        if (projects && projects.length > 0) {
+            earnedPoints += 15;
+        }
+
+        // 7. Certifications (15%) - At least one certification
+        if (certifications && certifications.length > 0) {
+            earnedPoints += 15;
+        }
+
+        return Math.min(earnedPoints, 100);
+    };
+
+    const percentage = calculateCompletion();
+    const firstName = userData?.preferred_name || userData?.first_name || userData?.firstName || 'Job Seeker';
+
+    return (
+        <div className="w-full max-w-7xl mx-auto px-4 md:px-8 mt-4">
+            <div className="bg-[#059669] text-white rounded-2xl md:rounded-[20px] p-3 md:p-4 shadow-md relative overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-4 md:gap-6">
+                <div className="flex-1 w-full space-y-2 md:space-y-3">
+                    <h3 className="text-base md:text-lg 2xl:text-xl font-bold leading-tight max-w-2xl">
+                        Congrats! {firstName} 🎉 Your profile is complete. We'll match you with the right jobs and opportunities.
+                    </h3>
+
+                    <div className="relative pt-1">
+                        <div className="flex items-center justify-end mb-1">
+                            <span className="text-[10px] md:text-xs font-semibold tracking-wide">{percentage}% Completed</span>
+                        </div>
+                        <div className="h-[3px] w-full bg-black/30 rounded-full relative">
+                            {/* Black progress fill */}
+                            <div
+                                className="h-full bg-black rounded-full transition-all duration-1000 ease-out"
+                                style={{ width: `${percentage}%` }}
+                            />
+                            {/* Panda Thumb Indicator */}
+                            <div
+                                className="absolute top-1/2 -translate-y-1/2 -ml-4 transition-all duration-1000 ease-out z-10"
+                                style={{ left: `${percentage}%` }}
+                            >
+                                <div className="w-8 h-8 md:w-9 md:h-9 bg-white rounded-full flex items-center justify-center border-2 border-black shadow-lg">
+                                    <span className="text-xl md:text-2xl" role="img" aria-label="panda">🐼</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Right Status Component - Default Resume Generated */}
+                <div className="flex-shrink-0 w-full lg:w-auto">
+                    <div className="bg-[#F0FDF4] rounded-2xl p-3 md:p-4 flex items-center justify-between lg:justify-start gap-3 border border-white/20 min-w-0 md:min-w-[260px]">
+                        <div className="flex items-center gap-2.5">
+                            <div className="bg-[#059669]/10 p-1.5 md:p-2 rounded-xl">
+                                <Sparkles className="text-[#059669] w-4 h-4 md:w-5 md:h-5" />
+                            </div>
+                            <div>
+                                <h4 className="text-xs md:text-sm font-bold text-[#059669] leading-tight whitespace-nowrap">Default Resume Generated</h4>
+                                <p className="text-[9px] md:text-[10px] text-[#059669]/70 font-medium whitespace-nowrap">your profile is read for application</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default ProfileProgressBar;

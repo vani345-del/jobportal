@@ -1,0 +1,55 @@
+import { DataSource } from 'typeorm';
+import { config } from 'dotenv';
+import { join } from 'path';
+
+import { User } from '../users/entities/user.entity';
+import { Role } from '../users/entities/role.entity';
+import { Subscription } from '../users/entities/subscription.entity';
+import { UserSubscription } from '../users/entities/user-subscription.entity';
+import { Resume } from '../profile/entities/resume.entity';
+import { Education } from '../profile/entities/education.entity';
+import { Experience } from '../profile/entities/experience.entity';
+import { Project } from '../profile/entities/project.entity';
+import { Certification } from '../profile/entities/certification.entity';
+import { Publication } from '../profile/entities/publication.entity';
+import { Skill } from '../profile/entities/skill.entity';
+import { ProfileSkill } from '../profile/entities/profile-skill.entity';
+import { Degree } from '../profile/entities/degree.entity';
+import { FieldOfStudy } from '../profile/entities/field-of-study.entity';
+
+config();
+
+const isProduction = process.env.NODE_ENV === 'production';
+
+console.log('--- Database Connection Debug ---');
+console.log('NODE_ENV:', process.env.NODE_ENV);
+console.log('DATABASE_URL present:', !!process.env.DATABASE_URL);
+if (process.env.DATABASE_URL) {
+    const dbName = process.env.DATABASE_URL.split('/').pop();
+    console.log('Connecting to DATABASE:', dbName);
+} else {
+    console.log('Fallback Host:', process.env.DB_HOST || 'localhost');
+    console.log('Fallback Database:', process.env.DB_NAME || 'careerpanda');
+}
+console.log('Using SCHEMA: cp');
+console.log('---------------------------------');
+
+export const connectionSource = new DataSource({
+    type: 'postgres',
+    url: process.env.DATABASE_URL,
+    host: process.env.DB_HOST || 'localhost',
+    port: parseInt(process.env.DB_PORT || '5432'),
+    username: process.env.DB_USER || 'postgres',
+    password: process.env.DB_PASSWORD || 'postgres',
+    database: process.env.DB_NAME || 'careerpanda',
+    // explicitly list entities to avoid build/path issues
+    entities: [
+        User, Role, Subscription, UserSubscription,
+        Resume, Education, Experience, Project, Certification, Publication,
+        Skill, ProfileSkill, Degree, FieldOfStudy
+    ],
+    migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
+    synchronize: false, // Sync only in development
+    logging: !isProduction,    // Detailed logs only in development
+    ssl: isProduction ? { rejectUnauthorized: false } : false, // Enable SSL for Railway production
+});
