@@ -1,6 +1,6 @@
 export class CreateProfileSkillDto {
-    skillId: number;
-    proficiency?: number;
-    yearsExperience?: number;
-    lastUsedYear?: number;
+  skillId: number;
+  proficiency?: number;
+  yearsExperience?: number;
+  lastUsedYear?: number;
 }

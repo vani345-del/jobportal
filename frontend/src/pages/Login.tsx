@@ -157,12 +157,13 @@ export default function Login() {
             </div>
 
             {/* Right Column - Form Section */}
-            <div className="w-full lg:w-1/2 flex items-start justify-center px-4 pt-0 pb-8 overflow-y-auto">
-                <div className="w-full max-w-[480px] xl:max-w-[580px] 2xl:max-w-[720px] [@media(min-width:2560px)]:max-w-[850px]">
-                    <div className="bg-white rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] [@media(min-width:2560px)]:rounded-[32px] px-6 pb-6 pt-0 md:px-8 md:pb-8 xl:px-10 xl:pb-10 2xl:px-14 2xl:pb-14 [@media(min-width:2560px)]:px-16 [@media(min-width:2560px)]:pb-16 shadow-[0_20px_50px_rgba(0,0,0,0.04)] border border-gray-100">
-                        <div className="flex flex-col items-center mb-0 text-center">
-                            <img src={logo} alt="CareerPanda" className="w-72 md:w-80 xl:w-96 2xl:w-[28rem] [@media(min-width:2560px)]:w-[36rem] h-auto object-contain mx-auto -mt-12 md:-mt-16 xl:-mt-20 2xl:-mt-24 mb-0" />
-                            <h2 className="text-2xl lg:text-3xl xl:text-4xl 2xl:text-5xl [@media(min-width:2560px)]:text-6xl font-bold text-gray-900 -mt-28 md:-mt-32 xl:-mt-44 2xl:-mt-56 [@media(min-width:2560px)]:-mt-64 mb-1 xl:mb-1.5 2xl:mb-2 [@media(min-width:2560px)]:mb-2.5 font-jakarta">Welcome Back</h2>
+            <div className="w-full lg:w-1/2 flex items-center justify-center px-4 py-2 md:px-6 md:py-3 lg:px-8 lg:py-4 2xl:px-10 2xl:py-5 [@media(min-width:2560px)]:px-12 [@media(min-width:2560px)]:py-6 overflow-y-auto">
+                <div className="w-full max-w-[480px] xl:max-w-[580px] 2xl:max-w-[720px] [@media(min-width:2560px)]:max-w-[850px] my-auto">
+                    <div className="bg-white rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] [@media(min-width:2560px)]:rounded-[32px] px-6 pb-6 pt-1 md:px-8 md:pb-8 md:pt-2 xl:px-10 xl:pb-10 xl:pt-2 2xl:px-14 2xl:pb-14 2xl:pt-3 [@media(min-width:2560px)]:px-16 [@media(min-width:2560px)]:pb-16 [@media(min-width:2560px)]:pt-4 shadow-[0_20px_50px_rgba(0,0,0,0.04)] border border-gray-100">
+                        <div className="flex flex-col items-center mb-3 xl:mb-4 2xl:mb-5 [@media(min-width:2560px)]:mb-6 text-center">
+                            {/* Layout adjustments verified */}
+                            <img src={logo} alt="CareerPanda" className="w-72 md:w-80 xl:w-96 2xl:w-[28rem] [@media(min-width:2560px)]:w-[36rem] h-auto object-contain mx-auto -mt-8 md:-mt-12 xl:-mt-16 2xl:-mt-20 mb-0" />
+                            <h2 className="text-2xl lg:text-3xl xl:text-4xl 2xl:text-5xl [@media(min-width:2560px)]:text-6xl font-bold text-gray-900 -mt-20 md:-mt-24 xl:-mt-32 2xl:-mt-40 [@media(min-width:2560px)]:-mt-48 mb-2 xl:mb-3 2xl:mb-4 [@media(min-width:2560px)]:mb-5 font-jakarta">Welcome Back</h2>
                             <p className="text-gray-500 text-sm xl:text-base 2xl:text-lg [@media(min-width:2560px)]:text-2xl leading-relaxed max-w-[320px] xl:max-w-[400px] 2xl:max-w-[500px] [@media(min-width:2560px)]:max-w-[600px] font-jakarta">
                                 Sign in to continue your professional growth and career development
                             </p>

@@ -9,9 +9,17 @@ import { UserSubscription } from './entities/user-subscription.entity';
 import { Resume } from '../profile/entities/resume.entity';
 
 @Module({
-    imports: [TypeOrmModule.forFeature([User, Role, Subscription, UserSubscription, Resume])],
-    controllers: [UsersController],
-    providers: [UsersService],
-    exports: [UsersService, TypeOrmModule],
+  imports: [
+    TypeOrmModule.forFeature([
+      User,
+      Role,
+      Subscription,
+      UserSubscription,
+      Resume,
+    ]),
+  ],
+  controllers: [UsersController],
+  providers: [UsersService],
+  exports: [UsersService, TypeOrmModule],
 })
-export class UsersModule { }
+export class UsersModule {}

@@ -6,8 +6,6 @@ import { ProjectService } from '../services/project.service';
 import { CreateProjectDto } from '../dto/project/create-project.dto';
 import { UpdateProjectDto } from '../dto/project/update-project.dto';
 import { SkillsService } from '../services/skills.service';
-import { DegreeService } from '../services/degree.service';
-import { FieldOfStudyService } from '../services/field-of-study.service';
 import { EducationService } from '../services/education.service';
 import { CreateEducationDto } from '../dto/education/create-education.dto';
 import { UpdateEducationDto } from '../dto/education/update-education.dto';
@@ -23,6 +21,7 @@ import { Resume } from '../entities/resume.entity';
 import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ProfileSkill } from '../entities/profile-skill.entity';
+import { IndustryService } from '../services/industry.service';
 
 @Controller('profile')
 @UseGuards(ClerkAuthGuard)
@@ -35,22 +34,11 @@ export class ProfileController {
         private readonly publicationService: PublicationService,
         private readonly skillsService: SkillsService,
         private readonly usersService: UsersService,
-        private readonly degreeService: DegreeService,
-        private readonly fieldOfStudyService: FieldOfStudyService,
+        private readonly industryService: IndustryService,
         @InjectRepository(Resume)
         private readonly resumeRepository: Repository<Resume>,
     ) {
         console.log('ProfileController initialized');
-    }
-
-    @Get('master/degrees')
-    async getMasterDegrees() {
-        return this.degreeService.findAll();
-    }
-
-    @Get('master/fields-of-study')
-    async getMasterFieldsOfStudy() {
-        return this.fieldOfStudyService.findAll();
     }
 
     private async getResumeForUser(userId: number): Promise<Resume> {
@@ -413,5 +401,10 @@ export class ProfileController {
         }
 
         return { message: 'Profile about and skills updated successfully', resume };
+    }
+
+    @Get('master/industries')
+    async getMasterIndustries() {
+        return this.industryService.findAll();
     }
 }

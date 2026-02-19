@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion, type Variants } from 'framer-motion';
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
-import { Search, MapPin, Briefcase, Clock, ChevronDown, Bookmark, CheckCircle, Clock3, XCircle } from 'lucide-react';
+import { Search, MapPin, Briefcase, Clock, ChevronDown, Bookmark, CheckCircle, Clock3, XCircle, Eye, Send, Video } from 'lucide-react';
 
 // --- MOCK DATA ---
 
@@ -10,7 +10,7 @@ const STATS = [
         id: 1,
         title: "Total Tracked",
         count: 12,
-        icon: "https://res.cloudinary.com/dinjlr7se/image/upload/v1770281736/totaltracked_icon_u5g8t7.png", // Placeholder or use Lucide if image not available
+        icon: Eye,
         bgColor: "bg-blue-50",
         borderColor: "border-blue-100",
         textColor: "text-blue-600",
@@ -20,7 +20,7 @@ const STATS = [
         id: 2,
         title: "Application Submitted",
         count: 4,
-        icon: "https://res.cloudinary.com/dinjlr7se/image/upload/v1770281736/applicationsubmitted_icon_b7g8t7.png", // Placeholder
+        icon: Send,
         bgColor: "bg-green-50",
         borderColor: "border-green-100",
         textColor: "text-green-600",
@@ -30,7 +30,7 @@ const STATS = [
         id: 3,
         title: "Interview Stage",
         count: 2,
-        icon: "https://res.cloudinary.com/dinjlr7se/image/upload/v1770281736/interviewstage_icon_r3g8t7.png", // Placeholder
+        icon: Video,
         bgColor: "bg-red-50",
         borderColor: "border-red-100",
         textColor: "text-red-600",
@@ -143,14 +143,11 @@ export default function MyJobs() {
                                 <h3 className="text-gray-600 font-medium mb-2 md:text-lg">{stat.title}</h3>
                                 <p className={`text-4xl md:text-6xl font-bold ${stat.countColor}`}>{stat.count}</p>
                             </div>
-                            <div className={`w-16 h-16 md:w-24 md:h-24 flex items-center justify-center rounded-2xl overflow-hidden`}>
-                                {/* Replace with actual image or icon */}
-                                {stat.icon.startsWith('http') ? (
-                                    <img src={stat.icon} alt={stat.title} className="w-full h-full object-contain" />
+                            <div className={`w-16 h-16 md:w-24 md:h-24 flex items-center justify-center rounded-2xl ${stat.bgColor}`}>
+                                {typeof stat.icon === 'function' ? (
+                                    <stat.icon size={40} className={`md:w-12 md:h-12 ${stat.textColor}`} />
                                 ) : (
-                                    <div className={`w-full h-full ${stat.bgColor} flex items-center justify-center`}>
-                                        <Briefcase size={32} className={`md:w-10 md:h-10 ${stat.textColor}`} />
-                                    </div>
+                                    <Briefcase size={40} className={`md:w-12 md:h-12 ${stat.textColor}`} />
                                 )}
                             </div>
                         </motion.div>

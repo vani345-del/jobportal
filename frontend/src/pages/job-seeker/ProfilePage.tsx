@@ -1,13 +1,10 @@
-﻿import { useState, useEffect, useRef, type ReactNode } from 'react';
+﻿
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
 import ProfileForm from '../../components/job-seeker/profile/ProfileForm';
 import ProfileProgressBar from '../../components/job-seeker/profile/ProfileProgressBar';
 import { Plus, GraduationCap, User, X, MapPin, ExternalLink } from 'lucide-react';
 import { FiEdit } from "react-icons/fi";
-
-// ... (existing imports)
-
-
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import { fetchUserProfile, updateUserProfile } from '../../store/slices/profile/userSlice';
@@ -52,10 +49,10 @@ function Modal({ isOpen, onClose, title, children }: ModalProps) {
             />
 
             {/* Modal Content */}
-            <div className="relative bg-white rounded-2xl w-full max-w-2xl 2xl:max-w-4xl shadow-2xl transform transition-all scale-100 opacity-100 flex flex-col max-h-[90vh]">
+            <div className="relative bg-white rounded-2xl w-full max-w-2xl 2xl:max-w-5xl shadow-2xl transform transition-all scale-100 opacity-100 flex flex-col max-h-[90vh]">
                 {/* Header */}
-                <div className="flex items-center justify-between p-4 md:p-6 2xl:p-8 border-b border-gray-100">
-                    <h3 className="text-sm md:text-2xl 2xl:text-3xl font-bold text-gray-900">{title}</h3>
+                <div className="flex items-center justify-between p-4 md:p-6 2xl:p-10 border-b border-gray-100">
+                    <h3 className="text-sm md:text-2xl 2xl:text-4xl font-bold text-gray-900">{title}</h3>
                     <button
                         onClick={onClose}
                         className="p-2 2xl:p-3 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition-colors"
@@ -65,7 +62,7 @@ function Modal({ isOpen, onClose, title, children }: ModalProps) {
                 </div>
 
                 {/* Body */}
-                <div className="p-6 2xl:p-8 overflow-y-auto">
+                <div className="p-6 2xl:p-10 overflow-y-auto">
                     {children}
                 </div>
             </div>
@@ -178,24 +175,25 @@ function ProfileHeader({
 
                 {/* Banner */}
                 {/* Banner */}
-                <div className="h-[180px] md:h-48 2xl:h-56 bg-[#F0FDF4] relative overflow-hidden group">
+                <div className="h-[162px] md:h-48 2xl:h-64 bg-[#F0FDF4] relative overflow-hidden group">
                     <img
                         src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770870998/Gemini_Generated_Image_rkqod0rkqod0rkqo_1_a2gdkh.png"
                         alt="Profile Banner"
                         className="w-full h-full object-cover object-center md:object-[center_30%] select-none"
                     />
 
-                    <div className="absolute top-0 left-0 z-20 pointer-events-none -mt-4 md:-mt-6 2xl:-mt-8">
+                    {/* Logo Overlay - Absolute Top Left Corner */}
+                    <div className="absolute top-0 left-0 z-20 pointer-events-none">
                         <img
                             src={Logo}
                             alt="CareerPanda"
-                            className="block m-0 h-24 md:h-32 lg:h-40 xl:h-48 2xl:h-56 w-auto object-contain object-left-top drop-shadow-sm"
+                            className="block m-0 h-36 md:h-40 lg:h-48 xl:h-56 2xl:h-64 w-auto object-contain object-left-top drop-shadow-sm"
                         />
                     </div>
 
-                    {/* Banner Text - Shifted right on mobile to avoid logo, and pushed up to avoid avatar */}
-                    <div className="absolute inset-0 flex items-start justify-center z-10 pointer-events-none px-4 pl-32 sm:pl-40 md:pl-4 pt-12 md:pt-14 2xl:pt-16 -translate-y-1 md:translate-y-0">
-                        <h1 className="text-[17px] leading-[1.2] sm:text-lg md:text-3xl md:leading-[1.15] 2xl:text-4xl 2xl:leading-[1.05] font-playfair font-bold text-[#0F172A] tracking-[0px] text-center drop-shadow-sm">
+                    {/* Banner Text - Shifted right on mobile to avoid massive logo */}
+                    <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none px-4 pl-32 sm:pl-40 md:pl-4 pt-10 sm:pt-12 md:pt-0 -translate-y-2 sm:-translate-y-1">
+                        <h1 className="text-[16px] leading-[1.15] md:text-3xl md:leading-[1.15] 2xl:text-[48px] 2xl:leading-[1.05] font-playfair font-bold text-[#0F172A] tracking-[0px] text-center drop-shadow-sm">
                             Always choose the path <br /> that's <span className="text-[#059669] font-bold font-playfair">right for you....</span>
                         </h1>
                     </div>
@@ -207,9 +205,9 @@ function ProfileHeader({
                 <div className="px-6 pb-6 md:px-10 md:pb-10 relative">
 
                     {/* Avatar Container - Perfectly centered on the border line */}
-                    <div className="absolute -top-16 md:-top-20 2xl:-top-22 left-6 md:left-10 z-20">
+                    <div className="absolute -top-16 md:-top-20 2xl:-top-24 left-6 md:left-10 z-20">
                         <div className="relative group">
-                            <div className="w-32 h-32 md:w-40 md:h-40 2xl:w-44 2xl:h-44 rounded-full border-[6px] border-white bg-white shadow-lg overflow-hidden relative">
+                            <div className="w-32 h-32 md:w-40 md:h-40 2xl:w-48 2xl:h-48 rounded-full border-[6px] border-white bg-white shadow-lg overflow-hidden relative">
                                 {profile?.avatar ? (
                                     <img src={profile.avatar} alt="Profile" className="w-full h-full object-cover" />
                                 ) : (
@@ -257,14 +255,15 @@ function ProfileHeader({
                         </button>
                     </div>
 
-                    {/* Main Content Grid - Pulled up closer to avatar */}
-                    <div className="mt-4 md:mt-8 2xl:mt-10 grid grid-cols-1 md:grid-cols-3 gap-8">
+                    {/* Main Content Grid - Adjusted margin to clear the avatar */}
+                    {/* Reduced space between avatar and name as requested */}
+                    <div className="mt-8 md:mt-16 grid grid-cols-1 md:grid-cols-3 gap-8">
 
                         {/* Left: User Details (2 cols wide) */}
                         <div className="md:col-span-2 space-y-3">
                             <div>
-                                <h4 className="text-xl md:text-3xl 2xl:text-4xl font-bold text-[#0F1729] mb-1">{fullName}</h4>
-                                <p className="text-gray-500 font-jakarta font-medium text-[14px] leading-[18px] md:text-xl 2xl:text-2xl mb-3">{tagline}</p>
+                                <h4 className="text-xl md:text-3xl 2xl:text-5xl font-bold text-[#0F1729] mb-1">{fullName}</h4>
+                                <p className="text-gray-500 font-jakarta font-medium text-[14px] leading-[18px] md:text-xl 2xl:text-3xl mb-3">{tagline}</p>
 
                                 <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600 mb-2">
                                     <div className="flex items-center gap-1">
@@ -342,8 +341,8 @@ function ProfileHeader({
                                 />
                             </div>
                             <div className="flex-1 min-w-0">
-                                <h3 className="font-bold text-gray-900 text-sm md:text-2xl 2xl:text-2xl mb-0.5 md:mb-1 leading-tight">Actively looking for a role</h3>
-                                <p className="text-[10px] md:text-lg 2xl:text-lg text-gray-500 mb-2 md:mb-3 truncate">User Experience designer, Product design</p>
+                                <h3 className="font-bold text-gray-900 text-sm md:text-2xl 2xl:text-3xl mb-0.5 md:mb-1 leading-tight">Actively looking for a role</h3>
+                                <p className="text-[10px] md:text-lg 2xl:text-xl text-gray-500 mb-2 md:mb-3 truncate">User Experience designer, Product design</p>
                                 <button className="flex items-center gap-1.5 bg-[#059669] hover:bg-[#047857] text-white px-2.5 py-1 md:px-3 md:py-1.5 rounded-full text-[9px] md:text-xs font-bold transition-colors">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="md:w-[14px] md:h-[14px]"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
                                     Job Portal
@@ -361,8 +360,8 @@ function ProfileHeader({
                                 />
                             </div>
                             <div className="flex-1 min-w-0">
-                                <h3 className="font-bold text-gray-900 text-sm md:text-2xl 2xl:text-2xl mb-0.5 md:mb-1 leading-tight">Check your ATS score?</h3>
-                                <p className="text-[10px] md:text-lg 2xl:text-lg text-gray-500 mb-2 md:mb-3 truncate">User Experience designer</p>
+                                <h3 className="font-bold text-gray-900 text-sm md:text-2xl 2xl:text-3xl mb-0.5 md:mb-1 leading-tight">Check your ATS score?</h3>
+                                <p className="text-[10px] md:text-lg 2xl:text-xl text-gray-500 mb-2 md:mb-3 truncate">User Experience designer</p>
                                 <button className="bg-[#059669] hover:bg-[#047857] text-white px-3 py-1 md:px-4 md:py-2 rounded-full text-[9px] md:text-sm font-bold transition-colors">
                                     Check Score
                                 </button>
@@ -414,7 +413,7 @@ function ProfileSection({
 
             {/* Section Header */}
             <div className="flex justify-between items-center mb-2 md:mb-3 xl:mb-4 2xl:mb-4">
-                <h2 className="text-lg md:text-2xl lg:text-3xl 2xl:text-3xl font-bold text-[#0F1729] pl-1 md:pl-2 xl:pl-2 2xl:pl-3">{title}</h2>
+                <h2 className="text-lg md:text-2xl lg:text-3xl xl:text-4xl font-bold text-[#0F1729] pl-1 md:pl-2 xl:pl-2 2xl:pl-3">{title}</h2>
                 {action ? action : (onAddClick && (
                     <button
                         onClick={onAddClick}
@@ -702,7 +701,7 @@ export default function ProfilePage() {
                 />
             )}
 
-            <div className="w-full max-w-7xl mx-auto px-4 md:px-8 py-8">
+            <div className="max-w-7xl 2xl:max-w-[2000px] mx-auto px-4 md:px-8 py-8">
                 {isLoading ? (
                     <div className="flex justify-center py-20">
                         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#059669]"></div>
@@ -726,7 +725,7 @@ export default function ProfilePage() {
                             onAvatarClick={handleAvatarClick}
                             onAvatarChange={handleAvatarChange}
                             isAvatarUploading={isAvatarUploading}
-                            avatarInputRef={avatarInputRef as any}
+                            avatarInputRef={avatarInputRef as React.RefObject<HTMLInputElement>}
                         />
 
                         {/* Profile Sections Stack */}
@@ -747,7 +746,7 @@ export default function ProfilePage() {
                                 {aboutText ? (
                                     <div className="space-y-4">
                                         <p className="text-gray-600 leading-relaxed whitespace-pre-line"
-                                            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 500, fontStyle: 'italic', fontSize: '18px' }}>
+                                            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 500, fontStyle: 'italic', fontSize: '20px' }}>
                                             {aboutText}
                                         </p>
 
@@ -761,15 +760,15 @@ export default function ProfilePage() {
                                                             className="w-full h-full object-contain"
                                                         />
                                                     </div>
-                                                    <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
-                                                        {profileSkills.slice(0, 5).map((ps: any) => (
-                                                            <span key={ps.skill_id} className="px-2 py-0.5 md:px-3 md:py-1 bg-[#EFF6FF] text-[#1D4ED8] border border-[#DBEAFE] rounded-full text-[10px] md:text-xs 2xl:text-base font-semibold transition-all hover:bg-[#DBEAFE]">
-                                                                {ps.skill?.name}
+                                                    <div className="flex flex-wrap items-center gap-1">
+                                                        {profileSkills.slice(0, 4).map((ps: any, index: number) => (
+                                                            <span key={ps.skill_id} className="text-[#3B82F6] text-[10px] md:text-xs 2xl:text-xl font-medium">
+                                                                {ps.skill?.name}{index < Math.min(profileSkills.length, 4) - 1 ? ',' : ''}
                                                             </span>
                                                         ))}
-                                                        {profileSkills.length > 5 && (
-                                                            <span className="text-[#3B82F6] text-[10px] md:text-xs 2xl:text-base font-bold ml-1 bg-white px-2 py-0.5 rounded-full border border-blue-100 italic">
-                                                                + {profileSkills.length - 5} Skills
+                                                        {profileSkills.length > 4 && (
+                                                            <span className="text-[#3B82F6] text-[10px] md:text-xs 2xl:text-xl font-bold ml-1">
+                                                                + {profileSkills.length - 4} Skills
                                                             </span>
                                                         )}
                                                     </div>
@@ -792,9 +791,9 @@ export default function ProfilePage() {
                             </ProfileSection>
 
                             {experiences && experiences.length > 0 ? (
-                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-10 shadow-sm border border-[#E2E8F0]">
+                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
                                     <div className="flex items-center justify-between mb-6 md:mb-8">
-                                        <h3 className="text-lg md:text-2xl lg:text-3xl 2xl:text-3xl font-bold text-[#0F1729]">Experience</h3>
+                                        <h3 className="text-lg md:text-2xl lg:text-3xl xl:text-4xl font-bold text-[#0F1729]">Experience</h3>
                                         <button
                                             onClick={() => handleOpenModal('experience')}
                                             className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
@@ -832,10 +831,10 @@ export default function ProfilePage() {
                                                         <FiEdit className="w-4 h-4" />
                                                     </button>
                                                     {/* Job Title */}
-                                                    <h4 className="text-base md:text-xl 2xl:text-2xl font-bold text-[#0F1729] mb-2">{exp.title}</h4>
+                                                    <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0F1729] mb-2">{exp.title}</h4>
 
                                                     {/* Company Name */}
-                                                    <p className="text-sm md:text-lg 2xl:text-xl text-gray-800 font-medium mb-2">{exp.companyName || exp.company_name}</p>
+                                                    <p className="text-sm md:text-lg 2xl:text-2xl text-gray-800 font-medium mb-2">{exp.companyName || exp.company_name}</p>
 
                                                     {/* Location */}
                                                     {exp.location && (
@@ -861,7 +860,7 @@ export default function ProfilePage() {
                                                                 ref={(el) => {
                                                                     experienceDescRefs.current[exp.id] = el;
                                                                 }}
-                                                                className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[20px] leading-[1.4] tracking-[0px] ${expandedExperienceIds[exp.id] ? '' : 'line-clamp-3'}`}
+                                                                className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[24px] leading-[1.4] tracking-[0px] ${expandedExperienceIds[exp.id] ? '' : 'line-clamp-3'}`}
                                                             >
                                                                 {exp.description}
                                                             </p>
@@ -912,9 +911,9 @@ export default function ProfilePage() {
 
                             {/* Education */}
                             {educations && educations.length > 0 ? (
-                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-10 shadow-sm border border-[#E2E8F0]">
+                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
                                     <div className="flex items-center justify-between mb-6 md:mb-8">
-                                        <h3 className="text-lg md:text-xl lg:text-2xl 2xl:text-3xl font-bold text-[#0F1729]">Education Qualification</h3>
+                                        <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Education Qualification</h3>
                                         <button
                                             onClick={() => handleOpenModal('education')}
                                             className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
@@ -941,8 +940,8 @@ export default function ProfilePage() {
                                                         <FiEdit className="w-4 h-4" />
                                                     </button>
 
-                                                    <h4 className="text-base md:text-xl 2xl:text-2xl font-bold text-[#0F1729] mb-1">{edu.schoolName || edu.school_name}</h4>
-                                                    <p className="text-sm md:text-lg 2xl:text-xl text-gray-800 font-medium mb-2">{edu.degree} in {edu.fieldOfStudy || edu.field_of_study}</p>
+                                                    <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0F1729] mb-1">{edu.schoolName || edu.school_name}</h4>
+                                                    <p className="text-sm md:text-lg 2xl:text-2xl text-gray-800 font-medium mb-2">{edu.degree} in {edu.fieldOfStudy || edu.field_of_study}</p>
 
                                                     {edu.location && (
                                                         <div className="flex items-center gap-1 text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
@@ -980,9 +979,9 @@ export default function ProfilePage() {
 
                             {/* Projects */}
                             {projects && projects.length > 0 ? (
-                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-10 shadow-sm border border-[#E2E8F0]">
+                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
                                     <div className="flex items-center justify-between mb-6 md:mb-8">
-                                        <h3 className="text-lg md:text-xl lg:text-2xl 2xl:text-3xl font-bold text-[#0F1729]">Projects</h3>
+                                        <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Projects</h3>
                                         <button
                                             onClick={() => handleOpenModal('projects')}
                                             className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
@@ -1009,7 +1008,7 @@ export default function ProfilePage() {
                                                         <FiEdit className="w-4 h-4" />
                                                     </button>
                                                     {/* Project Title */}
-                                                    <h4 className="text-base md:text-xl 2xl:text-2xl font-bold text-[#0f172a] mb-2">{project.title}</h4>
+                                                    <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0f172a] mb-2">{project.title}</h4>
 
                                                     {/* Project URL */}
                                                     {(project.projectUrl || project.project_url) && (
@@ -1025,7 +1024,7 @@ export default function ProfilePage() {
                                                                 ref={(el) => {
                                                                     projectDescRefs.current[project.id] = el;
                                                                 }}
-                                                                className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[20px] leading-[1.4] tracking-[0px] ${expandedProjectIds[project.id] ? '' : 'line-clamp-3'}`}
+                                                                className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[24px] leading-[1.4] tracking-[0px] ${expandedProjectIds[project.id] ? '' : 'line-clamp-3'}`}
                                                             >
                                                                 {project.description}
                                                             </p>
@@ -1070,7 +1069,7 @@ export default function ProfilePage() {
 
                                                     {/* Project Media Preview */}
                                                     {(project.projectUrl || project.project_url) && ((project.projectUrl || project.project_url).match(/\.(jpeg|jpg|gif|png|webp)$/i) || (project.projectUrl || project.project_url).includes('cloudinary.com')) && (
-                                                        <div className="mt-3 mb-4 rounded-xl overflow-hidden border border-gray-100 shadow-sm max-h-48 md:max-h-64 2xl:max-h-72">
+                                                        <div className="mt-3 mb-4 rounded-xl overflow-hidden border border-gray-100 shadow-sm max-h-48 md:max-h-64 2xl:max-h-80">
                                                             <img
                                                                 src={project.projectUrl || project.project_url}
                                                                 alt={project.title}
@@ -1096,9 +1095,9 @@ export default function ProfilePage() {
 
                             {/* Certifications */}
                             {certifications && certifications.length > 0 ? (
-                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-10 shadow-sm border border-[#E2E8F0]">
+                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
                                     <div className="flex items-center justify-between mb-6 md:mb-8">
-                                        <h3 className="text-lg md:text-xl lg:text-2xl 2xl:text-3xl font-bold text-[#0F1729]">Certifications</h3>
+                                        <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Certifications</h3>
                                         <button
                                             onClick={() => handleOpenModal('certifications')}
                                             className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
@@ -1121,8 +1120,8 @@ export default function ProfilePage() {
                                                     >
                                                         <FiEdit className="w-4 h-4" />
                                                     </button>
-                                                    <h4 className="text-base md:text-xl 2xl:text-2xl font-bold text-[#0f172a] mb-2">{cert.name}</h4>
-                                                    <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-2xl leading-[1.4] mb-3">{cert.issuer}</p>
+                                                    <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0f172a] mb-2">{cert.name}</h4>
+                                                    <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[24px] leading-[1.4] mb-3">{cert.issuer}</p>
 
                                                     <div className="flex items-center gap-2 mt-2 mb-3">
                                                         <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
@@ -1169,9 +1168,9 @@ export default function ProfilePage() {
 
                             {/* Publications */}
                             {publications && publications.length > 0 ? (
-                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-10 shadow-sm border border-[#E2E8F0]">
+                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
                                     <div className="flex items-center justify-between mb-6 md:mb-8">
-                                        <h3 className="text-lg md:text-xl lg:text-2xl 2xl:text-3xl font-bold text-[#0F1729]">Publications & Patents</h3>
+                                        <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Publications & Patents</h3>
                                         <button
                                             onClick={() => handleOpenModal('publications')}
                                             className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
@@ -1218,7 +1217,7 @@ export default function ProfilePage() {
                                                     )}
 
                                                     {pub.abstract && (
-                                                        <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-[16px] 2xl:text-lg leading-[1.4] mt-3">
+                                                        <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-[16px] 2xl:text-[20px] leading-[19px] tracking-[0px] mt-3">
                                                             {pub.abstract}
                                                         </p>
                                                     )}

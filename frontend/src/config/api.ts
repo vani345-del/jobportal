@@ -30,5 +30,23 @@ export const API_ENDPOINTS = {
         masterDegrees: '/api/profile/master/degrees',
         masterFieldsOfStudy: '/api/profile/master/fields-of-study',
         about: '/api/profile/about',
+        masterIndustries: '/api/profile/master/industries',
+    },
+    companies: {
+        all: '/api/companies',
+        featured: '/api/companies/featured',
+        search: '/api/companies/search',
+        industries: '/api/companies/industries/list',
+        byIndustry: '/api/companies/industry',
+        statistics: '/api/companies/statistics',
+        details: '/api/companies',
+        jobRolesSearch: '/api/companies/job-roles/search',
+    },
+    jobs: {
+        all: '/api/jobs',
+        recent: '/api/jobs/recent',
+        statistics: '/api/jobs/statistics',
+        fetchNow: '/api/jobs/fetch-now',
+        fetchStatus: '/api/jobs/fetch-status',
     },
 } as const;

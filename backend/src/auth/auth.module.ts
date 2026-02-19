@@ -12,4 +12,4 @@ import { SubscriptionGuard } from './guards/subscription.guard';
   controllers: [AuthController],
   exports: [ClerkAuthGuard, RolesGuard, SubscriptionGuard],
 })
-export class AuthModule { }
+export class AuthModule {}

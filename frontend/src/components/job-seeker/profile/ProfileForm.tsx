@@ -30,6 +30,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
     const [expSelectedSkills, setExpSelectedSkills] = useState<any[]>(initialData?.skills || []);
     const [masterDegrees, setMasterDegrees] = useState<any[]>([]);
     const [masterFieldsOfStudy, setMasterFieldsOfStudy] = useState<any[]>([]);
+    const [masterIndustries, setMasterIndustries] = useState<any[]>([]);
     const searchRef = useRef<HTMLDivElement>(null);
     const { getToken } = useAuth();
 
@@ -53,11 +54,14 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
         const fetchDegrees = async () => {
             try {
                 const token = await getToken();
-                const [degreesRes, fieldsRes] = await Promise.all([
+                const [degreesRes, fieldsRes, industriesRes] = await Promise.all([
                     fetch(getApiUrl(API_ENDPOINTS.profile.masterDegrees), {
                         headers: { 'Authorization': `Bearer ${token}` }
                     }),
                     fetch(getApiUrl(API_ENDPOINTS.profile.masterFieldsOfStudy), {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    }),
+                    fetch(getApiUrl(API_ENDPOINTS.profile.masterIndustries), {
                         headers: { 'Authorization': `Bearer ${token}` }
                     })
                 ]);
@@ -69,6 +73,10 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                 if (fieldsRes.ok) {
                     const data = await fieldsRes.json();
                     setMasterFieldsOfStudy(data);
+                }
+                if (industriesRes.ok) {
+                    const data = await industriesRes.json();
+                    setMasterIndustries(data);
                 }
             } catch (error) {
                 console.error('Error fetching master data:', error);
@@ -596,11 +604,29 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             type="date"
                                             value={formData.end_date || (initialData as any)?.end_date || (initialData as any)?.endDate || ''}
                                             onChange={handleChange}
-                                            className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                            disabled={formData.is_current}
+                                            className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed"
                                             placeholder="DD - MM - YYYY"
                                         />
                                     </div>
                                 </div>
+                            </div>
+
+                            {/* Currently Working Checkbox */}
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="checkbox"
+                                    id="is_current"
+                                    name="is_current"
+                                    checked={formData.is_current || false}
+                                    onChange={(e) => handleChange({
+                                        target: { name: 'is_current', value: e.target.checked }
+                                    } as any)}
+                                    className="w-4 h-4 rounded border-gray-200 text-[#059669] focus:ring-[#059669]"
+                                />
+                                <label htmlFor="is_current" className="text-xs md:text-sm 2xl:text-xl font-medium text-gray-700">
+                                    I currently work here
+                                </label>
                             </div>
 
                             {/* Description */}
@@ -795,9 +821,10 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 <input
                                     name="title"
                                     type="text"
+                                    value={formData.title || ''}
                                     onChange={handleChange}
                                     className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
-                                    placeholder="Enter your Project Ttile"
+                                    placeholder="Enter your Project Title"
                                 />
                             </div>
                         </div>
@@ -805,11 +832,11 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         {/* Description */}
                         <div>
                             <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Description</label>
-                            <input
+                            <textarea
                                 name="description"
-                                type="text"
+                                value={formData.description || ''}
                                 onChange={handleChange}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[80px] md:min-h-[100px] 2xl:min-h-[150px]"
                                 placeholder="Add Your Project Description"
                             />
                         </div>
@@ -866,6 +893,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 <input
                                     name="project_url"
                                     type="text"
+                                    value={formData.project_url || formData.projectUrl || ''}
                                     onChange={handleChange}
                                     className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                     placeholder="Enter your Project Link"
@@ -879,10 +907,9 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
                                 <div className="relative">
                                     <input
-                                        name="startDate"
-                                        type="text"
-                                        onFocus={(e) => e.target.type = 'date'}
-                                        onBlur={(e) => e.target.type = 'text'}
+                                        name="start_date"
+                                        type="date"
+                                        value={formData.start_date || formData.startDate || (initialData as any)?.start_date || (initialData as any)?.startDate || ''}
                                         onChange={handleChange}
                                         className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                         placeholder="Enter start date"
@@ -894,10 +921,9 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
                                 <div className="relative">
                                     <input
-                                        name="endDate"
-                                        type="text"
-                                        onFocus={(e) => e.target.type = 'date'}
-                                        onBlur={(e) => e.target.type = 'text'}
+                                        name="end_date"
+                                        type="date"
+                                        value={formData.end_date || formData.endDate || (initialData as any)?.end_date || (initialData as any)?.endDate || ''}
                                         onChange={handleChange}
                                         className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                         placeholder="Enter End Date"
@@ -1269,52 +1295,35 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
-                                <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">University/Institution Name</label>
-                                    <input
-                                        name="university"
-                                        type="text"
-                                        onChange={handleChange}
-                                        value={formData.university || ''}
-                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
-                                        placeholder="Enter college or university name"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">industry</label>
-                                    <input
-                                        name="industry"
-                                        type="text"
-                                        onChange={handleChange}
-                                        value={formData.industry || ''}
-                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
-                                        placeholder="Enter your field"
-                                    />
-                                </div>
+                                {/* Industry */}
                                 <div>
                                     <SearchableSelect
-                                        label="Highest Degree"
-                                        options={masterDegrees}
-                                        value={formData.degree || (initialData as any)?.degree || ''}
-                                        onChange={(val: string) => setFormData(prev => ({ ...prev, degree: val, field_of_study: '' }))}
-                                        placeholder="Select Degree"
+                                        label="Industry"
+                                        options={masterIndustries}
+                                        value={formData.industry || ''}
+                                        onChange={(val: string) => setFormData(prev => ({ ...prev, industry: val }))}
+                                        placeholder="Select Industry"
                                         icon={<GraduationCap size={18} />}
                                     />
                                 </div>
+
+                                {/* University */}
                                 <div>
-                                    <SearchableSelect
-                                        label="Field of Study"
-                                        options={masterFieldsOfStudy.filter(f => !formData.degree || f.degree?.name === formData.degree)}
-                                        value={formData.field_of_study || (initialData as any)?.field_of_study || (initialData as any)?.fieldOfStudy || ''}
-                                        onChange={(val: string) => setFormData(prev => ({ ...prev, field_of_study: val }))}
-                                        placeholder="Select Field of Study"
-                                        icon={<BookOpen size={18} />}
-                                        disabled={!formData.degree && !initialData?.degree}
-                                    />
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">University/College</label>
+                                    <div className="relative">
+                                        <GraduationCap className="absolute left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5 2xl:w-6 2xl:h-6" />
+                                        <input
+                                            name="university"
+                                            type="text"
+                                            onChange={handleChange}
+                                            value={formData.university || ''}
+                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 pl-10 2xl:py-4 2xl:px-5 2xl:pl-14 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                            placeholder="Enter your university"
+                                        />
+                                    </div>
                                 </div>
                             </div>
                         </div>
-
                         {/* 4. Location */}
                         <div className="space-y-4">
                             <div className="flex items-center gap-2 mb-3">

@@ -5,14 +5,14 @@ import { Degree } from '../entities/degree.entity';
 
 @Injectable()
 export class DegreeService {
-    constructor(
-        @InjectRepository(Degree)
-        private degreeRepository: Repository<Degree>,
-    ) { }
+  constructor(
+    @InjectRepository(Degree)
+    private degreeRepository: Repository<Degree>,
+  ) {}
 
-    async findAll(): Promise<Degree[]> {
-        return this.degreeRepository.find({
-            order: { name: 'ASC' }
-        });
-    }
+  async findAll(): Promise<Degree[]> {
+    return this.degreeRepository.find({
+      order: { name: 'ASC' },
+    });
+  }
 }

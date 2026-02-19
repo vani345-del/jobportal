@@ -1,12 +1,12 @@
 
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
-import JobCard from '../../components/jobs/JobCard';
+import EntityCard from '../../components/job-seeker/common/EntityCard';
 import {
     ResumeBuilderWidget,
     CoverLetterWidget,
     FreshArticlesWidget,
     ConsultationWidget
-} from '../../components/jobs/SidebarWidgets';
+} from '../../components/job-seeker/jobs/SidebarWidgets';
 import {
     Search,
     ChevronDown,
@@ -180,7 +180,7 @@ export default function JobsPage() {
                                 const { data: jobs, isLoading } = useQuery(['jobs'], fetchJobs);
                             */}
                             {MOCK_JOBS.map((job) => (
-                                <JobCard key={job.id} job={job} />
+                                <EntityCard key={job.id} type="job" data={job} />
                             ))}
                         </div>
 

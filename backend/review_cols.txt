@@ -1,0 +1,37 @@
+id | bigint
+user_id | bigint
+company_id | bigint
+review_title | character varying
+employment_status | character varying
+tenure_months | integer
+experience_years | numeric
+overall_rating | numeric
+rating_culture | numeric
+rating_compensation_benefits | numeric
+rating_work_life_balance | numeric
+rating_management | numeric
+rating_career_growth | numeric
+rating_job_security | numeric
+diversity_inclusion | numeric
+pros | text
+cons | text
+advice_to_management | text
+recommend_company | smallint
+is_anonymous | boolean
+status | character varying
+moderated_by | bigint
+moderated_on | timestamp without time zone
+moderation_notes | text
+helpful_count | integer
+not_helpful_count | integer
+comment_count | integer
+is_consent | boolean
+created_on | timestamp without time zone
+updated_on | timestamp without time zone
+employment_type | smallint
+role | character varying
+work_location | character varying
+image_urls | text
+total_company_experience | numeric
+working_period_start | timestamp without time zone
+working_period_end | timestamp without time zone

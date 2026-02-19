@@ -1,0 +1,35 @@
+src/components/job-seeker/companies/BenefitsForm/BenefitsForm.tsx(32,64): error TS2345: Argument of type '{ jobTitle: string; designation: string; department: string; officeLocation: string; totalExperienceYears: number; totalCompanyExperience: number; gender: string; employmentType: string; ... 21 more ...; isConsent: false; }' is not assignable to parameter of type 'BenefitsFormData | (() => BenefitsFormData)'.
+  Property 'jobRoleId' is missing in type '{ jobTitle: string; designation: string; department: string; officeLocation: string; totalExperienceYears: number; totalCompanyExperience: number; gender: string; employmentType: string; ... 21 more ...; isConsent: false; }' but required in type 'BenefitsFormData'.
+src/components/job-seeker/companies/CompanyFilters.tsx(3,1): error TS6133: 'motion' is declared but its value is never read.
+src/components/job-seeker/companies/CompanySalariesTab.tsx(276,55): error TS6133: 'index' is declared but its value is never read.
+src/components/job-seeker/companies/ReviewForm.tsx(2,16): error TS6133: 'X' is declared but its value is never read.
+src/components/job-seeker/companies/ReviewForm.tsx(2,19): error TS6133: 'Check' is declared but its value is never read.
+src/components/job-seeker/companies/ReviewForm.tsx(4,23): error TS6133: 'useSelector' is declared but its value is never read.
+src/components/job-seeker/companies/ReviewForm.tsx(5,28): error TS6196: 'RootState' is declared but never used.
+src/components/job-seeker/companies/ReviewForm.tsx(7,1): error TS6133: 'useParams' is declared but its value is never read.
+src/components/job-seeker/companies/ReviewForm.tsx(124,11): error TS6133: 'formatExperienceDisplay' is declared but its value is never read.
+src/components/job-seeker/companies/ReviewForm.tsx(212,26): error TS6133: 'category' is declared but its value is never read.
+src/components/job-seeker/companies/SalaryForm/SalaryForm.tsx(3,26): error TS6133: 'Building2' is declared but its value is never read.
+src/components/job-seeker/companies/SalaryForm/SalaryStep1RoleDetails.tsx(16,7): error TS6133: 'DEPARTMENT_OPTIONS' is declared but its value is never read.
+src/pages/job-seeker/companies/AddSalary.tsx(35,9): error TS2353: Object literal may only specify known properties, and 'totalYearsInCompany' does not exist in type 'SalaryFormData | (() => SalaryFormData)'.
+src/pages/job-seeker/companies/Companies.tsx(5,5): error TS6133: 'Briefcase' is declared but its value is never read.
+src/pages/job-seeker/companies/Companies.tsx(6,5): error TS6133: 'Users' is declared but its value is never read.
+src/pages/job-seeker/companies/Companies.tsx(7,5): error TS6133: 'ArrowRight' is declared but its value is never read.
+src/pages/job-seeker/companies/Companies.tsx(21,5): error TS6133: 'setSortBy' is declared but its value is never read.
+src/pages/job-seeker/companies/Companies.tsx(24,15): error TS2614: Module '"../../../store/slices/companiesSlice"' has no exported member 'AppDispatch'. Did you mean to use 'import AppDispatch from "../../../store/slices/companiesSlice"' instead?
+src/pages/job-seeker/companies/Companies.tsx(24,28): error TS2614: Module '"../../../store/slices/companiesSlice"' has no exported member 'RootState'. Did you mean to use 'import RootState from "../../../store/slices/companiesSlice"' instead?
+src/pages/job-seeker/companies/Companies.tsx(402,49): error TS7006: Parameter 'company' implicitly has an 'any' type.
+src/pages/job-seeker/companies/Companies.tsx(402,58): error TS7006: Parameter 'index' implicitly has an 'any' type.
+src/store/slices/companiesSlice.ts(432,59): error TS6133: 'state' is declared but its value is never read.
+src/store/slices/companiesSlice.ts(458,52): error TS6133: 'state' is declared but its value is never read.
+src/store/slices/companiesSlice.ts(504,52): error TS6133: 'state' is declared but its value is never read.
+src/store/slices/companiesSlice.ts(510,53): error TS6133: 'state' is declared but its value is never read.
+src/store/slices/companiesSlice.ts(515,55): error TS6133: 'state' is declared but its value is never read.
+src/store/slices/companiesSlice.ts(521,56): error TS6133: 'state' is declared but its value is never read.
+src/store/slices/companiesSlice.ts(521,63): error TS6133: 'action' is declared but its value is never read.
+src/store/slices/companiesSlice.ts(535,56): error TS6133: 'state' is declared but its value is never read.
+src/store/slices/companiesSlice.ts(541,57): error TS6133: 'state' is declared but its value is never read.
+src/store/slices/companiesSlice.ts(549,64): error TS6133: 'action' is declared but its value is never read.
+src/store/slices/companiesSlice.ts(559,56): error TS6133: 'state' is declared but its value is never read.
+src/store/slices/companiesSlice.ts(565,57): error TS6133: 'state' is declared but its value is never read.
+src/store/slices/companiesSlice.ts(573,66): error TS6133: 'action' is declared but its value is never read.

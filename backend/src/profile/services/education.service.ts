@@ -7,46 +7,53 @@ import { UpdateEducationDto } from '../dto/education/update-education.dto';
 
 @Injectable()
 export class EducationService {
-    constructor(
-        @InjectRepository(Education)
-        private educationRepository: Repository<Education>,
-    ) { }
+  constructor(
+    @InjectRepository(Education)
+    private educationRepository: Repository<Education>,
+  ) {}
 
-    async create(resumeId: number, createEducationDto: CreateEducationDto): Promise<Education> {
-        const education = this.educationRepository.create({
-            ...createEducationDto,
-            resume_id: resumeId,
-        });
-        return this.educationRepository.save(education);
+  async create(
+    resumeId: number,
+    createEducationDto: CreateEducationDto,
+  ): Promise<Education> {
+    const education = this.educationRepository.create({
+      ...createEducationDto,
+      resume_id: resumeId,
+    });
+    return this.educationRepository.save(education);
+  }
+
+  async findAllByResume(resumeId: number): Promise<Education[]> {
+    return this.educationRepository.find({
+      where: { resume_id: resumeId },
+      order: { start_date: 'DESC' },
+    });
+  }
+
+  async findOne(id: number, resumeId: number): Promise<Education> {
+    const education = await this.educationRepository.findOne({
+      where: { id, resume_id: resumeId },
+    });
+
+    if (!education) {
+      throw new NotFoundException(`Education with ID ${id} not found`);
     }
 
-    async findAllByResume(resumeId: number): Promise<Education[]> {
-        return this.educationRepository.find({
-            where: { resume_id: resumeId },
-            order: { start_date: 'DESC' },
-        });
-    }
+    return education;
+  }
 
-    async findOne(id: number, resumeId: number): Promise<Education> {
-        const education = await this.educationRepository.findOne({
-            where: { id, resume_id: resumeId },
-        });
+  async update(
+    id: number,
+    resumeId: number,
+    updateEducationDto: UpdateEducationDto,
+  ): Promise<Education> {
+    const education = await this.findOne(id, resumeId);
+    Object.assign(education, updateEducationDto);
+    return this.educationRepository.save(education);
+  }
 
-        if (!education) {
-            throw new NotFoundException(`Education with ID ${id} not found`);
-        }
-
-        return education;
-    }
-
-    async update(id: number, resumeId: number, updateEducationDto: UpdateEducationDto): Promise<Education> {
-        const education = await this.findOne(id, resumeId);
-        Object.assign(education, updateEducationDto);
-        return this.educationRepository.save(education);
-    }
-
-    async remove(id: number, resumeId: number): Promise<void> {
-        const education = await this.findOne(id, resumeId);
-        await this.educationRepository.remove(education);
-    }
+  async remove(id: number, resumeId: number): Promise<void> {
+    const education = await this.findOne(id, resumeId);
+    await this.educationRepository.remove(education);
+  }
 }

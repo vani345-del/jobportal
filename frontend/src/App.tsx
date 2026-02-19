@@ -15,23 +15,26 @@ import OnboardingSuccess from './pages/onboarding/OnboardingSuccess'
 import SSOCallback from './pages/SSOCallback'
 import UserSync from './components/UserSync'
 import ProfilePage from './pages/job-seeker/ProfilePage'
+import PlaceholderPage from './pages/job-seeker/PlaceholderPage'
 import JobsPage from './pages/job-seeker/JobsPage'
 import MyJobs from './pages/job-seeker/MyJobs'
-import Companies from './pages/job-seeker/Companies'
+import Companies from './pages/job-seeker/companies/Companies'
+import CompanyDetails from './pages/job-seeker/companies/CompanyDetails'
+import AddSalary from './pages/job-seeker/companies/AddSalary'
+import AddBenefits from './pages/job-seeker/companies/AddBenefits'
 import CareerHub from './pages/job-seeker/CareerHub'
-import ResumeBuilder from './pages/job-seeker/ResumeBuilder'
 import SuccessStories from './pages/job-seeker/SuccessStories'
-import PlaceholderPage from './pages/job-seeker/PlaceholderPage'
+import ResumeBuilder from './pages/job-seeker/ResumeBuilder'
 
 export default function App() {
   return (
     <BrowserRouter>
       <SSOProvider>
+        <UserSync />
         <ToastProvider>
-          <UserSync />
           <OnboardingProvider>
             <Routes>
-              {/* ... routes ... */}
+              {/* Dashboard & Onboarding Routes - ALL PROTECTED */}
               <Route path="/" element={<Home />} />
               <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
@@ -43,16 +46,17 @@ export default function App() {
                 <Route path="success" element={<ProtectedRoute><OnboardingSuccess /></ProtectedRoute>} />
               </Route>
 
-              {/* Feature Routes - PROTECTED */}
+              {/* Feature Pages - PROTECTED */}
               <Route path="/jobs" element={<ProtectedRoute><JobsPage /></ProtectedRoute>} />
               <Route path="/my-jobs" element={<ProtectedRoute><MyJobs /></ProtectedRoute>} />
               <Route path="/companies" element={<ProtectedRoute><Companies /></ProtectedRoute>} />
-              <Route path="/resume-builder" element={<ProtectedRoute><ResumeBuilder /></ProtectedRoute>} />
+              <Route path="/companies/:id" element={<ProtectedRoute><CompanyDetails /></ProtectedRoute>} />
+              <Route path="/companies/:id/add-salary" element={<ProtectedRoute><AddSalary /></ProtectedRoute>} />
+              <Route path="/companies/:id/add-benefits" element={<ProtectedRoute><AddBenefits /></ProtectedRoute>} />
               <Route path="/career-hub" element={<ProtectedRoute><CareerHub /></ProtectedRoute>} />
-              <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />
-
-              {/* Remaining Placeholders */}
               <Route path="/resources" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
+              <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />
+              <Route path="/resume-builder" element={<ProtectedRoute><ResumeBuilder /></ProtectedRoute>} />
               <Route path="/notifications" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
               <Route path="/ats-check" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
               <Route path="/consultation" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
@@ -69,6 +73,7 @@ export default function App() {
             </Routes>
           </OnboardingProvider>
         </ToastProvider>
+
       </SSOProvider>
     </BrowserRouter>
   )

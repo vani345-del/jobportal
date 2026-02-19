@@ -1,26 +1,35 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToMany, CreateDateColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  OneToMany,
+  CreateDateColumn,
+} from 'typeorm';
 import { UserSubscription } from './user-subscription.entity';
 
 @Entity({ name: 'subscriptions', schema: 'md' })
 export class Subscription {
-    @PrimaryGeneratedColumn()
-    id: number;
+  @PrimaryGeneratedColumn()
+  id: number;
 
-    @Column({ unique: true })
-    name: string; // free, basic, premium
+  @Column({ unique: true })
+  name: string; // free, basic, premium
 
-    @Column('decimal', { precision: 10, scale: 2 })
-    price: number;
+  @Column('decimal', { precision: 10, scale: 2 })
+  price: number;
 
-    @Column()
-    duration_days: number;
+  @Column()
+  duration_days: number;
 
-    @Column('jsonb', { nullable: true })
-    features: any;
+  @Column('jsonb', { nullable: true })
+  features: any;
 
-    @CreateDateColumn()
-    created_at: Date;
+  @CreateDateColumn()
+  created_at: Date;
 
-    @OneToMany(() => UserSubscription, (userSubscription) => userSubscription.subscription)
-    userSubscriptions: UserSubscription[];
+  @OneToMany(
+    () => UserSubscription,
+    (userSubscription) => userSubscription.subscription,
+  )
+  userSubscriptions: UserSubscription[];
 }

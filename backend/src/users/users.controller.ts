@@ -33,8 +33,6 @@ export class UsersController {
             currentCompany: user.current_company,
             currentCompanyStartDate: user.current_company_start_date,
             university: user.university,
-            degree: user.degree,
-            fieldOfStudy: user.field_of_study,
             industry: user.industry,
             location: user.location,
             currentlyActiveOn: user.currently_active_on,
