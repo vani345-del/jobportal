@@ -22,6 +22,8 @@ import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ProfileSkill } from '../entities/profile-skill.entity';
 import { IndustryService } from '../services/industry.service';
+import { DegreeService } from '../services/degree.service';
+import { FieldOfStudyService } from '../services/field-of-study.service';
 
 @Controller('profile')
 @UseGuards(ClerkAuthGuard)
@@ -35,6 +37,8 @@ export class ProfileController {
         private readonly skillsService: SkillsService,
         private readonly usersService: UsersService,
         private readonly industryService: IndustryService,
+        private readonly degreeService: DegreeService,
+        private readonly fieldOfStudyService: FieldOfStudyService,
         @InjectRepository(Resume)
         private readonly resumeRepository: Repository<Resume>,
     ) {
@@ -406,5 +410,15 @@ export class ProfileController {
     @Get('master/industries')
     async getMasterIndustries() {
         return this.industryService.findAll();
+    }
+
+    @Get('master/degrees')
+    async getMasterDegrees() {
+        return this.degreeService.findAll();
+    }
+
+    @Get('master/fields-of-study')
+    async getMasterFieldsOfStudy() {
+        return this.fieldOfStudyService.findAll();
     }
 }

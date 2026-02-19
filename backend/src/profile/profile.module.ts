@@ -15,17 +15,21 @@ import { Publication } from './entities/publication.entity';
 import { Skill } from './entities/skill.entity';
 import { ProfileSkill } from './entities/profile-skill.entity';
 import { Industry } from './entities/industry.entity';
+import { Degree } from './entities/degree.entity';
+import { FieldOfStudy } from './entities/field-of-study.entity';
 import { SkillsService } from './services/skills.service';
 import { IndustryService } from './services/industry.service';
+import { DegreeService } from './services/degree.service';
+import { FieldOfStudyService } from './services/field-of-study.service';
 import { UsersModule } from '../users/users.module';
 
 @Module({
     imports: [
-        TypeOrmModule.forFeature([Experience, Project, Education, Certification, Publication, Resume, Skill, ProfileSkill, Industry]),
+        TypeOrmModule.forFeature([Experience, Project, Education, Certification, Publication, Resume, Skill, ProfileSkill, Industry, Degree, FieldOfStudy]),
         UsersModule,
     ],
     controllers: [ProfileController],
-    providers: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService],
-    exports: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService],
+    providers: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService, DegreeService, FieldOfStudyService],
+    exports: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService, DegreeService, FieldOfStudyService],
 })
 export class ProfileModule { }

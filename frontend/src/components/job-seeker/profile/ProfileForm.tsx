@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Search, Plus, Calendar, GraduationCap, User, X, BookOpen } from 'lucide-react';
 import SearchableSelect from '../../common/SearchableSelect';
+import LocationInput from '../common/LocationInput';
 import { useAuth } from '@clerk/clerk-react';
 import { useDispatch } from 'react-redux';
 import type { AppDispatch } from '../../../store';
@@ -403,6 +404,9 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                 university: formData.university,
                 industry: formData.industry,
                 location: formData.location,
+                city: formData.city,
+                state: formData.state,
+                country: formData.country,
                 currently_active_on: formData.currently_active_on,
                 website_url: formData.website_url,
                 website_label: formData.website_label,
@@ -629,6 +633,17 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 </label>
                             </div>
 
+                            {/* Location */}
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Location</label>
+                                <LocationInput
+                                    type="city"
+                                    value={formData.location || ''}
+                                    onChange={(val) => setFormData(prev => ({ ...prev, location: val }))}
+                                    placeholder="City, State"
+                                />
+                            </div>
+
                             {/* Description */}
                             <div>
                                 <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Description</label>
@@ -766,17 +781,12 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         {/* Location */}
                         <div>
                             <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Location *</label>
-                            <div className="relative">
-                                <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
-                                <input
-                                    name="location"
-                                    type="text"
-                                    onChange={handleChange}
-                                    value={formData.location || ''}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
-                                    placeholder="Chennai, TamilNadu"
-                                />
-                            </div>
+                            <LocationInput
+                                type="city"
+                                value={formData.location || ''}
+                                onChange={(val) => setFormData(prev => ({ ...prev, location: val }))}
+                                placeholder="Chennai, TamilNadu"
+                            />
                         </div>
 
                         {/* Grade/GPA */}
@@ -1327,24 +1337,38 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         {/* 4. Location */}
                         <div className="space-y-4">
                             <div className="flex items-center gap-2 mb-3">
-                                {/* Target icon or similar */}
                                 <div className="text-[#059669]">
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
                                 </div>
                                 <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-2xl">Location</h3>
                             </div>
 
-                            <div>
-                                <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Current Location*</label>
-                                <div className="relative">
-                                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 2xl:w-6 2xl:h-6" />
-                                    <input
-                                        name="location"
-                                        type="text"
-                                        onChange={handleChange}
-                                        value={formData.location || ''}
-                                        className="w-full border border-gray-200 rounded-lg py-2.5 pl-9 pr-3 text-sm 2xl:py-4 2xl:pl-12 2xl:pr-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
-                                        placeholder="Search your current location"
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 2xl:gap-10">
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">City*</label>
+                                    <LocationInput
+                                        type="city"
+                                        value={formData.city || ''}
+                                        onChange={(val) => setFormData(prev => ({ ...prev, city: val }))}
+                                        placeholder="Search City"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">State*</label>
+                                    <LocationInput
+                                        type="state"
+                                        value={formData.state || ''}
+                                        onChange={(val) => setFormData(prev => ({ ...prev, state: val }))}
+                                        placeholder="Search State"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Country*</label>
+                                    <LocationInput
+                                        type="country"
+                                        value={formData.country || ''}
+                                        onChange={(val) => setFormData(prev => ({ ...prev, country: val }))}
+                                        placeholder="Search Country"
                                     />
                                 </div>
                             </div>

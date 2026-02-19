@@ -1,3 +1,12 @@
+declare global {
+  interface Window {
+    // any global window extensions if needed
+  }
+}
+
+declare module '@geoapify/react-geocoder-autocomplete';
+declare module '@geoapify/geocoder-autocomplete';
+
 import { Provider } from 'react-redux'
 import store from './store'
 import { StrictMode } from 'react'

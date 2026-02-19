@@ -43,6 +43,15 @@ export class User {
     location: string;
 
     @Column({ nullable: true })
+    city: string;
+
+    @Column({ nullable: true })
+    state: string;
+
+    @Column({ nullable: true })
+    country: string;
+
+    @Column({ nullable: true })
     currently_active_on: string;
 
     @Column({ nullable: true })

@@ -1,50 +1,106 @@
 import React from 'react';
-import { usePlacesWidget } from 'react-google-autocomplete';
+import { GeoapifyGeocoderAutocomplete, GeoapifyContext } from '@geoapify/react-geocoder-autocomplete';
+import '@geoapify/geocoder-autocomplete/styles/minimal.css';
 import { MapPin } from 'lucide-react';
 
-interface LocationInputProps {
+export interface LocationInputProps {
     value: string;
     onChange: (value: string) => void;
     placeholder?: string;
     className?: string;
     iconClassName?: string;
-    libraries?: ("places" | "drawing" | "geometry" | "localContext" | "visualization")[];
+    type?: 'city' | 'state' | 'country' | 'amenity' | 'building' | 'street' | 'suburb' | 'district' | 'postcode';
 }
 
 const LocationInput: React.FC<LocationInputProps> = ({
     value,
     onChange,
     placeholder = "Eg: City, State",
-    className = "w-full pl-11 pr-4 py-3 bg-white rounded-xl border border-gray-200 outline-none focus:border-[#059669] focus:ring-2 focus:ring-green-50 transition-all placeholder-gray-400 font-medium",
-    iconClassName = "absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#059669] transition-colors",
+    className = "",
+    iconClassName = "absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#059669] transition-colors z-10",
+    type = "city",
 }) => {
-    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+    const apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY;
 
-    const { ref } = usePlacesWidget({
-        apiKey: apiKey,
-        onPlaceSelected: (place) => {
-            if (place.formatted_address) {
-                onChange(place.formatted_address);
-            } else if (place.name) {
-                onChange(place.name);
+    const onPlaceSelect = (selection: any) => {
+        if (selection && selection.properties) {
+            const { city, state, country, formatted } = selection.properties;
+            let displayValue = formatted;
+
+            if (type === 'city') {
+                displayValue = city || formatted;
+            } else if (type === 'state') {
+                displayValue = state || formatted;
+            } else if (type === 'country') {
+                displayValue = country || formatted;
+            } else if (city && state) {
+                displayValue = `${city}, ${state}`;
             }
-        },
-        options: {
-            types: ['(cities)'], // Adjust types as needed (cities, address, etc.)
-        },
-    });
+
+            onChange(displayValue);
+        }
+    };
+
+    const onInputChange = (val: string) => {
+        onChange(val);
+    };
 
     return (
-        <div className="relative group">
+        <div className={`relative group geoapify-input-wrapper ${className}`}>
             <MapPin className={iconClassName} size={18} />
-            <input
-                ref={ref as any}
-                type="text"
-                placeholder={placeholder}
-                className={className}
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-            />
+            <GeoapifyContext apiKey={apiKey}>
+                <GeoapifyGeocoderAutocomplete
+                    placeholder={placeholder}
+                    value={value}
+                    type={type}
+                    lang="en"
+                    limit={5}
+                    placeSelect={onPlaceSelect}
+                    inputChange={onInputChange}
+                />
+            </GeoapifyContext>
+            <style>{`
+                .geoapify-input-wrapper .geoapify-autocomplete-input {
+                    width: 100% !important;
+                    padding-left: 2.75rem !important;
+                    padding-right: 1rem !important;
+                    padding-top: 0.75rem !important;
+                    padding-bottom: 0.75rem !important;
+                    background-color: white !important;
+                    border-radius: 0.75rem !important;
+                    border: 1px solid #e5e7eb !important;
+                    outline: none !important;
+                    transition: all 0.2s !important;
+                    font-size: 0.875rem !important;
+                    font-weight: 500 !important;
+                    color: #374151 !important;
+                }
+                .geoapify-input-wrapper .geoapify-autocomplete-input:focus {
+                    border-color: #059669 !important;
+                    box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.05) !important;
+                }
+                .geoapify-input-wrapper .geoapify-autocomplete-items {
+                    border-radius: 0.75rem !important;
+                    margin-top: 0.25rem !important;
+                    border: 1px solid #e5e7eb !important;
+                    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1) !important;
+                    z-index: 50 !important;
+                    position: absolute !important;
+                    width: 100% !important;
+                    background: white !important;
+                }
+                .geoapify-input-wrapper .geoapify-autocomplete-item {
+                    padding: 0.5rem 1rem !important;
+                    font-size: 0.875rem !important;
+                }
+                .geoapify-input-wrapper .geoapify-autocomplete-item:hover {
+                    background-color: #ECFDF5 !important;
+                    color: #059669 !important;
+                }
+                .geoapify-input-wrapper .geoapify-close-button {
+                    display: none !important;
+                }
+            `}</style>
         </div>
     );
 };

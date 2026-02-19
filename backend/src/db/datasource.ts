@@ -16,6 +16,7 @@ import { Skill } from '../profile/entities/skill.entity';
 import { ProfileSkill } from '../profile/entities/profile-skill.entity';
 import { Degree } from '../profile/entities/degree.entity';
 import { FieldOfStudy } from '../profile/entities/field-of-study.entity';
+import { Industry } from '../profile/entities/industry.entity';
 import { Company } from '../schedulingjobs/jobs/entities/company.entity';
 import { RawJob } from '../schedulingjobs/jobs/entities/raw-job.entity';
 import { CompanyReview } from '../schedulingjobs/jobs/entities/company-review.entity';
@@ -63,6 +64,7 @@ export const connectionSource = new DataSource({
     ProfileSkill,
     Degree,
     FieldOfStudy,
+    Industry,
     Company,
     RawJob,
     CompanyReview,
