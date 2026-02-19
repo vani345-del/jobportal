@@ -63,7 +63,7 @@ export class CompaniesService {
     };
 
     // Handle employment_type mapping if it's a string
-    let employmentType = createReviewDto.employment_type;
+    let employmentType: any = createReviewDto.employment_type;
     if (typeof employmentType === 'string') {
       employmentType = employmentTypeMap[employmentType] || null;
     }
@@ -667,7 +667,7 @@ export class CompaniesService {
     } as any);
 
     this.logger.log(`[createSalary] DTO total_company_experience: ${createSalaryDto.total_company_experience}`);
-    this.logger.log(`[createSalary] Entity totalCompanyExperience: ${salary.totalCompanyExperience}`);
+    this.logger.log(`[createSalary] Entity totalCompanyExperience: ${(salary as any).totalCompanyExperience}`);
     this.logger.log(`[createSalary] Full DTO keys: ${Object.keys(createSalaryDto).join(', ')}`);
 
     const saved = await this.salariesRepository.save(salary);
@@ -712,7 +712,7 @@ export class CompaniesService {
       benProfDegreeAssist: dto.ben_prof_degree_assist,
       isConsent: dto.is_consent,
       status: 'published',
-    });
+    } as any);
 
     const saved = await this.benefitsRepository.save(submission);
     return Array.isArray(saved) ? saved[0] : saved;
