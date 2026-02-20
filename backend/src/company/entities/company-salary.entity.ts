@@ -34,9 +34,6 @@ export class CompanySalary {
     officeLocation: string;
 
 
-    @Column({ name: 'total_experience_years', type: 'numeric', precision: 4, scale: 1, nullable: true })
-    totalExperienceYears: number;
-
     @Column({ name: 'total_company_experience', type: 'numeric', precision: 4, scale: 1, nullable: true })
     totalCompanyExperience: number;
 

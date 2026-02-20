@@ -96,9 +96,6 @@ export class CompanyReview {
     @Column({ type: 'smallint', nullable: true })
     employment_type: number;
 
-    @Column({ type: 'varchar', nullable: true })
-    role: string;
-
     @Column({ type: 'bigint', nullable: true })
     job_role_id: number;
 

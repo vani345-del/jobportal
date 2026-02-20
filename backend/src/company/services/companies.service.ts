@@ -541,7 +541,7 @@ export class CompaniesService {
           employmentType: s.employmentType,
           isCurrentEmployee: s.isCurrentEmployee,
           gender: s.gender,
-          experience: s.totalExperienceYears || 0,
+          experience: s.totalCompanyExperience || 0,
           totalCompanyExperience: s.totalCompanyExperience || 0,
           workingPeriodStart: s.workingPeriodStart,
           workingPeriodEnd: s.workingPeriodEnd,
@@ -576,7 +576,7 @@ export class CompaniesService {
         const minSalary = Math.min(...amounts);
         const maxSalary = Math.max(...amounts);
         const avgSalary = amounts.reduce((a, b) => a + b, 0) / amounts.length;
-        const exps = entries.map((e) => parseFloat(String(e.totalExperienceYears)) || 0);
+        const exps = entries.map((e) => parseFloat(String(e.totalCompanyExperience)) || 0);
         const location = entries[0].officeLocation || 'Not specified';
 
         return {
@@ -640,7 +640,7 @@ export class CompaniesService {
       jobTitle: createSalaryDto.job_title,
       department: createSalaryDto.department || null,
       officeLocation: createSalaryDto.office_location || null,
-      totalExperienceYears: createSalaryDto.total_experience_years ?? null,
+
       totalCompanyExperience: createSalaryDto.total_company_experience ?? null,
       employmentType: createSalaryDto.employment_type || null,
       isCurrentEmployee: createSalaryDto.is_current_employee ?? true,
@@ -685,7 +685,6 @@ export class CompaniesService {
       jobRoleId: dto.job_role_id,
       department: dto.department,
       officeLocation: dto.office_location,
-      totalExperienceYears: dto.total_experience_years,
       totalCompanyExperience: dto.total_company_experience,
       gender: dto.gender,
       employmentType: dto.employment_type,

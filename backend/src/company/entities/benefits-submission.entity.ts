@@ -39,9 +39,6 @@ export class BenefitsSubmission {
     @Column({ name: 'office_location', type: 'varchar', nullable: true })
     officeLocation: string;
 
-    @Column({ name: 'total_experience_years', type: 'numeric', nullable: true })
-    totalExperienceYears: number;
-
     @Column({ name: 'total_company_experience', type: 'numeric', nullable: true })
     totalCompanyExperience: number;
 

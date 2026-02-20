@@ -5,7 +5,7 @@ import {
     CreateDateColumn,
 } from 'typeorm';
 
-@Entity({ name: 'industry', schema: 'md' })
+@Entity({ name: 'industries', schema: 'md' })
 export class Industry {
     @PrimaryGeneratedColumn({ type: 'bigint' })
     id: number;
