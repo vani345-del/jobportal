@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Search, Plus, ChevronLeft, ChevronRight, Star, MapPin } from 'lucide-react';
+import { SiTicktick } from 'react-icons/si';
+import { RxCrossCircled } from 'react-icons/rx';
 import { fetchCompanyBenefits } from '../../../store/slices/companiesSlice';
 import type { AppDispatch, RootState } from '../../../store';
 import { BENEFITS_LIST } from './BenefitsForm/types';
@@ -64,18 +66,25 @@ const BenefitReviewCard: React.FC<BenefitReviewCardProps> = ({ submission }) => 
     const experienceText = submission.experienceText || submission.experience_text;
     const jobTitle = submission.jobTitle || submission.job_title;
     const createdOn = submission.createdOn || submission.created_on;
+    const isAnonymous = submission.isAnonymous ?? submission.is_anonymous ?? true;
+
+    // Combine all benefits for display: offered first, then not-offered
+    const allBenefits = [
+        ...offeredBenefits.map(b => ({ ...b, offered: true })),
+        ...notOfferedBenefits.map(b => ({ ...b, offered: false })),
+    ];
 
     return (
         <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm hover:shadow-md transition-shadow">
             {/* Header: Rating + Date */}
-            <div className="flex items-start justify-between mb-3">
+            <div className="flex items-start justify-between mb-2">
                 <div className="flex items-center gap-2">
-                    <span className="text-lg font-bold text-gray-900">{rating.toFixed(1)}</span>
+                    <span className="text-base font-bold text-gray-900">{rating.toFixed(1)}</span>
                     <div className="flex items-center gap-0.5">
                         {[1, 2, 3, 4, 5].map((star) => (
                             <Star
                                 key={star}
-                                size={16}
+                                size={14}
                                 className={
                                     star <= rating
                                         ? 'text-[#F59E0B] fill-[#F59E0B]'
@@ -92,33 +101,35 @@ const BenefitReviewCard: React.FC<BenefitReviewCardProps> = ({ submission }) => 
             </div>
 
             {/* Job Title */}
-            <h3 className="text-xl font-bold text-gray-900 mb-3">{jobTitle}</h3>
+            <h3 className="text-lg font-bold text-gray-900 mb-3">
+                {isAnonymous ? 'Anonymous Employee' : jobTitle}
+            </h3>
 
             {/* Tags: Employment status, Experience, Location */}
-            <div className="flex flex-wrap gap-2 mb-5">
+            <div className="flex flex-wrap gap-2 mb-4">
                 {isCurrentEmployee && companyExp > 0 && (
-                    <span className="px-3 py-1.5 bg-[#ECFDF5] text-[#059669] text-xs font-bold rounded-full border border-green-200">
+                    <span className="px-3 py-1 bg-[#ECFDF5] text-[#059669] text-xs font-bold rounded-full border border-green-200">
                         Current employee, {formatExperience(companyExp)}
                     </span>
                 )}
                 {isCurrentEmployee && !companyExp && (
-                    <span className="px-3 py-1.5 bg-[#ECFDF5] text-[#059669] text-xs font-bold rounded-full border border-green-200">
+                    <span className="px-3 py-1 bg-[#ECFDF5] text-[#059669] text-xs font-bold rounded-full border border-green-200">
                         Current employee
                     </span>
                 )}
                 {!isCurrentEmployee && companyExp > 0 && (
-                    <span className="px-3 py-1.5 bg-gray-50 text-gray-600 text-xs font-bold rounded-full border border-gray-200">
+                    <span className="px-3 py-1 bg-gray-50 text-gray-600 text-xs font-bold rounded-full border border-gray-200">
                         Former employee, {formatExperience(companyExp)}
                     </span>
                 )}
                 {!isCurrentEmployee && !companyExp && (
-                    <span className="px-3 py-1.5 bg-gray-50 text-gray-600 text-xs font-bold rounded-full border border-gray-200">
+                    <span className="px-3 py-1 bg-gray-50 text-gray-600 text-xs font-bold rounded-full border border-gray-200">
                         Former employee
                     </span>
                 )}
                 {location && (
-                    <span className="px-3 py-1.5 bg-[#FFF7ED] text-[#EA580C] text-xs font-bold rounded-full border border-orange-200 flex items-center gap-1">
-                        <MapPin size={12} />
+                    <span className="px-3 py-1 bg-[#FFF7ED] text-[#EA580C] text-xs font-bold rounded-full border border-orange-200 flex items-center gap-1">
+                        <MapPin size={11} />
                         {location}
                     </span>
                 )}
@@ -126,40 +137,46 @@ const BenefitReviewCard: React.FC<BenefitReviewCardProps> = ({ submission }) => 
 
             {/* Experience Text */}
             {experienceText && (
-                <div className="mb-5">
-                    <h4 className="text-sm font-bold text-[#059669] mb-1.5">Experience</h4>
-                    <p className="text-sm text-gray-600 leading-relaxed">{experienceText}</p>
+                <div className="mb-4">
+                    <h4 className="text-sm font-bold text-[#059669] mb-1">Experience</h4>
+                    <p className="text-xs text-gray-600 leading-relaxed">{experienceText}</p>
                 </div>
             )}
 
             {/* Benefits Offered */}
-            {(offeredBenefits.length > 0 || notOfferedBenefits.length > 0) && (
+            {allBenefits.length > 0 && (
                 <div>
-                    <h4 className="text-sm font-bold text-gray-700 mb-3">Benefits Offered*</h4>
-                    <div className="flex flex-wrap gap-2">
-                        {offeredBenefits.map((benefit) => {
+                    <h4 className="text-sm font-bold text-gray-800 mb-3">Benefits Offered*</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {allBenefits.map((benefit) => {
                             const colors = BENEFIT_PILL_COLORS[benefit.key] || { bg: '#F0FDF4', text: '#166534', iconColor: '#22C55E' };
-                            return (
-                                <span
-                                    key={benefit.key}
-                                    className="px-3 py-1.5 text-xs font-semibold rounded-full flex items-center gap-1.5"
-                                    style={{ backgroundColor: colors.bg, color: colors.text }}
-                                >
-                                    {benefit.label}
-                                    <span style={{ color: colors.iconColor }} className="font-bold">✓</span>
-                                </span>
-                            );
-                        })}
-                        {notOfferedBenefits.map((benefit) => {
-                            return (
-                                <span
-                                    key={benefit.key}
-                                    className="px-3 py-1.5 text-xs font-semibold rounded-full flex items-center gap-1.5 bg-red-50 text-red-700"
-                                >
-                                    {benefit.label}
-                                    <span className="text-red-500 font-bold">✗</span>
-                                </span>
-                            );
+
+                            if (benefit.offered) {
+                                // Offered pill with emoji + green tick
+                                return (
+                                    <div
+                                        key={benefit.key}
+                                        className="flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold"
+                                        style={{ backgroundColor: colors.bg, color: colors.text }}
+                                    >
+                                        <span className="text-sm shrink-0">{benefit.emoji}</span>
+                                        <span className="truncate flex-1">{benefit.label}</span>
+                                        <SiTicktick className="text-[#059669] shrink-0" size={14} />
+                                    </div>
+                                );
+                            } else {
+                                // Not-offered pill with emoji + red cross
+                                return (
+                                    <div
+                                        key={benefit.key}
+                                        className="flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold bg-red-50 text-red-700"
+                                    >
+                                        <span className="text-sm shrink-0">{benefit.emoji}</span>
+                                        <span className="truncate flex-1">{benefit.label}</span>
+                                        <RxCrossCircled className="text-red-500 shrink-0" size={16} />
+                                    </div>
+                                );
+                            }
                         })}
                     </div>
                 </div>
@@ -275,8 +292,8 @@ const CompanyBenefitsTab: React.FC<CompanyBenefitsTabProps> = ({ companyName: _c
                                         key={pageNum}
                                         onClick={() => setCurrentPage(pageNum)}
                                         className={`w-10 h-10 rounded-lg text-sm font-bold transition-all ${currentPage === pageNum
-                                                ? 'bg-[#059669] text-white shadow-sm'
-                                                : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
+                                            ? 'bg-[#059669] text-white shadow-sm'
+                                            : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
                                             }`}
                                     >
                                         {pageNum}

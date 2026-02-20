@@ -43,7 +43,8 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
             culture: 0,
             diversity: 0
         },
-        consent: false
+        consent: false,
+        isAnonymous: true
     });
 
     // --- Job Role Autocomplete ---
@@ -187,7 +188,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
             diversity_inclusion: formData.ratings.diversity,
             recommend_company: formData.recommendation === 'recommended' ? 1 : formData.recommendation === 'neutral' ? 2 : 0,
             is_consent: formData.consent,
-            is_anonymous: true
+            is_anonymous: formData.isAnonymous
         };
 
         try {
@@ -231,7 +232,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                 exit={{ opacity: 0 }}
                 className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto"
             >
-                <div className="bg-[#FDFBF7] w-full max-w-3xl rounded-3xl shadow-2xl relative flex flex-col max-h-[95vh]">
+                <div className="bg-panda-form w-full max-w-3xl rounded-3xl shadow-2xl relative flex flex-col max-h-[95vh]">
 
                     {/* Header */}
                     <div className="p-6 pb-2">
@@ -536,6 +537,38 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                                 </div>
                             </div>
 
+                            {/* Anonymous Toggle */}
+                            <div className="mb-6 pt-2">
+                                <h3 className="text-base font-bold text-gray-900 mb-4">Privacy</h3>
+                                <div
+                                    onClick={() => setFormData(prev => ({ ...prev, isAnonymous: !prev.isAnonymous }))}
+                                    className={`flex items-center gap-4 p-4 rounded-2xl border cursor-pointer transition-all ${formData.isAnonymous
+                                        ? 'bg-green-50 border-[#059669]/30'
+                                        : 'bg-white border-gray-200 hover:border-gray-300'
+                                        }`}
+                                >
+                                    <div className={`w-12 h-12 rounded-full flex items-center justify-center transition-colors ${formData.isAnonymous ? 'bg-[#059669] text-white' : 'bg-gray-100 text-gray-400'
+                                        }`}>
+                                        {formData.isAnonymous ? '🙈' : '👁️'}
+                                    </div>
+                                    <div className="flex-1">
+                                        <p className="font-bold text-gray-900 text-sm">
+                                            {formData.isAnonymous ? 'Anonymous Review' : 'Public Review'}
+                                        </p>
+                                        <p className="text-xs text-gray-500">
+                                            {formData.isAnonymous
+                                                ? 'Your name and identity will be hidden'
+                                                : 'Your name and role will be visible to others'}
+                                        </p>
+                                    </div>
+                                    <div className={`w-12 h-6 rounded-full relative transition-colors ${formData.isAnonymous ? 'bg-[#059669]' : 'bg-gray-300'
+                                        }`}>
+                                        <div className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${formData.isAnonymous ? 'left-7' : 'left-1'
+                                            }`} />
+                                    </div>
+                                </div>
+                            </div>
+
                             {/* Consent */}
                             <div className="mb-0 pt-2">
                                 <h3 className="text-base font-bold text-gray-900 mb-4">Consent & Submit</h3>
@@ -553,7 +586,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                             </div>
 
                             {/* Footer */}
-                            <div className="flex justify-end gap-4 pt-8 sticky bottom-0 bg-[#FDFBF7]/95 backdrop-blur-sm pb-2 z-10">
+                            <div className="flex justify-end gap-4 pt-8 sticky bottom-0 bg-panda-form/95 backdrop-blur-sm pb-2 z-10">
                                 <button
                                     onClick={onClose}
                                     className="px-8 py-3 rounded-lg bg-gray-200 text-gray-500 font-bold hover:bg-gray-300 transition-colors text-sm"

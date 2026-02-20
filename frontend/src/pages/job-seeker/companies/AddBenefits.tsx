@@ -139,7 +139,7 @@ const AddBenefits: React.FC = () => {
     const canSubmit = formData.isConsent && formData.jobRoleId && formData.overallBenefitsRating > 0;
 
     return (
-        <div className="min-h-screen bg-[#FDFBF7]">
+        <div className="min-h-screen bg-panda-beige">
             {/* Top Bar - Back link */}
             <div className="max-w-3xl mx-auto px-4 pt-6">
                 <button
@@ -189,7 +189,7 @@ const AddBenefits: React.FC = () => {
 
             {/* Form Card */}
             <div className="max-w-3xl mx-auto px-4 pb-12">
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 md:p-10">
+                <div className="bg-panda-form rounded-2xl shadow-sm border border-gray-100 p-6 md:p-10">
                     {/* Step Content */}
                     {step === 1 && (
                         <Step1RoleDetails

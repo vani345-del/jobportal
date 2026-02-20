@@ -337,7 +337,7 @@ const Companies = () => {
     };
 
     return (
-        <div className="min-h-screen bg-[#F3F1E4] font-[Inter,sans-serif]">
+        <div className="min-h-screen bg-panda-beige font-[Inter,sans-serif]">
             <DashboardNavbar />
 
             <motion.main

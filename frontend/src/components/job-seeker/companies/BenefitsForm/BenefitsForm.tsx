@@ -138,7 +138,7 @@ const BenefitsForm: React.FC<BenefitsFormProps> = ({ isOpen, onClose, companyNam
                 exit={{ opacity: 0 }}
                 className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto"
             >
-                <div className="bg-[#FDFBF7] w-full max-w-2xl rounded-3xl shadow-2xl relative flex flex-col max-h-[90vh]">
+                <div className="bg-panda-form w-full max-w-2xl rounded-3xl shadow-2xl relative flex flex-col max-h-[90vh]">
 
                     {/* Back to Company Link */}
                     <div className="px-6 pt-4">
@@ -164,8 +164,8 @@ const BenefitsForm: React.FC<BenefitsFormProps> = ({ isOpen, onClose, companyNam
                                     <div className="flex flex-col items-center">
                                         <div
                                             className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all ${step >= s.number
-                                                    ? 'bg-[#059669] text-white'
-                                                    : 'bg-gray-200 text-gray-500'
+                                                ? 'bg-[#059669] text-white'
+                                                : 'bg-gray-200 text-gray-500'
                                                 }`}
                                         >
                                             {s.number}
@@ -188,7 +188,7 @@ const BenefitsForm: React.FC<BenefitsFormProps> = ({ isOpen, onClose, companyNam
 
                     {/* Content */}
                     <div className="px-6 pb-4 overflow-y-auto custom-scrollbar flex-1">
-                        <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
+                        <div className="bg-panda-form rounded-2xl border border-gray-100 p-6 shadow-sm">
                             {step === 1 && (
                                 <Step1RoleDetails formData={formData} setFormData={setFormData} companyName={companyName} />
                             )}
@@ -196,7 +196,7 @@ const BenefitsForm: React.FC<BenefitsFormProps> = ({ isOpen, onClose, companyNam
                                 <Step2BenefitsRating formData={formData} setFormData={setFormData} />
                             )}
                             {step === 3 && (
-                                <Step3BenefitsOffered formData={formData} setFormData={setFormData} />
+                                <Step3BenefitsOffered formData={formData} setFormData={setFormData} companyName={companyName} />
                             )}
                             {step === 4 && (
                                 <Step4Confirm formData={formData} setFormData={setFormData} companyName={companyName} />
@@ -205,7 +205,7 @@ const BenefitsForm: React.FC<BenefitsFormProps> = ({ isOpen, onClose, companyNam
                     </div>
 
                     {/* Footer */}
-                    <div className="px-6 py-4 border-t border-gray-100 bg-white rounded-b-3xl flex justify-between items-center">
+                    <div className="bg-panda-form px-6 py-4 border-t border-gray-200/60 rounded-b-3xl flex justify-between items-center">
                         {step > 1 ? (
                             <button
                                 onClick={handleBack}

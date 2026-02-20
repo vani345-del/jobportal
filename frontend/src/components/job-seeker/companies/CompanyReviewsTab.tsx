@@ -22,6 +22,7 @@ export interface ReviewCardProps {
     location: string;
     date: string;
     isRecommended: boolean;
+    isAnonymous: boolean;
     pros: string;
     cons: string;
     likes?: number;
@@ -65,7 +66,9 @@ const ReviewCard: React.FC<{ review: ReviewCardProps }> = ({ review }) => {
                 <div className="p-1 bg-green-50 rounded-full">
                     <Briefcase size={14} className="text-[#059669]" />
                 </div>
-                <span className="font-medium">{review.role}</span>
+                <span className="font-medium">
+                    {review.isAnonymous ? 'Anonymous Employee' : review.role}
+                </span>
             </div>
 
             {/* Tags: Status, Tenure, Location */}
@@ -145,6 +148,7 @@ const CompanyReviewsTab: React.FC<CompanyReviewsTabProps> = ({ companyName, logo
         location: review.work_location || 'N/A',
         date: new Date(review.created_on).toLocaleDateString(),
         isRecommended: review.recommend_company === 1,
+        isAnonymous: review.is_anonymous ?? true,
         pros: review.pros,
         cons: review.cons,
         likes: review.helpful_count || 0,

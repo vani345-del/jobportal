@@ -121,9 +121,9 @@ const SalaryForm: React.FC<SalaryFormProps> = ({ isOpen, onClose, companyName, c
                 exit={{ opacity: 0 }}
                 className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto"
             >
-                <div className="bg-[#FDFBF7] w-full max-w-2xl rounded-3xl shadow-2xl relative flex flex-col max-h-[90vh]">
+                <div className="bg-panda-form w-full max-w-2xl rounded-3xl shadow-2xl relative flex flex-col max-h-[90vh]">
 
-                    <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-white rounded-t-3xl">
+                    <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-panda-form rounded-t-3xl">
                         <div className="flex items-center gap-3">
                             <span className="text-xl font-bold text-gray-900">Add Salary</span>
                         </div>
@@ -212,7 +212,7 @@ const SalaryForm: React.FC<SalaryFormProps> = ({ isOpen, onClose, companyName, c
                     </div>
 
                     {/* Footer */}
-                    <div className="p-6 border-t border-gray-100 bg-white rounded-b-3xl flex justify-between items-center z-10">
+                    <div className="p-6 border-t border-gray-100 bg-panda-form rounded-b-3xl flex justify-between items-center z-10">
                         {step > 1 ? (
                             <button
                                 onClick={handleBack}

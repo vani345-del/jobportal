@@ -86,7 +86,7 @@ const CompanyDetails = () => {
 
     if (status === 'loading' || !selectedCompany) {
         return (
-            <div className="min-h-screen bg-[#F3F1E4] flex items-center justify-center font-sans">
+            <div className="min-h-screen bg-panda-beige flex items-center justify-center font-sans">
                 <div className="w-10 h-10 border-4 border-[#059669] border-t-transparent rounded-full animate-spin"></div>
             </div>
         );
@@ -95,7 +95,7 @@ const CompanyDetails = () => {
     const company = selectedCompany;
 
     return (
-        <div className="min-h-screen bg-[#F3F1E4] font-sans">
+        <div className="min-h-screen bg-panda-beige font-sans">
             <DashboardNavbar />
 
             <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
