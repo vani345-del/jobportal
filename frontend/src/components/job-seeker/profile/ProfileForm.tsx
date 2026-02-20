@@ -637,7 +637,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                             <div>
                                 <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Location</label>
                                 <LocationInput
-                                    type="city"
+                                    type="full"
                                     value={formData.location || ''}
                                     onChange={(val) => setFormData(prev => ({ ...prev, location: val }))}
                                     placeholder="City, State"
@@ -782,7 +782,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         <div>
                             <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Location *</label>
                             <LocationInput
-                                type="city"
+                                type="full"
                                 value={formData.location || ''}
                                 onChange={(val) => setFormData(prev => ({ ...prev, location: val }))}
                                 placeholder="Chennai, TamilNadu"

@@ -9,7 +9,7 @@ export interface LocationInputProps {
     placeholder?: string;
     className?: string;
     iconClassName?: string;
-    type?: 'city' | 'state' | 'country' | 'amenity' | 'building' | 'street' | 'suburb' | 'district' | 'postcode';
+    type?: 'city' | 'state' | 'country' | 'amenity' | 'building' | 'street' | 'suburb' | 'district' | 'postcode' | 'full';
 }
 
 const LocationInput: React.FC<LocationInputProps> = ({
@@ -18,7 +18,7 @@ const LocationInput: React.FC<LocationInputProps> = ({
     placeholder = "Eg: City, State",
     className = "",
     iconClassName = "absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#059669] transition-colors z-10",
-    type = "city",
+    type,
 }) => {
     const apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY;
 
@@ -31,7 +31,9 @@ const LocationInput: React.FC<LocationInputProps> = ({
             const { city, state, country, formatted } = selection.properties;
             let displayValue = formatted;
 
-            if (type === 'city') {
+            if (type === 'full') {
+                displayValue = formatted;
+            } else if (type === 'city') {
                 displayValue = city || formatted;
             } else if (type === 'state') {
                 displayValue = state || formatted;

@@ -420,6 +420,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                             <div className="mb-10">
                                 <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Work Location*</label>
                                 <LocationInput
+                                    type="full"
                                     value={formData.location}
                                     onChange={val => setFormData({ ...formData, location: val })}
                                 />
