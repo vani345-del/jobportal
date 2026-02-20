@@ -5,11 +5,17 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   // Explicit CORS configuration
+  const frontendUrl = process.env.FRONTEND_URL;
   app.enableCors({
     origin: (origin, callback) => {
-      // Allow any origin for debugging, but log it
-      console.log('Incoming request from origin:', origin);
-      callback(null, true);
+      // Allow any origin for debugging if FRONTEND_URL is not set, 
+      // otherwise restrict to FRONTEND_URL or allow null (for local requests like postman)
+      if (!frontendUrl || !origin || origin === frontendUrl || frontendUrl === '*' || origin === 'http://localhost:5173') {
+        callback(null, true);
+      } else {
+        console.warn(`Blocked request from unauthorized origin: ${origin}`);
+        callback(new Error('Not allowed by CORS'));
+      }
     },
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,

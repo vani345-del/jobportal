@@ -22,6 +22,10 @@ const LocationInput: React.FC<LocationInputProps> = ({
 }) => {
     const apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY;
 
+    if (!apiKey) {
+        console.warn('Geoapify API key is missing! Check your environment variables.');
+    }
+
     const onPlaceSelect = (selection: any) => {
         if (selection && selection.properties) {
             const { city, state, country, formatted } = selection.properties;
