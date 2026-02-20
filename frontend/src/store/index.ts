@@ -6,6 +6,7 @@ import educationReducer from './slices/profile/educationSlice';
 import certificationReducer from './slices/profile/certificationSlice';
 import publicationReducer from './slices/profile/publicationSlice';
 import companiesReducer from './slices/companiesSlice';
+import jobsReducer from './slices/jobsSlice';
 
 const store = configureStore({
     reducer: {
@@ -15,6 +16,7 @@ const store = configureStore({
         educations: educationReducer,
         certifications: certificationReducer,
         publications: publicationReducer,
+        jobs: jobsReducer,
         companies: companiesReducer,
     },
 });
