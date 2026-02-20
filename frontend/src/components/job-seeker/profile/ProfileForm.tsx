@@ -637,7 +637,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                             <div>
                                 <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Location</label>
                                 <LocationInput
-                                    type="full"
+                                    type="city"
                                     value={formData.location || ''}
                                     onChange={(val) => setFormData(prev => ({ ...prev, location: val }))}
                                     placeholder="City, State"
@@ -1349,7 +1349,12 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     <LocationInput
                                         type="city"
                                         value={formData.city || ''}
-                                        onChange={(val) => setFormData(prev => ({ ...prev, city: val }))}
+                                        onChange={(_val, placeObj) => setFormData(prev => ({
+                                            ...prev,
+                                            city: placeObj?.city || prev.city || '',
+                                            state: placeObj?.state ? placeObj.state : prev.state,
+                                            country: placeObj?.country ? placeObj.country : prev.country
+                                        }))}
                                         placeholder="Search City"
                                     />
                                 </div>
@@ -1358,7 +1363,11 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     <LocationInput
                                         type="state"
                                         value={formData.state || ''}
-                                        onChange={(val) => setFormData(prev => ({ ...prev, state: val }))}
+                                        onChange={(_val, placeObj) => setFormData(prev => ({
+                                            ...prev,
+                                            state: placeObj?.state || prev.state || '',
+                                            country: placeObj?.country ? placeObj.country : prev.country
+                                        }))}
                                         placeholder="Search State"
                                     />
                                 </div>
@@ -1367,7 +1376,10 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     <LocationInput
                                         type="country"
                                         value={formData.country || ''}
-                                        onChange={(val) => setFormData(prev => ({ ...prev, country: val }))}
+                                        onChange={(_val, placeObj) => setFormData(prev => ({
+                                            ...prev,
+                                            country: placeObj?.country || prev.country || ''
+                                        }))}
                                         placeholder="Search Country"
                                     />
                                 </div>

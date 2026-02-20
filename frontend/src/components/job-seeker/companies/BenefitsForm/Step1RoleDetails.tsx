@@ -368,7 +368,6 @@ const Step1RoleDetails: React.FC<Step1Props> = ({ formData, setFormData, company
             <div className="mb-5">
                 <label className="block text-sm font-semibold text-gray-700 mb-2">Office Location*</label>
                 <LocationInput
-                    type="full"
                     value={formData.officeLocation}
                     onChange={(val: string) => handleChange('officeLocation', val)}
                     className="w-full pl-10 pr-4 py-3 bg-white rounded-lg border border-gray-200 outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669] transition-all text-sm text-gray-700 placeholder:text-gray-400"

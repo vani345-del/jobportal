@@ -5,11 +5,11 @@ import { MapPin } from 'lucide-react';
 
 export interface LocationInputProps {
     value: string;
-    onChange: (value: string) => void;
+    onChange: (value: string, placeObj?: { city?: string; state?: string; country?: string; formatted?: string }) => void;
     placeholder?: string;
     className?: string;
     iconClassName?: string;
-    type?: 'city' | 'state' | 'country' | 'amenity' | 'building' | 'street' | 'suburb' | 'district' | 'postcode' | 'full';
+    type?: 'city' | 'state' | 'country' | 'amenity' | 'building' | 'street' | 'suburb' | 'district' | 'postcode';
 }
 
 const LocationInput: React.FC<LocationInputProps> = ({
@@ -31,19 +31,15 @@ const LocationInput: React.FC<LocationInputProps> = ({
             const { city, state, country, formatted } = selection.properties;
             let displayValue = formatted;
 
-            if (type === 'full') {
-                displayValue = formatted;
-            } else if (type === 'city') {
+            if (type === 'city') {
                 displayValue = city || formatted;
             } else if (type === 'state') {
                 displayValue = state || formatted;
             } else if (type === 'country') {
                 displayValue = country || formatted;
-            } else if (city && state) {
-                displayValue = `${city}, ${state}`;
             }
 
-            onChange(displayValue);
+            onChange(displayValue, { city, state, country, formatted });
         }
     };
 
@@ -58,7 +54,7 @@ const LocationInput: React.FC<LocationInputProps> = ({
                 <GeoapifyGeocoderAutocomplete
                     placeholder={placeholder}
                     value={value}
-                    type={type}
+                    {...(type && ['city','state','country','amenity','building','street','suburb','district','postcode'].includes(type) ? { type } : {})}
                     lang="en"
                     limit={5}
                     placeSelect={onPlaceSelect}
