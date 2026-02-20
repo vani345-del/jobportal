@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -18,11 +19,15 @@ import { getBullConfig } from './config/bull.config';
       isGlobal: true,
     }),
     TypeOrmModule.forRoot(connectionSource.options),
-    BullModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: getBullConfig,
-    }),
+    ...(process.env.ENABLE_SCHEDULER === 'true'
+      ? [
+        BullModule.forRootAsync({
+          imports: [ConfigModule],
+          inject: [ConfigService],
+          useFactory: getBullConfig,
+        }),
+      ]
+      : []),
     UsersModule,
     AuthModule,
     ProfileModule,

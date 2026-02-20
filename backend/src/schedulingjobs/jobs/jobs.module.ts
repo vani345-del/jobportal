@@ -11,12 +11,18 @@ import { JobFetchProcessor } from './processors/job-fetch.processor';
 import { SchedulerModule } from '../scheduler/scheduler.module';
 import { CompanyModule } from '../../company/company.module';
 
+const isSchedulerEnabled = process.env.ENABLE_SCHEDULER === 'true';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([Company, RawJob]),
-    BullModule.registerQueue({
-      name: 'job-fetch-queue',
-    }),
+    ...(isSchedulerEnabled
+      ? [
+        BullModule.registerQueue({
+          name: 'job-fetch-queue',
+        }),
+      ]
+      : []),
     SchedulerModule,
     CompanyModule,
   ],
@@ -25,7 +31,7 @@ import { CompanyModule } from '../../company/company.module';
     JobsService,
     ApifyService,
     JobTransformerService,
-    JobFetchProcessor,
+    ...(isSchedulerEnabled ? [JobFetchProcessor] : []),
   ],
   exports: [JobsService],
 })

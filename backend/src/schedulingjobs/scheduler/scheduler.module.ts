@@ -2,15 +2,26 @@ import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bull';
 import { ScheduleModule } from '@nestjs/schedule';
 import { SchedulerService } from './scheduler.service';
+import { NoopSchedulerService } from './noop-scheduler.service';
+
+const isSchedulerEnabled = process.env.ENABLE_SCHEDULER === 'true';
 
 @Module({
   imports: [
     ScheduleModule.forRoot(),
-    BullModule.registerQueue({
-      name: 'job-fetch-queue',
-    }),
+    ...(isSchedulerEnabled
+      ? [
+        BullModule.registerQueue({
+          name: 'job-fetch-queue',
+        }),
+      ]
+      : []),
   ],
-  providers: [SchedulerService],
+  providers: [
+    isSchedulerEnabled
+      ? SchedulerService
+      : { provide: SchedulerService, useClass: NoopSchedulerService },
+  ],
   exports: [SchedulerService],
 })
-export class SchedulerModule {}
+export class SchedulerModule { }
