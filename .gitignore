@@ -37,3 +37,7 @@ lerna-debug.log*
 
 # OS
 Thumbs.db
+
+# Project Specific
+.kiro/
+docs/
