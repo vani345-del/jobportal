@@ -284,7 +284,18 @@ const CompanySalariesTab: React.FC<CompanySalariesTabProps> = ({ companyName }) 
                                     <div key={entry.id} className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
                                         <div className="flex flex-col md:flex-row justify-between items-start gap-4">
                                             <div className="flex-1">
-                                                <h3 className="text-xl font-bold text-gray-900 mb-3">{entry.title}</h3>
+                                                <h3 className="text-xl font-bold text-gray-900 mb-3">
+                                                    {entry.title}
+                                                    {entry.user ? (
+                                                        <span className="text-gray-400 font-normal text-sm ml-2 italic">
+                                                            • by {entry.user.first_name} {entry.user.last_name}
+                                                        </span>
+                                                    ) : entry.source === 'user' ? (
+                                                        <span className="text-gray-400 font-normal text-sm ml-2 italic">
+                                                            • by Anonymous Employee
+                                                        </span>
+                                                    ) : null}
+                                                </h3>
                                                 <div className="flex flex-wrap items-center gap-2 mb-3">
                                                     {companyExp > 0 && (
                                                         <span className="px-3 py-1.5 bg-[#ECFDF5] text-[#059669] text-xs font-bold rounded-full border border-green-200">

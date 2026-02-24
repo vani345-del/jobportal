@@ -26,6 +26,11 @@ export interface ReviewCardProps {
     pros: string;
     cons: string;
     likes?: number;
+    user?: {
+        first_name: string;
+        last_name: string;
+        avatar: string;
+    } | null;
 }
 
 const ReviewCard: React.FC<{ review: ReviewCardProps }> = ({ review }) => {
@@ -67,8 +72,17 @@ const ReviewCard: React.FC<{ review: ReviewCardProps }> = ({ review }) => {
                     <Briefcase size={14} className="text-[#059669]" />
                 </div>
                 <span className="font-medium">
-                    {review.isAnonymous ? 'Anonymous Employee' : review.role}
+                    {review.role}
                 </span>
+                {review.user ? (
+                    <span className="text-gray-400 ml-1">
+                        • by {review.user.first_name} {review.user.last_name}
+                    </span>
+                ) : (
+                    <span className="text-gray-400 ml-1">
+                        • by Anonymous Employee
+                    </span>
+                )}
             </div>
 
             {/* Tags: Status, Tenure, Location */}
@@ -152,6 +166,7 @@ const CompanyReviewsTab: React.FC<CompanyReviewsTabProps> = ({ companyName, logo
         pros: review.pros,
         cons: review.cons,
         likes: review.helpful_count || 0,
+        user: (review as any).user,
     }));
 
     const filteredReviews = reviews.filter((review) =>

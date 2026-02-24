@@ -1,0 +1,124 @@
+import { MapPin, ExternalLink, FileText, Bookmark } from 'lucide-react';
+
+interface JobDetailsHeaderProps {
+    job: any;
+    onApply: () => void;
+    onCoverLetter: () => void;
+    onBookmark: () => void;
+    isBookmarked: boolean;
+}
+
+export default function JobDetailsHeader({
+    job,
+    onApply,
+    onCoverLetter,
+    onBookmark,
+    isBookmarked
+}: JobDetailsHeaderProps) {
+    // Calculate time ago
+    const timeAgo = (dateStr?: string | Date) => {
+        if (!dateStr) return '1d ago';
+        const date = new Date(dateStr);
+        const diff = Date.now() - date.getTime();
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        if (days <= 0) return 'Today';
+        if (days === 1) return '1d ago';
+        if (days < 7) return `${days}d ago`;
+        const weeks = Math.floor(days / 7);
+        if (weeks < 4) return `${weeks}w ago`;
+        const months = Math.floor(days / 30);
+        return `${months}mo ago`;
+    };
+
+    // Format location
+    const location = [job.city, job.state, job.country]
+        .filter(Boolean)
+        .join(', ') || 'Location not specified';
+
+    // Company logo fallback
+    const companyInitial = (job.company?.company_name || 'C')[0].toUpperCase();
+
+    return (
+        <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6">
+            <div className="flex flex-col md:flex-row gap-6">
+                {/* Left section: Logo and job info */}
+                <div className="flex-1">
+                    <div className="flex gap-4 items-start mb-4">
+                        {/* Company Logo */}
+                        <div className="w-20 h-20 bg-white flex items-center justify-center p-1 shrink-0 rounded-lg shadow-sm">
+                            {job.company?.logo_url ? (
+                                <img
+                                    src={job.company.logo_url}
+                                    alt={job.company.company_name}
+                                    className="w-full h-full object-contain"
+                                />
+                            ) : (
+                                <div className="w-full h-full bg-[#3B82F6] rounded-lg flex items-center justify-center text-white font-black text-2xl shadow-inner">
+                                    {companyInitial}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Job Title and Company */}
+                        <div className="flex-1">
+                            <h1 className="font-bold text-gray-900 text-xl sm:text-2xl leading-tight mb-2">
+                                {job.job_title}
+                            </h1>
+                            <a
+                                href={job.company?.website || '#'}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-gray-700 font-semibold text-base hover:text-[#059669] transition-colors"
+                            >
+                                {job.company?.company_name || 'Company'}
+                            </a>
+                            <div className="flex flex-wrap items-center gap-3 mt-3">
+                                {/* Location Badge */}
+                                <div className="flex items-center gap-1.5 text-gray-600 text-sm">
+                                    <MapPin size={16} className="text-[#3B82F6]" />
+                                    <span className="font-medium">{location}</span>
+                                </div>
+                                {/* Posted Date Badge */}
+                                <span className="bg-[#DCFCE7] text-[#059669] text-xs font-bold px-3 py-1 rounded-full">
+                                    {timeAgo(job.post_date)}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="flex flex-wrap items-center gap-3 mt-4">
+                        <button
+                            onClick={onBookmark}
+                            className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-[#1e293b] hover:bg-blue-100 transition-colors shrink-0"
+                            aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark job'}
+                        >
+                            <Bookmark
+                                size={18}
+                                className={isBookmarked ? 'fill-[#1e293b]' : ''}
+                            />
+                        </button>
+                        <button
+                            onClick={onCoverLetter}
+                            className="h-10 px-5 rounded-xl border border-[#059669] text-[#059669] text-sm font-bold flex items-center gap-2 hover:bg-green-50 transition-all"
+                        >
+                            <FileText size={16} />
+                            Cover Letter
+                        </button>
+                        <button
+                            onClick={onApply}
+                            disabled={!job.job_link}
+                            className={`h-10 px-6 rounded-xl text-white text-sm font-bold flex items-center gap-2 transition-all shadow-sm ${job.job_link
+                                    ? 'bg-[#059669] hover:bg-[#047857]'
+                                    : 'bg-gray-300 cursor-not-allowed'
+                                }`}
+                        >
+                            Apply Now
+                            <ExternalLink size={16} />
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}

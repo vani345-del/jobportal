@@ -1,5 +1,6 @@
 import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
 import { Company } from './company.entity';
+import { User } from '../../../users/entities/user.entity';
 
 @Entity('company_reviews', { schema: 'cp' })
 export class CompanyReview {
@@ -117,4 +118,8 @@ export class CompanyReview {
     @ManyToOne(() => Company, (company) => company.reviews)
     @JoinColumn({ name: 'company_id' })
     company: Company;
+
+    @ManyToOne(() => User)
+    @JoinColumn({ name: 'user_id' })
+    user: User;
 }

@@ -7,16 +7,268 @@ import {
   Query,
   HttpException,
   HttpStatus,
+  Req,
 } from '@nestjs/common';
 import { JobsService } from '../services/jobs.service';
 import { SchedulerService } from '../../scheduler/scheduler.service';
+import { SearchJobsDto, SearchJobsResponse } from '../dto/search-jobs.dto';
+import { MasterDataService } from '../services/master-data.service';
 
 @Controller('jobs')
 export class JobsController {
   constructor(
     private readonly jobsService: JobsService,
     private readonly schedulerService: SchedulerService,
+    private readonly masterDataService: MasterDataService,
   ) { }
+
+  /**
+   * Search jobs with comprehensive filtering, sorting, and pagination
+   * Integrates with api.get_jobs() stored procedure
+   */
+  @Get('search')
+  async searchJobs(
+    @Query() query: SearchJobsDto,
+    @Req() request: any,
+  ): Promise<SearchJobsResponse> {
+    try {
+      // Extract user_id from request object
+      // If user is authenticated, use their ID; otherwise use 0 for anonymous
+      const userId = request.user?.id || 0;
+
+      // Call JobsService.searchJobs() method
+      const result = await this.jobsService.searchJobs(query, userId);
+
+      // Return SearchJobsResponse with proper HTTP status codes
+      if (!result.success) {
+        const statusCode = result.status.code === 503
+          ? HttpStatus.SERVICE_UNAVAILABLE
+          : result.status.code < 100
+            ? HttpStatus.BAD_REQUEST
+            : HttpStatus.INTERNAL_SERVER_ERROR;
+
+        throw new HttpException(
+          {
+            success: false,
+            message: result.status.message,
+            statusCode: result.status.code,
+          },
+          statusCode,
+        );
+      }
+
+      return result;
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      throw new HttpException(
+        {
+          success: false,
+          message: 'Failed to search jobs',
+          error: error.message,
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /**
+   * Get all skills from md.skills table
+   * Returns array of {id, skill_name} objects
+   */
+  @Get('skills')
+  async getSkills() {
+    try {
+      const skills = await this.jobsService.getSkills();
+      return {
+        success: true,
+        count: skills.length,
+        skills,
+      };
+    } catch (error) {
+      throw new HttpException(
+        {
+          success: false,
+          message: 'Failed to fetch skills',
+          error: error.message,
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /**
+   * Get all industries from md.industries table
+   * Returns array of {id, industry_name} objects
+   */
+  @Get('industries')
+  async getIndustries() {
+    try {
+      const industries = await this.masterDataService.getIndustries();
+      return {
+        success: true,
+        data: industries,
+        status: {
+          code: 200,
+          message: 'Success',
+        },
+      };
+    } catch (error) {
+      throw new HttpException(
+        {
+          success: false,
+          message: 'Failed to fetch industries',
+          error: error.message,
+          status: {
+            code: 500,
+            message: 'Internal Server Error',
+          },
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /**
+   * Get all companies, optionally filtered by industry IDs
+   * Query parameter: industryId - comma-separated industry IDs (e.g., "1,2,3")
+   * Returns array of {id, company_name} objects
+   */
+  @Get('companies')
+  async getCompanies(@Query('industryId') industryId?: string) {
+    try {
+      // Validate industryId format if provided
+      if (industryId !== undefined && industryId !== '') {
+        const ids = industryId.split(',');
+        for (const id of ids) {
+          const parsed = parseInt(id.trim(), 10);
+          if (isNaN(parsed) || parsed <= 0) {
+            throw new HttpException(
+              {
+                success: false,
+                message: `Invalid industry ID: ${id}. Must be a positive integer.`,
+                status: {
+                  code: 400,
+                  message: 'Bad Request',
+                },
+              },
+              HttpStatus.BAD_REQUEST,
+            );
+          }
+        }
+      }
+
+      const companies = await this.masterDataService.getCompanies(industryId);
+      return {
+        success: true,
+        data: companies,
+        status: {
+          code: 200,
+          message: 'Success',
+        },
+      };
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      throw new HttpException(
+        {
+          success: false,
+          message: 'Failed to fetch companies',
+          error: error.message,
+          status: {
+            code: 500,
+            message: 'Internal Server Error',
+          },
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /**
+   * Get all job roles, optionally filtered by industry IDs and/or company IDs
+   * Query parameters:
+   * - industryId: comma-separated industry IDs (e.g., "1,2,3")
+   * - companyId: comma-separated company IDs (e.g., "1,2,3")
+   * Returns array of {id, role_name} objects
+   */
+  @Get('job-roles')
+  async getJobRoles(
+    @Query('industryId') industryId?: string,
+    @Query('companyId') companyId?: string,
+  ) {
+    try {
+      // Validate industryId format if provided
+      if (industryId !== undefined && industryId !== '') {
+        const ids = industryId.split(',');
+        for (const id of ids) {
+          const parsed = parseInt(id.trim(), 10);
+          if (isNaN(parsed) || parsed <= 0) {
+            throw new HttpException(
+              {
+                success: false,
+                message: `Invalid industry ID: ${id}. Must be a positive integer.`,
+                status: {
+                  code: 400,
+                  message: 'Bad Request',
+                },
+              },
+              HttpStatus.BAD_REQUEST,
+            );
+          }
+        }
+      }
+
+      // Validate companyId format if provided
+      if (companyId !== undefined && companyId !== '') {
+        const ids = companyId.split(',');
+        for (const id of ids) {
+          const parsed = parseInt(id.trim(), 10);
+          if (isNaN(parsed) || parsed <= 0) {
+            throw new HttpException(
+              {
+                success: false,
+                message: `Invalid company ID: ${id}. Must be a positive integer.`,
+                status: {
+                  code: 400,
+                  message: 'Bad Request',
+                },
+              },
+              HttpStatus.BAD_REQUEST,
+            );
+          }
+        }
+      }
+
+      const jobRoles = await this.masterDataService.getJobRoles(industryId, companyId);
+      return {
+        success: true,
+        data: jobRoles,
+        status: {
+          code: 200,
+          message: 'Success',
+        },
+      };
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      throw new HttpException(
+        {
+          success: false,
+          message: 'Failed to fetch job roles',
+          error: error.message,
+          status: {
+            code: 500,
+            message: 'Internal Server Error',
+          },
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
 
   /**
    * Manually trigger a job fetch
@@ -202,6 +454,137 @@ export class JobsController {
         {
           success: false,
           message: 'Failed to get recent jobs',
+          error: error.message,
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /**
+   * Get recommended jobs for Fresh Career Picks
+   */
+  @Get('recommended')
+  async getRecommendedJobs(@Query('limit') limit?: string) {
+    try {
+      const limitNum = limit ? parseInt(limit, 10) : 5;
+
+      const jobs = await this.jobsService.getRecommendedJobs(limitNum);
+
+      return {
+        success: true,
+        count: jobs.length,
+        jobs,
+      };
+    } catch (error) {
+      throw new HttpException(
+        {
+          success: false,
+          message: 'Failed to get recommended jobs',
+          error: error.message,
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /**
+   * Get a single job by ID with complete details
+   */
+  @Get(':id')
+  async getJobById(@Param('id') id: string) {
+    try {
+      // Validate ID format
+      const jobId = parseInt(id, 10);
+      if (isNaN(jobId) || jobId <= 0) {
+        throw new HttpException(
+          {
+            success: false,
+            message: 'Invalid job ID format',
+            statusCode: 400,
+          },
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      const job = await this.jobsService.getJobById(jobId);
+
+      if (!job) {
+        throw new HttpException(
+          {
+            success: false,
+            message: 'Job not found',
+            statusCode: 404,
+          },
+          HttpStatus.NOT_FOUND,
+        );
+      }
+
+      return {
+        success: true,
+        job,
+      };
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      throw new HttpException(
+        {
+          success: false,
+          message: 'Failed to fetch job details',
+          error: error.message,
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /**
+   * Get similar jobs based on title, skills, or company
+   */
+  @Get(':id/similar')
+  async getSimilarJobs(
+    @Param('id') id: string,
+    @Query('limit') limit?: string,
+    @Query('criteria') criteria?: string,
+  ) {
+    try {
+      const jobId = parseInt(id, 10);
+      if (isNaN(jobId) || jobId <= 0) {
+        throw new HttpException(
+          {
+            success: false,
+            message: 'Invalid job ID format',
+            statusCode: 400,
+          },
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      const limitNum = limit ? Math.min(parseInt(limit, 10), 20) : 6;
+      const criteriaArray = criteria
+        ? criteria.split(',').map((c) => c.trim())
+        : ['title', 'skills', 'company'];
+
+      const jobs = await this.jobsService.getSimilarJobs(
+        jobId,
+        limitNum,
+        criteriaArray,
+      );
+
+      return {
+        success: true,
+        count: jobs.length,
+        jobs,
+      };
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      throw new HttpException(
+        {
+          success: false,
+          message: 'Failed to fetch similar jobs',
           error: error.message,
         },
         HttpStatus.INTERNAL_SERVER_ERROR,

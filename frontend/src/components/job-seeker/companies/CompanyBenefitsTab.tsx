@@ -66,7 +66,6 @@ const BenefitReviewCard: React.FC<BenefitReviewCardProps> = ({ submission }) => 
     const experienceText = submission.experienceText || submission.experience_text;
     const jobTitle = submission.jobTitle || submission.job_title;
     const createdOn = submission.createdOn || submission.created_on;
-    const isAnonymous = submission.isAnonymous ?? submission.is_anonymous ?? true;
 
     // Combine all benefits for display: offered first, then not-offered
     const allBenefits = [
@@ -102,7 +101,16 @@ const BenefitReviewCard: React.FC<BenefitReviewCardProps> = ({ submission }) => 
 
             {/* Job Title */}
             <h3 className="text-lg font-bold text-gray-900 mb-3">
-                {isAnonymous ? 'Anonymous Employee' : jobTitle}
+                {jobTitle}
+                {submission.user ? (
+                    <span className="text-gray-400 font-normal text-sm ml-2 italic">
+                        • by {submission.user.first_name} {submission.user.last_name}
+                    </span>
+                ) : (
+                    <span className="text-gray-400 font-normal text-sm ml-2 italic">
+                        • by Anonymous Employee
+                    </span>
+                )}
             </h3>
 
             {/* Tags: Employment status, Experience, Location */}

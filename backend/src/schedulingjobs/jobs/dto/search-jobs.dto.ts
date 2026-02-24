@@ -1,0 +1,205 @@
+import {
+    IsString,
+    IsNumber,
+    IsArray,
+    IsOptional,
+    IsIn,
+    Min,
+    Max,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+
+/**
+ * DTO for searching jobs with comprehensive filtering, sorting, and pagination
+ * Maps to the api.get_jobs() stored procedure parameters
+ */
+export class SearchJobsDto {
+    @IsOptional()
+    @IsString()
+    searchString?: string;
+
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    jobMode?: string[];
+
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    locations?: string[];
+
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    @Type(() => Number)
+    salaryMin?: number;
+
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    @Type(() => Number)
+    salaryMax?: number;
+
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    workAuth?: string[];
+
+    @IsOptional()
+    @IsArray()
+    @IsNumber({}, { each: true })
+    @Type(() => Number)
+    skills?: number[];
+
+    @IsOptional()
+    @IsArray()
+    @IsNumber({}, { each: true })
+    @Type(() => Number)
+    industries?: number[];
+
+    @IsOptional()
+    @IsArray()
+    @IsNumber({}, { each: true })
+    @Type(() => Number)
+    companies?: number[];
+
+    @IsOptional()
+    @IsArray()
+    @IsNumber({}, { each: true })
+    @Type(() => Number)
+    jobRoles?: number[];
+
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    jobLevels?: string[];
+
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    @Type(() => Number)
+    experienceMin?: number;
+
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    @Type(() => Number)
+    experienceMax?: number;
+
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    @Type(() => Number)
+    companySizeMin?: number;
+
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    @Type(() => Number)
+    companySizeMax?: number;
+
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    @Type(() => Number)
+    postedWithinDays?: number;
+
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    investmentStage?: string[];
+
+    @IsOptional()
+    @IsNumber()
+    @IsIn([0, 1])
+    @Type(() => Number)
+    remoteCulture?: number;
+
+    @IsOptional()
+    @IsNumber()
+    @IsIn([0, 1])
+    @Type(() => Number)
+    responsive?: number;
+
+    @IsOptional()
+    @IsString()
+    @IsIn(['post_date', 'salary_max', 'experience_years', 'job_title'])
+    sortColumn?: string = 'post_date';
+
+    @IsOptional()
+    @IsString()
+    @IsIn(['ASC', 'DESC'])
+    sortOrder?: string = 'DESC';
+
+    @IsOptional()
+    @IsNumber()
+    @Min(1)
+    @Type(() => Number)
+    pageNo?: number = 1;
+
+    @IsOptional()
+    @IsNumber()
+    @Min(1)
+    @Max(100)
+    @Type(() => Number)
+    pageSize?: number = 20;
+}
+
+/**
+ * Interface for job data with nested company information
+ */
+export interface JobWithCompany {
+    // Job fields
+    id: number;
+    apiJobId: string;
+    jobLink: string;
+    jobTitle: string;
+    jobDescription: string;
+    experienceYears: number;
+    postDate: Date;
+    city: string;
+    state: string;
+    country: string;
+    salaryMin: number;
+    salaryMax: number;
+    salaryCurrency: string;
+    skills: string[];
+    jobWorkMode: string;
+    jobLevel: string;
+    workAuthorization: string;
+    easyApply: boolean;
+    jobBenefits: string;
+    requirements: string;
+    responsibilities: string;
+    role: string;
+    industry: string;
+
+    // Nested company object
+    company: {
+        id: number;
+        companyName: string;
+        logoUrl: string;
+        companySize: string;
+        companyIndustry: string;
+        website: string;
+        description: string;
+    };
+}
+
+/**
+ * Response interface for job search endpoint
+ */
+export interface SearchJobsResponse {
+    success: boolean;
+    jobs: JobWithCompany[];
+    pagination: {
+        page: number;
+        pageSize: number;
+        total: number;
+        totalPages: number;
+    };
+    status: {
+        code: number;
+        message: string;
+    };
+}

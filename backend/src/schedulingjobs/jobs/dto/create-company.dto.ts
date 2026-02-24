@@ -24,8 +24,8 @@ export class CreateCompanyDto {
   featured?: boolean;
 
   @IsOptional()
-  @IsString()
-  industry?: string;
+  @IsNumber()
+  industry_id?: number;
 
   @IsOptional()
   @IsString()

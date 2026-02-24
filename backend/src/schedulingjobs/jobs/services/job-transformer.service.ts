@@ -13,7 +13,7 @@ export class JobTransformerService {
       api_company_id: apifyJob.company.id,
       company_name: apifyJob.company.name,
       company_size: apifyJob.company.employeeCount,
-      industry: apifyJob.company.industry,
+      industry_id: undefined, // String to ID mapping needed
       about_company: apifyJob.company.description,
       website: apifyJob.company.website,
       logo_url: apifyJob.company.logo,
@@ -47,7 +47,7 @@ export class JobTransformerService {
         apifyJob.experienceLevel || '',
         apifyJob.requirements || '',
       ),
-      industry: apifyJob.company.industry,
+      industry_id: undefined, // String to ID mapping needed
       post_date: apifyJob.postedAt ? new Date(apifyJob.postedAt) : new Date(),
       role: apifyJob.title,
       job_level: this.mapExperienceLevel(apifyJob.experienceLevel || ''),

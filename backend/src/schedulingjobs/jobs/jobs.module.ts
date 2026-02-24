@@ -7,15 +7,18 @@ import { JobsController } from './controllers/jobs.controller';
 import { JobsService } from './services/jobs.service';
 import { ApifyService } from './services/apify.service';
 import { JobTransformerService } from './services/job-transformer.service';
+import { MasterDataService } from './services/master-data.service';
 import { JobFetchProcessor } from './processors/job-fetch.processor';
 import { SchedulerModule } from '../scheduler/scheduler.module';
 import { CompanyModule } from '../../company/company.module';
+import { Industry } from '../../profile/entities/industry.entity';
+import { JobRole } from '../../profile/entities/job-role.entity';
 
 const isSchedulerEnabled = process.env.ENABLE_SCHEDULER === 'true';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Company, RawJob]),
+    TypeOrmModule.forFeature([Company, RawJob, Industry, JobRole]),
     ...(isSchedulerEnabled
       ? [
         BullModule.registerQueue({
@@ -31,8 +34,9 @@ const isSchedulerEnabled = process.env.ENABLE_SCHEDULER === 'true';
     JobsService,
     ApifyService,
     JobTransformerService,
+    MasterDataService,
     ...(isSchedulerEnabled ? [JobFetchProcessor] : []),
   ],
-  exports: [JobsService],
+  exports: [JobsService, MasterDataService],
 })
 export class JobsModule { }

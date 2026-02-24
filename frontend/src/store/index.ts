@@ -7,6 +7,7 @@ import certificationReducer from './slices/profile/certificationSlice';
 import publicationReducer from './slices/profile/publicationSlice';
 import companiesReducer from './slices/companiesSlice';
 import jobsReducer from './slices/jobsSlice';
+import { statePersistenceMiddleware } from './middleware/statePersistenceMiddleware';
 
 const store = configureStore({
     reducer: {
@@ -19,6 +20,8 @@ const store = configureStore({
         jobs: jobsReducer,
         companies: companiesReducer,
     },
+    middleware: (getDefaultMiddleware) =>
+        getDefaultMiddleware().concat(statePersistenceMiddleware),
 });
 
 export type RootState = ReturnType<typeof store.getState>;

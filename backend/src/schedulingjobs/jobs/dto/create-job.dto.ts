@@ -63,8 +63,8 @@ export class CreateJobDto {
   experience_years?: number;
 
   @IsOptional()
-  @IsString()
-  industry?: string;
+  @IsNumber()
+  industry_id?: number;
 
   @IsOptional()
   @Type(() => Date)

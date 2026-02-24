@@ -1,129 +1,172 @@
 import {
     MapPin,
-    Briefcase,
-    ArrowRight,
-    Bookmark
+    Bookmark,
+    Star,
+    ChevronRight,
+    Building2,
+    ExternalLink,
+    GraduationCap,
+    Wallet
 } from "lucide-react";
-import type { Job } from "../../../store/slices/jobsSlice";
+import { useNavigate } from 'react-router-dom';
 
 interface JobCardProps {
-    job: Job;
+    job: any;
 }
 
 export default function JobCard({ job }: JobCardProps) {
-    // Determine ATS Score Color (Mock logic based on design)
-    // Design shows 81% is Green, 92% is Teal/Green
-    const score = Math.floor(Math.random() * (98 - 70 + 1)) + 70; // Mock score between 70-98
+    const navigate = useNavigate();
 
-    // Circular Progress for Score
-    const radius = 24;
-    const circumference = 2 * Math.PI * radius;
-    const offset = circumference - (score / 100) * circumference;
+    const timeAgo = (dateStr?: string) => {
+        if (!dateStr) return '1 Days ago';
+        const date = new Date(dateStr);
+        const diff = Date.now() - date.getTime();
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        if (days <= 0) return 'Today';
+        return `${days} Days ago`;
+    };
+
+    const rating = 3.9;
+    const reviewsCount = '22.k';
+
+    // Handle card click for navigation
+    const handleCardClick = (e: React.MouseEvent) => {
+        // Don't navigate if clicking on buttons or links
+        const target = e.target as HTMLElement;
+        if (target.closest('button') || target.closest('a')) {
+            return;
+        }
+        navigate(`/jobs/${job.id}`);
+    };
+
+    // Handle keyboard navigation
+    const handleKeyPress = (e: React.KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            navigate(`/jobs/${job.id}`);
+        }
+    };
+
+    // Support both camelCase (from backend) and snake_case (legacy)
+    const jobTitle = job.jobTitle || job.job_title || "Product Designer";
+    const companyName = job.company?.companyName || job.company?.company_name || "Google.Inc";
+    const logoUrl = job.company?.logoUrl || job.company?.logo_url;
+    const postDate = job.postDate || job.post_date;
+    const city = job.city;
+    const state = job.state;
+    const country = job.country;
+    const location = [city, state].filter(Boolean).join(', ') || 'New York, NY';
+    const jobWorkMode = job.jobWorkMode || job.job_work_mode || 'Full-Time • Onsite';
+    const experienceYears = job.experienceYears || job.experience_years;
+    const salaryMin = job.salaryMin || job.salary_min;
+    const salaryMax = job.salaryMax || job.salary_max;
+    const salaryCurrency = job.salaryCurrency || job.salary_currency || '$';
+    const jobLink = job.jobLink || job.job_link;
 
     return (
-        <div className="bg-white rounded-2xl p-5 border border-gray-100 hover:shadow-md transition-all relative group">
-            {/* Top Row: Logo + Main Info + Score */}
-            <div className="flex justify-between items-start mb-4">
-                <div className="flex gap-4 sm:gap-6 flex-1">
-                    {/* Logo Section */}
-                    <div className="w-12 h-12 sm:w-14 sm:h-14 bg-white border border-gray-100 rounded-xl flex items-center justify-center p-2 shadow-sm shrink-0">
-                        {job.logo ? (
-                            <img src={job.logo} alt={job.company} className="w-full h-full object-contain" />
+        <div
+            className="bg-white rounded-[1.5rem] border border-gray-100 p-6 hover:shadow-lg transition-all duration-300 group cursor-pointer"
+            onClick={handleCardClick}
+            onKeyPress={handleKeyPress}
+            role="button"
+            tabIndex={0}
+            aria-label={`View details for ${jobTitle} at ${companyName}`}
+        >
+
+            {/* --- LEFT SECTION: JOB DETAILS --- */}
+            <div className="flex-1 flex flex-col">
+                {/* 1. Header Row (Logo + Title + Time) */}
+                <div className="flex gap-4 items-start mb-2">
+                    <div className="w-14 h-14 bg-white flex items-center justify-center p-0.5 shrink-0">
+                        {logoUrl ? (
+                            <img src={logoUrl} alt={companyName} className="w-full h-full object-contain" />
                         ) : (
-                            <Briefcase className="w-6 h-6 text-gray-400" />
+                            <div className="w-full h-full bg-[#EA4335] rounded-full flex items-center justify-center text-white font-black text-xl italic shadow-inner">G</div>
                         )}
                     </div>
-
-                    {/* Job Info Section */}
-                    <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                            <h3 className="font-bold text-gray-900 text-lg sm:text-xl truncate">{job.role}</h3>
-                            <span className="text-[10px] font-bold text-[#059669] bg-[#ECFDF5] px-2 py-0.5 rounded-full whitespace-nowrap">
-                                {job.posted}
+                    <div className="flex-1 pt-0.5">
+                        <div className="flex items-center gap-2">
+                            <h3 className="font-bold text-[#111827] text-base sm:text-lg leading-tight">
+                                {jobTitle}
+                            </h3>
+                            <span className="bg-[#DCFCE7] text-[#059669] text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
+                                {timeAgo(postDate)}
                             </span>
                         </div>
-
-                        <p className="text-sm text-gray-500 font-medium mb-1 truncate">
-                            {job.company}
-                            <span className="text-gray-300 mx-2">•</span>
-                            <span className="text-gray-400 font-normal truncate">Design • User Experience</span>
-                        </p>
-
-                        {/* Mobile Tags (Visible only on very small screens if needed, otherwise part of next row) */}
-                        <div className="flex flex-wrap gap-2 mt-2">
-                            <div className="flex items-center gap-1.5 text-xs text-gray-600 font-medium">
-                                <Briefcase size={12} className="text-blue-500" />
-                                {job.type}
-                            </div>
+                        <div className="text-gray-500 text-[13px] font-medium mt-1 flex items-center gap-1.5 leading-none">
+                            <span className="font-bold text-gray-700">{companyName}</span>
+                            <span className="text-gray-300">/</span>
+                            <span>Design</span>
                             <span className="text-gray-300">•</span>
-                            <div className="flex items-center gap-1.5 text-xs text-gray-600 font-medium">
-                                <MapPin size={12} className="text-blue-500" />
-                                {job.location}
-                            </div>
+                            <span>User Experience</span>
+                        </div>
+                        {/* Ratings */}
+                        <div className="flex items-center gap-1.5 mt-2 leading-none">
+                            <Star size={13} className="text-[#059669] fill-[#059669]" />
+                            <span className="text-[13px] font-bold text-gray-700">{rating} ({reviewsCount} reviews)</span>
                         </div>
                     </div>
                 </div>
 
-                {/* Score Circle (Target Design) */}
-                <div className="hidden sm:flex flex-col items-center justify-center w-[70px] shrink-0 ml-4">
-                    <p className="text-[10px] font-bold text-gray-400 uppercase mb-1">ATS Score</p>
-                    <div className="relative w-14 h-14 flex items-center justify-center">
-                        <svg className="w-full h-full transform -rotate-90">
-                            <circle
-                                cx="28"
-                                cy="28"
-                                r={radius}
-                                stroke="currentColor"
-                                strokeWidth="4"
-                                fill="transparent"
-                                className="text-gray-100"
-                            />
-                            <circle
-                                cx="28"
-                                cy="28"
-                                r={radius}
-                                stroke="currentColor"
-                                strokeWidth="4"
-                                fill="transparent"
-                                strokeDasharray={circumference}
-                                strokeDashoffset={offset}
-                                className="text-[#059669]"
-                                strokeLinecap="round"
-                            />
-                        </svg>
-                        <span className="absolute text-sm font-bold text-gray-900">{score}%</span>
+                {/* 2. Divider */}
+                <hr className="border-gray-50 my-5" />
+
+                {/* 3. Metadata Grid (2 Rows x 2 Columns) */}
+                <div className="grid grid-cols-2 gap-y-3 mb-5">
+                    {/* Row 1, Col 1 */}
+                    <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px]">
+                        <Building2 size={16} className="text-[#3B82F6]" />
+                        <span>{jobWorkMode}</span>
                     </div>
-                    <p className="text-[10px] font-bold text-[#059669] mt-1">Good Match</p>
+                    {/* Row 1, Col 2 */}
+                    <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px]">
+                        <MapPin size={16} className="text-[#3B82F6]" />
+                        <span>{location}</span>
+                    </div>
+                    {/* Row 2, Col 1 */}
+                    <div className="flex items-center">
+                        <div className="bg-[#DBEAFE] text-[#2563EB] px-3 py-1 rounded-full flex items-center gap-1.5 text-[11px] font-bold">
+                            <GraduationCap size={15} />
+                            <span>{experienceYears ? `${experienceYears}+ year${experienceYears > 1 ? 's' : ''} of Experience` : '1+ year of Experience'}</span>
+                        </div>
+                    </div>
+                    {/* Row 2, Col 2 */}
+                    <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px]">
+                        <Wallet size={16} className="text-[#3B82F6]" />
+                        <span>
+                            {salaryMin && salaryMax
+                                ? `${salaryCurrency}${Math.round(salaryMin / 1000)}k - ${salaryCurrency}${Math.round(salaryMax / 1000)}k`
+                                : salaryMax
+                                    ? `Up to ${salaryCurrency}${Math.round(salaryMax / 1000)}k`
+                                    : '$200k - $500k'
+                            }
+                        </span>
+                    </div>
                 </div>
-            </div>
 
-            {/* Middle Row: Tags & Stats */}
-            <div className="flex flex-wrap items-center gap-y-2 gap-x-6 mb-5 pl-0 sm:pl-[80px]">
-                <div className="flex items-center gap-2 bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg text-xs font-bold">
-                    <span className="w-4 h-4 rounded-full bg-blue-100 flex items-center justify-center text-[10px]">⚖️</span>
-                    1 Year of Experience
+                {/* 4. Footer Row (Applicants + Actions in one line) */}
+                <div className="flex items-center justify-between mt-auto">
+                    <span className="text-gray-400 text-[12px] font-semibold whitespace-nowrap">200+ Applicants</span>
+
+                    <div className="flex items-center gap-2 sm:gap-3 overflow-hidden flex-nowrap">
+                        <button className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center text-[#1e293b] hover:bg-blue-100 transition-colors shrink-0">
+                            <Bookmark size={16} className="fill-[#1e293b]" />
+                        </button>
+                        <button className="h-9 px-3 sm:px-4 rounded-xl border border-[#059669] text-[#059669] text-xs font-bold flex items-center gap-1.5 hover:bg-green-50 transition-all whitespace-nowrap shrink-0">
+                            <ChevronRight size={14} className="rotate-[-45deg]" />
+                            Cover Letter
+                        </button>
+                        <a
+                            href={jobLink || "#"}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="h-9 px-4 sm:px-5 rounded-xl bg-[#059669] text-white text-xs font-bold flex items-center gap-2 hover:bg-[#047857] transition-all shadow-sm whitespace-nowrap shrink-0"
+                        >
+                            Apply Now!
+                            <ExternalLink size={14} />
+                        </a>
+                    </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs font-bold text-gray-500">
-                    <span className="text-gray-300">|</span>
-                    {job.salary}
-                </div>
-            </div>
-
-            <div className="pl-0 sm:pl-[80px] mb-4 text-xs text-gray-400 font-medium">
-                200+ Applicants
-            </div>
-
-            {/* Bottom Row: Actions */}
-            <div className="flex items-center gap-3 pl-0 sm:pl-[80px]">
-                <button className="h-10 w-10 flex items-center justify-center rounded-xl border border-gray-200 text-gray-400 hover:text-[#059669] hover:border-[#059669] transition-colors shrink-0 bg-white">
-                    <Bookmark size={18} />
-                </button>
-                <button className="h-10 px-6 rounded-xl border border-[#059669] text-[#059669] text-sm font-bold hover:bg-[#ECFDF5] transition-colors whitespace-nowrap flex-1 sm:flex-none">
-                    Cover Letter
-                </button>
-                <button className="h-10 px-8 rounded-xl bg-[#059669] text-white text-sm font-bold hover:bg-[#047857] shadow-sm shadow-green-200 transition-all flex items-center justify-center gap-2 whitespace-nowrap flex-1 sm:flex-none">
-                    Apply Now! <ArrowRight size={16} />
-                </button>
             </div>
         </div>
     );

@@ -5,9 +5,12 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   OneToMany,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
 import { RawJob } from './raw-job.entity';
 import { CompanyReview } from './company-review.entity';
+import { Industry } from '../../../profile/entities/industry.entity';
 
 @Entity('companies', { schema: 'api' })
 export class Company {
@@ -31,8 +34,12 @@ export class Company {
   @Column({ name: 'featured', type: 'boolean', default: false, nullable: true })
   featured: boolean;
 
-  @Column({ name: 'industry', type: 'text', nullable: true })
-  industry: string;
+  @Column({ name: 'industry_id', type: 'bigint', nullable: true })
+  industry_id: number;
+
+  @ManyToOne(() => Industry)
+  @JoinColumn({ name: 'industry_id' })
+  industry: Industry;
 
   @Column({ name: 'about_company', type: 'text', nullable: true })
   about_company: string;

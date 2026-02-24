@@ -71,7 +71,6 @@ export const connectionSource = new DataSource({
     CompanySalary,
     BenefitsSubmission,
   ],
-  migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development
   logging: !isProduction, // Detailed logs only in development
   ssl: isProduction ? { rejectUnauthorized: false } : false, // Enable SSL for Railway production

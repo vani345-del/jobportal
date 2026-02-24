@@ -1,4 +1,6 @@
 import { Search, ChevronDown, GraduationCap, Rocket, Briefcase, Building2 } from 'lucide-react';
+import { useState } from 'react';
+import FiltersForm from '../../jobs/FiltersForm';
 
 const CATEGORIES = [
     { label: "University Jobs", icon: <GraduationCap size={18} />, color: "bg-green-100 text-green-700" },
@@ -26,9 +28,7 @@ export default function JobFilters() {
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">JOB ROLES</p>
-                    <button className="text-xs font-bold text-[#059669] bg-[#ECFDF5] px-3 py-1.5 rounded-lg flex items-center gap-1">
-                        <span className="text-lg leading-none">+</span> Edit Filters
-                    </button>
+                    <EditFiltersButton />
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -68,5 +68,18 @@ export default function JobFilters() {
                 </button>
             </div>
         </div>
+    );
+}
+
+function EditFiltersButton() {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <>
+            <button onClick={() => setOpen(true)} className="text-xs font-bold text-[#059669] bg-[#ECFDF5] px-3 py-1.5 rounded-lg flex items-center gap-1">
+                <span className="text-lg leading-none">+</span> Edit Filters
+            </button>
+            <FiltersForm open={open} onClose={() => setOpen(false)} onSave={(v) => console.log('filters saved', v)} />
+        </>
     );
 }

@@ -8,6 +8,7 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { Company } from './company.entity';
+import { Industry } from '../../../profile/entities/industry.entity';
 
 @Entity('raw_jobs', { schema: 'api' })
 export class RawJob {
@@ -58,8 +59,12 @@ export class RawJob {
   @Column({ name: 'experience_years', type: 'smallint', nullable: true })
   experience_years: number;
 
-  @Column({ name: 'industry', type: 'text', nullable: true })
-  industry: string;
+  @Column({ name: 'industry_id', type: 'bigint', nullable: true })
+  industry_id: number;
+
+  @ManyToOne(() => Industry)
+  @JoinColumn({ name: 'industry_id' })
+  industry: Industry;
 
   @Column({ name: 'post_date', type: 'timestamp', nullable: true })
   post_date: Date;

@@ -1,0 +1,901 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, Globe, X, Search, ChevronDown } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import type { AppDispatch } from '../../store';
+import {
+    fetchSkills,
+    fetchIndustries,
+    fetchFilteredJobRoles,
+    fetchFilteredCompanies,
+    selectSkills,
+    selectIndustries,
+    selectFilteredJobRoles,
+    selectFilteredCompanies,
+    selectFilters,
+    selectFilteredJobRolesStatus,
+    selectFilteredCompaniesStatus
+} from '../../store/slices/jobsSlice';
+import { geolocationService, type LocationSuggestion } from '../../services/geolocation.service';
+import type { JobFilters } from '../../store/slices/jobsSlice';
+
+type Props = {
+    open: boolean;
+    onClose: () => void;
+    onSave: (filters: JobFilters) => void;
+};
+
+export default function FiltersForm({ open, onClose, onSave }: Props) {
+    const dispatch = useDispatch<AppDispatch>();
+    const currentFilters = useSelector(selectFilters);
+    const skillsDataRaw = useSelector(selectSkills);
+    const industriesDataRaw = useSelector(selectIndustries);
+    const companiesDataRaw = useSelector(selectFilteredCompanies);
+    const jobRolesDataRaw = useSelector(selectFilteredJobRoles);
+
+    // Ensure all data is always an array
+    const skillsData = Array.isArray(skillsDataRaw) ? skillsDataRaw : [];
+    const industriesData = Array.isArray(industriesDataRaw) ? industriesDataRaw : [];
+    const companiesData = Array.isArray(companiesDataRaw) ? companiesDataRaw : [];
+    const jobRolesData = Array.isArray(jobRolesDataRaw) ? jobRolesDataRaw : [];
+
+    const filteredJobRolesStatus = useSelector(selectFilteredJobRolesStatus);
+    const filteredCompaniesStatus = useSelector(selectFilteredCompaniesStatus);
+
+    // Form state - initialize from Redux filters
+    const [jobMode, setJobMode] = useState<string>('');
+    const [locations, setLocations] = useState<string[]>([]);
+    const [locationInput, setLocationInput] = useState('');
+    const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
+    const [showLocationSuggestions, setShowLocationSuggestions] = useState(false);
+    const [salaryMin, setSalaryMin] = useState<string>('');
+    const [salaryMax, setSalaryMax] = useState<string>('');
+    const [salaryCurrency, setSalaryCurrency] = useState<string>('All currencies');
+    const [h1bSponsorship, setH1bSponsorship] = useState(false);
+
+    const [skillSearch, setSkillSearch] = useState('');
+    const [industrySearch, setIndustrySearch] = useState('');
+    const [roleSearch, setRoleSearch] = useState('');
+    const [showIndustryDropdown, setShowIndustryDropdown] = useState(false);
+    const [showSkillDropdown, setShowSkillDropdown] = useState(false);
+    const [showRoleDropdown, setShowRoleDropdown] = useState(false);
+    const [showCompanyDropdown, setShowCompanyDropdown] = useState(false);
+
+    const [selectedSkills, setSelectedSkills] = useState<number[]>([]);
+    const [selectedIndustries, setSelectedIndustries] = useState<number[]>([]);
+    const [selectedCompanies, setSelectedCompanies] = useState<number[]>([]);
+    const [selectedJobRoles, setSelectedJobRoles] = useState<number[]>([]);
+    const [companySearch, setCompanySearch] = useState('');
+
+    const [jobLevels, setJobLevels] = useState<string[]>([]);
+    const [experienceMin, setExperienceMin] = useState<number>(0);
+    const [experienceMax, setExperienceMax] = useState<number>(10);
+    const [companySizeMin, setCompanySizeMin] = useState<number>(1);
+    const [companySizeMax, setCompanySizeMax] = useState<number>(1000);
+
+
+
+    const [postedWithin, setPostedWithin] = useState<string>('');
+
+    const [validationErrors, setValidationErrors] = useState<string[]>([]);
+    const [salaryRangeError, setSalaryRangeError] = useState<string>('');
+    const [experienceRangeError, setExperienceRangeError] = useState<string>('');
+    const [companySizeRangeError, setCompanySizeRangeError] = useState<string>('');
+    const [mounted, setMounted] = useState(false);
+    const debounceTimerRef = useRef<any>(null);
+
+    useEffect(() => {
+        setMounted(true);
+        return () => setMounted(false);
+    }, []);
+
+    // Fetch master data on mount
+    useEffect(() => {
+        if (open) {
+            console.log('🔍 Fetching master data...');
+            dispatch(fetchSkills());
+            dispatch(fetchIndustries());
+            // Don't fetch filtered data here - it will be fetched when user selects industries
+        }
+    }, [open, dispatch]);
+
+    // Debug: Log industries data when it changes
+    useEffect(() => {
+        console.log('📊 Industries data:', industriesData);
+        console.log('📊 Is array?', Array.isArray(industriesData));
+        console.log('📊 Length:', industriesData?.length);
+    }, [industriesData]);
+
+    // Load current filter values from Redux when opening
+    useEffect(() => {
+        if (open) {
+            setJobMode(currentFilters.jobMode?.[0] || '');
+            setLocations(currentFilters.locations || []);
+            setSalaryMin(currentFilters.salaryMin !== null ? String(currentFilters.salaryMin) : '');
+            setSalaryMax(currentFilters.salaryMax !== null ? String(currentFilters.salaryMax) : '');
+            setSalaryCurrency(currentFilters.salaryCurrency || 'All currencies');
+            setH1bSponsorship(currentFilters.workAuth?.includes('H1B') || false);
+            setSelectedSkills(currentFilters.skills || []);
+            setSelectedIndustries(currentFilters.industries || []);
+            setSelectedCompanies(currentFilters.companies || []);
+            setSelectedJobRoles(currentFilters.jobRoles || []);
+            setJobLevels(currentFilters.jobLevels || []);
+            setExperienceMin(currentFilters.experienceMin ?? 0);
+            setExperienceMax(currentFilters.experienceMax ?? 10);
+            setCompanySizeMin(currentFilters.companySizeMin ?? 1);
+            setCompanySizeMax(currentFilters.companySizeMax ?? 1000);
+
+
+            // Map days back to selection
+            if (currentFilters.postedWithinDays !== null) {
+                const daysMap: Record<number, string> = {
+                    0: 'Today',
+                    1: 'Yesterday',
+                    7: '1 week',
+                    14: '2 weeks',
+                    21: '3 weeks',
+                    30: '1 month'
+                };
+                setPostedWithin(daysMap[currentFilters.postedWithinDays] || '');
+            } else {
+                setPostedWithin('');
+            }
+        }
+    }, [open, currentFilters]);
+
+    // Fetch filtered data when selectedIndustries changes (after form loads)
+    useEffect(() => {
+        if (open && selectedIndustries.length > 0) {
+            console.log('🔍 Fetching filtered data for industries:', selectedIndustries);
+            dispatch(fetchFilteredJobRoles({ industryIds: selectedIndustries }));
+            dispatch(fetchFilteredCompanies(selectedIndustries));
+        }
+    }, [selectedIndustries, open, dispatch]);
+
+    // Debounced location autocomplete
+    const handleLocationInputChange = useCallback((text: string) => {
+        setLocationInput(text);
+
+        // Clear previous timer
+        if (debounceTimerRef.current) {
+            clearTimeout(debounceTimerRef.current);
+        }
+
+        // Debounce for 300ms
+        debounceTimerRef.current = setTimeout(async () => {
+            if (text.trim().length >= 2) {
+                const suggestions = await geolocationService.getSuggestions(text);
+                setLocationSuggestions(suggestions);
+                setShowLocationSuggestions(suggestions.length > 0);
+            } else {
+                setLocationSuggestions([]);
+                setShowLocationSuggestions(false);
+            }
+        }, 300);
+    }, []);
+
+    // Handle location selection from suggestions
+    const handleLocationSelect = (suggestion: LocationSuggestion) => {
+        if (!locations.includes(suggestion.formatted)) {
+            setLocations([...locations, suggestion.formatted]);
+        }
+        setLocationInput('');
+        setLocationSuggestions([]);
+        setShowLocationSuggestions(false);
+    };
+
+    // Remove location
+    const removeLocation = (location: string) => {
+        setLocations(locations.filter(l => l !== location));
+    };
+
+    // Toggle array helper
+    function toggleArray<T>(arr: T[], v: T) {
+        return arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
+    }
+
+    // Toggle skill
+    const toggleSkill = (skillId: number) => {
+        setSelectedSkills(toggleArray(selectedSkills, skillId));
+    };
+
+    // Toggle industry - CASCADING RESET
+    const toggleIndustry = (industryId: number) => {
+        const newIndustries = toggleArray(selectedIndustries, industryId);
+        setSelectedIndustries(newIndustries);
+
+        // Reset dependent filters
+        setSelectedCompanies([]);
+        setSelectedJobRoles([]);
+
+        // Fetch new filtered master data based on ALL selected industries
+        if (newIndustries.length > 0) {
+            dispatch(fetchFilteredJobRoles({ industryIds: newIndustries }));
+            dispatch(fetchFilteredCompanies(newIndustries));
+        }
+    };
+
+    // Toggle company - CASCADING RESET AND REFETCH JOB ROLES
+    const toggleCompany = (companyId: number) => {
+        const newCompanies = toggleArray(selectedCompanies, companyId);
+        setSelectedCompanies(newCompanies);
+
+        console.log('🏢 Company toggled. New companies:', newCompanies);
+
+        // Reset dependent filters (Roles)
+        setSelectedJobRoles([]);
+
+        // Fetch job roles filtered by selected companies
+        if (newCompanies.length > 0) {
+            console.log('🔍 Fetching job roles for companies:', newCompanies);
+            dispatch(fetchFilteredJobRoles({ companyIds: newCompanies }));
+        } else if (selectedIndustries.length > 0) {
+            // If no companies selected, fall back to industry-based filtering
+            console.log('🔍 Fetching job roles for industries:', selectedIndustries);
+            dispatch(fetchFilteredJobRoles({ industryIds: selectedIndustries }));
+        }
+    };
+
+    // Toggle job role
+    const toggleJobRole = (roleId: number) => {
+        setSelectedJobRoles(toggleArray(selectedJobRoles, roleId));
+    };
+
+    // Salary range validation handlers
+    const handleSalaryMinChange = (value: string) => {
+        setSalaryMin(value);
+        const min = parseFloat(value);
+        const max = salaryMax ? parseFloat(salaryMax) : null;
+
+        if (value && min < 0) {
+            setSalaryRangeError('Salary cannot be negative');
+        } else if (min && max && min > max) {
+            setSalaryRangeError('Minimum salary cannot exceed maximum salary');
+        } else {
+            setSalaryRangeError('');
+        }
+    };
+
+    const handleSalaryMaxChange = (value: string) => {
+        setSalaryMax(value);
+        const min = salaryMin ? parseFloat(salaryMin) : null;
+        const max = parseFloat(value);
+
+        if (value && max < 0) {
+            setSalaryRangeError('Salary cannot be negative');
+        } else if (min && max && min > max) {
+            setSalaryRangeError('Minimum salary cannot exceed maximum salary');
+        } else {
+            setSalaryRangeError('');
+        }
+    };
+
+    // Experience range validation handlers
+    const handleExperienceMinChange = (value: number) => {
+        const newMin = Math.min(value, experienceMax);
+        setExperienceMin(newMin);
+        if (newMin > experienceMax) {
+            setExperienceRangeError('Minimum experience cannot exceed maximum experience');
+        } else {
+            setExperienceRangeError('');
+        }
+    };
+
+    const handleExperienceMaxChange = (value: number) => {
+        const newMax = Math.max(value, experienceMin);
+        setExperienceMax(newMax);
+        if (experienceMin > newMax) {
+            setExperienceRangeError('Minimum experience cannot exceed maximum experience');
+        } else {
+            setExperienceRangeError('');
+        }
+    };
+
+    // Company size range validation handlers
+    const handleCompanySizeMinChange = (value: number) => {
+        const newMin = Math.min(value, companySizeMax);
+        setCompanySizeMin(newMin);
+        if (newMin > companySizeMax) {
+            setCompanySizeRangeError('Minimum company size cannot exceed maximum company size');
+        } else {
+            setCompanySizeRangeError('');
+        }
+    };
+
+    const handleCompanySizeMaxChange = (value: number) => {
+        const newMax = Math.max(value, companySizeMin);
+        setCompanySizeMax(newMax);
+        if (companySizeMin > newMax) {
+            setCompanySizeRangeError('Minimum company size cannot exceed maximum company size');
+        } else {
+            setCompanySizeRangeError('');
+        }
+    };
+
+    // Map Posted Within selection to days
+    const mapPostedWithinToDays = (selection: string): number | null => {
+        const mapping: Record<string, number> = {
+            'Today': 0,
+            'Yesterday': 1,
+            '1 week': 7,
+            '2 weeks': 14,
+            '3 weeks': 21,
+            '1 month': 30
+        };
+        return selection ? mapping[selection] : null;
+    };
+
+    // Validate form
+    const validateForm = (): boolean => {
+        const errors: string[] = [];
+
+        // Validate salary range
+        const minSalary = salaryMin ? parseFloat(salaryMin) : null;
+        const maxSalary = salaryMax ? parseFloat(salaryMax) : null;
+        if (minSalary !== null && maxSalary !== null && minSalary > maxSalary) {
+            errors.push('Minimum salary cannot exceed maximum salary');
+        }
+
+        // Validate experience range
+        if (experienceMin > experienceMax) {
+            errors.push('Minimum experience cannot exceed maximum experience');
+        }
+
+        // Validate company size range
+        if (companySizeMin > companySizeMax) {
+            errors.push('Minimum company size cannot exceed maximum company size');
+        }
+
+        setValidationErrors(errors);
+        return errors.length === 0;
+    };
+
+    // Handle form submission
+    function handleSave() {
+        if (!validateForm()) {
+            return;
+        }
+
+        const filters: JobFilters = {
+            jobMode: jobMode ? [jobMode] : [],
+            locations,
+            salaryMin: salaryMin ? parseFloat(salaryMin) : null,
+            salaryMax: salaryMax ? parseFloat(salaryMax) : null,
+            salaryCurrency,
+            workAuth: h1bSponsorship ? ['H1B'] : [],
+            skills: selectedSkills,
+            industries: selectedIndustries,
+            companies: selectedCompanies,
+            jobRoles: selectedJobRoles,
+            jobLevels,
+            experienceMin: experienceMin,
+            experienceMax: experienceMax,
+            companySizeMin: companySizeMin,
+            companySizeMax: companySizeMax,
+            postedWithinDays: mapPostedWithinToDays(postedWithin),
+            investmentStage: [],
+            remoteCulture: false,
+            responsiveness: false,
+            searchString: currentFilters.searchString || ''
+        };
+
+        onSave(filters);
+        onClose();
+    }
+
+    // Handle cancel
+    const handleCancel = () => {
+        setValidationErrors([]);
+        onClose();
+    };
+
+    if (!open) return null;
+
+    const modal = (
+        <div className="fixed inset-0 z-50 flex items-start justify-center px-4 py-8">
+            <div className="absolute inset-0 bg-black/40" onClick={handleCancel} />
+
+            <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-xl p-6 overflow-auto max-h-[90vh]">
+                <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                        <button onClick={handleCancel} className="p-2 rounded-md hover:bg-gray-100">
+                            <ChevronLeft />
+                        </button>
+                        <h3 className="text-lg font-bold">Filters</h3>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                        <button onClick={handleCancel} className="px-4 py-2 rounded-lg font-medium text-gray-700 hover:bg-gray-100">Cancel</button>
+                        <button onClick={handleSave} className="bg-[#059669] text-white px-4 py-2 rounded-lg font-bold">Update</button>
+                    </div>
+                </div>
+
+                {validationErrors.length > 0 && (
+                    <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                        {validationErrors.map((error, idx) => (
+                            <p key={idx} className="text-sm text-red-600">{error}</p>
+                        ))}
+                    </div>
+                )}
+
+                <div className="space-y-6">
+                    <div>
+                        <p className="text-sm font-bold text-gray-500 mb-3">Basic Job Criteria</p>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="border rounded-lg p-4 bg-white">
+                                <label className="text-xs font-semibold text-gray-600">Job Mode</label>
+                                <div className="mt-2">
+                                    <select
+                                        value={jobMode}
+                                        onChange={(e) => setJobMode(e.target.value)}
+                                        className="w-full border rounded-md h-10 px-3 text-sm focus:border-[#059669] outline-none"
+                                    >
+                                        <option value="">Select Job Mode</option>
+                                        <option value="Remote">Remote</option>
+                                        <option value="Full-Time">Full-Time</option>
+                                        <option value="Hybrid">Hybrid</option>
+                                        <option value="Contract">Contract</option>
+                                        <option value="Work from Office">Work from Office</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="border rounded-lg p-4 bg-white">
+                                <label className="text-xs font-semibold text-gray-600">Location</label>
+                                <div className="mt-2 relative">
+                                    <div className="flex items-center gap-2 border rounded-md px-3 py-2">
+                                        <Globe className="text-gray-400 w-4 h-4" />
+                                        <input
+                                            value={locationInput}
+                                            onChange={(e) => handleLocationInputChange(e.target.value)}
+                                            onFocus={() => locationSuggestions.length > 0 && setShowLocationSuggestions(true)}
+                                            placeholder="New york, United State"
+                                            className="flex-1 outline-none text-sm"
+                                        />
+                                        <div className="flex items-center gap-1 text-[11px] text-gray-400 border-l pl-2">
+                                            <Globe size={12} className="text-green-500" />
+                                            <span>U.S</span>
+                                            <ChevronDown size={12} />
+                                        </div>
+                                    </div>
+                                    {showLocationSuggestions && locationSuggestions.length > 0 && (
+                                        <div className="absolute z-10 w-full mt-1 bg-white border rounded-md shadow-lg max-h-48 overflow-y-auto">
+                                            {locationSuggestions.map((suggestion, idx) => (
+                                                <button
+                                                    key={idx}
+                                                    onClick={() => handleLocationSelect(suggestion)}
+                                                    className="w-full text-left px-3 py-2 hover:bg-gray-100 text-sm"
+                                                >
+                                                    {suggestion.formatted}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {locations.length > 0 && (
+                                        <div className="flex flex-wrap gap-2 mt-3">
+                                            {locations.map((loc, idx) => (
+                                                <span key={idx} className="px-3 py-1 rounded-md bg-gray-100 text-sm flex items-center gap-2">
+                                                    {loc}
+                                                    <button onClick={() => removeLocation(loc)} className="text-gray-500 hover:text-gray-700">
+                                                        <X size={12} />
+                                                    </button>
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p className="text-sm font-bold text-gray-500 mb-3">Compensation & sponsorship</p>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="border rounded-lg p-4 bg-white">
+                                <label className="text-xs font-semibold text-gray-600">Salary</label>
+                                <div className="mt-2 flex gap-2">
+                                    <input
+                                        type="number"
+                                        value={salaryMin}
+                                        onChange={(e) => handleSalaryMinChange(e.target.value)}
+                                        placeholder="Minimum Salary"
+                                        min="0"
+                                        className={`flex-1 border rounded-md h-10 px-3 text-sm bg-white ${salaryRangeError ? 'border-red-300' : ''}`}
+                                    />
+                                    <div className="flex items-center text-gray-300">......</div>
+                                    <input
+                                        type="number"
+                                        value={salaryMax}
+                                        onChange={(e) => handleSalaryMaxChange(e.target.value)}
+                                        placeholder="Maximum Salary"
+                                        min="0"
+                                        className={`flex-1 border rounded-md h-10 px-3 text-sm bg-white ${salaryRangeError ? 'border-red-300' : ''}`}
+                                    />
+                                </div>
+                                {salaryRangeError && (
+                                    <p className="text-xs text-red-600 mt-1">{salaryRangeError}</p>
+                                )}
+                                <select
+                                    value={salaryCurrency}
+                                    onChange={(e) => setSalaryCurrency(e.target.value)}
+                                    className="w-full mt-2 border rounded-md h-10 px-3 text-sm focus:border-[#059669] outline-none"
+                                >
+                                    <option value="All currencies">All currencies</option>
+                                    <option value="USD">USD ($)</option>
+                                    <option value="EUR">EUR (€)</option>
+                                    <option value="INR">INR (₹)</option>
+                                </select>
+                            </div>
+
+                            <div className="border rounded-lg p-4 bg-white">
+                                <label className="text-xs font-semibold text-gray-600">Work authorization</label>
+                                <div className="mt-2 border rounded-xl p-4 flex items-center gap-3">
+                                    <input
+                                        type="checkbox"
+                                        checked={h1bSponsorship}
+                                        onChange={(e) => setH1bSponsorship(e.target.checked)}
+                                        className="w-5 h-5 rounded-md accent-[#059669]"
+                                    />
+                                    <span className="text-sm font-bold text-gray-700">H1B Visa sponsorship</span>
+                                </div>
+                                <p className="mt-2 text-[10px] text-gray-400 leading-tight">
+                                    This filter helps you find jobs that either explicitly state H1B support ("H1B Sponsored") or come from companies with a recent history of sponsoring H1B visas for similar roles ("H1B Sponsor Likely").
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p className="text-sm font-bold text-gray-500 mb-3">Areas of Interest</p>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="border rounded-lg p-4 bg-white">
+                                <label className="text-xs font-semibold text-gray-600">Skills</label>
+                                <div className="mt-2 relative">
+                                    <div className="flex items-center gap-2 border rounded-md px-3 py-2">
+                                        <input
+                                            value={skillSearch}
+                                            onChange={(e) => setSkillSearch(e.target.value)}
+                                            onFocus={() => setShowSkillDropdown(true)}
+                                            onBlur={() => setTimeout(() => setShowSkillDropdown(false), 250)}
+                                            placeholder="Search the skils"
+                                            className="flex-1 outline-none text-sm"
+                                        />
+                                        <Search size={16} className="text-gray-400" />
+                                    </div>
+                                    {showSkillDropdown && (
+                                        <div className="absolute z-10 w-full mt-1 bg-white border rounded-md shadow-lg max-h-48 overflow-y-auto">
+                                            {skillsData.filter(s => s.skill_name.toLowerCase().includes(skillSearch.toLowerCase())).map((skill) => (
+                                                <button
+                                                    key={skill.id}
+                                                    onMouseDown={(e) => {
+                                                        e.preventDefault();
+                                                        toggleSkill(skill.id);
+                                                        setSkillSearch('');
+                                                        setShowSkillDropdown(false);
+                                                    }}
+                                                    className="w-full text-left px-3 py-2 hover:bg-gray-100 text-sm"
+                                                >
+                                                    {skill.skill_name}
+                                                </button>
+                                            ))}
+                                            {skillsData.filter(s => s.skill_name.toLowerCase().includes(skillSearch.toLowerCase())).length === 0 && (
+                                                <div className="px-3 py-2 text-sm text-gray-500">No skills found</div>
+                                            )}
+                                        </div>
+                                    )}
+                                    <div className="flex flex-wrap gap-2 mt-3">
+                                        {selectedSkills.map(id => {
+                                            const skill = skillsData.find(s => s.id === id);
+                                            return skill ? (
+                                                <span key={id} className="px-3 py-1.5 rounded-lg border border-gray-100 flex items-center gap-2 text-sm text-gray-700 bg-gray-50">
+                                                    {skill.skill_name}
+                                                    <button onClick={() => toggleSkill(id)}><X size={14} className="text-gray-400 hover:text-gray-600" /></button>
+                                                </span>
+                                            ) : null;
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="border rounded-lg p-4 bg-white">
+                                <label className="text-xs font-semibold text-gray-600">Industries</label>
+                                <div className="mt-2 relative">
+                                    <div className="flex items-center gap-2 border rounded-md px-3 py-2">
+                                        <input
+                                            value={industrySearch}
+                                            onChange={(e) => setIndustrySearch(e.target.value)}
+                                            onFocus={() => setShowIndustryDropdown(true)}
+                                            onBlur={() => setTimeout(() => setShowIndustryDropdown(false), 250)}
+                                            placeholder="Search the industry"
+                                            className="flex-1 outline-none text-sm"
+                                        />
+                                        <Search size={16} className="text-gray-400" />
+                                    </div>
+                                    {showIndustryDropdown && (
+                                        <div className="absolute z-10 w-full mt-1 bg-white border rounded-md shadow-lg max-h-48 overflow-y-auto">
+                                            {industriesData.length > 0 ? (
+                                                industriesData.filter(i => i.industry_name.toLowerCase().includes(industrySearch.toLowerCase())).map((industry) => (
+                                                    <button
+                                                        key={industry.id}
+                                                        onMouseDown={(e) => {
+                                                            e.preventDefault();
+                                                            toggleIndustry(industry.id);
+                                                            setIndustrySearch('');
+                                                            setShowIndustryDropdown(false);
+                                                        }}
+                                                        className="w-full text-left px-3 py-2 hover:bg-gray-100 text-sm"
+                                                    >
+                                                        {industry.industry_name}
+                                                    </button>
+                                                ))
+                                            ) : (
+                                                <div className="px-3 py-2 text-sm text-gray-500">
+                                                    No industries found
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                    <div className="flex flex-wrap gap-2 mt-3">
+                                        {selectedIndustries.map(id => {
+                                            const ind = industriesData.find(i => i.id === id);
+                                            return ind ? (
+                                                <span key={id} className="px-3 py-1.5 rounded-lg border border-gray-100 flex items-center gap-2 text-sm text-gray-700 bg-gray-50">
+                                                    {ind.industry_name}
+                                                    <button onClick={() => toggleIndustry(id)}><X size={14} className="text-gray-400 hover:text-gray-600" /></button>
+                                                </span>
+                                            ) : null;
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="border rounded-lg p-4 bg-white">
+                                <label className="text-xs font-semibold text-gray-600">Companies</label>
+                                {filteredCompaniesStatus === 'loading' && (
+                                    <p className="text-xs text-gray-400 mt-1">Loading companies...</p>
+                                )}
+                                <div className="mt-2 relative">
+                                    <div className="flex items-center gap-2 border rounded-md px-3 py-2">
+                                        <input
+                                            value={companySearch}
+                                            onChange={(e) => setCompanySearch(e.target.value)}
+                                            onFocus={() => selectedIndustries.length > 0 && setShowCompanyDropdown(true)}
+                                            onBlur={() => setTimeout(() => setShowCompanyDropdown(false), 250)}
+                                            placeholder={selectedIndustries.length > 0 ? "Search in industry..." : "Select industry first"}
+                                            disabled={selectedIndustries.length === 0 || filteredCompaniesStatus === 'loading'}
+                                            className="flex-1 outline-none text-sm disabled:bg-gray-50 disabled:text-gray-400"
+                                        />
+                                        <Search size={16} className="text-gray-400" />
+                                    </div>
+                                    {showCompanyDropdown && selectedIndustries.length > 0 && (
+                                        <div className="absolute z-10 w-full mt-1 bg-white border rounded-md shadow-lg max-h-48 overflow-y-auto">
+                                            {companiesData.filter(c => c.company_name.toLowerCase().includes(companySearch.toLowerCase())).map((company) => (
+                                                <button
+                                                    key={company.id}
+                                                    onMouseDown={(e) => {
+                                                        e.preventDefault();
+                                                        toggleCompany(company.id);
+                                                        setCompanySearch('');
+                                                        setShowCompanyDropdown(false);
+                                                    }}
+                                                    className="w-full text-left px-3 py-2 hover:bg-gray-100 text-sm"
+                                                >
+                                                    {company.company_name}
+                                                </button>
+                                            ))}
+                                            {companiesData.filter(c => c.company_name.toLowerCase().includes(companySearch.toLowerCase())).length === 0 && (
+                                                <div className="px-3 py-2 text-sm text-gray-500">No companies found</div>
+                                            )}
+                                        </div>
+                                    )}
+                                    <div className="flex flex-wrap gap-2 mt-3">
+                                        {selectedCompanies.map(id => {
+                                            const cmp = companiesData.find(c => c.id === id);
+                                            return cmp ? (
+                                                <span key={id} className="px-3 py-1.5 rounded-lg border border-gray-100 flex items-center gap-2 text-sm text-gray-700 bg-gray-50">
+                                                    {cmp.company_name}
+                                                    <button onClick={() => toggleCompany(id)}><X size={14} className="text-gray-400 hover:text-gray-600" /></button>
+                                                </span>
+                                            ) : null;
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="border rounded-lg p-4 bg-white">
+                                <label className="text-xs font-semibold text-gray-600">Job Roles</label>
+                                {filteredJobRolesStatus === 'loading' && (
+                                    <p className="text-xs text-gray-400 mt-1">Loading job roles...</p>
+                                )}
+                                <div className="mt-2 relative">
+                                    <div className="flex items-center gap-2 border rounded-md px-3 py-2">
+                                        <input
+                                            value={roleSearch}
+                                            onChange={(e) => setRoleSearch(e.target.value)}
+                                            onFocus={() => selectedIndustries.length > 0 && setShowRoleDropdown(true)}
+                                            onBlur={() => setTimeout(() => setShowRoleDropdown(false), 250)}
+                                            placeholder={selectedIndustries.length > 0 ? "Roles in industry..." : "Select industry first"}
+                                            disabled={selectedIndustries.length === 0 || filteredJobRolesStatus === 'loading'}
+                                            className="flex-1 outline-none text-sm disabled:bg-gray-50 disabled:text-gray-400"
+                                        />
+                                        <Search size={16} className="text-gray-400" />
+                                    </div>
+                                    {showRoleDropdown && selectedIndustries.length > 0 && (
+                                        <div className="absolute z-10 w-full mt-1 bg-white border rounded-md shadow-lg max-h-48 overflow-y-auto">
+                                            {jobRolesData.filter(r => r.role_name.toLowerCase().includes(roleSearch.toLowerCase())).map((role) => (
+                                                <button
+                                                    key={role.id}
+                                                    onMouseDown={(e) => {
+                                                        e.preventDefault();
+                                                        toggleJobRole(role.id);
+                                                        setRoleSearch('');
+                                                        setShowRoleDropdown(false);
+                                                    }}
+                                                    className="w-full text-left px-3 py-2 hover:bg-gray-100 text-sm"
+                                                >
+                                                    {role.role_name}
+                                                </button>
+                                            ))}
+                                            {jobRolesData.filter(r => r.role_name.toLowerCase().includes(roleSearch.toLowerCase())).length === 0 && (
+                                                <div className="px-3 py-2 text-sm text-gray-500">
+                                                    {selectedCompanies.length > 0
+                                                        ? 'No job roles found for selected companies. Try selecting different companies or check if jobs have role data.'
+                                                        : 'No job roles found'}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                    <div className="flex flex-wrap gap-2 mt-3">
+                                        {selectedJobRoles.map(id => {
+                                            const role = jobRolesData.find(r => r.id === id);
+                                            return role ? (
+                                                <span key={id} className="px-3 py-1.5 rounded-lg border border-gray-100 flex items-center gap-2 text-sm text-gray-700 bg-gray-50">
+                                                    {role.role_name}
+                                                    <button onClick={() => toggleJobRole(id)}><X size={14} className="text-gray-400 hover:text-gray-600" /></button>
+                                                </span>
+                                            ) : null;
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="border rounded-lg p-4 bg-white">
+                            <div className="flex items-center justify-end">
+                                <label className="text-xs font-semibold text-gray-600">Job Types</label>
+                                <button onClick={() => setJobLevels([])} className="text-xs text-[#059669] flex items-center gap-1">Clear <div className="w-4 h-4 rounded-full bg-green-50 flex items-center justify-center">🖌️</div></button>
+                            </div>
+                            <div className="mt-3 grid grid-cols-2 gap-3">
+                                {[
+                                    { id: 'Entry Level', label: 'Intern/Entry-Level' },
+                                    { id: 'Mid Level', label: 'Mid-Level' },
+                                    { id: 'Senior Level', label: 'Senior Level' },
+                                    { id: 'Lead', label: 'Lead/Staff' }
+                                ].map((type) => (
+                                    <label key={type.id} className="flex items-center gap-2">
+                                        <input
+                                            type="checkbox"
+                                            checked={jobLevels.includes(type.id)}
+                                            onChange={() => setJobLevels(toggleArray(jobLevels, type.id))}
+                                            className="w-4 h-4 border-gray-300 rounded"
+                                        />
+                                        <span className="text-sm text-gray-600">{type.label}</span>
+                                    </label>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="border rounded-lg p-4 bg-white">
+                            <div className="flex items-center justify-between">
+                                <label className="text-xs font-semibold text-gray-600">Experience Level</label>
+                                <button onClick={() => { setExperienceMin(0); setExperienceMax(10); setExperienceRangeError(''); }} className="text-xs text-[#059669] flex items-center gap-1">Clear <div className="w-4 h-4 rounded-full bg-green-50 flex items-center justify-center">🖌️</div></button>
+                            </div>
+                            <div className="mt-2">
+                                <p className="text-[11px] text-gray-400 mb-2">{experienceMin} - {experienceMax} years</p>
+                                {experienceRangeError && (
+                                    <p className="text-xs text-red-600 mb-2">{experienceRangeError}</p>
+                                )}
+                                <div className="relative h-6 flex items-center">
+                                    <div className="absolute w-full h-1 bg-gray-100 rounded-full" />
+                                    <div
+                                        className="absolute h-1 bg-[#059669] rounded-full"
+                                        style={{
+                                            left: `${(experienceMin / 15) * 100}%`,
+                                            right: `${100 - (experienceMax / 15) * 100}%`
+                                        }}
+                                    />
+                                    <input
+                                        type="range"
+                                        min="0"
+                                        max="15"
+                                        value={experienceMin}
+                                        onChange={(e) => handleExperienceMinChange(parseInt(e.target.value))}
+                                        className="absolute w-full pointer-events-none appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#059669] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow"
+                                    />
+                                    <input
+                                        type="range"
+                                        min="0"
+                                        max="15"
+                                        value={experienceMax}
+                                        onChange={(e) => handleExperienceMaxChange(parseInt(e.target.value))}
+                                        className="absolute w-full pointer-events-none appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#059669] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p className="text-sm font-bold text-gray-500 mb-3">Company Details</p>
+                        <div className="grid grid-cols-1 gap-4">
+                            <div className="border rounded-lg p-4 bg-white">
+                                <div className="flex items-center justify-between">
+                                    <label className="text-xs font-semibold text-gray-600">Company size</label>
+                                    <button onClick={() => { setCompanySizeMin(1); setCompanySizeMax(1000); setCompanySizeRangeError(''); }} className="text-xs text-[#059669] flex items-center gap-1">Clear <div className="w-4 h-4 rounded-full bg-green-50 flex items-center justify-center">🖌️</div></button>
+                                </div>
+                                <div className="mt-2">
+                                    <p className="text-[11px] text-gray-400 mb-2">{companySizeMin} - {companySizeMax === 1000 ? '1000+' : companySizeMax} employees</p>
+                                    {companySizeRangeError && (
+                                        <p className="text-xs text-red-600 mb-2">{companySizeRangeError}</p>
+                                    )}
+                                    <div className="relative h-6 flex items-center">
+                                        <div className="absolute w-full h-1 bg-gray-100 rounded-full" />
+                                        <div
+                                            className="absolute h-1 bg-[#059669] rounded-full"
+                                            style={{
+                                                left: `${(companySizeMin / 1000) * 100}%`,
+                                                right: `${100 - (companySizeMax / 1000) * 100}%`
+                                            }}
+                                        />
+                                        <input
+                                            type="range"
+                                            min="1"
+                                            max="1000"
+                                            value={companySizeMin}
+                                            onChange={(e) => handleCompanySizeMinChange(parseInt(e.target.value))}
+                                            className="absolute w-full pointer-events-none appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#059669] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow"
+                                        />
+                                        <input
+                                            type="range"
+                                            min="1"
+                                            max="1000"
+                                            value={companySizeMax}
+                                            onChange={(e) => handleCompanySizeMaxChange(parseInt(e.target.value))}
+                                            className="absolute w-full pointer-events-none appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#059669] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+
+
+                    <div>
+                        <p className="text-sm font-bold text-gray-500 mb-3">Posted</p>
+                        <div className="flex flex-wrap gap-2">
+                            {['Anytime', 'Past 24 hours', 'Past week', 'Past month'].map((time) => (
+                                <button
+                                    key={time}
+                                    onClick={() => setPostedWithin(time)}
+                                    className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${postedWithin === time
+                                        ? 'bg-[#059669]/10 text-[#059669] border-[#059669]/20'
+                                        : 'bg-white text-gray-600 border-gray-100 hover:border-gray-200'
+                                        }`}
+                                >
+                                    {time}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+
+    if (!mounted) return null;
+
+    return createPortal(modal, document.body);
+}

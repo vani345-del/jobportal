@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
@@ -16,7 +17,7 @@ import SSOCallback from './pages/SSOCallback'
 import UserSync from './components/UserSync'
 import ProfilePage from './pages/job-seeker/ProfilePage'
 import PlaceholderPage from './pages/job-seeker/PlaceholderPage'
-import JobsPage from './pages/job-seeker/JobsPage'
+import JobPage from './pages/job-seeker/jobs/JobPage'
 import MyJobs from './pages/job-seeker/MyJobs'
 import Companies from './pages/job-seeker/companies/Companies'
 import CompanyDetails from './pages/job-seeker/companies/CompanyDetails'
@@ -25,6 +26,19 @@ import AddBenefits from './pages/job-seeker/companies/AddBenefits'
 import CareerHub from './pages/job-seeker/CareerHub'
 import SuccessStories from './pages/job-seeker/SuccessStories'
 import ResumeBuilder from './pages/job-seeker/ResumeBuilder'
+
+// Lazy load JobDetailsPage for code splitting
+const JobDetailsPage = lazy(() => import('./pages/job-seeker/jobs/JobDetailsPage'))
+
+// Loading fallback component
+const LoadingFallback = () => (
+  <div className="min-h-screen bg-[#F3F1E4] flex items-center justify-center">
+    <div className="text-center">
+      <div className="w-16 h-16 border-4 border-[#059669] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+      <p className="text-gray-600 font-semibold">Loading...</p>
+    </div>
+  </div>
+)
 
 export default function App() {
   return (
@@ -47,7 +61,22 @@ export default function App() {
               </Route>
 
               {/* Feature Pages - PROTECTED */}
-              <Route path="/jobs" element={<ProtectedRoute><JobsPage /></ProtectedRoute>} />
+              <Route path="/job-seeker/jobs" element={<ProtectedRoute><JobPage /></ProtectedRoute>} />
+              <Route path="/job-seeker/jobs/:id" element={
+                <ProtectedRoute>
+                  <Suspense fallback={<LoadingFallback />}>
+                    <JobDetailsPage />
+                  </Suspense>
+                </ProtectedRoute>
+              } />
+              <Route path="/jobs" element={<ProtectedRoute><JobPage /></ProtectedRoute>} />
+              <Route path="/jobs/:id" element={
+                <ProtectedRoute>
+                  <Suspense fallback={<LoadingFallback />}>
+                    <JobDetailsPage />
+                  </Suspense>
+                </ProtectedRoute>
+              } />
               <Route path="/my-jobs" element={<ProtectedRoute><MyJobs /></ProtectedRoute>} />
               <Route path="/companies" element={<ProtectedRoute><Companies /></ProtectedRoute>} />
               <Route path="/companies/:id" element={<ProtectedRoute><CompanyDetails /></ProtectedRoute>} />

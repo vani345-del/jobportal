@@ -36,8 +36,8 @@ export class User {
     @Column({ nullable: true })
     university: string;
 
-    @Column({ nullable: true })
-    industry: string;
+    @Column({ name: 'industry_id', nullable: true })
+    industry_id: number;
 
     @Column({ nullable: true })
     location: string;

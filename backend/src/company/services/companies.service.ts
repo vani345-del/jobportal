@@ -86,10 +86,23 @@ export class CompaniesService {
     return Array.isArray(savedReview) ? savedReview[0] : savedReview;
   }
 
-  async getReviews(companyId: number): Promise<CompanyReview[]> {
-    return this.reviewsRepository.find({
+  async getReviews(companyId: number): Promise<any[]> {
+    const reviews = await this.reviewsRepository.find({
       where: { company_id: companyId, status: 'published' },
+      relations: ['user'],
       order: { created_on: 'DESC' },
+    });
+
+    return reviews.map(review => {
+      const { user, ...reviewData } = review;
+      return {
+        ...reviewData,
+        user: review.is_anonymous ? null : {
+          first_name: user?.first_name,
+          last_name: user?.last_name,
+          avatar: user?.avatar,
+        },
+      };
     });
   }
 
@@ -520,6 +533,7 @@ export class CompaniesService {
       // 2. Fetch user-submitted salaries from cp.company_salaries
       const userSalaries = await this.salariesRepository.find({
         where: { companyId, status: 'published' },
+        relations: ['user'],
         order: { createdOn: 'DESC' },
       });
 
@@ -559,6 +573,11 @@ export class CompaniesService {
           displayPreference: s.displayPreference,
           submittedAt: s.createdOn,
           source: 'user',
+          user: s.isAnonymous ? null : {
+            first_name: s.user?.first_name,
+            last_name: s.user?.last_name,
+            avatar: s.user?.avatar,
+          },
         };
       });
 
@@ -718,11 +737,12 @@ export class CompaniesService {
   }
 
   async getBenefitsSubmissions(companyId: number): Promise<{
-    submissions: BenefitsSubmission[];
+    submissions: any[];
     summary: any;
   }> {
     const submissions = await this.benefitsRepository.find({
       where: { companyId, status: 'published' },
+      relations: ['user'],
       order: { createdOn: 'DESC' },
     });
 
@@ -744,6 +764,11 @@ export class CompaniesService {
     const enrichedSubmissions = submissions.map(s => ({
       ...s,
       jobTitle: roleMap[s.jobRoleId] || `Role #${s.jobRoleId}`,
+      user: s.isAnonymous ? null : {
+        first_name: s.user?.first_name,
+        last_name: s.user?.last_name,
+        avatar: s.user?.avatar,
+      },
     }));
 
     // Build a summary: count of yes/no/not-sure per benefit, average rating
