@@ -1,8 +1,7 @@
 import { FilterX, XCircle, RefreshCw } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
-import { clearAllFilters, clearFilterCategory, fetchJobs, selectFilters } from '../../store/slices/jobsSlice';
+import { clearAllFilters, fetchJobs, selectFilters } from '../../store/slices/jobsSlice';
 import type { AppDispatch } from '../../store';
-import type { JobFilters } from '../../store/slices/jobsSlice';
 
 export default function SmartEmptyState() {
     const dispatch = useDispatch<AppDispatch>();
@@ -21,11 +20,6 @@ export default function SmartEmptyState() {
 
     const handleClearAll = () => {
         dispatch(clearAllFilters());
-        dispatch(fetchJobs());
-    };
-
-    const handleClearFilter = (key: keyof JobFilters) => {
-        dispatch(clearFilterCategory(key));
         dispatch(fetchJobs());
     };
 

@@ -99,7 +99,6 @@ export default function JobCard({ job, onBookmarkChange }: JobCardProps) {
     const postDate = job.postDate || job.post_date;
     const city = job.city;
     const state = job.state;
-    const country = job.country;
     const location = [city, state].filter(Boolean).join(', ') || 'New York, NY';
     const jobWorkMode = job.jobWorkMode || job.job_work_mode || 'Full-Time • Onsite';
     const experienceYears = job.experienceYears || job.experience_years;

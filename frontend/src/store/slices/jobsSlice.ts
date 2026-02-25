@@ -338,7 +338,7 @@ export const fetchFilteredJobRoles = createAsyncThunk(
             }
 
             // Build query params
-            const queryParams = [];
+            const queryParams: string[] = [];
             if (industryIds.length > 0) {
                 queryParams.push(`industryId=${industryIds.join(',')}`);
             }
@@ -541,7 +541,7 @@ const jobsSlice = createSlice({
             const category = action.payload;
 
             // Reset the specified category to initial state
-            state.filters[category] = initialState.filters[category] as any;
+            (state.filters as any)[category] = (initialState.filters as any)[category];
 
             // If clearing industries, trigger cascading resets
             if (category === 'industries') {
@@ -670,7 +670,7 @@ const jobsSlice = createSlice({
             state.similarJobsStatus = 'succeeded';
             state.similarJobs = action.payload;
         });
-        builder.addCase(fetchSimilarJobs.rejected, (state, action) => {
+        builder.addCase(fetchSimilarJobs.rejected, (state) => {
             state.similarJobsStatus = 'failed';
             state.similarJobs = [];
         });

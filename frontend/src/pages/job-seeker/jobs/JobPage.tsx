@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import JobCard from '../../../components/job-seeker/jobs/JobCard';
 import type { RootState, AppDispatch } from '../../../store';
-import { fetchJobs, setPage, setFilters, setSortOptions, type JobFilters } from '../../../store/slices/jobsSlice';
+import { fetchJobs, setPage, setFilters, type JobFilters } from '../../../store/slices/jobsSlice';
 import {
     ResumeBuilderWidget,
     CoverLetterWidget,
@@ -32,15 +32,7 @@ const CATEGORIES = [
     { label: "Design Jobs", icon: <Building2 size={28} />, color: "bg-purple-50 text-purple-600" },
 ];
 
-// We'll map raw backend rows into the `EntityJob` shape used by `JobCard`.
-function formatSalary(min?: number, max?: number, currency?: string) {
-    if (!min && !max) return 'Not disclosed';
-    const fmt = (n: number) => `${currency || '$'}${Math.round(n).toLocaleString()}`;
-    if (min && max) return `${fmt(min)} - ${fmt(max)}`;
-    if (min) return `${fmt(min)}+`;
-    return 'Not disclosed';
-}
-
+// Redesigned Filters Section (Role Card)
 function EditFiltersButton() {
     const dispatch = useDispatch<AppDispatch>();
     const [open, setOpen] = useState(false);
@@ -65,20 +57,6 @@ function EditFiltersButton() {
         </>
     );
 }
-
-function timeAgo(dateStr?: string | Date) {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    const diff = Date.now() - date.getTime();
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    if (days <= 0) return 'Today';
-    if (days === 1) return '1d ago';
-    if (days < 7) return `${days}d ago`;
-    const weeks = Math.floor(days / 7);
-    if (weeks < 4) return `${weeks}w ago`;
-    return date.toLocaleDateString();
-}
-
 
 export default function JobPage() {
     const dispatch = useDispatch<AppDispatch>();

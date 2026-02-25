@@ -64,7 +64,7 @@ export function clearPersistedState(): void {
 /**
  * Redux middleware that persists filter state to sessionStorage
  */
-export const statePersistenceMiddleware: Middleware = (store) => (next) => (action) => {
+export const statePersistenceMiddleware: Middleware = (store) => (next) => (action: any) => {
     const result = next(action);
 
     // Clear sessionStorage when clearing all filters

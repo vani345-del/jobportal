@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom';
 import JobCard from './JobCard';
 
 interface SimilarJobsSectionProps {
@@ -12,7 +11,6 @@ export default function SimilarJobsSection({
     loading,
     currentJobId
 }: SimilarJobsSectionProps) {
-    const navigate = useNavigate();
 
     // Filter out current job
     const filteredJobs = jobs.filter(job => job.id !== currentJobId);
@@ -33,11 +31,6 @@ export default function SimilarJobsSection({
             </div>
         );
     }
-
-    // Handle job card click
-    const handleJobClick = (jobId: number) => {
-        navigate(`/jobs/${jobId}`);
-    };
 
     return (
         <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6">
