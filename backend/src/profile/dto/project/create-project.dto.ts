@@ -1,5 +1,5 @@
 export class CreateProjectDto {
-  title: string;
+  job_role_id: number;
   description?: string;
   project_url?: string;
   technologies?: string;

@@ -69,7 +69,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
     const [jobLevels, setJobLevels] = useState<string[]>([]);
     const [experienceMin, setExperienceMin] = useState<number>(0);
-    const [experienceMax, setExperienceMax] = useState<number>(10);
+    const [experienceMax, setExperienceMax] = useState<number>(50);
     const [companySizeMin, setCompanySizeMin] = useState<number>(1);
     const [companySizeMax, setCompanySizeMax] = useState<number>(1000);
 
@@ -121,7 +121,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
             setSelectedJobRoles(currentFilters.jobRoles || []);
             setJobLevels(currentFilters.jobLevels || []);
             setExperienceMin(currentFilters.experienceMin ?? 0);
-            setExperienceMax(currentFilters.experienceMax ?? 10);
+            setExperienceMax(currentFilters.experienceMax ?? 50);
             setCompanySizeMin(currentFilters.companySizeMin ?? 1);
             setCompanySizeMax(currentFilters.companySizeMax ?? 1000);
 
@@ -352,6 +352,11 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
     // Handle form submission
     function handleSave() {
+        console.log('🔍 handleSave called');
+        console.log('📊 selectedIndustries:', selectedIndustries);
+        console.log('📊 selectedCompanies:', selectedCompanies);
+        console.log('📊 selectedJobRoles:', selectedJobRoles);
+
         if (!validateForm()) {
             return;
         }
@@ -379,6 +384,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
             searchString: currentFilters.searchString || ''
         };
 
+        console.log('✅ Filters to save:', filters);
         onSave(filters);
         onClose();
     }
@@ -386,6 +392,60 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
     // Handle cancel
     const handleCancel = () => {
         setValidationErrors([]);
+        onClose();
+    };
+
+    // Handle clear all filters
+    const handleClearAll = () => {
+        // Reset all form state
+        setJobMode('');
+        setLocations([]);
+        setLocationInput('');
+        setSalaryMin('');
+        setSalaryMax('');
+        setSalaryCurrency('All currencies');
+        setH1bSponsorship(false);
+        setSelectedSkills([]);
+        setSelectedIndustries([]);
+        setSelectedCompanies([]);
+        setSelectedJobRoles([]);
+        setJobLevels([]);
+        setExperienceMin(0);
+        setExperienceMax(10);
+        setCompanySizeMin(1);
+        setCompanySizeMax(1000);
+        setPostedWithin('');
+        setValidationErrors([]);
+        setSalaryRangeError('');
+        setExperienceRangeError('');
+        setCompanySizeRangeError('');
+
+        // Create empty filters object
+        const emptyFilters: JobFilters = {
+            jobMode: [],
+            locations: [],
+            salaryMin: null,
+            salaryMax: null,
+            salaryCurrency: 'All currencies',
+            workAuth: [],
+            skills: [],
+            industries: [],
+            companies: [],
+            jobRoles: [],
+            jobLevels: [],
+            experienceMin: null,
+            experienceMax: null,
+            companySizeMin: null,
+            companySizeMax: null,
+            postedWithinDays: null,
+            investmentStage: [],
+            remoteCulture: false,
+            responsiveness: false,
+            searchString: ''
+        };
+
+        // Save empty filters and close
+        onSave(emptyFilters);
         onClose();
     };
 
@@ -405,6 +465,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                     </div>
 
                     <div className="flex items-center gap-3">
+                        <button onClick={handleClearAll} className="px-4 py-2 rounded-lg font-medium text-red-600 hover:bg-red-50 border border-red-200">Clear all filters</button>
                         <button onClick={handleCancel} className="px-4 py-2 rounded-lg font-medium text-gray-700 hover:bg-gray-100">Cancel</button>
                         <button onClick={handleSave} className="bg-[#059669] text-white px-4 py-2 rounded-lg font-bold">Update</button>
                     </div>
@@ -431,11 +492,11 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                         className="w-full border rounded-md h-10 px-3 text-sm focus:border-[#059669] outline-none"
                                     >
                                         <option value="">Select Job Mode</option>
+                                        <option value="Full Time">Full Time</option>
                                         <option value="Remote">Remote</option>
-                                        <option value="Full-Time">Full-Time</option>
+                                        <option value="Work From Office">Work From Office</option>
                                         <option value="Hybrid">Hybrid</option>
                                         <option value="Contract">Contract</option>
-                                        <option value="Work from Office">Work from Office</option>
                                     </select>
                                 </div>
                             </div>

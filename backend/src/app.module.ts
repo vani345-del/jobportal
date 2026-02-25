@@ -11,6 +11,7 @@ import { AuthModule } from './auth/auth.module';
 import { ProfileModule } from './profile/profile.module';
 import { JobsModule } from './schedulingjobs/jobs/jobs.module';
 import { CompanyModule } from './company/company.module';
+import { MyJobsModule } from './my-jobs/my-jobs.module';
 import { getBullConfig } from './config/bull.config';
 
 @Module({
@@ -33,6 +34,7 @@ import { getBullConfig } from './config/bull.config';
     ProfileModule,
     JobsModule,
     CompanyModule,
+    MyJobsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -186,7 +186,7 @@ export default function JobPage() {
                             <div className="flex flex-col gap-5">
                                 <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">JOB TYPE</p>
                                 <div className="flex flex-wrap gap-3">
-                                    {['Full-Time', 'Contract', 'Internship', 'C2C', 'C2H', 'W2'].map((type, idx) => (
+                                    {['Full Time', 'Remote', 'Work From Office', 'Hybrid', 'Contract'].map((type, idx) => (
                                         <button
                                             key={idx}
                                             onClick={() => {

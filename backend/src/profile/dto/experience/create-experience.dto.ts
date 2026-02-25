@@ -1,5 +1,5 @@
 export class CreateExperienceDto {
-  title: string;
+  job_role_id?: number;
   company_name: string;
   location?: string;
   start_date: string; // ISO date string

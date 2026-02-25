@@ -7,7 +7,7 @@ import {
     Min,
     Max,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 
 /**
  * DTO for searching jobs with comprehensive filtering, sorting, and pagination
@@ -19,11 +19,19 @@ export class SearchJobsDto {
     searchString?: string;
 
     @IsOptional()
+    @Transform(({ value }) => {
+        if (typeof value === 'string') return value.split(',').filter(v => v.trim() !== '');
+        return Array.isArray(value) ? value : [value];
+    })
     @IsArray()
     @IsString({ each: true })
     jobMode?: string[];
 
     @IsOptional()
+    @Transform(({ value }) => {
+        if (typeof value === 'string') return value.split(',').filter(v => v.trim() !== '');
+        return Array.isArray(value) ? value : [value];
+    })
     @IsArray()
     @IsString({ each: true })
     locations?: string[];
@@ -41,35 +49,55 @@ export class SearchJobsDto {
     salaryMax?: number;
 
     @IsOptional()
+    @Transform(({ value }) => {
+        if (typeof value === 'string') return value.split(',').filter(v => v.trim() !== '');
+        return Array.isArray(value) ? value : [value];
+    })
     @IsArray()
     @IsString({ each: true })
     workAuth?: string[];
 
     @IsOptional()
+    @Transform(({ value }) => {
+        if (typeof value === 'string') return value.split(',').map(v => parseInt(v.trim(), 10)).filter(v => !isNaN(v));
+        return Array.isArray(value) ? value.map(v => parseInt(v, 10)) : [parseInt(value, 10)];
+    })
     @IsArray()
     @IsNumber({}, { each: true })
-    @Type(() => Number)
     skills?: number[];
 
     @IsOptional()
+    @Transform(({ value }) => {
+        if (typeof value === 'string') return value.split(',').map(v => parseInt(v.trim(), 10)).filter(v => !isNaN(v));
+        return Array.isArray(value) ? value.map(v => parseInt(v, 10)) : [parseInt(value, 10)];
+    })
     @IsArray()
     @IsNumber({}, { each: true })
-    @Type(() => Number)
     industries?: number[];
 
     @IsOptional()
+    @Transform(({ value }) => {
+        if (typeof value === 'string') return value.split(',').map(v => parseInt(v.trim(), 10)).filter(v => !isNaN(v));
+        return Array.isArray(value) ? value.map(v => parseInt(v, 10)) : [parseInt(value, 10)];
+    })
     @IsArray()
     @IsNumber({}, { each: true })
-    @Type(() => Number)
     companies?: number[];
 
     @IsOptional()
+    @Transform(({ value }) => {
+        if (typeof value === 'string') return value.split(',').map(v => parseInt(v.trim(), 10)).filter(v => !isNaN(v));
+        return Array.isArray(value) ? value.map(v => parseInt(v, 10)) : [parseInt(value, 10)];
+    })
     @IsArray()
     @IsNumber({}, { each: true })
-    @Type(() => Number)
     jobRoles?: number[];
 
     @IsOptional()
+    @Transform(({ value }) => {
+        if (typeof value === 'string') return value.split(',').filter(v => v.trim() !== '');
+        return Array.isArray(value) ? value : [value];
+    })
     @IsArray()
     @IsString({ each: true })
     jobLevels?: string[];
@@ -105,6 +133,10 @@ export class SearchJobsDto {
     postedWithinDays?: number;
 
     @IsOptional()
+    @Transform(({ value }) => {
+        if (typeof value === 'string') return value.split(',').filter(v => v.trim() !== '');
+        return Array.isArray(value) ? value : [value];
+    })
     @IsArray()
     @IsString({ each: true })
     investmentStage?: string[];

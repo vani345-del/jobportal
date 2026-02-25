@@ -491,12 +491,18 @@ export class JobsService {
 
     // Salary range filter (AND across min/max)
     if (params.salaryMin !== undefined && params.salaryMin !== null) {
-      qb.andWhere('job.salary_max >= :salaryMin', {
-        salaryMin: params.salaryMin
-      });
+      if (params.salaryMin === 0) {
+        qb.andWhere('(job.salary_max >= :salaryMin OR job.salary_max IS NULL)', {
+          salaryMin: params.salaryMin
+        });
+      } else {
+        qb.andWhere('job.salary_max >= :salaryMin', {
+          salaryMin: params.salaryMin
+        });
+      }
     }
     if (params.salaryMax !== undefined && params.salaryMax !== null) {
-      qb.andWhere('job.salary_min <= :salaryMax', {
+      qb.andWhere('(job.salary_min <= :salaryMax OR job.salary_min IS NULL)', {
         salaryMax: params.salaryMax
       });
     }
@@ -515,12 +521,14 @@ export class JobsService {
       });
     }
 
-    // Industries filter (OR within category) - check both job and company industry
+    // Industries filter (OR within category) - check job industry only
     if (params.industries && params.industries.length > 0) {
+      this.logger.log(`🔍 Applying industry filter: ${params.industries.join(',')}`);
       qb.andWhere(
-        '(job.industry_id IN (:...industries) OR company.industry_id IN (:...industries))',
+        'job.industry_id IN (:...industries)',
         { industries: params.industries }
       );
+      this.logger.log(`✅ Industry filter applied: job.industry_id IN (${params.industries.join(',')})`);
     }
 
     // Companies filter (OR within category)
@@ -532,8 +540,8 @@ export class JobsService {
 
     // Job Roles filter (OR within category)
     if (params.jobRoles && params.jobRoles.length > 0) {
-      qb.andWhere('job.role IN (:...jobRoles)', {
-        jobRoles: params.jobRoles.map(String)
+      qb.andWhere('job.job_category_id IN (:...jobRoles)', {
+        jobRoles: params.jobRoles
       });
     }
 
@@ -546,24 +554,36 @@ export class JobsService {
 
     // Experience range filter (AND across min/max)
     if (params.experienceMin !== undefined && params.experienceMin !== null) {
-      qb.andWhere('job.experience_years >= :expMin', {
-        expMin: params.experienceMin
-      });
+      if (params.experienceMin === 0) {
+        qb.andWhere('(job.experience_years >= :expMin OR job.experience_years IS NULL)', {
+          expMin: params.experienceMin
+        });
+      } else {
+        qb.andWhere('job.experience_years >= :expMin', {
+          expMin: params.experienceMin
+        });
+      }
     }
     if (params.experienceMax !== undefined && params.experienceMax !== null) {
-      qb.andWhere('job.experience_years <= :expMax', {
+      qb.andWhere('(job.experience_years <= :expMax OR job.experience_years IS NULL)', {
         expMax: params.experienceMax
       });
     }
 
     // Company size range filter (AND across min/max)
     if (params.companySizeMin !== undefined && params.companySizeMin !== null) {
-      qb.andWhere('company.company_size >= :sizeMin', {
-        sizeMin: params.companySizeMin
-      });
+      if (params.companySizeMin === 0 || params.companySizeMin === 1) {
+        qb.andWhere('(company.company_size >= :sizeMin OR company.company_size IS NULL)', {
+          sizeMin: params.companySizeMin
+        });
+      } else {
+        qb.andWhere('company.company_size >= :sizeMin', {
+          sizeMin: params.companySizeMin
+        });
+      }
     }
     if (params.companySizeMax !== undefined && params.companySizeMax !== null) {
-      qb.andWhere('company.company_size <= :sizeMax', {
+      qb.andWhere('(company.company_size <= :sizeMax OR company.company_size IS NULL)', {
         sizeMax: params.companySizeMax
       });
     }
@@ -923,6 +943,8 @@ export class JobsService {
     };
   }> {
     try {
+      this.logger.log(`🔍 searchJobs called with industries: ${params.industries?.join(',') || 'none'}`);
+
       // Validate sort column if provided
       if (params.sortColumn) {
         params.sortColumn = this.validateSortColumn(params.sortColumn);

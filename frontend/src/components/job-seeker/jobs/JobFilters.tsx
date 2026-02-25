@@ -44,7 +44,7 @@ export default function JobFilters() {
             <div className="flex flex-col gap-2">
                 <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">JOB TYPE</p>
                 <div className="flex flex-wrap gap-2">
-                    {['Full - Time', 'Contract', 'Internship', 'C2C', 'C2H', 'W2'].map((type, idx) => (
+                    {['Full Time', 'Remote', 'Work From Office', 'Hybrid', 'Contract'].map((type, idx) => (
                         <button key={idx} className={`px-4 py-2 rounded-full text-xs font-bold border transition-colors ${idx === 0 ? 'bg-[#ECFDF5] text-[#059669] border-[#059669]' : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'}`}>
                             {type}
                         </button>

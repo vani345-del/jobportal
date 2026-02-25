@@ -1,0 +1,19 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { MyJobsController } from './controllers/my-jobs.controller';
+import { MyJobsService } from './services/my-jobs.service';
+import { Job } from './entities/job.entity';
+import { RawJob } from '../schedulingjobs/jobs/entities/raw-job.entity';
+import { Company } from '../schedulingjobs/jobs/entities/company.entity';
+import { UsersModule } from '../users/users.module';
+
+@Module({
+    imports: [
+        TypeOrmModule.forFeature([Job, RawJob, Company]),
+        UsersModule,
+    ],
+    controllers: [MyJobsController],
+    providers: [MyJobsService],
+    exports: [MyJobsService],
+})
+export class MyJobsModule { }

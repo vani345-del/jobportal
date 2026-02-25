@@ -1,6 +1,14 @@
 import React, { useState } from 'react';
 import { Search, MapPin, Briefcase, Bookmark, Building2, Clock } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useDispatch, useSelector } from 'react-redux';
+import { useAuth } from '@clerk/clerk-react';
+import type { AppDispatch } from '../../../store';
+import {
+    createJobTracking,
+    deleteJobTracking,
+    selectMyJobs
+} from '../../../store/slices/myJobsSlice';
 
 interface CompanyJobsTabProps {
     jobs: any[];
@@ -34,6 +42,41 @@ const ExternalLinkIcon = ({ size }: { size: number }) => (
 );
 
 const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, companyName }) => {
+    const dispatch = useDispatch<AppDispatch>();
+    const myJobs = useSelector(selectMyJobs);
+    const { getToken } = useAuth();
+    const [isBookmarking, setIsBookmarking] = useState(false);
+
+    // Check if job is bookmarked
+    const trackedJob = myJobs.find(j => j.id === job.id && j.userId);
+    const isBookmarked = trackedJob?.saved || false;
+
+    // Handle bookmark toggle
+    const handleBookmarkClick = async (e: React.MouseEvent) => {
+        e.stopPropagation();
+
+        if (isBookmarking) return;
+        setIsBookmarking(true);
+
+        try {
+            const token = await getToken({ template: 'careerpanda' });
+            if (!token) {
+                console.error('No auth token available');
+                return;
+            }
+
+            if (isBookmarked && trackedJob) {
+                await dispatch(deleteJobTracking({ jobId: trackedJob.id, token })).unwrap();
+            } else {
+                await dispatch(createJobTracking({ jobId: job.id, token })).unwrap();
+            }
+        } catch (error) {
+            console.error('Failed to toggle bookmark:', error);
+        } finally {
+            setIsBookmarking(false);
+        }
+    };
+
     return (
         <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -41,8 +84,16 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
             className="bg-white rounded-2xl border border-gray-100 p-6 flex flex-col md:flex-row gap-6 hover:shadow-lg transition-shadow group relative"
         >
             {/* Bookmark Icon */}
-            <button className="absolute top-6 right-6 text-gray-300 hover:text-[#059669] transition-colors">
-                <Bookmark size={24} />
+            <button
+                onClick={handleBookmarkClick}
+                disabled={isBookmarking}
+                className="absolute top-6 right-6 text-gray-300 hover:text-[#059669] transition-colors disabled:opacity-50"
+                aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark job'}
+            >
+                <Bookmark
+                    size={24}
+                    className={isBookmarked ? 'fill-[#059669] text-[#059669]' : ''}
+                />
             </button>
 
             {/* Logo Section */}

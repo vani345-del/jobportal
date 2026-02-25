@@ -24,8 +24,8 @@ export class Experience {
   @JoinColumn({ name: 'resume_id' })
   resume: Resume;
 
-  @Column({ name: 'title' })
-  title: string;
+  @Column({ name: 'job_role_id', type: 'int', nullable: true })
+  job_role_id: number;
 
   @Column({ name: 'company_name' })
   company_name: string;

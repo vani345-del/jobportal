@@ -1,7 +1,7 @@
 export class CreateEducationDto {
   school_name: string;
   degree: string;
-  field_of_study?: string;
+  field_of_study_id?: number;
   start_date: string; // ISO date string
   end_date?: string; // ISO date string
   gpa?: number;

@@ -6,6 +6,7 @@ interface JobDetailsHeaderProps {
     onCoverLetter: () => void;
     onBookmark: () => void;
     isBookmarked: boolean;
+    jobStatus?: 'saved' | 'applied' | 'interviewed' | 'offered' | 'rejected' | null;
 }
 
 export default function JobDetailsHeader({
@@ -13,7 +14,8 @@ export default function JobDetailsHeader({
     onApply,
     onCoverLetter,
     onBookmark,
-    isBookmarked
+    isBookmarked,
+    jobStatus
 }: JobDetailsHeaderProps) {
     // Calculate time ago
     const timeAgo = (dateStr?: string | Date) => {
@@ -37,6 +39,28 @@ export default function JobDetailsHeader({
 
     // Company logo fallback
     const companyInitial = (job.company?.company_name || 'C')[0].toUpperCase();
+
+    // Get status badge configuration
+    const getStatusBadge = () => {
+        if (!jobStatus) return null;
+
+        const statusConfig = {
+            offered: { label: 'Offered', color: 'bg-purple-100 text-purple-700 border-purple-200' },
+            rejected: { label: 'Rejected', color: 'bg-red-100 text-red-700 border-red-200' },
+            interviewed: { label: 'Interview Stage', color: 'bg-blue-100 text-blue-700 border-blue-200' },
+            applied: { label: 'Applied', color: 'bg-yellow-100 text-yellow-700 border-yellow-200' },
+            saved: { label: 'Saved', color: 'bg-green-100 text-green-700 border-green-200' },
+        };
+
+        const config = statusConfig[jobStatus];
+        if (!config) return null;
+
+        return (
+            <span className={`px-3 py-1 rounded-full text-xs font-bold border ${config.color}`}>
+                {config.label}
+            </span>
+        );
+    };
 
     return (
         <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6">
@@ -82,6 +106,8 @@ export default function JobDetailsHeader({
                                 <span className="bg-[#DCFCE7] text-[#059669] text-xs font-bold px-3 py-1 rounded-full">
                                     {timeAgo(job.post_date)}
                                 </span>
+                                {/* Status Badge */}
+                                {getStatusBadge()}
                             </div>
                         </div>
                     </div>
@@ -109,8 +135,8 @@ export default function JobDetailsHeader({
                             onClick={onApply}
                             disabled={!job.job_link}
                             className={`h-10 px-6 rounded-xl text-white text-sm font-bold flex items-center gap-2 transition-all shadow-sm ${job.job_link
-                                    ? 'bg-[#059669] hover:bg-[#047857]'
-                                    : 'bg-gray-300 cursor-not-allowed'
+                                ? 'bg-[#059669] hover:bg-[#047857]'
+                                : 'bg-gray-300 cursor-not-allowed'
                                 }`}
                         >
                             Apply Now

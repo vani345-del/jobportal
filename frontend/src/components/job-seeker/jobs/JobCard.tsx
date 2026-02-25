@@ -9,13 +9,31 @@ import {
     Wallet
 } from "lucide-react";
 import { useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { useState } from 'react';
+import { useAuth } from '@clerk/clerk-react';
+import type { AppDispatch } from '../../../store';
+import {
+    createJobTracking,
+    deleteJobTracking,
+    selectMyJobs
+} from '../../../store/slices/myJobsSlice';
 
 interface JobCardProps {
     job: any;
+    onBookmarkChange?: () => void;
 }
 
-export default function JobCard({ job }: JobCardProps) {
+export default function JobCard({ job, onBookmarkChange }: JobCardProps) {
     const navigate = useNavigate();
+    const dispatch = useDispatch<AppDispatch>();
+    const myJobs = useSelector(selectMyJobs);
+    const { getToken } = useAuth();
+    const [isBookmarking, setIsBookmarking] = useState(false);
+
+    // Check if job is bookmarked
+    const trackedJob = myJobs.find(j => j.id === job.id && j.userId);
+    const isBookmarked = trackedJob?.saved || false;
 
     const timeAgo = (dateStr?: string) => {
         if (!dateStr) return '1 Days ago';
@@ -28,6 +46,33 @@ export default function JobCard({ job }: JobCardProps) {
 
     const rating = 3.9;
     const reviewsCount = '22.k';
+
+    // Handle bookmark toggle
+    const handleBookmarkClick = async (e: React.MouseEvent) => {
+        e.stopPropagation(); // Prevent card navigation
+
+        if (isBookmarking) return;
+        setIsBookmarking(true);
+
+        try {
+            const token = await getToken({ template: 'careerpanda' });
+            if (!token) {
+                console.error('No auth token available');
+                return;
+            }
+
+            if (isBookmarked && trackedJob) {
+                await dispatch(deleteJobTracking({ jobId: trackedJob.id, token })).unwrap();
+            } else {
+                await dispatch(createJobTracking({ jobId: job.id, token })).unwrap();
+            }
+            onBookmarkChange?.();
+        } catch (error) {
+            console.error('Failed to toggle bookmark:', error);
+        } finally {
+            setIsBookmarking(false);
+        }
+    };
 
     // Handle card click for navigation
     const handleCardClick = (e: React.MouseEvent) => {
@@ -149,8 +194,16 @@ export default function JobCard({ job }: JobCardProps) {
                     <span className="text-gray-400 text-[12px] font-semibold whitespace-nowrap">200+ Applicants</span>
 
                     <div className="flex items-center gap-2 sm:gap-3 overflow-hidden flex-nowrap">
-                        <button className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center text-[#1e293b] hover:bg-blue-100 transition-colors shrink-0">
-                            <Bookmark size={16} className="fill-[#1e293b]" />
+                        <button
+                            onClick={handleBookmarkClick}
+                            disabled={isBookmarking}
+                            className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center text-[#1e293b] hover:bg-blue-100 transition-colors shrink-0 disabled:opacity-50"
+                            aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark job'}
+                        >
+                            <Bookmark
+                                size={16}
+                                className={isBookmarked ? 'fill-[#1e293b]' : ''}
+                            />
                         </button>
                         <button className="h-9 px-3 sm:px-4 rounded-xl border border-[#059669] text-[#059669] text-xs font-bold flex items-center gap-1.5 hover:bg-green-50 transition-all whitespace-nowrap shrink-0">
                             <ChevronRight size={14} className="rotate-[-45deg]" />

@@ -229,16 +229,16 @@ export const fetchJobs = createAsyncThunk(
             };
 
             // Add filter parameters if they have values
-            if (filters.jobMode.length > 0) params.jobMode = filters.jobMode;
-            if (filters.locations.length > 0) params.locations = filters.locations;
+            if (filters.jobMode.length > 0) params.jobMode = filters.jobMode.join(',');
+            if (filters.locations.length > 0) params.locations = filters.locations.join(',');
             if (filters.salaryMin !== null) params.salaryMin = filters.salaryMin;
             if (filters.salaryMax !== null) params.salaryMax = filters.salaryMax;
-            if (filters.workAuth.length > 0) params.workAuth = filters.workAuth;
-            if (filters.skills.length > 0) params.skills = filters.skills;
-            if (filters.industries.length > 0) params.industries = filters.industries;
-            if (filters.companies.length > 0) params.companies = filters.companies;
-            if (filters.jobRoles.length > 0) params.jobRoles = filters.jobRoles;
-            if (filters.jobLevels.length > 0) params.jobLevels = filters.jobLevels;
+            if (filters.workAuth.length > 0) params.workAuth = filters.workAuth.join(',');
+            if (filters.skills.length > 0) params.skills = filters.skills.join(',');
+            if (filters.industries.length > 0) params.industries = filters.industries.join(',');
+            if (filters.companies.length > 0) params.companies = filters.companies.join(',');
+            if (filters.jobRoles.length > 0) params.jobRoles = filters.jobRoles.join(',');
+            if (filters.jobLevels.length > 0) params.jobLevels = filters.jobLevels.join(',');
             if (filters.experienceMin !== null) params.experienceMin = filters.experienceMin;
             if (filters.experienceMax !== null) params.experienceMax = filters.experienceMax;
             if (filters.companySizeMin !== null) params.companySizeMin = filters.companySizeMin;

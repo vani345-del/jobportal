@@ -1,15 +1,18 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import { AlertCircle, Home, ChevronRight } from 'lucide-react';
+import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
-import JobCard from '../../../components/job-seeker/jobs/JobCard';
+import JobDetailsHeader from '../../../components/job-seeker/jobs/JobDetailsHeader';
 import JobMatchKeywords from '../../../components/job-seeker/jobs/JobMatchKeywords';
 import JobDetailsContent from '../../../components/job-seeker/jobs/JobDetailsContent';
 import SimilarJobsSection from '../../../components/job-seeker/jobs/SimilarJobsSection';
 import FreshCareerPicksWidget from '../../../components/job-seeker/jobs/FreshCareerPicksWidget';
 import JobDetailsLoadingSkeleton from '../../../components/job-seeker/jobs/JobDetailsLoadingSkeleton';
+import { ConfirmationPopup } from '../my-jobs/components/ConfirmationPopup';
+import { SuccessToast } from '../my-jobs/components/SuccessToast';
 import type { RootState, AppDispatch } from '../../../store';
 import {
     fetchJobById,
@@ -21,11 +24,18 @@ import {
     selectJobDetailsLoading,
     selectSimilarJobsLoading
 } from '../../../store/slices/jobsSlice';
+import {
+    createJobTracking,
+    deleteJobTracking,
+    updateJobStatus,
+    selectMyJobs
+} from '../../../store/slices/myJobsSlice';
 
 export default function JobDetailsPage() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
+    const { getToken } = useAuth();
 
     const selectedJob = useSelector(selectSelectedJob);
     const similarJobs = useSelector(selectSimilarJobs);
@@ -33,6 +43,12 @@ export default function JobDetailsPage() {
     const isLoading = useSelector(selectJobDetailsLoading);
     const similarJobsLoading = useSelector(selectSimilarJobsLoading);
     const jobsState = useSelector((state: RootState) => state.jobs);
+    const myJobs = useSelector(selectMyJobs);
+
+    // Local state for UI interactions
+    const [showApplicationConfirmation, setShowApplicationConfirmation] = useState(false);
+    const [isBookmarked, setIsBookmarked] = useState(false);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
     // Validate job ID and fetch data
     useEffect(() => {
@@ -52,6 +68,197 @@ export default function JobDetailsPage() {
             dispatch(fetchSimilarJobs({ jobId: selectedJob.id, limit: 5 }));
         }
     }, [selectedJob, dispatch]);
+
+    // Check if job is bookmarked
+    useEffect(() => {
+        if (selectedJob && myJobs) {
+            // Match by job title and company name since tracked jobs are copies
+            const trackedJob = myJobs.find(j =>
+                j.jobTitle === selectedJob.job_title &&
+                j.companyName === selectedJob.company_name
+            );
+            setIsBookmarked(!!trackedJob);
+        }
+    }, [selectedJob, myJobs]);
+
+    // Get current job status with priority
+    const getJobStatus = (): 'saved' | 'applied' | 'interviewed' | 'offered' | 'rejected' | null => {
+        if (!selectedJob) return null;
+
+        // Match by job title and company name since tracked jobs are copies
+        const trackedJob = myJobs.find(j =>
+            j.jobTitle === selectedJob.job_title &&
+            j.companyName === selectedJob.company_name
+        );
+        if (!trackedJob) return null;
+
+        // Priority: Offered > Rejected > Interviewed > Applied > Saved
+        if (trackedJob.offered) return 'offered';
+        if (trackedJob.rejected) return 'rejected';
+        if (trackedJob.interviewed) return 'interviewed';
+        if (trackedJob.applied) return 'applied';
+        if (trackedJob.saved) return 'saved';
+
+        return null;
+    };
+
+    // Handle bookmark toggle
+    const handleBookmark = async () => {
+        if (!selectedJob) return;
+
+        try {
+            const token = await getToken({ template: 'careerpanda' });
+            if (!token) {
+                setToast({ message: 'Authentication required', type: 'error' });
+                return;
+            }
+
+            if (isBookmarked) {
+                // Find the tracking entry to get its ID
+                const trackedJob = myJobs.find(j =>
+                    j.jobTitle === selectedJob.job_title &&
+                    j.companyName === selectedJob.company_name
+                );
+                if (trackedJob) {
+                    await dispatch(deleteJobTracking({ jobId: trackedJob.id, token })).unwrap();
+                    setIsBookmarked(false);
+                    setToast({ message: 'Job removed from saved list', type: 'success' });
+                }
+            } else {
+                await dispatch(createJobTracking({ jobId: selectedJob.id, token })).unwrap();
+                setIsBookmarked(true);
+                setToast({ message: 'Job saved successfully', type: 'success' });
+            }
+        } catch (error: any) {
+            setToast({
+                message: error || 'Failed to update bookmark',
+                type: 'error'
+            });
+        }
+    };
+
+    // Handle Apply Now button click
+    const handleApplyNow = () => {
+        if (!selectedJob || !selectedJob.job_link) return;
+
+        // Check if it's an internal job (easy_apply = true)
+        if (selectedJob.easy_apply) {
+            // Internal job - directly mark as applied
+            handleInternalApplication();
+        } else {
+            // Third-party job - open link and show confirmation
+            window.open(selectedJob.job_link, '_blank', 'noopener,noreferrer');
+            setShowApplicationConfirmation(true);
+        }
+    };
+
+    // Handle internal job application
+    const handleInternalApplication = async () => {
+        if (!selectedJob) return;
+
+        try {
+            const token = await getToken({ template: 'careerpanda' });
+            if (!token) {
+                setToast({ message: 'Authentication required', type: 'error' });
+                return;
+            }
+
+            // Check if job is already tracked
+            const trackedJob = myJobs.find(j =>
+                j.jobTitle === selectedJob.job_title &&
+                j.companyName === selectedJob.company_name
+            );
+
+            if (trackedJob) {
+                // Update existing tracking to applied
+                await dispatch(updateJobStatus({
+                    jobId: trackedJob.id,
+                    status: 'applied',
+                    token
+                })).unwrap();
+            } else {
+                // Create new tracking entry and mark as applied
+                const newTracking = await dispatch(createJobTracking({ jobId: selectedJob.id, token })).unwrap();
+                await dispatch(updateJobStatus({
+                    jobId: newTracking.id,
+                    status: 'applied',
+                    token
+                })).unwrap();
+            }
+
+            setToast({
+                message: 'Your application has been submitted successfully. We wish you the best!',
+                type: 'success'
+            });
+        } catch (error: any) {
+            setToast({
+                message: error || 'Failed to submit application',
+                type: 'error'
+            });
+        }
+    };
+
+    // Handle third-party application confirmation
+    const handleApplicationConfirmed = async () => {
+        if (!selectedJob) return;
+
+        try {
+            const token = await getToken({ template: 'careerpanda' });
+            if (!token) {
+                setToast({ message: 'Authentication required', type: 'error' });
+                return;
+            }
+
+            // Check if job is already tracked
+            const trackedJob = myJobs.find(j =>
+                j.jobTitle === selectedJob.job_title &&
+                j.companyName === selectedJob.company_name
+            );
+
+            if (trackedJob) {
+                // Update existing tracking to applied
+                await dispatch(updateJobStatus({
+                    jobId: trackedJob.id,
+                    status: 'applied',
+                    token
+                })).unwrap();
+            } else {
+                // Create new tracking entry and mark as applied
+                const newTracking = await dispatch(createJobTracking({ jobId: selectedJob.id, token })).unwrap();
+                await dispatch(updateJobStatus({
+                    jobId: newTracking.id,
+                    status: 'applied',
+                    token
+                })).unwrap();
+            }
+
+            setShowApplicationConfirmation(false);
+            setToast({
+                message: 'Your application has been submitted successfully. We wish you the best!',
+                type: 'success'
+            });
+        } catch (error: any) {
+            setShowApplicationConfirmation(false);
+            setToast({
+                message: error || 'Failed to update application status',
+                type: 'error'
+            });
+        }
+    };
+
+    // Handle application confirmation cancel
+    const handleApplicationCancelled = () => {
+        setShowApplicationConfirmation(false);
+    };
+
+    // Handle cover letter button (placeholder)
+    const handleCoverLetter = () => {
+        // TODO: Implement cover letter generation
+        setToast({
+            message: 'Cover letter feature coming soon!',
+            type: 'success'
+        });
+    };
 
     // Handle recommended job click
     const handleRecommendedJobClick = (jobId: number) => {
@@ -147,13 +354,20 @@ export default function JobDetailsPage() {
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                     {/* Main Content - 9/12 */}
                     <div className="lg:col-span-9 space-y-6">
-                        {/* Full JobCard */}
+                        {/* Job Details Header */}
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.3 }}
                         >
-                            <JobCard job={selectedJob} />
+                            <JobDetailsHeader
+                                job={selectedJob}
+                                onApply={handleApplyNow}
+                                onCoverLetter={handleCoverLetter}
+                                onBookmark={handleBookmark}
+                                isBookmarked={isBookmarked}
+                                jobStatus={getJobStatus()}
+                            />
                         </motion.div>
 
                         {/* Job Match Keywords - Conditional */}
@@ -210,6 +424,25 @@ export default function JobDetailsPage() {
                     </div>
                 </div>
             </div>
+
+            {/* Application Confirmation Popup */}
+            {showApplicationConfirmation && (
+                <ConfirmationPopup
+                    message="Please confirm that you have submitted your application on the company's website."
+                    onConfirm={handleApplicationConfirmed}
+                    onCancel={handleApplicationCancelled}
+                    type="application"
+                />
+            )}
+
+            {/* Success/Error Toast */}
+            {toast && (
+                <SuccessToast
+                    message={toast.message}
+                    type={toast.type}
+                    onClose={() => setToast(null)}
+                />
+            )}
         </div>
     );
 }

@@ -140,7 +140,7 @@ export class RawJob {
   @Column({ name: 'technical', type: 'boolean', nullable: true })
   technical: boolean;
 
-  @Column({ name: 'job_category_id', type: 'integer', nullable: true })
+  @Column({ name: 'job_role_id', type: 'integer', nullable: true })
   job_category_id: number;
 
   @Column({ name: 'salary_currency', type: 'varchar', nullable: true })

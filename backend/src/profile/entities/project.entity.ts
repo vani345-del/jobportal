@@ -24,8 +24,8 @@ export class Project {
   @JoinColumn({ name: 'resume_id' })
   resume: Resume;
 
-  @Column({ name: 'title' })
-  title: string;
+  @Column({ name: 'job_role_id', type: 'int' })
+  job_role_id: number;
 
   @Column({ name: 'description', type: 'text', nullable: true })
   description: string;

@@ -19,8 +19,8 @@ export class Education {
     @Column({ name: 'degree', nullable: true })
     degree: string;
 
-    @Column({ name: 'field_of_study', nullable: true })
-    field_of_study: string;
+    @Column({ name: 'field_of_study_id', type: 'int', nullable: true })
+    field_of_study_id: number;
 
     @Column({ name: 'start_date', type: 'date', nullable: true })
     start_date: Date;

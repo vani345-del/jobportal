@@ -17,11 +17,13 @@ import { ProfileSkill } from '../profile/entities/profile-skill.entity';
 import { Degree } from '../profile/entities/degree.entity';
 import { FieldOfStudy } from '../profile/entities/field-of-study.entity';
 import { Industry } from '../profile/entities/industry.entity';
+import { JobRole } from '../profile/entities/job-role.entity';
 import { Company } from '../schedulingjobs/jobs/entities/company.entity';
 import { RawJob } from '../schedulingjobs/jobs/entities/raw-job.entity';
 import { CompanyReview } from '../schedulingjobs/jobs/entities/company-review.entity';
 import { CompanySalary } from '../company/entities/company-salary.entity';
 import { BenefitsSubmission } from '../company/entities/benefits-submission.entity';
+import { Job } from '../my-jobs/entities/job.entity';
 
 config();
 
@@ -65,11 +67,13 @@ export const connectionSource = new DataSource({
     Degree,
     FieldOfStudy,
     Industry,
+    JobRole,
     Company,
     RawJob,
     CompanyReview,
     CompanySalary,
     BenefitsSubmission,
+    Job,
   ],
   synchronize: false, // Sync only in development
   logging: !isProduction, // Detailed logs only in development

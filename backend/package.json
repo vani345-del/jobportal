@@ -25,7 +25,8 @@
     "migration:generate": "npm run typeorm -- migration:generate src/db/migrations/Migration",
     "migration:run": "npm run typeorm -- migration:run",
     "migration:revert": "npm run typeorm -- migration:revert",
-    "seed": "ts-node -r tsconfig-paths/register src/db/seed.ts"
+    "seed": "ts-node -r tsconfig-paths/register src/db/seed.ts",
+    "seed:filters": "ts-node -r tsconfig-paths/register src/db/seed-filters.ts"
   },
   "dependencies": {
     "@clerk/clerk-sdk-node": "^4.13.23",
