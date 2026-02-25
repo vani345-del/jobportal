@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { CheckCircle2, XCircle, X } from 'lucide-react';
 
 interface SuccessToastProps {
     message: string;
@@ -11,7 +12,7 @@ export const SuccessToast: React.FC<SuccessToastProps> = ({
     message,
     type = 'success',
     onClose,
-    duration = 3000,
+    duration = 4000,
 }) => {
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -21,21 +22,37 @@ export const SuccessToast: React.FC<SuccessToastProps> = ({
         return () => clearTimeout(timer);
     }, [duration, onClose]);
 
+    const isSuccess = type === 'success';
+
     return (
-        <div className="fixed top-4 right-4 z-50 animate-fade-in">
+        <div className="fixed top-6 right-6 z-[100] animate-in fade-in slide-in-from-top-4 duration-300">
             <div
                 className={`
-          flex items-center gap-3 px-6 py-4 rounded-lg shadow-lg max-w-md
-          ${type === 'success' ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-red-100 text-red-800 border border-red-200'}
-        `}
+                    flex items-center gap-4 px-5 py-4 rounded-2xl shadow-2xl border min-w-[320px] max-w-md backdrop-blur-md
+                    ${isSuccess
+                        ? 'bg-white/95 border-emerald-100 text-emerald-900 shadow-emerald-100/50'
+                        : 'bg-white/95 border-rose-100 text-rose-900 shadow-rose-100/50'}
+                `}
             >
-                <div className="text-2xl">{type === 'success' ? '✅' : '❌'}</div>
-                <p className="font-medium">{message}</p>
+                <div className={`p-2 rounded-xl ${isSuccess ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
+                    {isSuccess ? <CheckCircle2 size={20} /> : <XCircle size={20} />}
+                </div>
+
+                <div className="flex-1">
+                    <p className="text-sm font-bold leading-tight">
+                        {isSuccess ? 'Success' : 'Error'}
+                    </p>
+                    <p className="text-[13px] font-medium text-gray-600 mt-0.5">
+                        {message}
+                    </p>
+                </div>
+
                 <button
                     onClick={onClose}
-                    className="ml-auto text-gray-500 hover:text-gray-700 transition-colors"
+                    className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
+                    aria-label="Close"
                 >
-                    ✕
+                    <X size={16} />
                 </button>
             </div>
         </div>

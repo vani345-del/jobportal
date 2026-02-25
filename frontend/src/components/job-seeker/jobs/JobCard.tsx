@@ -22,17 +22,27 @@ import {
 interface JobCardProps {
     job: any;
     onBookmarkChange?: () => void;
+    onApply?: (job: any) => void;
+    onShowToast?: (message: string, type: 'success' | 'error') => void;
 }
 
-export default function JobCard({ job, onBookmarkChange }: JobCardProps) {
+export default function JobCard({ job, onBookmarkChange, onApply, onShowToast }: JobCardProps) {
     const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
     const myJobs = useSelector(selectMyJobs);
     const { getToken } = useAuth();
     const [isBookmarking, setIsBookmarking] = useState(false);
 
+    // Support both camelCase (from backend) and snake_case (legacy)
+    const jobTitle = job.jobTitle || job.job_title || "Product Designer";
+    const companyName = job.company?.companyName || job.company?.company_name || job.companyName || job.company?.company_name || "Google.Inc";
+
     // Check if job is bookmarked
-    const trackedJob = myJobs.find(j => j.id === job.id && j.userId);
+    // Enhanced check: try ID first, then title + company as fallback
+    const trackedJob = myJobs.find(j =>
+        (j.id === job.id && j.userId) ||
+        (j.jobTitle === jobTitle && j.companyName === companyName)
+    );
     const isBookmarked = trackedJob?.saved || false;
 
     const timeAgo = (dateStr?: string) => {
@@ -57,20 +67,33 @@ export default function JobCard({ job, onBookmarkChange }: JobCardProps) {
         try {
             const token = await getToken({ template: 'careerpanda' });
             if (!token) {
-                console.error('No auth token available');
+                onShowToast?.('Authentication required to save jobs', 'error');
                 return;
             }
 
             if (isBookmarked && trackedJob) {
                 await dispatch(deleteJobTracking({ jobId: trackedJob.id, token })).unwrap();
+                onShowToast?.('Job removed from saved', 'success');
             } else {
                 await dispatch(createJobTracking({ jobId: job.id, token })).unwrap();
+                onShowToast?.('Job saved successfully!', 'success');
             }
             onBookmarkChange?.();
-        } catch (error) {
+        } catch (error: any) {
             console.error('Failed to toggle bookmark:', error);
+            onShowToast?.(error?.message || 'Failed to update bookmark', 'error');
         } finally {
             setIsBookmarking(false);
+        }
+    };
+
+    // Handle Apply Now click
+    const handleApplyClick = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (onApply) {
+            onApply(job);
+        } else if (job.jobLink || job.job_link) {
+            window.open(job.jobLink || job.job_link, '_blank', 'noopener,noreferrer');
         }
     };
 
@@ -93,8 +116,6 @@ export default function JobCard({ job, onBookmarkChange }: JobCardProps) {
     };
 
     // Support both camelCase (from backend) and snake_case (legacy)
-    const jobTitle = job.jobTitle || job.job_title || "Product Designer";
-    const companyName = job.company?.companyName || job.company?.company_name || "Google.Inc";
     const logoUrl = job.company?.logoUrl || job.company?.logo_url;
     const postDate = job.postDate || job.post_date;
     const city = job.city;
@@ -105,7 +126,6 @@ export default function JobCard({ job, onBookmarkChange }: JobCardProps) {
     const salaryMin = job.salaryMin || job.salary_min;
     const salaryMax = job.salaryMax || job.salary_max;
     const salaryCurrency = job.salaryCurrency || job.salary_currency || '$';
-    const jobLink = job.jobLink || job.job_link;
 
     return (
         <div
@@ -196,27 +216,26 @@ export default function JobCard({ job, onBookmarkChange }: JobCardProps) {
                         <button
                             onClick={handleBookmarkClick}
                             disabled={isBookmarking}
-                            className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center text-[#1e293b] hover:bg-blue-100 transition-colors shrink-0 disabled:opacity-50"
+                            className={`w-9 h-9 rounded-full flex items-center justify-center transition-all shrink-0 disabled:opacity-50 ${isBookmarked ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100'}`}
                             aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark job'}
                         >
                             <Bookmark
                                 size={16}
-                                className={isBookmarked ? 'fill-[#1e293b]' : ''}
+                                fill={isBookmarked ? "#059669" : "none"}
+                                className={isBookmarked ? 'text-emerald-600' : ''}
                             />
                         </button>
                         <button className="h-9 px-3 sm:px-4 rounded-xl border border-[#059669] text-[#059669] text-xs font-bold flex items-center gap-1.5 hover:bg-green-50 transition-all whitespace-nowrap shrink-0">
                             <ChevronRight size={14} className="rotate-[-45deg]" />
                             Cover Letter
                         </button>
-                        <a
-                            href={jobLink || "#"}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                        <button
+                            onClick={handleApplyClick}
                             className="h-9 px-4 sm:px-5 rounded-xl bg-[#059669] text-white text-xs font-bold flex items-center gap-2 hover:bg-[#047857] transition-all shadow-sm whitespace-nowrap shrink-0"
                         >
                             Apply Now!
                             <ExternalLink size={14} />
-                        </a>
+                        </button>
                     </div>
                 </div>
             </div>

@@ -4,12 +4,14 @@ interface SimilarJobsSectionProps {
     jobs: any[];
     loading: boolean;
     currentJobId: number;
+    onShowToast?: (message: string, type: 'success' | 'error') => void;
 }
 
 export default function SimilarJobsSection({
     jobs,
     loading,
-    currentJobId
+    currentJobId,
+    onShowToast
 }: SimilarJobsSectionProps) {
 
     // Filter out current job
@@ -38,7 +40,7 @@ export default function SimilarJobsSection({
             <div className="space-y-6">
                 {filteredJobs.map((job) => (
                     <div key={job.id}>
-                        <JobCard job={job} />
+                        <JobCard job={job} onShowToast={onShowToast} />
                     </div>
                 ))}
             </div>

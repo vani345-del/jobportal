@@ -116,12 +116,13 @@ export default function JobDetailsHeader({
                     <div className="flex flex-wrap items-center gap-3 mt-4">
                         <button
                             onClick={onBookmark}
-                            className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-[#1e293b] hover:bg-blue-100 transition-colors shrink-0"
+                            className={`w-10 h-10 rounded-full flex items-center justify-center transition-all shrink-0 ${isBookmarked ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100'}`}
                             aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark job'}
                         >
                             <Bookmark
                                 size={18}
-                                className={isBookmarked ? 'fill-[#1e293b]' : ''}
+                                fill={isBookmarked ? "#059669" : "none"}
+                                className={isBookmarked ? 'text-emerald-600' : ''}
                             />
                         </button>
                         <button

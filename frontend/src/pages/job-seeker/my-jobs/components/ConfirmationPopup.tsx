@@ -1,4 +1,5 @@
 import React from 'react';
+import { CircleCheck, HelpCircle, X } from 'lucide-react';
 
 interface ConfirmationPopupProps {
     message: string;
@@ -13,37 +14,60 @@ export const ConfirmationPopup: React.FC<ConfirmationPopupProps> = ({
     onCancel,
     type = 'rejection',
 }) => {
-    return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg max-w-md w-full p-6 shadow-xl">
-                {/* Icon */}
-                <div className="flex justify-center mb-4">
-                    {type === 'application' ? (
-                        <div className="text-6xl">🐼</div>
-                    ) : (
-                        <div className="text-6xl">❓</div>
-                    )}
-                </div>
+    const isApplication = type === 'application';
 
-                {/* Message */}
-                <h3 className="text-xl font-semibold text-center mb-2">
-                    {type === 'application' ? 'Have you submitted your application?' : 'Confirm Action'}
-                </h3>
-                <p className="text-gray-600 text-center mb-6">{message}</p>
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
+            {/* Overlay with backdrop blur */}
+            <div
+                className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm transition-opacity animate-in fade-in duration-300"
+                onClick={onCancel}
+            />
+
+            {/* Modal Card */}
+            <div className="relative bg-white rounded-[2rem] max-w-md w-full p-8 shadow-2xl border border-gray-100 animate-in zoom-in-95 fade-in duration-300">
+                {/* Close Button */}
+                <button
+                    onClick={onCancel}
+                    className="absolute top-6 right-6 p-2 rounded-xl hover:bg-gray-50 text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                    <X size={20} />
+                </button>
+
+                {/* Icon Header */}
+                <div className="flex flex-col items-center text-center mb-6">
+                    <div className={`w-20 h-20 rounded-[1.5rem] flex items-center justify-center mb-4 ${isApplication ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
+                        {isApplication ? (
+                            <CircleCheck size={40} className="stroke-[1.5]" />
+                        ) : (
+                            <HelpCircle size={40} className="stroke-[1.5]" />
+                        )}
+                    </div>
+
+                    <h3 className="text-2xl font-black text-[#111827] tracking-tight">
+                        {isApplication ? 'Applied Already?' : 'Are you sure?'}
+                    </h3>
+                    <p className="text-gray-500 font-medium mt-2 leading-relaxed">
+                        {message}
+                    </p>
+                </div>
 
                 {/* Buttons */}
                 <div className="flex flex-col gap-3">
                     <button
                         onClick={onConfirm}
-                        className="w-full bg-green-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-green-700 transition-colors"
+                        className={`w-full py-4 px-6 rounded-2xl font-bold text-sm transition-all shadow-lg active:scale-[0.98] ${isApplication
+                                ? 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-200/50'
+                                : 'bg-gray-900 text-white hover:bg-black shadow-gray-200/50'
+                            }`}
                     >
-                        {type === 'application' ? 'Yes, I applied!' : 'Confirm Reject'}
+                        {isApplication ? 'Yes, I applied!' : 'Confirm Action'}
                     </button>
                     <button
                         onClick={onCancel}
-                        className="w-full bg-white text-gray-700 py-3 px-4 rounded-lg font-medium border border-gray-300 hover:bg-gray-50 transition-colors"
+                        className="w-full py-4 px-6 rounded-2xl font-bold text-sm border border-gray-100 text-gray-600 hover:bg-gray-50 transition-all active:scale-[0.98]"
                     >
-                        {type === 'application' ? "No, I didn't apply" : 'Cancel'}
+                        {isApplication ? "No, I haven't yet" : 'Cancel'}
                     </button>
                 </div>
             </div>

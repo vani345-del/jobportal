@@ -401,6 +401,7 @@ export default function JobDetailsPage() {
                                     jobs={similarJobs}
                                     loading={similarJobsLoading}
                                     currentJobId={selectedJob.id}
+                                    onShowToast={(message, type) => setToast({ message, type })}
                                 />
                             </motion.div>
                         )}

@@ -87,12 +87,13 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
             <button
                 onClick={handleBookmarkClick}
                 disabled={isBookmarking}
-                className="absolute top-6 right-6 text-gray-300 hover:text-[#059669] transition-colors disabled:opacity-50"
+                className={`absolute top-6 right-6 flex items-center justify-center transition-all disabled:opacity-50 ${isBookmarked ? 'text-[#059669]' : 'text-gray-300 hover:text-[#059669]'}`}
                 aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark job'}
             >
                 <Bookmark
                     size={24}
-                    className={isBookmarked ? 'fill-[#059669] text-[#059669]' : ''}
+                    fill={isBookmarked ? "#059669" : "none"}
+                    className={isBookmarked ? 'text-[#059669]' : ''}
                 />
             </button>
 

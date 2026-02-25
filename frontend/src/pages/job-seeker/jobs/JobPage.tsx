@@ -23,6 +23,14 @@ import {
 } from 'lucide-react';
 import FiltersForm from '../../../components/jobs/FiltersForm';
 import SmartEmptyState from '../../../components/jobs/SmartEmptyState';
+import { ConfirmationPopup } from '../my-jobs/components/ConfirmationPopup';
+import { SuccessToast } from '../my-jobs/components/SuccessToast';
+import {
+    createJobTracking,
+    updateJobStatus,
+    selectMyJobs
+} from '../../../store/slices/myJobsSlice';
+import { useAuth } from '@clerk/clerk-react';
 
 
 const CATEGORIES = [
@@ -67,6 +75,13 @@ export default function JobPage() {
     const pagination = useSelector((s: RootState) => s.jobs.pagination);
     const status = useSelector((s: RootState) => s.jobs.status);
     const error = useSelector((s: RootState) => s.jobs.error);
+    const myJobs = useSelector(selectMyJobs);
+    const { getToken } = useAuth();
+
+    // Local state for UI interactions
+    const [showApplicationConfirmation, setShowApplicationConfirmation] = useState(false);
+    const [currentApplyingJob, setCurrentApplyingJob] = useState<any>(null);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
     // Fetch jobs on component mount
     useEffect(() => {
@@ -103,8 +118,128 @@ export default function JobPage() {
         dispatch(fetchJobs());
     };
 
+    const showToast = (message: string, type: 'success' | 'error') => {
+        setToast({ message, type });
+    };
+
+    // Handle Apply Now button click
+    const handleApply = (job: any) => {
+        if (!job || (!job.jobLink && !job.job_link)) return;
+
+        const jobLink = job.jobLink || job.job_link;
+
+        // Check if it's an internal job (easy_apply = true)
+        if (job.easyApply || job.easy_apply) {
+            handleInternalApplication(job);
+        } else {
+            // Third-party job - open link and show confirmation
+            window.open(jobLink, '_blank', 'noopener,noreferrer');
+            setCurrentApplyingJob(job);
+            setShowApplicationConfirmation(true);
+        }
+    };
+
+    // Handle internal job application
+    const handleInternalApplication = async (job: any) => {
+        try {
+            const token = await getToken({ template: 'careerpanda' });
+            if (!token) {
+                setToast({ message: 'Authentication required', type: 'error' });
+                return;
+            }
+
+            const jobTitle = job.jobTitle || job.job_title;
+            const companyName = job.companyName || job.company?.companyName || job.company?.company_name;
+
+            // Check if job is already tracked
+            const trackedJob = myJobs.find(j =>
+                j.jobTitle === jobTitle &&
+                j.companyName === companyName
+            );
+
+            if (trackedJob) {
+                // Update existing tracking to applied
+                await dispatch(updateJobStatus({
+                    jobId: trackedJob.id,
+                    status: 'applied',
+                    token
+                })).unwrap();
+            } else {
+                // Create new tracking entry and mark as applied
+                const newTracking = await dispatch(createJobTracking({ jobId: job.id, token })).unwrap();
+                await dispatch(updateJobStatus({
+                    jobId: newTracking.id,
+                    status: 'applied',
+                    token
+                })).unwrap();
+            }
+
+            setToast({
+                message: 'Your application has been submitted successfully. We wish you the best!',
+                type: 'success'
+            });
+        } catch (error: any) {
+            setToast({
+                message: error || 'Failed to submit application',
+                type: 'error'
+            });
+        }
+    };
+
+    // Handle third-party application confirmation
+    const handleApplicationConfirmed = async () => {
+        if (!currentApplyingJob) return;
+
+        try {
+            const token = await getToken({ template: 'careerpanda' });
+            if (!token) {
+                setToast({ message: 'Authentication required', type: 'error' });
+                return;
+            }
+
+            const job = currentApplyingJob;
+            const jobTitle = job.jobTitle || job.job_title;
+            const companyName = job.companyName || job.company?.companyName || job.company?.company_name;
+
+            // Check if job is already tracked
+            const trackedJob = myJobs.find(j =>
+                j.jobTitle === jobTitle &&
+                j.companyName === companyName
+            );
+
+            if (trackedJob) {
+                // Update existing tracking to applied
+                await dispatch(updateJobStatus({
+                    jobId: trackedJob.id,
+                    status: 'applied',
+                    token
+                })).unwrap();
+            } else {
+                // Create new tracking entry and mark as applied
+                const newTracking = await dispatch(createJobTracking({ jobId: job.id, token })).unwrap();
+                await dispatch(updateJobStatus({
+                    jobId: newTracking.id,
+                    status: 'applied',
+                    token
+                })).unwrap();
+            }
+
+            setShowApplicationConfirmation(false);
+            setCurrentApplyingJob(null);
+            setToast({
+                message: 'Your application has been submitted successfully. We wish you the best!',
+                type: 'success'
+            });
+        } catch (error: any) {
+            setShowApplicationConfirmation(false);
+            setToast({
+                message: error || 'Failed to update application status',
+                type: 'error'
+            });
+        }
+    };
+
     const mappedJobs: any[] = useMemo(() => {
-        console.log('🔍 Raw jobs from Redux:', jobs);
         // Jobs are already in the correct format from backend (camelCase)
         // Just pass them through directly to JobCard
         return jobs || [];
@@ -244,7 +379,7 @@ export default function JobPage() {
                                 )}
 
                                 {mappedJobs.slice(0, 6).map((job) => (
-                                    <JobCard key={job.id} job={job} />
+                                    <JobCard key={job.id} job={job} onApply={handleApply} onShowToast={showToast} />
                                 ))}
 
                                 {/* Banner Replacement */}
@@ -259,7 +394,7 @@ export default function JobPage() {
                                 )}
 
                                 {mappedJobs.slice(6, 10).map((job) => (
-                                    <JobCard key={job.id} job={job} />
+                                    <JobCard key={job.id} job={job} onApply={handleApply} onShowToast={showToast} />
                                 ))}
                             </div>
 
@@ -317,6 +452,25 @@ export default function JobPage() {
 
                 </div>
             </div>
+
+            {/* Application Confirmation Popup */}
+            {showApplicationConfirmation && (
+                <ConfirmationPopup
+                    message="Please confirm that you have submitted your application on the company's website."
+                    onConfirm={handleApplicationConfirmed}
+                    onCancel={() => setShowApplicationConfirmation(false)}
+                    type="application"
+                />
+            )}
+
+            {/* Success/Error Toast */}
+            {toast && (
+                <SuccessToast
+                    message={toast.message}
+                    type={toast.type}
+                    onClose={() => setToast(null)}
+                />
+            )}
         </div>
     );
 }
