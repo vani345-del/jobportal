@@ -107,8 +107,8 @@ export class DownloadService {
 
             const wrappedHTML = this.wrapForDownload(html, 'pdf');
 
-            // Launch browser with robust settings for Windows
-            browser = await puppeteer.launch({
+            // Launch browser with robust settings for Windows and Docker
+            const launchOptions: puppeteer.PuppeteerLaunchOptions = {
                 headless: true,
                 timeout: 60000,
                 protocolTimeout: 60000,
@@ -125,7 +125,14 @@ export class DownloadService {
                     '--no-first-run',
                     '--no-zygote',
                 ],
-            });
+            };
+
+            // Use the system Chromium if specified (e.g., in Docker/Railway), otherwise default
+            if (process.env.PUPPETEER_EXECUTABLE_PATH) {
+                launchOptions.executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;
+            }
+
+            browser = await puppeteer.launch(launchOptions);
 
             this.logger.log('Browser launched successfully');
 
