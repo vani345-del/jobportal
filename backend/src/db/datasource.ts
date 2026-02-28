@@ -24,6 +24,8 @@ import { CompanyReview } from '../schedulingjobs/jobs/entities/company-review.en
 import { CompanySalary } from '../company/entities/company-salary.entity';
 import { BenefitsSubmission } from '../company/entities/benefits-submission.entity';
 import { Job } from '../my-jobs/entities/job.entity';
+import { CoverLetter } from '../cover-letters/entities/cover-letter.entity';
+import { CoverLetterTemplate } from '../cover-letters/entities/cover-letter-template.entity';
 
 config();
 
@@ -74,7 +76,10 @@ export const connectionSource = new DataSource({
     CompanySalary,
     BenefitsSubmission,
     Job,
+    CoverLetter,
+    CoverLetterTemplate,
   ],
+  migrations: [join(__dirname, 'migrations', '*.{ts,js}')],
   synchronize: false, // Sync only in development
   logging: !isProduction, // Detailed logs only in development
   ssl: isProduction ? { rejectUnauthorized: false } : false, // Enable SSL for Railway production

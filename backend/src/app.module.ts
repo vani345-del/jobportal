@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BullModule } from '@nestjs/bull';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { connectionSource } from './db/datasource';
@@ -12,6 +13,7 @@ import { ProfileModule } from './profile/profile.module';
 import { JobsModule } from './schedulingjobs/jobs/jobs.module';
 import { CompanyModule } from './company/company.module';
 import { MyJobsModule } from './my-jobs/my-jobs.module';
+import { CoverLettersModule } from './cover-letters/cover-letters.module';
 import { getBullConfig } from './config/bull.config';
 
 @Module({
@@ -20,6 +22,10 @@ import { getBullConfig } from './config/bull.config';
       isGlobal: true,
     }),
     TypeOrmModule.forRoot(connectionSource.options),
+    ThrottlerModule.forRoot([{
+      ttl: 60000, // 1 minute
+      limit: 1000, // 1000 requests per minute
+    }]),
     ...(process.env.ENABLE_SCHEDULER === 'true'
       ? [
         BullModule.forRootAsync({
@@ -35,6 +41,7 @@ import { getBullConfig } from './config/bull.config';
     JobsModule,
     CompanyModule,
     MyJobsModule,
+    CoverLettersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

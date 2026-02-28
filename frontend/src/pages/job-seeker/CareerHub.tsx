@@ -98,7 +98,7 @@ function ScoreGauge({ score }: { score: number }) {
                 <circle
                     cx="24"
                     cy="24"
-                    r={radius}
+                    r={String(radius)}
                     stroke="#E5E7EB"
                     strokeWidth="4"
                     fill="transparent"
@@ -106,12 +106,12 @@ function ScoreGauge({ score }: { score: number }) {
                 <circle
                     cx="24"
                     cy="24"
-                    r={radius}
+                    r={String(radius)}
                     stroke="currentColor"
                     strokeWidth="4"
                     fill="transparent"
-                    strokeDasharray={circumference}
-                    strokeDashoffset={strokeDashoffset}
+                    strokeDasharray={String(circumference)}
+                    strokeDashoffset={String(strokeDashoffset)}
                     strokeLinecap="round"
                     className={color}
                 />

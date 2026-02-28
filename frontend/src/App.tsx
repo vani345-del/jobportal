@@ -27,6 +27,16 @@ import CareerHub from './pages/job-seeker/CareerHub'
 import SuccessStories from './pages/job-seeker/SuccessStories'
 import ResumeBuilder from './pages/job-seeker/ResumeBuilder'
 
+// Cover Letters Pages
+import { AIGeneratedCoverLetter } from './pages/job-seeker/cover-letters/AIGeneratedCoverLetter'
+import { TemplateSelection } from './pages/job-seeker/cover-letters/TemplateSelection'
+import { ResumeSelection } from './pages/job-seeker/cover-letters/ResumeSelection'
+import { JobDetailsForm } from './pages/job-seeker/cover-letters/JobDetailsForm'
+import { GenerationProgress } from './pages/job-seeker/cover-letters/GenerationProgress'
+import { CoverLetterEditor } from './pages/job-seeker/cover-letters/CoverLetterEditor'
+import { CoverLetterSuccess } from './pages/job-seeker/cover-letters/CoverLetterSuccess'
+import { MyCoverLetters } from './pages/job-seeker/cover-letters/MyCoverLetters'
+
 // Lazy load JobDetailsPage for code splitting
 const JobDetailsPage = lazy(() => import('./pages/job-seeker/jobs/JobDetailsPage'))
 
@@ -89,6 +99,16 @@ export default function App() {
               <Route path="/notifications" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
               <Route path="/ats-check" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
               <Route path="/consultation" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
+
+              {/* Cover Letters Routes - PROTECTED */}
+              <Route path="/cover-letters" element={<ProtectedRoute><AIGeneratedCoverLetter /></ProtectedRoute>} />
+              <Route path="/cover-letters/templates" element={<ProtectedRoute><TemplateSelection /></ProtectedRoute>} />
+              <Route path="/cover-letters/resumes" element={<ProtectedRoute><ResumeSelection /></ProtectedRoute>} />
+              <Route path="/cover-letters/job-details" element={<ProtectedRoute><JobDetailsForm /></ProtectedRoute>} />
+              <Route path="/cover-letters/generating" element={<ProtectedRoute><GenerationProgress /></ProtectedRoute>} />
+              <Route path="/cover-letters/editor/:id" element={<ProtectedRoute><CoverLetterEditor /></ProtectedRoute>} />
+              <Route path="/cover-letters/success/:id" element={<ProtectedRoute><CoverLetterSuccess /></ProtectedRoute>} />
+              <Route path="/cover-letters/my-cover-letters" element={<ProtectedRoute><MyCoverLetters /></ProtectedRoute>} />
 
               {/* Public Marketing/Auth Routes */}
               <Route path="/features" element={<Home />} />

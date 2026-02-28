@@ -18,6 +18,10 @@ import {
     deleteJobTracking,
     selectMyJobs
 } from '../../../store/slices/myJobsSlice';
+import {
+    setAutoPopulatedJobDetails,
+    setEntryPointSource,
+} from '../../../store/slices/cover-letters/wizardSlice';
 
 interface JobCardProps {
     job: any;
@@ -95,6 +99,39 @@ export default function JobCard({ job, onBookmarkChange, onApply, onShowToast }:
         } else if (job.jobLink || job.job_link) {
             window.open(job.jobLink || job.job_link, '_blank', 'noopener,noreferrer');
         }
+    };
+
+    // Handle Cover Letter click - Context Entry Point (Scenario 1)
+    const handleCoverLetterClick = (e: React.MouseEvent) => {
+        e.stopPropagation();
+
+        // Extract job details from job object with fallbacks
+        let companyName = job.company?.companyName || job.company?.company_name || job.companyName || '';
+
+        // If still empty, try to extract from job description
+        if (!companyName && (job.jobDescription || job.job_description)) {
+            const description = job.jobDescription || job.job_description;
+            const lines = description.split('\n');
+            if (lines.length > 0) {
+                companyName = lines[0].trim();
+            }
+        }
+
+        // Extract job details from job object
+        const jobDetailsToPopulate = {
+            job_title: jobTitle,
+            company_name: companyName,
+            job_description: job.jobDescription || job.job_description || ''
+        };
+
+        console.log('📋 Cover letter details from JobCard:', jobDetailsToPopulate);
+
+        // Dispatch Redux actions to set entry point and auto-populated details
+        dispatch(setAutoPopulatedJobDetails(jobDetailsToPopulate));
+        dispatch(setEntryPointSource('context'));
+
+        // Navigate to template selection (start of the flow)
+        navigate('/cover-letters/templates');
     };
 
     // Handle card click for navigation
@@ -225,7 +262,10 @@ export default function JobCard({ job, onBookmarkChange, onApply, onShowToast }:
                                 className={isBookmarked ? 'text-emerald-600' : ''}
                             />
                         </button>
-                        <button className="h-9 px-3 sm:px-4 rounded-xl border border-[#059669] text-[#059669] text-xs font-bold flex items-center gap-1.5 hover:bg-green-50 transition-all whitespace-nowrap shrink-0">
+                        <button
+                            onClick={handleCoverLetterClick}
+                            className="h-9 px-3 sm:px-4 rounded-xl border border-[#059669] text-[#059669] text-xs font-bold flex items-center gap-1.5 hover:bg-green-50 transition-all whitespace-nowrap shrink-0"
+                        >
                             <ChevronRight size={14} className="rotate-[-45deg]" />
                             Cover Letter
                         </button>

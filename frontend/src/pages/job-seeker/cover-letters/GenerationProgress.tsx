@@ -1,0 +1,339 @@
+import React, { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@clerk/clerk-react';
+import {
+    generateCoverLetter,
+    selectGenerateStatus,
+    selectGenerateError,
+    clearGenerateError,
+    type GenerateCoverLetterDto,
+} from '../../../store/slices/cover-letters/coverLettersSlice';
+import {
+    selectWizardState,
+    resetWizard,
+} from '../../../store/slices/cover-letters/wizardSlice';
+import type { AppDispatch } from '../../../store';
+import { GeneratingAnimation } from './components/GeneratingAnimation';
+
+const GENERATION_STEPS = [
+    {
+        icon: '🔍',
+        text: 'Gathering insights from the job description...',
+        duration: 8000,
+    },
+    {
+        icon: '👔',
+        text: 'Understanding what the employer truly values...',
+        duration: 10000,
+    },
+    {
+        icon: '🎯',
+        text: 'Fine-tuning the message to make a strong impression...',
+        duration: 12000,
+    },
+    {
+        icon: '📝',
+        text: 'Your tailored cover letter will be ready shortly!',
+        duration: 15000,
+    },
+];
+
+export const GenerationProgress: React.FC = () => {
+    const dispatch = useDispatch<AppDispatch>();
+    const navigate = useNavigate();
+    const { getToken } = useAuth();
+
+    const wizardState = useSelector(selectWizardState);
+    const generateStatus = useSelector(selectGenerateStatus);
+    const generateError = useSelector(selectGenerateError);
+
+    const [currentStepIndex, setCurrentStepIndex] = useState(0);
+    const [completedSteps, setCompletedSteps] = useState<number[]>([]);
+    const [progress, setProgress] = useState(0);
+    const [generatedCoverLetterId, setGeneratedCoverLetterId] = useState<number | null>(null);
+
+    // Progress through steps
+    useEffect(() => {
+        if (generateStatus === 'generating') {
+            const totalDuration = GENERATION_STEPS.reduce((sum, step) => sum + step.duration, 0);
+            let elapsed = 0;
+
+            const interval = setInterval(() => {
+                elapsed += 100;
+                const newProgress = Math.min((elapsed / totalDuration) * 90, 90); // Cap at 90% until backend succeeds
+                setProgress(newProgress);
+
+                // Update current step and mark completed
+                let cumulativeDuration = 0;
+                for (let i = 0; i < GENERATION_STEPS.length; i++) {
+                    cumulativeDuration += GENERATION_STEPS[i].duration;
+                    if (elapsed >= cumulativeDuration && !completedSteps.includes(i)) {
+                        setCompletedSteps((prev) => [...prev, i]);
+                        if (i < GENERATION_STEPS.length - 1) {
+                            setCurrentStepIndex(i + 1);
+                        }
+                    }
+                }
+
+                if (elapsed >= totalDuration) {
+                    clearInterval(interval);
+                }
+            }, 100);
+
+            return () => clearInterval(interval);
+        }
+    }, [generateStatus]);
+
+    // Trigger generation on mount
+    useEffect(() => {
+        const triggerGeneration = async () => {
+            const { selectedTemplateId, selectedResumeId, jobDetails } = wizardState;
+
+            // Validate wizard state
+            if (!selectedTemplateId || !selectedResumeId || !jobDetails) {
+                navigate('/cover-letters/templates');
+                return;
+            }
+
+            try {
+                const token = await getToken();
+                if (!token) {
+                    navigate('/sign-in');
+                    return;
+                }
+
+                const dto: GenerateCoverLetterDto = {
+                    template_id: selectedTemplateId,
+                    resume_id: selectedResumeId,
+                    job_title: jobDetails.job_title,
+                    company_name: jobDetails.company_name,
+                    job_description: jobDetails.job_description,
+                };
+
+                const result = await dispatch(generateCoverLetter({ dto, token })).unwrap();
+                setGeneratedCoverLetterId(result.id);
+            } catch (error) {
+                // Error is handled by Redux state
+                console.error('Generation failed:', error);
+            }
+        };
+
+        if (generateStatus === 'idle') {
+            triggerGeneration();
+        }
+    }, []);
+
+    // Navigate to editor on success
+    useEffect(() => {
+        if (generateStatus === 'succeeded' && generatedCoverLetterId) {
+            // Mark all steps as completed
+            setCompletedSteps([0, 1, 2, 3]);
+            setProgress(100);
+
+            // Wait a moment to show completion
+            setTimeout(() => {
+                dispatch(resetWizard());
+                navigate(`/cover-letters/editor/${generatedCoverLetterId}`);
+            }, 1000);
+        }
+    }, [generateStatus, generatedCoverLetterId, dispatch, navigate]);
+
+    const handleRetry = async () => {
+        dispatch(clearGenerateError());
+        setCurrentStepIndex(0);
+        setCompletedSteps([]);
+        setProgress(0);
+
+        const { selectedTemplateId, selectedResumeId, jobDetails } = wizardState;
+
+        if (!selectedTemplateId || !selectedResumeId || !jobDetails) {
+            navigate('/cover-letters/templates');
+            return;
+        }
+
+        try {
+            const token = await getToken();
+            if (!token) {
+                navigate('/sign-in');
+                return;
+            }
+
+            const dto: GenerateCoverLetterDto = {
+                template_id: selectedTemplateId,
+                resume_id: selectedResumeId,
+                job_title: jobDetails.job_title,
+                company_name: jobDetails.company_name,
+                job_description: jobDetails.job_description,
+            };
+
+            const result = await dispatch(generateCoverLetter({ dto, token })).unwrap();
+            setGeneratedCoverLetterId(result.id);
+        } catch (error) {
+            console.error('Retry failed:', error);
+        }
+    };
+
+    const handleBackToJobDetails = () => {
+        dispatch(clearGenerateError());
+        navigate('/cover-letters/job-details');
+    };
+
+    // Determine error message type
+    const getErrorMessage = (): string => {
+        if (!generateError) return '';
+
+        const errorLower = generateError.toLowerCase();
+
+        if (errorLower.includes('rate limit') || errorLower.includes('too many requests')) {
+            return 'You have reached the generation limit (10 per hour). Please try again later.';
+        }
+
+        if (
+            errorLower.includes('timeout') ||
+            errorLower.includes('taking longer than expected')
+        ) {
+            return 'Generation is taking longer than expected. Please try again.';
+        }
+
+        return generateError;
+    };
+
+    return (
+        <div className="generation-progress flex min-h-screen items-center justify-center bg-[#F3F1E4] px-4 py-4 sm:py-8">
+            <div className="w-full max-w-xl">
+                {generateStatus === 'generating' || generateStatus === 'succeeded' ? (
+                    <>
+                        {/* Animated Illustration */}
+                        <div className="mb-3 sm:mb-5">
+                            <GeneratingAnimation />
+                        </div>
+
+                        {/* Heading */}
+                        <h1 className="mb-1 text-center text-xl sm:text-2xl font-bold text-gray-900">
+                            <span className="text-[#10B981]">Just a moment!</span> Your personalized cover letter is coming together...
+                        </h1>
+
+                        {/* Subheading */}
+                        <p className="mb-4 text-center text-sm text-gray-600">
+                            Watch AI rewrite and tailor your resume to stand out from the crowd! ✨
+                        </p>
+
+                        {/* Progress Bar */}
+                        <div className="mb-2 overflow-hidden rounded-full bg-gray-200">
+                            <div
+                                className="h-3 rounded-full bg-gradient-to-r from-[#10B981] to-[#059669] transition-all duration-300 ease-out"
+                                style={{ width: `${progress}%` }}
+                            />
+                        </div>
+
+                        {/* Progress Text */}
+                        <p className="mb-4 text-center text-sm text-gray-600">
+                            {Math.round(progress)}% done and counting! 🔥
+                        </p>
+
+                        {/* Generation Steps */}
+                        <div className="space-y-2 sm:space-y-3">
+                            {GENERATION_STEPS.map((step, index) => {
+                                const isCompleted = completedSteps.includes(index);
+                                const isCurrent = currentStepIndex === index && !isCompleted;
+
+                                return (
+                                    <div
+                                        key={index}
+                                        className={`flex items-center gap-3 rounded-xl p-3 transition-all duration-500 ${isCompleted
+                                            ? 'bg-[#D1F4E0] border-2 border-[#10B981]'
+                                            : isCurrent
+                                                ? 'bg-white border-2 border-[#10B981] shadow-md'
+                                                : 'bg-white border-2 border-gray-200'
+                                            }`}
+                                    >
+                                        {/* Icon */}
+                                        <div className="flex-shrink-0 text-lg sm:text-xl">
+                                            {step.icon}
+                                        </div>
+
+                                        {/* Text */}
+                                        <p
+                                            className={`flex-1 text-sm font-medium ${isCompleted || isCurrent
+                                                ? 'text-[#10B981]'
+                                                : 'text-gray-400'
+                                                }`}
+                                        >
+                                            {step.text}
+                                        </p>
+
+                                        {/* Checkmark */}
+                                        {isCompleted && (
+                                            <div className="flex-shrink-0">
+                                                <svg
+                                                    className="h-6 w-6 text-[#10B981]"
+                                                    fill="currentColor"
+                                                    viewBox="0 0 20 20"
+                                                >
+                                                    <path
+                                                        fillRule="evenodd"
+                                                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                                        clipRule="evenodd"
+                                                    />
+                                                </svg>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Footer Text */}
+                        <p className="mt-4 text-center text-xs text-gray-500">
+                            AI-driven optimization scans hundreds of factors to shape your resume into a standout document
+                        </p>
+                    </>
+                ) : generateStatus === 'failed' ? (
+                    <>
+                        {/* Error Icon */}
+                        <div className="mb-6 flex justify-center">
+                            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-red-100">
+                                <svg
+                                    className="h-10 w-10 text-red-600"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M6 18L18 6M6 6l12 12"
+                                    />
+                                </svg>
+                            </div>
+                        </div>
+
+                        {/* Error Message */}
+                        <h2 className="mb-4 text-center text-3xl font-bold text-gray-900">
+                            Generation Failed
+                        </h2>
+                        <p className="mb-8 text-center text-gray-600">{getErrorMessage()}</p>
+
+                        {/* Action Buttons */}
+                        <div className="mx-auto max-w-md space-y-3">
+                            <button
+                                onClick={handleRetry}
+                                className="w-full rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white hover:bg-[#059669] shadow-md hover:shadow-lg transition-all"
+                            >
+                                Try Again
+                            </button>
+                            <button
+                                onClick={handleBackToJobDetails}
+                                className="w-full rounded-lg border-2 border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
+                            >
+                                Back to Job Details
+                            </button>
+                        </div>
+                    </>
+                ) : null}
+            </div>
+        </div>
+    );
+};

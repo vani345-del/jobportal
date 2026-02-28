@@ -9,6 +9,8 @@ import { Resume } from '../profile/entities/resume.entity';
 import { Experience } from '../profile/entities/experience.entity';
 import { Project } from '../profile/entities/project.entity';
 
+import { seedCoverLetterTemplates } from './seed-cover-letter-templates';
+
 config();
 
 const AppDataSource = new DataSource({
@@ -146,6 +148,11 @@ async function seed() {
   }
 
   console.log('\n🎉 Seeding completed successfully!');
+
+  // Seed Cover Letter Templates
+  console.log('\n📝 Seeding Cover Letter Templates...');
+  await seedCoverLetterTemplates(AppDataSource);
+
   await AppDataSource.destroy();
 }
 

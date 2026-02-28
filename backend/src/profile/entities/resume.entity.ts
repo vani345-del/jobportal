@@ -34,6 +34,21 @@ export class Resume {
     @Column({ name: 'version', type: 'integer', default: 1 })
     version: number;
 
+    @Column({ name: 'pdf_path', type: 'text', nullable: true })
+    pdf_path: string;
+
+    @Column({ name: 'is_manual', type: 'boolean', nullable: true })
+    is_manual: boolean;
+
+    @Column({ name: 'parsed_text', type: 'text', nullable: true })
+    parsed_text: string;
+
+    @Column({ name: 'file_name', type: 'varchar', length: 255, nullable: true })
+    file_name: string;
+
+    @Column({ name: 'parsing_failed', type: 'boolean', default: false, nullable: true })
+    parsing_failed: boolean;
+
     @OneToMany(() => Experience, (experience) => experience.resume)
     experiences: Experience[];
 

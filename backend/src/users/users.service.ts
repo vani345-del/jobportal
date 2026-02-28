@@ -199,6 +199,12 @@ export class UsersService {
         });
     }
 
+    async findByClerkIdLight(clerkId: string) {
+        return this.usersRepository.findOne({
+            where: { clerk_user_id: clerkId },
+        });
+    }
+
     async findByEmail(email: string) {
         return this.usersRepository.findOne({
             where: { email },

@@ -30,6 +30,10 @@ import {
     updateJobStatus,
     selectMyJobs
 } from '../../../store/slices/myJobsSlice';
+import {
+    setAutoPopulatedJobDetails,
+    setEntryPointSource,
+} from '../../../store/slices/cover-letters/wizardSlice';
 
 export default function JobDetailsPage() {
     const { id } = useParams<{ id: string }>();
@@ -251,13 +255,42 @@ export default function JobDetailsPage() {
         setShowApplicationConfirmation(false);
     };
 
-    // Handle cover letter button (placeholder)
+    // Handle cover letter button - Context Entry Point (Scenario 1)
     const handleCoverLetter = () => {
-        // TODO: Implement cover letter generation
-        setToast({
-            message: 'Cover letter feature coming soon!',
-            type: 'success'
-        });
+        if (!selectedJob) return;
+
+        // Extract company name with fallbacks
+        let companyName = selectedJob.company_name || '';
+
+        // If company_name is empty, try to get it from company object
+        if (!companyName && selectedJob.company) {
+            companyName = selectedJob.company.companyName || selectedJob.company.company_name || '';
+        }
+
+        // If still empty, try to extract from job description (look for company name patterns)
+        if (!companyName && selectedJob.job_description) {
+            // Try to find company name in first line or common patterns
+            const lines = selectedJob.job_description.split('\n');
+            if (lines.length > 0) {
+                companyName = lines[0].trim();
+            }
+        }
+
+        // Extract job details from selected job
+        const jobDetailsToPopulate = {
+            job_title: selectedJob.job_title || '',
+            company_name: companyName,
+            job_description: selectedJob.job_description || ''
+        };
+
+        console.log('📋 Cover letter details to populate:', jobDetailsToPopulate);
+
+        // Dispatch Redux actions to set entry point and auto-populated details
+        dispatch(setAutoPopulatedJobDetails(jobDetailsToPopulate));
+        dispatch(setEntryPointSource('context'));
+
+        // Navigate to template selection (start of the flow)
+        navigate('/cover-letters/templates');
     };
 
     // Handle recommended job click

@@ -8,6 +8,11 @@ import publicationReducer from './slices/profile/publicationSlice';
 import companiesReducer from './slices/companiesSlice';
 import jobsReducer from './slices/jobsSlice';
 import myJobsReducer from './slices/myJobsSlice';
+import templatesReducer from './slices/cover-letters/templatesSlice';
+import resumesReducer from './slices/cover-letters/resumesSlice';
+import coverLettersReducer from './slices/cover-letters/coverLettersSlice';
+import wizardReducer from './slices/cover-letters/wizardSlice';
+import editorReducer from './slices/cover-letters/editorSlice';
 import { statePersistenceMiddleware } from './middleware/statePersistenceMiddleware';
 
 const store = configureStore({
@@ -21,6 +26,11 @@ const store = configureStore({
         jobs: jobsReducer,
         companies: companiesReducer,
         myJobs: myJobsReducer,
+        templates: templatesReducer,
+        resumes: resumesReducer,
+        coverLetters: coverLettersReducer,
+        wizard: wizardReducer,
+        editor: editorReducer,
     },
     middleware: (getDefaultMiddleware) =>
         getDefaultMiddleware().concat(statePersistenceMiddleware),

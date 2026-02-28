@@ -1,0 +1,170 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import pdfParse from 'pdf-parse';
+import * as mammoth from 'mammoth';
+import { v2 as cloudinary } from 'cloudinary';
+import type { Multer } from 'multer';
+
+interface ParsedResumeData {
+    parsedText: string;
+    fileUrl: string;
+    fileName: string;
+    parsingFailed: boolean;
+    errorMessage?: string;
+}
+
+@Injectable()
+export class ResumeParserService {
+    private readonly logger = new Logger(ResumeParserService.name);
+    private cloudinaryConfigured = false;
+
+    constructor(private configService: ConfigService) {
+        // Configure Cloudinary only if credentials exist
+        const cloudName = this.configService.get('CLOUDINARY_CLOUD_NAME');
+        const apiKey = this.configService.get('CLOUDINARY_API_KEY');
+        const apiSecret = this.configService.get('CLOUDINARY_API_SECRET');
+
+        if (cloudName && apiKey && apiSecret) {
+            cloudinary.config({
+                cloud_name: cloudName,
+                api_key: apiKey,
+                api_secret: apiSecret,
+            });
+            this.cloudinaryConfigured = true;
+            this.logger.log('Cloudinary configured successfully');
+        } else {
+            this.logger.warn('Cloudinary credentials not found — file uploads will be skipped');
+        }
+    }
+
+    async parseResume(file: Multer.File): Promise<ParsedResumeData> {
+        try {
+            this.logger.log(`Parsing resume file: ${file.originalname} (${file.mimetype})`);
+
+            // Step 1: Parse the text content FIRST (this is the important part)
+            let parsedText: string;
+            const mimeType = file.mimetype;
+
+            if (mimeType === 'application/pdf') {
+                parsedText = await this.parsePDF(file.buffer);
+            } else if (
+                mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+                mimeType === 'application/msword'
+            ) {
+                parsedText = await this.parseDOCX(file.buffer);
+            } else {
+                throw new Error(`Unsupported file type: ${mimeType}`);
+            }
+
+            this.logger.log(`Parsed ${parsedText.length} characters from ${file.originalname}`);
+
+            // Step 2: Validate parsed text
+            const isValid = this.validateParsedText(parsedText);
+
+            if (!isValid) {
+                this.logger.warn(`Parsed text validation failed for ${file.originalname} (length: ${parsedText.length})`);
+                return {
+                    parsedText: parsedText || '',
+                    fileUrl: '',
+                    fileName: file.originalname,
+                    parsingFailed: true,
+                    errorMessage: 'Failed to extract meaningful text from the resume',
+                };
+            }
+
+            // Step 3: Upload to Cloudinary (optional — don't fail if no credentials)
+            let fileUrl = '';
+            if (this.cloudinaryConfigured) {
+                try {
+                    fileUrl = await this.uploadToCloudinary(file);
+                } catch (uploadError) {
+                    this.logger.warn(`Cloudinary upload failed (non-critical): ${uploadError.message}`);
+                    // Don't fail the entire parse just because upload failed
+                }
+            }
+
+            this.logger.log(`Successfully parsed resume: ${file.originalname}`);
+            return {
+                parsedText,
+                fileUrl,
+                fileName: file.originalname,
+                parsingFailed: false,
+            };
+        } catch (error) {
+            this.logger.error(`Error parsing resume: ${error.message}`, error.stack);
+            return {
+                parsedText: '',
+                fileUrl: '',
+                fileName: file.originalname,
+                parsingFailed: true,
+                errorMessage: error.message,
+            };
+        }
+    }
+
+    private async parsePDF(buffer: Buffer): Promise<string> {
+        try {
+            const data = await pdfParse(buffer);
+            return data.text;
+        } catch (error) {
+            this.logger.error(`PDF parsing error: ${error.message}`);
+            throw new Error('Failed to parse PDF file');
+        }
+    }
+
+    private async parseDOCX(buffer: Buffer): Promise<string> {
+        try {
+            const result = await mammoth.extractRawText({ buffer });
+            return result.value;
+        } catch (error) {
+            this.logger.error(`DOCX parsing error: ${error.message}`);
+            throw new Error('Failed to parse DOCX file');
+        }
+    }
+
+    private validateParsedText(text: string): boolean {
+        if (!text || text.trim().length === 0) {
+            return false;
+        }
+
+        // Check minimum length (50 characters)
+        if (text.trim().length < 50) {
+            return false;
+        }
+
+        // Check if text contains only special characters
+        const alphanumericCount = (text.match(/[a-zA-Z0-9]/g) || []).length;
+        const totalLength = text.length;
+
+        // At least 30% should be alphanumeric
+        if (alphanumericCount / totalLength < 0.3) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private async uploadToCloudinary(file: Multer.File): Promise<string> {
+        return new Promise((resolve, reject) => {
+            const uploadStream = cloudinary.uploader.upload_stream(
+                {
+                    folder: 'resumes',
+                    resource_type: 'raw',
+                    public_id: `resume_${Date.now()}_${file.originalname.replace(/\.[^/.]+$/, '')}`,
+                },
+                (error, result) => {
+                    if (error) {
+                        this.logger.error(`Cloudinary upload error: ${error.message}`);
+                        reject(new Error('Failed to upload file to cloud storage'));
+                    } else if (result) {
+                        resolve(result.secure_url);
+                    } else {
+                        reject(new Error('Upload result is undefined'));
+                    }
+                }
+            );
+
+            uploadStream.end(file.buffer);
+        });
+    }
+}

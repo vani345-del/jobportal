@@ -1,0 +1,92 @@
+import axios from 'axios';
+
+const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\/$/, '')}/api`;
+
+export interface GenerateCoverLetterDto {
+    template_id: number;
+    resume_id: number;
+    job_title: string;
+    company_name: string;
+    job_description: string;
+}
+
+export interface UpdateCoverLetterDto {
+    generated_content: Record<string, string>;
+}
+
+export interface SwitchTemplateDto {
+    template_id: number;
+}
+
+export const coverLettersApi = {
+    // Templates
+    fetchTemplates: async () => {
+        return await axios.get(`${API_URL}/cover-letters/templates`);
+    },
+
+    // Resumes
+    fetchResumes: async () => {
+        return await axios.get(`${API_URL}/cover-letters/resumes`);
+    },
+
+    uploadResume: async (file: File) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        return await axios.post(`${API_URL}/cover-letters/resumes/upload`, formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+    },
+
+    // Cover Letters
+    generateCoverLetter: async (dto: GenerateCoverLetterDto) => {
+        return await axios.post(`${API_URL}/cover-letters/generate`, dto, {
+            timeout: 35000, // 35-second timeout
+        });
+    },
+
+    fetchUserCoverLetters: async () => {
+        return await axios.get(`${API_URL}/cover-letters/user`);
+    },
+
+    fetchCoverLetterById: async (id: number) => {
+        return await axios.get(`${API_URL}/cover-letters/${id}`);
+    },
+
+    updateCoverLetter: async (id: number, dto: UpdateCoverLetterDto) => {
+        return await axios.put(`${API_URL}/cover-letters/${id}`, dto);
+    },
+
+    switchTemplate: async (id: number, dto: SwitchTemplateDto) => {
+        return await axios.put(`${API_URL}/cover-letters/${id}/template`, dto);
+    },
+
+    deleteCoverLetter: async (id: number) => {
+        return await axios.delete(`${API_URL}/cover-letters/${id}`);
+    },
+
+    // Downloads
+    downloadPDF: async (id: number, token: string) => {
+        return await axios.post(
+            `${API_URL}/cover-letters/${id}/download/pdf`,
+            {},
+            {
+                responseType: 'blob',
+                headers: { Authorization: `Bearer ${token}` },
+            }
+        );
+    },
+
+    downloadDOCX: async (id: number, token: string) => {
+        return await axios.post(
+            `${API_URL}/cover-letters/${id}/download/docx`,
+            {},
+            {
+                responseType: 'blob',
+                headers: { Authorization: `Bearer ${token}` },
+            }
+        );
+    },
+};
