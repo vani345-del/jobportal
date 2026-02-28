@@ -6,7 +6,7 @@ export const useTemplateRenderer = (
     content: Record<string, string>
 ): string => {
     const [renderedHTML, setRenderedHTML] = useState('');
-    const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
         // Clear existing timeout

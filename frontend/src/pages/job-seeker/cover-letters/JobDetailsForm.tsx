@@ -1,15 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import {
     setJobDetails,
     setEntryPointSource,
-    setAutoPopulatedJobDetails,
     selectAutoPopulatedJobDetails,
-    selectEntryPointSource,
     type JobDetails,
-    type EntryPointSource,
 } from '../../../store/slices/cover-letters/wizardSlice';
 import { WizardNavigation } from './components/WizardNavigation';
 import { useWizardNavigation } from './hooks/useWizardNavigation';
@@ -20,7 +16,6 @@ export const JobDetailsForm: React.FC = () => {
     const dispatch = useDispatch();
     const { currentStep, goToStep, canProceed } = useWizardNavigation();
     const autoPopulatedJobDetails = useSelector(selectAutoPopulatedJobDetails);
-    const entryPointSource = useSelector(selectEntryPointSource);
 
     const [formData, setFormData] = useState<JobDetails>({
         job_title: '',
