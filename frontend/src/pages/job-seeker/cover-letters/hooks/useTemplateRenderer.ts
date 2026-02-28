@@ -50,6 +50,15 @@ export const useTemplateRenderer = (
                     rendered = rendered.replace(regex, value || '');
                 });
 
+                // Clean up any remaining unresolved placeholders
+                rendered = rendered.replace(/\{\{\w+\}\}/g, '');
+
+                // Clean up dangling pipes left by empty contact info
+                rendered = rendered.replace(/\|\s*\|/g, '|'); // Double pipes
+                rendered = rendered.replace(/>\s*\|\s*</g, '><'); // Pipe between empty elements
+                rendered = rendered.replace(/>\s*\|\s*/g, '>'); // Pipe at start of element
+                rendered = rendered.replace(/\s*\|\s*</g, '<'); // Pipe at end of element
+
                 // Sanitize HTML to prevent XSS attacks
                 const sanitized = DOMPurify.sanitize(rendered, {
                     WHOLE_DOCUMENT: true,

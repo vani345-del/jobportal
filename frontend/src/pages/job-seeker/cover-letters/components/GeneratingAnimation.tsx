@@ -2,18 +2,18 @@ import React from 'react';
 
 export const GeneratingAnimation: React.FC = () => {
     return (
-        <div className="relative flex items-center justify-center h-36 sm:h-40 w-full">
+        <div className="relative flex items-center justify-center h-48 sm:h-56 w-full">
             {/* Container */}
-            <div className="relative w-36 sm:w-40 h-36 sm:h-40">
+            <div className="relative w-48 sm:w-64 h-48 sm:h-64">
                 {/* Background glow effect */}
                 <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="w-32 h-32 bg-[#10B981] opacity-10 rounded-full blur-3xl animate-pulse" />
+                    <div className="w-40 h-40 bg-[#10B981] opacity-10 rounded-full blur-3xl animate-pulse" />
                 </div>
 
-                {/* Document Icons - Positioned around center */}
+                {/* Document Icons - Positioned around center with more spacing */}
                 {/* Document 1 - Top Left */}
                 <div
-                    className="absolute top-8 left-8 w-12 h-16 opacity-70"
+                    className="absolute top-0 left-0 w-12 h-16 opacity-70"
                     style={{
                         animation: 'scanDocument1 6s ease-in-out infinite',
                     }}
@@ -29,7 +29,7 @@ export const GeneratingAnimation: React.FC = () => {
 
                 {/* Document 2 - Top Right */}
                 <div
-                    className="absolute top-8 right-8 w-12 h-16 opacity-70"
+                    className="absolute top-0 right-0 w-12 h-16 opacity-70"
                     style={{
                         animation: 'scanDocument2 6s ease-in-out infinite 1.2s',
                     }}
@@ -45,7 +45,7 @@ export const GeneratingAnimation: React.FC = () => {
 
                 {/* Document 3 - Bottom Left */}
                 <div
-                    className="absolute bottom-8 left-8 w-12 h-16 opacity-70"
+                    className="absolute bottom-0 left-0 w-12 h-16 opacity-70"
                     style={{
                         animation: 'scanDocument3 6s ease-in-out infinite 2.4s',
                     }}
@@ -61,7 +61,7 @@ export const GeneratingAnimation: React.FC = () => {
 
                 {/* Document 4 - Bottom Right */}
                 <div
-                    className="absolute bottom-8 right-8 w-12 h-16 opacity-70"
+                    className="absolute bottom-0 right-0 w-12 h-16 opacity-70"
                     style={{
                         animation: 'scanDocument4 6s ease-in-out infinite 3.6s',
                     }}
@@ -77,7 +77,7 @@ export const GeneratingAnimation: React.FC = () => {
 
                 {/* Document 5 - Middle Left */}
                 <div
-                    className="absolute top-1/2 left-4 -translate-y-1/2 w-12 h-16 opacity-70"
+                    className="absolute top-1/2 -left-4 -translate-y-1/2 w-12 h-16 opacity-70"
                     style={{
                         animation: 'scanDocument5 6s ease-in-out infinite 4.8s',
                     }}
@@ -109,17 +109,17 @@ export const GeneratingAnimation: React.FC = () => {
                             <div className="w-full h-full bg-[#10B981] opacity-0 rounded-full blur-xl" />
                         </div>
 
-                        {/* Magnifying glass SVG */}
+                        {/* Magnifying glass SVG - Truly centered */}
                         <svg width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            {/* Glass circle */}
-                            <circle cx="32" cy="32" r="24" fill="white" fillOpacity="0.9" stroke="#10B981" strokeWidth="3" />
-                            <circle cx="32" cy="32" r="20" fill="none" stroke="#10B981" strokeWidth="2" strokeOpacity="0.3" />
+                            {/* Glass circle centered at 40,40 */}
+                            <circle cx="40" cy="40" r="24" fill="white" fillOpacity="0.9" stroke="#10B981" strokeWidth="3" />
+                            <circle cx="40" cy="40" r="20" fill="none" stroke="#10B981" strokeWidth="2" strokeOpacity="0.3" />
 
-                            {/* Handle */}
-                            <line x1="50" y1="50" x2="70" y2="70" stroke="#10B981" strokeWidth="5" strokeLinecap="round" />
+                            {/* Handle starting from circle edge */}
+                            <line x1="57" y1="57" x2="75" y2="75" stroke="#10B981" strokeWidth="6" strokeLinecap="round" />
 
-                            {/* Shine effect */}
-                            <path d="M 20 20 Q 25 25 20 30" stroke="white" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+                            {/* Shine effect centered */}
+                            <path d="M 28 28 Q 33 33 28 38" stroke="white" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
                         </svg>
 
                         {/* Shadow */}
@@ -136,7 +136,7 @@ export const GeneratingAnimation: React.FC = () => {
                         opacity: 0.7;
                     }
                     15%, 25% {
-                        transform: translate(16px, 8px) scale(0.9) rotate(0deg);
+                        transform: translate(24px, 12px) scale(0.9) rotate(0deg);
                         opacity: 1;
                         z-index: 5;
                     }
@@ -148,7 +148,7 @@ export const GeneratingAnimation: React.FC = () => {
                         opacity: 0.7;
                     }
                     15%, 25% {
-                        transform: translate(-16px, 8px) scale(0.9) rotate(0deg);
+                        transform: translate(-24px, 12px) scale(0.9) rotate(0deg);
                         opacity: 1;
                         z-index: 5;
                     }
@@ -160,7 +160,7 @@ export const GeneratingAnimation: React.FC = () => {
                         opacity: 0.7;
                     }
                     15%, 25% {
-                        transform: translate(16px, -8px) scale(0.9) rotate(0deg);
+                        transform: translate(24px, -12px) scale(0.9) rotate(0deg);
                         opacity: 1;
                         z-index: 5;
                     }
@@ -172,7 +172,7 @@ export const GeneratingAnimation: React.FC = () => {
                         opacity: 0.7;
                     }
                     15%, 25% {
-                        transform: translate(-16px, -8px) scale(0.9) rotate(0deg);
+                        transform: translate(-24px, -12px) scale(0.9) rotate(0deg);
                         opacity: 1;
                         z-index: 5;
                     }
@@ -184,7 +184,7 @@ export const GeneratingAnimation: React.FC = () => {
                         opacity: 0.7;
                     }
                     15%, 25% {
-                        transform: translate(32px, 0) scale(0.9) rotate(0deg);
+                        transform: translate(40px, 0) scale(0.9) rotate(0deg);
                         opacity: 1;
                         z-index: 5;
                     }
@@ -192,10 +192,10 @@ export const GeneratingAnimation: React.FC = () => {
 
                 @keyframes floatMagnifier {
                     0%, 100% {
-                        transform: translate(-50%, -50%) translateY(0px);
+                        transform: translateY(0px);
                     }
                     50% {
-                        transform: translate(-50%, -50%) translateY(-4px);
+                        transform: translateY(-8px);
                     }
                 }
 

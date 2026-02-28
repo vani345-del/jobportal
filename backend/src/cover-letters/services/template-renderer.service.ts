@@ -47,6 +47,12 @@ export class TemplateRendererService {
         // Replace any remaining placeholders with empty string
         result = result.replace(/\{\{(\w+)\}\}/g, '');
 
+        // Clean up dangling pipes left by empty contact info
+        result = result.replace(/\|\s*\|/g, '|'); // Double pipes
+        result = result.replace(/>\s*\|\s*</g, '><'); // Pipe between empty elements
+        result = result.replace(/>\s*\|\s*/g, '>'); // Pipe at start of element
+        result = result.replace(/\s*\|\s*</g, '<'); // Pipe at end of element
+
         return result;
     }
 
