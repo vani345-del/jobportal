@@ -174,8 +174,11 @@ export default function Login() {
                             <h1 className="text-[28px] md:text-[32px] font-bold text-gray-900 mb-3 font-jakarta">
                                 Welcome Back!
                             </h1>
-                            <p className="text-gray-600 text-[15px] leading-relaxed font-jakarta max-w-[380px] mx-auto">
+                            <p className="text-gray-600 text-[15px] leading-relaxed font-jakarta max-w-[380px] mx-auto mb-4">
                                 CareerPanda gives you AI-powered tools and building blocks to create a strong, job-ready career profile
+                            </p>
+                            <p className="text-sm font-medium text-gray-600 font-jakarta">
+                                Don't have an account? <Link to="/register" className="text-[#008459] font-bold hover:underline">Sign Up</Link>
                             </p>
                         </div>
 
@@ -287,13 +290,6 @@ export default function Login() {
                                 {loading ? 'Signing in...' : 'Sign In Now!'}
                             </button>
                         </form>
-
-                        {/* Sign Up Link */}
-                        <div className="mt-6 pt-6 border-t border-gray-200">
-                            <p className="text-center text-sm font-medium text-gray-600 font-jakarta">
-                                Create New Account? <Link to="/register" className="text-[#008459] font-bold hover:underline">Sign Up</Link>
-                            </p>
-                        </div>
                     </div>
                 </div>
             </div>

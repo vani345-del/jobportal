@@ -377,7 +377,7 @@ export const CoverLetterEditor: React.FC = () => {
                     {/* Right: Preview Panel */}
                     <div style={{
                         background: '#F3F1E4',
-                    }} key={`preview-${coverLetter.template_id}`}>
+                    }}>
                         <PreviewPanel
                             key={`preview-panel-${coverLetter.template_id}`}
                             htmlTemplate={coverLetter.template?.html_code || ''}

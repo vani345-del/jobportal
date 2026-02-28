@@ -185,6 +185,11 @@ export class CoverLettersService {
             const coverLetter = await this.getCoverLetterById(userId, id);
             console.log(`📋 Current cover letter:`, { id: coverLetter.id, currentTemplateId: coverLetter.templateId });
 
+            // Verify ownership
+            if (Number(coverLetter.userId) !== Number(userId)) {
+                throw new ForbiddenException('You do not have access to this cover letter');
+            }
+
             // Validate new template
             const template = await this.templateRepo.findOne({
                 where: { id: templateId },
@@ -196,15 +201,18 @@ export class CoverLettersService {
 
             console.log(`✅ New template found:`, { id: template.id, name: template.templateName });
 
-            // Update template relation and foreign key
-            coverLetter.template = template;
-            coverLetter.templateId = templateId;
-            coverLetter.updatedOn = new Date();
+            // Use update query to directly update the database
+            console.log(`💾 Updating cover letter template in database:`, { id, newTemplateId: templateId });
 
-            console.log(`💾 Saving cover letter with new templateId:`, { id: coverLetter.id, newTemplateId: coverLetter.templateId });
+            await this.coverLetterRepo.update(
+                { id },
+                {
+                    templateId: templateId,
+                    updatedOn: new Date()
+                }
+            );
 
-            const saved = await this.coverLetterRepo.save(coverLetter);
-            console.log(`✅ Saved successfully:`, { id: saved.id, templateId: saved.templateId });
+            console.log(`✅ Database update completed`);
 
             // Reload with new template - use fresh query to ensure we get updated data
             const reloaded = await this.coverLetterRepo.findOne({
@@ -217,11 +225,6 @@ export class CoverLettersService {
             }
 
             console.log(`🔄 Reloaded cover letter:`, { id: reloaded.id, templateId: reloaded.templateId, templateName: reloaded.template?.templateName });
-
-            // Verify ownership
-            if (Number(reloaded.userId) !== Number(userId)) {
-                throw new ForbiddenException('You do not have access to this cover letter');
-            }
 
             return reloaded;
         } catch (error) {
