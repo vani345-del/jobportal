@@ -186,8 +186,8 @@ export default function Signup() {
             </div>
 
             {/* Right Column - Form Section */}
-            <div className="w-full lg:w-1/2 flex items-center justify-center px-4 py-2 md:px-6 md:py-3 lg:px-8 lg:py-4 2xl:px-10 2xl:py-5 [@media(min-width:2560px)]:px-12 [@media(min-width:2560px)]:py-6 overflow-y-auto">
-                <div className="w-full max-w-[480px] xl:max-w-[580px] 2xl:max-w-[720px] [@media(min-width:2560px)]:max-w-[850px] my-auto">
+            <div className="w-full lg:w-1/2 flex px-4 py-2 md:px-6 md:py-3 lg:px-8 lg:py-4 2xl:px-10 2xl:py-5 [@media(min-width:2560px)]:px-12 [@media(min-width:2560px)]:py-6 overflow-y-auto h-full">
+                <div className="w-full max-w-[480px] xl:max-w-[580px] 2xl:max-w-[720px] [@media(min-width:2560px)]:max-w-[850px] m-auto">
                     <div className="bg-white rounded-[20px] xl:rounded-[24px] 2xl:rounded-[28px] [@media(min-width:2560px)]:rounded-[32px] px-6 pb-6 pt-1 md:px-8 md:pb-8 md:pt-2 xl:px-10 xl:pb-10 xl:pt-2 2xl:px-14 2xl:pb-14 2xl:pt-3 [@media(min-width:2560px)]:px-16 [@media(min-width:2560px)]:pb-16 [@media(min-width:2560px)]:pt-4 shadow-[0_20px_50px_rgba(0,0,0,0.04)] border border-gray-100">
                         {/* Logo section - keep logo size, reduce gaps */}
                         <div className="flex flex-col items-center text-center mb-3 xl:mb-3.5 2xl:mb-4 [@media(min-width:2560px)]:mb-5">

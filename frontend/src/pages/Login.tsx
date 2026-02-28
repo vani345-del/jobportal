@@ -155,30 +155,23 @@ export default function Login() {
             </div>
 
             {/* Right Column - Form Section */}
-            <div className="w-full lg:w-1/2 flex items-center justify-center p-6 md:p-8 lg:p-10 bg-[#F2F1E8]">
-                <div className="w-full max-w-[440px] lg:max-w-[480px]">
+            <div className="w-full lg:w-1/2 flex p-6 md:p-8 lg:p-10 bg-[#F2F1E8] overflow-y-auto h-full">
+                <div className="w-full max-w-[440px] lg:max-w-[480px] m-auto">
                     {/* White Card Container */}
                     <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgba(0,0,0,0.08)] p-8 md:p-10 lg:p-12">
 
-                        {/* Logo Section */}
-                        <div className="flex justify-center mb-8">
+                        {/* Logo and Headings Section */}
+                        <div className="flex flex-col items-center text-center mb-6">
                             <img
                                 src={logo}
                                 alt="CareerPanda"
-                                className="h-16 md:h-20 w-auto object-contain"
+                                className="h-32 md:h-40 w-auto object-contain -mt-8 mb-0"
                             />
-                        </div>
-
-                        {/* Heading Section */}
-                        <div className="text-center mb-8">
-                            <h1 className="text-[28px] md:text-[32px] font-bold text-gray-900 mb-3 font-jakarta">
+                            <h1 className="text-[28px] md:text-[32px] font-bold text-gray-900 mb-2 font-jakarta relative z-10 -mt-2">
                                 Welcome Back!
                             </h1>
-                            <p className="text-gray-600 text-[15px] leading-relaxed font-jakarta max-w-[380px] mx-auto mb-4">
+                            <p className="text-gray-600 text-[15px] leading-relaxed font-jakarta max-w-[380px] mx-auto">
                                 CareerPanda gives you AI-powered tools and building blocks to create a strong, job-ready career profile
-                            </p>
-                            <p className="text-sm font-medium text-gray-600 font-jakarta">
-                                Don't have an account? <Link to="/register" className="text-[#008459] font-bold hover:underline">Sign Up</Link>
                             </p>
                         </div>
 
@@ -289,6 +282,13 @@ export default function Login() {
                             >
                                 {loading ? 'Signing in...' : 'Sign In Now!'}
                             </button>
+
+                            {/* Sign Up Link */}
+                            <div className="pt-4 text-center mt-2">
+                                <p className="text-[15px] font-medium text-gray-600 font-jakarta">
+                                    Don't have an account? <Link to="/register" className="text-[#008459] font-bold hover:underline">Sign Up</Link>
+                                </p>
+                            </div>
                         </form>
                     </div>
                 </div>
