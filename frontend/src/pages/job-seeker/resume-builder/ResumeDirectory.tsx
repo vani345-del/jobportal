@@ -35,7 +35,7 @@ function ScoreRing({ score }: { score: number }) {
             <svg width={size} height={size} className="-rotate-90">
                 <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth={6} />
                 <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="white" strokeWidth={6}
-                    strokeDasharray={c} strokeDashoffset={off} strokeLinecap="round" />
+                    strokeDasharray={c} strokeDashoffset={off} strokeLinecap="round" style={{ stroke: color }} />
             </svg>
             <span className="absolute text-[10px] font-extrabold text-white">{score}%</span>
         </div>

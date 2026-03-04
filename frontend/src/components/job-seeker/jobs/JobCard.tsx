@@ -159,7 +159,12 @@ export default function JobCard({ job }: JobCardProps) {
                             </h3>
                             {job.posted && (
                                 <span className="bg-[#DCFCE7] text-[#059669] text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
-                                    {job.posted}
+                                    {timeAgo(job.posted)}
+                                </span>
+                            )}
+                            {isGoodMatch && (
+                                <span className="bg-blue-50 text-blue-600 text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
+                                    Top Match
                                 </span>
                             )}
                         </div>

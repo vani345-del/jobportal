@@ -626,8 +626,8 @@ export default function ProfilePage() {
     // ── Completeness calculation (mirrors ProfileProgressBar logic) ──────────
     const computeCompleteness = () => {
         let pts = 0;
-        if (profile?.first_name && profile?.last_name && profile?.location) pts += 20;
-        else if (profile?.first_name || profile?.last_name) pts += 10;
+        if (profile?.firstName && profile?.lastName && profile?.location) pts += 20;
+        else if (profile?.firstName || profile?.lastName) pts += 10;
         if (profile?.about && (profile.about as string).trim().length > 0) pts += 10;
         if (experiences?.length > 0) pts += 15;
         if (educations?.length > 0) pts += 15;
@@ -694,14 +694,14 @@ export default function ProfilePage() {
     useEffect(() => {
         if (completionPercent < 100) return;
         if (defaultResume || isCreatingResume || resumeAutoCreated) return;
-        if (!profile?.first_name) return;
+        if (!profile?.firstName) return;
         const autoCreate = async () => {
             setIsCreatingResume(true);
             try {
                 const token = await getAuthToken();
                 if (!token) return;
                 const res = await resumeBuilderApi.createResume(
-                    { headline: `${profile.first_name}${profile.last_name ? ' ' + profile.last_name : ''}'s Resume`, is_manual: false } as any,
+                    { headline: `${profile.firstName}${profile.lastName ? ' ' + profile.lastName : ''}'s Resume`, is_manual: false } as any,
                     token
                 );
                 setDefaultResume(res.data?.data || null);
