@@ -2,12 +2,11 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@clerk/clerk-react";
 import { ChevronDown, ChevronLeft, CheckCircle2, XCircle, RefreshCw, Sparkles } from "lucide-react";
-import DashboardNavbar from "../../../components/layout/DashboardNavbar";
 import { atsApi, type AtsReport } from "../../../services/atsApi";
 
 // ─── Score ring ───────────────────────────────────────────────────────────────
 const ScoreRing: React.FC<{ score: number }> = ({ score }) => {
-    const size = 180;
+    const size = 150;
     const r = (size - 24) / 2;
     const c = 2 * Math.PI * r;
     const off = c - (score / 100) * c;
@@ -54,7 +53,7 @@ const SectionRow: React.FC<{
         <div className="border-b border-gray-100 last:border-0">
             <button
                 onClick={() => setOpen(v => !v)}
-                className="w-full flex flex-col py-3 px-1 hover:bg-gray-50 transition-colors group text-left gap-1.5"
+                className="w-full flex flex-col py-2 px-1 hover:bg-gray-50 transition-colors group text-left gap-1"
             >
                 <div className="flex items-center justify-between w-full">
                     <span className="text-xs font-semibold text-gray-800">{title}</span>
@@ -143,7 +142,6 @@ export const AtsReportPage: React.FC = () => {
 
     if (loading) return (
         <div className="min-h-screen bg-[#F3F1E4] flex flex-col">
-            <DashboardNavbar />
             <div className="flex-1 flex items-center justify-center">
                 <div className="flex flex-col items-center gap-3 text-gray-500">
                     <div className="w-12 h-12 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin" />
@@ -155,7 +153,6 @@ export const AtsReportPage: React.FC = () => {
 
     if (error || !report || !meta) return (
         <div className="min-h-screen bg-[#F3F1E4] flex flex-col">
-            <DashboardNavbar />
             <div className="flex-1 flex flex-col items-center justify-center gap-4 px-4 text-center">
                 <p className="text-sm text-red-600">{error || "Report not available"}</p>
                 <button onClick={() => navigate("/ats-check")} className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
@@ -192,18 +189,26 @@ export const AtsReportPage: React.FC = () => {
 
     return (
         <div className="min-h-screen bg-[#F3F1E4]">
-            <DashboardNavbar />
             <main className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-                {/* Back link */}
-                <button onClick={() => navigate("/ats-check")}
-                    className="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-900 mb-5 font-medium">
-                    <ChevronLeft size={15} /> Back to Dashboard
-                </button>
+                {/* Dashboard Navigation */}
+                <div className="flex items-center justify-between mb-6">
+                    <button
+                        onClick={() => navigate('/dashboard')}
+                        className="flex items-center text-sm font-bold text-[#10B981] hover:text-[#059669] transition-colors"
+                    >
+                        <ChevronLeft size={18} />
+                        Back to Dashboard
+                    </button>
+                    <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-gray-500">ATS Tracker / Report</span>
+                    </div>
+                </div>
+
 
                 <div className="flex flex-col lg:flex-row gap-6">
                     {/* ── Left sidebar ──────────────────────── */}
-                    <aside className="lg:w-72 xl:w-80 flex-shrink-0">
-                        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sticky top-6 space-y-4">
+                    <aside className="lg:w-64 xl:w-72 flex-shrink-0">
+                        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4 sticky top-6 space-y-4">
                             {/* Score ring */}
                             <div className="flex flex-col items-center gap-2">
                                 <ScoreRing score={meta.score} />
@@ -255,7 +260,7 @@ export const AtsReportPage: React.FC = () => {
                     <div className="flex-1 space-y-5">
 
                         {/* Resume Index */}
-                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
                             <h2 className="text-base font-bold text-gray-900 mb-3">Resume Index</h2>
                             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 mb-4">
                                 <p className="text-sm font-bold text-emerald-800 mb-1">{meta.score >= 70 ? "Impressive result!" : "Keep improving!"}</p>
@@ -270,7 +275,7 @@ export const AtsReportPage: React.FC = () => {
                         </section>
 
                         {/* Must-Have Sections */}
-                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
                             <SectionRow title="Must-Have Sections" score={mustHaveScore} issues={mustHaveTotal - mustHaveCount}>
                                 <p className="text-xs text-gray-500 mb-2">These sections are essential for ATS and recruiters to process your resume.</p>
                                 <div className="space-y-2">
@@ -332,7 +337,7 @@ export const AtsReportPage: React.FC = () => {
                         </section>
 
                         {/* Recruiter Check */}
-                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
                             <div className="flex items-center justify-between mb-4">
                                 <h2 className="text-base font-bold text-gray-900">Recruiter Check</h2>
                                 <div className="flex items-center gap-2">
@@ -365,7 +370,7 @@ export const AtsReportPage: React.FC = () => {
                         </section>
 
                         {/* Important Content Checks */}
-                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
                             <h2 className="text-base font-bold text-gray-900 mb-1">Important Content Checks</h2>
                             <p className="text-xs text-gray-500 mb-4">Your resume's headline and summary are critical for making a strong first impression.</p>
                             <div className="space-y-3">
@@ -383,7 +388,7 @@ export const AtsReportPage: React.FC = () => {
                         </section>
 
                         {/* Buzzwords */}
-                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
                             <h2 className="text-base font-bold text-gray-900 mb-1">Skip the Buzzwords</h2>
                             <p className="text-xs text-gray-500 mb-4">Generic buzzwords don't show employers your true value and make your resume blend in with others. Highlight real accomplishments instead to showcase your unique strengths.</p>
                             {buzzwords.detected && buzzwords.detected.length > 0 ? (
@@ -405,7 +410,7 @@ export const AtsReportPage: React.FC = () => {
                         </section>
 
                         {/* Personal Pronouns */}
-                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
                             <h2 className="text-base font-bold text-gray-900 mb-1">Avoid Personal Pronouns</h2>
                             <p className="text-xs text-gray-500 mb-4">Skip words like "I" or "my" to keep your resume professional and concise. Highlight your skills and results, letting your achievements speak for themselves.</p>
                             {personal_pronouns.detected && personal_pronouns.detected.length > 0 ? (
@@ -427,7 +432,7 @@ export const AtsReportPage: React.FC = () => {
                         </section>
 
                         {/* Best Practices */}
-                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
                             <div className="flex items-center gap-3 rounded-xl bg-emerald-50 border border-emerald-200 p-4 mb-3">
                                 <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
                                 <div>

@@ -106,8 +106,8 @@ export const AtsGeneratingPage: React.FC = () => {
     };
 
     return (
-        <div className="flex min-h-screen items-center justify-center px-4 py-10">
-            <div className="w-full max-w-lg">
+        <div className="flex min-h-screen items-center justify-center px-4 py-8">
+            <div className="w-full max-w-md">
                 {status === 'error' ? (
                     <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 text-center space-y-4">
                         <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto">
@@ -152,7 +152,7 @@ export const AtsGeneratingPage: React.FC = () => {
                                 const isCompleted = completedSteps.includes(index);
                                 const isCurrent = currentStepIndex === index && !isCompleted;
                                 return (
-                                    <div key={index} className={`flex items-center gap-3 rounded-xl p-3 sm:p-4 transition-all duration-500 ${isCompleted
+                                    <div key={index} className={`flex items-center gap-3 rounded-xl p-2.5 sm:p-3 transition-all duration-500 ${isCompleted
                                         ? 'bg-[#D1F4E0] border-2 border-[#10B981]'
                                         : isCurrent
                                             ? 'bg-white border-2 border-[#10B981] shadow-md'

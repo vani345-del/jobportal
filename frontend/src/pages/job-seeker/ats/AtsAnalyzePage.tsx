@@ -100,13 +100,13 @@ export const AtsAnalyzePage: React.FC = () => {
     };
 
     return (
-        <div className="flex items-start justify-center min-h-screen py-8 px-4">
-            <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl overflow-hidden">
+        <div className="flex items-start justify-center min-h-screen py-6 px-4">
+            <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl overflow-hidden">
                 {/* Header */}
-                <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-gray-100">
+                <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-gray-100">
                     <div className="text-center flex-1">
-                        <h1 className="text-xl font-bold text-gray-900">Panda-Powered Resume Score 🐼</h1>
-                        <p className="text-xs text-gray-500 mt-0.5">Let Panda take a peek! Our AI scans your resume for keywords, formatting, and content quality to give you a clear score.</p>
+                        <h1 className="text-lg font-bold text-gray-900">Panda-Powered Resume Score 🐼</h1>
+                        <p className="text-[11px] text-gray-500 mt-0.5">Let Panda take a peek! AI scans your resume for keywords, formatting, and content quality.</p>
                     </div>
                     <button onClick={() => navigate("/ats-check")} className="ml-4 text-gray-400 hover:text-gray-700 p-1 rounded-lg hover:bg-gray-100">
                         <X size={20} />
@@ -135,11 +135,11 @@ export const AtsAnalyzePage: React.FC = () => {
                                 onDragLeave={() => setDragging(false)}
                                 onDrop={handleDrop}
                                 onClick={() => fileRef.current?.click()}
-                                className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-colors h-40 ${dragging ? "border-emerald-500 bg-emerald-50" : "border-gray-300 hover:border-emerald-400 hover:bg-emerald-50/30"}`}
+                                className={`border-2 border-dashed rounded-2xl p-4 flex flex-col items-center justify-center text-center cursor-pointer transition-colors h-32 ${dragging ? "border-emerald-500 bg-emerald-50" : "border-gray-300 hover:border-emerald-400 hover:bg-emerald-50/30"}`}
                             >
                                 <input ref={fileRef} type="file" className="hidden" accept={ALLOWED_TYPES.join(",")} onChange={handleFileChange} />
-                                <Upload size={28} className="text-gray-300 mb-2" />
-                                <p className="text-xs font-semibold text-gray-700 mb-1">Drag and drop your resume here, or click to select file</p>
+                                <Upload size={24} className="text-gray-300 mb-2" />
+                                <p className="text-[11px] font-semibold text-gray-700 mb-1">Drag and drop, or click to select</p>
                                 {uploading ? (
                                     <p className="text-xs text-emerald-600 font-medium">Uploading…</p>
                                 ) : (
@@ -196,15 +196,15 @@ export const AtsAnalyzePage: React.FC = () => {
                                 value={jobDesc}
                                 onChange={e => setJobDesc(e.target.value)}
                                 placeholder="Paste the full job description here…"
-                                rows={10}
-                                className="flex-1 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-400 resize-none bg-gray-50"
+                                rows={6}
+                                className="flex-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-400 resize-none bg-gray-50 min-h-[140px]"
                             />
                         </div>
                     </div>
                 </div>
 
                 {/* Footer */}
-                <div className="px-6 pb-6 pt-4 border-t border-gray-100">
+                <div className="px-6 pb-5 pt-3 border-t border-gray-100">
                     {error && <p className="text-xs text-red-600 mb-3 text-center">{error}</p>}
                     <button
                         onClick={handleSubmit}
