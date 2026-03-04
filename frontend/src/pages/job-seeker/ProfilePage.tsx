@@ -148,13 +148,9 @@ function ProfileHeader({
         return (
             <div className="w-full">
                 <div className="w-full bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 p-2">
-                    {/* Banner Image */}
+                    {/* Banner Placeholder — shown when user has no profile details yet */}
                     <div className="relative rounded-xl overflow-hidden">
-                        <img
-                            src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772608924/Frame_1355_1_as0fz7.png"
-                            alt="CareerPanda - Always choose the path right for you"
-                            className="w-full h-auto block"
-                        />
+                        <div className="w-full h-28 md:h-36 bg-gradient-to-r from-gray-100 to-gray-200" />
                         {/* Avatar overlapping banner */}
                         <div className="absolute -bottom-12 left-8 md:left-12 z-20">
                             <div className="w-24 h-24 md:w-40 md:h-40 rounded-full border-[6px] border-white bg-[#E6FFFA] flex items-center justify-center text-[#059669]">
