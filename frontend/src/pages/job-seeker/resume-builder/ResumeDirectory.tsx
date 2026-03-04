@@ -270,8 +270,11 @@ export const ResumeDirectory: React.FC = () => {
                                     >
                                         {/* Headline text top-left */}
                                         <div className="absolute top-3 left-3 right-16 z-10">
-                                            <p className="text-xs text-gray-700 font-medium line-clamp-2 leading-snug">
+                                            <p className="text-xs text-gray-700 font-bold line-clamp-1 leading-snug">
                                                 {name}
+                                            </p>
+                                            <p className="text-[9px] text-gray-400 font-medium">
+                                                Updated {formatDate(resume.updated_at)}
                                             </p>
                                         </div>
 

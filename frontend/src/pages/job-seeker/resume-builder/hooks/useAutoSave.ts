@@ -69,15 +69,6 @@ const contentToDto = (content: ResumeContent): UpdateResumeDto => {
         return cleaned;
     });
 
-    // Clean publications - remove empty URLs
-    const cleanedPublications = content.publications?.map((pub: any) => {
-        const cleaned = { ...pub };
-        if (!cleaned.url || cleaned.url.trim() === '') {
-            delete cleaned.url;
-        }
-        return cleaned;
-    });
-
     return {
         headline: content.personal_info.headline,
         about: content.summary,
@@ -87,7 +78,6 @@ const contentToDto = (content: ResumeContent): UpdateResumeDto => {
         skills: content.skills,
         projects: cleanedProjects,
         certifications: cleanedCertifications,
-        publications: cleanedPublications,
     };
 };
 
