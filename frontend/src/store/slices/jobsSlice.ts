@@ -50,6 +50,14 @@ export interface JobRoleOption {
     role_name: string;
 }
 
+export type JobRole = JobRoleOption;
+export type CompanyMaster = CompanyOption;
+export type SortOptions = any;
+export interface ValidationError {
+    field: string;
+    message: string;
+}
+
 interface JobsState {
     jobs: RawJob[];
     selectedJob: RawJob | null;
@@ -170,6 +178,8 @@ export const searchJobsWithFilters = createAsyncThunk(
         }
     },
 );
+
+export const fetchJobs = searchJobsWithFilters;
 
 export const fetchJobsByCompany = createAsyncThunk(
     'jobs/fetchByCompany',
@@ -482,6 +492,7 @@ const jobsSlice = createSlice({
 });
 
 export const { setFilters, clearFilters, setPage, resetJobsState } = jobsSlice.actions;
+export const clearAllFilters = clearFilters;
 export default jobsSlice.reducer;
 
 // ── Selectors ─────────────────────────────────────────────────────────────────

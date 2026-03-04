@@ -11,7 +11,6 @@ export default function SimilarJobsSection({
     jobs,
     loading,
     currentJobId,
-    onShowToast
 }: SimilarJobsSectionProps) {
 
     // Filter out current job
@@ -40,7 +39,7 @@ export default function SimilarJobsSection({
             <div className="space-y-6">
                 {filteredJobs.map((job) => (
                     <div key={job.id}>
-                        <JobCard job={job} onShowToast={onShowToast} />
+                        <JobCard job={job} />
                     </div>
                 ))}
             </div>

@@ -72,7 +72,7 @@ const CompanyDetails = () => {
     useEffect(() => {
         if (id) {
             const companyId = parseInt(id);
-            dispatch(fetchCompanyDetails({ companyId, userId: profile?.id }));
+            dispatch(fetchCompanyDetails({ companyId }));
             dispatch(fetchCompanyJobs({ companyId }));
         }
     }, [id, dispatch, profile?.id]);

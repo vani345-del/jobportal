@@ -58,7 +58,6 @@ export default function JobCard({ job }: JobCardProps) {
     const matchBand = job.matchBand || (score >= 80 ? 'Great Match' : score >= 60 ? 'Good Match' : score > 0 ? 'Fair Match' : '');
 
     // ATS card color based on score
-    const isGoodMatch = score >= 60;
     const atsCardBg = score >= 80 ? 'bg-[#DCFCE7]' : score >= 60 ? 'bg-[#FEF9C3]' : score > 0 ? 'bg-gray-100' : 'bg-gray-50';
     const atsStrokeColor = score >= 80 ? '#059669' : score >= 60 ? '#CA8A04' : score > 0 ? '#6B7280' : '#D1D5DB';
     const atsTextColor = score >= 80 ? 'text-[#059669]' : score >= 60 ? 'text-[#CA8A04]' : 'text-gray-500';
@@ -67,16 +66,6 @@ export default function JobCard({ job }: JobCardProps) {
     const radius = 20;
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
-
-    const timeAgo = (dateStr?: string) => {
-        if (!dateStr) return '';
-        const date = new Date(dateStr);
-        const diff = Date.now() - date.getTime();
-        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-        if (days <= 0) return 'Today';
-        if (days === 1) return '1d ago';
-        return `${days}d ago`;
-    };
 
     // Safely extract company name and logo
     const companyName = typeof job.company === 'object'

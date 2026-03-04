@@ -1,7 +1,7 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import { RefreshCw, FileText, ChevronRight, TrendingUp, MoreVertical } from 'lucide-react';
+import { FileText, TrendingUp, MoreVertical } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { atsApi, type AtsSummaryItem } from '../../../services/atsApi';
 
@@ -27,9 +27,7 @@ const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 1
     const radius = (size - strokeWidth * 2) / 2;
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
-    const center = size / 2;
     const color = getScoreColor(score);
-
     return (
         <div className="relative flex items-center justify-center shrink-0 bg-white rounded-full p-2 shadow-sm" style={{ width: size, height: size }}>
             <svg width={size - 16} height={size - 16} viewBox={`0 0 ${size - 16} ${size - 16}`} className="-rotate-90 absolute inset-0 m-auto">

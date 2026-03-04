@@ -41,7 +41,10 @@ export const ResumeSuccess: React.FC = () => {
                 return;
             }
             try {
-                await dispatch(fetchResumeById(parseInt(id))).unwrap();
+                const token = await getToken();
+                if (token) {
+                    await dispatch(fetchResumeById({ id: parseInt(id), token })).unwrap();
+                }
             } catch (error) {
                 console.error('Failed to fetch resume:', error);
             }
@@ -54,10 +57,16 @@ export const ResumeSuccess: React.FC = () => {
 
     // Fetch templates for preview rendering
     useEffect(() => {
-        if (templates.length === 0) {
-            dispatch(fetchResumeTemplates());
-        }
-    }, [dispatch, templates.length]);
+        const loadTemplates = async () => {
+            if (templates.length === 0) {
+                const token = await getToken();
+                if (token) {
+                    dispatch(fetchResumeTemplates(token));
+                }
+            }
+        };
+        loadTemplates();
+    }, [dispatch, templates.length, getToken]);
 
     const handleDownloadPDF = async () => {
         if (!id) return;

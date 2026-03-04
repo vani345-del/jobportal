@@ -82,9 +82,7 @@ export const TemplateSelection: React.FC = () => {
         return templates.find((t) => t.id === selectedTemplateId);
     }, [templates, selectedTemplateId]);
 
-    const selectedTemplateIndex = useMemo(() => {
-        return templates.findIndex((t) => t.id === selectedTemplateId);
-    }, [templates, selectedTemplateId]);
+
 
     const { renderedHtml: previewHtml } = useTemplateRenderer(
         selectedTemplate?.html_code || null,

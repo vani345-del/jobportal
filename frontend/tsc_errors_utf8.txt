@@ -1,0 +1,29 @@
+﻿src/pages/job-seeker/resume-builder/components/PreviewPanel.tsx(1,59): error TS6133: 'useMemo' is declared but its value is never read.
+src/pages/job-seeker/resume-builder/components/PreviewPanel.tsx(28,7): error TS6133: 'A4_ASPECT_RATIO' is declared but its value is never read.
+src/pages/job-seeker/resume-builder/hooks/useCompletenessCalculator.test.ts(64,5): error TS2322: Type 'string[]' is not assignable to type 'StructuredSkill[]'.
+  Type 'string' is not assignable to type 'StructuredSkill'.
+src/pages/job-seeker/resume-builder/job-optimizer/ResumeSelector.tsx(5,28): error TS6196: 'RootState' is declared but never used.
+src/pages/job-seeker/resume-builder/job-optimizer/ResumeSelector.tsx(130,9): error TS2741: Property 'publications' is missing in type '{ personal_info: { first_name: string; last_name: string; headline: string; phone: string; email: string; linkedin: string; website: string; address: string; }; summary: string; experiences: any[]; educations: any[]; skills: any[]; projects: any[]; certifications: any[]; }' but required in type 'ResumeContent'.
+src/pages/job-seeker/resume-builder/ResumeSuccess.test.tsx(6,1): error TS6133: 'ClerkProvider' is declared but its value is never read.
+src/pages/job-seeker/resume-builder/ResumeSuccess.test.tsx(196,73): error TS2345: Argument of type '{ data: Blob; }' is not assignable to parameter of type 'AxiosResponse<any, any, {}> | PromiseLike<AxiosResponse<any, any, {}>>'.
+  Type '{ data: Blob; }' is missing the following properties from type 'AxiosResponse<any, any, {}>': status, statusText, headers, config
+src/pages/job-seeker/resume-builder/ResumeSuccess.tsx(44,48): error TS2345: Argument of type 'number' is not assignable to parameter of type '{ id: number; token: string; }'.
+src/pages/job-seeker/resume-builder/ResumeSuccess.tsx(58,22): error TS2554: Expected 1-2 arguments, but got 0.
+src/pages/job-seeker/resume-builder/TemplateSelection.tsx(85,11): error TS6133: 'selectedTemplateIndex' is declared but its value is never read.
+src/services/filterDependencyManager.ts(58,13): error TS2345: Argument of type 'number[] | undefined' is not assignable to parameter of type 'number[]'.
+  Type 'undefined' is not assignable to type 'number[]'.
+src/services/filterDependencyManager.ts(65,13): error TS2345: Argument of type 'number[] | undefined' is not assignable to parameter of type 'number[]'.
+  Type 'undefined' is not assignable to type 'number[]'.
+src/services/filterValidationService.ts(41,13): error TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number | null'.
+  Type 'undefined' is not assignable to type 'number | null'.
+src/services/filterValidationService.ts(50,13): error TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number | null'.
+  Type 'undefined' is not assignable to type 'number | null'.
+src/services/filterValidationService.ts(59,13): error TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number | null'.
+  Type 'undefined' is not assignable to type 'number | null'.
+src/services/filterValidationService.ts(128,13): error TS18048: 'filters.industries' is possibly 'undefined'.
+src/services/filterValidationService.ts(133,13): error TS18048: 'filters.jobRoles' is possibly 'undefined'.
+src/services/filterValidationService.ts(134,37): error TS18048: 'filters.jobRoles' is possibly 'undefined'.
+src/services/filterValidationService.ts(142,22): error TS18048: 'filters.industries' is possibly 'undefined'.
+src/services/filterValidationService.ts(154,13): error TS18048: 'filters.companies' is possibly 'undefined'.
+src/services/filterValidationService.ts(155,38): error TS18048: 'filters.companies' is possibly 'undefined'.
+src/services/filterValidationService.ts(163,22): error TS18048: 'filters.industries' is possibly 'undefined'.

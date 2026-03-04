@@ -1,6 +1,6 @@
 import { FilterX, XCircle, RefreshCw } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
-import { clearAllFilters, fetchJobs, selectFilters } from '../../store/slices/jobsSlice';
+import { clearFilters, fetchJobs, selectFilters } from '../../store/slices/jobsSlice';
 import type { AppDispatch } from '../../store';
 
 export default function SmartEmptyState() {
@@ -8,19 +8,19 @@ export default function SmartEmptyState() {
     const filters = useSelector(selectFilters);
 
     const hasActiveFilters =
-        filters.jobMode.length > 0 ||
-        filters.locations.length > 0 ||
+        (filters.jobMode?.length || 0) > 0 ||
+        (filters.locations?.length || 0) > 0 ||
         filters.salaryMin !== null ||
-        filters.skills.length > 0 ||
-        filters.industries.length > 0 ||
-        filters.companies.length > 0 ||
-        filters.jobRoles.length > 0 ||
+        (filters.skills?.length || 0) > 0 ||
+        (filters.industries?.length || 0) > 0 ||
+        (filters.companies?.length || 0) > 0 ||
+        (filters.jobRoles?.length || 0) > 0 ||
         filters.experienceMin !== 0 ||
         filters.postedWithinDays !== null;
 
     const handleClearAll = () => {
-        dispatch(clearAllFilters());
-        dispatch(fetchJobs());
+        dispatch(clearFilters());
+        dispatch(fetchJobs({ filters: {}, page: 1 }));
     };
 
     return (
@@ -51,12 +51,12 @@ export default function SmartEmptyState() {
                                     • Expand your search to <span className="font-bold">anytime</span> instead of past week.
                                 </li>
                             )}
-                            {filters.skills.length > 3 && (
+                            {filters.skills && filters.skills.length > 3 && (
                                 <li className="text-sm text-blue-700 flex items-center gap-2">
                                     • Try removing some <span className="font-bold">skills</span> to broaden the search.
                                 </li>
                             )}
-                            {filters.locations.length > 0 && (
+                            {filters.locations && filters.locations.length > 0 && (
                                 <li className="text-sm text-blue-700 flex items-center gap-2">
                                     • Try searching in <span className="font-bold">more locations</span> or removing location limits.
                                 </li>
@@ -80,7 +80,7 @@ export default function SmartEmptyState() {
 
             {!hasActiveFilters && (
                 <button
-                    onClick={() => dispatch(fetchJobs())}
+                    onClick={() => dispatch(fetchJobs({ filters: {}, page: 1 }))}
                     className="px-8 py-3 bg-gray-900 text-white rounded-xl font-bold hover:bg-black transition-all"
                 >
                     Refresh Search

@@ -261,9 +261,9 @@ const Companies = () => {
 
     // Load featured companies and industries on mount
     useEffect(() => {
-        dispatch(fetchFeaturedCompanies({ limit: 6, userId: profile?.id }));
+        dispatch(fetchFeaturedCompanies({ limit: 6 }));
         dispatch(fetchIndustries());
-        dispatch(fetchCompanies({ page: 1, limit: 12, sortBy: 'recent', userId: profile?.id }));
+        dispatch(fetchCompanies({ page: 1, limit: 12, sortBy: 'recent' }));
     }, [dispatch, profile?.id]);
 
     // Handle search (from filters)
@@ -277,7 +277,6 @@ const Companies = () => {
                 searchQuery: value,
                 industry: selectedIndustry || undefined,
                 sortBy,
-                userId: profile?.id,
             })
         );
     };
@@ -293,7 +292,6 @@ const Companies = () => {
                     industry,
                     page: 1,
                     limit: 12,
-                    userId: profile?.id,
                 })
             );
         } else {
@@ -303,7 +301,6 @@ const Companies = () => {
                     limit: 12,
                     searchQuery,
                     sortBy,
-                    userId: profile?.id,
                 })
             );
         }
@@ -319,7 +316,6 @@ const Companies = () => {
                 searchQuery,
                 industry: selectedIndustry || undefined,
                 sortBy,
-                userId: profile?.id,
             })
         );
         window.scrollTo({ top: 0, behavior: 'smooth' });

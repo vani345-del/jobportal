@@ -43,7 +43,7 @@ interface UseAutoSaveOptions {
  */
 const contentToDto = (content: ResumeContent): UpdateResumeDto => {
     // Clean personal info - remove empty URLs
-    const cleanedPersonalInfo = { ...content.personal_info };
+    const cleanedPersonalInfo = { ...content.personal_info } as any;
     if (!cleanedPersonalInfo.linkedin || cleanedPersonalInfo.linkedin.trim() === '') {
         delete cleanedPersonalInfo.linkedin;
     }
@@ -52,7 +52,7 @@ const contentToDto = (content: ResumeContent): UpdateResumeDto => {
     }
 
     // Clean projects - remove empty URLs
-    const cleanedProjects = content.projects?.map(project => {
+    const cleanedProjects = content.projects?.map((project: any) => {
         const cleaned = { ...project };
         if (!cleaned.url || cleaned.url.trim() === '') {
             delete cleaned.url;
@@ -61,7 +61,7 @@ const contentToDto = (content: ResumeContent): UpdateResumeDto => {
     });
 
     // Clean certifications - remove empty URLs
-    const cleanedCertifications = content.certifications?.map(cert => {
+    const cleanedCertifications = content.certifications?.map((cert: any) => {
         const cleaned = { ...cert };
         if (!cleaned.credential_url || cleaned.credential_url.trim() === '') {
             delete cleaned.credential_url;
@@ -70,7 +70,7 @@ const contentToDto = (content: ResumeContent): UpdateResumeDto => {
     });
 
     // Clean publications - remove empty URLs
-    const cleanedPublications = content.publications?.map(pub => {
+    const cleanedPublications = content.publications?.map((pub: any) => {
         const cleaned = { ...pub };
         if (!cleaned.url || cleaned.url.trim() === '') {
             delete cleaned.url;

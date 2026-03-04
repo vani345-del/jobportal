@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
-import type { AppDispatch, RootState } from '../../../../store';
+import type { AppDispatch } from '../../../../store';
 import {
     fetchOptimizerResumes,
     setSelectedResumeId,
@@ -144,6 +144,7 @@ const ResumeSelector: React.FC = () => {
             skills: previewResume.profile_skills?.map((s: any) => s.skill_name || s.name || '') || [],
             projects: previewResume.projects || [],
             certifications: previewResume.certifications || [],
+            publications: previewResume.publications || [],
         };
     };
 

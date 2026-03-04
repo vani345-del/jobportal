@@ -61,9 +61,10 @@ const createResumeContent = (sections: {
             },
         ]
         : [],
-    skills: sections.hasSkills ? ['JavaScript', 'TypeScript'] : [],
+    skills: sections.hasSkills ? [{ name: 'JavaScript' }, { name: 'TypeScript' }] : [],
     projects: [],
     certifications: [],
+    publications: [],
 });
 
 describe('Feature: dynamic-resume-builder, Property 11: Completeness Calculation Accuracy', () => {

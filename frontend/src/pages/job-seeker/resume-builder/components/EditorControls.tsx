@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@clerk/clerk-react';
 import type { RootState, AppDispatch } from '../../../../store';
 import {
     selectResumeId,
@@ -64,6 +65,7 @@ const EditorControls: React.FC<EditorControlsProps> = ({
 }) => {
     const dispatch = useDispatch<AppDispatch>();
     const navigate = useNavigate();
+    const { getToken } = useAuth();
     const { triggerSave } = useAutoSave();
 
     // Redux state
@@ -99,7 +101,9 @@ const EditorControls: React.FC<EditorControlsProps> = ({
 
         setIsSwitchingTemplate(true);
         try {
-            await resumeBuilderApi.switchTemplate(resumeId, { template_id: newTemplateId });
+            const token = await getToken();
+            if (!token) throw new Error('Authentication required');
+            await resumeBuilderApi.switchTemplate(resumeId, { template_id: newTemplateId }, token);
             dispatch(setTemplateId(newTemplateId));
         } catch (error) {
             console.error('Failed to switch template:', error);
@@ -128,9 +132,11 @@ const EditorControls: React.FC<EditorControlsProps> = ({
         try {
             // First save any pending changes
             triggerSave();
+            const token = await getToken();
+            if (!token) throw new Error('Authentication required');
 
             // Then finalize the resume
-            await resumeBuilderApi.finishResume(resumeId);
+            await resumeBuilderApi.finishResume(resumeId, token);
 
             // Navigate to success page
             navigate(`/resume-builder/success/${resumeId}`);

@@ -3,7 +3,6 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
-import { ClerkProvider } from '@clerk/clerk-react';
 import { configureStore } from '@reduxjs/toolkit';
 import ResumeSuccess from './ResumeSuccess';
 import resumesReducer from '../../../store/slices/resume-builder/resumesSlice';
@@ -193,7 +192,7 @@ describe('Task 14.1: Verify ResumeSuccess page works with AI-generated resumes',
 
             // Mock PDF download to delay
             vi.mocked(resumeBuilderApi.downloadPDF).mockImplementation(
-                () => new Promise((resolve) => setTimeout(() => resolve({ data: new Blob() }), 100))
+                () => new Promise((resolve) => setTimeout(() => resolve({ data: new Blob() } as any), 100))
             );
 
             renderWithProviders(<ResumeSuccess />, initialState);

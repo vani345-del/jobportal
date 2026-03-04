@@ -13,10 +13,7 @@ import {
 import type { Resume } from './api/resumeBuilderApi';
 import type { AppDispatch } from '../../../store';
 
-const formatDate = (s?: string) => {
-    if (!s) return '';
-    return new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-};
+
 
 const getScoreColor = (score: number) => {
     if (score >= 80) return '#10B981';
@@ -29,7 +26,6 @@ function ScoreRing({ score }: { score: number }) {
     const r = 20;
     const c = 2 * Math.PI * r;
     const off = c - (score / 100) * c;
-    const color = getScoreColor(score);
     return (
         <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
             <svg width={size} height={size} className="-rotate-90">

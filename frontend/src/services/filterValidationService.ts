@@ -82,19 +82,19 @@ class FilterValidationService {
      * @returns Validation error or null
      */
     validateRange(
-        min: number | null,
-        max: number | null,
+        min: number | undefined | null,
+        max: number | undefined | null,
         fieldName: string
     ): ValidationError | null {
         // Check for negative values
-        if (min !== null && min < 0) {
+        if (min !== undefined && min !== null && min < 0) {
             return {
                 field: `${fieldName}Min`,
                 message: `Minimum ${fieldName} cannot be negative`
             };
         }
 
-        if (max !== null && max < 0) {
+        if (max !== undefined && max !== null && max < 0) {
             return {
                 field: `${fieldName}Max`,
                 message: `Maximum ${fieldName} cannot be negative`
@@ -102,7 +102,7 @@ class FilterValidationService {
         }
 
         // Check if min > max
-        if (min !== null && max !== null && min > max) {
+        if (min !== undefined && min !== null && max !== undefined && max !== null && min > max) {
             return {
                 field: fieldName,
                 message: `Minimum ${fieldName} cannot be greater than maximum ${fieldName}`
@@ -125,12 +125,12 @@ class FilterValidationService {
         const errors: ValidationError[] = [];
 
         // Only validate dependencies if industries are selected
-        if (filters.industries.length === 0) {
+        if (!filters.industries || filters.industries.length === 0) {
             return errors;
         }
 
         // Validate job roles belong to selected industries
-        if (filters.jobRoles.length > 0) {
+        if (filters.jobRoles && filters.jobRoles.length > 0) {
             const invalidJobRoles = filters.jobRoles.filter(roleId => {
                 const role = masterData.jobRoles.find(r => r.id === roleId);
                 if (!role) return true; // Role not found in master data
@@ -139,7 +139,7 @@ class FilterValidationService {
                 // Note: Assuming JobRole has industry_id property based on design doc
                 const roleWithIndustry = role as JobRole & { industry_id?: number };
                 return roleWithIndustry.industry_id &&
-                    !filters.industries.includes(roleWithIndustry.industry_id);
+                    !filters.industries?.includes(roleWithIndustry.industry_id);
             });
 
             if (invalidJobRoles.length > 0) {
@@ -151,7 +151,7 @@ class FilterValidationService {
         }
 
         // Validate companies belong to selected industries
-        if (filters.companies.length > 0) {
+        if (filters.companies && filters.companies.length > 0) {
             const invalidCompanies = filters.companies.filter(companyId => {
                 const company = masterData.companies.find(c => c.id === companyId);
                 if (!company) return true; // Company not found in master data
@@ -160,7 +160,7 @@ class FilterValidationService {
                 // Note: Assuming CompanyMaster has industry_id property based on design doc
                 const companyWithIndustry = company as CompanyMaster & { industry_id?: number };
                 return companyWithIndustry.industry_id &&
-                    !filters.industries.includes(companyWithIndustry.industry_id);
+                    !filters.industries?.includes(companyWithIndustry.industry_id);
             });
 
             if (invalidCompanies.length > 0) {

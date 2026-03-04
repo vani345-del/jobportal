@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@clerk/clerk-react";
-import { ChevronDown, ChevronLeft, CheckCircle2, XCircle, Lock, RefreshCw, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronLeft, CheckCircle2, XCircle, RefreshCw, Sparkles } from "lucide-react";
 import DashboardNavbar from "../../../components/layout/DashboardNavbar";
-import { atsApi, type AtsIssue, type AtsReport } from "../../../services/atsApi";
+import { atsApi, type AtsReport } from "../../../services/atsApi";
 
 // ─── Score ring ───────────────────────────────────────────────────────────────
 const ScoreRing: React.FC<{ score: number }> = ({ score }) => {
@@ -15,8 +15,8 @@ const ScoreRing: React.FC<{ score: number }> = ({ score }) => {
     return (
         <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
             <svg width={size} height={size} className="-rotate-90">
-                <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="#E5E7EB" strokeWidth={12} />
-                <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={12}
+                <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#E5E7EB" strokeWidth={12} />
+                <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={12}
                     strokeDasharray={c} strokeDashoffset={off} strokeLinecap="round"
                     className="transition-all duration-700 ease-out" />
             </svg>
@@ -94,17 +94,7 @@ const FixBtn: React.FC<{ label: string }> = ({ label }) => (
 );
 
 // ─── Premium blur ─────────────────────────────────────────────────────────────
-const PremiumBlur: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-    <div className="relative">
-        <div className="blur-sm pointer-events-none select-none">{children}</div>
-        <div className="absolute inset-0 flex items-center justify-center">
-            <div className="bg-white/90 rounded-xl border border-amber-200 px-4 py-2 flex items-center gap-2 shadow-md">
-                <Lock size={14} className="text-amber-600" />
-                <span className="text-xs font-bold text-amber-700">Upgrade to Premium</span>
-            </div>
-        </div>
-    </div>
-);
+
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const scoreLabel = (s: number) => {
@@ -188,11 +178,11 @@ export const AtsReportPage: React.FC = () => {
     const recruiterScore = Math.round(((5 - recruiterIssues) / 5) * 100);
 
     const grammarIssueCount = [
-        ...( grammar_readability.spelling_issues || []),
-        ...( grammar_readability.grammar_issues || []),
-        ...( grammar_readability.passive_voice || []),
-        ...( grammar_readability.bullet_point_issues || []),
-        ...( grammar_readability.readability_issues || []),
+        ...(grammar_readability.spelling_issues || []),
+        ...(grammar_readability.grammar_issues || []),
+        ...(grammar_readability.passive_voice || []),
+        ...(grammar_readability.bullet_point_issues || []),
+        ...(grammar_readability.readability_issues || []),
     ].length;
     const grammarScore = Math.max(0, Math.round(100 - grammarIssueCount * 8));
 

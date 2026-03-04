@@ -68,9 +68,7 @@ export const ResumeEditor: React.FC = () => {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [templateHtml, setTemplateHtml] = useState<string | null>(null);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-    const [showDownloadMenu, setShowDownloadMenu] = useState(false);
-    const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
-    const [isDownloadingDOCX, setIsDownloadingDOCX] = useState(false);
+
 
     // Redux state
     const content = useSelector((state: RootState) => selectResumeContent(state));
@@ -90,61 +88,7 @@ export const ResumeEditor: React.FC = () => {
         dispatch(setCompleteness(percentage));
     }, [percentage, dispatch]);
 
-    const handleDownloadPDF = async () => {
-        if (!id) return;
-        setIsDownloadingPDF(true);
-        setShowDownloadMenu(false);
-        try {
-            const token = await getToken();
-            if (!token) throw new Error('Authentication required');
-            const blob = await resumeBuilderApi.downloadPDF(parseInt(id), token);
-            const url = window.URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `resume.pdf`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            window.URL.revokeObjectURL(url);
-            setToast({ message: 'PDF downloaded successfully!', type: 'success' });
-        } catch (err: any) {
-            setToast({ message: err.message || 'Failed to download PDF', type: 'error' });
-        } finally {
-            setIsDownloadingPDF(false);
-        }
-    };
 
-    const handleDownloadDOCX = async () => {
-        if (!id) return;
-        setIsDownloadingDOCX(true);
-        setShowDownloadMenu(false);
-        try {
-            const token = await getToken();
-            if (!token) throw new Error('Authentication required');
-            const blob = await resumeBuilderApi.downloadDOCX(parseInt(id), token);
-            const url = window.URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `resume.docx`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            window.URL.revokeObjectURL(url);
-            setToast({ message: 'Word document downloaded successfully!', type: 'success' });
-        } catch (err: any) {
-            setToast({ message: err.message || 'Failed to download Word document', type: 'error' });
-        } finally {
-            setIsDownloadingDOCX(false);
-        }
-    };
-
-    // Close download menu when clicking outside
-    useEffect(() => {
-        if (!showDownloadMenu) return;
-        const handler = () => setShowDownloadMenu(false);
-        document.addEventListener('mousedown', handler);
-        return () => document.removeEventListener('mousedown', handler);
-    }, [showDownloadMenu]);
 
     /**
      * Browser beforeunload event handler for unsaved changes.

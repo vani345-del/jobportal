@@ -55,14 +55,14 @@ class FilterDependencyManager {
 
         // Validate and filter job roles against the filtered master data
         const validJobRoles = this.validateJobRoles(
-            currentFilters.jobRoles,
+            currentFilters.jobRoles || [],
             newIndustries,
             filteredJobRoles
         );
 
         // Validate and filter companies against the filtered master data
         const validCompanies = this.validateCompanies(
-            currentFilters.companies,
+            currentFilters.companies || [],
             newIndustries,
             filteredCompanies
         );

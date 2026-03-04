@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
 import { Search, Filter, Edit2, Trash2, PlayCircle } from 'lucide-react';
 
@@ -122,6 +123,7 @@ function ScoreGauge({ score }: { score: number }) {
 }
 
 export default function CareerHub() {
+    const navigate = useNavigate();
     const [matches, setMatches] = useState<Match[]>([]);
     const [loading, setLoading] = useState(true);
 

@@ -615,9 +615,7 @@ const EntryForm: React.FC<EntryFormProps> = ({
     onAiMagic,
     generatingFields = {},
 }) => {
-    // Group fields by grid column
-    const fullWidthFields = fields.filter(f => f.gridColumn === 'full' || !f.gridColumn);
-    const halfWidthFields = fields.filter(f => f.gridColumn === 'half');
+
 
     // Render fields in order, grouping half-width fields together
     const renderFields = () => {
@@ -799,12 +797,7 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
         }
     };
 
-    const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            handleAddSkill();
-        }
-    };
+
 
     const handleRemoveSkill = (index: number) => {
         dispatch(removeSkill(index));

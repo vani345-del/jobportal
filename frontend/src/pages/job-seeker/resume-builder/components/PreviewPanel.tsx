@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import type { RootState, AppDispatch } from '../../../../store';
 import { useTemplateRenderer } from '../hooks/useTemplateRenderer';
@@ -25,7 +25,6 @@ import { useAuth } from '@clerk/clerk-react';
  */
 const A4_WIDTH = 794;
 const A4_HEIGHT = 1123;
-const A4_ASPECT_RATIO = A4_HEIGHT / A4_WIDTH;
 
 interface PreviewPanelProps {
     /** Template HTML with {{placeholder}} syntax. If not provided, reads from Redux. */
