@@ -78,6 +78,7 @@ const contentToDto = (content: ResumeContent): UpdateResumeDto => {
         skills: content.skills,
         projects: cleanedProjects,
         certifications: cleanedCertifications,
+        publications: content.publications,
     };
 };
 

@@ -144,6 +144,14 @@ const ResumeSelector: React.FC = () => {
             skills: previewResume.profile_skills?.map((s: any) => s.skill_name || s.name || '') || [],
             projects: previewResume.projects || [],
             certifications: previewResume.certifications || [],
+            publications: (previewResume as any).publications?.map((pub: any) => ({
+                id: pub.id,
+                title: pub.title || '',
+                publisher: pub.publisher || pub.journal || '',
+                publication_date: pub.publication_date || pub.issue_date || '',
+                url: pub.url || '',
+                description: pub.description || pub.abstract || '',
+            })) || [],
         };
     };
 

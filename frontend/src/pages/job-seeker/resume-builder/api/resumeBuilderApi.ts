@@ -61,6 +61,14 @@ export interface UpdateResumeDto {
         credential_id?: string;
         credential_url?: string;
     }>;
+    publications?: Array<{
+        id?: number;
+        title?: string;
+        publisher?: string;
+        publication_date?: string;
+        url?: string;
+        description?: string;
+    }>;
     template_id?: number;
 }
 
@@ -95,6 +103,7 @@ export interface Resume {
     educations: any[];
     projects: any[];
     certifications: any[];
+    publications: any[];
     profile_skills: any[];
     created_at: string;
     updated_at: string;

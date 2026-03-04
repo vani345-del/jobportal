@@ -200,6 +200,14 @@ export const ResumeEditor: React.FC = () => {
                         credential_id: cert.credential_id || '',
                         credential_url: cert.credential_url || '',
                     })),
+                    publications: (resume.publications || []).map((pub: any) => ({
+                        id: pub.id,
+                        title: pub.title || '',
+                        publisher: pub.publisher || pub.journal || '',
+                        publication_date: pub.publication_date || pub.issue_date || '',
+                        url: pub.url || '',
+                        description: pub.description || pub.abstract || '',
+                    })),
                 };
 
                 // Extract template ID safely from populated relation or direct property
