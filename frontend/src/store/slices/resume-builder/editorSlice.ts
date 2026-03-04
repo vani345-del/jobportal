@@ -1,0 +1,375 @@
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+
+// Types
+export interface PersonalInfo {
+    first_name: string;
+    last_name: string;
+    headline: string;
+    phone: string;
+    email: string;
+    linkedin: string;
+    website: string;
+    address: string;
+}
+
+export interface Experience {
+    id?: number;
+    company: string;
+    role: string;
+    start_date: string;
+    end_date: string;
+    is_current: boolean;
+    description: string;
+}
+
+export interface Education {
+    id?: number;
+    institution: string;
+    degree: string;
+    field_of_study: string;
+    start_date: string;
+    end_date: string;
+    description: string;
+}
+
+export interface Project {
+    id?: number;
+    name: string;
+    description: string;
+    url: string;
+    start_date: string;
+    end_date: string;
+}
+
+export interface Certification {
+    id?: number;
+    name: string;
+    issuer: string;
+    issue_date: string;
+    expiry_date: string;
+    credential_id: string;
+    credential_url: string;
+}
+
+export interface StructuredSkill {
+    name: string;
+    category?: string;
+    rating?: number; // 0-100
+}
+
+export interface Publication {
+    id?: number;
+    title: string;
+    publisher: string;
+    publication_date: string;
+    url: string;
+    description: string;
+}
+
+
+export interface ResumeContent {
+    personal_info: PersonalInfo;
+    summary: string;
+    experiences: Experience[];
+    educations: Education[];
+    skills: StructuredSkill[];
+    projects: Project[];
+    certifications: Certification[];
+    publications: Publication[];
+}
+
+interface EditorState {
+    resumeId: number | null;
+    templateId: number | null;
+    content: ResumeContent;
+    hiddenSections: string[];
+    isSaving: boolean;
+    lastSaved: number | null;
+    hasUnsavedChanges: boolean;
+    saveError: string | null;
+    completenessPercent: number;
+    selectedFont: string;
+}
+
+const initialContent: ResumeContent = {
+    personal_info: {
+        first_name: '',
+        last_name: '',
+        headline: '',
+        phone: '',
+        email: '',
+        linkedin: '',
+        website: '',
+        address: '',
+    },
+    summary: '',
+    experiences: [],
+    educations: [],
+    skills: [],
+    projects: [],
+    certifications: [],
+    publications: [],
+};
+
+const initialState: EditorState = {
+    resumeId: null,
+    templateId: null,
+    content: initialContent,
+    hiddenSections: [],
+    isSaving: false,
+    lastSaved: null,
+    hasUnsavedChanges: false,
+    saveError: null,
+    completenessPercent: 0,
+    selectedFont: 'Arial',
+};
+
+
+const editorSlice = createSlice({
+    name: 'resumeEditor',
+    initialState,
+    reducers: {
+        loadResume: (
+            state,
+            action: PayloadAction<{ resumeId: number; templateId: number; content: ResumeContent }>
+        ) => {
+            state.resumeId = action.payload.resumeId;
+            state.templateId = action.payload.templateId;
+            state.content = action.payload.content;
+            state.hasUnsavedChanges = false;
+            state.lastSaved = Date.now();
+            state.saveError = null;
+        },
+        updatePersonalInfo: (state, action: PayloadAction<Partial<PersonalInfo>>) => {
+            state.content.personal_info = { ...state.content.personal_info, ...action.payload };
+            state.hasUnsavedChanges = true;
+        },
+        updateSummary: (state, action: PayloadAction<string>) => {
+            state.content.summary = action.payload;
+            state.hasUnsavedChanges = true;
+        },
+        setExperiences: (state, action: PayloadAction<Experience[]>) => {
+            state.content.experiences = action.payload;
+            state.hasUnsavedChanges = true;
+        },
+        addExperience: (state, action: PayloadAction<Experience>) => {
+            state.content.experiences.push(action.payload);
+            state.hasUnsavedChanges = true;
+        },
+        updateExperience: (state, action: PayloadAction<{ index: number; data: Partial<Experience> }>) => {
+            const { index, data } = action.payload;
+            if (state.content.experiences[index]) {
+                state.content.experiences[index] = { ...state.content.experiences[index], ...data };
+                state.hasUnsavedChanges = true;
+            }
+        },
+        removeExperience: (state, action: PayloadAction<number>) => {
+            state.content.experiences.splice(action.payload, 1);
+            state.hasUnsavedChanges = true;
+        },
+        setEducations: (state, action: PayloadAction<Education[]>) => {
+            state.content.educations = action.payload;
+            state.hasUnsavedChanges = true;
+        },
+        addEducation: (state, action: PayloadAction<Education>) => {
+            state.content.educations.push(action.payload);
+            state.hasUnsavedChanges = true;
+        },
+        updateEducation: (state, action: PayloadAction<{ index: number; data: Partial<Education> }>) => {
+            const { index, data } = action.payload;
+            if (state.content.educations[index]) {
+                state.content.educations[index] = { ...state.content.educations[index], ...data };
+                state.hasUnsavedChanges = true;
+            }
+        },
+        removeEducation: (state, action: PayloadAction<number>) => {
+            state.content.educations.splice(action.payload, 1);
+            state.hasUnsavedChanges = true;
+        },
+        setSkills: (state, action: PayloadAction<StructuredSkill[] | string[]>) => {
+            // Handle backwards compatibility for string[] payloads
+            const payload = action.payload;
+            if (payload.length > 0 && typeof payload[0] === 'string') {
+                state.content.skills = (payload as string[]).map(skill => ({ name: skill }));
+            } else {
+                state.content.skills = payload as StructuredSkill[];
+            }
+            state.hasUnsavedChanges = true;
+        },
+        addSkill: (state, action: PayloadAction<StructuredSkill | string>) => {
+            const newSkill: StructuredSkill = typeof action.payload === 'string'
+                ? { name: action.payload }
+                : action.payload;
+
+            if (!state.content.skills.some(s => s.name === newSkill.name && s.category === newSkill.category)) {
+                state.content.skills.push(newSkill);
+                state.hasUnsavedChanges = true;
+            }
+        },
+        updateSkill: (state, action: PayloadAction<{ index: number; data: Partial<StructuredSkill> }>) => {
+            const { index, data } = action.payload;
+            if (state.content.skills[index]) {
+                state.content.skills[index] = { ...state.content.skills[index], ...data };
+                state.hasUnsavedChanges = true;
+            }
+        },
+        removeSkill: (state, action: PayloadAction<number>) => {
+            state.content.skills.splice(action.payload, 1);
+            state.hasUnsavedChanges = true;
+        },
+        setProjects: (state, action: PayloadAction<Project[]>) => {
+            state.content.projects = action.payload;
+            state.hasUnsavedChanges = true;
+        },
+        addProject: (state, action: PayloadAction<Project>) => {
+            state.content.projects.push(action.payload);
+            state.hasUnsavedChanges = true;
+        },
+        updateProject: (state, action: PayloadAction<{ index: number; data: Partial<Project> }>) => {
+            const { index, data } = action.payload;
+            if (state.content.projects[index]) {
+                state.content.projects[index] = { ...state.content.projects[index], ...data };
+                state.hasUnsavedChanges = true;
+            }
+        },
+        removeProject: (state, action: PayloadAction<number>) => {
+            state.content.projects.splice(action.payload, 1);
+            state.hasUnsavedChanges = true;
+        },
+        setCertifications: (state, action: PayloadAction<Certification[]>) => {
+            state.content.certifications = action.payload;
+            state.hasUnsavedChanges = true;
+        },
+        addCertification: (state, action: PayloadAction<Certification>) => {
+            state.content.certifications.push(action.payload);
+            state.hasUnsavedChanges = true;
+        },
+        updateCertification: (state, action: PayloadAction<{ index: number; data: Partial<Certification> }>) => {
+            const { index, data } = action.payload;
+            if (state.content.certifications[index]) {
+                state.content.certifications[index] = { ...state.content.certifications[index], ...data };
+                state.hasUnsavedChanges = true;
+            }
+        },
+        removeCertification: (state, action: PayloadAction<number>) => {
+            state.content.certifications.splice(action.payload, 1);
+            state.hasUnsavedChanges = true;
+        },
+        setPublications: (state, action: PayloadAction<Publication[]>) => {
+            state.content.publications = action.payload;
+            state.hasUnsavedChanges = true;
+        },
+        addPublication: (state, action: PayloadAction<Publication>) => {
+            state.content.publications.push(action.payload);
+            state.hasUnsavedChanges = true;
+        },
+        updatePublication: (state, action: PayloadAction<{ index: number; data: Partial<Publication> }>) => {
+            const { index, data } = action.payload;
+            if (state.content.publications[index]) {
+                state.content.publications[index] = { ...state.content.publications[index], ...data };
+                state.hasUnsavedChanges = true;
+            }
+        },
+        removePublication: (state, action: PayloadAction<number>) => {
+            state.content.publications.splice(action.payload, 1);
+            state.hasUnsavedChanges = true;
+        },
+        hideSection: (state, action: PayloadAction<string>) => {
+            if (!state.hiddenSections.includes(action.payload)) {
+                state.hiddenSections.push(action.payload);
+                state.hasUnsavedChanges = true;
+            }
+        },
+        showSection: (state, action: PayloadAction<string>) => {
+            state.hiddenSections = state.hiddenSections.filter(s => s !== action.payload);
+            state.hasUnsavedChanges = true;
+        },
+        setTemplateId: (state, action: PayloadAction<number>) => {
+            state.templateId = action.payload;
+            state.hasUnsavedChanges = true;
+        },
+        setSelectedFont: (state, action: PayloadAction<string>) => {
+            state.selectedFont = action.payload;
+        },
+        setCompleteness: (state, action: PayloadAction<number>) => {
+            state.completenessPercent = action.payload;
+        },
+        setSaving: (state) => {
+            state.isSaving = true;
+            state.saveError = null;
+        },
+        setSaved: (state) => {
+            state.isSaving = false;
+            state.lastSaved = Date.now();
+            state.hasUnsavedChanges = false;
+            state.saveError = null;
+        },
+        setSaveError: (state, action: PayloadAction<string>) => {
+            state.isSaving = false;
+            state.saveError = action.payload;
+        },
+        resetEditor: () => initialState,
+    },
+});
+
+
+export const {
+    loadResume,
+    updatePersonalInfo,
+    updateSummary,
+    setExperiences,
+    addExperience,
+    updateExperience,
+    removeExperience,
+    setEducations,
+    addEducation,
+    updateEducation,
+    removeEducation,
+    setSkills,
+    addSkill,
+    updateSkill,
+    removeSkill,
+    setProjects,
+    addProject,
+    updateProject,
+    removeProject,
+    setCertifications,
+    addCertification,
+    updateCertification,
+    removeCertification,
+    setPublications,
+    addPublication,
+    updatePublication,
+    removePublication,
+    hideSection,
+    showSection,
+    setTemplateId,
+    setSelectedFont,
+    setCompleteness,
+    setSaving,
+    setSaved,
+    setSaveError,
+    resetEditor,
+} = editorSlice.actions;
+
+// Selectors
+export const selectResumeId = (state: { resumeEditor: EditorState }) => state.resumeEditor.resumeId;
+export const selectTemplateId = (state: { resumeEditor: EditorState }) => state.resumeEditor.templateId;
+export const selectResumeContent = (state: { resumeEditor: EditorState }) => state.resumeEditor.content;
+export const selectPersonalInfo = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.personal_info;
+export const selectSummary = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.summary;
+export const selectExperiences = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.experiences;
+export const selectEducations = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.educations;
+export const selectSkills = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.skills;
+export const selectProjects = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.projects;
+export const selectCertifications = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.certifications;
+export const selectPublications = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.publications;
+export const selectHiddenSections = (state: { resumeEditor: EditorState }) => state.resumeEditor.hiddenSections;
+export const selectIsSaving = (state: { resumeEditor: EditorState }) => state.resumeEditor.isSaving;
+export const selectLastSaved = (state: { resumeEditor: EditorState }) => state.resumeEditor.lastSaved;
+export const selectHasUnsavedChanges = (state: { resumeEditor: EditorState }) => state.resumeEditor.hasUnsavedChanges;
+export const selectSaveError = (state: { resumeEditor: EditorState }) => state.resumeEditor.saveError;
+export const selectCompleteness = (state: { resumeEditor: EditorState }) => state.resumeEditor.completenessPercent;
+export const selectSelectedFont = (state: { resumeEditor: EditorState }) => state.resumeEditor.selectedFont;
+
+export default editorSlice.reducer;

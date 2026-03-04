@@ -812,8 +812,8 @@ export class JobsService {
     // Transform each row to JobWithCompany format
     const jobs = cursorRows.map((row) => ({
       // Job fields - map snake_case to camelCase
-      // Use job_id from stored procedure (not id)
-      id: row.job_id || row.id,
+      // Prioritize raw_job_pk (serial ID) or id from the table
+      id: row.raw_job_pk || row.id || row.job_id,
       rawJobPk: row.raw_job_pk,
       apiJobId: row.api_job_id,
       jobLink: row.job_link,
@@ -943,8 +943,39 @@ export class JobsService {
     };
   }> {
     try {
-      this.logger.log(`🔍 searchJobs called with industries: ${params.industries?.join(',') || 'none'}`);
+      this.logger.log(`🔍 searchJobs called via SP for user ${userId}, industries: ${params.industries?.join(',') || 'none'}`);
 
+      const pageNo = params.pageNo || 1;
+      const pageSize = params.pageSize || 20;
+
+      // ─── NEW: Call api.get_jobs stored procedure ───────────────────────────
+      const spResult = await this.callGetJobsProcedure(params, userId);
+
+      if (!spResult.rows || spResult.rows.length === 0) {
+        this.logger.warn('SP returned no results');
+        return {
+          success: true,
+          jobs: [],
+          pagination: { page: pageNo, pageSize, total: 0, totalPages: 0 },
+          status: { code: 200, message: 'Success' },
+        };
+      }
+
+      const response = this.transformCursorToJobsResponse(
+        spResult.rows,
+        spResult.totalCount,
+        pageNo,
+        pageSize,
+      );
+
+      return {
+        success: true,
+        ...response,
+        status: { code: 200, message: 'Success' },
+      };
+      // ─── END: Stored procedure call ────────────────────────────────────────
+
+      /* OLD TypeORM QueryBuilder implementation – commented out
       // Validate sort column if provided
       if (params.sortColumn) {
         params.sortColumn = this.validateSortColumn(params.sortColumn);
@@ -962,9 +993,6 @@ export class JobsService {
       this.applySorting(qb, params);
 
       // Execute with pagination
-      const pageNo = params.pageNo || 1;
-      const pageSize = params.pageSize || 20;
-
       const [jobs, total] = await qb
         .skip((pageNo - 1) * pageSize)
         .take(pageSize)
@@ -976,99 +1004,51 @@ export class JobsService {
         return {
           success: true,
           jobs: [],
-          pagination: {
-            page: pageNo,
-            pageSize: pageSize,
-            total: 0,
-            totalPages: 0,
-          },
-          status: {
-            code: 200,
-            message: 'Success',
-          },
+          pagination: { page: pageNo, pageSize, total: 0, totalPages: 0 },
+          status: { code: 200, message: 'Success' },
         };
       }
 
       // Transform TypeORM results to flat format for transformCursorToJobsResponse
       const flatRows = jobs.map(job => ({
-        // Job fields
-        job_id: job.id,
-        id: job.id,
-        api_job_id: job.api_job_id,
-        job_link: job.job_link,
-        job_title: job.job_title,
-        job_description: job.job_description,
-        experience_years: job.experience_years,
-        post_date: job.post_date,
-        last_date: job.last_date,
-        city: job.city,
-        state: job.state,
-        country: job.country,
-        salary_min: job.salary_min,
-        salary_max: job.salary_max,
-        salary_currency: job.salary_currency,
-        salary_type: job.salary_type,
-        skills: job.skills || [],
-        job_work_mode: job.job_work_mode,
-        job_level: job.job_level,
-        job_domain: job.job_domain,
-        job_sub_domain: job.job_sub_domain,
-        work_authorization: job.work_authorization,
-        sponsorship: job.sponsorship,
-        easy_apply: job.easy_apply,
-        job_benefits: job.job_benefits,
-        requirements: job.requirements,
-        responsibilities: job.responsibilities,
-        education_qualification: job.education_qualification,
-        shift_schedule: job.shift_schedule,
-        security_clearance: job.security_clearance,
-        travel_requirement: job.travel_requirement,
-        role: job.role,
-        industry_id: job.industry_id,
-        job_category_id: job.job_category_id,
-        technical: job.technical,
-        status: job.status,
-        updated_on: job.updated_on,
+        job_id: job.id, id: job.id,
+        api_job_id: job.api_job_id, job_link: job.job_link, job_title: job.job_title,
+        job_description: job.job_description, experience_years: job.experience_years,
+        post_date: job.post_date, last_date: job.last_date,
+        city: job.city, state: job.state, country: job.country,
+        salary_min: job.salary_min, salary_max: job.salary_max,
+        salary_currency: job.salary_currency, salary_type: job.salary_type,
+        skills: job.skills || [], job_work_mode: job.job_work_mode, job_level: job.job_level,
+        job_domain: job.job_domain, job_sub_domain: job.job_sub_domain,
+        work_authorization: job.work_authorization, sponsorship: job.sponsorship,
+        easy_apply: job.easy_apply, job_benefits: job.job_benefits,
+        requirements: job.requirements, responsibilities: job.responsibilities,
+        education_qualification: job.education_qualification, shift_schedule: job.shift_schedule,
+        security_clearance: job.security_clearance, travel_requirement: job.travel_requirement,
+        role: job.role, industry_id: job.industry_id, job_category_id: job.job_category_id,
+        technical: job.technical, status: job.status, updated_on: job.updated_on,
         created_on: job.created_on,
-        // Company fields (flattened from nested object)
-        company_id: job.company?.id,
-        company_name: job.company?.company_name,
-        logo_url: job.company?.logo_url,
-        company_size: job.company?.company_size,
-        company_industry: job.company?.company_type,
-        website: job.company?.website,
+        company_id: job.company?.id, company_name: job.company?.company_name,
+        logo_url: job.company?.logo_url, company_size: job.company?.company_size,
+        company_industry: job.company?.company_type, website: job.company?.website,
         about_company: job.company?.about_company,
       }));
 
-      // Transform to response format
-      const response = this.transformCursorToJobsResponse(
-        flatRows,
-        total,
-        pageNo,
-        pageSize,
-      );
+      const response = this.transformCursorToJobsResponse(flatRows, total, pageNo, pageSize);
+      return { success: true, ...response, status: { code: 200, message: 'Success' } };
+      END OLD TypeORM implementation */
 
-      return {
-        success: true,
-        ...response,
-        status: {
-          code: 200,
-          message: 'Success',
-        },
-      };
     } catch (error) {
       // Re-throw BadRequestException for validation errors
       if (error instanceof BadRequestException) {
         throw error;
       }
 
-      // Handle database connection errors
       this.logger.error(
-        'Database connection error in searchJobs:',
+        'Error in searchJobs (SP call):',
         error.stack || error,
       );
 
-      // Return 503 Service Unavailable for connection errors
       return {
         success: false,
         jobs: [],
@@ -1085,6 +1065,8 @@ export class JobsService {
       };
     }
   }
+
+
 
   /**
    * Get all skills from md.skills table

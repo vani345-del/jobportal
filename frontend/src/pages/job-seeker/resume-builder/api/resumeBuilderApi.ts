@@ -1,0 +1,279 @@
+import axios from 'axios';
+
+const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\/$/, '')}/api`;
+
+export interface CreateResumeDto {
+    template_id: number;
+    headline?: string;
+}
+
+export interface UpdateResumeDto {
+    headline?: string;
+    about?: string;
+    personal_info?: {
+        first_name?: string;
+        last_name?: string;
+        headline?: string;
+        phone?: string;
+        email?: string;
+        linkedin?: string;
+        website?: string;
+        address?: string;
+    };
+    experiences?: Array<{
+        id?: number;
+        company?: string;
+        role?: string;
+        start_date?: string;
+        end_date?: string;
+        is_current?: boolean;
+        description?: string;
+    }>;
+    educations?: Array<{
+        id?: number;
+        institution?: string;
+        degree?: string;
+        field_of_study?: string;
+        start_date?: string;
+        end_date?: string;
+        description?: string;
+    }>;
+    skills?: Array<{
+        name: string;
+        category?: string;
+        rating?: number;
+    }>;
+    projects?: Array<{
+        id?: number;
+        name?: string;
+        description?: string;
+        url?: string;
+        start_date?: string;
+        end_date?: string;
+    }>;
+    certifications?: Array<{
+        id?: number;
+        name?: string;
+        issuer?: string;
+        issue_date?: string;
+        expiry_date?: string;
+        credential_id?: string;
+        credential_url?: string;
+    }>;
+    template_id?: number;
+}
+
+
+export interface SwitchTemplateDto {
+    template_id: number;
+}
+
+export interface ResumeTemplate {
+    id: number;
+    html_code: string;
+    template_name: string;
+    description: string;
+    template_type: string;
+    template_job_level: string;
+    custom_tag: string;
+}
+
+export interface Resume {
+    id: number;
+    user_id: number;
+    headline: string;
+    about: string;
+    completeness_percent: number;
+    is_default: boolean;
+    is_manual: boolean;
+    version: number;
+    pdf_path: string;
+    file_name: string;
+    parsed_text: string;
+    experiences: any[];
+    educations: any[];
+    projects: any[];
+    certifications: any[];
+    profile_skills: any[];
+    created_at: string;
+    updated_at: string;
+    user?: {
+        first_name?: string;
+        last_name?: string;
+        email?: string;
+        phone?: string;
+        linkedin?: string;
+        website?: string;
+        address?: string;
+    };
+    template?: {
+        id: number;
+        html_code: string;
+        template_name: string;
+    };
+}
+
+export interface OptimizeResumeDto {
+    resume_id: number;
+    template_id: number;
+    job_title: string;
+    job_description: string;
+}
+
+export interface ResumeListItem {
+    id: number;
+    headline: string;
+    created_on: string;
+    updated_on: string;
+    completeness_percent: number;
+    template_name: string;
+    file_name?: string;
+    is_default?: boolean;
+    is_manual?: boolean;
+    file_size?: number;
+}
+
+export const resumeBuilderApi = {
+    // Templates
+    fetchTemplates: async (token: string) => {
+        return await axios.get<{ success: boolean; data: ResumeTemplate[] }>(
+            `${API_URL}/resume-builder/templates`,
+            {
+                headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
+    // Resumes CRUD
+    createResume: async (dto: CreateResumeDto, token: string) => {
+        return await axios.post<{ success: boolean; data: Resume; message: string }>(
+            `${API_URL}/resume-builder/resumes`,
+            dto,
+            {
+                headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
+    fetchUserResumes: async (token: string) => {
+        return await axios.get<{ success: boolean; data: Resume[] }>(
+            `${API_URL}/resume-builder/resumes`,
+            {
+                headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
+    fetchResume: async (id: number, token: string) => {
+        return await axios.get<{ success: boolean; data: Resume }>(
+            `${API_URL}/resume-builder/resumes/${id}`,
+            {
+                headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
+    updateResume: async (id: number, dto: UpdateResumeDto, token: string) => {
+        return await axios.put<{ success: boolean; data: Resume; message: string }>(
+            `${API_URL}/resume-builder/resumes/${id}`,
+            dto,
+            {
+                headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
+    deleteResume: async (id: number, token: string) => {
+        return await axios.delete<{ success: boolean; message: string }>(
+            `${API_URL}/resume-builder/resumes/${id}`,
+            {
+                headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
+    // Template switching
+    switchTemplate: async (id: number, dto: SwitchTemplateDto, token: string) => {
+        return await axios.put<{ success: boolean; data: Resume; message: string }>(
+            `${API_URL}/resume-builder/resumes/${id}/template`,
+            dto,
+            {
+                headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
+    // Finish and download
+    finishResume: async (id: number, token: string) => {
+        return await axios.post<{ success: boolean; data: Resume; message: string }>(
+            `${API_URL}/resume-builder/resumes/${id}/finish`,
+            {},
+            {
+                headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
+    downloadPDF: async (id: number, token: string) => {
+        return await axios.post(
+            `${API_URL}/resume-builder/resumes/${id}/download/pdf`,
+            {},
+            {
+                responseType: 'blob',
+                headers: { Authorization: `Bearer ${token}` },
+            }
+        );
+    },
+
+    downloadDOCX: async (id: number, token: string) => {
+        return await axios.post(
+            `${API_URL}/resume-builder/resumes/${id}/download/docx`,
+            {},
+            {
+                responseType: 'blob',
+                headers: { Authorization: `Bearer ${token}` },
+            }
+        );
+    },
+
+    // Job Optimizer endpoints
+    optimizeResume: async (dto: OptimizeResumeDto, token: string) => {
+        return await axios.post<{ success: boolean; data: Resume; message: string }>(
+            `${API_URL}/resume-builder/optimize`,
+            dto,
+            {
+                headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
+    fetchUserResumesForSelection: async (token: string) => {
+        return await axios.get<{ success: boolean; data: ResumeListItem[] }>(
+            `${API_URL}/resume-builder/resumes/list`,
+            {
+                headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
+    /**
+     * Upload a resume file for the job optimizer flow.
+     * Reuses the cover-letters upload endpoint which parses PDF/DOCX
+     * and creates a Resume record with parsed_text.
+     */
+    uploadResumeForOptimizer: async (file: File, token: string) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        return await axios.post<{ success: boolean; data: any; message: string }>(
+            `${API_URL}/cover-letters/resumes/upload`,
+            formData,
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    'Content-Type': 'multipart/form-data',
+                },
+            }
+        );
+    },
+};

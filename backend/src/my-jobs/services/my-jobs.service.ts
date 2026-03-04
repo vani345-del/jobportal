@@ -230,19 +230,6 @@ export class MyJobsService {
      * Create a new job tracking entry (save a job)
      */
     async createTracking(userId: number, jobId: number): Promise<Job> {
-        // Check if user already has this job tracked
-        const existing = await this.jobRepository.findOne({
-            where: { id: jobId, userId },
-        });
-
-        if (existing) {
-            throw new ConflictException({
-                success: false,
-                statusCode: 409,
-                message: 'Job is already being tracked',
-            });
-        }
-
         // Find the original job posting in api.raw_jobs
         const originalJob = await this.rawJobRepository.findOne({
             where: { id: jobId },
@@ -257,48 +244,68 @@ export class MyJobsService {
             });
         }
 
-        // Create a new Job entry (cp.jobs) by copying data from RawJob
+        // Check if user already has this job tracked based on standard identifiers
+        let existing: Job | null = null;
+        if (originalJob.api_job_id) {
+            existing = await this.jobRepository.findOne({
+                where: { apiJobId: originalJob.api_job_id, userId },
+            });
+        } else if (originalJob.job_link) {
+            existing = await this.jobRepository.findOne({
+                where: { jobLink: originalJob.job_link, userId },
+            });
+        }
+
+        if (existing) {
+            throw new ConflictException({
+                success: false,
+                statusCode: 409,
+                message: 'Job is already being tracked',
+            });
+        }
+
+        // Create a new Job entry (cp.jobs) by copying data from RawJob with truncation for safety
         const newJob = this.jobRepository.create({
-            apiJobId: originalJob.api_job_id,
+            apiJobId: originalJob.api_job_id ? String(originalJob.api_job_id).substring(0, 100) : undefined,
             userId: userId,
             jobLink: originalJob.job_link,
-            companyName: originalJob.company?.company_name || originalJob.role || 'Unknown Company',
+            companyName: (originalJob.company?.company_name || originalJob.role || 'Unknown Company').substring(0, 200),
             companyId: originalJob.company?.id,
             ourCompanyId: originalJob.our_company_id,
-            jobTitle: originalJob.job_title,
-            jobDescription: originalJob.job_description,
-            easyApply: originalJob.easy_apply,
-            jobApplyGrad: originalJob.job_apply_grad,
-            jobBenefits: originalJob.job_benefits,
-            jobDomain: originalJob.job_domain,
-            jobSubDomain: originalJob.job_sub_domain,
-            educationQualification: originalJob.education_qualification,
-            experienceYears: originalJob.experience_years,
-            industryId: originalJob.industry_id ? Number(originalJob.industry_id) : null,
-            postDate: originalJob.post_date,
-            lastDate: originalJob.last_date,
-            role: originalJob.role,
-            jobLevel: originalJob.job_level,
-            city: originalJob.city,
-            state: originalJob.state,
-            country: originalJob.country,
-            salaryMax: originalJob.salary_max ? Number(originalJob.salary_max) : null,
-            salaryMin: originalJob.salary_min ? Number(originalJob.salary_min) : null,
-            salaryType: originalJob.salary_type,
-            securityClearance: originalJob.security_clearance,
-            shiftSchedule: originalJob.shift_schedule,
-            sponsorship: originalJob.sponsorship,
-            requirements: originalJob.requirements,
-            responsibilities: originalJob.responsibilities,
-            skills: originalJob.skills,
-            travelRequirement: originalJob.travel_requirement,
-            jobMode: originalJob.job_work_mode,
-            companyLogoUrl: originalJob.company?.logo_url,
-            status: originalJob.status,
-            technical: originalJob.technical,
-            jobCategoryId: originalJob.job_category_id,
-            salaryCurrency: originalJob.salary_currency,
-            workAuthorization: originalJob.work_authorization,
+            jobTitle: (originalJob.job_title || 'Untitled Job').substring(0, 200),
+            jobDescription: originalJob.job_description ?? undefined,
+            easyApply: originalJob.easy_apply ?? undefined,
+            jobApplyGrad: originalJob.job_apply_grad ? String(originalJob.job_apply_grad).substring(0, 50) : undefined,
+            jobBenefits: originalJob.job_benefits ?? undefined,
+            jobDomain: originalJob.job_domain ? String(originalJob.job_domain).substring(0, 100) : undefined,
+            jobSubDomain: originalJob.job_sub_domain ? String(originalJob.job_sub_domain).substring(0, 100) : undefined,
+            educationQualification: originalJob.education_qualification ?? undefined,
+            experienceYears: originalJob.experience_years ?? undefined,
+            industryId: originalJob.industry_id ? Number(originalJob.industry_id) : undefined,
+            postDate: originalJob.post_date ?? undefined,
+            lastDate: originalJob.last_date ?? undefined,
+            role: originalJob.role ? String(originalJob.role).substring(0, 100) : undefined,
+            jobLevel: originalJob.job_level ? String(originalJob.job_level).substring(0, 50) : undefined,
+            city: originalJob.city ? String(originalJob.city).substring(0, 50) : undefined,
+            state: originalJob.state ? String(originalJob.state).substring(0, 50) : undefined,
+            country: originalJob.country ? String(originalJob.country).substring(0, 50) : undefined,
+            salaryMax: originalJob.salary_max ? Number(originalJob.salary_max) : undefined,
+            salaryMin: originalJob.salary_min ? Number(originalJob.salary_min) : undefined,
+            salaryType: originalJob.salary_type ? String(originalJob.salary_type).substring(0, 20) : undefined,
+            securityClearance: originalJob.security_clearance ?? undefined,
+            shiftSchedule: originalJob.shift_schedule ?? undefined,
+            sponsorship: originalJob.sponsorship ?? undefined,
+            requirements: originalJob.requirements ?? undefined,
+            responsibilities: originalJob.responsibilities ?? undefined,
+            skills: originalJob.skills ?? undefined,
+            travelRequirement: originalJob.travel_requirement ? String(originalJob.travel_requirement).substring(0, 50) : undefined,
+            jobMode: originalJob.job_work_mode ? String(originalJob.job_work_mode).substring(0, 50) : undefined,
+            companyLogoUrl: originalJob.company?.logo_url ?? undefined,
+            status: originalJob.status ?? undefined,
+            technical: originalJob.technical ?? undefined,
+            jobCategoryId: originalJob.job_category_id ?? undefined,
+            salaryCurrency: originalJob.salary_currency ? String(originalJob.salary_currency).substring(0, 10) : undefined,
+            workAuthorization: originalJob.work_authorization ? String(originalJob.work_authorization).substring(0, 100) : undefined,
             saved: true,
             savedDate: new Date(),
             applied: false,
@@ -307,7 +314,7 @@ export class MyJobsService {
             rejected: false,
             viewed: false,
             updatedOn: new Date(),
-        });
+        } as Partial<Job>);
 
         return await this.jobRepository.save(newJob);
     }
@@ -316,9 +323,22 @@ export class MyJobsService {
      * Delete job tracking entry (unsave)
      */
     async deleteTracking(userId: number, jobId: number): Promise<void> {
-        const job = await this.jobRepository.findOne({
+        let job = await this.jobRepository.findOne({
             where: { id: jobId, userId },
         });
+
+        // Fallback for when frontend passes API/RawJob ID
+        if (!job) {
+            const originalJob = await this.rawJobRepository.findOne({ where: { id: jobId } });
+            if (originalJob) {
+                if (originalJob.api_job_id) {
+                    job = await this.jobRepository.findOne({ where: { apiJobId: originalJob.api_job_id, userId } });
+                }
+                if (!job && originalJob.job_link) {
+                    job = await this.jobRepository.findOne({ where: { jobLink: originalJob.job_link, userId } });
+                }
+            }
+        }
 
         if (!job) {
             throw new NotFoundException({
@@ -336,9 +356,22 @@ export class MyJobsService {
      * Get a single job by ID
      */
     async getJobById(userId: number, jobId: number): Promise<Job> {
-        const job = await this.jobRepository.findOne({
+        let job = await this.jobRepository.findOne({
             where: { id: jobId, userId },
         });
+
+        // Fallback for when frontend passes API/RawJob ID
+        if (!job) {
+            const originalJob = await this.rawJobRepository.findOne({ where: { id: jobId } });
+            if (originalJob) {
+                if (originalJob.api_job_id) {
+                    job = await this.jobRepository.findOne({ where: { apiJobId: originalJob.api_job_id, userId } });
+                }
+                if (!job && originalJob.job_link) {
+                    job = await this.jobRepository.findOne({ where: { jobLink: originalJob.job_link, userId } });
+                }
+            }
+        }
 
         if (!job) {
             throw new NotFoundException({

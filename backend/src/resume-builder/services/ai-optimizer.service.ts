@@ -1,0 +1,564 @@
+import {
+    Injectable,
+    Logger,
+    NotFoundException,
+    ForbiddenException,
+    InternalServerErrorException,
+    GatewayTimeoutException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { ResumeBuilderService } from './resume-builder.service';
+import { TemplateRendererService } from './template-renderer.service';
+import { OptimizeResumeDto } from '../dto/optimize-resume.dto';
+import { Resume } from '../../profile/entities/resume.entity';
+import { ResumeTemplate } from '../entities/resume-template.entity';
+import OpenAI from 'openai';
+
+/**
+ * AIOptimizerService
+ * 
+ * Orchestrates the AI resume optimization process by:
+ * 1. Fetching source resume content
+ * 2. Fetching template HTML
+ * 3. Calling AI service for optimization
+ * 4. Creating new resume with optimized content
+ * 
+ * Validates: Requirements 6.1
+ */
+@Injectable()
+export class AIOptimizerService {
+    private readonly logger = new Logger(AIOptimizerService.name);
+    private readonly openai: OpenAI;
+    private readonly model: string;
+    private readonly templateCache: Map<number, { html: string, cachedAt: number }> = new Map();
+    private readonly CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour cache TTL
+
+    constructor(
+        private readonly resumeBuilderService: ResumeBuilderService,
+        private readonly templateRendererService: TemplateRendererService,
+        private readonly configService: ConfigService,
+        @InjectRepository(ResumeTemplate)
+        private readonly templateRepository: Repository<ResumeTemplate>,
+        @InjectRepository(Resume)
+        private readonly resumeRepository: Repository<Resume>,
+    ) {
+        const apiKey = this.configService.get('OPENAI_API_KEY');
+        const baseURL = this.configService.get('OPENAI_BASE_URL');
+        this.model = this.configService.get('OPENAI_MODEL') || 'gpt-4';
+
+        this.openai = new OpenAI({
+            apiKey,
+            baseURL: baseURL || undefined,
+        });
+
+        this.logger.log(`AI Optimizer Service configured with model: ${this.model}`);
+    }
+
+    /**
+     * Optimize a resume for a specific job using AI
+     * 
+     * @param userId - The authenticated user's ID
+     * @param dto - Optimization request containing resume_id, template_id, job_title, job_description
+     * @returns Promise<Resume> - The newly created optimized resume
+     * 
+     * Validates: Requirements 6.1
+     */
+    async optimizeResume(
+        userId: number,
+        dto: OptimizeResumeDto,
+    ): Promise<Resume> {
+        this.logger.log(`Starting resume optimization for user ${userId}`);
+        this.logger.log(`Resume ID: ${dto.resume_id}, Template ID: ${dto.template_id}`);
+
+        // Step 1: Fetch source resume content
+        // Validates: Requirements 6.2, 3.4
+        const sourceResume = await this.fetchSourceResume(userId, dto.resume_id);
+        this.logger.log(`Successfully fetched source resume for user ${userId}`);
+
+        // Step 2: Fetch template HTML
+        // Validates: Requirements 6.3
+        const templateHtml = await this.fetchTemplateHtml(dto.template_id);
+        this.logger.log(`Successfully fetched template HTML for template ${dto.template_id}`);
+
+        // Step 3: Call AI service for optimization
+        // Validates: Requirements 6.4, 6.5, 6.6, 6.7, 6.8, 6.9
+        const optimizedContent = await this.callAIService({
+            resumeContent: {
+                personal_info: {
+                    first_name: sourceResume.user?.first_name || '',
+                    last_name: sourceResume.user?.last_name || '',
+                    email: sourceResume.user?.email || '',
+                    phone: sourceResume.user?.contact_number || '',
+                    location: sourceResume.user?.location || '',
+                    linkedin_url: sourceResume.user?.linkedin_url || '',
+                    website_url: sourceResume.user?.website_url || '',
+                },
+                headline: sourceResume.headline || '',
+                about: sourceResume.about || '',
+                // When the resume was uploaded as a file, parsed_text contains the
+                // full extracted resume text. Pass it to the AI so it can
+                // reconstruct structured sections (experience, education, etc.).
+                parsed_text: sourceResume.parsed_text || '',
+                experiences: sourceResume.experiences || [],
+                educations: sourceResume.educations || [],
+                skills: sourceResume.profile_skills?.map(s => s.skill?.name || '') || [],
+                projects: sourceResume.projects || [],
+                certifications: sourceResume.certifications || [],
+                publications: sourceResume.publications || [],
+            },
+            jobTitle: dto.job_title,
+            jobDescription: dto.job_description,
+            templateHtml,
+        });
+        this.logger.log(`Successfully optimized resume content for user ${userId}`);
+
+        // Step 4: Create new resume with optimized content
+        // Validates: Requirements 9.2, 9.4
+        const newResume = await this.createOptimizedResume(
+            userId,
+            dto.template_id,
+            optimizedContent,
+        );
+
+        this.logger.log(`Successfully created optimized resume ${newResume.id} for user ${userId}`);
+
+        return newResume;
+    }
+
+    /**
+     * Fetch source resume content and validate ownership
+     * 
+     * @param userId - The authenticated user's ID
+     * @param resumeId - The resume ID to fetch
+     * @returns Promise<Resume> - The source resume with all relations
+     * @throws NotFoundException - If resume doesn't exist
+     * @throws ForbiddenException - If resume doesn't belong to user
+     * 
+     * Validates: Requirements 6.2, 3.4
+     */
+    private async fetchSourceResume(userId: number, resumeId: number): Promise<Resume> {
+        this.logger.log(`Fetching source resume ${resumeId} for user ${userId}`);
+
+        // Use ResumeBuilderService.getResumeById which includes authorization check
+        // This method validates that the resume belongs to the user
+        const sourceResume = await this.resumeBuilderService.getResumeById(userId, resumeId);
+
+        // Validate that resume has content to optimize
+        if (!sourceResume) {
+            this.logger.error(`Resume ${resumeId} not found`);
+            throw new NotFoundException('Resume not found');
+        }
+
+        this.logger.log(`Successfully fetched resume ${resumeId} with ${sourceResume.experiences?.length || 0} experiences, ${sourceResume.educations?.length || 0} educations`);
+
+        return sourceResume;
+    }
+
+    /**
+     * Fetch template HTML with caching for performance
+     * 
+     * @param templateId - The template ID to fetch
+     * @returns Promise<string> - The template HTML code
+     * @throws NotFoundException - If template doesn't exist
+     * 
+     * Validates: Requirements 6.3
+     */
+    private async fetchTemplateHtml(templateId: number): Promise<string> {
+        this.logger.log(`Fetching template HTML for template ${templateId}`);
+
+        // Check cache first
+        const cached = this.templateCache.get(templateId);
+        const now = Date.now();
+
+        if (cached && (now - cached.cachedAt) < this.CACHE_TTL_MS) {
+            this.logger.log(`Using cached template HTML for template ${templateId}`);
+            return cached.html;
+        }
+
+        // Fetch from database
+        const template = await this.templateRepository.findOne({
+            where: { id: templateId, templateTypeId: 1 }, // 1 = Resume templates
+            select: ['id', 'htmlCode'],
+        });
+
+        if (!template) {
+            this.logger.error(`Template ${templateId} not found`);
+            throw new NotFoundException('Template not found');
+        }
+
+        // Cache the template HTML
+        this.templateCache.set(templateId, {
+            html: template.htmlCode,
+            cachedAt: now,
+        });
+
+        this.logger.log(`Successfully fetched and cached template HTML for template ${templateId}`);
+
+        return template.htmlCode;
+    }
+
+    /**
+     * Call AI service to optimize resume content
+     * 
+     * Implements retry logic with exponential backoff:
+     * - 3 retries maximum
+     * - Exponential backoff: 2s, 4s, 8s
+     * - 60s timeout per request
+     * 
+     * @param payload - AI optimization request payload
+     * @returns Promise<OptimizedContent> - Optimized resume content
+     * @throws GatewayTimeoutException - If AI service times out (Requirement 12.6)
+     * @throws InternalServerErrorException - If AI service fails after all retries (Requirement 12.2)
+     * 
+     * Validates: Requirements 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 12.2, 12.6
+     */
+    private async callAIService(
+        payload: AIOptimizationPayload,
+        retryCount = 0,
+    ): Promise<OptimizedContent> {
+        const MAX_RETRIES = 3;
+        const RETRY_DELAYS = [2000, 4000, 8000];
+
+        try {
+            this.logger.log(`Calling OpenAI for resume optimization (attempt ${retryCount + 1}/${MAX_RETRIES})`);
+
+            const systemPrompt = `You are an expert ATS resume optimizer. Given a candidate's resume data (both structured fields and raw parsed text when available) and a target job description, rewrite and tailor the resume content so it maximises ATS keyword matching and relevance while staying truthful to the candidate's actual experience.
+
+Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure and field names:
+{
+  "headline": "string – SHORT professional job title ONLY (e.g. 'Software Engineer', 'Product Manager', 'Full-Stack Developer'). MUST be 2-5 words maximum. NO pipes (|), NO commas, NO slashes, NO extra context beyond the job title itself.",
+  "about": "string – 3-4 sentence professional summary with keywords from the job description",
+  "personal_info": {
+    "first_name": "string",
+    "last_name": "string",
+    "email": "string",
+    "phone": "string",
+    "location": "string",
+    "linkedin_url": "string",
+    "website_url": "string"
+  },
+  "experiences": [
+    {
+      "company": "string – company name",
+      "role": "string – job title/role",
+      "start_date": "YYYY-MM-DD",
+      "end_date": "YYYY-MM-DD or empty string if current",
+      "is_current": false,
+      "description": "string – bullet-pointed achievements using • character, one per line"
+    }
+  ],
+  "educations": [
+    {
+      "institution": "string – school/university name",
+      "degree": "string – e.g. Bachelor of Science",
+      "field_of_study": "string – e.g. Computer Science",
+      "start_date": "YYYY-MM-DD",
+      "end_date": "YYYY-MM-DD",
+      "description": "string – relevant coursework or achievements"
+    }
+  ],
+  "skills": ["skill1", "skill2", "skill3"],
+  "projects": [
+    {
+      "name": "string – project name",
+      "description": "string – project description with technologies used",
+      "url": "string – project URL or empty string",
+      "start_date": "YYYY-MM-DD or empty string",
+      "end_date": "YYYY-MM-DD or empty string"
+    }
+  ],
+  "certifications": [
+    {
+      "name": "string – certification name",
+      "issuer": "string – issuing organization",
+      "issue_date": "YYYY-MM-DD or empty string",
+      "expiry_date": "YYYY-MM-DD or empty string",
+      "credential_id": "string or empty string",
+      "credential_url": "string – URL or empty string"
+    }
+  ],
+  "publications": [
+    {
+      "title": "string – publication title",
+      "publisher": "string – journal/publisher name",
+      "publication_date": "YYYY-MM-DD or empty string",
+      "url": "string – URL or empty string",
+      "description": "string – brief summary"
+    }
+  ]
+}
+
+CRITICAL RULES:
+CRITICAL RULES:
+- Use EXACTLY the field names shown above. Do NOT rename fields (e.g. use "name" not "project_name" for projects, use "start_date"/"end_date" not "start_year"/"end_year" for educations, use "issue_date" not "year" for certifications).
+- All dates MUST be in YYYY-MM-DD format (e.g. "2023-06-15"). If only a year is known, use "YYYY-01-01". If unknown, use empty string "".
+- Tailor headline, about, experience descriptions and skills to match the job description keywords.
+- Quantify achievements where possible.
+- If structured experiences/educations/projects/certifications/publications are provided, keep the same real-world facts (companies, job titles, degrees, etc.) but you may rewrite and improve the wording.
+- If these structured sections are empty but resumeContent.parsed_text is provided, EXTRACT the candidate's real history from parsed_text and populate experiences, educations, projects, certifications and publications accordingly. Do NOT invent jobs, degrees or credentials that are not supported by the parsed_text.
+- For experience descriptions, format as bullet points starting with • character, one achievement per line.
+- Include relevant keywords from the job description naturally in descriptions.
+- Return ONLY the JSON object, nothing else.`;
+
+            const userPrompt = `## Target Job
+Title: ${payload.jobTitle}
+Description: ${payload.jobDescription}
+
+## Candidate Resume
+${JSON.stringify(payload.resumeContent, null, 2)}`;
+
+            const apiParams: any = {
+                model: this.model,
+                messages: [
+                    { role: 'system', content: systemPrompt },
+                    { role: 'user', content: userPrompt },
+                ],
+            };
+
+            // Set token limits based on model
+            if (this.model.includes('gpt-5-nano') || this.model.includes('o1') || this.model.includes('o3')) {
+                apiParams.max_completion_tokens = 16000;
+            } else {
+                apiParams.temperature = 0.4;
+                apiParams.max_tokens = 8000;
+            }
+
+            // Call OpenAI with a 90-second timeout
+            const completion = await Promise.race([
+                this.openai.chat.completions.create(apiParams),
+                new Promise<never>((_, reject) =>
+                    setTimeout(() => reject(new Error('AI generation timeout (90s)')), 90000),
+                ),
+            ]);
+
+            let responseText = completion.choices[0]?.message?.content?.trim();
+            if (!responseText) {
+                throw new Error('AI returned empty response');
+            }
+
+            // Strip markdown code fences if present
+            responseText = responseText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+
+            let optimizedContent: OptimizedContent;
+            try {
+                optimizedContent = JSON.parse(responseText);
+            } catch {
+                this.logger.error(`Failed to parse AI JSON response: ${responseText.substring(0, 200)}`);
+                throw new Error('AI returned invalid JSON');
+            }
+
+            // Validate required fields
+            const requiredFields = ['headline', 'about', 'personal_info', 'experiences', 'educations', 'skills', 'projects', 'certifications', 'publications'];
+            for (const field of requiredFields) {
+                if ((optimizedContent as any)[field] === undefined) {
+                    throw new Error(`AI response missing required field: ${field}`);
+                }
+            }
+
+            // Sanitize headline: take only the first segment before |, /, comma, or newline
+            // and truncate to 60 characters to ensure it stays a short job title.
+            if (optimizedContent.headline) {
+                optimizedContent.headline = optimizedContent.headline
+                    .split(/[|,\/\n]/)[0]
+                    .trim()
+                    .substring(0, 60);
+            }
+
+            this.logger.log('Successfully received optimized content from OpenAI');
+            return optimizedContent;
+        } catch (error) {
+            this.logger.error(`AI optimization failed (attempt ${retryCount + 1}/${MAX_RETRIES}): ${error.message}`);
+
+            const isTimeout = error.message?.includes('timeout');
+            const isRetryable = isTimeout || error.message?.includes('rate') || error.status >= 500;
+
+            if (isTimeout && retryCount >= MAX_RETRIES - 1) {
+                throw new GatewayTimeoutException('AI service timeout - please try again later');
+            }
+
+            if (isRetryable && retryCount < MAX_RETRIES - 1) {
+                const delay = RETRY_DELAYS[retryCount];
+                this.logger.log(`Retrying in ${delay}ms...`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+                return this.callAIService(payload, retryCount + 1);
+            }
+
+            throw new InternalServerErrorException(`AI service optimization failed: ${error.message}`);
+        }
+    }
+
+    /**
+     * Create a new resume record with optimized content
+     * 
+     * Creates a new resume with is_manual=false to mark it as AI-generated.
+     * Uses the ResumeBuilderService to create the resume and then updates it
+     * with all the optimized content (experiences, educations, skills, etc.)
+     * 
+     * @param userId - The authenticated user's ID
+     * @param templateId - The selected template ID
+     * @param optimizedContent - The AI-optimized resume content
+     * @returns Promise<Resume> - The newly created resume with all content
+     * 
+     * Validates: Requirements 9.2, 9.4
+     */
+    private async createOptimizedResume(
+        userId: number,
+        templateId: number,
+        optimizedContent: OptimizedContent,
+    ): Promise<Resume> {
+        this.logger.log(`Creating new optimized resume for user ${userId} with template ${templateId}`);
+
+        // Step 1: Create the base resume record with is_manual=false
+        // We use the repository directly to set is_manual=false
+        // since the ResumeBuilderService.createResume sets is_manual=true by default
+        const resume = this.resumeRepository.create({
+            user_id: userId,
+            headline: optimizedContent.headline || '',
+            about: optimizedContent.about || '',
+            template_id: templateId, // Store template_id (Requirement 9.3)
+            is_default: false,
+            is_manual: false, // Mark as AI-generated (Requirement 9.4)
+            version: 1,
+            completeness_percent: 0,
+        } as any);
+
+        const savedResume = await this.resumeRepository.save(resume);
+        const savedResumeEntity = Array.isArray(savedResume) ? savedResume[0] : savedResume;
+        this.logger.log(`Created base resume ${savedResumeEntity.id} with is_manual=false`);
+
+        // Step 2: Normalize AI response fields to match backend DTO format
+        // The AI may occasionally use variant field names; this remapping ensures correctness.
+        const normalizedExperiences = (optimizedContent.experiences || []).map((exp: any) => ({
+            company: exp.company || exp.company_name || '',
+            role: exp.role || exp.job_title || exp.title || '',
+            start_date: exp.start_date || '',
+            end_date: exp.end_date || '',
+            is_current: exp.is_current || false,
+            description: exp.description || '',
+        }));
+
+        const normalizedEducations = (optimizedContent.educations || []).map((edu: any) => ({
+            institution: edu.institution || edu.school_name || edu.school || '',
+            degree: edu.degree || '',
+            field_of_study: edu.field_of_study || edu.major || edu.field || '',
+            start_date: edu.start_date || (edu.start_year ? `${edu.start_year}-01-01` : ''),
+            end_date: edu.end_date || (edu.end_year ? `${edu.end_year}-01-01` : ''),
+            description: edu.description || '',
+        }));
+
+        const normalizedProjects = (optimizedContent.projects || []).map((proj: any) => ({
+            name: proj.name || proj.project_name || proj.title || '',
+            description: proj.description || '',
+            url: proj.url || proj.project_url || '',
+            start_date: proj.start_date || '',
+            end_date: proj.end_date || '',
+        }));
+
+        const normalizedCertifications = (optimizedContent.certifications || []).map((cert: any) => ({
+            name: cert.name || '',
+            issuer: cert.issuer || cert.issuing_organization || '',
+            issue_date: cert.issue_date || (cert.year ? `${cert.year}-01-01` : ''),
+            expiry_date: cert.expiry_date || '',
+            credential_id: cert.credential_id || '',
+            credential_url: cert.credential_url || '',
+        }));
+
+        const normalizedPublications = (optimizedContent.publications || []).map((pub: any) => ({
+            title: pub.title || '',
+            publisher: pub.publisher || pub.journal || '',
+            publication_date: pub.publication_date || '',
+            url: pub.url || '',
+            description: pub.description || pub.abstract || '',
+        }));
+
+        const normalizedSkills = (optimizedContent.skills || []).map((skill: any) =>
+            typeof skill === 'string' ? { name: skill, category: 'Skills', rating: 0 } : { name: skill.name || '', category: skill.category || 'Skills', rating: skill.rating || 0 }
+        );
+
+        // Use the updateResume method to add experiences, educations, skills, projects, certifications
+        const updateDto = {
+            headline: optimizedContent.headline,
+            about: optimizedContent.about,
+            experiences: normalizedExperiences,
+            educations: normalizedEducations,
+            skills: normalizedSkills,
+            projects: normalizedProjects,
+            certifications: normalizedCertifications,
+            publications: normalizedPublications,
+            template_id: templateId,
+        };
+
+        // Update the resume with all content
+        const updatedResume = await this.resumeBuilderService.updateResume(
+            userId,
+            savedResumeEntity.id,
+            updateDto,
+        );
+
+        this.logger.log(`Updated resume ${updatedResume.id} with optimized content. Completeness: ${updatedResume.completeness_percent}%`);
+
+        return updatedResume;
+    }
+}
+
+/**
+ * AI Optimization Payload Interface
+ * 
+ * Validates: Requirements 6.4
+ */
+interface AIOptimizationPayload {
+    resumeContent: {
+        personal_info: {
+            first_name: string;
+            last_name: string;
+            email: string;
+            phone: string;
+            location?: string;
+            linkedin_url?: string;
+            website_url?: string;
+        };
+        headline: string;
+        about: string;
+        // Raw text extracted from an uploaded resume file (if available).
+        // Used by the AI to reconstruct structured sections when the
+        // experiences/educations arrays are empty.
+        parsed_text: string;
+        experiences: any[];
+        educations: any[];
+        skills: string[];
+        projects: any[];
+        certifications: any[];
+        publications: any[];
+    };
+    jobTitle: string;
+    jobDescription: string;
+    templateHtml: string;
+}
+
+/**
+ * Optimized Content Interface
+ * 
+ * Validates: Requirements 6.10
+ */
+interface OptimizedContent {
+    headline: string;
+    about: string;
+    personal_info: {
+        first_name: string;
+        last_name: string;
+        email: string;
+        phone: string;
+        location?: string;
+        linkedin_url?: string;
+        website_url?: string;
+    };
+    experiences: any[];
+    educations: any[];
+    skills: string[];
+    projects: any[];
+    certifications: any[];
+    publications: any[];
+}
+

@@ -23,9 +23,10 @@ import { RawJob } from '../schedulingjobs/jobs/entities/raw-job.entity';
 import { CompanyReview } from '../schedulingjobs/jobs/entities/company-review.entity';
 import { CompanySalary } from '../company/entities/company-salary.entity';
 import { BenefitsSubmission } from '../company/entities/benefits-submission.entity';
-import { Job } from '../my-jobs/entities/job.entity';
+import { ResumeTemplate } from '../resume-builder/entities/resume-template.entity';
 import { CoverLetter } from '../cover-letters/entities/cover-letter.entity';
 import { CoverLetterTemplate } from '../cover-letters/entities/cover-letter-template.entity';
+import { Job } from '../my-jobs/entities/job.entity';
 
 config();
 
@@ -75,11 +76,12 @@ export const connectionSource = new DataSource({
     CompanyReview,
     CompanySalary,
     BenefitsSubmission,
-    Job,
+    ResumeTemplate,
     CoverLetter,
     CoverLetterTemplate,
+    Job,
   ],
-  migrations: [join(__dirname, 'migrations', '*.{ts,js}')],
+  migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development
   logging: !isProduction, // Detailed logs only in development
   ssl: isProduction ? { rejectUnauthorized: false } : false, // Enable SSL for Railway production

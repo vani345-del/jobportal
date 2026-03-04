@@ -29,11 +29,13 @@ export class CompaniesController {
     @Query('industry') industry?: string,
     @Query('featured') featured?: string,
     @Query('sortBy') sortBy: 'name' | 'recent' | 'hiring' = 'recent',
+    @Query('userId') userId?: string,
   ) {
     try {
       const pageNum = parseInt(page, 10) || 1;
       const limitNum = parseInt(limit, 10) || 12;
       const isFeatured = featured === 'true' ? true : featured === 'false' ? false : undefined;
+      const userIdNum = userId ? parseInt(userId, 10) : undefined;
 
       const result = await this.companiesService.getAllCompanies(
         pageNum,
@@ -70,9 +72,13 @@ export class CompaniesController {
    * Get featured companies
    */
   @Get('featured')
-  async getFeaturedCompanies(@Query('limit') limit: string = '6') {
+  async getFeaturedCompanies(
+    @Query('limit') limit: string = '6',
+    @Query('userId') userId?: string,
+  ) {
     try {
       const limitNum = parseInt(limit, 10) || 6;
+      const userIdNum = userId ? parseInt(userId, 10) : undefined;
       const companies = await this.companiesService.getFeaturedCompanies(limitNum);
 
       return {
@@ -116,6 +122,7 @@ export class CompaniesController {
     @Query('keyword') keyword: string,
     @Query('page') page: string = '1',
     @Query('limit') limit: string = '12',
+    @Query('userId') userId?: string,
   ) {
     try {
       if (!keyword || keyword.trim().length === 0) {
@@ -124,6 +131,7 @@ export class CompaniesController {
 
       const pageNum = parseInt(page, 10) || 1;
       const limitNum = parseInt(limit, 10) || 12;
+      const userIdNum = userId ? parseInt(userId, 10) : undefined;
 
       const result = await this.companiesService.searchCompanies(
         keyword,
@@ -249,8 +257,12 @@ export class CompaniesController {
    * Get company details
    */
   @Get(':id')
-  async getCompanyDetails(@Param('id', ParseIntPipe) id: number) {
+  async getCompanyDetails(
+    @Param('id', ParseIntPipe) id: number,
+    @Query('userId') userId?: string,
+  ) {
     try {
+      const userIdNum = userId ? parseInt(userId, 10) : undefined;
       const result = await this.companiesService.getCompanyDetails(id);
 
       return {

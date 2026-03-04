@@ -22,6 +22,7 @@ import { SkillsService } from './services/skills.service';
 import { IndustryService } from './services/industry.service';
 import { DegreeService } from './services/degree.service';
 import { FieldOfStudyService } from './services/field-of-study.service';
+import { JobRoleService } from './services/job-role.service';
 import { UsersModule } from '../users/users.module';
 
 @Module({
@@ -30,7 +31,7 @@ import { UsersModule } from '../users/users.module';
         UsersModule,
     ],
     controllers: [ProfileController],
-    providers: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService, DegreeService, FieldOfStudyService],
-    exports: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService, DegreeService, FieldOfStudyService],
+    providers: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService, DegreeService, FieldOfStudyService, JobRoleService],
+    exports: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService, DegreeService, FieldOfStudyService, JobRoleService],
 })
 export class ProfileModule { }

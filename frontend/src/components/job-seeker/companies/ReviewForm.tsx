@@ -15,9 +15,10 @@ interface ReviewFormProps {
     companyName: string;
     companyLogo: string;
     companyId: number;
+    existingReview?: any;
 }
 
-const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, companyLogo, companyId }) => {
+const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, companyLogo, companyId, existingReview }) => {
     const dispatch = useDispatch<AppDispatch>();
     const [rating, setRating] = useState(0);
     const [hoverRating, setHoverRating] = useState(0);
@@ -46,6 +47,61 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
         consent: false,
         isAnonymous: true
     });
+
+    useEffect(() => {
+        if (isOpen && existingReview) {
+            setRating(existingReview.overall_rating || 0);
+            setRoleQuery(existingReview.role || '');
+
+            setFormData(prev => ({
+                ...prev,
+                employmentStatus: existingReview.employment_status === 'former' ? 'former' : 'current',
+                employmentType: existingReview.employment_type === 1 ? 'Full-Time' :
+                    existingReview.employment_type === 2 ? 'Part-Time' :
+                        existingReview.employment_type === 3 ? 'Contract' :
+                            existingReview.employment_type === 4 ? 'Internship' : 'Full-Time',
+                jobTitle: existingReview.role || '',
+                jobRoleId: existingReview.job_role_id || null,
+                startDate: existingReview.working_period_start ? new Date(existingReview.working_period_start).toISOString().split('T')[0] : '',
+                endDate: existingReview.working_period_end ? new Date(existingReview.working_period_end).toISOString().split('T')[0] : '',
+                totalCompanyExperience: existingReview.total_company_experience || 0,
+                location: existingReview.work_location || '',
+                headline: existingReview.review_title || '',
+                pros: existingReview.pros || '',
+                cons: existingReview.cons || '',
+                recommendation: existingReview.recommend_company === 1 ? 'recommended' : existingReview.recommend_company === 2 ? 'neutral' : 'not_recommended',
+                ratings: {
+                    careerGrowth: existingReview.rating_career_growth || 0,
+                    compensation: existingReview.rating_compensation_benefits || 0,
+                    culture: existingReview.rating_culture || 0,
+                    diversity: existingReview.diversity_inclusion || 0
+                },
+                consent: existingReview.is_consent == 1 || existingReview.is_consent === true,
+                isAnonymous: existingReview.is_anonymous ?? true
+            }));
+        } else if (isOpen) {
+            // Reset state if no existing review or opening anew
+            setRating(0);
+            setRoleQuery('');
+            setFormData({
+                employmentStatus: 'current',
+                employmentType: 'Full-Time',
+                jobTitle: '',
+                jobRoleId: null,
+                startDate: '',
+                endDate: '',
+                totalCompanyExperience: 0,
+                location: '',
+                headline: '',
+                pros: '',
+                cons: '',
+                recommendation: null,
+                ratings: { careerGrowth: 0, compensation: 0, culture: 0, diversity: 0 },
+                consent: false,
+                isAnonymous: true
+            });
+        }
+    }, [isOpen, existingReview]);
 
     // --- Job Role Autocomplete ---
     const [roleQuery, setRoleQuery] = useState('');

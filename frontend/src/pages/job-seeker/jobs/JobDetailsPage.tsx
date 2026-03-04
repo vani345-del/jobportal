@@ -28,6 +28,7 @@ import {
     createJobTracking,
     deleteJobTracking,
     updateJobStatus,
+    fetchMyJobs,
     selectMyJobs
 } from '../../../store/slices/myJobsSlice';
 import {
@@ -64,7 +65,15 @@ export default function JobDetailsPage() {
         const jobId = parseInt(id);
         dispatch(fetchJobById(jobId));
         dispatch(fetchRecommendedJobs(5));
-    }, [id, dispatch, navigate]);
+
+        // Fetch user's saved/tracked jobs so bookmark state is accurate
+        (async () => {
+            const token = await getToken({ template: 'careerpanda' });
+            if (token) {
+                dispatch(fetchMyJobs({ token }));
+            }
+        })();
+    }, [id, dispatch, navigate, getToken]);
 
     // Fetch similar jobs when selectedJob loads
     useEffect(() => {
@@ -76,11 +85,16 @@ export default function JobDetailsPage() {
     // Check if job is bookmarked
     useEffect(() => {
         if (selectedJob && myJobs) {
-            // Match by job title and company name since tracked jobs are copies
-            const trackedJob = myJobs.find(j =>
-                j.jobTitle === selectedJob.job_title &&
-                j.companyName === selectedJob.company_name
-            );
+            const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
+            const link = selectedJob.job_link || selectedJob.jobLink || '';
+            const title = selectedJob.job_title || selectedJob.jobTitle || '';
+            const company = selectedJob.company?.company_name || selectedJob.company_name || '';
+            const trackedJob = myJobs.find(j => {
+                if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
+                if (link && j.jobLink && j.jobLink === link) return true;
+                if (j.jobTitle === title && j.companyName === company) return true;
+                return false;
+            });
             setIsBookmarked(!!trackedJob);
         }
     }, [selectedJob, myJobs]);
@@ -89,11 +103,16 @@ export default function JobDetailsPage() {
     const getJobStatus = (): 'saved' | 'applied' | 'interviewed' | 'offered' | 'rejected' | null => {
         if (!selectedJob) return null;
 
-        // Match by job title and company name since tracked jobs are copies
-        const trackedJob = myJobs.find(j =>
-            j.jobTitle === selectedJob.job_title &&
-            j.companyName === selectedJob.company_name
-        );
+        const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
+        const link = selectedJob.job_link || selectedJob.jobLink || '';
+        const title = selectedJob.job_title || selectedJob.jobTitle || '';
+        const company = selectedJob.company?.company_name || selectedJob.company_name || '';
+        const trackedJob = myJobs.find(j => {
+            if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
+            if (link && j.jobLink && j.jobLink === link) return true;
+            if (j.jobTitle === title && j.companyName === company) return true;
+            return false;
+        });
         if (!trackedJob) return null;
 
         // Priority: Offered > Rejected > Interviewed > Applied > Saved
@@ -119,19 +138,29 @@ export default function JobDetailsPage() {
 
             if (isBookmarked) {
                 // Find the tracking entry to get its ID
-                const trackedJob = myJobs.find(j =>
-                    j.jobTitle === selectedJob.job_title &&
-                    j.companyName === selectedJob.company_name
-                );
+                const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
+                const link = selectedJob.job_link || selectedJob.jobLink || '';
+                const title = selectedJob.job_title || selectedJob.jobTitle || '';
+                const company = selectedJob.company?.company_name || selectedJob.company_name || '';
+                const trackedJob = myJobs.find(j => {
+                    if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
+                    if (link && j.jobLink && j.jobLink === link) return true;
+                    if (j.jobTitle === title && j.companyName === company) return true;
+                    return false;
+                });
                 if (trackedJob) {
                     await dispatch(deleteJobTracking({ jobId: trackedJob.id, token })).unwrap();
                     setIsBookmarked(false);
                     setToast({ message: 'Job removed from saved list', type: 'success' });
+                    // Refresh myJobs to stay in sync
+                    dispatch(fetchMyJobs({ token }));
                 }
             } else {
                 await dispatch(createJobTracking({ jobId: selectedJob.id, token })).unwrap();
                 setIsBookmarked(true);
                 setToast({ message: 'Job saved successfully', type: 'success' });
+                // Refresh myJobs to stay in sync
+                dispatch(fetchMyJobs({ token }));
             }
         } catch (error: any) {
             setToast({
@@ -170,7 +199,7 @@ export default function JobDetailsPage() {
             // Check if job is already tracked
             const trackedJob = myJobs.find(j =>
                 j.jobTitle === selectedJob.job_title &&
-                j.companyName === selectedJob.company_name
+                j.companyName === (selectedJob.company?.company_name || selectedJob.company_name)
             );
 
             if (trackedJob) {
@@ -216,7 +245,7 @@ export default function JobDetailsPage() {
             // Check if job is already tracked
             const trackedJob = myJobs.find(j =>
                 j.jobTitle === selectedJob.job_title &&
-                j.companyName === selectedJob.company_name
+                j.companyName === (selectedJob.company?.company_name || selectedJob.company_name)
             );
 
             if (trackedJob) {
@@ -291,6 +320,20 @@ export default function JobDetailsPage() {
 
         // Navigate to template selection (start of the flow)
         navigate('/cover-letters/templates');
+    };
+
+    // Handle Create AI Resume button - Entry Point from Job Details (Requirement 2.2)
+    const handleCreateAIResume = () => {
+        if (!selectedJob) return;
+
+        // Navigate to Job Optimizer input page with job data via URL params
+        const params = new URLSearchParams({
+            jobId: selectedJob.id.toString(),
+            jobTitle: selectedJob.job_title || '',
+            jobDescription: selectedJob.job_description || ''
+        });
+
+        navigate(`/resume-builder/job-optimizer/input?${params.toString()}`);
     };
 
     // Handle recommended job click
@@ -397,6 +440,7 @@ export default function JobDetailsPage() {
                                 job={selectedJob}
                                 onApply={handleApplyNow}
                                 onCoverLetter={handleCoverLetter}
+                                onCreateAIResume={handleCreateAIResume}
                                 onBookmark={handleBookmark}
                                 isBookmarked={isBookmarked}
                                 jobStatus={getJobStatus()}

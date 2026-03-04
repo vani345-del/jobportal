@@ -1,9 +1,10 @@
-import { MapPin, ExternalLink, FileText, Bookmark } from 'lucide-react';
+import { MapPin, ExternalLink, FileText, Bookmark, Star } from 'lucide-react';
 
 interface JobDetailsHeaderProps {
     job: any;
     onApply: () => void;
     onCoverLetter: () => void;
+    onCreateAIResume?: () => void;
     onBookmark: () => void;
     isBookmarked: boolean;
     jobStatus?: 'saved' | 'applied' | 'interviewed' | 'offered' | 'rejected' | null;
@@ -13,6 +14,7 @@ export default function JobDetailsHeader({
     job,
     onApply,
     onCoverLetter,
+    onCreateAIResume,
     onBookmark,
     isBookmarked,
     jobStatus
@@ -125,6 +127,15 @@ export default function JobDetailsHeader({
                                 className={isBookmarked ? 'text-emerald-600' : ''}
                             />
                         </button>
+                        {onCreateAIResume && (
+                            <button
+                                onClick={onCreateAIResume}
+                                className="h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 hover:bg-purple-50 transition-all"
+                            >
+                                <Star size={16} className="fill-[#8B5CF6]" />
+                                Create AI Resume
+                            </button>
+                        )}
                         <button
                             onClick={onCoverLetter}
                             className="h-10 px-5 rounded-xl border border-[#059669] text-[#059669] text-sm font-bold flex items-center gap-2 hover:bg-green-50 transition-all"

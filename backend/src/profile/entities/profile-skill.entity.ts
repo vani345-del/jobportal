@@ -26,4 +26,7 @@ export class ProfileSkill {
 
   @Column({ name: 'last_used_year', type: 'integer', nullable: true })
   last_used_year: number | null;
+
+  @Column({ name: 'resume_category', type: 'varchar', length: 255, nullable: true })
+  resume_category: string | null;
 }

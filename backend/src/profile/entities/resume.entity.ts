@@ -34,20 +34,35 @@ export class Resume {
     @Column({ name: 'version', type: 'integer', default: 1 })
     version: number;
 
-    @Column({ name: 'pdf_path', type: 'text', nullable: true })
-    pdf_path: string;
+    @Column({ name: 'template_id', type: 'bigint', nullable: true })
+    template_id: number;
 
-    @Column({ name: 'is_manual', type: 'boolean', nullable: true })
-    is_manual: boolean;
+    @Column({ name: 'file_name', nullable: true })
+    file_name: string;
+
+    @Column({ name: 'pdf_path', nullable: true })
+    pdf_path: string;
 
     @Column({ name: 'parsed_text', type: 'text', nullable: true })
     parsed_text: string;
 
-    @Column({ name: 'file_name', type: 'varchar', length: 255, nullable: true })
-    file_name: string;
+    @Column({ name: 'is_manual', default: false })
+    is_manual: boolean;
 
-    @Column({ name: 'parsing_failed', type: 'boolean', default: false, nullable: true })
+    @Column({ name: 'parsing_failed', default: false, nullable: true })
     parsing_failed: boolean;
+
+    // Latest ATS analysis score for this resume (0-100). Optional.
+    @Column({ name: 'ats_score', type: 'integer', nullable: true })
+    ats_score: number | null;
+
+    // Full ATS analysis report stored as JSON string. Optional.
+    @Column({ name: 'ats_report', type: 'text', nullable: true })
+    ats_report: string | null;
+
+    // When this resume was last scanned by the ATS evaluator.
+    @CreateDateColumn({ name: 'ats_last_scanned_on', nullable: true })
+    ats_last_scanned_on: Date | null;
 
     @OneToMany(() => Experience, (experience) => experience.resume)
     experiences: Experience[];

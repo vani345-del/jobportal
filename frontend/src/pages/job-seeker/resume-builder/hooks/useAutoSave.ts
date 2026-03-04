@@ -1,0 +1,265 @@
+import { useEffect, useRef, useCallback } from 'react';
+import { useSelector, useDispatch } from 'react-redux';
+import { useAuth } from '@clerk/clerk-react';
+import axios from 'axios';
+import type { RootState, AppDispatch } from '../../../../store';
+import {
+    selectResumeId,
+    selectResumeContent,
+    selectHasUnsavedChanges,
+    setSaving,
+    setSaved,
+    setSaveError,
+    selectIsSaving,
+    selectSaveError,
+    type ResumeContent,
+} from '../../../../store/slices/resume-builder/editorSlice';
+import { resumeBuilderApi, type UpdateResumeDto } from '../api/resumeBuilderApi';
+
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+
+/**
+ * Maps Redux save state to user-friendly status text
+ */
+const getSaveStatusText = (isSaving: boolean, saveError: string | null): string => {
+    if (isSaving) return 'Saving...';
+    if (saveError && !saveError.startsWith('Retrying')) return 'Error';
+    if (saveError && saveError.startsWith('Retrying')) return saveError;
+    return 'Saved';
+};
+
+interface UseAutoSaveOptions {
+    /** Debounce delay in milliseconds (default: 2000ms) */
+    debounceMs?: number;
+    /** Maximum number of retry attempts (default: 3) */
+    maxRetries?: number;
+    /** Whether auto-save is enabled (default: true) */
+    enabled?: boolean;
+}
+
+/**
+ * Converts ResumeContent to UpdateResumeDto format for API calls.
+ * Cleans up empty URLs to prevent validation errors.
+ */
+const contentToDto = (content: ResumeContent): UpdateResumeDto => {
+    // Clean personal info - remove empty URLs
+    const cleanedPersonalInfo = { ...content.personal_info };
+    if (!cleanedPersonalInfo.linkedin || cleanedPersonalInfo.linkedin.trim() === '') {
+        delete cleanedPersonalInfo.linkedin;
+    }
+    if (!cleanedPersonalInfo.website || cleanedPersonalInfo.website.trim() === '') {
+        delete cleanedPersonalInfo.website;
+    }
+
+    // Clean projects - remove empty URLs
+    const cleanedProjects = content.projects?.map(project => {
+        const cleaned = { ...project };
+        if (!cleaned.url || cleaned.url.trim() === '') {
+            delete cleaned.url;
+        }
+        return cleaned;
+    });
+
+    // Clean certifications - remove empty URLs
+    const cleanedCertifications = content.certifications?.map(cert => {
+        const cleaned = { ...cert };
+        if (!cleaned.credential_url || cleaned.credential_url.trim() === '') {
+            delete cleaned.credential_url;
+        }
+        return cleaned;
+    });
+
+    // Clean publications - remove empty URLs
+    const cleanedPublications = content.publications?.map(pub => {
+        const cleaned = { ...pub };
+        if (!cleaned.url || cleaned.url.trim() === '') {
+            delete cleaned.url;
+        }
+        return cleaned;
+    });
+
+    return {
+        headline: content.personal_info.headline,
+        about: content.summary,
+        personal_info: cleanedPersonalInfo,
+        experiences: content.experiences,
+        educations: content.educations,
+        skills: content.skills,
+        projects: cleanedProjects,
+        certifications: cleanedCertifications,
+        publications: cleanedPublications,
+    };
+};
+
+/**
+ * Calculates exponential backoff delay for retry attempts.
+ * Uses delays of 1s, 2s, 4s for attempts 0, 1, 2.
+ */
+const getBackoffDelay = (attempt: number): number => {
+    return Math.pow(2, attempt) * 1000; // 1s, 2s, 4s
+};
+
+/**
+ * Hook for debounced auto-save functionality with retry logic.
+ * 
+ * Features:
+ * - Debounces rapid changes to prevent excessive API calls
+ * - Tracks save status (idle, saving, saved, error)
+ * - Implements retry with exponential backoff on failure (1s, 2s, 4s)
+ * - Dispatches Redux actions to update save state
+ * 
+ * @param options - Configuration options for auto-save behavior
+ * @returns Object containing save status and manual save trigger
+ * 
+ * @example
+ * ```tsx
+ * const { saveStatus, triggerSave } = useAutoSave({ debounceMs: 2000 });
+ * ```
+ */
+export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
+    const { debounceMs = 2000, maxRetries = 3, enabled = true } = options;
+
+    const dispatch = useDispatch<AppDispatch>();
+    const { getToken } = useAuth();
+
+    const resumeId = useSelector((state: RootState) => selectResumeId(state));
+    const content = useSelector((state: RootState) => selectResumeContent(state));
+    const hasUnsavedChanges = useSelector((state: RootState) => selectHasUnsavedChanges(state));
+    const isSaving = useSelector(selectIsSaving);
+    const saveError = useSelector(selectSaveError);
+
+    // Refs to track state across async operations
+    const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const retryCountRef = useRef(0);
+    const contentRef = useRef(content);
+    const isSavingRef = useRef(false);
+
+    // Keep content ref updated
+    useEffect(() => {
+        contentRef.current = content;
+    }, [content]);
+
+    /**
+     * Performs the actual save operation with retry logic.
+     */
+    const performSave = useCallback(async () => {
+        if (!resumeId || isSavingRef.current) {
+            return;
+        }
+
+        isSavingRef.current = true;
+        dispatch(setSaving());
+
+        try {
+            const token = await getToken();
+            if (!token) {
+                throw new Error('Not authenticated');
+            }
+
+            const dto = contentToDto(contentRef.current);
+            await resumeBuilderApi.updateResume(resumeId, dto, token);
+
+            // Success - reset retry count and update state
+            retryCountRef.current = 0;
+            dispatch(setSaved());
+        } catch (error: unknown) {
+            console.error('=== Auto-save Error ===');
+            console.error('Error object:', error);
+            console.error('Error type:', typeof error);
+
+            if (error instanceof Error) {
+                console.error('Error message:', error.message);
+                console.error('Error stack:', error.stack);
+            }
+
+            if (axios.isAxiosError(error)) {
+                console.error('Axios error response:', error.response?.data);
+                console.error('Axios error status:', error.response?.status);
+                console.error('Axios error headers:', error.response?.headers);
+            }
+
+            console.error('Content being saved:', contentRef.current);
+            console.error('Resume ID:', resumeId);
+
+            const errorMessage = error instanceof Error ? error.message : 'Failed to save changes';
+
+            // Check if we should retry
+            if (retryCountRef.current < maxRetries) {
+                const delay = getBackoffDelay(retryCountRef.current);
+                retryCountRef.current += 1;
+
+                // Schedule retry with exponential backoff
+                retryTimeoutRef.current = setTimeout(() => {
+                    isSavingRef.current = false;
+                    performSave();
+                }, delay);
+
+                // Keep saving state during retry
+                dispatch(setSaveError(`Retrying... (attempt ${retryCountRef.current}/${maxRetries})`));
+            } else {
+                // Max retries exceeded - report final error
+                retryCountRef.current = 0;
+                dispatch(setSaveError(errorMessage));
+            }
+        } finally {
+            if (retryCountRef.current === 0) {
+                isSavingRef.current = false;
+            }
+        }
+    }, [resumeId, dispatch, getToken, maxRetries]);
+
+    /**
+     * Triggers a manual save operation.
+     */
+    const triggerSave = useCallback(() => {
+        // Clear any pending debounce
+        if (debounceTimeoutRef.current) {
+            clearTimeout(debounceTimeoutRef.current);
+            debounceTimeoutRef.current = null;
+        }
+        performSave();
+    }, [performSave]);
+
+    // Auto-save effect with debouncing
+    useEffect(() => {
+        if (!enabled || !hasUnsavedChanges || !resumeId) {
+            return;
+        }
+
+        // Clear existing debounce timeout
+        if (debounceTimeoutRef.current) {
+            clearTimeout(debounceTimeoutRef.current);
+        }
+
+        // Schedule debounced save
+        debounceTimeoutRef.current = setTimeout(() => {
+            performSave();
+        }, debounceMs);
+
+        // Cleanup on unmount or dependency change
+        return () => {
+            if (debounceTimeoutRef.current) {
+                clearTimeout(debounceTimeoutRef.current);
+                debounceTimeoutRef.current = null;
+            }
+        };
+    }, [enabled, hasUnsavedChanges, resumeId, debounceMs, performSave]);
+
+    // Cleanup retry timeout on unmount
+    useEffect(() => {
+        return () => {
+            if (retryTimeoutRef.current) {
+                clearTimeout(retryTimeoutRef.current);
+                retryTimeoutRef.current = null;
+            }
+        };
+    }, []);
+
+    return {
+        /** Manually trigger a save operation */
+        triggerSave,
+        /** Current save status text */
+        saveStatus: getSaveStatusText(isSaving, saveError),
+    };
+};

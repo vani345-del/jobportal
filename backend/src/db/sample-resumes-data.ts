@@ -1,0 +1,238 @@
+/**
+ * Sample resume data for template previews
+ * Based on real resume formats with anonymized data
+ */
+
+export const sampleResumesData: Record<string, string>[] = [
+    // Resume 1: Infrastructure/Virtualization Administrator (3 pages)
+    {
+        '{{full_name}}': 'John Smith',
+        '{{first_name}}': 'John',
+        '{{last_name}}': 'Smith',
+        '{{headline}}': 'Virtualization Administrator',
+        '{{email}}': 'john.smith@email.com',
+        '{{phone}}': '(555) 123-4567',
+        '{{linkedin}}': 'linkedin.com/in/johnsmith',
+        '{{website}}': '',
+        '{{address}}': 'Cincinnati, United States',
+        '{{summary}}': 'Results-driven Virtualization Administrator with 8+ years of hands-on experience managing enterprise environments across VMware vSphere, Nutanix AHV, and Microsoft Azure. Skilled in deploying, configuring, and optimizing ESXi hosts, clusters, and virtual machines, as well as supporting Nutanix infrastructure using Prism Central/Prism Element and cluster lifecycle operations. Experienced in backup and recovery using Veeam and Rubrik, and in administering server platforms including Cisco UCS, HPE ProLiant, and Dell PowerEdge.',
+        '{{experiences}}': `
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Infrastructure Engineer</strong>
+                    <span class="experience-dates">02/2024 - Present</span>
+                </div>
+                <span class="company">Tech Solutions Inc | United States</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Managed backup and recovery operations for 500+ virtual machines using Veeam Backup & Replication and Rubrik, achieving 99.99% recovery success rate</li>
+                        <li>Deployed, configured, and maintained VMware vSphere environments (vSphere 6x/7.x/8.x), including vCenter Server, ESXi hosts, clusters, HA, DRS, and vMotion features</li>
+                        <li>Administered ESXi hosts and virtual machines across multi-cluster setups, performing provisioning, patching, upgrades, and resource allocation</li>
+                        <li>Monitored system performance, capacity, and availability using vRealize Operations and native tools</li>
+                        <li>Administered Nutanix environments using Prism Central and Prism Element, monitoring cluster health, capacity trends, and performance</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Virtual Infrastructure Engineer</strong>
+                    <span class="experience-dates">08/2022 - 04/2024</span>
+                </div>
+                <span class="company">University Systems | Cincinnati, United States</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Led troubleshooting and resolution of Veeam Backup & Replication issues, reducing backup job failure rate by 60%</li>
+                        <li>Performed advanced troubleshooting on Cisco UCS environments integrated with VMware</li>
+                        <li>Configured and managed Veeam and Rubrik solutions for enterprise-wide backup, replication, and disaster recovery testing</li>
+                        <li>Used Nutanix Move to migrate virtual machines from VMware/legacy hosts to AHV with minimal downtime</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Senior Software Engineer</strong>
+                    <span class="experience-dates">09/2021 - 07/2022</span>
+                </div>
+                <span class="company">Cloud Services Ltd | Pune, India</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Provided in-depth troubleshooting for Veeam backup failures, including VM snapshot creation/removal errors</li>
+                        <li>Managed daily ESXi host and cluster administration, including performance tuning and capacity planning</li>
+                        <li>Planned and executed patching cycles for RHEL/Ubuntu hosts, validated services post-patch</li>
+                    </ul>
+                </div>
+            </div>
+        `,
+        '{{educations}}': `
+            <div class="education-item">
+                <div class="education-header">
+                    <strong>Master of Science, Information Technology</strong>
+                    <span class="education-dates">2023</span>
+                </div>
+                <span class="institution">University of Cincinnati | GPA - 4.0</span>
+            </div>
+        `,
+        '{{skills}}': 'VMware vSphere, Nutanix AHV, Prism Central, Veeam, Rubrik, Cisco UCS, HPE ProLiant, Dell PowerEdge, AWS, Azure, Terraform, PowerShell, Active Directory, Splunk, Zabbix',
+        '{{projects}}': '',
+        '{{certifications}}': `
+            <div class="certification-item"><strong>Microsoft Azure Administrator</strong></div>
+            <div class="certification-item"><strong>Amazon Cloud Solution Architect Associate</strong></div>
+            <div class="certification-item"><strong>NCP-MCI - Nutanix Certified Professional</strong></div>
+        `,
+        '{{publications}}': '',
+    },
+    // Resume 2: Site Reliability Engineer (1 page)
+    {
+        '{{full_name}}': 'Sarah Johnson',
+        '{{first_name}}': 'Sarah',
+        '{{last_name}}': 'Johnson',
+        '{{headline}}': 'Application Developer (Site Reliability Engineer)',
+        '{{email}}': 'sarah.johnson@email.com',
+        '{{phone}}': '(555) 987-6543',
+        '{{linkedin}}': 'linkedin.com/in/sarahjohnson',
+        '{{website}}': '',
+        '{{address}}': 'New York, NY',
+        '{{summary}}': 'Driven and innovative Site Reliability Engineer with robust experience in automated monitoring, disaster recovery, and high-availability infrastructure. Recognized for strong analytical skills and improving deployment efficiency, maintaining stringent SLA compliance for crucial applications.',
+        '{{experiences}}': `
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Application Developer (Site Reliability Engineer)</strong>
+                    <span class="experience-dates">Aug 2025 - Present</span>
+                </div>
+                <span class="company">Enterprise Solutions Corp, USA</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Built AI/ML-powered automation bot for Kubernetes operations using NLP to automate log analysis and troubleshooting</li>
+                        <li>Led monitoring strategies for Container Services Kubernetes and AWS achieving 30% decrease in downtime using Dynatrace</li>
+                        <li>Designed automated monitoring and incident management workflows using OpsGenie, AWS (SNS, Lambda, Python), reducing MTTR by 35%</li>
+                        <li>Migrated monitoring infrastructure to Infrastructure-as-Code (Terraform), improving reliability by 25%</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Associate Application Developer (Site Reliability Engineer)</strong>
+                    <span class="experience-dates">Jul 2023 - Aug 2025</span>
+                </div>
+                <span class="company">Enterprise Solutions Corp, USA</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Led company-wide Disaster Recovery strategy for critical systems hosted across multiple cloud environments</li>
+                        <li>Built monitoring tools for microservices on Datadog, Splunk, Dynatrace leading to 25% quicker issue detection</li>
+                        <li>Developed automation scripts for CI/CD pipeline (Jenkins) and internal deployments in Python</li>
+                        <li>Led SLO implementation initiative across 8 cloud-based services, achieving 99.5% uptime</li>
+                    </ul>
+                </div>
+            </div>
+        `,
+        '{{educations}}': `
+            <div class="education-item">
+                <div class="education-header">
+                    <strong>Master of Science in Computer Science</strong>
+                    <span class="education-dates">May 2023</span>
+                </div>
+                <span class="institution">Stevens Institute of Technology, New Jersey | GPA: 3.70/4.0</span>
+            </div>
+            <div class="education-item">
+                <div class="education-header">
+                    <strong>Bachelor of Engineering in Electronics and Communication</strong>
+                    <span class="education-dates">June 2020</span>
+                </div>
+                <span class="institution">Sri Krishna College of Engineering and Technology, India | GPA: 8.00/10.0</span>
+            </div>
+        `,
+        '{{skills}}': 'Python, JavaScript, TypeScript, Java, Docker, Kubernetes, Terraform, Linux, Dynatrace, Splunk, Kibana, Datadog, Git, Postman, VSCode, Jenkins, Node.js, React, Angular JS, RESTful Services, HTML, CSS, Bootstrap, AWS Services, Docker, Open Stack, RDS, GCP',
+        '{{projects}}': '',
+        '{{certifications}}': '',
+        '{{publications}}': '',
+    },
+    // Resume 3: Full Stack Developer (2 pages)
+    {
+        '{{full_name}}': 'Michael Chen',
+        '{{first_name}}': 'Michael',
+        '{{last_name}}': 'Chen',
+        '{{headline}}': 'Full Stack Developer',
+        '{{email}}': 'michael.chen@email.com',
+        '{{phone}}': '(555) 456-7890',
+        '{{linkedin}}': 'linkedin.com/in/michaelchen',
+        '{{website}}': 'github.com/michaelchen',
+        '{{address}}': 'New York, New York, USA',
+        '{{summary}}': 'Full Stack Developer with 4+ years designing and delivering high-impact web applications for financial services and capital markets. Expert in React (TypeScript), Python (Flask, Pandas), PostgreSQL & kdb+, containerized services (Docker, Kubernetes), and end-to-end CI/CD pipelines (Jenkins, Git). Built deal analytics platforms processing $8B+ in transaction volume annually, reducing banker workflow time by 55% and accelerating client-facing delivery by 40%.',
+        '{{experiences}}': `
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Fullstack Engineer</strong>
+                    <span class="experience-dates">January 2024 - Present</span>
+                </div>
+                <span class="company">Financial Services LLC</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Built React-based dashboards with TypeScript for real-time data visualization, reducing manual reporting time by 65%</li>
+                        <li>Developed Flask APIs integrated with PostgreSQL to automate client data aggregation workflows</li>
+                        <li>Implemented CI/CD pipelines using Jenkins and Git, automating testing and deployment for 12+ microservices</li>
+                        <li>Deployed containerized applications on Kubernetes with Docker, achieving 99.8% uptime</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Fullstack Engineer</strong>
+                    <span class="experience-dates">July 2021 - July 2023</span>
+                </div>
+                <span class="company">Tech Solutions Private Limited</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Designed and deployed full stack web applications using React frontend and Python Flask backend</li>
+                        <li>Built RESTful APIs with secure OIDC authentication and role-based access control</li>
+                        <li>Engineered automated data processing pipelines using Pandas, reducing manual data entry by 70%</li>
+                        <li>Optimized PostgreSQL database queries and indexing strategies, improving query performance by 45%</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Software Engineer</strong>
+                    <span class="experience-dates">February 2020 - June 2021</span>
+                </div>
+                <span class="company">Tech Solutions Private Limited</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Developed JavaScript-based frontend components integrated with backend APIs</li>
+                        <li>Implemented database migrations and schema optimizations in PostgreSQL</li>
+                        <li>Built Node.js build tools and deployment scripts, streamlining development workflow</li>
+                    </ul>
+                </div>
+            </div>
+        `,
+        '{{educations}}': `
+            <div class="education-item">
+                <div class="education-header">
+                    <strong>M.S. Computer Science</strong>
+                    <span class="education-dates">2023</span>
+                </div>
+                <span class="institution">University of Dayton, Ohio</span>
+            </div>
+        `,
+        '{{skills}}': 'React, JavaScript, TypeScript, HTML/CSS, Python (Flask, Pandas), RESTful APIs, PostgreSQL, kdb+, Docker, Kubernetes, Jenkins, Git, AWS EC2, S3, Node/NPM, Shell scripting, Linux/Unix, OIDC, Kerberos',
+        '{{projects}}': `
+            <div class="project-item">
+                <div class="project-header">
+                    <strong>Client Coverage Automation Platform</strong>
+                </div>
+                <div class="project-description">Developed full stack application using React and Flask to automate banker client coverage workflows, reducing routine task time by 55%</div>
+            </div>
+            <div class="project-item">
+                <div class="project-header">
+                    <strong>Deal Pipeline Analytics Dashboard</strong>
+                </div>
+                <div class="project-description">Created React-based analytics dashboard with TypeScript to visualize deal pipeline metrics, enabling real-time tracking</div>
+            </div>
+        `,
+        '{{certifications}}': `
+            <div class="certification-item"><strong>AWS Certified Machine Learning - Specialty</strong></div>
+            <div class="certification-item"><strong>Google Cloud Professional Machine Learning Engineer (In Progress)</strong></div>
+            <div class="certification-item"><strong>Cisco Certified Network Associate (CCNA)</strong></div>
+        `,
+        '{{publications}}': '',
+    },
+];

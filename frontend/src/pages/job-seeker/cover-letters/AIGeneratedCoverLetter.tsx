@@ -16,7 +16,7 @@ import {
     deleteCoverLetter,
 } from '../../../store/slices/cover-letters/coverLettersSlice';
 import type { AppDispatch } from '../../../store';
-import { selectTemplate } from '../../../store/slices/cover-letters/wizardSlice';
+import { selectTemplate, selectSelectedTemplateId } from '../../../store/slices/cover-letters/wizardSlice';
 
 export const AIGeneratedCoverLetter: React.FC = () => {
     const navigate = useNavigate();
@@ -27,6 +27,7 @@ export const AIGeneratedCoverLetter: React.FC = () => {
     const templatesStatus = useSelector(selectTemplatesStatus);
     const coverLetters = useSelector(selectCoverLetters);
     const coverLettersStatus = useSelector(selectCoverLettersStatus);
+    const selectedTemplateId = useSelector(selectSelectedTemplateId);
 
 
 
@@ -207,9 +208,6 @@ export const AIGeneratedCoverLetter: React.FC = () => {
 
                 {/* ═══════════ COVER LETTER TEMPLATES ═══════════ */}
                 <section style={{ marginBottom: '48px' }}>
-                    <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#111827', marginBottom: '4px' }}>Cover Letter Templates</h2>
-                    <p style={{ fontSize: '14px', color: '#6b7280', marginBottom: '24px' }}>Choose a template to design a polished Cover Letter</p>
-
                     {templatesStatus === 'loading' ? (
                         <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
                             <div style={{
@@ -219,22 +217,32 @@ export const AIGeneratedCoverLetter: React.FC = () => {
                             }} />
                         </div>
                     ) : templatesStatus === 'succeeded' && templates.length > 0 ? (
-                        <div className="templates-grid" style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(3, 1fr)',
-                            gap: '24px',
-                        }}>
-                            {templates.slice(0, 3).map((template) => (
-                                <TemplateCard
-                                    key={template.id}
-                                    template={template}
-                                    onUse={() => {
-                                        dispatch(selectTemplate(template.id));
-                                        navigate('/cover-letters/resumes');
-                                    }}
-                                />
-                            ))}
-                        </div>
+                        <section style={{ marginBottom: '64px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+                                <div>
+                                    <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#111827', margin: 0 }}>Choose a Template</h2>
+                                    <p style={{ color: '#6B7280', fontSize: '14px', marginTop: '4px' }}>Select a professional layout for your cover letter</p>
+                                </div>
+                            </div>
+
+                            <div style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                                gap: '24px',
+                            }}>
+                                {templates.map((template) => (
+                                    <TemplateCard
+                                        key={template.id}
+                                        template={template}
+                                        isSelected={selectedTemplateId === template.id}
+                                        onUse={(id) => {
+                                            dispatch(selectTemplate(id));
+                                            navigate('/cover-letters/resumes');
+                                        }}
+                                    />
+                                ))}
+                            </div>
+                        </section>
                     ) : (
                         <div style={{
                             background: '#f9fafb', border: '2px dashed #d1d5db', borderRadius: '16px',

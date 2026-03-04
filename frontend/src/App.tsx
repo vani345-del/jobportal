@@ -1,5 +1,4 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { lazy, Suspense } from 'react'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
@@ -18,37 +17,31 @@ import UserSync from './components/UserSync'
 import ProfilePage from './pages/job-seeker/ProfilePage'
 import PlaceholderPage from './pages/job-seeker/PlaceholderPage'
 import JobPage from './pages/job-seeker/jobs/JobPage'
+import JobDetailsPage from './pages/job-seeker/jobs/JobDetailsPage'
 import MyJobs from './pages/job-seeker/MyJobs'
 import Companies from './pages/job-seeker/companies/Companies'
 import CompanyDetails from './pages/job-seeker/companies/CompanyDetails'
 import AddSalary from './pages/job-seeker/companies/AddSalary'
 import AddBenefits from './pages/job-seeker/companies/AddBenefits'
 import CareerHub from './pages/job-seeker/CareerHub'
+import AtsLandingPage from './pages/job-seeker/ats/AtsLandingPage'
+import AtsAnalyzePage from './pages/job-seeker/ats/AtsAnalyzePage'
+import AtsGeneratingPage from './pages/job-seeker/ats/AtsGeneratingPage'
+import AtsReportPage from './pages/job-seeker/ats/AtsReportPage'
 import SuccessStories from './pages/job-seeker/SuccessStories'
 import ResumeBuilder from './pages/job-seeker/ResumeBuilder'
-
-// Cover Letters Pages
-import { AIGeneratedCoverLetter } from './pages/job-seeker/cover-letters/AIGeneratedCoverLetter'
-import { TemplateSelection } from './pages/job-seeker/cover-letters/TemplateSelection'
-import { ResumeSelection } from './pages/job-seeker/cover-letters/ResumeSelection'
-import { JobDetailsForm } from './pages/job-seeker/cover-letters/JobDetailsForm'
-import { GenerationProgress } from './pages/job-seeker/cover-letters/GenerationProgress'
-import { CoverLetterEditor } from './pages/job-seeker/cover-letters/CoverLetterEditor'
-import { CoverLetterSuccess } from './pages/job-seeker/cover-letters/CoverLetterSuccess'
-import { MyCoverLetters } from './pages/job-seeker/cover-letters/MyCoverLetters'
-
-// Lazy load JobDetailsPage for code splitting
-const JobDetailsPage = lazy(() => import('./pages/job-seeker/jobs/JobDetailsPage'))
-
-// Loading fallback component
-const LoadingFallback = () => (
-  <div className="min-h-screen bg-[#F3F1E4] flex items-center justify-center">
-    <div className="text-center">
-      <div className="w-16 h-16 border-4 border-[#059669] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-      <p className="text-gray-600 font-semibold">Loading...</p>
-    </div>
-  </div>
-)
+import { TemplateSelection, ResumeEditor, ResumeSuccess, ResumeDirectory } from './pages/job-seeker/resume-builder'
+import { JobInputForm, TemplateSelector, OptimizationProgress, AIResumeReview } from './pages/job-seeker/resume-builder/job-optimizer'
+import {
+  MyCoverLetters,
+  CoverLetterTemplateSelection,
+  ResumeSelection,
+  JobDetailsForm,
+  GenerationProgress,
+  CoverLetterEditor,
+  CoverLetterSuccess,
+  AIGeneratedCoverLetter
+} from './pages/job-seeker/cover-letters'
 
 export default function App() {
   return (
@@ -71,22 +64,8 @@ export default function App() {
               </Route>
 
               {/* Feature Pages - PROTECTED */}
-              <Route path="/job-seeker/jobs" element={<ProtectedRoute><JobPage /></ProtectedRoute>} />
-              <Route path="/job-seeker/jobs/:id" element={
-                <ProtectedRoute>
-                  <Suspense fallback={<LoadingFallback />}>
-                    <JobDetailsPage />
-                  </Suspense>
-                </ProtectedRoute>
-              } />
               <Route path="/jobs" element={<ProtectedRoute><JobPage /></ProtectedRoute>} />
-              <Route path="/jobs/:id" element={
-                <ProtectedRoute>
-                  <Suspense fallback={<LoadingFallback />}>
-                    <JobDetailsPage />
-                  </Suspense>
-                </ProtectedRoute>
-              } />
+              <Route path="/jobs/:id" element={<ProtectedRoute><JobDetailsPage /></ProtectedRoute>} />
               <Route path="/my-jobs" element={<ProtectedRoute><MyJobs /></ProtectedRoute>} />
               <Route path="/companies" element={<ProtectedRoute><Companies /></ProtectedRoute>} />
               <Route path="/companies/:id" element={<ProtectedRoute><CompanyDetails /></ProtectedRoute>} />
@@ -96,19 +75,30 @@ export default function App() {
               <Route path="/resources" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
               <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />
               <Route path="/resume-builder" element={<ProtectedRoute><ResumeBuilder /></ProtectedRoute>} />
+              <Route path="/resume-builder/templates" element={<ProtectedRoute><TemplateSelection /></ProtectedRoute>} />
+              <Route path="/resume-builder/editor/:id" element={<ProtectedRoute><ResumeEditor /></ProtectedRoute>} />
+              <Route path="/resume-builder/success/:id" element={<ProtectedRoute><ResumeSuccess /></ProtectedRoute>} />
+              <Route path="/resume-builder/directory" element={<ProtectedRoute><ResumeDirectory /></ProtectedRoute>} />
+              <Route path="/resume-builder/job-optimizer/input" element={<ProtectedRoute><JobInputForm /></ProtectedRoute>} />
+              <Route path="/resume-builder/job-optimizer/select-template" element={<ProtectedRoute><TemplateSelector /></ProtectedRoute>} />
+              <Route path="/resume-builder/job-optimizer/progress" element={<ProtectedRoute><OptimizationProgress /></ProtectedRoute>} />
+              <Route path="/resume-builder/job-optimizer/review" element={<ProtectedRoute><AIResumeReview /></ProtectedRoute>} />
               <Route path="/notifications" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
-              <Route path="/ats-check" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
+              <Route path="/ats-check" element={<ProtectedRoute><AtsLandingPage /></ProtectedRoute>} />
+              <Route path="/ats-check/analyze" element={<ProtectedRoute><AtsAnalyzePage /></ProtectedRoute>} />
+              <Route path="/ats-check/generating" element={<ProtectedRoute><AtsGeneratingPage /></ProtectedRoute>} />
+              <Route path="/ats-check/report/:resumeId" element={<ProtectedRoute><AtsReportPage /></ProtectedRoute>} />
               <Route path="/consultation" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
 
-              {/* Cover Letters Routes - PROTECTED */}
+              {/* Cover Letter Routes */}
               <Route path="/cover-letters" element={<ProtectedRoute><AIGeneratedCoverLetter /></ProtectedRoute>} />
-              <Route path="/cover-letters/templates" element={<ProtectedRoute><TemplateSelection /></ProtectedRoute>} />
+              <Route path="/cover-letters/list" element={<ProtectedRoute><MyCoverLetters /></ProtectedRoute>} />
+              <Route path="/cover-letters/templates" element={<ProtectedRoute><CoverLetterTemplateSelection /></ProtectedRoute>} />
               <Route path="/cover-letters/resumes" element={<ProtectedRoute><ResumeSelection /></ProtectedRoute>} />
               <Route path="/cover-letters/job-details" element={<ProtectedRoute><JobDetailsForm /></ProtectedRoute>} />
               <Route path="/cover-letters/generating" element={<ProtectedRoute><GenerationProgress /></ProtectedRoute>} />
               <Route path="/cover-letters/editor/:id" element={<ProtectedRoute><CoverLetterEditor /></ProtectedRoute>} />
               <Route path="/cover-letters/success/:id" element={<ProtectedRoute><CoverLetterSuccess /></ProtectedRoute>} />
-              <Route path="/cover-letters/my-cover-letters" element={<ProtectedRoute><MyCoverLetters /></ProtectedRoute>} />
 
               {/* Public Marketing/Auth Routes */}
               <Route path="/features" element={<Home />} />

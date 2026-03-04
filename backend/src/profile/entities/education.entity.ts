@@ -1,5 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn, UpdateDateColumn } from 'typeorm';
 import { Resume } from './resume.entity';
+import { FieldOfStudy } from './field-of-study.entity';
 
 @Entity({ name: 'educations', schema: 'cp' })
 export class Education {
@@ -19,8 +20,12 @@ export class Education {
     @Column({ name: 'degree', nullable: true })
     degree: string;
 
-    @Column({ name: 'field_of_study_id', type: 'int', nullable: true })
+    @Column({ name: 'field_of_study_id', type: 'bigint', nullable: true })
     field_of_study_id: number;
+
+    @ManyToOne(() => FieldOfStudy, { eager: false })
+    @JoinColumn({ name: 'field_of_study_id' })
+    field_of_study: FieldOfStudy;
 
     @Column({ name: 'start_date', type: 'date', nullable: true })
     start_date: Date;

@@ -8,12 +8,17 @@ import publicationReducer from './slices/profile/publicationSlice';
 import companiesReducer from './slices/companiesSlice';
 import jobsReducer from './slices/jobsSlice';
 import myJobsReducer from './slices/myJobsSlice';
-import templatesReducer from './slices/cover-letters/templatesSlice';
-import resumesReducer from './slices/cover-letters/resumesSlice';
+import {
+    resumeTemplatesReducer,
+    resumeEditorReducer,
+    resumesReducer,
+    jobOptimizerReducer,
+} from './slices/resume-builder';
 import coverLettersReducer from './slices/cover-letters/coverLettersSlice';
+import coverLetterEditorReducer from './slices/cover-letters/editorSlice';
+import coverLetterResumesReducer from './slices/cover-letters/resumesSlice';
+import coverLetterTemplatesReducer from './slices/cover-letters/templatesSlice';
 import wizardReducer from './slices/cover-letters/wizardSlice';
-import editorReducer from './slices/cover-letters/editorSlice';
-import { statePersistenceMiddleware } from './middleware/statePersistenceMiddleware';
 
 const store = configureStore({
     reducer: {
@@ -24,16 +29,18 @@ const store = configureStore({
         certifications: certificationReducer,
         publications: publicationReducer,
         jobs: jobsReducer,
-        companies: companiesReducer,
         myJobs: myJobsReducer,
-        templates: templatesReducer,
+        companies: companiesReducer,
+        resumeTemplates: resumeTemplatesReducer,
+        resumeEditor: resumeEditorReducer,
         resumes: resumesReducer,
+        jobOptimizer: jobOptimizerReducer,
         coverLetters: coverLettersReducer,
+        coverLetterEditor: coverLetterEditorReducer,
+        coverLetterResumes: coverLetterResumesReducer,
+        coverLetterTemplates: coverLetterTemplatesReducer,
         wizard: wizardReducer,
-        editor: editorReducer,
     },
-    middleware: (getDefaultMiddleware) =>
-        getDefaultMiddleware().concat(statePersistenceMiddleware),
 });
 
 export type RootState = ReturnType<typeof store.getState>;

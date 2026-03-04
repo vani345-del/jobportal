@@ -10,6 +10,7 @@ import {
     selectCoverLettersError,
     type CoverLetter,
 } from '../../../store/slices/cover-letters/coverLettersSlice';
+import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { EmptyState } from './components/EmptyState';
 import { useTemplateRenderer } from './hooks/useTemplateRenderer';
 import type { AppDispatch } from '../../../store';
@@ -184,135 +185,90 @@ export const MyCoverLetters: React.FC = () => {
     }
 
     return (
-        <div className="my-cover-letters min-h-screen bg-gradient-to-br from-green-50 to-white py-8">
-            <div className="mx-auto max-w-6xl px-4">
-                {/* Header */}
-                <div className="mb-8">
-                    <h1 className="mb-2 text-3xl font-bold text-gray-900">
-                        My Cover Letters
-                    </h1>
-                    <p className="text-gray-600">
-                        Manage and edit your AI-generated cover letters
-                    </p>
-                </div>
-
-                {/* Success Notification */}
-                {successMessage && (
-                    <div className="mb-6 rounded-lg bg-green-50 p-4 border border-green-200">
-                        <div className="flex">
-                            <div className="flex-shrink-0">
-                                <svg
-                                    className="h-5 w-5 text-green-400"
-                                    fill="currentColor"
-                                    viewBox="0 0 20 20"
-                                >
-                                    <path
-                                        fillRule="evenodd"
-                                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                                        clipRule="evenodd"
-                                    />
-                                </svg>
-                            </div>
-                            <div className="ml-3">
-                                <p className="text-sm font-medium text-green-800">{successMessage}</p>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Error State */}
-                {status === 'failed' && (
-                    <div className="rounded-lg bg-red-50 p-4 border border-red-200">
-                        <p className="text-sm text-red-800">
-                            {error || 'Failed to load cover letters'}
+        <div className="min-h-screen bg-[#F3F1E4] font-sans">
+            <DashboardNavbar />
+            <div className="my-cover-letters py-8">
+                <div className="mx-auto max-w-6xl px-4">
+                    {/* Header */}
+                    <div className="mb-8">
+                        <h1 className="mb-2 text-3xl font-bold text-gray-900">
+                            My Cover Letters
+                        </h1>
+                        <p className="text-gray-600">
+                            Manage and edit your AI-generated cover letters
                         </p>
                     </div>
-                )}
 
-                {/* Empty State */}
-                {status === 'succeeded' && coverLetters.length === 0 && <EmptyState />}
+                    {/* Success Notification */}
+                    {successMessage && (
+                        <div className="mb-6 rounded-lg bg-green-50 p-4 border border-green-200">
+                            <div className="flex">
+                                <div className="flex-shrink-0">
+                                    <svg
+                                        className="h-5 w-5 text-green-400"
+                                        fill="currentColor"
+                                        viewBox="0 0 20 20"
+                                    >
+                                        <path
+                                            fillRule="evenodd"
+                                            d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                            clipRule="evenodd"
+                                        />
+                                    </svg>
+                                </div>
+                                <div className="ml-3">
+                                    <p className="text-sm font-medium text-green-800">{successMessage}</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
 
-                {/* Cover Letters List */}
-                {status === 'succeeded' && coverLetters.length > 0 && (
-                    <div className="space-y-4">
-                        {coverLetters.map((coverLetter) => (
-                            <div
-                                key={coverLetter.id}
-                                className="rounded-xl border border-gray-200 bg-white p-6 shadow-md transition-all hover:shadow-lg hover:border-green-300"
-                            >
-                                <div className="flex items-start justify-between">
-                                    <div className="flex-1">
-                                        <h3 className="mb-1 text-lg font-semibold text-gray-900">
-                                            {coverLetter.job_title}
-                                        </h3>
-                                        <p className="mb-2 text-sm font-medium text-green-600">
-                                            {coverLetter.company_name}
-                                        </p>
-                                        <div className="flex items-center space-x-4 text-xs text-gray-500">
-                                            <span>
-                                                Created: {formatDate(coverLetter.created_at)}
-                                            </span>
-                                            {coverLetter.updated_at !== coverLetter.created_at && (
+                    {/* Error State */}
+                    {status === 'failed' && (
+                        <div className="rounded-lg bg-red-50 p-4 border border-red-200">
+                            <p className="text-sm text-red-800">
+                                {error || 'Failed to load cover letters'}
+                            </p>
+                        </div>
+                    )}
+
+                    {/* Empty State */}
+                    {status === 'succeeded' && coverLetters.length === 0 && <EmptyState />}
+
+                    {/* Cover Letters List */}
+                    {status === 'succeeded' && coverLetters.length > 0 && (
+                        <div className="space-y-4">
+                            {coverLetters.map((coverLetter) => (
+                                <div
+                                    key={coverLetter.id}
+                                    className="rounded-xl border border-gray-200 bg-white p-6 shadow-md transition-all hover:shadow-lg hover:border-green-300"
+                                >
+                                    <div className="flex items-start justify-between">
+                                        <div className="flex-1">
+                                            <h3 className="mb-1 text-lg font-semibold text-gray-900">
+                                                {coverLetter.job_title}
+                                            </h3>
+                                            <p className="mb-2 text-sm font-medium text-green-600">
+                                                {coverLetter.company_name}
+                                            </p>
+                                            <div className="flex items-center space-x-4 text-xs text-gray-500">
                                                 <span>
-                                                    Updated: {formatDate(coverLetter.updated_at)}
+                                                    Created: {formatDate(coverLetter.created_at)}
                                                 </span>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {/* Actions */}
-                                    <div className="flex items-center space-x-2">
-                                        <button
-                                            onClick={() => handlePreview(coverLetter)}
-                                            className="rounded-lg border-2 border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 hover:border-green-500 transition-all"
-                                            title="Preview"
-                                        >
-                                            <svg
-                                                className="h-5 w-5"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                viewBox="0 0 24 24"
-                                            >
-                                                <path
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                    strokeWidth={2}
-                                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                                                />
-                                                <path
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                    strokeWidth={2}
-                                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                                                />
-                                            </svg>
-                                        </button>
-                                        <button
-                                            onClick={() => handleEdit(coverLetter.id)}
-                                            className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 shadow-md hover:shadow-lg transition-all"
-                                        >
-                                            Edit
-                                        </button>
-                                        {deleteConfirm === coverLetter.id ? (
-                                            <div className="flex items-center space-x-2">
-                                                <button
-                                                    onClick={() => handleDelete(coverLetter.id)}
-                                                    className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 shadow-md transition-all"
-                                                >
-                                                    Confirm
-                                                </button>
-                                                <button
-                                                    onClick={() => setDeleteConfirm(null)}
-                                                    className="rounded-lg border-2 border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
-                                                >
-                                                    Cancel
-                                                </button>
+                                                {coverLetter.updated_at !== coverLetter.created_at && (
+                                                    <span>
+                                                        Updated: {formatDate(coverLetter.updated_at)}
+                                                    </span>
+                                                )}
                                             </div>
-                                        ) : (
+                                        </div>
+
+                                        {/* Actions */}
+                                        <div className="flex items-center space-x-2">
                                             <button
-                                                onClick={() => setDeleteConfirm(coverLetter.id)}
-                                                className="rounded-lg border-2 border-red-300 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition-all"
-                                                title="Delete"
+                                                onClick={() => handlePreview(coverLetter)}
+                                                className="rounded-lg border-2 border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 hover:border-green-500 transition-all"
+                                                title="Preview"
                                             >
                                                 <svg
                                                     className="h-5 w-5"
@@ -324,55 +280,103 @@ export const MyCoverLetters: React.FC = () => {
                                                         strokeLinecap="round"
                                                         strokeLinejoin="round"
                                                         strokeWidth={2}
-                                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                                                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                                    />
+                                                    <path
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        strokeWidth={2}
+                                                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
                                                     />
                                                 </svg>
                                             </button>
-                                        )}
+                                            <button
+                                                onClick={() => handleEdit(coverLetter.id)}
+                                                className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 shadow-md hover:shadow-lg transition-all"
+                                            >
+                                                Edit
+                                            </button>
+                                            {deleteConfirm === coverLetter.id ? (
+                                                <div className="flex items-center space-x-2">
+                                                    <button
+                                                        onClick={() => handleDelete(coverLetter.id)}
+                                                        className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 shadow-md transition-all"
+                                                    >
+                                                        Confirm
+                                                    </button>
+                                                    <button
+                                                        onClick={() => setDeleteConfirm(null)}
+                                                        className="rounded-lg border-2 border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <button
+                                                    onClick={() => setDeleteConfirm(coverLetter.id)}
+                                                    className="rounded-lg border-2 border-red-300 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition-all"
+                                                    title="Delete"
+                                                >
+                                                    <svg
+                                                        className="h-5 w-5"
+                                                        fill="none"
+                                                        stroke="currentColor"
+                                                        viewBox="0 0 24 24"
+                                                    >
+                                                        <path
+                                                            strokeLinecap="round"
+                                                            strokeLinejoin="round"
+                                                            strokeWidth={2}
+                                                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                                                        />
+                                                    </svg>
+                                                </button>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                        ))}
-                    </div>
-                )}
+                            ))}
+                        </div>
+                    )}
 
-                {/* Create New Button */}
-                {status === 'succeeded' && coverLetters.length > 0 && (
-                    <div className="mt-8 text-center">
-                        <button
-                            onClick={() => navigate('/cover-letters')}
-                            className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-3 text-sm font-semibold text-white hover:bg-green-700 shadow-md hover:shadow-lg transition-all"
-                        >
-                            <svg
-                                className="h-5 w-5"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
+                    {/* Create New Button */}
+                    {status === 'succeeded' && coverLetters.length > 0 && (
+                        <div className="mt-8 text-center">
+                            <button
+                                onClick={() => navigate('/cover-letters')}
+                                className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-3 text-sm font-semibold text-white hover:bg-green-700 shadow-md hover:shadow-lg transition-all"
                             >
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M12 4v16m8-8H4"
-                                />
-                            </svg>
-                            Create New Cover Letter
-                        </button>
-                    </div>
-                )}
-            </div>
+                                <svg
+                                    className="h-5 w-5"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M12 4v16m8-8H4"
+                                    />
+                                </svg>
+                                Create New Cover Letter
+                            </button>
+                        </div>
+                    )}
 
-            {/* Preview Modal */}
-            {previewCoverLetter && (
-                <PreviewModal
-                    coverLetter={previewCoverLetter}
-                    htmlTemplate={previewTemplate}
-                    onClose={() => {
-                        setPreviewCoverLetter(null);
-                        setPreviewTemplate('');
-                    }}
-                />
-            )}
+                    {/* Preview Modal */}
+                    {previewCoverLetter && (
+                        <PreviewModal
+                            coverLetter={previewCoverLetter}
+                            htmlTemplate={previewTemplate}
+                            onClose={() => {
+                                setPreviewCoverLetter(null);
+                                setPreviewTemplate('');
+                            }}
+                        />
+                    )}
+                </div>
+            </div>
         </div>
     );
 };

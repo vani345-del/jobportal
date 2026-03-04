@@ -525,7 +525,12 @@ const companiesSlice = createSlice({
         // Submit Company Review
         builder.addCase(submitCompanyReview.fulfilled, (state, action) => {
             if (state.companyReviews) {
-                state.companyReviews.unshift(action.payload);
+                const existingIndex = state.companyReviews.findIndex((r: any) => r.id === action.payload.id);
+                if (existingIndex !== -1) {
+                    state.companyReviews[existingIndex] = action.payload;
+                } else {
+                    state.companyReviews.unshift(action.payload);
+                }
             } else {
                 state.companyReviews = [action.payload];
             }

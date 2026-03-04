@@ -44,16 +44,16 @@ export const fetchTemplates = createAsyncThunk(
     'templates/fetchTemplates',
     async (token: string, { rejectWithValue, getState }) => {
         try {
-            const state = getState() as { templates: TemplatesState };
+            const state = getState() as { coverLetterTemplates: TemplatesState };
             const now = Date.now();
 
             // Check if cache is still valid
             if (
-                state.templates.lastFetched &&
-                now - state.templates.lastFetched < CACHE_DURATION &&
-                state.templates.templates.length > 0
+                state.coverLetterTemplates.lastFetched &&
+                now - state.coverLetterTemplates.lastFetched < CACHE_DURATION &&
+                state.coverLetterTemplates.templates.length > 0
             ) {
-                return state.templates.templates;
+                return state.coverLetterTemplates.templates;
             }
 
             const response = await axios.get(`${API_URL}/cover-letters/templates`, {
@@ -99,10 +99,10 @@ const templatesSlice = createSlice({
 export const { clearTemplatesCache } = templatesSlice.actions;
 
 // Selectors
-export const selectTemplates = (state: { templates: TemplatesState }) => state.templates.templates;
-export const selectTemplatesStatus = (state: { templates: TemplatesState }) => state.templates.status;
-export const selectTemplatesError = (state: { templates: TemplatesState }) => state.templates.error;
-export const selectTemplateById = (state: { templates: TemplatesState }, id: number) =>
-    state.templates.templates.find((t) => t.id === id);
+export const selectTemplates = (state: { coverLetterTemplates: TemplatesState }) => state.coverLetterTemplates.templates;
+export const selectTemplatesStatus = (state: { coverLetterTemplates: TemplatesState }) => state.coverLetterTemplates.status;
+export const selectTemplatesError = (state: { coverLetterTemplates: TemplatesState }) => state.coverLetterTemplates.error;
+export const selectTemplateById = (state: { coverLetterTemplates: TemplatesState }, id: number) =>
+    state.coverLetterTemplates.templates.find((t) => t.id === id);
 
 export default templatesSlice.reducer;

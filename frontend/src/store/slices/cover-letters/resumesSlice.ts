@@ -141,12 +141,12 @@ const resumesSlice = createSlice({
 export const { clearUploadError } = resumesSlice.actions;
 
 // Selectors
-export const selectResumes = (state: { resumes: ResumesState }) => state.resumes.resumes;
-export const selectResumesStatus = (state: { resumes: ResumesState }) => state.resumes.status;
-export const selectResumesError = (state: { resumes: ResumesState }) => state.resumes.error;
-export const selectUploadStatus = (state: { resumes: ResumesState }) => state.resumes.uploadStatus;
-export const selectUploadError = (state: { resumes: ResumesState }) => state.resumes.uploadError;
-export const selectResumeById = (state: { resumes: ResumesState }, id: number) =>
-    state.resumes.resumes.find((r) => r.id === id);
+export const selectResumes = (state: { coverLetterResumes: ResumesState }) => state.coverLetterResumes.resumes;
+export const selectResumesStatus = (state: { coverLetterResumes: ResumesState }) => state.coverLetterResumes.status;
+export const selectResumesError = (state: { coverLetterResumes: ResumesState }) => state.coverLetterResumes.error;
+export const selectUploadStatus = (state: { coverLetterResumes: ResumesState }) => state.coverLetterResumes.uploadStatus;
+export const selectUploadError = (state: { coverLetterResumes: ResumesState }) => state.coverLetterResumes.uploadError;
+export const selectResumeById = (state: { coverLetterResumes: ResumesState }, id: number) =>
+    state.coverLetterResumes.resumes.find((r) => r.id === id);
 
 export default resumesSlice.reducer;

@@ -1,0 +1,567 @@
+import React, { useState } from 'react';
+import { useSelector, useDispatch } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
+import type { RootState, AppDispatch } from '../../../../store';
+import {
+    selectResumeId,
+    selectTemplateId,
+    selectSelectedFont,
+    selectIsSaving,
+    selectHasUnsavedChanges,
+    setSelectedFont,
+    setTemplateId,
+} from '../../../../store/slices/resume-builder/editorSlice';
+import {
+    selectResumeTemplates,
+} from '../../../../store/slices/resume-builder/templatesSlice';
+import { resumeBuilderApi } from '../api/resumeBuilderApi';
+import { useAutoSave } from '../hooks/useAutoSave';
+
+/**
+ * Available fonts for the resume.
+ */
+const AVAILABLE_FONTS = [
+    'Arial',
+    'Times New Roman',
+    'Georgia',
+    'Verdana',
+    'Helvetica',
+    'Calibri',
+    'Cambria',
+    'Garamond',
+    'Trebuchet MS',
+    'Palatino Linotype',
+];
+
+interface EditorControlsProps {
+    /** Whether undo is available */
+    canUndo: boolean;
+    /** Whether redo is available */
+    canRedo: boolean;
+    /** Callback for undo action */
+    onUndo: () => void;
+    /** Callback for redo action */
+    onRedo: () => void;
+}
+
+/**
+ * EditorControls Component
+ * 
+ * Provides controls for the resume editor:
+ * - Font Selection dropdown
+ * - Change Template dropdown
+ * - Undo/Redo buttons
+ * - Save button (save as draft)
+ * - Finish button (finalize and generate PDF)
+ * 
+ * Requirements: 6.1, 6.3, 6.5, 6.8, 6.9
+ */
+const EditorControls: React.FC<EditorControlsProps> = ({
+    canUndo,
+    canRedo,
+    onUndo,
+    onRedo,
+}) => {
+    const dispatch = useDispatch<AppDispatch>();
+    const navigate = useNavigate();
+    const { triggerSave } = useAutoSave();
+
+    // Redux state
+    const resumeId = useSelector((state: RootState) => selectResumeId(state));
+    const currentTemplateId = useSelector((state: RootState) => selectTemplateId(state));
+    const selectedFont = useSelector((state: RootState) => selectSelectedFont(state));
+    const isSaving = useSelector((state: RootState) => selectIsSaving(state));
+    const hasUnsavedChanges = useSelector((state: RootState) => selectHasUnsavedChanges(state));
+    const templates = useSelector((state: RootState) => selectResumeTemplates(state));
+
+    // Local state
+    const [isFinishing, setIsFinishing] = useState(false);
+    const [isSwitchingTemplate, setIsSwitchingTemplate] = useState(false);
+    const [finishError, setFinishError] = useState<string | null>(null);
+
+    /**
+     * Handle font selection change.
+     * Requirement 6.1: Font Selection dropdown
+     */
+    const handleFontChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+        dispatch(setSelectedFont(event.target.value));
+    };
+
+    /**
+     * Handle template change.
+     * Requirement 6.3: Change Template dropdown
+     */
+    const handleTemplateChange = async (event: React.ChangeEvent<HTMLSelectElement>) => {
+        const newTemplateId = parseInt(event.target.value, 10);
+        if (isNaN(newTemplateId) || newTemplateId === currentTemplateId || !resumeId) {
+            return;
+        }
+
+        setIsSwitchingTemplate(true);
+        try {
+            await resumeBuilderApi.switchTemplate(resumeId, { template_id: newTemplateId });
+            dispatch(setTemplateId(newTemplateId));
+        } catch (error) {
+            console.error('Failed to switch template:', error);
+        } finally {
+            setIsSwitchingTemplate(false);
+        }
+    };
+
+    /**
+     * Handle save button click.
+     * Requirement 6.8: Save button saves current resume as draft
+     */
+    const handleSave = () => {
+        triggerSave();
+    };
+
+    /**
+     * Handle finish button click.
+     * Requirement 6.9: Finish button saves, generates PDF, and redirects
+     */
+    const handleFinish = async () => {
+        if (!resumeId) return;
+
+        setIsFinishing(true);
+        setFinishError(null);
+        try {
+            // First save any pending changes
+            triggerSave();
+
+            // Then finalize the resume
+            await resumeBuilderApi.finishResume(resumeId);
+
+            // Navigate to success page
+            navigate(`/resume-builder/success/${resumeId}`);
+        } catch (error: any) {
+            console.error('Failed to finish resume:', error);
+            setFinishError(error.response?.data?.message || 'Failed to generate PDF. Please try again.');
+            setIsFinishing(false);
+        }
+    };
+
+    /**
+     * Handle retry finish after error.
+     */
+    const handleRetryFinish = () => {
+        setFinishError(null);
+        handleFinish();
+    };
+
+    // Common button styles
+    const buttonBaseStyle: React.CSSProperties = {
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '8px 16px',
+        borderRadius: '6px',
+        fontSize: '14px',
+        fontWeight: 500,
+        cursor: 'pointer',
+        transition: 'all 0.15s ease',
+        border: 'none',
+    };
+
+    const iconButtonStyle: React.CSSProperties = {
+        ...buttonBaseStyle,
+        padding: '8px',
+        width: '36px',
+        height: '36px',
+    };
+
+    const selectStyle: React.CSSProperties = {
+        padding: '8px 12px',
+        borderRadius: '6px',
+        border: '1px solid #d1d5db',
+        fontSize: '14px',
+        backgroundColor: 'white',
+        cursor: 'pointer',
+        minWidth: '140px',
+    };
+
+    return (
+        <div
+            className="editor-controls-container"
+            style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px 24px',
+                backgroundColor: 'white',
+                borderBottom: '1px solid #e5e7eb',
+                gap: '16px',
+                flexWrap: 'wrap',
+            }}
+        >
+            {/* Responsive styles for EditorControls */}
+            <style>
+                {`
+                    @media (max-width: 767px) {
+                        .editor-controls-container {
+                            padding: 12px 16px !important;
+                            flex-direction: column !important;
+                            align-items: stretch !important;
+                            gap: 12px !important;
+                        }
+                        .editor-controls-container > div {
+                            width: 100% !important;
+                            justify-content: space-between !important;
+                        }
+                        .editor-controls-container select {
+                            flex: 1 !important;
+                            min-width: 0 !important;
+                        }
+                    }
+                `}
+            </style>
+            {/* Left side: Font and Template selectors */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                {/* Font Selection - Requirement 6.1 */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <label
+                        htmlFor="font-select"
+                        style={{
+                            fontSize: '14px',
+                            fontWeight: 500,
+                            color: '#374151',
+                        }}
+                    >
+                        Font:
+                    </label>
+                    <select
+                        id="font-select"
+                        value={selectedFont}
+                        onChange={handleFontChange}
+                        style={selectStyle}
+                        aria-label="Select font"
+                    >
+                        {AVAILABLE_FONTS.map((font) => (
+                            <option key={font} value={font} style={{ fontFamily: font }}>
+                                {font}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+
+                {/* Template Selection - Requirement 6.3 */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <label
+                        htmlFor="template-select"
+                        style={{
+                            fontSize: '14px',
+                            fontWeight: 500,
+                            color: '#374151',
+                        }}
+                    >
+                        Template:
+                    </label>
+                    <select
+                        id="template-select"
+                        value={currentTemplateId ?? ''}
+                        onChange={handleTemplateChange}
+                        disabled={isSwitchingTemplate}
+                        style={{
+                            ...selectStyle,
+                            opacity: isSwitchingTemplate ? 0.6 : 1,
+                        }}
+                        aria-label="Select template"
+                    >
+                        {templates.map((template) => (
+                            <option key={template.id} value={template.id}>
+                                {template.template_name}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+            </div>
+
+            {/* Right side: Undo/Redo and Save/Finish buttons */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {/* Undo Button - Requirement 6.5 */}
+                <button
+                    onClick={onUndo}
+                    disabled={!canUndo}
+                    style={{
+                        ...iconButtonStyle,
+                        backgroundColor: canUndo ? '#f3f4f6' : '#f9fafb',
+                        color: canUndo ? '#374151' : '#9ca3af',
+                        cursor: canUndo ? 'pointer' : 'not-allowed',
+                    }}
+                    title="Undo"
+                    aria-label="Undo"
+                >
+                    <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    >
+                        <path d="M3 7v6h6" />
+                        <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+                    </svg>
+                </button>
+
+                {/* Redo Button - Requirement 6.5 */}
+                <button
+                    onClick={onRedo}
+                    disabled={!canRedo}
+                    style={{
+                        ...iconButtonStyle,
+                        backgroundColor: canRedo ? '#f3f4f6' : '#f9fafb',
+                        color: canRedo ? '#374151' : '#9ca3af',
+                        cursor: canRedo ? 'pointer' : 'not-allowed',
+                    }}
+                    title="Redo"
+                    aria-label="Redo"
+                >
+                    <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    >
+                        <path d="M21 7v6h-6" />
+                        <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7" />
+                    </svg>
+                </button>
+
+                {/* Divider */}
+                <div
+                    style={{
+                        width: '1px',
+                        height: '24px',
+                        backgroundColor: '#e5e7eb',
+                        margin: '0 8px',
+                    }}
+                />
+
+                {/* Save Button - Requirement 6.8 */}
+                <button
+                    onClick={handleSave}
+                    disabled={isSaving || !hasUnsavedChanges}
+                    style={{
+                        ...buttonBaseStyle,
+                        backgroundColor: hasUnsavedChanges && !isSaving ? '#f3f4f6' : '#f9fafb',
+                        color: hasUnsavedChanges && !isSaving ? '#374151' : '#9ca3af',
+                        cursor: hasUnsavedChanges && !isSaving ? 'pointer' : 'not-allowed',
+                    }}
+                    aria-label="Save draft"
+                >
+                    {isSaving ? (
+                        <>
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                style={{
+                                    marginRight: '6px',
+                                    animation: 'spin 1s linear infinite',
+                                }}
+                            >
+                                <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
+                                <path d="M12 2a10 10 0 0 1 10 10" />
+                            </svg>
+                            Saving...
+                        </>
+                    ) : (
+                        'Save'
+                    )}
+                </button>
+
+                {/* Finish Button - Requirement 6.9 */}
+                <button
+                    onClick={handleFinish}
+                    disabled={isFinishing || !resumeId}
+                    style={{
+                        ...buttonBaseStyle,
+                        backgroundColor: isFinishing ? '#4f46e5' : '#6366f1',
+                        color: 'white',
+                        cursor: isFinishing || !resumeId ? 'not-allowed' : 'pointer',
+                        opacity: isFinishing || !resumeId ? 0.7 : 1,
+                    }}
+                    aria-label="Finish and generate PDF"
+                >
+                    {isFinishing ? (
+                        <>
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                style={{
+                                    marginRight: '6px',
+                                    animation: 'spin 1s linear infinite',
+                                }}
+                            >
+                                <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
+                                <path d="M12 2a10 10 0 0 1 10 10" />
+                            </svg>
+                            Finishing...
+                        </>
+                    ) : (
+                        'Finish'
+                    )}
+                </button>
+            </div>
+
+            {/* Spin animation keyframes */}
+            <style>
+                {`
+                    @keyframes spin {
+                        from { transform: rotate(0deg); }
+                        to { transform: rotate(360deg); }
+                    }
+                `}
+            </style>
+
+            {/* PDF Generation Error Modal - Requirement 14.3 */}
+            {finishError && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 9999,
+                    }}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="finish-error-title"
+                >
+                    <div
+                        style={{
+                            backgroundColor: 'white',
+                            borderRadius: '16px',
+                            padding: '24px',
+                            maxWidth: '400px',
+                            width: '90%',
+                            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
+                        }}
+                    >
+                        <div
+                            style={{
+                                width: '56px',
+                                height: '56px',
+                                backgroundColor: '#fee2e2',
+                                borderRadius: '50%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                margin: '0 auto 16px',
+                            }}
+                        >
+                            <svg
+                                width="28"
+                                height="28"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="#ef4444"
+                                strokeWidth="2"
+                            >
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                                />
+                            </svg>
+                        </div>
+                        <h2
+                            id="finish-error-title"
+                            style={{
+                                fontSize: '18px',
+                                fontWeight: 600,
+                                color: '#111827',
+                                textAlign: 'center',
+                                marginBottom: '8px',
+                            }}
+                        >
+                            PDF Generation Failed
+                        </h2>
+                        <p
+                            style={{
+                                fontSize: '14px',
+                                color: '#6b7280',
+                                textAlign: 'center',
+                                marginBottom: '24px',
+                            }}
+                        >
+                            {finishError}
+                        </p>
+                        <div
+                            style={{
+                                display: 'flex',
+                                gap: '12px',
+                                justifyContent: 'center',
+                            }}
+                        >
+                            <button
+                                onClick={() => setFinishError(null)}
+                                style={{
+                                    padding: '10px 20px',
+                                    backgroundColor: '#f3f4f6',
+                                    color: '#374151',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    fontSize: '14px',
+                                    fontWeight: 500,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleRetryFinish}
+                                style={{
+                                    padding: '10px 20px',
+                                    backgroundColor: '#6366f1',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    fontSize: '14px',
+                                    fontWeight: 500,
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                }}
+                            >
+                                <svg
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                >
+                                    <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                </svg>
+                                Try Again
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default EditorControls;

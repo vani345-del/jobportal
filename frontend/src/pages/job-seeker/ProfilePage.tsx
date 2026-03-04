@@ -1,9 +1,11 @@
 ﻿
 import { useState, useEffect, useRef, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
 import ProfileForm from '../../components/job-seeker/profile/ProfileForm';
 import ProfileProgressBar from '../../components/job-seeker/profile/ProfileProgressBar';
-import { Plus, GraduationCap, User, X, MapPin, ExternalLink } from 'lucide-react';
+import { Plus, GraduationCap, User, X, MapPin, FileText, Download, ChevronRight, Sparkles, ExternalLink, UploadCloud } from 'lucide-react';
 import { FiEdit } from "react-icons/fi";
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
@@ -13,7 +15,10 @@ import { fetchEducations } from '../../store/slices/profile/educationSlice';
 import { fetchCertifications } from '../../store/slices/profile/certificationSlice';
 import { fetchPublications } from '../../store/slices/profile/publicationSlice';
 import type { RootState, AppDispatch } from '../../store';
-import Logo from '../../assets/finallogo.png';
+import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
+
+const RAW_API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const RESUME_API = RAW_API.endsWith('/api') ? RAW_API : `${RAW_API.replace(/\/$/, '')}/api`;
 
 
 // --- INTERNAL COMPONENTS ---
@@ -141,11 +146,16 @@ function ProfileHeader({
 
     if (isEmptyState) {
         return (
-            <div className="w-full mb-6">
+            <div className="w-full">
                 <div className="w-full bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 p-2">
-                    {/* Simplified Banner for Empty State */}
-                    <div className="h-32 md:h-40 rounded-xl bg-[#E6FFFA] relative">
-                        {/* Simplified Avatar */}
+                    {/* Banner Image */}
+                    <div className="relative rounded-xl overflow-hidden">
+                        <img
+                            src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772608924/Frame_1355_1_as0fz7.png"
+                            alt="CareerPanda - Always choose the path right for you"
+                            className="w-full h-auto block"
+                        />
+                        {/* Avatar overlapping banner */}
                         <div className="absolute -bottom-12 left-8 md:left-12 z-20">
                             <div className="w-24 h-24 md:w-40 md:h-40 rounded-full border-[6px] border-white bg-[#E6FFFA] flex items-center justify-center text-[#059669]">
                                 <User size={48} className="md:w-20 md:h-20" />
@@ -169,45 +179,26 @@ function ProfileHeader({
     }
 
     return (
-        <div className="w-full mb-6">
+        <div className="w-full">
             {/* Main Profile Card */}
             <div className="w-full bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 mb-6">
 
-                {/* Banner */}
-                {/* Banner */}
-                <div className="h-[162px] md:h-48 2xl:h-64 bg-[#F0FDF4] relative overflow-hidden group">
+                {/* Banner Image */}
+                <div className="w-full overflow-hidden">
                     <img
-                        src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770870998/Gemini_Generated_Image_rkqod0rkqod0rkqo_1_a2gdkh.png"
-                        alt="Profile Banner"
-                        className="w-full h-full object-cover object-center md:object-[center_30%] select-none"
+                        src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772608924/Frame_1355_1_as0fz7.png"
+                        alt="CareerPanda - Always choose the path right for you"
+                        className="w-full h-auto block"
                     />
-
-                    {/* Logo Overlay - Absolute Top Left Corner */}
-                    <div className="absolute top-0 left-0 z-20 pointer-events-none">
-                        <img
-                            src={Logo}
-                            alt="CareerPanda"
-                            className="block m-0 h-36 md:h-40 lg:h-48 xl:h-56 2xl:h-64 w-auto object-contain object-left-top drop-shadow-sm"
-                        />
-                    </div>
-
-                    {/* Banner Text - Shifted right on mobile to avoid massive logo */}
-                    <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none px-4 pl-32 sm:pl-40 md:pl-4 pt-10 sm:pt-12 md:pt-0 -translate-y-2 sm:-translate-y-1">
-                        <h1 className="text-[16px] leading-[1.15] md:text-3xl md:leading-[1.15] 2xl:text-[48px] 2xl:leading-[1.05] font-playfair font-bold text-[#0F172A] tracking-[0px] text-center drop-shadow-sm">
-                            Always choose the path <br /> that's <span className="text-[#059669] font-bold font-playfair">right for you....</span>
-                        </h1>
-                    </div>
-
-
                 </div>
 
                 {/* Profile Info Section */}
-                <div className="px-6 pb-6 md:px-10 md:pb-10 relative">
+                <div className="px-4 pb-4 md:px-7 md:pb-6 relative">
 
                     {/* Avatar Container - Perfectly centered on the border line */}
-                    <div className="absolute -top-16 md:-top-20 2xl:-top-24 left-6 md:left-10 z-20">
+                    <div className="absolute -top-20 md:-top-24 left-4 md:left-8 z-20">
                         <div className="relative group">
-                            <div className="w-32 h-32 md:w-40 md:h-40 2xl:w-48 2xl:h-48 rounded-full border-[6px] border-white bg-white shadow-lg overflow-hidden relative">
+                            <div className="w-40 h-40 md:w-48 md:h-48 rounded-full border-[6px] border-white bg-white shadow-xl overflow-hidden relative">
                                 {profile?.avatar ? (
                                     <img src={profile.avatar} alt="Profile" className="w-full h-full object-cover" />
                                 ) : (
@@ -255,17 +246,16 @@ function ProfileHeader({
                         </button>
                     </div>
 
-                    {/* Main Content Grid - Adjusted margin to clear the avatar */}
-                    {/* Reduced space between avatar and name as requested */}
-                    <div className="mt-8 md:mt-16 grid grid-cols-1 md:grid-cols-3 gap-8">
+                    {/* Main Content Grid */}
+                    <div className="mt-5 md:mt-9 grid grid-cols-1 md:grid-cols-3 gap-4">
 
                         {/* Left: User Details (2 cols wide) */}
                         <div className="md:col-span-2 space-y-3">
                             <div>
-                                <h4 className="text-xl md:text-3xl 2xl:text-5xl font-bold text-[#0F1729] mb-1">{fullName}</h4>
-                                <p className="text-gray-500 font-jakarta font-medium text-[14px] leading-[18px] md:text-xl 2xl:text-3xl mb-3">{tagline}</p>
+                                <h4 className="text-base md:text-xl font-bold text-[#0F1729] mb-0.5">{fullName}</h4>
+                                <p className="text-gray-500 font-jakarta font-medium text-xs md:text-sm mb-2">{tagline}</p>
 
-                                <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600 mb-2">
+                                <div className="flex flex-wrap items-center gap-3 text-xs text-gray-600 mb-1">
                                     <div className="flex items-center gap-1">
                                         <MapPin size={16} className="text-blue-600" />
                                         <span>{location}</span>
@@ -274,7 +264,7 @@ function ProfileHeader({
                                 </div>
 
                                 {websiteUrl && (
-                                    <div className="flex items-center gap-1.5 text-sm text-gray-600 mb-4">
+                                    <div className="flex items-center gap-1.5 text-xs text-gray-600 mb-2">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-blue-500"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
                                         <a href={websiteUrl} target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 transition-colors">{websiteLabel}</a>
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
@@ -283,16 +273,16 @@ function ProfileHeader({
                             </div>
 
                             {/* Tags/Badges */}
-                            <div className="flex flex-wrap gap-3 mt-4">
+                            <div className="flex flex-wrap gap-2 mt-2">
                                 {isOpenToRemote && (
-                                    <div className="flex items-center gap-2 bg-[#059669] text-white px-4 py-2 rounded-lg text-sm font-medium font-jakarta">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h6v18h-6M10 17l5-5-5-5M13.8 12H3" /></svg>
+                                    <div className="flex items-center gap-1.5 bg-[#059669] text-white px-3 py-1 rounded-lg text-xs font-medium font-jakarta">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h6v18h-6M10 17l5-5-5-5M13.8 12H3" /></svg>
                                         <span>Open to Remote</span>
                                     </div>
                                 )}
                                 {activeStatus && (
-                                    <div className="flex items-center gap-2 bg-[#3B82F6] text-white px-4 py-2 rounded-lg text-sm font-medium font-jakarta">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                                    <div className="flex items-center gap-1.5 bg-[#3B82F6] text-white px-3 py-1 rounded-lg text-xs font-medium font-jakarta">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
                                         <span>{activeStatus}</span>
                                     </div>
                                 )}
@@ -329,11 +319,11 @@ function ProfileHeader({
                         </div>
                     </div>
 
-                    {/* Action Cards Row - Moved inside */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8 w-full">
+                    {/* Action Cards Row */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4 w-full">
                         {/* Active Looking Card */}
-                        <div className="bg-[linear-gradient(180deg,#FEFFFF_0%,#D4F4FD_100%)] border border-[#D1FAE5] rounded-xl p-2 md:p-4 flex items-center gap-2 md:gap-3 shadow-sm w-full">
-                            <div className="w-10 h-10 md:w-14 md:h-14 bg-transparent rounded-lg flex items-center justify-center shrink-0">
+                        <div className="bg-[linear-gradient(180deg,#FEFFFF_0%,#D4F4FD_100%)] border border-[#D1FAE5] rounded-xl p-2 md:p-3 flex items-center gap-2 shadow-sm w-full">
+                            <div className="w-9 h-9 md:w-11 md:h-11 bg-transparent rounded-lg flex items-center justify-center shrink-0">
                                 <img
                                     src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770980583/Gemini_Generated_Image_4hn74p4hn74p4hn7-removebg-preview_1_fszzx3.png"
                                     alt="Active"
@@ -341,18 +331,18 @@ function ProfileHeader({
                                 />
                             </div>
                             <div className="flex-1 min-w-0">
-                                <h3 className="font-bold text-gray-900 text-sm md:text-2xl 2xl:text-3xl mb-0.5 md:mb-1 leading-tight">Actively looking for a role</h3>
-                                <p className="text-[10px] md:text-lg 2xl:text-xl text-gray-500 mb-2 md:mb-3 truncate">User Experience designer, Product design</p>
-                                <button className="flex items-center gap-1.5 bg-[#059669] hover:bg-[#047857] text-white px-2.5 py-1 md:px-3 md:py-1.5 rounded-full text-[9px] md:text-xs font-bold transition-colors">
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="md:w-[14px] md:h-[14px]"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                                <h3 className="font-bold text-gray-900 text-xs md:text-sm mb-0.5 leading-tight">Actively looking for a role</h3>
+                                <p className="text-[10px] text-gray-500 mb-1.5 truncate">User Experience designer, Product design</p>
+                                <button className="flex items-center gap-1 bg-[#059669] hover:bg-[#047857] text-white px-2 py-1 rounded-full text-[9px] md:text-[10px] font-bold transition-colors">
+                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
                                     Job Portal
                                 </button>
                             </div>
                         </div>
 
                         {/* ATS Score Card */}
-                        <div className="bg-[linear-gradient(180deg,#FEFFFF_0%,#D4F4FD_100%)] border border-[#BAE6FD] rounded-xl p-2 md:p-4 flex items-center gap-2 md:gap-3 shadow-sm w-full">
-                            <div className="w-10 h-10 md:w-14 md:h-14 bg-transparent rounded-full flex items-center justify-center shrink-0 relative overflow-hidden">
+                        <div className="bg-[linear-gradient(180deg,#FEFFFF_0%,#D4F4FD_100%)] border border-[#BAE6FD] rounded-xl p-2 md:p-3 flex items-center gap-2 shadow-sm w-full">
+                            <div className="w-9 h-9 md:w-11 md:h-11 bg-transparent rounded-full flex items-center justify-center shrink-0">
                                 <img
                                     src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770980582/speedometer_3563395_1_rud5je.png"
                                     alt="ATS Score"
@@ -360,9 +350,9 @@ function ProfileHeader({
                                 />
                             </div>
                             <div className="flex-1 min-w-0">
-                                <h3 className="font-bold text-gray-900 text-sm md:text-2xl 2xl:text-3xl mb-0.5 md:mb-1 leading-tight">Check your ATS score?</h3>
-                                <p className="text-[10px] md:text-lg 2xl:text-xl text-gray-500 mb-2 md:mb-3 truncate">User Experience designer</p>
-                                <button className="bg-[#059669] hover:bg-[#047857] text-white px-3 py-1 md:px-4 md:py-2 rounded-full text-[9px] md:text-sm font-bold transition-colors">
+                                <h3 className="font-bold text-gray-900 text-xs md:text-sm mb-0.5 leading-tight">Check your ATS score?</h3>
+                                <p className="text-[10px] text-gray-500 mb-1.5 truncate">User Experience designer</p>
+                                <button className="bg-[#059669] hover:bg-[#047857] text-white px-2 py-1 rounded-full text-[9px] md:text-[10px] font-bold transition-colors">
                                     Check Score
                                 </button>
                             </div>
@@ -525,11 +515,20 @@ export default function ProfilePage() {
             window.removeEventListener('resize', measureOverflow);
         };
     }, [experiences, projects]);
+    const navigate = useNavigate();
     const isLoading = status === 'loading';
     const { getToken, isSignedIn } = useAuth();
     const [activeModal, setActiveModal] = useState<string | null>(null);
     const [isAvatarUploading, setIsAvatarUploading] = useState(false);
     const avatarInputRef = useRef<HTMLInputElement | null>(null);
+    const [defaultResume, setDefaultResume] = useState<any>(null);
+    const [isCreatingResume, setIsCreatingResume] = useState(false);
+    const [resumeAutoCreated, setResumeAutoCreated] = useState(false);
+    const [uploadedResumes, setUploadedResumes] = useState<any[]>([]);
+    const [isUploadingResume, setIsUploadingResume] = useState(false);
+    const [isDraggingResume, setIsDraggingResume] = useState(false);
+    const [settingDefaultId, setSettingDefaultId] = useState<number | null>(null);
+    const resumeUploadRef = useRef<HTMLInputElement | null>(null);
 
     const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string | undefined;
     const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string | undefined;
@@ -623,6 +622,96 @@ export default function ProfilePage() {
         };
         loadData();
     }, [dispatch, isSignedIn, getToken]);
+
+    // ── Completeness calculation (mirrors ProfileProgressBar logic) ──────────
+    const computeCompleteness = () => {
+        let pts = 0;
+        if (profile?.first_name && profile?.last_name && profile?.location) pts += 20;
+        else if (profile?.first_name || profile?.last_name) pts += 10;
+        if (profile?.about && (profile.about as string).trim().length > 0) pts += 10;
+        if (experiences?.length > 0) pts += 15;
+        if (educations?.length > 0) pts += 15;
+        if (profileSkills?.length > 0) pts += 10;
+        if (projects?.length > 0) pts += 15;
+        if (certifications?.length > 0) pts += 15;
+        return Math.min(pts, 100);
+    };
+    const completionPercent = computeCompleteness();
+
+    // ── Load default resume + uploaded resumes ──────────────────────────────
+    const refreshResumes = async () => {
+        const token = await getAuthToken();
+        if (!token) return;
+        try {
+            const res = await resumeBuilderApi.fetchUserResumes(token);
+            const resumes: any[] = res.data?.data || [];
+            // Auto-generated: no file_name, is_default true (or first without file)
+            const def = resumes.find((r: any) => r.is_default) || resumes.find((r: any) => !r.file_name) || null;
+            setDefaultResume(def);
+            // Uploaded: has file_name
+            setUploadedResumes(resumes.filter((r: any) => r.file_name));
+        } catch { /* silent */ }
+    };
+
+    useEffect(() => {
+        if (!isLoading) refreshResumes();
+    }, [isLoading, isSignedIn]);
+
+    // ── Upload a resume file ─────────────────────────────────────────────────
+    const handleResumeFileUpload = async (file: File) => {
+        const validTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword'];
+        if (!validTypes.includes(file.type)) { alert('Please upload a PDF or DOCX file.'); return; }
+        if (file.size > 5 * 1024 * 1024) { alert('File must be under 5 MB.'); return; }
+        setIsUploadingResume(true);
+        try {
+            const token = await getAuthToken();
+            if (!token) return;
+            const formData = new FormData();
+            formData.append('file', file);
+            await axios.post(`${RESUME_API}/cover-letters/resumes/upload`, formData, {
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' },
+            });
+            await refreshResumes();
+        } catch { /* silent */ } finally {
+            setIsUploadingResume(false);
+        }
+    };
+
+    // ── Set an uploaded resume as default ───────────────────────────────────
+    const handleSetDefault = async (resumeId: number) => {
+        setSettingDefaultId(resumeId);
+        try {
+            const token = await getAuthToken();
+            if (!token) return;
+            await resumeBuilderApi.updateResume(resumeId, { is_default: true } as any, token);
+            await refreshResumes();
+        } catch { /* silent */ } finally {
+            setSettingDefaultId(null);
+        }
+    };
+
+    // ── Auto-create default resume when profile hits 100% ───────────────────
+    useEffect(() => {
+        if (completionPercent < 100) return;
+        if (defaultResume || isCreatingResume || resumeAutoCreated) return;
+        if (!profile?.first_name) return;
+        const autoCreate = async () => {
+            setIsCreatingResume(true);
+            try {
+                const token = await getAuthToken();
+                if (!token) return;
+                const res = await resumeBuilderApi.createResume(
+                    { headline: `${profile.first_name}${profile.last_name ? ' ' + profile.last_name : ''}'s Resume`, is_manual: false } as any,
+                    token
+                );
+                setDefaultResume(res.data?.data || null);
+                setResumeAutoCreated(true);
+            } catch { /* silent */ } finally {
+                setIsCreatingResume(false);
+            }
+        };
+        autoCreate();
+    }, [completionPercent, defaultResume, profile]);
 
     // Derived Data
     // Toast & Navigation
@@ -719,530 +808,735 @@ export default function ProfilePage() {
                     </div>
                 ) : (
                     <>
-                        <ProfileHeader
-                            profile={profile}
-                            onEditProfile={() => handleOpenModal('profile')}
-                            onAvatarClick={handleAvatarClick}
-                            onAvatarChange={handleAvatarChange}
-                            isAvatarUploading={isAvatarUploading}
-                            avatarInputRef={avatarInputRef as React.RefObject<HTMLInputElement>}
-                        />
+                        {/* Two-Column layout: Left sections + Right sidebar */}
+                        <div className="flex flex-col lg:flex-row gap-6 xl:gap-8 items-start">
 
-                        {/* Profile Sections Stack */}
-                        <div className="space-y-8">
-                            {/* About Section */}
-                            <ProfileSection
-                                title="About"
-                                action={
-                                    <button
-                                        onClick={() => handleOpenModal('about')}
-                                        className="p-2 hover:bg-gray-100 rounded-full text-[#059669] hover:text-[#047857] transition-colors border border-transparent hover:border-gray-200"
-                                        aria-label={hasAboutData ? 'Edit about' : 'Add about'}
-                                    >
-                                        {hasAboutData ? <FiEdit size={18} /> : <Plus strokeWidth={3} size={18} />}
-                                    </button>
-                                }
-                            >
-                                {aboutText ? (
-                                    <div className="space-y-4">
-                                        <p className="text-gray-600 leading-relaxed whitespace-pre-line"
-                                            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 500, fontStyle: 'italic', fontSize: '20px' }}>
-                                            {aboutText}
-                                        </p>
+                            {/* ── LEFT COLUMN ──────────────────────────────────── */}
+                            <div className="flex-1 min-w-0 space-y-6">
+                                <ProfileHeader
+                                    profile={profile}
+                                    onEditProfile={() => handleOpenModal('profile')}
+                                    onAvatarClick={handleAvatarClick}
+                                    onAvatarChange={handleAvatarChange}
+                                    isAvatarUploading={isAvatarUploading}
+                                    avatarInputRef={avatarInputRef as React.RefObject<HTMLInputElement>}
+                                />
 
-                                        {profileSkills.length > 0 && (
-                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-2">
-                                                <div className="flex items-center gap-2">
-                                                    <div className="w-5 h-5 2xl:w-7 2xl:h-7 flex items-center justify-center">
-                                                        <img
-                                                            src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771074026/Frame_yu3yts.png"
-                                                            alt="Skill Icon"
-                                                            className="w-full h-full object-contain"
-                                                        />
+                                {/* About Section */}
+                                <ProfileSection
+                                    title="About"
+                                    action={
+                                        <button
+                                            onClick={() => handleOpenModal('about')}
+                                            className="p-2 hover:bg-gray-100 rounded-full text-[#059669] hover:text-[#047857] transition-colors border border-transparent hover:border-gray-200"
+                                            aria-label={hasAboutData ? 'Edit about' : 'Add about'}
+                                        >
+                                            {hasAboutData ? <FiEdit size={18} /> : <Plus strokeWidth={3} size={18} />}
+                                        </button>
+                                    }
+                                >
+                                    {aboutText ? (
+                                        <div className="space-y-4">
+                                            <p className="text-gray-600 leading-relaxed whitespace-pre-line"
+                                                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 500, fontStyle: 'italic', fontSize: '20px' }}>
+                                                {aboutText}
+                                            </p>
+
+                                            {profileSkills.length > 0 && (
+                                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-2">
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="w-5 h-5 2xl:w-7 2xl:h-7 flex items-center justify-center">
+                                                            <img
+                                                                src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771074026/Frame_yu3yts.png"
+                                                                alt="Skill Icon"
+                                                                className="w-full h-full object-contain"
+                                                            />
+                                                        </div>
+                                                        <div className="flex flex-wrap items-center gap-1">
+                                                            {profileSkills.slice(0, 4).map((ps: any, index: number) => (
+                                                                <span key={ps.skill_id} className="text-[#3B82F6] text-[10px] md:text-xs 2xl:text-xl font-medium">
+                                                                    {ps.skill?.name}{index < Math.min(profileSkills.length, 4) - 1 ? ',' : ''}
+                                                                </span>
+                                                            ))}
+                                                            {profileSkills.length > 4 && (
+                                                                <span className="text-[#3B82F6] text-[10px] md:text-xs 2xl:text-xl font-bold ml-1">
+                                                                    + {profileSkills.length - 4} Skills
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     </div>
-                                                    <div className="flex flex-wrap items-center gap-1">
-                                                        {profileSkills.slice(0, 4).map((ps: any, index: number) => (
-                                                            <span key={ps.skill_id} className="text-[#3B82F6] text-[10px] md:text-xs 2xl:text-xl font-medium">
-                                                                {ps.skill?.name}{index < Math.min(profileSkills.length, 4) - 1 ? ',' : ''}
-                                                            </span>
-                                                        ))}
-                                                        {profileSkills.length > 4 && (
-                                                            <span className="text-[#3B82F6] text-[10px] md:text-xs 2xl:text-xl font-bold ml-1">
-                                                                + {profileSkills.length - 4} Skills
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center py-8 text-center border-2 border-dashed border-gray-100 rounded-xl bg-gray-50/50">
+                                            <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-3">
+                                                <User size={24} className="text-gray-400" />
+                                            </div>
+                                            <h3 className="font-bold text-gray-900 mb-1">No about info added yet</h3>
+                                            <p className="text-sm text-gray-500 max-w-xs mb-4">Add a summary to tell recruiters about yourself.</p>
+                                            <button onClick={() => handleOpenModal('about')} className="text-[#059669] font-bold text-sm hover:underline">
+                                                Add About
+                                            </button>
+                                        </div>
+                                    )}
+                                </ProfileSection>
+
+                                {experiences && experiences.length > 0 ? (
+                                    <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
+                                        <div className="flex items-center justify-between mb-6 md:mb-8">
+                                            <h3 className="text-lg md:text-2xl lg:text-3xl xl:text-4xl font-bold text-[#0F1729]">Experience</h3>
+                                            <button
+                                                onClick={() => handleOpenModal('experience')}
+                                                className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
+                                                aria-label="Add experience"
+                                            >
+                                                <Plus strokeWidth={3} size={20} />
+                                            </button>
+                                        </div>
+                                        <div className="space-y-4">
+                                            {experiences.map((exp: any) => {
+                                                // Calculate duration
+                                                const startDateRaw = exp.startDate || exp.start_date;
+                                                const endDateRaw = exp.endDate || exp.end_date;
+                                                const isCurrent = exp.isCurrent !== undefined ? exp.isCurrent : exp.is_current;
+
+                                                if (!startDateRaw) return null;
+
+                                                const startDate = new Date(startDateRaw);
+                                                const endDate = isCurrent ? new Date() : new Date(endDateRaw!);
+                                                const diffMonths = (endDate.getFullYear() - startDate.getFullYear()) * 12 +
+                                                    (endDate.getMonth() - startDate.getMonth());
+                                                const years = Math.floor(diffMonths / 12);
+                                                const months = diffMonths % 12;
+                                                const duration = years > 0
+                                                    ? `${years} year${years > 1 ? 's' : ''} ${months > 0 ? `${months} month${months > 1 ? 's' : ''}` : ''}`
+                                                    : `${months} month${months > 1 ? 's' : ''}`;
+
+                                                return (
+                                                    <div key={exp.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
+                                                        <button
+                                                            onClick={() => handleOpenModal('experience', exp)}
+                                                            className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
+                                                            aria-label="Edit experience"
+                                                        >
+                                                            <FiEdit className="w-4 h-4" />
+                                                        </button>
+                                                        {/* Job Title */}
+                                                        <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0F1729] mb-2">{exp.title}</h4>
+
+                                                        {/* Company Name */}
+                                                        <p className="text-sm md:text-lg 2xl:text-2xl text-gray-800 font-medium mb-2">{exp.companyName || exp.company_name}</p>
+
+                                                        {/* Location */}
+                                                        {exp.location && (
+                                                            <div className="flex items-center gap-1 text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
+                                                                <MapPin className="w-3 h-3 md:w-4 md:h-4 2xl:w-5 2xl:h-5" />
+                                                                <span>{exp.location}</span>
+                                                            </div>
+                                                        )}
+
+                                                        {/* Date Range with Duration */}
+                                                        <div className="flex items-center gap-2 mb-3">
+                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                                {startDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
+                                                                {isCurrent ? 'Present' : endDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                                                                {' '}({duration})
+                                                            </p>
+                                                        </div>
+
+                                                        {/* Description */}
+                                                        {exp.description && (
+                                                            <div className="mt-3">
+                                                                <p
+                                                                    ref={(el) => {
+                                                                        experienceDescRefs.current[exp.id] = el;
+                                                                    }}
+                                                                    className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[24px] leading-[1.4] tracking-[0px] ${expandedExperienceIds[exp.id] ? '' : 'line-clamp-3'}`}
+                                                                >
+                                                                    {exp.description}
+                                                                </p>
+                                                                {experienceOverflowIds[exp.id] && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            setExpandedExperienceIds((prev) => ({
+                                                                                ...prev,
+                                                                                [exp.id]: !prev[exp.id],
+                                                                            }))
+                                                                        }
+                                                                        className="mt-2 text-[#059669] text-xs md:text-sm font-semibold hover:underline"
+                                                                    >
+                                                                        {expandedExperienceIds[exp.id] ? 'Show less' : 'Show more'}
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        )}
+
+                                                        {/* Skills */}
+                                                        {exp.skills && exp.skills.length > 0 && (
+                                                            <div className="mt-4 flex flex-wrap gap-2">
+                                                                {exp.skills.map((skill: any) => (
+                                                                    <span
+                                                                        key={skill.id}
+                                                                        className="px-2.5 py-1 bg-gray-50 text-gray-600 text-[10px] md:text-xs 2xl:text-base rounded-md border border-gray-100 font-medium"
+                                                                    >
+                                                                        {skill.name}
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <ProfileSection
+                                        title="Experience"
+                                        illustration={IMAGES.experience}
+                                        description="Add your work experience to build your career profile and get better job matches."
+                                        buttonText="Add Experience"
+                                        onAddClick={() => handleOpenModal('experience')}
+                                    />
+                                )}
+
+                                {/* Education */}
+                                {educations && educations.length > 0 ? (
+                                    <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
+                                        <div className="flex items-center justify-between mb-6 md:mb-8">
+                                            <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Education Qualification</h3>
+                                            <button
+                                                onClick={() => handleOpenModal('education')}
+                                                className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
+                                                aria-label="Add education"
+                                            >
+                                                <Plus strokeWidth={3} size={20} />
+                                            </button>
+                                        </div>
+                                        <div className="space-y-4">
+                                            {educations.map((edu: any) => {
+                                                const startDateRaw = edu.startDate || edu.start_date;
+                                                const endDateRaw = edu.endDate || edu.end_date;
+                                                if (!startDateRaw) return null;
+                                                const startDate = new Date(startDateRaw);
+                                                const endDate = endDateRaw ? new Date(endDateRaw) : null;
+
+                                                return (
+                                                    <div key={edu.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
+                                                        <button
+                                                            onClick={() => handleOpenModal('education', edu)}
+                                                            className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
+                                                            aria-label="Edit education"
+                                                        >
+                                                            <FiEdit className="w-4 h-4" />
+                                                        </button>
+
+                                                        <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0F1729] mb-1">{edu.schoolName || edu.school_name}</h4>
+                                                        <p className="text-sm md:text-lg 2xl:text-2xl text-gray-800 font-medium mb-2">{edu.degree} in {edu.fieldOfStudy || edu.field_of_study}</p>
+
+                                                        {edu.location && (
+                                                            <div className="flex items-center gap-1 text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
+                                                                <MapPin className="w-3 h-3 md:w-4 md:h-4 2xl:w-5 2xl:h-5" />
+                                                                <span>{edu.location}</span>
+                                                            </div>
+                                                        )}
+
+                                                        <div className="flex items-center gap-2 mb-2">
+                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                                {startDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })} - {' '}
+                                                                {endDate ? endDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Present'}
+                                                            </p>
+                                                        </div>
+
+                                                        {edu.gpa && (
+                                                            <span className="inline-block bg-blue-50 text-blue-600 text-xs md:text-sm px-3 py-1 rounded-full font-medium">
+                                                                Grade: {edu.gpa}
                                                             </span>
                                                         )}
                                                     </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <ProfileSection
+                                        title="Education Qualification"
+                                        illustration={IMAGES.education}
+                                        description="Add your educational background to showcase your qualifications."
+                                        buttonText="Add Education"
+                                        onAddClick={() => handleOpenModal('education')}
+                                    />
+                                )}
+
+                                {/* Projects */}
+                                {projects && projects.length > 0 ? (
+                                    <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
+                                        <div className="flex items-center justify-between mb-6 md:mb-8">
+                                            <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Projects</h3>
+                                            <button
+                                                onClick={() => handleOpenModal('projects')}
+                                                className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
+                                                aria-label="Add project"
+                                            >
+                                                <Plus strokeWidth={3} size={20} />
+                                            </button>
+                                        </div>
+                                        <div className="space-y-4">
+                                            {projects.map((project: any) => {
+                                                const startDateRaw = project.startDate || project.start_date;
+                                                const endDateRaw = project.endDate || project.end_date;
+                                                if (!startDateRaw) return null;
+                                                const startDate = new Date(startDateRaw);
+                                                const endDate = endDateRaw ? new Date(endDateRaw) : null;
+
+                                                return (
+                                                    <div key={project.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
+                                                        <button
+                                                            onClick={() => handleOpenModal('projects', project)}
+                                                            className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
+                                                            aria-label="Edit project"
+                                                        >
+                                                            <FiEdit className="w-4 h-4" />
+                                                        </button>
+                                                        {/* Project Title */}
+                                                        <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0f172a] mb-2">{project.title}</h4>
+
+                                                        {/* Project URL */}
+                                                        {(project.projectUrl || project.project_url) && (
+                                                            <a href={project.projectUrl || project.project_url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm 2xl:text-base hover:underline mb-2 inline-flex items-center gap-1">
+                                                                🔗 View Project
+                                                            </a>
+                                                        )}
+
+                                                        {/* Description */}
+                                                        {project.description && (
+                                                            <div className="mt-3">
+                                                                <p
+                                                                    ref={(el) => {
+                                                                        projectDescRefs.current[project.id] = el;
+                                                                    }}
+                                                                    className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[24px] leading-[1.4] tracking-[0px] ${expandedProjectIds[project.id] ? '' : 'line-clamp-3'}`}
+                                                                >
+                                                                    {project.description}
+                                                                </p>
+                                                                {projectOverflowIds[project.id] && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            setExpandedProjectIds((prev) => ({
+                                                                                ...prev,
+                                                                                [project.id]: !prev[project.id],
+                                                                            }))
+                                                                        }
+                                                                        className="mt-2 text-[#059669] text-xs md:text-sm font-semibold hover:underline"
+                                                                    >
+                                                                        {expandedProjectIds[project.id] ? 'Show less' : 'Show more'}
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        )}
+
+                                                        {/* Skills */}
+                                                        {project.skills && project.skills.length > 0 && (
+                                                            <div className="mt-4 flex flex-wrap gap-2">
+                                                                {project.skills.map((skill: any) => (
+                                                                    <span
+                                                                        key={skill.id}
+                                                                        className="px-2.5 py-1 bg-gray-50 text-gray-600 text-[10px] md:text-xs 2xl:text-base rounded-md border border-gray-100 font-medium"
+                                                                    >
+                                                                        {skill.name}
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        )}
+
+                                                        {/* Date Range */}
+                                                        <div className="flex items-center gap-2 mt-2 mb-3">
+                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                                {startDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
+                                                                {endDate ? endDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Ongoing'}
+                                                            </p>
+                                                        </div>
+
+                                                        {/* Project Media Preview */}
+                                                        {(project.projectUrl || project.project_url) && ((project.projectUrl || project.project_url).match(/\.(jpeg|jpg|gif|png|webp)$/i) || (project.projectUrl || project.project_url).includes('cloudinary.com')) && (
+                                                            <div className="mt-3 mb-4 rounded-xl overflow-hidden border border-gray-100 shadow-sm max-h-48 md:max-h-64 2xl:max-h-80">
+                                                                <img
+                                                                    src={project.projectUrl || project.project_url}
+                                                                    alt={project.title}
+                                                                    className="w-full h-full object-cover"
+                                                                    onError={(e) => (e.currentTarget.parentElement!.style.display = 'none')}
+                                                                />
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <ProfileSection
+                                        title="Projects"
+                                        illustration={IMAGES.projects}
+                                        description="Add your Projects to improve job matches"
+                                        buttonText="Add New Projects"
+                                        onAddClick={() => handleOpenModal('projects')}
+                                    />
+                                )}
+
+                                {/* Certifications */}
+                                {certifications && certifications.length > 0 ? (
+                                    <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
+                                        <div className="flex items-center justify-between mb-6 md:mb-8">
+                                            <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Certifications</h3>
+                                            <button
+                                                onClick={() => handleOpenModal('certifications')}
+                                                className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
+                                                aria-label="Add certification"
+                                            >
+                                                <Plus strokeWidth={3} size={20} />
+                                            </button>
+                                        </div>
+                                        <div className="space-y-4">
+                                            {certifications.map((cert) => {
+                                                const issueDate = new Date(cert.issue_date);
+                                                const expiryDate = cert.expiry_date ? new Date(cert.expiry_date) : null;
+
+                                                return (
+                                                    <div key={cert.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
+                                                        <button
+                                                            onClick={() => handleOpenModal('certifications', cert)}
+                                                            className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
+                                                            aria-label="Edit certification"
+                                                        >
+                                                            <FiEdit className="w-4 h-4" />
+                                                        </button>
+                                                        <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0f172a] mb-2">{cert.name}</h4>
+                                                        <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[24px] leading-[1.4] mb-3">{cert.issuer}</p>
+
+                                                        <div className="flex items-center gap-2 mt-2 mb-3">
+                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                                {issueDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
+                                                                {expiryDate ? expiryDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'No Expiry'}
+                                                            </p>
+                                                        </div>
+
+                                                        {cert.credential_id && (
+                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">Credential ID: {cert.credential_id}</p>
+                                                        )}
+
+                                                        {cert.credential_url && (
+                                                            <a href={cert.credential_url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm 2xl:text-base hover:underline">
+                                                                View Credential
+                                                            </a>
+                                                        )}
+
+                                                        {/* Certification Media Preview */}
+                                                        {cert.credential_url && (cert.credential_url.match(/\.(jpeg|jpg|gif|png|webp)$/i) || cert.credential_url.includes('cloudinary.com')) && (
+                                                            <div className="mt-4 rounded-xl overflow-hidden border border-gray-100 shadow-sm max-h-48 md:max-h-64 2xl:max-h-80">
+                                                                <img
+                                                                    src={cert.credential_url}
+                                                                    alt={cert.name}
+                                                                    className="w-full h-full object-cover"
+                                                                    onError={(e) => (e.currentTarget.parentElement!.style.display = 'none')}
+                                                                />
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <ProfileSection
+                                        title="Certification Completion"
+                                        illustration={IMAGES.certifications}
+                                        description="Add your Certificates to improve job matches"
+                                        buttonText="Add Your Certificates"
+                                        onAddClick={() => handleOpenModal('certifications')}
+                                    />
+                                )}
+
+                                {/* Publications */}
+                                {publications && publications.length > 0 ? (
+                                    <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
+                                        <div className="flex items-center justify-between mb-6 md:mb-8">
+                                            <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Publications & Patents</h3>
+                                            <button
+                                                onClick={() => handleOpenModal('publications')}
+                                                className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
+                                                aria-label="Add publication"
+                                            >
+                                                <Plus strokeWidth={3} size={20} />
+                                            </button>
+                                        </div>
+                                        <div className="space-y-4">
+                                            {publications.map((pub) => {
+                                                const issueDate = pub.issue_date ? new Date(pub.issue_date) : null;
+
+                                                return (
+                                                    <div key={pub.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
+                                                        <button
+                                                            onClick={() => handleOpenModal('publications', pub)}
+                                                            className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
+                                                            aria-label="Edit publication"
+                                                        >
+                                                            <FiEdit className="w-4 h-4" />
+                                                        </button>
+                                                        <h4 className="text-base md:text-lg 2xl:text-2xl font-bold text-[#0F1729] mb-2">{pub.title}</h4>
+
+                                                        {pub.type && (
+                                                            <p className="text-sm md:text-base 2xl:text-xl text-gray-800 font-medium mb-2">{pub.type}</p>
+                                                        )}
+
+                                                        {pub.authors && (
+                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">Authors: {pub.authors}</p>
+                                                        )}
+
+                                                        {(pub.journal || pub.volume || pub.issue) && (
+                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
+                                                                {pub.journal || 'Journal'}{pub.volume ? ` • Vol ${pub.volume}` : ''}{pub.issue ? ` • Issue ${pub.issue}` : ''}
+                                                            </p>
+                                                        )}
+
+                                                        {issueDate && (
+                                                            <div className="flex items-center gap-2 mt-2 mb-3">
+                                                                <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                                    {issueDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                                                                </p>
+                                                            </div>
+                                                        )}
+
+                                                        {pub.abstract && (
+                                                            <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-[16px] 2xl:text-[20px] leading-[19px] tracking-[0px] mt-3">
+                                                                {pub.abstract}
+                                                            </p>
+                                                        )}
+
+                                                        {pub.url && (
+                                                            <a href={pub.url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm 2xl:text-base hover:underline inline-flex items-center gap-1 mt-2">
+                                                                <ExternalLink className="w-3 h-3 md:w-4 md:h-4" />
+                                                                View Publication
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <ProfileSection
+                                        title="Publications & Patents"
+                                        illustration={IMAGES.publications}
+                                        description="Add your Publication and patent rights"
+                                        buttonText="Add New Publication"
+                                        onAddClick={() => handleOpenModal('publications')}
+                                    />
+                                )}
+                            </div>{/* end left column */}
+
+                            {/* ── RIGHT SIDEBAR ─────────────────────────────────── */}
+                            <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-6 flex flex-col gap-4">
+
+                                {/* My Resume Card */}
+                                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+
+                                    {/* Header */}
+                                    <div className="flex items-center justify-between px-4 pt-4 pb-2">
+                                        <div className="flex items-center gap-2">
+                                            <FileText size={16} className="text-[#059669]" />
+                                            <span className="text-sm font-bold text-gray-900">My Resume</span>
+                                        </div>
+                                        <button
+                                            onClick={() => navigate('/resume-builder')}
+                                            className="text-xs text-[#059669] font-semibold hover:underline flex items-center gap-0.5"
+                                        >
+                                            View all <ChevronRight size={12} />
+                                        </button>
+                                    </div>
+
+                                    <div className="px-3 pb-3 flex flex-col gap-2">
+
+                                        {/* ── Auto-generated default resume (only when 100% complete) ── */}
+                                        {completionPercent === 100 && !defaultResume && isCreatingResume && (
+                                            <div className="flex items-center gap-2 p-2 rounded-xl border border-[#D1FAE5] bg-[#F0FDF4]">
+                                                <span className="inline-block w-4 h-4 border-2 border-[#059669] border-t-transparent rounded-full animate-spin shrink-0" />
+                                                <p className="text-[10px] text-[#059669] font-medium">Creating your default resume…</p>
+                                            </div>
+                                        )}
+
+                                        {completionPercent < 100 && !defaultResume && (
+                                            <div className="p-2 rounded-xl bg-amber-50 border border-amber-100">
+                                                <p className="text-[10px] text-amber-700">
+                                                    Complete your profile to <span className="font-bold">100%</span> to auto-generate your default resume.
+                                                </p>
+                                                <div className="mt-1.5 h-1.5 w-full bg-amber-100 rounded-full overflow-hidden">
+                                                    <div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${completionPercent}%` }} />
+                                                </div>
+                                                <p className="text-[10px] text-amber-500 mt-0.5 text-right">{completionPercent}% complete</p>
+                                            </div>
+                                        )}
+
+                                        {defaultResume && (
+                                            <div className="rounded-xl border border-[#D1FAE5] overflow-hidden">
+                                                {/* Default badge */}
+                                                <div className="bg-[#059669] text-white text-[10px] font-bold px-3 py-0.5 flex items-center gap-1">
+                                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                                                    Default
+                                                </div>
+                                                <div className="p-2.5 flex gap-2.5">
+                                                    {/* Mini resume thumbnail */}
+                                                    <div className="w-10 h-12 rounded border border-gray-200 bg-gray-50 shrink-0 flex flex-col gap-0.5 p-1 overflow-hidden">
+                                                        <div className="h-1 bg-gray-300 rounded w-full" />
+                                                        <div className="h-0.5 bg-gray-200 rounded w-3/4" />
+                                                        <div className="h-0.5 bg-gray-200 rounded w-1/2" />
+                                                        <div className="h-0.5 bg-[#059669]/30 rounded w-full mt-0.5" />
+                                                        <div className="h-0.5 bg-gray-200 rounded w-full" />
+                                                        <div className="h-0.5 bg-gray-200 rounded w-2/3" />
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className="text-xs font-bold text-gray-900 truncate leading-tight">
+                                                            {defaultResume.headline || 'Professional Default resume'}
+                                                        </p>
+                                                        <p className="text-[10px] text-gray-400 mt-0.5">Auto-generate by your profile</p>
+                                                        <p className="text-[10px] text-[#059669] mt-0.5 flex items-center gap-0.5">
+                                                            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></svg>
+                                                            Last Synced just Now
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="px-2.5 pb-2.5">
+                                                    <button
+                                                        onClick={() => navigate(`/resume-builder/success/${defaultResume.id}`)}
+                                                        className="w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-bold text-white bg-[#059669] hover:bg-[#047857] transition-colors"
+                                                    >
+                                                        <Download size={11} /> Download
+                                                    </button>
                                                 </div>
                                             </div>
                                         )}
-                                    </div>
-                                ) : (
-                                    <div className="flex flex-col items-center justify-center py-8 text-center border-2 border-dashed border-gray-100 rounded-xl bg-gray-50/50">
-                                        <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-3">
-                                            <User size={24} className="text-gray-400" />
-                                        </div>
-                                        <h3 className="font-bold text-gray-900 mb-1">No about info added yet</h3>
-                                        <p className="text-sm text-gray-500 max-w-xs mb-4">Add a summary to tell recruiters about yourself.</p>
-                                        <button onClick={() => handleOpenModal('about')} className="text-[#059669] font-bold text-sm hover:underline">
-                                            Add About
-                                        </button>
-                                    </div>
-                                )}
-                            </ProfileSection>
 
-                            {experiences && experiences.length > 0 ? (
-                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
-                                    <div className="flex items-center justify-between mb-6 md:mb-8">
-                                        <h3 className="text-lg md:text-2xl lg:text-3xl xl:text-4xl font-bold text-[#0F1729]">Experience</h3>
-                                        <button
-                                            onClick={() => handleOpenModal('experience')}
-                                            className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
-                                            aria-label="Add experience"
-                                        >
-                                            <Plus strokeWidth={3} size={20} />
-                                        </button>
-                                    </div>
-                                    <div className="space-y-4">
-                                        {experiences.map((exp: any) => {
-                                            // Calculate duration
-                                            const startDateRaw = exp.startDate || exp.start_date;
-                                            const endDateRaw = exp.endDate || exp.end_date;
-                                            const isCurrent = exp.isCurrent !== undefined ? exp.isCurrent : exp.is_current;
-
-                                            if (!startDateRaw) return null;
-
-                                            const startDate = new Date(startDateRaw);
-                                            const endDate = isCurrent ? new Date() : new Date(endDateRaw!);
-                                            const diffMonths = (endDate.getFullYear() - startDate.getFullYear()) * 12 +
-                                                (endDate.getMonth() - startDate.getMonth());
-                                            const years = Math.floor(diffMonths / 12);
-                                            const months = diffMonths % 12;
-                                            const duration = years > 0
-                                                ? `${years} year${years > 1 ? 's' : ''} ${months > 0 ? `${months} month${months > 1 ? 's' : ''}` : ''}`
-                                                : `${months} month${months > 1 ? 's' : ''}`;
-
-                                            return (
-                                                <div key={exp.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
-                                                    <button
-                                                        onClick={() => handleOpenModal('experience', exp)}
-                                                        className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
-                                                        aria-label="Edit experience"
-                                                    >
-                                                        <FiEdit className="w-4 h-4" />
-                                                    </button>
-                                                    {/* Job Title */}
-                                                    <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0F1729] mb-2">{exp.title}</h4>
-
-                                                    {/* Company Name */}
-                                                    <p className="text-sm md:text-lg 2xl:text-2xl text-gray-800 font-medium mb-2">{exp.companyName || exp.company_name}</p>
-
-                                                    {/* Location */}
-                                                    {exp.location && (
-                                                        <div className="flex items-center gap-1 text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
-                                                            <MapPin className="w-3 h-3 md:w-4 md:h-4 2xl:w-5 2xl:h-5" />
-                                                            <span>{exp.location}</span>
-                                                        </div>
-                                                    )}
-
-                                                    {/* Date Range with Duration */}
-                                                    <div className="flex items-center gap-2 mb-3">
-                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
-                                                            {startDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
-                                                            {isCurrent ? 'Present' : endDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-                                                            {' '}({duration})
-                                                        </p>
+                                        {/* ── Uploaded resume cards ── */}
+                                        {uploadedResumes.map((resume) => (
+                                            <div key={resume.id} className="rounded-xl border border-gray-200 overflow-hidden">
+                                                <div className="p-2.5 flex gap-2.5">
+                                                    {/* PDF icon */}
+                                                    <div className="w-9 h-10 rounded border border-red-100 bg-red-50 shrink-0 flex items-center justify-center">
+                                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" fill="#FEE2E2" stroke="#EF4444" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                                                            <polyline points="14 2 14 8 20 8" stroke="#EF4444" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                                                            <text x="6" y="19" fontSize="5" fill="#EF4444" fontWeight="bold">PDF</text>
+                                                        </svg>
                                                     </div>
-
-                                                    {/* Description */}
-                                                    {exp.description && (
-                                                        <div className="mt-3">
-                                                            <p
-                                                                ref={(el) => {
-                                                                    experienceDescRefs.current[exp.id] = el;
-                                                                }}
-                                                                className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[24px] leading-[1.4] tracking-[0px] ${expandedExperienceIds[exp.id] ? '' : 'line-clamp-3'}`}
-                                                            >
-                                                                {exp.description}
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className="text-xs font-semibold text-gray-900 truncate leading-tight">{resume.file_name || resume.headline}</p>
+                                                        {resume.created_on && (
+                                                            <p className="text-[10px] text-gray-400 mt-0.5">
+                                                                Upload on {new Date(resume.created_on).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
                                                             </p>
-                                                            {experienceOverflowIds[exp.id] && (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                        setExpandedExperienceIds((prev) => ({
-                                                                            ...prev,
-                                                                            [exp.id]: !prev[exp.id],
-                                                                        }))
-                                                                    }
-                                                                    className="mt-2 text-[#059669] text-xs md:text-sm font-semibold hover:underline"
-                                                                >
-                                                                    {expandedExperienceIds[exp.id] ? 'Show less' : 'Show more'}
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    )}
-
-                                                    {/* Skills */}
-                                                    {exp.skills && exp.skills.length > 0 && (
-                                                        <div className="mt-4 flex flex-wrap gap-2">
-                                                            {exp.skills.map((skill: any) => (
-                                                                <span
-                                                                    key={skill.id}
-                                                                    className="px-2.5 py-1 bg-gray-50 text-gray-600 text-[10px] md:text-xs 2xl:text-base rounded-md border border-gray-100 font-medium"
-                                                                >
-                                                                    {skill.name}
-                                                                </span>
-                                                            ))}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            ) : (
-                                <ProfileSection
-                                    title="Experience"
-                                    illustration={IMAGES.experience}
-                                    description="Add your work experience to build your career profile and get better job matches."
-                                    buttonText="Add Experience"
-                                    onAddClick={() => handleOpenModal('experience')}
-                                />
-                            )}
-
-                            {/* Education */}
-                            {educations && educations.length > 0 ? (
-                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
-                                    <div className="flex items-center justify-between mb-6 md:mb-8">
-                                        <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Education Qualification</h3>
-                                        <button
-                                            onClick={() => handleOpenModal('education')}
-                                            className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
-                                            aria-label="Add education"
-                                        >
-                                            <Plus strokeWidth={3} size={20} />
-                                        </button>
-                                    </div>
-                                    <div className="space-y-4">
-                                        {educations.map((edu: any) => {
-                                            const startDateRaw = edu.startDate || edu.start_date;
-                                            const endDateRaw = edu.endDate || edu.end_date;
-                                            if (!startDateRaw) return null;
-                                            const startDate = new Date(startDateRaw);
-                                            const endDate = endDateRaw ? new Date(endDateRaw) : null;
-
-                                            return (
-                                                <div key={edu.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
-                                                    <button
-                                                        onClick={() => handleOpenModal('education', edu)}
-                                                        className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
-                                                        aria-label="Edit education"
-                                                    >
-                                                        <FiEdit className="w-4 h-4" />
-                                                    </button>
-
-                                                    <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0F1729] mb-1">{edu.schoolName || edu.school_name}</h4>
-                                                    <p className="text-sm md:text-lg 2xl:text-2xl text-gray-800 font-medium mb-2">{edu.degree} in {edu.fieldOfStudy || edu.field_of_study}</p>
-
-                                                    {edu.location && (
-                                                        <div className="flex items-center gap-1 text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
-                                                            <MapPin className="w-3 h-3 md:w-4 md:h-4 2xl:w-5 2xl:h-5" />
-                                                            <span>{edu.location}</span>
-                                                        </div>
-                                                    )}
-
-                                                    <div className="flex items-center gap-2 mb-2">
-                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
-                                                            {startDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })} - {' '}
-                                                            {endDate ? endDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Present'}
+                                                        )}
+                                                        <p className="text-[10px] text-[#059669] mt-0.5 flex items-center gap-0.5">
+                                                            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></svg>
+                                                            Last Synced just Now
                                                         </p>
                                                     </div>
+                                                </div>
+                                                <div className="px-2.5 pb-2.5 flex justify-end">
+                                                    <button
+                                                        onClick={() => handleSetDefault(resume.id)}
+                                                        disabled={settingDefaultId === resume.id}
+                                                        className="text-[11px] font-semibold text-[#059669] hover:underline disabled:opacity-50"
+                                                    >
+                                                        {settingDefaultId === resume.id ? 'Setting…' : 'Set as Default'}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
 
-                                                    {edu.gpa && (
-                                                        <span className="inline-block bg-blue-50 text-blue-600 text-xs md:text-sm px-3 py-1 rounded-full font-medium">
-                                                            Grade: {edu.gpa}
+                                        {/* ── Upload area ── */}
+                                        <div
+                                            onDragOver={(e) => { e.preventDefault(); setIsDraggingResume(true); }}
+                                            onDragLeave={() => setIsDraggingResume(false)}
+                                            onDrop={(e) => {
+                                                e.preventDefault();
+                                                setIsDraggingResume(false);
+                                                const f = e.dataTransfer.files[0];
+                                                if (f) handleResumeFileUpload(f);
+                                            }}
+                                            onClick={() => resumeUploadRef.current?.click()}
+                                            className={`rounded-xl border-2 border-dashed p-3 flex flex-col items-center gap-1.5 cursor-pointer transition-all ${isDraggingResume ? 'border-[#059669] bg-[#F0FDF4]' : 'border-gray-200 hover:border-[#059669]/50'
+                                                }`}
+                                        >
+                                            <input
+                                                ref={resumeUploadRef}
+                                                type="file"
+                                                accept=".pdf,.doc,.docx"
+                                                className="hidden"
+                                                onChange={(e) => {
+                                                    const f = e.target.files?.[0];
+                                                    if (f) handleResumeFileUpload(f);
+                                                    e.target.value = '';
+                                                }}
+                                            />
+                                            {isUploadingResume ? (
+                                                <div className="flex items-center gap-2 py-1">
+                                                    <span className="w-4 h-4 border-2 border-[#059669] border-t-transparent rounded-full animate-spin" />
+                                                    <span className="text-[11px] text-[#059669] font-medium">Uploading…</span>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    <UploadCloud size={22} className="text-[#059669]" />
+                                                    <p className="text-[11px] text-[#059669] font-medium text-center leading-tight">
+                                                        Drag and drop your resume here, or click to select file
+                                                    </p>
+                                                    <div className="flex gap-3 mt-0.5">
+                                                        <span className="flex items-center gap-1 text-[10px] text-gray-500">
+                                                            <FileText size={10} /> PDF File
                                                         </span>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            ) : (
-                                <ProfileSection
-                                    title="Education Qualification"
-                                    illustration={IMAGES.education}
-                                    description="Add your educational background to showcase your qualifications."
-                                    buttonText="Add Education"
-                                    onAddClick={() => handleOpenModal('education')}
-                                />
-                            )}
-
-                            {/* Projects */}
-                            {projects && projects.length > 0 ? (
-                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
-                                    <div className="flex items-center justify-between mb-6 md:mb-8">
-                                        <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Projects</h3>
-                                        <button
-                                            onClick={() => handleOpenModal('projects')}
-                                            className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
-                                            aria-label="Add project"
-                                        >
-                                            <Plus strokeWidth={3} size={20} />
-                                        </button>
-                                    </div>
-                                    <div className="space-y-4">
-                                        {projects.map((project: any) => {
-                                            const startDateRaw = project.startDate || project.start_date;
-                                            const endDateRaw = project.endDate || project.end_date;
-                                            if (!startDateRaw) return null;
-                                            const startDate = new Date(startDateRaw);
-                                            const endDate = endDateRaw ? new Date(endDateRaw) : null;
-
-                                            return (
-                                                <div key={project.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
-                                                    <button
-                                                        onClick={() => handleOpenModal('projects', project)}
-                                                        className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
-                                                        aria-label="Edit project"
-                                                    >
-                                                        <FiEdit className="w-4 h-4" />
-                                                    </button>
-                                                    {/* Project Title */}
-                                                    <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0f172a] mb-2">{project.title}</h4>
-
-                                                    {/* Project URL */}
-                                                    {(project.projectUrl || project.project_url) && (
-                                                        <a href={project.projectUrl || project.project_url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm 2xl:text-base hover:underline mb-2 inline-flex items-center gap-1">
-                                                            🔗 View Project
-                                                        </a>
-                                                    )}
-
-                                                    {/* Description */}
-                                                    {project.description && (
-                                                        <div className="mt-3">
-                                                            <p
-                                                                ref={(el) => {
-                                                                    projectDescRefs.current[project.id] = el;
-                                                                }}
-                                                                className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[24px] leading-[1.4] tracking-[0px] ${expandedProjectIds[project.id] ? '' : 'line-clamp-3'}`}
-                                                            >
-                                                                {project.description}
-                                                            </p>
-                                                            {projectOverflowIds[project.id] && (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                        setExpandedProjectIds((prev) => ({
-                                                                            ...prev,
-                                                                            [project.id]: !prev[project.id],
-                                                                        }))
-                                                                    }
-                                                                    className="mt-2 text-[#059669] text-xs md:text-sm font-semibold hover:underline"
-                                                                >
-                                                                    {expandedProjectIds[project.id] ? 'Show less' : 'Show more'}
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    )}
-
-                                                    {/* Skills */}
-                                                    {project.skills && project.skills.length > 0 && (
-                                                        <div className="mt-4 flex flex-wrap gap-2">
-                                                            {project.skills.map((skill: any) => (
-                                                                <span
-                                                                    key={skill.id}
-                                                                    className="px-2.5 py-1 bg-gray-50 text-gray-600 text-[10px] md:text-xs 2xl:text-base rounded-md border border-gray-100 font-medium"
-                                                                >
-                                                                    {skill.name}
-                                                                </span>
-                                                            ))}
-                                                        </div>
-                                                    )}
-
-                                                    {/* Date Range */}
-                                                    <div className="flex items-center gap-2 mt-2 mb-3">
-                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
-                                                            {startDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
-                                                            {endDate ? endDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Ongoing'}
-                                                        </p>
+                                                        <span className="flex items-center gap-1 text-[10px] text-gray-500">
+                                                            <FileText size={10} /> DOCX File
+                                                        </span>
                                                     </div>
+                                                </>
+                                            )}
+                                        </div>
 
-                                                    {/* Project Media Preview */}
-                                                    {(project.projectUrl || project.project_url) && ((project.projectUrl || project.project_url).match(/\.(jpeg|jpg|gif|png|webp)$/i) || (project.projectUrl || project.project_url).includes('cloudinary.com')) && (
-                                                        <div className="mt-3 mb-4 rounded-xl overflow-hidden border border-gray-100 shadow-sm max-h-48 md:max-h-64 2xl:max-h-80">
-                                                            <img
-                                                                src={project.projectUrl || project.project_url}
-                                                                alt={project.title}
-                                                                className="w-full h-full object-cover"
-                                                                onError={(e) => (e.currentTarget.parentElement!.style.display = 'none')}
-                                                            />
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
+                                    </div>{/* end px-3 pb-3 */}
+                                </div>{/* end My Resume Card */}
+
+                                {/* PRO Tips Card */}
+                                <div className="bg-gradient-to-br from-[#F0FDF4] to-[#DCFCE7] rounded-2xl border border-[#BBF7D0] shadow-sm p-4">
+                                    <div className="flex items-center gap-2 mb-2">
+                                        <Sparkles size={14} className="text-[#059669]" />
+                                        <span className="text-sm font-bold text-gray-900">PRO tips</span>
+                                        <span className="ml-auto text-[10px] font-bold text-[#059669] bg-white border border-[#BBF7D0] px-2 py-0.5 rounded-full">💚 Pro</span>
+                                    </div>
+                                    <p className="text-xs text-gray-600 leading-relaxed">
+                                        Completeness with <span className="font-bold text-[#059669]">100% profile</span>. Completeness will be{' '}
+                                        <span className="font-bold text-gray-900">2x more likely</span> to get job Opportunities.
+                                    </p>
+                                    <div className="mt-3 flex items-center justify-between">
+                                        <div className="text-xs text-gray-500">
+                                            <span className="font-bold text-gray-900 text-base">{completionPercent}%</span> complete
+                                        </div>
+                                        {completionPercent < 100 && (
+                                            <button
+                                                onClick={() => document.getElementById('about-section')?.scrollIntoView({ behavior: 'smooth' })}
+                                                className="text-xs font-bold text-white bg-[#059669] hover:bg-[#047857] px-3 py-1.5 rounded-lg transition-colors"
+                                            >
+                                                Complete now
+                                            </button>
+                                        )}
+                                        {completionPercent === 100 && (
+                                            <span className="text-xs font-bold text-[#059669]">✓ Complete!</span>
+                                        )}
                                     </div>
                                 </div>
-                            ) : (
-                                <ProfileSection
-                                    title="Projects"
-                                    illustration={IMAGES.projects}
-                                    description="Add your Projects to improve job matches"
-                                    buttonText="Add New Projects"
-                                    onAddClick={() => handleOpenModal('projects')}
-                                />
-                            )}
 
-                            {/* Certifications */}
-                            {certifications && certifications.length > 0 ? (
-                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
-                                    <div className="flex items-center justify-between mb-6 md:mb-8">
-                                        <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Certifications</h3>
-                                        <button
-                                            onClick={() => handleOpenModal('certifications')}
-                                            className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
-                                            aria-label="Add certification"
-                                        >
-                                            <Plus strokeWidth={3} size={20} />
-                                        </button>
-                                    </div>
-                                    <div className="space-y-4">
-                                        {certifications.map((cert) => {
-                                            const issueDate = new Date(cert.issue_date);
-                                            const expiryDate = cert.expiry_date ? new Date(cert.expiry_date) : null;
+                            </aside>
 
-                                            return (
-                                                <div key={cert.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
-                                                    <button
-                                                        onClick={() => handleOpenModal('certifications', cert)}
-                                                        className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
-                                                        aria-label="Edit certification"
-                                                    >
-                                                        <FiEdit className="w-4 h-4" />
-                                                    </button>
-                                                    <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0f172a] mb-2">{cert.name}</h4>
-                                                    <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[24px] leading-[1.4] mb-3">{cert.issuer}</p>
-
-                                                    <div className="flex items-center gap-2 mt-2 mb-3">
-                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
-                                                            {issueDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
-                                                            {expiryDate ? expiryDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'No Expiry'}
-                                                        </p>
-                                                    </div>
-
-                                                    {cert.credential_id && (
-                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">Credential ID: {cert.credential_id}</p>
-                                                    )}
-
-                                                    {cert.credential_url && (
-                                                        <a href={cert.credential_url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm 2xl:text-base hover:underline">
-                                                            View Credential
-                                                        </a>
-                                                    )}
-
-                                                    {/* Certification Media Preview */}
-                                                    {cert.credential_url && (cert.credential_url.match(/\.(jpeg|jpg|gif|png|webp)$/i) || cert.credential_url.includes('cloudinary.com')) && (
-                                                        <div className="mt-4 rounded-xl overflow-hidden border border-gray-100 shadow-sm max-h-48 md:max-h-64 2xl:max-h-80">
-                                                            <img
-                                                                src={cert.credential_url}
-                                                                alt={cert.name}
-                                                                className="w-full h-full object-cover"
-                                                                onError={(e) => (e.currentTarget.parentElement!.style.display = 'none')}
-                                                            />
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            ) : (
-                                <ProfileSection
-                                    title="Certification Completion"
-                                    illustration={IMAGES.certifications}
-                                    description="Add your Certificates to improve job matches"
-                                    buttonText="Add Your Certificates"
-                                    onAddClick={() => handleOpenModal('certifications')}
-                                />
-                            )}
-
-                            {/* Publications */}
-                            {publications && publications.length > 0 ? (
-                                <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
-                                    <div className="flex items-center justify-between mb-6 md:mb-8">
-                                        <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Publications & Patents</h3>
-                                        <button
-                                            onClick={() => handleOpenModal('publications')}
-                                            className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
-                                            aria-label="Add publication"
-                                        >
-                                            <Plus strokeWidth={3} size={20} />
-                                        </button>
-                                    </div>
-                                    <div className="space-y-4">
-                                        {publications.map((pub) => {
-                                            const issueDate = pub.issue_date ? new Date(pub.issue_date) : null;
-
-                                            return (
-                                                <div key={pub.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
-                                                    <button
-                                                        onClick={() => handleOpenModal('publications', pub)}
-                                                        className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
-                                                        aria-label="Edit publication"
-                                                    >
-                                                        <FiEdit className="w-4 h-4" />
-                                                    </button>
-                                                    <h4 className="text-base md:text-lg 2xl:text-2xl font-bold text-[#0F1729] mb-2">{pub.title}</h4>
-
-                                                    {pub.type && (
-                                                        <p className="text-sm md:text-base 2xl:text-xl text-gray-800 font-medium mb-2">{pub.type}</p>
-                                                    )}
-
-                                                    {pub.authors && (
-                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">Authors: {pub.authors}</p>
-                                                    )}
-
-                                                    {(pub.journal || pub.volume || pub.issue) && (
-                                                        <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
-                                                            {pub.journal || 'Journal'}{pub.volume ? ` • Vol ${pub.volume}` : ''}{pub.issue ? ` • Issue ${pub.issue}` : ''}
-                                                        </p>
-                                                    )}
-
-                                                    {issueDate && (
-                                                        <div className="flex items-center gap-2 mt-2 mb-3">
-                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
-                                                                {issueDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-                                                            </p>
-                                                        </div>
-                                                    )}
-
-                                                    {pub.abstract && (
-                                                        <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-[16px] 2xl:text-[20px] leading-[19px] tracking-[0px] mt-3">
-                                                            {pub.abstract}
-                                                        </p>
-                                                    )}
-
-                                                    {pub.url && (
-                                                        <a href={pub.url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm 2xl:text-base hover:underline inline-flex items-center gap-1 mt-2">
-                                                            <ExternalLink className="w-3 h-3 md:w-4 md:h-4" />
-                                                            View Publication
-                                                        </a>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            ) : (
-                                <ProfileSection
-                                    title="Publications & Patents"
-                                    illustration={IMAGES.publications}
-                                    description="Add your Publication and patent rights"
-                                    buttonText="Add New Publication"
-                                    onAddClick={() => handleOpenModal('publications')}
-                                />
-                            )}
-                        </div>
+                        </div>{/* end two-col flex */}
                     </>
                 )}
             </div>

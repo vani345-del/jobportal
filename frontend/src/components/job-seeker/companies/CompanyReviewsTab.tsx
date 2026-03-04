@@ -175,6 +175,8 @@ const CompanyReviewsTab: React.FC<CompanyReviewsTabProps> = ({ companyName, logo
         review.cons.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
+    const currentUserReview = companyReviews.find(r => r.user_id === 1);
+
     return (
         <div className="space-y-6">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -197,7 +199,7 @@ const CompanyReviewsTab: React.FC<CompanyReviewsTabProps> = ({ companyName, logo
                         className="flex items-center gap-2 px-4 py-2 bg-[#059669] text-white rounded-lg font-medium hover:bg-[#047857] transition-colors whitespace-nowrap"
                     >
                         <PenLine size={18} />
-                        Write a Review
+                        {currentUserReview ? 'Edit Review' : 'Write a Review'}
                     </button>
                 </div>
             </div>
@@ -222,6 +224,7 @@ const CompanyReviewsTab: React.FC<CompanyReviewsTabProps> = ({ companyName, logo
                 companyName={companyName}
                 companyLogo={logoUrl}
                 companyId={companyId}
+                existingReview={currentUserReview}
             />
         </div>
     );

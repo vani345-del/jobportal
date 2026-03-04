@@ -66,13 +66,13 @@ export const { loadContent, updateContent, setSaving, setSaved, setSaveError, re
     editorSlice.actions;
 
 // Selectors
-export const selectEditorCoverLetterId = (state: { editor: EditorState }) =>
-    state.editor.coverLetterId;
-export const selectEditorContent = (state: { editor: EditorState }) => state.editor.content;
-export const selectIsSaving = (state: { editor: EditorState }) => state.editor.isSaving;
-export const selectLastSaved = (state: { editor: EditorState }) => state.editor.lastSaved;
-export const selectHasUnsavedChanges = (state: { editor: EditorState }) =>
-    state.editor.hasUnsavedChanges;
-export const selectSaveError = (state: { editor: EditorState }) => state.editor.saveError;
+export const selectEditorCoverLetterId = (state: { coverLetterEditor: EditorState }) =>
+    state.coverLetterEditor.coverLetterId;
+export const selectEditorContent = (state: { coverLetterEditor: EditorState }) => state.coverLetterEditor.content;
+export const selectIsSaving = (state: { coverLetterEditor: EditorState }) => state.coverLetterEditor.isSaving;
+export const selectLastSaved = (state: { coverLetterEditor: EditorState }) => state.coverLetterEditor.lastSaved;
+export const selectHasUnsavedChanges = (state: { coverLetterEditor: EditorState }) =>
+    state.coverLetterEditor.hasUnsavedChanges;
+export const selectSaveError = (state: { coverLetterEditor: EditorState }) => state.coverLetterEditor.saveError;
 
 export default editorSlice.reducer;

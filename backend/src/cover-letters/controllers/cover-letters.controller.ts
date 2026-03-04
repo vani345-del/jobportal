@@ -226,7 +226,6 @@ export class CoverLettersController {
                             id: coverLetter.template.id,
                             name: coverLetter.template.templateName,
                             html_code: coverLetter.template.htmlCode,
-                            placeholders: coverLetter.template.placeholders,
                         }
                         : null,
                     resume_id: coverLetter.resumeId,
@@ -370,7 +369,6 @@ export class CoverLettersController {
                             id: coverLetter.template.id,
                             name: coverLetter.template.templateName,
                             html_code: coverLetter.template.htmlCode,
-                            placeholders: coverLetter.template.placeholders,
                         }
                         : null,
                     updated_at: coverLetter.updatedOn,

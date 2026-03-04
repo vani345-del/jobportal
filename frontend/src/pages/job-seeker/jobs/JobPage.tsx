@@ -1,9 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { Link } from 'react-router-dom';
+import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import JobCard from '../../../components/job-seeker/jobs/JobCard';
 import type { RootState, AppDispatch } from '../../../store';
-import { fetchJobs, setPage, setFilters, type JobFilters } from '../../../store/slices/jobsSlice';
+import {
+    fetchRecentJobs,
+    searchJobsWithFilters,
+    setFilters,
+    selectJobsPagination,
+    selectJobsStatus,
+    selectFilters,
+    type JobFilters,
+} from '../../../store/slices/jobsSlice';
+import { fetchMyJobs } from '../../../store/slices/myJobsSlice';
 import {
     ResumeBuilderWidget,
     CoverLetterWidget,
@@ -16,234 +27,180 @@ import {
     ChevronDown,
     CircleCheck,
     ArrowRight,
+    ArrowLeft,
     GraduationCap,
     Rocket,
     Briefcase,
     Building2
 } from 'lucide-react';
 import FiltersForm from '../../../components/jobs/FiltersForm';
-import SmartEmptyState from '../../../components/jobs/SmartEmptyState';
-import { ConfirmationPopup } from '../my-jobs/components/ConfirmationPopup';
-import { SuccessToast } from '../my-jobs/components/SuccessToast';
-import {
-    createJobTracking,
-    updateJobStatus,
-    selectMyJobs
-} from '../../../store/slices/myJobsSlice';
-import { useAuth } from '@clerk/clerk-react';
 
 
 const CATEGORIES = [
-    { label: "University jobs", icon: <GraduationCap size={28} />, color: "bg-blue-50 text-blue-600" },
-    { label: "Startup Jobs", icon: <Rocket size={28} />, color: "bg-teal-50 text-teal-600" },
-    { label: "Contract jobs", icon: <Briefcase size={28} />, color: "bg-orange-50 text-orange-600" },
-    { label: "Design Jobs", icon: <Building2 size={28} />, color: "bg-purple-50 text-purple-600" },
+    { label: "University jobs", icon: <GraduationCap size={18} />, color: "bg-blue-50 text-blue-600" },
+    { label: "Startup Jobs", icon: <Rocket size={18} />, color: "bg-teal-50 text-teal-600" },
+    { label: "Contract jobs", icon: <Briefcase size={18} />, color: "bg-orange-50 text-orange-600" },
+    { label: "Design Jobs", icon: <Building2 size={18} />, color: "bg-purple-50 text-purple-600" },
 ];
 
-// Redesigned Filters Section (Role Card)
-function EditFiltersButton() {
-    const dispatch = useDispatch<AppDispatch>();
-    const [open, setOpen] = useState(false);
+// We'll map raw backend rows into the `EntityJob` shape used by `JobCard`.
+function formatSalary(min?: number, max?: number, currency?: string) {
+    if (!min && !max) return 'Not disclosed';
+    const fmt = (n: number) => `${currency || '$'}${Math.round(n).toLocaleString()}`;
+    if (min && max) return `${fmt(min)} - ${fmt(max)}`;
+    if (min) return `${fmt(min)}+`;
+    return 'Not disclosed';
+}
 
-    const handleSave = (newFilters: JobFilters) => {
-        // Update Redux filters state
-        dispatch(setFilters(newFilters));
-        // Reset to page 1 when filters change
-        dispatch(setPage(1));
-        // Trigger fetchJobs with new filters
-        dispatch(fetchJobs());
-        // Close modal
-        setOpen(false);
-    };
+function EditFiltersButton({ onFiltersApplied }: { onFiltersApplied: (f: JobFilters) => void }) {
+    const [open, setOpen] = useState(false);
 
     return (
         <>
-            <button onClick={() => setOpen(true)} className="flex items-center gap-2 bg-[#059669] text-white px-5 py-2.5 rounded-xl text-xs font-bold hover:bg-[#047857] transition-all shadow-sm">
-                <CircleCheck size={14} /> Edit Filters
+            <button onClick={() => setOpen(true)} className="text-[11px] font-extrabold text-[#059669] border border-[#059669] px-4 py-2 rounded-xl flex items-center gap-2 hover:bg-green-50 transition-all shadow-sm">
+                <CircleCheck size={12} /> Edit Filters
             </button>
-            <FiltersForm open={open} onClose={() => setOpen(false)} onSave={handleSave} />
+            <FiltersForm open={open} onClose={() => setOpen(false)} onSave={onFiltersApplied} />
         </>
     );
 }
 
+function timeAgo(dateStr?: string | Date) {
+    if (!dateStr) return '';
+    const date = new Date(dateStr);
+    const diff = Date.now() - date.getTime();
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    if (days <= 0) return 'Today';
+    if (days === 1) return '1d ago';
+    if (days < 7) return `${days}d ago`;
+    const weeks = Math.floor(days / 7);
+    if (weeks < 4) return `${weeks}w ago`;
+    return date.toLocaleDateString();
+}
+
+
 export default function JobPage() {
     const dispatch = useDispatch<AppDispatch>();
-
-    // Connect to Redux state
-    const jobs = useSelector((s: RootState) => s.jobs.jobs);
-    const filters = useSelector((s: RootState) => s.jobs.filters);
-    const pagination = useSelector((s: RootState) => s.jobs.pagination);
-    const status = useSelector((s: RootState) => s.jobs.status);
-    const error = useSelector((s: RootState) => s.jobs.error);
-    const myJobs = useSelector(selectMyJobs);
     const { getToken } = useAuth();
+    const jobsState = useSelector((s: RootState) => s.jobs);
+    const pagination = useSelector(selectJobsPagination);
+    const status = useSelector(selectJobsStatus);
+    const currentFilters = useSelector(selectFilters);
+    const [searchInput, setSearchInput] = useState(currentFilters.searchString || '');
+    const [sortColumn, setSortColumn] = useState(currentFilters.sortColumn || 'post_date');
+    const [sortOrder, setSortOrder] = useState(currentFilters.sortOrder || 'DESC');
+    const hasActiveFilters = Object.keys(currentFilters).length > 0;
 
-    // Local state for UI interactions
-    const [showApplicationConfirmation, setShowApplicationConfirmation] = useState(false);
-    const [currentApplyingJob, setCurrentApplyingJob] = useState<any>(null);
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-
-    // Fetch jobs on component mount
+    // Fetch user's saved jobs so JobCard can show correct bookmark state
     useEffect(() => {
-        dispatch(fetchJobs());
-    }, [dispatch]);
+        (async () => {
+            const token = await getToken({ template: 'careerpanda' });
+            if (token) {
+                dispatch(fetchMyJobs({ token }));
+            }
+        })();
+    }, [dispatch, getToken]);
 
-    // Scroll to top when page changes
+    // Initial load
     useEffect(() => {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }, [pagination.page]);
-
-    // Pagination change handler
-    const handlePageChange = (newPage: number) => {
-        dispatch(setPage(newPage));
-        dispatch(fetchJobs());
-    };
-
-
-
-    const handleSearch = (e: React.FormEvent) => {
-        e.preventDefault();
-        dispatch(fetchJobs());
-    };
-
-    const handleSearchChange = (value: string) => {
-        dispatch(setFilters({ searchString: value }));
-    };
-
-    const handleCategoryClick = (label: string) => {
-        // Map category label to search string for now
-        // Usually categories might have their own IDs, but searchString is a good fallback
-        dispatch(setFilters({ searchString: label, jobMode: [], locations: [] })); // Clear some other filters for breadth
-        dispatch(setPage(1));
-        dispatch(fetchJobs());
-    };
-
-    const showToast = (message: string, type: 'success' | 'error') => {
-        setToast({ message, type });
-    };
-
-    // Handle Apply Now button click
-    const handleApply = (job: any) => {
-        if (!job || (!job.jobLink && !job.job_link)) return;
-
-        const jobLink = job.jobLink || job.job_link;
-
-        // Check if it's an internal job (easy_apply = true)
-        if (job.easyApply || job.easy_apply) {
-            handleInternalApplication(job);
+        if (hasActiveFilters) {
+            dispatch(searchJobsWithFilters({ filters: currentFilters, page: pagination.page, pageSize: pagination.limit }));
         } else {
-            // Third-party job - open link and show confirmation
-            window.open(jobLink, '_blank', 'noopener,noreferrer');
-            setCurrentApplyingJob(job);
-            setShowApplicationConfirmation(true);
+            dispatch(fetchRecentJobs({ limit: pagination.limit, offset: (pagination.page - 1) * pagination.limit }));
         }
-    };
+    }, [dispatch, pagination.page]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Handle internal job application
-    const handleInternalApplication = async (job: any) => {
-        try {
-            const token = await getToken({ template: 'careerpanda' });
-            if (!token) {
-                setToast({ message: 'Authentication required', type: 'error' });
-                return;
-            }
+    const handleFiltersApplied = useCallback((filters: JobFilters) => {
+        dispatch(setFilters(filters));
+        dispatch(searchJobsWithFilters({ filters: { ...filters, sortColumn, sortOrder }, page: 1, pageSize: pagination.limit }));
+    }, [dispatch, sortColumn, sortOrder, pagination.limit]);
 
-            const jobTitle = job.jobTitle || job.job_title;
-            const companyName = job.companyName || job.company?.companyName || job.company?.company_name;
+    const handleSearch = useCallback(() => {
+        const filters: JobFilters = { ...currentFilters, searchString: searchInput || undefined, sortColumn, sortOrder };
+        dispatch(setFilters(filters));
+        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit }));
+    }, [dispatch, searchInput, currentFilters, sortColumn, sortOrder, pagination.limit]);
 
-            // Check if job is already tracked
-            const trackedJob = myJobs.find(j =>
-                j.jobTitle === jobTitle &&
-                j.companyName === companyName
-            );
-
-            if (trackedJob) {
-                // Update existing tracking to applied
-                await dispatch(updateJobStatus({
-                    jobId: trackedJob.id,
-                    status: 'applied',
-                    token
-                })).unwrap();
-            } else {
-                // Create new tracking entry and mark as applied
-                const newTracking = await dispatch(createJobTracking({ jobId: job.id, token })).unwrap();
-                await dispatch(updateJobStatus({
-                    jobId: newTracking.id,
-                    status: 'applied',
-                    token
-                })).unwrap();
-            }
-
-            setToast({
-                message: 'Your application has been submitted successfully. We wish you the best!',
-                type: 'success'
-            });
-        } catch (error: any) {
-            setToast({
-                message: error || 'Failed to submit application',
-                type: 'error'
-            });
-        }
-    };
-
-    // Handle third-party application confirmation
-    const handleApplicationConfirmed = async () => {
-        if (!currentApplyingJob) return;
-
-        try {
-            const token = await getToken({ template: 'careerpanda' });
-            if (!token) {
-                setToast({ message: 'Authentication required', type: 'error' });
-                return;
-            }
-
-            const job = currentApplyingJob;
-            const jobTitle = job.jobTitle || job.job_title;
-            const companyName = job.companyName || job.company?.companyName || job.company?.company_name;
-
-            // Check if job is already tracked
-            const trackedJob = myJobs.find(j =>
-                j.jobTitle === jobTitle &&
-                j.companyName === companyName
-            );
-
-            if (trackedJob) {
-                // Update existing tracking to applied
-                await dispatch(updateJobStatus({
-                    jobId: trackedJob.id,
-                    status: 'applied',
-                    token
-                })).unwrap();
-            } else {
-                // Create new tracking entry and mark as applied
-                const newTracking = await dispatch(createJobTracking({ jobId: job.id, token })).unwrap();
-                await dispatch(updateJobStatus({
-                    jobId: newTracking.id,
-                    status: 'applied',
-                    token
-                })).unwrap();
-            }
-
-            setShowApplicationConfirmation(false);
-            setCurrentApplyingJob(null);
-            setToast({
-                message: 'Your application has been submitted successfully. We wish you the best!',
-                type: 'success'
-            });
-        } catch (error: any) {
-            setShowApplicationConfirmation(false);
-            setToast({
-                message: error || 'Failed to update application status',
-                type: 'error'
-            });
-        }
-    };
+    const handlePageChange = useCallback((newPage: number) => {
+        if (newPage < 1 || newPage > pagination.totalPages) return;
+        const filters = { ...currentFilters, sortColumn, sortOrder };
+        dispatch(searchJobsWithFilters({ filters, page: newPage, pageSize: pagination.limit }));
+    }, [dispatch, currentFilters, sortColumn, sortOrder, pagination]);
 
     const mappedJobs: any[] = useMemo(() => {
-        // Jobs are already in the correct format from backend (camelCase)
-        // Just pass them through directly to JobCard
-        return jobs || [];
-    }, [jobs]);
+        return (jobsState.jobs || []).map((raw: any, index: number) => {
+            const company = raw.company || {};
+            const city = raw.city || '';
+            const state = raw.state || '';
+            const country = raw.country || '';
+            const locationParts = [city, state, country].filter(Boolean);
+
+            const salaryMin = raw.salaryMin ?? raw.salary_min;
+            const salaryMax = raw.salaryMax ?? raw.salary_max;
+            const currency = raw.salaryCurrency ?? raw.salary_currency;
+            const salary = formatSalary(salaryMin, salaryMax, currency);
+
+            const jobLevel = raw.jobLevel ?? raw.job_level;
+            const jobWorkMode = raw.jobWorkMode ?? raw.job_work_mode;
+            const jobTypeParts: string[] = [];
+            if (jobLevel) jobTypeParts.push(jobLevel);
+            if (jobWorkMode) jobTypeParts.push(jobWorkMode);
+
+            const jobId = raw.id || raw.jobId;
+
+            return {
+                id: String(jobId || index),
+                _rawId: jobId,
+                role: raw.jobTitle || raw.job_title || raw.role || 'Role',
+                company: company.companyName || company.company_name || raw.companyName || raw.company_name || 'Company',
+                logo: company.logoUrl || company.logo_url || '',
+                location: locationParts.join(', '),
+                type: jobTypeParts.join(' • ') || '—',
+                salary,
+                experience: (raw.experienceYears ?? raw.experience_years)
+                    ? `${raw.experienceYears ?? raw.experience_years} yrs`
+                    : undefined,
+                posted: timeAgo(raw.postDate || raw.post_date || raw.createdOn || raw.created_on),
+                tags: raw.skills || [],
+                featured: !!(company.featured),
+                // Real data from SP
+                matchScore: raw.matchScore ?? raw.match_score ?? null,
+                matchBand: raw.matchBand ?? raw.match_band ?? null,
+                saved: raw.saved ?? false,
+                applied: raw.applied ?? false,
+                liked: raw.liked ?? false,
+                industry: raw.industry || company.companyIndustry || company.company_industry || '',
+                jobDomain: raw.jobDomain || raw.job_domain || '',
+                sponsorship: raw.sponsorship ?? null,
+                workAuthorization: raw.workAuthorization ?? raw.work_authorization ?? '',
+                jobLink: raw.jobLink || raw.job_link || '',
+            };
+        });
+    }, [jobsState.jobs]);
+
+    // Pagination helpers
+    const startIdx = (pagination.page - 1) * pagination.limit + 1;
+    const endIdx = Math.min(pagination.page * pagination.limit, pagination.total);
+
+    // Generate page numbers
+    const pageNumbers = useMemo(() => {
+        const total = pagination.totalPages;
+        const current = pagination.page;
+        const pages: (number | '...')[] = [];
+        if (total <= 5) {
+            for (let i = 1; i <= total; i++) pages.push(i);
+        } else {
+            pages.push(1);
+            if (current > 3) pages.push('...');
+            const start = Math.max(2, current - 1);
+            const end = Math.min(total - 1, current + 1);
+            for (let i = start; i <= end; i++) pages.push(i);
+            if (current < total - 2) pages.push('...');
+            pages.push(total);
+        }
+        return pages;
+    }, [pagination.page, pagination.totalPages]);
+
 
     return (
         <div className="min-h-screen bg-[#F3F1E4] font-sans">
@@ -251,21 +208,13 @@ export default function JobPage() {
 
             <div className="max-w-[1400px] xl:max-w-[1800px] mx-auto px-4 lg:px-8 py-8">
 
-                {/* --- 1. Top Category Section --- */}
-                <div className="bg-white rounded-[2rem] border border-gray-100 p-3 mb-10 shadow-sm">
-                    <div className="flex flex-wrap items-center gap-4 justify-between">
+                {/* --- 1. Top Category Carousel --- */}
+                <div className="flex items-center gap-4 mb-10 overflow-hidden">
+                    <div className="flex gap-4 overflow-x-auto no-scrollbar flex-1 pb-2">
                         {CATEGORIES.map((cat, idx) => (
-                            <button
-                                key={idx}
-                                onClick={() => handleCategoryClick(cat.label)}
-                                className={`flex-1 min-w-[200px] flex items-center gap-3 px-4 py-3 rounded-[1.2rem] bg-[#FAFAFA] border transition-all group ${filters.searchString === cat.label ? 'border-[#059669] shadow-sm' : 'border-transparent hover:border-gray-200'}`}
-                            >
-                                <div className={`p-2 rounded-xl ${cat.color} bg-white shadow-sm group-hover:scale-110 transition-transform`}>
-                                    {cat.icon}
-                                </div>
-                                <span className="text-[#111827] text-[20px] font-semibold leading-[27px] font-jakarta whitespace-nowrap">
-                                    {cat.label}
-                                </span>
+                            <button key={idx} className={`flex items-center gap-3 px-6 py-4 rounded-[1.2rem] border border-transparent transition-all shadow-sm group ${idx === 0 ? 'bg-white ring-2 ring-blue-400/20 shadow-blue-100/30' : 'bg-white hover:bg-gray-50'}`}>
+                                <span className={`p-2.5 rounded-xl ${cat.color} group-hover:scale-110 transition-transform`}>{cat.icon}</span>
+                                <span className="font-black text-[#111827] whitespace-nowrap text-base md:text-xl tracking-tight">{cat.label}</span>
                             </button>
                         ))}
                     </div>
@@ -274,172 +223,164 @@ export default function JobPage() {
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
                     {/* --- LEFT COLUMN: JOBS LIST (8/12) --- */}
-                    <div className="lg:col-span-8 bg-[#FCFCFC] rounded-[2rem] border border-gray-100 overflow-hidden flex flex-col">
+                    <div className="lg:col-span-8 space-y-6">
 
-                        {/* Redesigned Filters Section (Role Card) */}
-                        <div className="bg-[#FCFCFC] p-6 space-y-6 border-b border-[#AAA1A1]">
-                            <div className="flex flex-col gap-6">
-                                <div className="flex items-center justify-between">
-                                    <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">JOB ROLES</p>
-                                    <EditFiltersButton />
-                                </div>
-                                <div className="flex flex-wrap gap-3">
-                                    {["UI Designer", "UI UX Designer", "UX Designer", "Product Designer"].map((tag, idx) => (
-                                        <button
-                                            key={idx}
-                                            onClick={() => { handleSearchChange(tag); dispatch(fetchJobs()); }}
-                                            className={`px-5 py-2.5 rounded-xl text-xs font-bold border transition-all ${filters.searchString === tag ? 'bg-blue-50 text-blue-600 border-blue-500' : 'bg-gray-50 text-gray-500 border-gray-100 hover:border-gray-200'}`}
-                                        >
-                                            {tag}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
+                        {/* ── Unified Filter + Cards Section ── */}
+                        <div className="rounded-3xl p-5 space-y-6" style={{ background: '#FCFCFC' }}>
 
-                            <div className="flex flex-col gap-5">
-                                <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">JOB TYPE</p>
-                                <div className="flex flex-wrap gap-3">
-                                    {['Full Time', 'Remote', 'Work From Office', 'Hybrid', 'Contract'].map((type, idx) => (
-                                        <button
-                                            key={idx}
-                                            onClick={() => {
-                                                const newModes = filters.jobMode.includes(type)
-                                                    ? filters.jobMode.filter(m => m !== type)
-                                                    : [...filters.jobMode, type];
-                                                dispatch(setFilters({ jobMode: newModes }));
-                                                dispatch(fetchJobs());
-                                            }}
-                                            className={`px-5 py-2.5 rounded-xl text-xs font-bold border transition-all ${filters.jobMode.includes(type) ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]' : 'bg-white text-gray-500 border-gray-100 hover:border-gray-200'}`}
-                                        >
-                                            {type}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Search Bar Group */}
-                            <form onSubmit={handleSearch} className="flex flex-col md:flex-row gap-4 pt-2">
-                                <div className="relative flex-1 group">
-                                    <input
-                                        type="text"
-                                        value={filters.searchString}
-                                        onChange={(e) => handleSearchChange(e.target.value)}
-                                        placeholder="Search job Titles..."
-                                        className="w-full h-14 bg-white border border-gray-200 rounded-xl pl-12 pr-4 text-sm font-medium placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#059669]/10 focus:border-[#059669] transition-all"
-                                    />
-                                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#059669] transition-colors" size={20} />
-                                </div>
-                                <button
-                                    type="submit"
-                                    className="h-14 px-8 bg-[#059669] text-white rounded-xl font-bold hover:bg-[#047857] transition-all shadow-md"
-                                >
-                                    Search
-                                </button>
-                                <button
-                                    type="button"
-                                    className="h-14 px-6 bg-[#F8FAFC] border border-gray-100 rounded-xl flex items-center justify-between gap-4 text-sm font-semibold text-gray-700 min-w-[200px] hover:bg-gray-100 transition-all font-jakarta"
-                                >
-                                    Recommended <ChevronDown size={18} className="text-gray-400" />
-                                </button>
-                            </form>
-                        </div>
-
-                        {/* Content Area within the #FCFCFC container */}
-                        <div className="p-6 space-y-6">
-                            {/* Results Count */}
-                            <div className="flex items-center gap-2">
-                                <span className="text-lg font-bold text-gray-800 tracking-tight">
-                                    Showing {((pagination.page - 1) * pagination.pageSize) + 1} - {Math.min(pagination.page * pagination.pageSize, pagination.total)} of {pagination.total} jobs
-                                </span>
-                            </div>
-
-                            {/* Jobs List */}
-                            <div className="space-y-6">
-                                {/* Loading state */}
-                                {status === 'loading' && (
-                                    <div className="p-10 bg-white rounded-3xl border border-gray-100 text-center animate-pulse">Loading jobs…</div>
-                                )}
-
-                                {/* Error state */}
-                                {status === 'failed' && (
-                                    <div className="p-10 bg-red-50 rounded-3xl border border-red-100 text-center">
-                                        <p className="text-red-700 font-bold mb-4">{error || 'Failed to load jobs'}</p>
-                                        <button
-                                            onClick={() => dispatch(fetchJobs())}
-                                            className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                                        >
-                                            Retry
-                                        </button>
+                            {/* Redesigned Filters Section */}
+                            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-6">
+                                <div className="flex flex-col gap-6">
+                                    <div className="flex items-center justify-between">
+                                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em]">JOB FILTERS</p>
+                                        <EditFiltersButton onFiltersApplied={handleFiltersApplied} />
                                     </div>
+                                    {hasActiveFilters && (
+                                        <div className="flex flex-wrap gap-2">
+                                            {currentFilters.jobMode?.map((m) => (
+                                                <span key={m} className="px-4 py-2 rounded-full text-xs font-extrabold bg-[#ecfdf5] text-[#059669] border border-[#059669]">{m}</span>
+                                            ))}
+                                            {currentFilters.locations?.map((l) => (
+                                                <span key={l} className="px-4 py-2 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">{l}</span>
+                                            ))}
+                                            {currentFilters.jobLevels?.map((lv) => (
+                                                <span key={lv} className="px-4 py-2 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">{lv}</span>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Search Bar Group */}
+                                <div className="flex flex-col md:flex-row gap-4 pt-2">
+                                    <div className="relative flex-1 group">
+                                        <input
+                                            type="text"
+                                            value={searchInput}
+                                            onChange={(e) => setSearchInput(e.target.value)}
+                                            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                                            placeholder="Search for jobs..."
+                                            className="w-full h-16 bg-gray-50 border border-gray-100 rounded-2xl pl-12 pr-4 text-sm font-extrabold placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-[#059669]/5 focus:bg-white transition-all"
+                                        />
+                                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#059669] transition-colors" size={22} />
+                                    </div>
+                                    <button
+                                        onClick={handleSearch}
+                                        className="h-16 px-8 bg-[#059669] text-white rounded-2xl text-sm font-extrabold hover:bg-[#047857] transition-all shadow-sm"
+                                    >
+                                        Search
+                                    </button>
+                                    <div className="relative">
+                                        <select
+                                            value={`${sortColumn}:${sortOrder}`}
+                                            onChange={(e) => {
+                                                const [col, ord] = e.target.value.split(':');
+                                                setSortColumn(col);
+                                                setSortOrder(ord);
+                                                const filters = { ...currentFilters, searchString: searchInput || undefined, sortColumn: col, sortOrder: ord };
+                                                dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit }));
+                                            }}
+                                            className="h-16 px-6 pr-10 bg-white border border-gray-200 rounded-2xl text-[13px] font-extrabold text-gray-800 appearance-none hover:bg-gray-50 transition-all shadow-sm"
+                                        >
+                                            <option value="post_date:DESC">Newest First</option>
+                                            <option value="post_date:ASC">Oldest First</option>
+                                            <option value="salary_max:DESC">Highest Salary</option>
+                                            <option value="salary_max:ASC">Lowest Salary</option>
+                                            <option value="experience_years:ASC">Least Experience</option>
+                                            <option value="experience_years:DESC">Most Experience</option>
+                                        </select>
+                                        <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Results Count */}
+                            <div className="flex items-center gap-2 ml-2">
+                                {pagination.total > 0 ? (
+                                    <span className="text-xl font-black text-gray-900 tracking-tight">
+                                        {startIdx} - {endIdx} of {pagination.total.toLocaleString()} jobs
+                                    </span>
+                                ) : status !== 'loading' ? (
+                                    <span className="text-xl font-black text-gray-400 tracking-tight">No jobs found</span>
+                                ) : null}
+                            </div>
+
+                            {/* Jobs Grid */}
+                            <div className="space-y-6">
+                                {status === 'loading' && (
+                                    <div className="p-10 bg-white rounded-[2rem] border border-gray-100 text-center animate-pulse">Loading jobs…</div>
                                 )}
 
-                                {/* Empty state */}
-                                {status !== 'loading' && mappedJobs.length === 0 && (
-                                    <SmartEmptyState />
+                                {status === 'failed' && (
+                                    <div className="p-10 bg-red-50 rounded-[2rem] border border-red-100 text-red-700 font-bold">{jobsState.error || 'Failed to load jobs'}</div>
+                                )}
+
+                                {status !== 'loading' && mappedJobs.length === 0 && status !== 'failed' && (
+                                    <div className="p-10 bg-white rounded-[2rem] border border-gray-100 text-center text-gray-400 font-bold">No jobs found</div>
                                 )}
 
                                 {mappedJobs.slice(0, 6).map((job) => (
-                                    <JobCard key={job.id} job={job} onApply={handleApply} onShowToast={showToast} />
+                                    <Link key={job.id} to={`/jobs/${job._rawId || job.id}`} className="block hover:opacity-95 transition-opacity">
+                                        <JobCard job={job} />
+                                    </Link>
                                 ))}
 
-                                {/* Banner Replacement */}
+                                {/* Mid-list Banner */}
                                 {mappedJobs.length >= 6 && (
-                                    <div className="rounded-2xl overflow-hidden border border-gray-100 shadow-sm transition-transform hover:scale-[1.005]">
+                                    <div className="rounded-3xl overflow-hidden shadow-sm border border-gray-100">
                                         <img
                                             src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771602929/Frame_1891_ck1vpj.png"
-                                            alt="Career Panda"
+                                            alt="Career Panda Suggestion"
                                             className="w-full h-auto object-cover"
                                         />
                                     </div>
                                 )}
 
-                                {mappedJobs.slice(6, 10).map((job) => (
-                                    <JobCard key={job.id} job={job} onApply={handleApply} onShowToast={showToast} />
+                                {mappedJobs.slice(6).map((job) => (
+                                    <Link key={job.id} to={`/jobs/${job._rawId || job.id}`} className="block hover:opacity-95 transition-opacity">
+                                        <JobCard job={job} />
+                                    </Link>
                                 ))}
                             </div>
 
                             {/* Pagination */}
-                            <div className="flex justify-center pt-6 gap-3">
-                                {/* Previous button */}
-                                {pagination.page > 1 && (
+                            {pagination.totalPages > 1 && (
+                                <div className="flex justify-center pt-12 gap-3">
                                     <button
                                         onClick={() => handlePageChange(pagination.page - 1)}
-                                        disabled={status === 'loading'}
-                                        className="w-12 h-12 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-all shadow-sm rotate-180 disabled:opacity-50 disabled:cursor-not-allowed"
+                                        disabled={pagination.page <= 1}
+                                        className="w-12 h-12 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-all shadow-sm disabled:opacity-40"
                                     >
-                                        <ArrowRight size={18} />
+                                        <ArrowLeft size={18} />
                                     </button>
-                                )}
-
-                                {/* Page numbers */}
-                                {Array.from({ length: Math.min(5, pagination.totalPages) }, (_, i) => i + 1).map((pageNum) => (
-                                    <button
-                                        key={pageNum}
-                                        onClick={() => handlePageChange(pageNum)}
-                                        disabled={status === 'loading'}
-                                        className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-[13px] transition-all disabled:opacity-50 disabled:cursor-not-allowed ${pageNum === pagination.page
-                                            ? 'bg-[#059669] text-white shadow-xl shadow-green-200/40'
-                                            : 'bg-white text-gray-500 hover:bg-gray-50 border border-gray-100'
-                                            }`}
-                                    >
-                                        {pageNum}
-                                    </button>
-                                ))}
-
-                                {/* Next button */}
-                                {pagination.page < pagination.totalPages && (
+                                    {pageNumbers.map((p, idx) =>
+                                        p === '...' ? (
+                                            <span key={`dots-${idx}`} className="w-12 h-12 flex items-center justify-center text-gray-400 font-black text-sm">…</span>
+                                        ) : (
+                                            <button
+                                                key={p}
+                                                onClick={() => handlePageChange(p as number)}
+                                                className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-[13px] transition-all ${p === pagination.page
+                                                    ? 'bg-[#059669] text-white shadow-xl shadow-green-200/50'
+                                                    : 'bg-white text-gray-500 hover:bg-gray-50 border border-gray-100'
+                                                    }`}
+                                            >
+                                                {p}
+                                            </button>
+                                        )
+                                    )}
                                     <button
                                         onClick={() => handlePageChange(pagination.page + 1)}
-                                        disabled={status === 'loading'}
-                                        className="w-12 h-12 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                                        disabled={pagination.page >= pagination.totalPages}
+                                        className="w-12 h-12 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-all shadow-sm disabled:opacity-40"
                                     >
                                         <ArrowRight size={18} />
                                     </button>
-                                )}
-                            </div>
-                        </div>
+                                </div>
+                            )}
 
-                    </div>
+                        </div> {/* end unified section */}
+
+                    </div> {/* end left column */}
 
                     {/* --- RIGHT COLUMN: SIDEBAR (4/12) --- */}
                     <div className="hidden lg:block lg:col-span-4 space-y-8 pb-10">
@@ -452,25 +393,6 @@ export default function JobPage() {
 
                 </div>
             </div>
-
-            {/* Application Confirmation Popup */}
-            {showApplicationConfirmation && (
-                <ConfirmationPopup
-                    message="Please confirm that you have submitted your application on the company's website."
-                    onConfirm={handleApplicationConfirmed}
-                    onCancel={() => setShowApplicationConfirmation(false)}
-                    type="application"
-                />
-            )}
-
-            {/* Success/Error Toast */}
-            {toast && (
-                <SuccessToast
-                    message={toast.message}
-                    type={toast.type}
-                    onClose={() => setToast(null)}
-                />
-            )}
         </div>
     );
 }

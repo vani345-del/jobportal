@@ -21,6 +21,7 @@ export const createExperience = createAsyncThunk(
     async ({ token, data }: { token: string; data: Partial<Experience> }) => {
         // Map camelCase to snake_case for backend
         const payload = {
+            job_role_id: (data as any).job_role_id,
             title: data.title,
             company_name: data.companyName || (data as any).company_name,
             location: data.location,
@@ -43,6 +44,7 @@ export const updateExperience = createAsyncThunk(
     async ({ token, id, data }: { token: string; id: number; data: Partial<Experience> }) => {
         // Map camelCase to snake_case for backend
         const payload = {
+            job_role_id: (data as any).job_role_id,
             title: data.title,
             company_name: data.companyName || (data as any).company_name,
             location: data.location,

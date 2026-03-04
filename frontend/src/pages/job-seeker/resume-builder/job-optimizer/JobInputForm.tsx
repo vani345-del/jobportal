@@ -1,0 +1,578 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { useAuth } from '@clerk/clerk-react';
+import {
+    setJobContext,
+    setSelectedResumeId,
+    fetchOptimizerResumes,
+    uploadOptimizerResume,
+    selectUserResumes,
+    selectIsLoadingResumes,
+    selectOptimizerResumesError,
+    selectSelectedResumeId,
+    selectUploadStatus,
+    selectUploadError,
+    clearUploadError,
+    type JobContext,
+} from '../../../../store/slices/resume-builder/jobOptimizerSlice';
+import type { AppDispatch, RootState } from '../../../../store';
+import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
+import { ArrowLeft, RefreshCw, Plus, FileText, CheckCircle, Upload, X } from 'lucide-react';
+
+/**
+ * JobInputForm - Combined Step 1: Input Details
+ *
+ * Layout (matching the design):
+ *   Left side  → Select a resume to optimize (cards of user resumes + Create New)
+ *   Right side → Paste the Job Description (job title + description textarea)
+ *   Bottom     → "Try an Example" section
+ *   Footer     → credits counter + back / Choose Template buttons
+ *
+ * Two entry points:
+ *   1. Manual  → user navigates from Resume Builder landing, fills in everything
+ *   2. Job-card → redirected with ?jobId=...&jobTitle=...&jobDescription=..., fields auto-filled
+ */
+
+/* ── Stepper icons ── */
+const StepIcon: React.FC<{ step: number; active: boolean; done?: boolean; label: string; icon: string }> = ({ active, done, label, icon }) => (
+    <div className="flex flex-col items-center gap-1">
+        <div
+            className={`w-12 h-12 rounded-full flex items-center justify-center text-xl border-2 transition-all
+                ${done ? 'bg-green-100 border-green-500' : active ? 'bg-green-50 border-green-500' : 'bg-gray-100 border-gray-300'}`}
+        >
+            {icon}
+        </div>
+        <span className={`text-xs font-semibold ${active || done ? 'text-green-600' : 'text-gray-400'}`}>{label}</span>
+    </div>
+);
+
+const Stepper: React.FC = () => (
+    <div className="flex items-center justify-center gap-0 mb-8">
+        <StepIcon step={1} active label="Input Details" icon="🐼" />
+        <div className="w-20 sm:w-32 h-0.5 bg-gray-300 mx-1 mt-[-18px]" />
+        <StepIcon step={2} active={false} label="Choose Template" icon="🐾" />
+        <div className="w-20 sm:w-32 h-0.5 bg-gray-300 mx-1 mt-[-18px]" />
+        <StepIcon step={3} active={false} label="AI Analyze" icon="🐼" />
+    </div>
+);
+
+/* ── Example job data ── */
+const EXAMPLE_JOB = {
+    title: 'Product Designer',
+    description: `We're looking for a Product Designer who can turn complex problems into simple, elegant user experiences. You'll work closely with product managers, engineers, and founders to design intuitive, user-centered products from idea to launch. This role is ideal for someone who enjoys ownership, fast iteration, and shaping real products used by thousands of people every day.`,
+};
+
+interface FormErrors {
+    jobTitle?: string;
+    jobDescription?: string;
+}
+
+const JobInputForm: React.FC = () => {
+    const navigate = useNavigate();
+    const dispatch = useDispatch<AppDispatch>();
+    const { getToken } = useAuth();
+    const [searchParams] = useSearchParams();
+
+    // Redux
+    const selectedJob = useSelector((state: RootState) => state.jobs?.selectedJob);
+    const resumes = useSelector(selectUserResumes);
+    const isLoadingResumes = useSelector(selectIsLoadingResumes);
+    const resumesError = useSelector(selectOptimizerResumesError);
+    const reduxSelectedResumeId = useSelector(selectSelectedResumeId);
+    const uploadStatus = useSelector(selectUploadStatus);
+    const uploadError = useSelector(selectUploadError);
+
+    // Local state
+    const [jobTitle, setJobTitle] = useState('');
+    const [jobDescription, setJobDescription] = useState('');
+    const [errors, setErrors] = useState<FormErrors>({});
+    const [showWarning, setShowWarning] = useState(false);
+    const [touched, setTouched] = useState({ jobTitle: false, jobDescription: false });
+    const [localSelectedResumeId, setLocalSelectedResumeId] = useState<number | null>(reduxSelectedResumeId);
+    const [isDragging, setIsDragging] = useState(false);
+    const [fileError, setFileError] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    // Allowed file types
+    const ALLOWED_TYPES = [
+        'application/pdf',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/msword',
+    ];
+    const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+
+    /* ── Fetch resumes on mount ── */
+    useEffect(() => {
+        (async () => {
+            const token = await getToken();
+            if (token) dispatch(fetchOptimizerResumes(token));
+        })();
+    }, [dispatch, getToken]);
+
+    /* ── Auto-fill from URL / Redux ── */
+    useEffect(() => {
+        const urlTitle = searchParams.get('jobTitle');
+        const urlDesc = searchParams.get('jobDescription');
+        const jobId = searchParams.get('jobId');
+
+        if (urlTitle) setJobTitle(urlTitle);
+        if (urlDesc) setJobDescription(urlDesc);
+
+        if (jobId && selectedJob) {
+            if (!urlTitle) setJobTitle(selectedJob.job_title || '');
+            if (!urlDesc) setJobDescription(selectedJob.job_description || '');
+        }
+    }, [searchParams, selectedJob]);
+
+    /* ── Sync redux resume selection ── */
+    useEffect(() => {
+        if (reduxSelectedResumeId) setLocalSelectedResumeId(reduxSelectedResumeId);
+    }, [reduxSelectedResumeId]);
+
+    /* ── Auto-select first resume if none selected ── */
+    useEffect(() => {
+        if (!localSelectedResumeId && resumes.length > 0) {
+            const defaultResume = resumes.find((r: any) => r.is_default) || resumes[0];
+            setLocalSelectedResumeId(defaultResume.id);
+        }
+    }, [resumes, localSelectedResumeId]);
+
+    /* ── Validation ── */
+    const validate = (): boolean => {
+        const errs: FormErrors = {};
+        let valid = true;
+        if (!jobTitle.trim()) { errs.jobTitle = 'Job title is required'; valid = false; }
+        if (!jobDescription.trim()) {
+            errs.jobDescription = 'Job description is required';
+            valid = false;
+        } else if (jobDescription.trim().length < 50) {
+            errs.jobDescription = `Job description must be at least 50 characters (${jobDescription.trim().length}/50)`;
+            valid = false;
+        }
+        setShowWarning(false);
+        setErrors(errs);
+        return valid;
+    };
+
+    const handleBlur = (field: 'jobTitle' | 'jobDescription') => {
+        setTouched({ ...touched, [field]: true });
+        validate();
+    };
+
+    const isFormValid = jobTitle.trim() !== '' && jobDescription.trim().length >= 50 && localSelectedResumeId !== null;
+
+    /* ── Submit → go to Choose Template ── */
+    const handleNext = () => {
+        setTouched({ jobTitle: true, jobDescription: true });
+        if (!validate() || !localSelectedResumeId) return;
+
+        const ctx: JobContext = {
+            jobTitle: jobTitle.trim(),
+            jobDescription: jobDescription.trim(),
+            source: searchParams.get('jobId') ? 'job-listing' : 'manual',
+            jobId: searchParams.get('jobId') ? parseInt(searchParams.get('jobId')!) : undefined,
+        };
+        dispatch(setJobContext(ctx));
+        dispatch(setSelectedResumeId(localSelectedResumeId));
+        navigate('/resume-builder/job-optimizer/select-template');
+    };
+
+    /* ── Try an Example ── */
+    const handleTryExample = () => {
+        setJobTitle(EXAMPLE_JOB.title);
+        setJobDescription(EXAMPLE_JOB.description);
+    };
+
+    /* ── File upload helpers ── */
+    const validateFile = useCallback((file: File): string | null => {
+        if (!ALLOWED_TYPES.includes(file.type)) {
+            return 'Only PDF and DOCX files are supported.';
+        }
+        if (file.size > MAX_FILE_SIZE) {
+            return 'File size must be under 5 MB.';
+        }
+        return null;
+    }, []);
+
+    const handleFileUpload = useCallback(async (file: File) => {
+        const validationError = validateFile(file);
+        if (validationError) {
+            setFileError(validationError);
+            return;
+        }
+        setFileError(null);
+        dispatch(clearUploadError());
+        const token = await getToken();
+        if (token) {
+            dispatch(uploadOptimizerResume({ file, token }));
+        }
+    }, [dispatch, getToken, validateFile]);
+
+    const handleDragOver = useCallback((e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(true);
+    }, []);
+
+    const handleDragLeave = useCallback((e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(false);
+    }, []);
+
+    const handleDrop = useCallback((e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file) handleFileUpload(file);
+    }, [handleFileUpload]);
+
+    const handleFileInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) handleFileUpload(file);
+        // Reset so the same file can be re-selected
+        if (fileInputRef.current) fileInputRef.current.value = '';
+    }, [handleFileUpload]);
+
+    const selectedResume = resumes.find((r: any) => r.id === localSelectedResumeId);
+    const formatDate = (d: string) => {
+        const dt = new Date(d);
+        return dt.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    };
+
+    return (
+        <div className="min-h-screen bg-[#F3F1E4]">
+            <DashboardNavbar />
+
+            <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+                {/* Back link */}
+                <button
+                    onClick={() => navigate('/resume-builder')}
+                    className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-6 transition-colors"
+                >
+                    <ArrowLeft size={16} /> Back to Resume Builder
+                </button>
+
+                {/* Stepper */}
+                <Stepper />
+
+                {/* Title */}
+                <div className="text-center mb-8">
+                    <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">Job-Optimized Resume Builder</h1>
+                    <p className="text-gray-500 mt-1 text-sm sm:text-base">Job-optimized resumes that make your experience shine.</p>
+                </div>
+
+                {/* ── Two-column layout ── */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                    {/* LEFT — Resume selector */}
+                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 sm:p-6 flex flex-col">
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
+                                <FileText size={20} className="text-green-600" />
+                            </div>
+                            <div>
+                                <h2 className="font-bold text-lg text-gray-900">Select a resume to Optimize</h2>
+                                <p className="text-xs text-gray-500">Choose which resume you want to tailor for this job posting</p>
+                            </div>
+                        </div>
+
+                        {/* Loading / Error */}
+                        {isLoadingResumes && (
+                            <div className="flex items-center justify-center py-12">
+                                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600" />
+                            </div>
+                        )}
+
+                        {resumesError && (
+                            <div className="text-sm text-red-600 bg-red-50 rounded-lg p-3 mb-3">{resumesError}</div>
+                        )}
+
+                        {!isLoadingResumes && resumes.length === 0 && !resumesError && (
+                            <div className="text-center py-10 text-gray-500 text-sm">
+                                <p className="mb-3">No resumes found. Create one first!</p>
+                                <button
+                                    onClick={() => navigate('/resume-builder/templates')}
+                                    className="inline-flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700 transition-colors"
+                                >
+                                    <Plus size={14} /> Create Resume
+                                </button>
+                            </div>
+                        )}
+
+                        {/* Resume cards */}
+                        {!isLoadingResumes && resumes.length > 0 && (
+                            <div className="space-y-2 flex-1 overflow-y-auto max-h-[320px] pr-1">
+                                {resumes.map((resume: any) => {
+                                    const isSelected = localSelectedResumeId === resume.id;
+                                    const isDefault = resume.is_default;
+                                    return (
+                                        <div
+                                            key={resume.id}
+                                            role="button"
+                                            tabIndex={0}
+                                            onClick={() => setLocalSelectedResumeId(resume.id)}
+                                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setLocalSelectedResumeId(resume.id); }}
+                                            className={`w-full text-left flex items-center gap-3 p-3 rounded-xl border-2 transition-all cursor-pointer
+                                                ${isSelected
+                                                    ? 'border-green-500 bg-green-50/60 shadow-sm'
+                                                    : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'}`}
+                                        >
+                                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0
+                                                ${isSelected ? 'bg-green-100' : 'bg-gray-100'}`}>
+                                                <FileText size={16} className={isSelected ? 'text-green-600' : 'text-gray-400'} />
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-semibold text-sm text-gray-900 truncate">
+                                                        {resume.headline || resume.file_name || 'Untitled Resume'}
+                                                    </span>
+                                                    {isDefault && (
+                                                        <span className="text-[10px] font-bold text-green-600 bg-green-100 px-1.5 py-0.5 rounded uppercase tracking-wide flex-shrink-0">
+                                                            DEFAULT
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <p className="text-xs text-gray-400 mt-0.5">
+                                                    Updated {formatDate(resume.updated_on || resume.created_on)}
+                                                </p>
+                                            </div>
+                                            {isSelected && (
+                                                <CheckCircle size={18} className="text-green-500 flex-shrink-0" />
+                                            )}
+                                            <button
+                                                onClick={(e) => { e.stopPropagation(); navigate(`/resume-builder/editor/${resume.id}`); }}
+                                                className="p-1.5 text-gray-400 hover:text-green-600 rounded-md hover:bg-green-50 transition-colors flex-shrink-0"
+                                                title="Edit resume"
+                                            >
+                                                <RefreshCw size={14} />
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {/* Create new resume button */}
+                        {!isLoadingResumes && resumes.length > 0 && (
+                            <button
+                                onClick={() => navigate('/resume-builder/templates')}
+                                className="mt-3 w-full flex items-center gap-3 p-3 rounded-xl border-2 border-dashed border-gray-300 hover:border-green-400 hover:bg-green-50/40 transition-all text-left"
+                            >
+                                <div className="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center flex-shrink-0">
+                                    <Plus size={16} className="text-green-600" />
+                                </div>
+                                <div>
+                                    <span className="font-semibold text-sm text-gray-900">Create New Resume</span>
+                                    <p className="text-xs text-gray-400">Start fresh with a new resume designed to highlight your skills and experience.</p>
+                                </div>
+                            </button>
+                        )}
+
+                        {/* ── Upload Resume Zone ── */}
+                        {!isLoadingResumes && (
+                            <div className="mt-4">
+                                <div className="flex items-center gap-2 mb-2">
+                                    <div className="flex-1 h-px bg-gray-200" />
+                                    <span className="text-xs font-medium text-gray-400 uppercase tracking-wide">or upload</span>
+                                    <div className="flex-1 h-px bg-gray-200" />
+                                </div>
+
+                                {/* Hidden file input */}
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept=".pdf,.docx,.doc"
+                                    className="hidden"
+                                    onChange={handleFileInputChange}
+                                />
+
+                                {/* Drop zone */}
+                                <div
+                                    onDragOver={handleDragOver}
+                                    onDragLeave={handleDragLeave}
+                                    onDrop={handleDrop}
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className={`relative flex flex-col items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed cursor-pointer transition-all
+                                        ${isDragging
+                                            ? 'border-green-500 bg-green-50'
+                                            : 'border-gray-300 hover:border-green-400 hover:bg-green-50/40'
+                                        }
+                                        ${uploadStatus === 'uploading' ? 'pointer-events-none opacity-60' : ''}`}
+                                >
+                                    {uploadStatus === 'uploading' ? (
+                                        <>
+                                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600" />
+                                            <p className="text-sm font-medium text-green-700">Uploading & parsing resume…</p>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
+                                                <Upload size={20} className="text-green-600" />
+                                            </div>
+                                            <p className="text-sm font-medium text-gray-700">
+                                                {isDragging ? 'Drop your file here' : 'Drag & drop or click to upload'}
+                                            </p>
+                                            <p className="text-xs text-gray-400">PDF or DOCX, max 5 MB</p>
+                                        </>
+                                    )}
+                                </div>
+
+                                {/* Upload error */}
+                                {(fileError || uploadError) && (
+                                    <div className="mt-2 flex items-start gap-2 text-sm text-red-600 bg-red-50 rounded-lg p-3">
+                                        <X size={16} className="mt-0.5 flex-shrink-0" />
+                                        <span>{fileError || uploadError}</span>
+                                        <button
+                                            onClick={() => { setFileError(null); dispatch(clearUploadError()); }}
+                                            className="ml-auto text-red-400 hover:text-red-600"
+                                        >
+                                            <X size={14} />
+                                        </button>
+                                    </div>
+                                )}
+
+                                {/* Upload success message */}
+                                {uploadStatus === 'succeeded' && (
+                                    <div className="mt-2 flex items-center gap-2 text-sm text-green-700 bg-green-50 rounded-lg p-3">
+                                        <CheckCircle size={16} className="flex-shrink-0" />
+                                        <span>Resume uploaded and selected successfully!</span>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Mini preview of selected resume */}
+                        {selectedResume && (
+                            <div className="mt-4 bg-gray-50 rounded-lg border border-gray-200 p-4 hidden lg:block">
+                                <div className="text-center">
+                                    <div className="w-full aspect-[3/4] max-h-[220px] bg-white rounded border border-gray-200 flex items-center justify-center overflow-hidden">
+                                        <div className="text-xs text-gray-400 p-4 text-center">
+                                            <FileText size={32} className="mx-auto text-gray-300 mb-2" />
+                                            <p className="font-medium text-gray-500">{selectedResume.headline || 'Resume Preview'}</p>
+                                            <p className="text-gray-400 mt-1">Completeness: {(selectedResume as any).completeness_percent || 0}%</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* RIGHT — Job description */}
+                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 sm:p-6 flex flex-col">
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className="w-10 h-10 rounded-lg bg-orange-50 flex items-center justify-center text-lg">📋</div>
+                            <div>
+                                <h2 className="font-bold text-lg text-gray-900">Paste the Job Description</h2>
+                                <p className="text-xs text-gray-500">Copy and paste the full job posting to get started. The more details, the better the optimization.</p>
+                            </div>
+                        </div>
+
+                        {/* Job Title */}
+                        <div className="mb-4">
+                            <label htmlFor="jobTitle" className="block text-sm font-medium text-gray-700 mb-1.5">
+                                Job Title
+                            </label>
+                            <input
+                                id="jobTitle"
+                                type="text"
+                                value={jobTitle}
+                                onChange={(e) => setJobTitle(e.target.value)}
+                                onBlur={() => handleBlur('jobTitle')}
+                                placeholder="e.g., Senior Software Engineer"
+                                className={`w-full px-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 text-sm transition-colors
+                                    ${touched.jobTitle && errors.jobTitle
+                                        ? 'border-red-400 focus:ring-red-400'
+                                        : 'border-gray-300 focus:ring-green-500 focus:border-green-500'}`}
+                            />
+                            {touched.jobTitle && errors.jobTitle && (
+                                <p className="mt-1 text-xs text-red-500">{errors.jobTitle}</p>
+                            )}
+                        </div>
+
+                        {/* Description */}
+                        <div className="flex-1 flex flex-col">
+                            <label htmlFor="jobDescription" className="block text-sm font-medium text-gray-700 mb-1.5">
+                                Description
+                            </label>
+                            <textarea
+                                id="jobDescription"
+                                value={jobDescription}
+                                onChange={(e) => setJobDescription(e.target.value)}
+                                onBlur={() => handleBlur('jobDescription')}
+                                placeholder="Paste the full job description here..."
+                                rows={12}
+                                className={`w-full flex-1 px-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 text-sm resize-vertical transition-colors
+                                    ${touched.jobDescription && errors.jobDescription
+                                        ? 'border-red-400 focus:ring-red-400'
+                                        : 'border-gray-300 focus:ring-green-500 focus:border-green-500'}`}
+                            />
+                            {touched.jobDescription && errors.jobDescription && (
+                                <p className="mt-1 text-xs text-red-500">{errors.jobDescription}</p>
+                            )}
+                            {showWarning && !errors.jobDescription && (
+                                <p className="mt-1 text-xs text-yellow-600">
+                                    ⚠ The job description is quite short. For better results, add more details.
+                                </p>
+                            )}
+                            <p className="mt-1 text-xs text-gray-400">{jobDescription.length} characters</p>
+                        </div>
+                    </div>
+                </div>
+
+                {/* ── Try an Example ── */}
+                <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 sm:p-5 mb-8">
+                    <div className="flex items-start gap-3">
+                        <span className="text-xl mt-0.5">💡</span>
+                        <div className="flex-1 min-w-0">
+                            <h3 className="font-bold text-base text-gray-900 mb-1">Try an Example</h3>
+                            <p className="font-semibold text-sm text-gray-800">{EXAMPLE_JOB.title}</p>
+                            <p className="text-xs text-gray-500 mt-1 line-clamp-2">{EXAMPLE_JOB.description}</p>
+                        </div>
+                        <button
+                            onClick={handleTryExample}
+                            className="flex-shrink-0 bg-yellow-100 hover:bg-yellow-200 text-yellow-800 text-xs font-bold px-3 py-1.5 rounded-lg transition-colors"
+                        >
+                            Use This
+                        </button>
+                    </div>
+                </div>
+
+                {/* ── Footer (credits + buttons) ── */}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                    {/* Credits */}
+                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                        <span className="inline-flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-full">
+                            ℹ️ You've used <strong className="text-gray-700">1 out of 3</strong> optimization credits this month.
+                        </span>
+                        <span className="text-sm text-gray-400">want need more?</span>
+                        <button className="text-green-600 font-bold text-xs hover:underline">💚 Upgrade to pro !</button>
+                    </div>
+
+                    {/* Buttons */}
+                    <div className="flex items-center gap-3">
+                        <button
+                            onClick={() => navigate('/resume-builder')}
+                            className="px-6 py-2.5 text-sm text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
+                        >
+                            back
+                        </button>
+                        <button
+                            onClick={handleNext}
+                            disabled={!isFormValid}
+                            className={`px-8 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2
+                                ${isFormValid
+                                    ? 'bg-green-600 text-white hover:bg-green-700 shadow-md hover:shadow-lg'
+                                    : 'bg-gray-300 text-gray-500 cursor-not-allowed'}`}
+                        >
+                            Choose Template 🐾
+                        </button>
+                    </div>
+                </div>
+            </main>
+        </div>
+    );
+};
+
+export default JobInputForm;

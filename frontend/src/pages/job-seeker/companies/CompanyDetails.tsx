@@ -64,18 +64,18 @@ const CompanyDetails = () => {
     // Trigger HMR update
     const dispatch = useDispatch<AppDispatch>();
 
-    // Get company data directly from the authenticated API source
     const { selectedCompany, companyJobs, status } = useSelector((state: RootState) => state.companies);
+    const { profile } = useSelector((state: RootState) => state.user);
 
     const [activeTab, setActiveTab] = useState('Overview');
 
     useEffect(() => {
         if (id) {
             const companyId = parseInt(id);
-            dispatch(fetchCompanyDetails({ companyId }));
+            dispatch(fetchCompanyDetails({ companyId, userId: profile?.id }));
             dispatch(fetchCompanyJobs({ companyId }));
         }
-    }, [id, dispatch]);
+    }, [id, dispatch, profile?.id]);
 
     // Mock data for visual sections not yet in API
     const galleryImages = [

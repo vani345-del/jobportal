@@ -31,6 +31,7 @@ export const API_ENDPOINTS = {
         masterFieldsOfStudy: '/api/profile/master/fields-of-study',
         about: '/api/profile/about',
         masterIndustries: '/api/profile/master/industries',
+        masterJobRolesSearch: '/api/profile/master/job-roles/search',
     },
     companies: {
         all: '/api/companies',

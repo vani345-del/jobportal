@@ -14,7 +14,7 @@ export class ExperienceService {
     private experiencesRepository: Repository<Experience>,
     @InjectRepository(Skill)
     private skillsRepository: Repository<Skill>,
-  ) {}
+  ) { }
 
   async create(
     resumeId: number,
@@ -38,7 +38,7 @@ export class ExperienceService {
   async findAllByResume(resumeId: number): Promise<Experience[]> {
     return this.experiencesRepository.find({
       where: { resume_id: resumeId },
-      relations: ['skills'],
+      relations: ['skills', 'job_role'],
       order: { start_date: 'DESC' },
     });
   }

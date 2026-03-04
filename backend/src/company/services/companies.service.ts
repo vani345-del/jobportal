@@ -68,6 +68,21 @@ export class CompaniesService {
       employmentType = employmentTypeMap[employmentType] || null;
     }
 
+    const existingReview = await this.reviewsRepository.findOne({
+      where: { user_id: userId, company_id: createReviewDto.company_id }
+    });
+
+    if (existingReview) {
+      const updatedReview = this.reviewsRepository.merge(existingReview, {
+        ...createReviewDto,
+        employment_type: employmentType,
+        status: 'published',
+      } as any);
+
+      const savedReview = await this.reviewsRepository.save(updatedReview);
+      return Array.isArray(savedReview) ? savedReview[0] : savedReview;
+    }
+
     const review = this.reviewsRepository.create({
       ...createReviewDto,
       employment_type: employmentType,

@@ -10,6 +10,9 @@ import { Experience } from '../profile/entities/experience.entity';
 import { Project } from '../profile/entities/project.entity';
 
 import { seedCoverLetterTemplates } from './seed-cover-letter-templates';
+import { seedResumeTemplates } from './seed-resume-templates';
+import { ResumeTemplate } from '../resume-builder/entities/resume-template.entity';
+import { CoverLetterTemplate } from '../cover-letters/entities/cover-letter-template.entity';
 
 config();
 
@@ -27,6 +30,8 @@ const AppDataSource = new DataSource({
     Resume,
     Experience,
     Project,
+    ResumeTemplate,
+    CoverLetterTemplate,
   ],
   ssl: { rejectUnauthorized: false },
 });
@@ -152,6 +157,10 @@ async function seed() {
   // Seed Cover Letter Templates
   console.log('\n📝 Seeding Cover Letter Templates...');
   await seedCoverLetterTemplates(AppDataSource);
+
+  // Seed Resume Templates
+  console.log('\n📄 Seeding Resume Templates...');
+  await seedResumeTemplates(AppDataSource);
 
   await AppDataSource.destroy();
 }

@@ -309,8 +309,13 @@ export default function CareerHub() {
                     </div>
 
                     <div className="mt-12">
-                        <button className="bg-[#059669] hover:bg-[#047857] text-white px-8 py-3 rounded-lg font-bold md:text-lg shadow-lg shadow-green-500/30 transition-all flex items-center gap-2 mx-auto">
-                            <PlayCircle size={18} fill="currentColor" stroke="none" className="text-white/20 md:w-5 md:h-5" /> See Your Match!
+                        <button
+                            type="button"
+                            onClick={() => navigate('/ats-check')}
+                            className="bg-[#059669] hover:bg-[#047857] text-white px-8 py-3 rounded-lg font-bold md:text-lg shadow-lg shadow-green-500/30 transition-all flex items-center gap-2 mx-auto"
+                        >
+                            <PlayCircle size={18} fill="currentColor" stroke="none" className="text-white/20 md:w-5 md:h-5" />
+                            Go to ATS Scanner
                         </button>
                     </div>
                 </section>

@@ -1,65 +1,53 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
 import axios from 'axios';
-import filterDependencyManager from '../../services/filterDependencyManager';
-import { loadState } from '../middleware/statePersistenceMiddleware';
-import { masterDataCache } from '../../utils/masterDataCache';
+
+// ── Types ─────────────────────────────────────────────────────────────────────
 
 // Keep raw DB rows (raw_jobs joined with company) as-is so UI maps exactly to DB columns
 export type RawJob = any;
 
-// Comprehensive filter interface with all 13 filter fields
 export interface JobFilters {
-    jobMode: string[];           // ['Remote', 'Hybrid', 'Full Time', 'Contract']
-    locations: string[];         // ['New York, NY', 'San Francisco, CA']
-    salaryMin: number | null;
-    salaryMax: number | null;
-    workAuth: string[];          // ['H1B', 'US Citizen', 'Green Card']
-    skills: number[];            // Skill IDs from md.skills
-    industries: number[];        // Industry IDs from md.industry
-    companies: number[];         // Company IDs from api.companies
-    jobRoles: number[];          // Role IDs from job_roles
-    jobLevels: string[];         // ['Entry Level', 'Mid Level', 'Senior Level']
-    experienceMin: number | null;
-    experienceMax: number | null;
-    companySizeMin: number | null;
-    companySizeMax: number | null;
-    postedWithinDays: number | null;  // 0, 1, 7, 14, 21, 30
-    searchString: string;            // Free text search
-    salaryCurrency: string;
-    investmentStage: string[];
-    remoteCulture: boolean;
-    responsiveness: boolean;
+    searchString?: string;
+    jobMode?: string[];
+    locations?: string[];
+    salaryMin?: number;
+    salaryMax?: number;
+    workAuth?: string[];
+    skills?: number[];
+    industries?: number[];
+    companies?: number[];
+    jobRoles?: number[];
+    jobLevels?: string[];
+    experienceMin?: number;
+    experienceMax?: number;
+    companySizeMin?: number;
+    companySizeMax?: number;
+    postedWithinDays?: number;
+    investmentStage?: string[];
+    remoteCulture?: number;
+    responsive?: number;
+    sortColumn?: string;
+    sortOrder?: string;
 }
 
-export interface SortOptions {
-    column: string;              // 'post_date', 'salary_max', 'experience_years', 'job_title'
-    order: 'ASC' | 'DESC';
-}
-
-// Master data interfaces
-export interface Skill {
+export interface SkillOption {
     id: number;
     skill_name: string;
 }
 
-export interface Industry {
+export interface IndustryOption {
     id: number;
     industry_name: string;
 }
 
-export interface JobRole {
-    id: number;
-    role_name: string;
-}
-
-export interface CompanyMaster {
+export interface CompanyOption {
     id: number;
     company_name: string;
 }
 
-export interface ValidationError {
-    field: string;
-    message: string;
+export interface JobRoleOption {
+    id: number;
+    role_name: string;
 }
 
 interface JobsState {
@@ -72,33 +60,22 @@ interface JobsState {
     similarJobsStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
     error: string | null;
     filters: JobFilters;
-    sortOptions: SortOptions;
     pagination: {
         page: number;
-        pageSize: number;
+        limit: number;
         total: number;
         totalPages: number;
     };
-    // Master data for dropdowns
-    skills: Skill[];
-    industries: Industry[];
-    companies: CompanyMaster[];
-    jobRoles: JobRole[];
+    // Master data for filters
+    skills: SkillOption[];
     skillsStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+    industries: IndustryOption[];
     industriesStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-    companiesStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-    jobRolesStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-    // Filtered master data for hierarchical dependencies
-    filteredJobRoles: JobRole[];
-    filteredCompanies: CompanyMaster[];
-    filteredJobRolesStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
+    filteredCompanies: CompanyOption[];
     filteredCompaniesStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-    // Validation state
-    validationErrors: ValidationError[];
+    filteredJobRoles: JobRoleOption[];
+    filteredJobRolesStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
 }
-
-// Load persisted state from sessionStorage
-const persistedState = loadState();
 
 const initialState: JobsState = {
     jobs: [],
@@ -109,402 +86,248 @@ const initialState: JobsState = {
     selectedJobStatus: 'idle',
     similarJobsStatus: 'idle',
     error: null,
-    filters: persistedState?.filters || {
-        jobMode: [],
-        locations: [],
-        salaryMin: null,
-        salaryMax: null,
-        workAuth: [],
-        skills: [],
-        industries: [],
-        companies: [],
-        jobRoles: [],
-        jobLevels: [],
-        experienceMin: null,
-        experienceMax: null,
-        companySizeMin: null,
-        companySizeMax: null,
-        postedWithinDays: null,
-        searchString: '',
-        salaryCurrency: 'All currencies',
-        investmentStage: [],
-        remoteCulture: false,
-        responsiveness: false
-    },
-    sortOptions: persistedState?.sortOptions || {
-        column: 'post_date',
-        order: 'DESC'
-    },
+    filters: {},
     pagination: {
-        page: persistedState?.pagination.page || 1,
-        pageSize: persistedState?.pagination.pageSize || 20,
+        page: 1,
+        limit: 20,
         total: 0,
-        totalPages: 0
+        totalPages: 0,
     },
     skills: [],
-    industries: [],
-    companies: [],
-    jobRoles: [],
     skillsStatus: 'idle',
+    industries: [],
     industriesStatus: 'idle',
-    companiesStatus: 'idle',
-    jobRolesStatus: 'idle',
-    filteredJobRoles: [],
     filteredCompanies: [],
-    filteredJobRolesStatus: 'idle',
     filteredCompaniesStatus: 'idle',
-    validationErrors: []
+    filteredJobRoles: [],
+    filteredJobRolesStatus: 'idle',
 };
 
 const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\/$/, '')}/api`;
 
-// Cache for search results
-interface CacheEntry {
-    data: any;
-    timestamp: number;
-}
+// ── Async Thunks ──────────────────────────────────────────────────────────────
 
-const searchCache = new Map<string, CacheEntry>();
-const CACHE_TTL = 30000; // 30 seconds in milliseconds
-
-// Generate cache key from filters, sort, and pagination
-function generateCacheKey(filters: JobFilters, sortOptions: SortOptions, pagination: { page: number; pageSize: number }): string {
-    const cacheObject = {
-        filters,
-        sort: sortOptions,
-        page: pagination.page,
-        pageSize: pagination.pageSize
-    };
-    return JSON.stringify(cacheObject);
-}
-
-// Check if cache entry is valid
-function isCacheValid(entry: CacheEntry): boolean {
-    return Date.now() - entry.timestamp < CACHE_TTL;
-}
-
-// Async Thunks
+/** Fetch recent jobs (no filters, sorted by post_date DESC) */
 export const fetchRecentJobs = createAsyncThunk(
     'jobs/fetchRecent',
     async ({ limit = 20, offset = 0 }: { limit?: number; offset?: number }, { rejectWithValue }) => {
         try {
-            const response = await axios.get(`${API_URL}/jobs/recent`, {
-                params: { limit, offset }
+            const pageNo = Math.floor(offset / limit) + 1;
+            const response = await axios.get(`${API_URL}/jobs/search`, {
+                params: {
+                    sortColumn: 'post_date',
+                    sortOrder: 'DESC',
+                    pageNo,
+                    pageSize: limit,
+                },
             });
             return response.data;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to fetch jobs');
         }
-    }
+    },
 );
 
-// Fetch jobs with filters, sort, and pagination
-export const fetchJobs = createAsyncThunk(
-    'jobs/fetchJobs',
-    async (_, { getState, rejectWithValue }) => {
+/** Search jobs with full filter support via SP */
+export const searchJobsWithFilters = createAsyncThunk(
+    'jobs/searchWithFilters',
+    async (
+        { filters, page = 1, pageSize = 20 }: { filters: JobFilters; page?: number; pageSize?: number },
+        { rejectWithValue },
+    ) => {
         try {
-            const state = getState() as { jobs: JobsState };
-            const { filters, sortOptions, pagination } = state.jobs;
-
-            // Generate cache key
-            const cacheKey = generateCacheKey(filters, sortOptions, pagination);
-
-            // Check cache first
-            const cachedEntry = searchCache.get(cacheKey);
-            if (cachedEntry && isCacheValid(cachedEntry)) {
-                return cachedEntry.data;
-            }
-
-            // Build query parameters
-            const params: any = {
-                pageNo: pagination.page,
-                pageSize: pagination.pageSize,
-                sortColumn: sortOptions.column,
-                sortOrder: sortOptions.order,
-                searchString: filters.searchString || '',
-                investmentStage: (filters.investmentStage && filters.investmentStage.length > 0) ? filters.investmentStage : null,
-                remoteCulture: filters.remoteCulture ? 1 : null,
-                responsive: filters.responsiveness ? 1 : null
+            const params: Record<string, any> = {
+                pageNo: page,
+                pageSize,
             };
-
-            // Add filter parameters if they have values
-            if (filters.jobMode.length > 0) params.jobMode = filters.jobMode.join(',');
-            if (filters.locations.length > 0) params.locations = filters.locations.join(',');
-            if (filters.salaryMin !== null) params.salaryMin = filters.salaryMin;
-            if (filters.salaryMax !== null) params.salaryMax = filters.salaryMax;
-            if (filters.workAuth.length > 0) params.workAuth = filters.workAuth.join(',');
-            if (filters.skills.length > 0) params.skills = filters.skills.join(',');
-            if (filters.industries.length > 0) params.industries = filters.industries.join(',');
-            if (filters.companies.length > 0) params.companies = filters.companies.join(',');
-            if (filters.jobRoles.length > 0) params.jobRoles = filters.jobRoles.join(',');
-            if (filters.jobLevels.length > 0) params.jobLevels = filters.jobLevels.join(',');
-            if (filters.experienceMin !== null) params.experienceMin = filters.experienceMin;
-            if (filters.experienceMax !== null) params.experienceMax = filters.experienceMax;
-            if (filters.companySizeMin !== null) params.companySizeMin = filters.companySizeMin;
-            if (filters.companySizeMax !== null) params.companySizeMax = filters.companySizeMax;
-            if (filters.postedWithinDays !== null) params.postedWithinDays = filters.postedWithinDays;
+            if (filters.searchString) params.searchString = filters.searchString;
+            if (filters.sortColumn) params.sortColumn = filters.sortColumn;
+            if (filters.sortOrder) params.sortOrder = filters.sortOrder;
+            if (filters.jobMode?.length) params.jobMode = filters.jobMode.join(',');
+            if (filters.locations?.length) params.locations = filters.locations.join(',');
+            if (filters.salaryMin !== undefined) params.salaryMin = filters.salaryMin;
+            if (filters.salaryMax !== undefined) params.salaryMax = filters.salaryMax;
+            if (filters.workAuth?.length) params.workAuth = filters.workAuth.join(',');
+            if (filters.skills?.length) params.skills = filters.skills.join(',');
+            if (filters.industries?.length) params.industries = filters.industries.join(',');
+            if (filters.companies?.length) params.companies = filters.companies.join(',');
+            if (filters.jobRoles?.length) params.jobRoles = filters.jobRoles.join(',');
+            if (filters.jobLevels?.length) params.jobLevels = filters.jobLevels.join(',');
+            if (filters.experienceMin !== undefined) params.experienceMin = filters.experienceMin;
+            if (filters.experienceMax !== undefined) params.experienceMax = filters.experienceMax;
+            if (filters.companySizeMin !== undefined) params.companySizeMin = filters.companySizeMin;
+            if (filters.companySizeMax !== undefined) params.companySizeMax = filters.companySizeMax;
+            if (filters.postedWithinDays !== undefined) params.postedWithinDays = filters.postedWithinDays;
+            if (filters.investmentStage?.length) params.investmentStage = filters.investmentStage.join(',');
+            if (filters.remoteCulture !== undefined) params.remoteCulture = filters.remoteCulture;
+            if (filters.responsive !== undefined) params.responsive = filters.responsive;
 
             const response = await axios.get(`${API_URL}/jobs/search`, { params });
-
-            // Store in cache
-            searchCache.set(cacheKey, {
-                data: response.data,
-                timestamp: Date.now()
-            });
-
             return response.data;
         } catch (error: any) {
-            return rejectWithValue(error.response?.data?.message || 'Failed to fetch jobs');
+            return rejectWithValue(error.response?.data?.message || 'Failed to search jobs');
         }
-    }
-);
-
-// Fetch skills master data
-export const fetchSkills = createAsyncThunk(
-    'jobs/fetchSkills',
-    async (_, { rejectWithValue }) => {
-        try {
-            const response = await axios.get(`${API_URL}/jobs/skills`);
-            // Backend returns { success, data, status }
-            return response.data.data || response.data.skills || response.data;
-        } catch (error: any) {
-            return rejectWithValue(error.response?.data?.message || 'Failed to fetch skills');
-        }
-    }
-);
-
-// Fetch industries master data
-export const fetchIndustries = createAsyncThunk(
-    'jobs/fetchIndustries',
-    async (_, { rejectWithValue }) => {
-        try {
-            const response = await axios.get(`${API_URL}/jobs/industries`);
-            // Backend returns { success, data, status }
-            return response.data.data || response.data.industries || response.data;
-        } catch (error: any) {
-            return rejectWithValue(error.response?.data?.message || 'Failed to fetch industries');
-        }
-    }
-);
-
-// Fetch job roles master data (Restricted by industry if provided)
-export const fetchJobRoles = createAsyncThunk(
-    'jobs/fetchJobRoles',
-    async (industryId: number | undefined, { rejectWithValue }) => {
-        try {
-            const response = await axios.get(`${API_URL}/jobs/job-roles`, {
-                params: { industryId }
-            });
-            return response.data.jobRoles || response.data;
-        } catch (error: any) {
-            return rejectWithValue(error.response?.data?.message || 'Failed to fetch job roles');
-        }
-    }
-);
-
-// Fetch companies master data (Restricted by industry if provided)
-export const fetchCompaniesMaster = createAsyncThunk(
-    'jobs/fetchCompaniesMaster',
-    async (industryId: number | undefined, { rejectWithValue }) => {
-        try {
-            const response = await axios.get(`${API_URL}/jobs/companies`, {
-                params: { industryId }
-            });
-            return response.data.companies || response.data;
-        } catch (error: any) {
-            return rejectWithValue(error.response?.data?.message || 'Failed to fetch companies');
-        }
-    }
-);
-
-// Fetch filtered job roles by industry IDs and/or company IDs (for hierarchical dependency)
-export const fetchFilteredJobRoles = createAsyncThunk(
-    'jobs/fetchFilteredJobRoles',
-    async (params: { industryIds?: number[]; companyIds?: number[] }, { rejectWithValue }) => {
-        try {
-            const { industryIds = [], companyIds = [] } = params;
-
-            console.log('📡 fetchFilteredJobRoles called with:', { industryIds, companyIds });
-
-            // Generate cache key based on both industry and company IDs
-            const cacheKey = `jobRoles:industries:${masterDataCache.generateKey(industryIds)}:companies:${masterDataCache.generateKey(companyIds)}`;
-
-            // Check cache first
-            const cachedData = masterDataCache.get<JobRole[]>(cacheKey);
-            if (cachedData) {
-                console.log('✅ Using cached job roles:', cachedData);
-                return cachedData;
-            }
-
-            // Build query params
-            const queryParams: string[] = [];
-            if (industryIds.length > 0) {
-                queryParams.push(`industryId=${industryIds.join(',')}`);
-            }
-            if (companyIds.length > 0) {
-                queryParams.push(`companyId=${companyIds.join(',')}`);
-            }
-            const queryString = queryParams.length > 0 ? `?${queryParams.join('&')}` : '';
-
-            console.log('📡 Fetching job roles from API:', `${API_URL}/jobs/job-roles${queryString}`);
-
-            // Fetch from API
-            const response = await axios.get(`${API_URL}/jobs/job-roles${queryString}`);
-            // Backend returns { success, data, status }
-            const data = response.data.data || response.data.jobRoles || response.data;
-
-            console.log('✅ Received job roles from API:', data);
-
-            // Store in cache
-            masterDataCache.set(cacheKey, data);
-
-            return data;
-        } catch (error: any) {
-            console.error('❌ Error fetching job roles:', error);
-            return rejectWithValue(error.response?.data?.message || 'Failed to fetch filtered job roles');
-        }
-    }
-);
-
-// Fetch filtered companies by industry IDs (for hierarchical dependency)
-export const fetchFilteredCompanies = createAsyncThunk(
-    'jobs/fetchFilteredCompanies',
-    async (industryIds: number[], { rejectWithValue }) => {
-        try {
-            // Generate cache key
-            const cacheKey = `companies:${masterDataCache.generateKey(industryIds)}`;
-
-            // Check cache first
-            const cachedData = masterDataCache.get<CompanyMaster[]>(cacheKey);
-            if (cachedData) {
-                return cachedData;
-            }
-
-            // Fetch from API
-            const params = industryIds.length > 0
-                ? `?industryId=${industryIds.join(',')}`
-                : '';
-            const response = await axios.get(`${API_URL}/jobs/companies${params}`);
-            // Backend returns { success, data, status }
-            const data = response.data.data || response.data.companies || response.data;
-
-            // Store in cache
-            masterDataCache.set(cacheKey, data);
-
-            return data;
-        } catch (error: any) {
-            return rejectWithValue(error.response?.data?.message || 'Failed to fetch filtered companies');
-        }
-    }
+    },
 );
 
 export const fetchJobsByCompany = createAsyncThunk(
     'jobs/fetchByCompany',
-    async ({ companyId, limit = 10, offset = 0 }: { companyId: string; limit?: number; offset?: number }, { rejectWithValue }) => {
+    async (
+        { companyId, limit = 10, offset = 0 }: { companyId: string; limit?: number; offset?: number },
+        { rejectWithValue },
+    ) => {
         try {
             const response = await axios.get(`${API_URL}/jobs/company/${companyId}`, {
-                params: { limit, offset }
+                params: { limit, offset },
             });
             return response.data;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to fetch company jobs');
         }
-    }
+    },
 );
 
-// Fetch job by ID
-export const fetchJobById = createAsyncThunk(
-    'jobs/fetchById',
-    async (jobId: number, { rejectWithValue }) => {
-        try {
-            const response = await axios.get(`${API_URL}/jobs/${jobId}`);
-            return response.data.job;
-        } catch (error: any) {
-            if (error.response?.status === 404) {
-                return rejectWithValue('Job not found');
-            }
-            return rejectWithValue(
-                error.response?.data?.message || 'Failed to fetch job details'
-            );
-        }
+export const fetchJobById = createAsyncThunk('jobs/fetchById', async (jobId: number, { rejectWithValue }) => {
+    try {
+        const response = await axios.get(`${API_URL}/jobs/${jobId}`);
+        return response.data;
+    } catch (error: any) {
+        return rejectWithValue(error.response?.data?.message || 'Failed to fetch job');
     }
-);
+});
 
-// Fetch similar jobs
 export const fetchSimilarJobs = createAsyncThunk(
     'jobs/fetchSimilar',
-    async ({ jobId, limit = 6 }: { jobId: number; limit?: number }, { rejectWithValue }) => {
+    async ({ jobId, limit = 5 }: { jobId: number; limit?: number }, { rejectWithValue }) => {
         try {
             const response = await axios.get(`${API_URL}/jobs/${jobId}/similar`, {
-                params: { limit }
+                params: { limit },
             });
-            return response.data.jobs;
+            return response.data;
         } catch (error: any) {
-            return rejectWithValue(
-                error.response?.data?.message || 'Failed to fetch similar jobs'
-            );
+            return rejectWithValue(error.response?.data?.message || 'Failed to fetch similar jobs');
         }
-    }
+    },
 );
 
-// Fetch recommended jobs
 export const fetchRecommendedJobs = createAsyncThunk(
     'jobs/fetchRecommended',
     async (limit: number = 5, { rejectWithValue }) => {
         try {
             const response = await axios.get(`${API_URL}/jobs/recommended`, {
-                params: { limit }
+                params: { limit },
             });
-            return response.data.jobs;
+            return response.data;
         } catch (error: any) {
-            return rejectWithValue(
-                error.response?.data?.message || 'Failed to fetch recommended jobs'
-            );
+            return rejectWithValue(error.response?.data?.message || 'Failed to fetch recommended jobs');
         }
-    }
+    },
 );
+
+// ── Filter master data thunks ─────────────────────────────────────────────────
+
+/** Fetch all skills for the skill filter dropdown */
+export const fetchSkills = createAsyncThunk('jobs/fetchSkills', async (_, { rejectWithValue }) => {
+    try {
+        const response = await axios.get(`${API_URL}/jobs/skills`);
+        // Backend returns { success, count, skills }
+        return response.data.skills || response.data.data || [];
+    } catch (error: any) {
+        return rejectWithValue(error.response?.data?.message || 'Failed to fetch skills');
+    }
+});
+
+/** Fetch all industries */
+export const fetchIndustries = createAsyncThunk('jobs/fetchIndustries', async (_, { rejectWithValue }) => {
+    try {
+        const response = await axios.get(`${API_URL}/jobs/industries`);
+        // Backend returns { success, data: [...] }
+        return response.data.data || [];
+    } catch (error: any) {
+        return rejectWithValue(error.response?.data?.message || 'Failed to fetch industries');
+    }
+});
+
+/** Fetch companies filtered by selected industry IDs */
+export const fetchFilteredCompanies = createAsyncThunk(
+    'jobs/fetchFilteredCompanies',
+    async (industryIds: number[] | undefined, { rejectWithValue }) => {
+        try {
+            const params: Record<string, string> = {};
+            if (industryIds?.length) {
+                params.industryId = industryIds.join(',');
+            }
+            const response = await axios.get(`${API_URL}/jobs/companies`, { params });
+            return response.data.data || [];
+        } catch (error: any) {
+            return rejectWithValue(error.response?.data?.message || 'Failed to fetch companies');
+        }
+    },
+);
+
+/** Fetch job roles filtered by industry IDs and/or company IDs */
+export const fetchFilteredJobRoles = createAsyncThunk(
+    'jobs/fetchFilteredJobRoles',
+    async (
+        { industryIds, companyIds }: { industryIds?: number[]; companyIds?: number[] },
+        { rejectWithValue },
+    ) => {
+        try {
+            const params: Record<string, string> = {};
+            if (industryIds?.length) params.industryId = industryIds.join(',');
+            if (companyIds?.length) params.companyId = companyIds.join(',');
+            const response = await axios.get(`${API_URL}/jobs/job-roles`, { params });
+            return response.data.data || [];
+        } catch (error: any) {
+            return rejectWithValue(error.response?.data?.message || 'Failed to fetch job roles');
+        }
+    },
+);
+
+/** Save / bookmark a job */
+export const saveJob = createAsyncThunk(
+    'jobs/saveJob',
+    async ({ jobId, token }: { jobId: number; token: string }, { rejectWithValue }) => {
+        try {
+            const response = await axios.post(
+                `${API_URL}/my-jobs`,
+                { jobId },
+                { headers: { Authorization: `Bearer ${token}` } },
+            );
+            return { jobId, data: response.data };
+        } catch (error: any) {
+            return rejectWithValue(error.response?.data?.message || 'Failed to save job');
+        }
+    },
+);
+
+/** Unsave / unbookmark a job */
+export const unsaveJob = createAsyncThunk(
+    'jobs/unsaveJob',
+    async ({ jobId, token }: { jobId: number; token: string }, { rejectWithValue }) => {
+        try {
+            await axios.delete(`${API_URL}/my-jobs/${jobId}`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            return { jobId };
+        } catch (error: any) {
+            return rejectWithValue(error.response?.data?.message || 'Failed to unsave job');
+        }
+    },
+);
+
+// ── Slice ─────────────────────────────────────────────────────────────────────
 
 const jobsSlice = createSlice({
     name: 'jobs',
     initialState,
     reducers: {
         setFilters: (state, action: PayloadAction<Partial<JobFilters>>) => {
-            const newFilters = action.payload;
-
-            // Check if industries filter is changing
-            const industriesChanged =
-                newFilters.industries !== undefined &&
-                JSON.stringify(newFilters.industries) !== JSON.stringify(state.filters.industries);
-
-            if (industriesChanged) {
-                // Mark filtered master data as needing refresh
-                state.filteredJobRolesStatus = 'idle';
-                state.filteredCompaniesStatus = 'idle';
-
-                // Apply cascading resets using FilterDependencyManager
-                const updatedFilters = filterDependencyManager.handleIndustryChange(
-                    newFilters.industries!,
-                    { ...state.filters, ...newFilters },
-                    state.filteredJobRoles,
-                    state.filteredCompanies
-                );
-
-                state.filters = updatedFilters;
-            } else {
-                // No industry change, just merge filters normally
-                state.filters = { ...state.filters, ...newFilters };
-            }
-
-            // Invalidate cache when filters change
-            searchCache.clear();
+            state.filters = { ...state.filters, ...action.payload };
         },
-        setSortOptions: (state, action: PayloadAction<SortOptions>) => {
-            state.sortOptions = action.payload;
-            // Reset to page 1 when sort options change
-            state.pagination.page = 1;
-            // Invalidate cache
-            searchCache.clear();
+        clearFilters: (state) => {
+            state.filters = {};
         },
         setPage: (state, action: PayloadAction<number>) => {
             state.pagination.page = action.payload;
@@ -513,49 +336,9 @@ const jobsSlice = createSlice({
             state.status = 'idle';
             state.error = null;
         },
-        clearSelectedJob: (state) => {
-            state.selectedJob = null;
-            state.selectedJobStatus = 'idle';
-        },
-        clearSimilarJobs: (state) => {
-            state.similarJobs = [];
-            state.similarJobsStatus = 'idle';
-        },
-        clearAllFilters: (state) => {
-            // Reset all filters to initial state
-            state.filters = initialState.filters;
-
-            // Reset pagination to page 1
-            state.pagination.page = 1;
-
-            // Reset sort options to default
-            state.sortOptions = initialState.sortOptions;
-
-            // Invalidate cache
-            searchCache.clear();
-
-            // Clear validation errors
-            state.validationErrors = [];
-        },
-        clearFilterCategory: (state, action: PayloadAction<keyof JobFilters>) => {
-            const category = action.payload;
-
-            // Reset the specified category to initial state
-            (state.filters as any)[category] = (initialState.filters as any)[category];
-
-            // If clearing industries, trigger cascading resets
-            if (category === 'industries') {
-                state.filters.jobRoles = [];
-                state.filters.companies = [];
-                state.filteredJobRolesStatus = 'idle';
-                state.filteredCompaniesStatus = 'idle';
-            }
-
-            // Invalidate cache
-            searchCache.clear();
-        }
     },
     extraReducers: (builder) => {
+        // fetchRecentJobs
         builder.addCase(fetchRecentJobs.pending, (state) => {
             state.status = 'loading';
         });
@@ -563,7 +346,10 @@ const jobsSlice = createSlice({
             state.status = 'succeeded';
             if (action.payload.jobs) {
                 state.jobs = action.payload.jobs;
-                state.pagination.total = action.payload.count || state.jobs.length;
+                state.pagination.total =
+                    action.payload.pagination?.total ?? action.payload.count ?? state.jobs.length;
+                state.pagination.totalPages =
+                    action.payload.pagination?.totalPages ?? Math.ceil(state.pagination.total / state.pagination.limit);
             }
         });
         builder.addCase(fetchRecentJobs.rejected, (state, action) => {
@@ -571,29 +357,66 @@ const jobsSlice = createSlice({
             state.error = action.payload as string;
         });
 
-        // fetchJobs cases
-        builder.addCase(fetchJobs.pending, (state) => {
+        // searchJobsWithFilters
+        builder.addCase(searchJobsWithFilters.pending, (state) => {
             state.status = 'loading';
-            state.error = null;
         });
-        builder.addCase(fetchJobs.fulfilled, (state, action) => {
+        builder.addCase(searchJobsWithFilters.fulfilled, (state, action) => {
             state.status = 'succeeded';
             if (action.payload.jobs) {
                 state.jobs = action.payload.jobs;
-                if (action.payload.pagination) {
-                    state.pagination.total = action.payload.pagination.total;
-                    state.pagination.totalPages = action.payload.pagination.totalPages;
-                    state.pagination.page = action.payload.pagination.page;
-                    state.pagination.pageSize = action.payload.pagination.pageSize;
-                }
+                state.pagination.total =
+                    action.payload.pagination?.total ?? action.payload.count ?? state.jobs.length;
+                state.pagination.totalPages =
+                    action.payload.pagination?.totalPages ?? Math.ceil(state.pagination.total / state.pagination.limit);
+                state.pagination.page = action.payload.pagination?.page ?? state.pagination.page;
             }
         });
-        builder.addCase(fetchJobs.rejected, (state, action) => {
+        builder.addCase(searchJobsWithFilters.rejected, (state, action) => {
             state.status = 'failed';
             state.error = action.payload as string;
         });
 
-        // fetchSkills cases
+        // fetchJobsByCompany
+        builder.addCase(fetchJobsByCompany.fulfilled, (state, action) => {
+            if (action.payload.jobs) {
+                state.jobs = action.payload.jobs;
+            }
+        });
+
+        // fetchJobById
+        builder.addCase(fetchJobById.pending, (state) => {
+            state.selectedJobStatus = 'loading';
+        });
+        builder.addCase(fetchJobById.fulfilled, (state, action) => {
+            state.selectedJobStatus = 'succeeded';
+            state.selectedJob = action.payload.job || action.payload;
+        });
+        builder.addCase(fetchJobById.rejected, (state, action) => {
+            state.selectedJobStatus = 'failed';
+            state.error = action.payload as string;
+        });
+
+        // fetchSimilarJobs
+        builder.addCase(fetchSimilarJobs.pending, (state) => {
+            state.similarJobsStatus = 'loading';
+        });
+        builder.addCase(fetchSimilarJobs.fulfilled, (state, action) => {
+            state.similarJobsStatus = 'succeeded';
+            state.similarJobs = action.payload.jobs || action.payload;
+        });
+        builder.addCase(fetchSimilarJobs.rejected, (state) => {
+            state.similarJobsStatus = 'failed';
+        });
+
+        // fetchRecommendedJobs
+        builder.addCase(fetchRecommendedJobs.fulfilled, (state, action) => {
+            state.recommendedJobs = action.payload.jobs || action.payload;
+        });
+
+        // ── Filter master data ────────────────────────────────────────────────
+
+        // Skills
         builder.addCase(fetchSkills.pending, (state) => {
             state.skillsStatus = 'loading';
         });
@@ -605,7 +428,7 @@ const jobsSlice = createSlice({
             state.skillsStatus = 'failed';
         });
 
-        // fetchIndustries cases
+        // Industries
         builder.addCase(fetchIndustries.pending, (state) => {
             state.industriesStatus = 'loading';
         });
@@ -617,70 +440,19 @@ const jobsSlice = createSlice({
             state.industriesStatus = 'failed';
         });
 
-        // fetchJobRoles cases
-        builder.addCase(fetchJobRoles.pending, (state) => {
-            state.jobRolesStatus = 'loading';
+        // Filtered companies
+        builder.addCase(fetchFilteredCompanies.pending, (state) => {
+            state.filteredCompaniesStatus = 'loading';
         });
-        builder.addCase(fetchJobRoles.fulfilled, (state, action) => {
-            state.jobRolesStatus = 'succeeded';
-            state.jobRoles = action.payload;
+        builder.addCase(fetchFilteredCompanies.fulfilled, (state, action) => {
+            state.filteredCompaniesStatus = 'succeeded';
+            state.filteredCompanies = action.payload;
         });
-        builder.addCase(fetchJobRoles.rejected, (state) => {
-            state.jobRolesStatus = 'failed';
-        });
-
-        // fetchCompaniesMaster cases
-        builder.addCase(fetchCompaniesMaster.pending, (state) => {
-            state.companiesStatus = 'loading';
-        });
-        builder.addCase(fetchCompaniesMaster.fulfilled, (state, action) => {
-            state.companiesStatus = 'succeeded';
-            state.companies = action.payload;
-        });
-        builder.addCase(fetchCompaniesMaster.rejected, (state) => {
-            state.companiesStatus = 'failed';
+        builder.addCase(fetchFilteredCompanies.rejected, (state) => {
+            state.filteredCompaniesStatus = 'failed';
         });
 
-        builder.addCase(fetchJobsByCompany.fulfilled, (state, action) => {
-            if (action.payload.jobs) {
-                state.jobs = action.payload.jobs;
-            }
-        });
-
-        // fetchJobById cases
-        builder.addCase(fetchJobById.pending, (state) => {
-            state.selectedJobStatus = 'loading';
-            state.error = null;
-        });
-        builder.addCase(fetchJobById.fulfilled, (state, action) => {
-            state.selectedJobStatus = 'succeeded';
-            state.selectedJob = action.payload;
-        });
-        builder.addCase(fetchJobById.rejected, (state, action) => {
-            state.selectedJobStatus = 'failed';
-            state.error = action.payload as string;
-            state.selectedJob = null;
-        });
-
-        // fetchSimilarJobs cases
-        builder.addCase(fetchSimilarJobs.pending, (state) => {
-            state.similarJobsStatus = 'loading';
-        });
-        builder.addCase(fetchSimilarJobs.fulfilled, (state, action) => {
-            state.similarJobsStatus = 'succeeded';
-            state.similarJobs = action.payload;
-        });
-        builder.addCase(fetchSimilarJobs.rejected, (state) => {
-            state.similarJobsStatus = 'failed';
-            state.similarJobs = [];
-        });
-
-        // fetchRecommendedJobs cases
-        builder.addCase(fetchRecommendedJobs.fulfilled, (state, action) => {
-            state.recommendedJobs = action.payload;
-        });
-
-        // fetchFilteredJobRoles cases
+        // Filtered job roles
         builder.addCase(fetchFilteredJobRoles.pending, (state) => {
             state.filteredJobRolesStatus = 'loading';
         });
@@ -692,43 +464,47 @@ const jobsSlice = createSlice({
             state.filteredJobRolesStatus = 'failed';
         });
 
-        // fetchFilteredCompanies cases
-        builder.addCase(fetchFilteredCompanies.pending, (state) => {
-            state.filteredCompaniesStatus = 'loading';
+        // Save / unsave
+        builder.addCase(saveJob.fulfilled, (state, action) => {
+            // Mark the job as saved in state
+            const job = state.jobs.find((j: any) => j.id === action.payload.jobId);
+            if (job) {
+                job.saved = true;
+            }
         });
-        builder.addCase(fetchFilteredCompanies.fulfilled, (state, action) => {
-            state.filteredCompaniesStatus = 'succeeded';
-            state.filteredCompanies = action.payload;
+        builder.addCase(unsaveJob.fulfilled, (state, action) => {
+            const job = state.jobs.find((j: any) => j.id === action.payload.jobId);
+            if (job) {
+                job.saved = false;
+            }
         });
-        builder.addCase(fetchFilteredCompanies.rejected, (state) => {
-            state.filteredCompaniesStatus = 'failed';
-        });
-    }
+    },
 });
 
-export const { setFilters, setSortOptions, setPage, resetJobsState, clearSelectedJob, clearSimilarJobs, clearAllFilters, clearFilterCategory } = jobsSlice.actions;
+export const { setFilters, clearFilters, setPage, resetJobsState } = jobsSlice.actions;
+export default jobsSlice.reducer;
 
-// Selectors
+// ── Selectors ─────────────────────────────────────────────────────────────────
+
+export const selectJobs = (state: { jobs: JobsState }) => state.jobs.jobs;
 export const selectSelectedJob = (state: { jobs: JobsState }) => state.jobs.selectedJob;
 export const selectSimilarJobs = (state: { jobs: JobsState }) => state.jobs.similarJobs;
 export const selectRecommendedJobs = (state: { jobs: JobsState }) => state.jobs.recommendedJobs;
 export const selectJobDetailsLoading = (state: { jobs: JobsState }) => state.jobs.selectedJobStatus === 'loading';
 export const selectSimilarJobsLoading = (state: { jobs: JobsState }) => state.jobs.similarJobsStatus === 'loading';
-export const selectJobs = (state: { jobs: JobsState }) => state.jobs.jobs;
-export const selectFilters = (state: { jobs: JobsState }) => state.jobs.filters;
-export const selectSortOptions = (state: { jobs: JobsState }) => state.jobs.sortOptions;
-export const selectPagination = (state: { jobs: JobsState }) => state.jobs.pagination;
 export const selectJobsStatus = (state: { jobs: JobsState }) => state.jobs.status;
 export const selectJobsError = (state: { jobs: JobsState }) => state.jobs.error;
-export const selectSkills = (state: { jobs: JobsState }) => state.jobs.skills;
-export const selectIndustries = (state: { jobs: JobsState }) => state.jobs.industries;
-export const selectCompaniesMaster = (state: { jobs: JobsState }) => state.jobs.companies;
-export const selectJobRoles = (state: { jobs: JobsState }) => state.jobs.jobRoles;
-export const selectCompaniesStatus = (state: { jobs: JobsState }) => state.jobs.companiesStatus;
-export const selectFilteredJobRoles = (state: { jobs: JobsState }) => state.jobs.filteredJobRoles;
-export const selectFilteredCompanies = (state: { jobs: JobsState }) => state.jobs.filteredCompanies;
-export const selectFilteredJobRolesStatus = (state: { jobs: JobsState }) => state.jobs.filteredJobRolesStatus;
-export const selectFilteredCompaniesStatus = (state: { jobs: JobsState }) => state.jobs.filteredCompaniesStatus;
-export const selectValidationErrors = (state: { jobs: JobsState }) => state.jobs.validationErrors;
+export const selectJobsPagination = (state: { jobs: JobsState }) => state.jobs.pagination;
 
-export default jobsSlice.reducer;
+// Filter data selectors
+export const selectFilters = (state: { jobs: JobsState }) => state.jobs.filters;
+export const selectSkills = (state: { jobs: JobsState }) => state.jobs.skills;
+export const selectSkillsStatus = (state: { jobs: JobsState }) => state.jobs.skillsStatus;
+export const selectIndustries = (state: { jobs: JobsState }) => state.jobs.industries;
+export const selectIndustriesStatus = (state: { jobs: JobsState }) => state.jobs.industriesStatus;
+export const selectFilteredCompanies = (state: { jobs: JobsState }) => state.jobs.filteredCompanies;
+export const selectFilteredCompaniesStatus = (state: { jobs: JobsState }) => state.jobs.filteredCompaniesStatus;
+export const selectFilteredJobRoles = (state: { jobs: JobsState }) => state.jobs.filteredJobRoles;
+export const selectFilteredJobRolesStatus = (state: { jobs: JobsState }) => state.jobs.filteredJobRolesStatus;
+
+

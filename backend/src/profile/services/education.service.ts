@@ -10,14 +10,21 @@ export class EducationService {
   constructor(
     @InjectRepository(Education)
     private educationRepository: Repository<Education>,
-  ) {}
+  ) { }
 
   async create(
     resumeId: number,
     createEducationDto: CreateEducationDto,
   ): Promise<Education> {
     const education = this.educationRepository.create({
-      ...createEducationDto,
+      school_name: createEducationDto.school_name,
+      degree: createEducationDto.degree,
+      field_of_study_id: createEducationDto.field_of_study_id,
+      start_date: new Date(createEducationDto.start_date),
+      end_date: createEducationDto.end_date ? new Date(createEducationDto.end_date) : undefined,
+      gpa: createEducationDto.gpa as any,
+      location: createEducationDto.location,
+      description: createEducationDto.description,
       resume_id: resumeId,
     });
     return this.educationRepository.save(education);

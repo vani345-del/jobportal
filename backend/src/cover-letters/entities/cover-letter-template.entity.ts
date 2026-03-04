@@ -51,9 +51,4 @@ export class CoverLetterTemplate {
         nullable: true,
     })
     updatedOn: Date;
-
-    // Virtual properties for backward compatibility
-    placeholders?: Placeholder[];
-    previewImageUrl?: string;
-    isActive?: boolean;
 }

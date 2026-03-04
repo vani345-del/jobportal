@@ -1,41 +1,50 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
+import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
-import { Search, Filter, MoreVertical, Edit2, Trash2, FileText, Download, ArrowRight, Wand2 } from 'lucide-react';
+import { Edit2, Trash2, FileText, Download, ArrowRight, Wand2, Plus, Search, Filter, MoreVertical } from 'lucide-react';
+import {
+    fetchUserResumes,
+    deleteResume,
+    selectResumes,
+    selectResumesStatus,
+    selectResumesError,
+} from '../../store/slices/resume-builder/resumesSlice';
+import {
+    fetchResumeTemplates,
+    selectResumeTemplates,
+    selectResumeTemplatesStatus,
+} from '../../store/slices/resume-builder/templatesSlice';
+import type { Resume } from './resume-builder/api/resumeBuilderApi';
+import type { AppDispatch } from '../../store';
+import TemplatePreviewCard from './resume-builder/components/TemplatePreviewCard';
 
-// --- TYPES ---
+// Helper function to determine resume status
+const getResumeStatus = (resume: Resume): 'Active' | 'Tailored' | 'Draft' => {
+    if (resume.is_default) return 'Active';
+    if (resume.completeness_percent >= 100) return 'Tailored';
+    return 'Draft';
+};
 
-interface Template {
-    id: number;
-    title: string;
-    image: string;
-}
+// Helper function to get ATS label from score
+const getAtsLabel = (score: number): 'Excellent' | 'Good' | 'Medium' | 'Low' => {
+    if (score >= 80) return 'Excellent';
+    if (score >= 60) return 'Good';
+    if (score >= 40) return 'Medium';
+    return 'Low';
+};
 
-interface UserResume {
-    id: number;
-    filename: string;
-    status: 'Active' | 'Tailored' | 'Draft';
-    lastModified: string;
-    atsScore: number; // 0-100
-    atsLabel: 'Excellent' | 'Good' | 'Medium' | 'Low';
-}
-
-// --- MOCK DATA ---
-
-const MOCK_TEMPLATES: Template[] = Array(6).fill(null).map((_, i) => ({
-    id: i + 1,
-    title: `Professional Template ${i + 1}`,
-    image: "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/resume1_st4j0i.png"
-}));
-
-const MOCK_RESUMES: UserResume[] = [
-    { id: 1, filename: "Senior Product Designer", status: "Active", lastModified: "22 Jan 2026", atsScore: 92, atsLabel: "Excellent" },
-    { id: 2, filename: "UX Researcher @ Google", status: "Tailored", lastModified: "20 Jan 2026", atsScore: 85, atsLabel: "Good" },
-    { id: 3, filename: "AI Product Designer", status: "Tailored", lastModified: "14 Jan 2026", atsScore: 65, atsLabel: "Medium" },
-    { id: 4, filename: "Digital Marketing (Draft)", status: "Draft", lastModified: "10 Jan 2026", atsScore: 45, atsLabel: "Medium" },
-    { id: 5, filename: "AI Engineer (Draft)", status: "Draft", lastModified: "04 Jan 2026", atsScore: 30, atsLabel: "Low" },
-    { id: 6, filename: "Product Manager", status: "Draft", lastModified: "01 Jan 2026", atsScore: 42, atsLabel: "Medium" },
-];
+// Helper function to format date
+const formatDate = (dateString: string): string => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    });
+};
 
 // --- SUB-COMPONENTS ---
 
@@ -79,37 +88,124 @@ function CircularScore({ score }: { score: number }) {
     );
 }
 
+// --- DELETE CONFIRMATION MODAL ---
+
+interface DeleteConfirmModalProps {
+    resumeName: string;
+    onConfirm: () => void;
+    onCancel: () => void;
+    isDeleting: boolean;
+}
+
+function DeleteConfirmModal({ resumeName, onConfirm, onCancel, isDeleting }: DeleteConfirmModalProps) {
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
+            <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
+                <div className="flex items-center gap-3 mb-4">
+                    <div className="p-3 bg-red-100 rounded-full">
+                        <Trash2 className="w-6 h-6 text-red-600" />
+                    </div>
+                    <h3 className="text-lg font-bold text-gray-900">Delete Resume</h3>
+                </div>
+                <p className="text-gray-600 mb-6">
+                    Are you sure you want to delete "<span className="font-semibold">{resumeName}</span>"? This action cannot be undone.
+                </p>
+                <div className="flex gap-3 justify-end">
+                    <button
+                        onClick={onCancel}
+                        disabled={isDeleting}
+                        className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 font-medium hover:bg-gray-50 transition-colors disabled:opacity-50"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        onClick={onConfirm}
+                        disabled={isDeleting}
+                        className="px-4 py-2 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+                    >
+                        {isDeleting ? (
+                            <>
+                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                Deleting...
+                            </>
+                        ) : (
+                            'Delete'
+                        )}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export default function ResumeBuilder() {
-    const [resumes, setResumes] = useState<UserResume[]>([]);
-    const [loading, setLoading] = useState(true);
+    const navigate = useNavigate();
+    const { getToken } = useAuth();
+    const dispatch = useDispatch<AppDispatch>();
 
-    // Simulate API fetch
+    const resumes = useSelector(selectResumes);
+    const resumesStatus = useSelector(selectResumesStatus);
+    const resumesError = useSelector(selectResumesError);
+
+    const templates = useSelector(selectResumeTemplates);
+    const templatesStatus = useSelector(selectResumeTemplatesStatus);
+
+    const [deleteConfirm, setDeleteConfirm] = useState<Resume | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
+    const [searchQuery, setSearchQuery] = useState('');
+
+    // Fetch resumes and templates on mount
     useEffect(() => {
-        const fetchResumes = async () => {
-            setLoading(true);
-            // Simulate network delay
-            await new Promise(resolve => setTimeout(resolve, 800));
-            setResumes(MOCK_RESUMES);
-            setLoading(false);
+        const loadInitialData = async () => {
+            const token = await getToken();
+            if (token) {
+                dispatch(fetchUserResumes(token));
+                dispatch(fetchResumeTemplates(token));
+            }
         };
-        fetchResumes();
-    }, []);
+        loadInitialData();
+    }, [dispatch, getToken]);
 
-    const handleDelete = (id: number) => {
-        console.log(`Deleting resume with id: ${id}`);
-        setResumes(prev => prev.filter(r => r.id !== id));
+    const handleDelete = async () => {
+        if (!deleteConfirm) return;
+
+        setIsDeleting(true);
+        try {
+            const token = await getToken();
+            if (token) {
+                await dispatch(deleteResume({ id: deleteConfirm.id, token })).unwrap();
+                setSuccessMessage('Resume deleted successfully');
+                setTimeout(() => setSuccessMessage(null), 3000);
+            }
+        } catch (error) {
+            console.error('Failed to delete resume:', error);
+        } finally {
+            setIsDeleting(false);
+            setDeleteConfirm(null);
+        }
     };
 
     const handleEdit = (id: number) => {
-        console.log(`Editing resume with id: ${id}`);
+        navigate(`/resume-builder/editor/${id}`);
     };
 
     const handleCreate = () => {
-        console.log("Creating new resume...");
+        navigate('/resume-builder/templates');
     };
 
+    // Filter resumes based on search query
+    const filteredResumes = resumes.filter((resume) => {
+        const searchLower = searchQuery.toLowerCase();
+        const headline = resume.headline?.toLowerCase() || '';
+        const fileName = resume.file_name?.toLowerCase() || '';
+        return headline.includes(searchLower) || fileName.includes(searchLower);
+    });
+
+    const loading = resumesStatus === 'loading';
+
     return (
-        <div className="min-h-screen bg-[#F3F1E4] font-[Inter,sans-serif]">
+        <div className="min-h-screen bg-[#F3F1E4]">
             <DashboardNavbar />
 
             <main className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 space-y-12">
@@ -126,9 +222,53 @@ export default function ResumeBuilder() {
                         onClick={handleCreate}
                         className="bg-[#00A36C] hover:bg-[#008f5d] text-white px-6 py-2.5 rounded-lg text-sm md:text-base font-bold flex items-center justify-center gap-2 transition-colors shadow-sm"
                     >
-                        Create Resume <span>+</span>
+                        Create Resume <Plus size={16} />
                     </button>
                 </div>
+
+                {/* Success Notification */}
+                {successMessage && (
+                    <div className="rounded-lg bg-green-50 p-4 border border-green-200">
+                        <div className="flex">
+                            <div className="flex-shrink-0">
+                                <svg
+                                    className="h-5 w-5 text-green-400"
+                                    fill="currentColor"
+                                    viewBox="0 0 20 20"
+                                >
+                                    <path
+                                        fillRule="evenodd"
+                                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                        clipRule="evenodd"
+                                    />
+                                </svg>
+                            </div>
+                            <div className="ml-3">
+                                <p className="text-sm font-medium text-green-800">{successMessage}</p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Error State */}
+                {resumesStatus === 'failed' && (
+                    <div className="rounded-lg bg-red-50 p-4 border border-red-200">
+                        <div className="flex items-center justify-between">
+                            <p className="text-sm text-red-800">
+                                {resumesError || 'Failed to load resumes'}
+                            </p>
+                            <button
+                                onClick={async () => {
+                                    const token = await getToken();
+                                    if (token) dispatch(fetchUserResumes(token));
+                                }}
+                                className="text-sm font-medium text-red-600 hover:text-red-800"
+                            >
+                                Retry
+                            </button>
+                        </div>
+                    </div>
+                )}
 
                 {/* TOP CARDS SECTION */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -143,7 +283,10 @@ export default function ResumeBuilder() {
                                 <p className="text-xs md:text-sm text-gray-500">Pick a template, fill new info, and your professional resume ready in minutes.</p>
                             </div>
                         </div>
-                        <button className="w-full bg-[#8B5CF6] text-white py-2.5 rounded-lg text-xs md:text-sm font-bold uppercase tracking-wide hover:bg-[#7C3AED] transition-colors flex items-center justify-center gap-2">
+                        <button
+                            onClick={() => navigate('/resume-builder/job-optimizer/input')}
+                            className="w-full bg-[#8B5CF6] text-white py-2.5 rounded-lg text-xs md:text-sm font-bold uppercase tracking-wide hover:bg-[#7C3AED] transition-colors flex items-center justify-center gap-2"
+                        >
                             <Wand2 size={14} className="md:w-4 md:h-4" /> Generate My Resume
                         </button>
                     </motion.div>
@@ -194,7 +337,7 @@ export default function ResumeBuilder() {
                                 </div>
                             </div>
                         </div>
-                        <button className="w-full mt-4 bg-[#3B82F6] text-white py-2.5 rounded-lg text-xs md:text-sm font-bold uppercase tracking-wide hover:bg-[#2563EB] transition-colors">
+                        <button onClick={() => navigate('/resume-builder/directory')} className="w-full mt-4 bg-[#3B82F6] text-white py-2.5 rounded-lg text-xs md:text-sm font-bold uppercase tracking-wide hover:bg-[#2563EB] transition-colors">
                             View All Insights
                         </button>
                     </motion.div>
@@ -202,29 +345,54 @@ export default function ResumeBuilder() {
 
                 {/* TEMPLATES GRID */}
                 <section>
-                    <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-1">Resume Templates</h2>
-                    <p className="text-sm md:text-lg text-gray-500 mb-6">Choose a template to design a polished, job-ready resume</p>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {MOCK_TEMPLATES.map((template) => (
-                            <div key={template.id} className="group bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-lg transition-all">
-                                <div className="aspect-[3/4] rounded-lg overflow-hidden bg-gray-50 mb-4 border border-gray-100 relative">
-                                    <img src={template.image} alt={template.title} className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-105" />
-                                    {/* Overlay on Hover */}
-                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors"></div>
-                                </div>
-                                <div className="flex justify-center">
-                                    <button className="bg-[#00A36C] text-white px-8 py-2 rounded-full text-sm md:text-base font-bold shadow-lg shadow-green-900/10 hover:shadow-green-900/20 hover:-translate-y-0.5 transition-all opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0">
-                                        Use Template
-                                    </button>
-                                </div>
-                                {/* Mobile visible button fallback */}
-                                <div className="flex justify-center md:hidden mt-2">
-                                    <button className="bg-[#00A36C] text-white px-8 py-2 rounded-full text-sm font-bold shadow-sm w-full">Use Template</button>
+                    <div className="flex flex-col md:flex-row md:items-center justify-between mb-6">
+                        <div>
+                            <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-1">Resume Templates</h2>
+                            <p className="text-sm md:text-lg text-gray-500">Choose a template to design a polished, job-ready resume</p>
+                        </div>
+                        <div className="flex gap-3 mt-4 md:mt-0">
+                            <div className="relative">
+                                <select className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm">
+                                    <option>Fresher</option>
+                                    <option>1-3 Years</option>
+                                    <option>3+ Years</option>
+                                </select>
+                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                    </svg>
                                 </div>
                             </div>
-                        ))}
+                            <div className="relative">
+                                <select className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm">
+                                    <option>Trending</option>
+                                    <option>Newest</option>
+                                    <option>Alphabetical</option>
+                                </select>
+                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
                     </div>
+
+                    {templatesStatus === 'loading' ? (
+                        <div className="flex justify-center py-12">
+                            <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#00A36C] border-t-transparent"></div>
+                        </div>
+                    ) : templatesStatus === 'succeeded' && templates.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {templates.slice(0, 6).map((template) => (
+                                <TemplatePreviewCard key={template.id} template={template} />
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="rounded-lg bg-gray-50 border-2 border-dashed border-gray-200 p-12 text-center text-gray-500">
+                            No templates available at the moment.
+                        </div>
+                    )}
                 </section>
 
                 {/* AI SUGGESTION BANNER */}
@@ -259,7 +427,13 @@ export default function ResumeBuilder() {
                         <div className="flex items-center gap-3 w-full md:w-auto">
                             <div className="relative flex-1 md:w-64">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-                                <input type="text" placeholder="Search..." className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm md:text-base focus:outline-none focus:ring-1 focus:ring-green-500" />
+                                <input
+                                    type="text"
+                                    placeholder="Search resumes..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm md:text-base focus:outline-none focus:ring-1 focus:ring-green-500"
+                                />
                             </div>
                             <button className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-lg text-sm md:text-base font-medium text-gray-600 hover:bg-gray-50 transition-colors">
                                 <Filter size={16} className="md:w-5 md:h-5" /> Filters
@@ -290,54 +464,96 @@ export default function ResumeBuilder() {
                                             <td className="px-6 py-4 text-right"><div className="h-4 bg-gray-200 rounded w-8 ml-auto"></div></td>
                                         </tr>
                                     ))
+                                ) : filteredResumes.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={5} className="px-6 py-12 text-center">
+                                            <div className="flex flex-col items-center gap-3">
+                                                <FileText className="w-12 h-12 text-gray-300" />
+                                                <p className="text-gray-500 font-medium">
+                                                    {searchQuery ? 'No resumes match your search' : 'No resumes yet'}
+                                                </p>
+                                                {!searchQuery && (
+                                                    <button
+                                                        onClick={handleCreate}
+                                                        className="mt-2 bg-[#00A36C] hover:bg-[#008f5d] text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors"
+                                                    >
+                                                        <Plus size={16} /> Create Your First Resume
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
                                 ) : (
-                                    resumes.map((resume) => (
-                                        <tr key={resume.id} className="group hover:bg-gray-50 transition-colors">
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center gap-3">
-                                                    <div className={`p-2 rounded-lg ${resume.filename.includes('Draft') ? 'bg-gray-100 text-gray-500' : 'bg-orange-50 text-orange-600'}`}>
-                                                        <FileText size={20} className="md:w-6 md:h-6" />
+                                    filteredResumes.map((resume) => {
+                                        const status = getResumeStatus(resume);
+                                        const atsScore = resume.completeness_percent || 0;
+                                        const atsLabel = getAtsLabel(atsScore);
+                                        const displayName = resume.headline || resume.file_name || 'Untitled Resume';
+                                        const isDraft = status === 'Draft';
+
+                                        return (
+                                            <tr key={resume.id} className="group hover:bg-gray-50 transition-colors">
+                                                <td className="px-6 py-4">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className={`p-2 rounded-lg ${isDraft ? 'bg-gray-100 text-gray-500' : 'bg-orange-50 text-orange-600'}`}>
+                                                            <FileText size={20} className="md:w-6 md:h-6" />
+                                                        </div>
+                                                        <div>
+                                                            <div
+                                                                className="font-semibold text-gray-900 md:text-base group-hover:text-[#00A36C] transition-colors cursor-pointer"
+                                                                onClick={() => handleEdit(resume.id)}
+                                                            >
+                                                                {displayName}
+                                                            </div>
+                                                            <div className="text-xs md:text-sm text-gray-400">
+                                                                {resume.is_manual ? 'Created manually' : 'Created via Job-Optimizer'}
+                                                            </div>
+                                                        </div>
                                                     </div>
-                                                    <div>
-                                                        <div className="font-semibold text-gray-900 md:text-base group-hover:text-[#00A36C] transition-colors cursor-pointer">{resume.filename}</div>
-                                                        <div className="text-xs md:text-sm text-gray-400">Created via Job-Optimizer</div>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <span className={`px-3 py-1 rounded-full text-xs md:text-sm font-semibold border 
+                                                ${status === 'Active' ? 'bg-green-50 text-green-600 border-green-100' :
+                                                            status === 'Tailored' ? 'bg-blue-50 text-blue-600 border-blue-100' :
+                                                                'bg-gray-100 text-gray-600 border-gray-200'}`}>
+                                                        {status === 'Active' && '● Active'}
+                                                        {status === 'Tailored' && 'Tailored'}
+                                                        {status === 'Draft' && 'Draft'}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-4 text-sm md:text-base text-gray-500">
+                                                    {formatDate(resume.updated_at || resume.created_at)}
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <div className="flex items-center gap-3">
+                                                        <CircularScore score={atsScore} />
+                                                        <span className="text-xs md:text-sm font-medium text-gray-600">{atsLabel}</span>
                                                     </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <span className={`px-3 py-1 rounded-full text-xs md:text-sm font-semibold border 
-                                            ${resume.status === 'Active' ? 'bg-green-50 text-green-600 border-green-100' :
-                                                        resume.status === 'Tailored' ? 'bg-blue-50 text-blue-600 border-blue-100' :
-                                                            'bg-gray-100 text-gray-600 border-gray-200'}`}>
-                                                    {resume.status === 'Active' && '● Active'}
-                                                    {resume.status === 'Tailored' && 'Tailored'}
-                                                    {resume.status === 'Draft' && 'Draft'}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4 text-sm md:text-base text-gray-500">
-                                                {resume.lastModified}
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center gap-3">
-                                                    <CircularScore score={resume.atsScore} />
-                                                    <span className="text-xs md:text-sm font-medium text-gray-600">{resume.atsLabel}</span>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4 text-right">
-                                                <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    <button onClick={() => handleEdit(resume.id)} className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Edit">
-                                                        <Edit2 size={16} />
-                                                    </button>
-                                                    <button onClick={() => handleDelete(resume.id)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete">
-                                                        <Trash2 size={16} />
-                                                    </button>
-                                                    <button className="p-2 text-gray-400 hover:text-gray-600 rounded-lg">
-                                                        <MoreVertical size={16} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
+                                                </td>
+                                                <td className="px-6 py-4 text-right">
+                                                    <div className="flex items-center justify-end gap-2 transition-opacity">
+                                                        <button
+                                                            onClick={() => handleEdit(resume.id)}
+                                                            className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                            title="Edit"
+                                                        >
+                                                            <Edit2 size={16} />
+                                                        </button>
+                                                        <button
+                                                            onClick={() => setDeleteConfirm(resume)}
+                                                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                                            title="Delete"
+                                                        >
+                                                            <Trash2 size={16} />
+                                                        </button>
+                                                        <button className="p-2 text-gray-400 hover:text-gray-600 rounded-lg">
+                                                            <MoreVertical size={16} />
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
                                 )}
                             </tbody>
                         </table>
@@ -345,7 +561,7 @@ export default function ResumeBuilder() {
 
                     {/* Pagination / Footer */}
                     <div className="p-4 border-t border-gray-100 text-xs md:text-sm text-gray-500 flex justify-between items-center">
-                        <span>Showing 1 of 10 resumes</span>
+                        <span>Showing {filteredResumes.length} of {resumes.length} resumes</span>
                         <div className="flex gap-1">
                             <button className="px-3 py-1 border border-gray-200 rounded hover:bg-gray-50">Previous</button>
                             <button className="px-3 py-1 border border-gray-200 rounded hover:bg-gray-50">Next</button>
@@ -354,6 +570,16 @@ export default function ResumeBuilder() {
                 </section>
 
             </main>
+
+            {/* Delete Confirmation Modal */}
+            {deleteConfirm && (
+                <DeleteConfirmModal
+                    resumeName={deleteConfirm.headline || deleteConfirm.file_name || 'Untitled Resume'}
+                    onConfirm={handleDelete}
+                    onCancel={() => setDeleteConfirm(null)}
+                    isDeleting={isDeleting}
+                />
+            )}
         </div>
     );
 }

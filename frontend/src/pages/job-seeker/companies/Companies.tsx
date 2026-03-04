@@ -234,6 +234,7 @@ const FeaturedCarousel: React.FC<FeaturedCarouselProps> = ({ companies }) => {
 
 const Companies = () => {
     const dispatch = useDispatch<AppDispatch>();
+    const { profile } = useSelector((state: RootState) => state.user);
     const {
         companies,
         featuredCompanies,
@@ -260,10 +261,10 @@ const Companies = () => {
 
     // Load featured companies and industries on mount
     useEffect(() => {
-        dispatch(fetchFeaturedCompanies({ limit: 6 }));
+        dispatch(fetchFeaturedCompanies({ limit: 6, userId: profile?.id }));
         dispatch(fetchIndustries());
-        dispatch(fetchCompanies({ page: 1, limit: 12, sortBy: 'recent', featured: false }));
-    }, [dispatch]);
+        dispatch(fetchCompanies({ page: 1, limit: 12, sortBy: 'recent', userId: profile?.id }));
+    }, [dispatch, profile?.id]);
 
     // Handle search (from filters)
     const handleSearchChange = (value: string) => {
@@ -276,7 +277,7 @@ const Companies = () => {
                 searchQuery: value,
                 industry: selectedIndustry || undefined,
                 sortBy,
-                featured: false,
+                userId: profile?.id,
             })
         );
     };
@@ -292,6 +293,7 @@ const Companies = () => {
                     industry,
                     page: 1,
                     limit: 12,
+                    userId: profile?.id,
                 })
             );
         } else {
@@ -301,7 +303,7 @@ const Companies = () => {
                     limit: 12,
                     searchQuery,
                     sortBy,
-                    featured: false,
+                    userId: profile?.id,
                 })
             );
         }
@@ -317,7 +319,7 @@ const Companies = () => {
                 searchQuery,
                 industry: selectedIndustry || undefined,
                 sortBy,
-                featured: false,
+                userId: profile?.id,
             })
         );
         window.scrollTo({ top: 0, behavior: 'smooth' });

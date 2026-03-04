@@ -24,8 +24,8 @@ export class Project {
   @JoinColumn({ name: 'resume_id' })
   resume: Resume;
 
-  @Column({ name: 'job_role_id', type: 'int' })
-  job_role_id: number;
+  @Column({ name: 'title', nullable: true })
+  title: string;
 
   @Column({ name: 'description', type: 'text', nullable: true })
   description: string;
@@ -38,9 +38,6 @@ export class Project {
 
   @Column({ name: 'end_date', type: 'date', nullable: true })
   end_date: Date;
-
-  @Column({ name: 'technologies', nullable: true })
-  technologies: string;
 
   @CreateDateColumn({ name: 'created_on' })
   created_on: Date;

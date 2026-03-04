@@ -59,7 +59,7 @@ export class ResumesController {
             this.logger.log(`Looking up user with clerk ID: ${clerkUserId}`);
 
             // Get internal user ID - use lightweight query
-            const user = await this.usersService.findByClerkIdLight(clerkUserId);
+            const user = await this.usersService.findByClerkId(clerkUserId);
             if (!user) {
                 this.logger.warn(`User not found for clerk ID: ${clerkUserId}`);
                 throw new HttpException(
@@ -143,7 +143,7 @@ export class ResumesController {
             }
 
             // Get internal user ID - use lightweight query
-            const user = await this.usersService.findByClerkIdLight(clerkUserId);
+            const user = await this.usersService.findByClerkId(clerkUserId);
             if (!user) {
                 throw new HttpException(
                     {
@@ -251,7 +251,7 @@ export class ResumesController {
             }
 
             // Get internal user ID - use lightweight query
-            const user = await this.usersService.findByClerkIdLight(clerkUserId);
+            const user = await this.usersService.findByClerkId(clerkUserId);
             if (!user) {
                 throw new HttpException(
                     {

@@ -83,6 +83,9 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
     const [companySizeRangeError, setCompanySizeRangeError] = useState<string>('');
     const [mounted, setMounted] = useState(false);
     const debounceTimerRef = useRef<any>(null);
+    const industryHoverRef = useRef<any>(null);
+    const companyHoverRef = useRef<any>(null);
+    const roleHoverRef = useRef<any>(null);
 
     useEffect(() => {
         setMounted(true);
@@ -111,9 +114,9 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
         if (open) {
             setJobMode(currentFilters.jobMode?.[0] || '');
             setLocations(currentFilters.locations || []);
-            setSalaryMin(currentFilters.salaryMin !== null ? String(currentFilters.salaryMin) : '');
-            setSalaryMax(currentFilters.salaryMax !== null ? String(currentFilters.salaryMax) : '');
-            setSalaryCurrency(currentFilters.salaryCurrency || 'All currencies');
+            setSalaryMin(currentFilters.salaryMin != null ? String(currentFilters.salaryMin) : '');
+            setSalaryMax(currentFilters.salaryMax != null ? String(currentFilters.salaryMax) : '');
+            setSalaryCurrency('All currencies');
             setH1bSponsorship(currentFilters.workAuth?.includes('H1B') || false);
             setSelectedSkills(currentFilters.skills || []);
             setSelectedIndustries(currentFilters.industries || []);
@@ -127,7 +130,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
 
             // Map days back to selection
-            if (currentFilters.postedWithinDays !== null) {
+            if (currentFilters.postedWithinDays != null) {
                 const daysMap: Record<number, string> = {
                     0: 'Today',
                     1: 'Yesterday',
@@ -352,39 +355,29 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
     // Handle form submission
     function handleSave() {
-        console.log('🔍 handleSave called');
-        console.log('📊 selectedIndustries:', selectedIndustries);
-        console.log('📊 selectedCompanies:', selectedCompanies);
-        console.log('📊 selectedJobRoles:', selectedJobRoles);
-
         if (!validateForm()) {
             return;
         }
 
-        const filters: JobFilters = {
-            jobMode: jobMode ? [jobMode] : [],
-            locations,
-            salaryMin: salaryMin ? parseFloat(salaryMin) : null,
-            salaryMax: salaryMax ? parseFloat(salaryMax) : null,
-            salaryCurrency,
-            workAuth: h1bSponsorship ? ['H1B'] : [],
-            skills: selectedSkills,
-            industries: selectedIndustries,
-            companies: selectedCompanies,
-            jobRoles: selectedJobRoles,
-            jobLevels,
-            experienceMin: experienceMin,
-            experienceMax: experienceMax,
-            companySizeMin: companySizeMin,
-            companySizeMax: companySizeMax,
-            postedWithinDays: mapPostedWithinToDays(postedWithin),
-            investmentStage: [],
-            remoteCulture: false,
-            responsiveness: false,
-            searchString: currentFilters.searchString || ''
-        };
+        const filters: JobFilters = {};
+        if (jobMode) filters.jobMode = [jobMode];
+        if (locations.length) filters.locations = locations;
+        if (salaryMin) filters.salaryMin = parseFloat(salaryMin);
+        if (salaryMax) filters.salaryMax = parseFloat(salaryMax);
+        if (h1bSponsorship) filters.workAuth = ['H1B'];
+        if (selectedSkills.length) filters.skills = selectedSkills;
+        if (selectedIndustries.length) filters.industries = selectedIndustries;
+        if (selectedCompanies.length) filters.companies = selectedCompanies;
+        if (selectedJobRoles.length) filters.jobRoles = selectedJobRoles;
+        if (jobLevels.length) filters.jobLevels = jobLevels;
+        if (experienceMin > 0) filters.experienceMin = experienceMin;
+        if (experienceMax < 50) filters.experienceMax = experienceMax;
+        if (companySizeMin > 1) filters.companySizeMin = companySizeMin;
+        if (companySizeMax < 1000) filters.companySizeMax = companySizeMax;
+        const days = mapPostedWithinToDays(postedWithin);
+        if (days !== null) filters.postedWithinDays = days;
+        if (currentFilters.searchString) filters.searchString = currentFilters.searchString;
 
-        console.log('✅ Filters to save:', filters);
         onSave(filters);
         onClose();
     }
@@ -411,7 +404,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
         setSelectedJobRoles([]);
         setJobLevels([]);
         setExperienceMin(0);
-        setExperienceMax(10);
+        setExperienceMax(50);
         setCompanySizeMin(1);
         setCompanySizeMax(1000);
         setPostedWithin('');
@@ -420,32 +413,8 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
         setExperienceRangeError('');
         setCompanySizeRangeError('');
 
-        // Create empty filters object
-        const emptyFilters: JobFilters = {
-            jobMode: [],
-            locations: [],
-            salaryMin: null,
-            salaryMax: null,
-            salaryCurrency: 'All currencies',
-            workAuth: [],
-            skills: [],
-            industries: [],
-            companies: [],
-            jobRoles: [],
-            jobLevels: [],
-            experienceMin: null,
-            experienceMax: null,
-            companySizeMin: null,
-            companySizeMax: null,
-            postedWithinDays: null,
-            investmentStage: [],
-            remoteCulture: false,
-            responsiveness: false,
-            searchString: ''
-        };
-
         // Save empty filters and close
-        onSave(emptyFilters);
+        onSave({});
         onClose();
     };
 
@@ -661,7 +630,16 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
                             <div className="border rounded-lg p-4 bg-white">
                                 <label className="text-xs font-semibold text-gray-600">Industries</label>
-                                <div className="mt-2 relative">
+                                <div
+                                    className="mt-2 relative"
+                                    onMouseEnter={() => {
+                                        if (industryHoverRef.current) clearTimeout(industryHoverRef.current);
+                                        setShowIndustryDropdown(true);
+                                    }}
+                                    onMouseLeave={() => {
+                                        industryHoverRef.current = setTimeout(() => setShowIndustryDropdown(false), 300);
+                                    }}
+                                >
                                     <div className="flex items-center gap-2 border rounded-md px-3 py-2">
                                         <input
                                             value={industrySearch}
@@ -715,7 +693,18 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                 {filteredCompaniesStatus === 'loading' && (
                                     <p className="text-xs text-gray-400 mt-1">Loading companies...</p>
                                 )}
-                                <div className="mt-2 relative">
+                                <div
+                                    className="mt-2 relative"
+                                    onMouseEnter={() => {
+                                        if (selectedIndustries.length > 0) {
+                                            if (companyHoverRef.current) clearTimeout(companyHoverRef.current);
+                                            setShowCompanyDropdown(true);
+                                        }
+                                    }}
+                                    onMouseLeave={() => {
+                                        companyHoverRef.current = setTimeout(() => setShowCompanyDropdown(false), 300);
+                                    }}
+                                >
                                     <div className="flex items-center gap-2 border rounded-md px-3 py-2">
                                         <input
                                             value={companySearch}
@@ -767,7 +756,18 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                 {filteredJobRolesStatus === 'loading' && (
                                     <p className="text-xs text-gray-400 mt-1">Loading job roles...</p>
                                 )}
-                                <div className="mt-2 relative">
+                                <div
+                                    className="mt-2 relative"
+                                    onMouseEnter={() => {
+                                        if (selectedIndustries.length > 0) {
+                                            if (roleHoverRef.current) clearTimeout(roleHoverRef.current);
+                                            setShowRoleDropdown(true);
+                                        }
+                                    }}
+                                    onMouseLeave={() => {
+                                        roleHoverRef.current = setTimeout(() => setShowRoleDropdown(false), 300);
+                                    }}
+                                >
                                     <div className="flex items-center gap-2 border rounded-md px-3 py-2">
                                         <input
                                             value={roleSearch}
@@ -850,7 +850,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                         <div className="border rounded-lg p-4 bg-white">
                             <div className="flex items-center justify-between">
                                 <label className="text-xs font-semibold text-gray-600">Experience Level</label>
-                                <button onClick={() => { setExperienceMin(0); setExperienceMax(10); setExperienceRangeError(''); }} className="text-xs text-[#059669] flex items-center gap-1">Clear <div className="w-4 h-4 rounded-full bg-green-50 flex items-center justify-center">🖌️</div></button>
+                                <button onClick={() => { setExperienceMin(0); setExperienceMax(50); setExperienceRangeError(''); }} className="text-xs text-[#059669] flex items-center gap-1">Clear <div className="w-4 h-4 rounded-full bg-green-50 flex items-center justify-center">🖌️</div></button>
                             </div>
                             <div className="mt-2">
                                 <p className="text-[11px] text-gray-400 mb-2">{experienceMin} - {experienceMax} years</p>
@@ -862,14 +862,14 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                     <div
                                         className="absolute h-1 bg-[#059669] rounded-full"
                                         style={{
-                                            left: `${(experienceMin / 15) * 100}%`,
-                                            right: `${100 - (experienceMax / 15) * 100}%`
+                                            left: `${(experienceMin / 50) * 100}%`,
+                                            right: `${100 - (experienceMax / 50) * 100}%`
                                         }}
                                     />
                                     <input
                                         type="range"
                                         min="0"
-                                        max="15"
+                                        max="50"
                                         value={experienceMin}
                                         onChange={(e) => handleExperienceMinChange(parseInt(e.target.value))}
                                         className="absolute w-full pointer-events-none appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#059669] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow"
@@ -877,7 +877,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                     <input
                                         type="range"
                                         min="0"
-                                        max="15"
+                                        max="50"
                                         value={experienceMax}
                                         onChange={(e) => handleExperienceMaxChange(parseInt(e.target.value))}
                                         className="absolute w-full pointer-events-none appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#059669] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow"

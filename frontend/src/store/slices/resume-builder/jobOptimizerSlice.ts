@@ -1,0 +1,230 @@
+import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
+import { resumeBuilderApi, type OptimizeResumeDto, type ResumeListItem } from '../../../pages/job-seeker/resume-builder/api/resumeBuilderApi';
+
+// Types
+export interface JobContext {
+    jobTitle: string;
+    jobDescription: string;
+    source: 'manual' | 'job-listing';
+    jobId?: number;
+}
+
+export interface JobOptimizerState {
+    jobContext: JobContext | null;
+    selectedResumeId: number | null;
+    selectedTemplateId: number | null;
+    optimizationStatus: 'idle' | 'optimizing' | 'succeeded' | 'failed';
+    optimizedResumeId: number | null;
+    error: string | null;
+    userResumes: ResumeListItem[];
+    isLoadingResumes: boolean;
+    resumesError: string | null;
+    uploadStatus: 'idle' | 'uploading' | 'succeeded' | 'failed';
+    uploadError: string | null;
+}
+
+const initialState: JobOptimizerState = {
+    jobContext: null,
+    selectedResumeId: null,
+    selectedTemplateId: null,
+    optimizationStatus: 'idle',
+    optimizedResumeId: null,
+    error: null,
+    userResumes: [],
+    isLoadingResumes: false,
+    resumesError: null,
+    uploadStatus: 'idle',
+    uploadError: null,
+};
+
+// Async thunks
+export const optimizeResume = createAsyncThunk(
+    'jobOptimizer/optimizeResume',
+    async ({ dto, token }: { dto: OptimizeResumeDto; token: string }, { rejectWithValue }) => {
+        try {
+            const response = await resumeBuilderApi.optimizeResume(dto, token);
+            return response.data.data;
+        } catch (error: any) {
+            const msg = error.response?.data?.message;
+            return rejectWithValue(
+                Array.isArray(msg) ? msg.join(', ') : (msg || 'Failed to optimize resume')
+            );
+        }
+    }
+);
+
+export const fetchOptimizerResumes = createAsyncThunk(
+    'jobOptimizer/fetchOptimizerResumes',
+    async (token: string, { rejectWithValue }) => {
+        try {
+            const response = await resumeBuilderApi.fetchUserResumesForSelection(token);
+            return response.data.data;
+        } catch (error: any) {
+            return rejectWithValue(
+                error.response?.data?.message || 'Failed to fetch resumes'
+            );
+        }
+    }
+);
+
+export const uploadOptimizerResume = createAsyncThunk(
+    'jobOptimizer/uploadOptimizerResume',
+    async ({ file, token }: { file: File; token: string }, { rejectWithValue }) => {
+        try {
+            const response = await resumeBuilderApi.uploadResumeForOptimizer(file, token);
+            return response.data.data;
+        } catch (error: any) {
+            return rejectWithValue(
+                error.response?.data?.message || 'Failed to upload resume'
+            );
+        }
+    }
+);
+
+const jobOptimizerSlice = createSlice({
+    name: 'jobOptimizer',
+    initialState,
+    reducers: {
+        setJobContext: (state, action: PayloadAction<JobContext>) => {
+            state.jobContext = action.payload;
+        },
+        setSelectedResumeId: (state, action: PayloadAction<number>) => {
+            state.selectedResumeId = action.payload;
+        },
+        setSelectedTemplateId: (state, action: PayloadAction<number>) => {
+            state.selectedTemplateId = action.payload;
+        },
+        setOptimizationStatus: (
+            state,
+            action: PayloadAction<'idle' | 'optimizing' | 'succeeded' | 'failed'>
+        ) => {
+            state.optimizationStatus = action.payload;
+        },
+        setOptimizedResumeId: (state, action: PayloadAction<number>) => {
+            state.optimizedResumeId = action.payload;
+        },
+        setError: (state, action: PayloadAction<string | null>) => {
+            state.error = action.payload;
+        },
+        startOptimization: (state) => {
+            state.optimizationStatus = 'optimizing';
+            state.error = null;
+        },
+        optimizationSucceeded: (state, action: PayloadAction<number>) => {
+            state.optimizationStatus = 'succeeded';
+            state.optimizedResumeId = action.payload;
+            state.error = null;
+        },
+        optimizationFailed: (state, action: PayloadAction<string>) => {
+            state.optimizationStatus = 'failed';
+            state.error = action.payload;
+        },
+        clearUploadError: (state) => {
+            state.uploadError = null;
+            state.uploadStatus = 'idle';
+        },
+        resetJobOptimizer: () => initialState,
+    },
+    extraReducers: (builder) => {
+        // optimizeResume thunk
+        builder
+            .addCase(optimizeResume.pending, (state) => {
+                state.optimizationStatus = 'optimizing';
+                state.error = null;
+            })
+            .addCase(optimizeResume.fulfilled, (state, action) => {
+                state.optimizationStatus = 'succeeded';
+                state.optimizedResumeId = action.payload.id;
+                state.error = null;
+            })
+            .addCase(optimizeResume.rejected, (state, action) => {
+                state.optimizationStatus = 'failed';
+                state.error = action.payload as string;
+            });
+
+        // fetchOptimizerResumes thunk
+        builder
+            .addCase(fetchOptimizerResumes.pending, (state) => {
+                state.isLoadingResumes = true;
+                state.resumesError = null;
+            })
+            .addCase(fetchOptimizerResumes.fulfilled, (state, action) => {
+                state.isLoadingResumes = false;
+                state.userResumes = action.payload;
+                state.resumesError = null;
+            })
+            .addCase(fetchOptimizerResumes.rejected, (state, action) => {
+                state.isLoadingResumes = false;
+                state.resumesError = action.payload as string;
+            });
+
+        // uploadOptimizerResume thunk
+        builder
+            .addCase(uploadOptimizerResume.pending, (state) => {
+                state.uploadStatus = 'uploading';
+                state.uploadError = null;
+            })
+            .addCase(uploadOptimizerResume.fulfilled, (state, action) => {
+                state.uploadStatus = 'succeeded';
+                state.uploadError = null;
+                // Prepend the uploaded resume to the list
+                const uploaded = action.payload;
+                state.userResumes.unshift({
+                    id: uploaded.id,
+                    headline: uploaded.headline || uploaded.file_name || 'Uploaded Resume',
+                    created_on: uploaded.created_on,
+                    updated_on: uploaded.created_on,
+                    completeness_percent: 100,
+                    template_name: '',
+                    file_name: uploaded.file_name,
+                    is_manual: true,
+                });
+                // Auto-select the uploaded resume
+                state.selectedResumeId = uploaded.id;
+            })
+            .addCase(uploadOptimizerResume.rejected, (state, action) => {
+                state.uploadStatus = 'failed';
+                state.uploadError = action.payload as string;
+            });
+    },
+});
+
+export const {
+    setJobContext,
+    setSelectedResumeId,
+    setSelectedTemplateId,
+    setOptimizationStatus,
+    setOptimizedResumeId,
+    setError,
+    startOptimization,
+    optimizationSucceeded,
+    optimizationFailed,
+    clearUploadError,
+    resetJobOptimizer,
+} = jobOptimizerSlice.actions;
+
+// Selectors
+export const selectJobContext = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.jobContext;
+export const selectSelectedResumeId = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.selectedResumeId;
+export const selectJobOptimizerTemplateId = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.selectedTemplateId;
+export const selectOptimizationStatus = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.optimizationStatus;
+export const selectOptimizedResumeId = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.optimizedResumeId;
+export const selectJobOptimizerError = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.error;
+export const selectUserResumes = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.userResumes;
+export const selectIsLoadingResumes = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.isLoadingResumes;
+export const selectOptimizerResumesError = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.resumesError;
+export const selectUploadStatus = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.uploadStatus;
+export const selectUploadError = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.uploadError;
+
+export default jobOptimizerSlice.reducer;

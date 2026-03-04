@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 import { Resume } from './resume.entity';
 import { Skill } from './skill.entity';
+import { JobRole } from './job-role.entity';
 
 @Entity({ name: 'experiences', schema: 'cp' })
 export class Experience {
@@ -26,6 +27,10 @@ export class Experience {
 
   @Column({ name: 'job_role_id', type: 'int', nullable: true })
   job_role_id: number;
+
+  @ManyToOne(() => JobRole)
+  @JoinColumn({ name: 'job_role_id' })
+  job_role: JobRole;
 
   @Column({ name: 'company_name' })
   company_name: string;

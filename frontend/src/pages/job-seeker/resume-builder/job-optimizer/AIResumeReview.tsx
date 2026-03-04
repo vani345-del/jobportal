@@ -1,0 +1,779 @@
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { useAuth } from '@clerk/clerk-react';
+import {
+    selectJobContext,
+    selectSelectedResumeId,
+    selectOptimizedResumeId,
+} from '../../../../store/slices/resume-builder/jobOptimizerSlice';
+import type { RootState } from '../../../../store';
+import { resumeBuilderApi, type Resume } from '../api/resumeBuilderApi';
+
+/* ────────────────────── Stepper (matches existing flow) ────────────────────── */
+const StepIcon: React.FC<{ active: boolean; done?: boolean; label: string; icon: string }> = ({
+    active,
+    done,
+    label,
+    icon,
+}) => (
+    <div className="flex flex-col items-center gap-1">
+        <div
+            className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-lg sm:text-xl border-2 transition-all
+                ${done ? 'bg-green-100 border-green-500' : active ? 'bg-green-50 border-green-500' : 'bg-gray-100 border-gray-300'}`}
+        >
+            {done ? (
+                <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                    <path
+                        fillRule="evenodd"
+                        d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                        clipRule="evenodd"
+                    />
+                </svg>
+            ) : (
+                icon
+            )}
+        </div>
+        <span
+            className={`text-[10px] sm:text-xs font-semibold ${active || done ? 'text-green-600' : 'text-gray-400'}`}
+        >
+            {label}
+        </span>
+    </div>
+);
+
+const Stepper: React.FC = () => (
+    <div className="flex items-center justify-center gap-0 mb-6 sm:mb-8">
+        <StepIcon active={false} done label="Input Details" icon="🐼" />
+        <div className="w-16 sm:w-32 h-0.5 bg-green-400 mx-1 mt-[-18px]" />
+        <StepIcon active={false} done label="Choose Template" icon="🐾" />
+        <div className="w-16 sm:w-32 h-0.5 bg-green-400 mx-1 mt-[-18px]" />
+        <StepIcon active done={false} label="AI Analyze" icon="🐼" />
+    </div>
+);
+
+/* ────────────────────── Keyword Extraction ────────────────────── */
+const STOP_WORDS = new Set([
+    'a', 'an', 'the', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for',
+    'of', 'with', 'by', 'from', 'as', 'is', 'was', 'are', 'were', 'been',
+    'be', 'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would',
+    'could', 'should', 'may', 'might', 'shall', 'can', 'need', 'must',
+    'not', 'no', 'nor', 'so', 'too', 'very', 'just', 'about', 'above',
+    'after', 'again', 'all', 'also', 'am', 'any', 'because', 'before',
+    'between', 'both', 'each', 'few', 'get', 'got', 'here', 'how', 'if',
+    'into', 'it', 'its', 'let', 'like', 'make', 'many', 'me', 'more',
+    'most', 'much', 'my', 'new', 'now', 'off', 'old', 'only', 'other',
+    'our', 'out', 'over', 'own', 'per', 'put', 'same', 'see', 'set',
+    'she', 'some', 'still', 'such', 'take', 'than', 'that', 'their',
+    'them', 'then', 'there', 'these', 'they', 'this', 'those', 'through',
+    'under', 'up', 'upon', 'us', 'use', 'used', 'using', 'well', 'what',
+    'when', 'where', 'which', 'while', 'who', 'whom', 'why', 'you',
+    'your', 'we', 'he', 'him', 'his', 'her', 'role', 'work', 'working',
+    'job', 'team', 'teams', 'company', 'experience', 'years', 'year',
+    'looking', 'ability', 'able', 'help', 'including', 'strong', 'ideal',
+    'great', 'best', 'good', 'will', 'join', 'part', 'within', 'across',
+    'ensure', 'responsible', 'look', 'want', 're', 'll', 've', 'day',
+    'find', 'closely', 'real', 'world', 'enjoy', 'enjoys', 'fast',
+    'someone', 'move', 'moving', 'ground', 'ideas', 'turn', 'solutions',
+    'build', 'ship', 'maintain', 'core', 'features', 'end', 'ownership',
+    'impact', 'perfect', 'write', 'share', 'debug', 'experiment',
+    'tools', 'technologies', 'improve', 'performance', 'review', 'code',
+]);
+
+/** Extract meaningful keywords/phrases from job description */
+function extractKeywords(jobDescription: string): string[] {
+    // Extract multi-word technical terms first
+    const techPatterns = [
+        /\b(?:machine learning|deep learning|data science|natural language processing)\b/gi,
+        /\b(?:full[- ]stack|front[- ]end|back[- ]end|cross[- ]functional)\b/gi,
+        /\b(?:CI\/CD|REST API|GraphQL|Node\.js|Next\.js|Vue\.js|Ruby on Rails)\b/gi,
+        /\b(?:Amazon Web Services|Google Cloud|Microsoft Azure)\b/gi,
+        /\b(?:unit test|integration test|system design|product management)\b/gi,
+    ];
+
+    const multiWordKeywords: string[] = [];
+    for (const pattern of techPatterns) {
+        const matches = jobDescription.match(pattern) || [];
+        multiWordKeywords.push(...matches.map((m) => m.trim()));
+    }
+
+    // Single-word keywords
+    const words = jobDescription
+        .replace(/[^a-zA-Z0-9+#./\s-]/g, ' ')
+        .split(/\s+/)
+        .map((w) => w.trim())
+        .filter((w) => w.length > 2)
+        .filter((w) => !STOP_WORDS.has(w.toLowerCase()));
+
+    // Deduplicate case-insensitively
+    const seen = new Set<string>();
+    const keywords: string[] = [];
+
+    for (const kw of [...multiWordKeywords, ...words]) {
+        const lower = kw.toLowerCase();
+        if (!seen.has(lower)) {
+            seen.add(lower);
+            keywords.push(kw);
+        }
+    }
+
+    return keywords;
+}
+
+/** Check which keywords appear in resume text */
+function matchKeywords(
+    keywords: string[],
+    resumeText: string
+): { found: string[]; missing: string[] } {
+    const lowerText = resumeText.toLowerCase();
+    const found: string[] = [];
+    const missing: string[] = [];
+
+    for (const kw of keywords) {
+        if (lowerText.includes(kw.toLowerCase())) {
+            found.push(kw);
+        } else {
+            missing.push(kw);
+        }
+    }
+
+    return { found, missing };
+}
+
+/** Flatten a resume into a single searchable string */
+function resumeToText(resume: Resume): string {
+    const parts: string[] = [
+        resume.headline || '',
+        resume.about || '',
+    ];
+
+    for (const exp of resume.experiences || []) {
+        parts.push(exp.role || '', exp.company || '', exp.description || '');
+    }
+    for (const edu of resume.educations || []) {
+        parts.push(edu.degree || '', edu.institution || '', edu.field_of_study || '', edu.description || '');
+    }
+    for (const proj of resume.projects || []) {
+        parts.push(proj.name || '', proj.description || '');
+    }
+    for (const cert of resume.certifications || []) {
+        parts.push(cert.name || '', cert.issuer || '');
+    }
+    for (const skill of resume.profile_skills || []) {
+        parts.push(skill.skill?.name || skill.name || '');
+    }
+
+    return parts.join(' ');
+}
+
+/* ────────────────────── Diff helpers ────────────────────── */
+interface SectionImprovement {
+    title: string;
+    icon: string;
+    count: number;
+    items: { type: 'added' | 'removed' | 'unchanged'; text: string }[];
+}
+
+function buildImprovements(source: Resume, optimized: Resume): SectionImprovement[] {
+    const improvements: SectionImprovement[] = [];
+
+    // Professional Summary
+    const summaryItems: SectionImprovement['items'] = [];
+    if (source.about !== optimized.about) {
+        if (source.about) summaryItems.push({ type: 'removed', text: source.about });
+        if (optimized.about) summaryItems.push({ type: 'added', text: optimized.about });
+    } else if (optimized.about) {
+        summaryItems.push({ type: 'unchanged', text: optimized.about });
+    }
+    if (summaryItems.length > 0) {
+        const changeCount = summaryItems.filter((i) => i.type !== 'unchanged').length;
+        improvements.push({
+            title: 'Professional Summary',
+            icon: '📋',
+            count: changeCount,
+            items: summaryItems,
+        });
+    }
+
+    // Working Experience
+    const expItems: SectionImprovement['items'] = [];
+    const maxExp = Math.max(
+        source.experiences?.length || 0,
+        optimized.experiences?.length || 0
+    );
+    let expChangeCount = 0;
+    for (let i = 0; i < maxExp; i++) {
+        const srcExp = source.experiences?.[i];
+        const optExp = optimized.experiences?.[i];
+
+        if (optExp) {
+            const label = `${optExp.role || 'Role'} – ${optExp.company || 'Company'}`;
+
+            // Compare descriptions bullet by bullet
+            const srcBullets = (srcExp?.description || '').split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
+            const optBullets = (optExp.description || '').split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
+
+            // Section header
+            const dateStr = optExp.start_date
+                ? `${new Date(optExp.start_date).getFullYear()} - ${optExp.is_current ? 'Present' : optExp.end_date ? new Date(optExp.end_date).getFullYear() : ''}`
+                : '';
+            expItems.push({ type: 'unchanged', text: `**${label}**${dateStr ? `  ·  ${dateStr}` : ''}` });
+
+            const srcSet = new Set(srcBullets.map((b: string) => b.toLowerCase()));
+            const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
+
+            for (const bullet of srcBullets) {
+                if (!optSet.has(bullet.toLowerCase())) {
+                    expItems.push({ type: 'removed', text: `• ${bullet}` });
+                    expChangeCount++;
+                }
+            }
+            for (const bullet of optBullets) {
+                if (!srcSet.has(bullet.toLowerCase())) {
+                    expItems.push({ type: 'added', text: `• ${bullet}` });
+                    expChangeCount++;
+                } else {
+                    expItems.push({ type: 'unchanged', text: `• ${bullet}` });
+                }
+            }
+        }
+    }
+    if (expItems.length > 0) {
+        improvements.push({
+            title: 'Working Experience',
+            icon: '💼',
+            count: expChangeCount,
+            items: expItems,
+        });
+    }
+
+    // Skills
+    const srcSkills = (source.profile_skills || []).map((s: any) => s.skill?.name || s.name || '').filter(Boolean);
+    const optSkills = (optimized.profile_skills || []).map((s: any) => s.skill?.name || s.name || '').filter(Boolean);
+    const skillItems: SectionImprovement['items'] = [];
+    const srcSkillSet = new Set(srcSkills.map((s: string) => s.toLowerCase()));
+    const optSkillSet = new Set(optSkills.map((s: string) => s.toLowerCase()));
+    let skillChangeCount = 0;
+
+    for (const s of srcSkills) {
+        if (!optSkillSet.has(s.toLowerCase())) {
+            skillItems.push({ type: 'removed', text: s });
+            skillChangeCount++;
+        }
+    }
+    for (const s of optSkills) {
+        if (!srcSkillSet.has(s.toLowerCase())) {
+            skillItems.push({ type: 'added', text: s });
+            skillChangeCount++;
+        } else {
+            skillItems.push({ type: 'unchanged', text: s });
+        }
+    }
+    if (skillItems.length > 0) {
+        improvements.push({
+            title: 'Skills',
+            icon: '🛠️',
+            count: skillChangeCount,
+            items: skillItems,
+        });
+    }
+
+    // Education
+    const eduItems: SectionImprovement['items'] = [];
+    let eduChangeCount = 0;
+    const maxEdu = Math.max(source.educations?.length || 0, optimized.educations?.length || 0);
+    for (let i = 0; i < maxEdu; i++) {
+        const srcEdu = source.educations?.[i];
+        const optEdu = optimized.educations?.[i];
+        if (optEdu) {
+            const label = `${optEdu.degree || ''} ${optEdu.field_of_study ? 'in ' + optEdu.field_of_study : ''} – ${optEdu.institution || ''}`.trim();
+            eduItems.push({ type: 'unchanged', text: `**${label}**` });
+            if (srcEdu?.description !== optEdu.description) {
+                if (srcEdu?.description) { eduItems.push({ type: 'removed', text: srcEdu.description }); eduChangeCount++; }
+                if (optEdu.description) { eduItems.push({ type: 'added', text: optEdu.description }); eduChangeCount++; }
+            } else if (optEdu.description) {
+                eduItems.push({ type: 'unchanged', text: optEdu.description });
+            }
+        }
+    }
+    if (eduItems.length > 0) {
+        improvements.push({ title: 'Education & Training', icon: '🎓', count: eduChangeCount, items: eduItems });
+    }
+
+    return improvements;
+}
+
+/* ────────────────────── Score Ring ────────────────────── */
+const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 160 }) => {
+    const radius = (size - 20) / 2;
+    const circumference = 2 * Math.PI * radius;
+    const strokeDashoffset = circumference - (score / 100) * circumference;
+    const color = score >= 80 ? '#10B981' : score >= 60 ? '#F59E0B' : '#EF4444';
+
+    return (
+        <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
+            <svg width={size} height={size} className="-rotate-90">
+                <circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    fill="none"
+                    stroke="#e5e7eb"
+                    strokeWidth="10"
+                />
+                <circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth="10"
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={strokeDashoffset}
+                    className="transition-all duration-1000 ease-out"
+                />
+            </svg>
+            <div className="absolute flex flex-col items-center">
+                <span className="text-3xl sm:text-4xl font-bold" style={{ color }}>
+                    {score}%
+                </span>
+                <span className="text-[10px] text-gray-500 uppercase tracking-wide font-semibold">Score</span>
+            </div>
+        </div>
+    );
+};
+
+/* ────────────────────── Keyword Pills ────────────────────── */
+const KeywordPill: React.FC<{ text: string; variant: 'found' | 'missing' }> = ({ text, variant }) => (
+    <span
+        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border ${
+            variant === 'found'
+                ? 'bg-green-50 text-green-700 border-green-200'
+                : 'bg-red-50 text-red-700 border-red-200'
+        }`}
+    >
+        {variant === 'found' ? (
+            <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                <path
+                    fillRule="evenodd"
+                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                    clipRule="evenodd"
+                />
+            </svg>
+        ) : (
+            <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                <path
+                    fillRule="evenodd"
+                    d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                    clipRule="evenodd"
+                />
+            </svg>
+        )}
+        {text}
+    </span>
+);
+
+/* ══════════════════════════════════════════════════════════════ */
+/* ══  AI RESUME REVIEW PAGE  ══════════════════════════════════ */
+/* ══════════════════════════════════════════════════════════════ */
+export const AIResumeReview: React.FC = () => {
+    const navigate = useNavigate();
+    const { getToken } = useAuth();
+
+    // Redux state
+    const jobContext = useSelector((state: RootState) => selectJobContext(state));
+    const selectedResumeId = useSelector((state: RootState) => selectSelectedResumeId(state));
+    const optimizedResumeId = useSelector((state: RootState) => selectOptimizedResumeId(state));
+
+    // Local state
+    const [sourceResume, setSourceResume] = useState<Resume | null>(null);
+    const [optimizedResume, setOptimizedResume] = useState<Resume | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [viewMode, setViewMode] = useState<'diff' | 'clean'>('diff');
+
+    // Navigation guard
+    useEffect(() => {
+        if (!jobContext || !selectedResumeId || !optimizedResumeId) {
+            navigate('/resume-builder/job-optimizer/input');
+        }
+    }, [jobContext, selectedResumeId, optimizedResumeId, navigate]);
+
+    // Fetch both resumes on mount
+    useEffect(() => {
+        const fetchResumes = async () => {
+            if (!selectedResumeId || !optimizedResumeId) return;
+            try {
+                setLoading(true);
+                setError(null);
+                const token = await getToken();
+                if (!token) {
+                    setError('Authentication required');
+                    return;
+                }
+
+                const [sourceRes, optimizedRes] = await Promise.all([
+                    resumeBuilderApi.fetchResume(selectedResumeId, token),
+                    resumeBuilderApi.fetchResume(optimizedResumeId, token),
+                ]);
+
+                setSourceResume(sourceRes.data.data);
+                setOptimizedResume(optimizedRes.data.data);
+            } catch (err: any) {
+                console.error('Failed to fetch resumes for review:', err);
+                setError(err.message || 'Failed to load resume data');
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchResumes();
+    }, [selectedResumeId, optimizedResumeId, getToken]);
+
+    // Keyword analysis
+    const keywords = useMemo(() => {
+        if (!jobContext?.jobDescription) return [];
+        return extractKeywords(jobContext.jobDescription);
+    }, [jobContext?.jobDescription]);
+
+    const { found, missing } = useMemo(() => {
+        if (!optimizedResume || keywords.length === 0) return { found: [] as string[], missing: [] as string[] };
+        return matchKeywords(keywords, resumeToText(optimizedResume));
+    }, [optimizedResume, keywords]);
+
+    const beforeScore = useMemo(() => {
+        if (!sourceResume || keywords.length === 0) return 0;
+        const { found: srcFound } = matchKeywords(keywords, resumeToText(sourceResume));
+        return Math.round((srcFound.length / keywords.length) * 100);
+    }, [sourceResume, keywords]);
+
+    const afterScore = useMemo(() => {
+        if (keywords.length === 0) return 0;
+        return Math.round((found.length / keywords.length) * 100);
+    }, [found, keywords]);
+
+    // Section improvements
+    const improvements = useMemo(() => {
+        if (!sourceResume || !optimizedResume) return [];
+        return buildImprovements(sourceResume, optimizedResume);
+    }, [sourceResume, optimizedResume]);
+
+    // AI Recommendation
+    const recommendation = useMemo(() => {
+        if (missing.length === 0) return '';
+        const topMissing = missing.slice(0, 3).join(', ');
+        return `Your resume is missing keywords like ${topMissing}. Adding specific numbers (e.g., "reduced latency by 20%") greatly improves ATS ranking.`;
+    }, [missing]);
+
+    const handleFinalize = useCallback(() => {
+        // Don't reset state here — the success page handles cleanup.
+        // Resetting before navigate clears optimizedResumeId, which
+        // triggers the navigation guard and redirects back to input.
+        navigate(`/resume-builder/success/${optimizedResumeId}`);
+    }, [navigate, optimizedResumeId]);
+
+    const handleBack = useCallback(() => {
+        navigate('/resume-builder/job-optimizer/select-template');
+    }, [navigate]);
+
+    /* ── Loading / Error ── */
+    if (loading) {
+        return (
+            <div className="flex min-h-screen items-center justify-center bg-[#F3F1E4]">
+                <div className="text-center">
+                    <div className="mb-4 inline-block h-12 w-12 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600" />
+                    <p className="text-gray-600">Analyzing your optimized resume…</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="flex min-h-screen items-center justify-center bg-[#F3F1E4] px-4">
+                <div className="w-full max-w-md text-center">
+                    <div className="mb-4 mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-100">
+                        <svg className="h-8 w-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </div>
+                    <h2 className="mb-2 text-xl font-bold text-gray-900">Something went wrong</h2>
+                    <p className="mb-6 text-gray-600">{error}</p>
+                    <button
+                        onClick={() => navigate('/resume-builder/job-optimizer/input')}
+                        className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors"
+                    >
+                        Start Over
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    const scoreLabel = afterScore >= 85 ? 'Excellent Score' : afterScore >= 70 ? 'Good Match' : 'Needs Work';
+    const scoreSublabel =
+        afterScore >= 85
+            ? "Looks Like a Great Fit!\nWe've fine-tuned your resume to highlight your strengths for the job you want."
+            : afterScore >= 70
+              ? "Good progress!\nYour resume matches many job requirements but could use a few more keywords."
+              : "Let's improve this!\nConsider adding more relevant skills and keywords from the job description.";
+
+    /* ══════════════════════════════════════════════════════════ */
+    /* ══  RENDER  ═════════════════════════════════════════════ */
+    /* ══════════════════════════════════════════════════════════ */
+    return (
+        <div className="min-h-screen bg-[#F3F1E4]">
+            {/* ── Stepper ── */}
+            <div className="pt-6 sm:pt-8">
+                <Stepper />
+            </div>
+
+            {/* ── Heading ── */}
+            <div className="text-center mb-6 px-4">
+                <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
+                    Make Your Resume Shine 🌟
+                </h1>
+                <p className="text-sm text-gray-500 mt-1 max-w-xl mx-auto">
+                    Review the AI Suggested improvements below{' '}
+                    <span className="text-emerald-600 font-medium">green indication of addition</span>,{' '}
+                    <span className="text-red-500 font-medium">red indication of removal</span>
+                </p>
+            </div>
+
+            {/* ── Diff / Clean tabs ── */}
+            <div className="flex justify-center gap-2 mb-6">
+                <button
+                    onClick={() => setViewMode('diff')}
+                    className={`px-5 py-2 rounded-lg text-sm font-semibold border-2 transition-all ${
+                        viewMode === 'diff'
+                            ? 'border-gray-900 bg-white text-gray-900 shadow-sm'
+                            : 'border-transparent bg-transparent text-gray-500 hover:text-gray-700'
+                    }`}
+                >
+                    Different View
+                </button>
+                <button
+                    onClick={() => setViewMode('clean')}
+                    className={`px-5 py-2 rounded-lg text-sm font-semibold border-2 transition-all ${
+                        viewMode === 'clean'
+                            ? 'border-gray-900 bg-white text-gray-900 shadow-sm'
+                            : 'border-transparent bg-transparent text-gray-500 hover:text-gray-700'
+                    }`}
+                >
+                    Clean View
+                </button>
+            </div>
+
+            {/* ── Main Layout: score panel + improvements ── */}
+            <div className="max-w-7xl mx-auto px-4 pb-10 flex flex-col lg:flex-row gap-6">
+                {/* ─ Left: Score Panel ─ */}
+                <div className="w-full lg:w-[340px] flex-shrink-0 space-y-5">
+                    {/* Score Card */}
+                    <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
+                        <div className="flex justify-center mb-4">
+                            <ScoreRing score={afterScore} />
+                        </div>
+
+                        <div className="text-center mb-4">
+                            <p className="text-lg font-bold text-emerald-600">
+                                {afterScore >= 85
+                                    ? 'Looks Like a Great Fit!'
+                                    : afterScore >= 70
+                                      ? 'Good Match!'
+                                      : "Let's Improve This!"}
+                            </p>
+                            <p className="text-xs text-gray-500 mt-1 whitespace-pre-line">
+                                {scoreSublabel}
+                            </p>
+                        </div>
+
+                        {/* Before / After boxes */}
+                        <div className="grid grid-cols-2 gap-3 mb-5">
+                            <div className="bg-gray-50 rounded-xl p-3 text-center">
+                                <p className="text-[10px] text-gray-400 uppercase font-semibold mb-1">Before Score</p>
+                                <p className="text-2xl font-bold text-gray-400">{beforeScore}%</p>
+                                <p className="text-[10px] text-gray-400">
+                                    {beforeScore >= 70 ? 'Good Match' : 'Needs Work'}
+                                </p>
+                            </div>
+                            <div className="bg-emerald-50 rounded-xl p-3 text-center">
+                                <p className="text-[10px] text-emerald-600 uppercase font-semibold mb-1">After Score</p>
+                                <p className="text-2xl font-bold text-emerald-600">{afterScore}%</p>
+                                <p className="text-[10px] text-emerald-600">{scoreLabel}</p>
+                            </div>
+                        </div>
+
+                        {/* Found Keywords */}
+                        <div className="mb-4">
+                            <div className="flex items-center justify-between mb-2">
+                                <p className="text-sm font-semibold text-gray-800">Found Keywords</p>
+                                <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-semibold">
+                                    {found.length}
+                                </span>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                                {found.slice(0, 8).map((kw) => (
+                                    <KeywordPill key={kw} text={kw} variant="found" />
+                                ))}
+                                {found.length > 8 && (
+                                    <span className="text-xs text-gray-400 self-center">+{found.length - 8} more</span>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Missing Keywords */}
+                        {missing.length > 0 && (
+                            <div className="mb-3">
+                                <div className="flex items-center justify-between mb-2">
+                                    <p className="text-sm font-semibold text-gray-800">Missing Keywords</p>
+                                    <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-semibold">
+                                        {missing.length}
+                                    </span>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {missing.slice(0, 6).map((kw) => (
+                                        <KeywordPill key={kw} text={kw} variant="missing" />
+                                    ))}
+                                    {missing.length > 6 && (
+                                        <span className="text-xs text-gray-400 self-center">+{missing.length - 6} more</span>
+                                    )}
+                                </div>
+
+                                <div className="mt-3 flex items-start gap-2 bg-blue-50 rounded-lg p-2.5">
+                                    <svg className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                        <path
+                                            fillRule="evenodd"
+                                            d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
+                                            clipRule="evenodd"
+                                        />
+                                    </svg>
+                                    <p className="text-xs text-blue-700">
+                                        Adding Missing keywords can boost your ATS Score upto 15%
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* ─ Right: Improvements Panel ─ */}
+                <div className="flex-1 space-y-5">
+                    {improvements.map((section) => (
+                        <div
+                            key={section.title}
+                            className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6 shadow-sm"
+                        >
+                            {/* Section header */}
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="flex items-center gap-2 text-lg font-bold text-gray-900">
+                                    <span>{section.icon}</span>
+                                    {section.title}
+                                </h3>
+                                {section.count > 0 && (
+                                    <span className="text-xs bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full font-semibold">
+                                        {section.count} improvement{section.count > 1 ? 's' : ''}
+                                    </span>
+                                )}
+                            </div>
+
+                            {/* Items */}
+                            <div className="space-y-1.5 text-sm leading-relaxed text-gray-700">
+                                {section.items.map((item, idx) => {
+                                    // Bold headers (markdown-style "**text**")
+                                    const isBoldHeader = item.text.startsWith('**');
+                                    const cleanText = item.text.replace(/\*\*/g, '');
+
+                                    if (isBoldHeader) {
+                                        return (
+                                            <div key={idx} className={`font-semibold text-gray-900 ${idx > 0 ? 'mt-4 pt-3 border-t border-gray-100' : ''}`}>
+                                                {cleanText}
+                                            </div>
+                                        );
+                                    }
+
+                                    if (viewMode === 'clean' && item.type === 'removed') {
+                                        return null;
+                                    }
+
+                                    return (
+                                        <div
+                                            key={idx}
+                                            className={`px-3 py-1.5 rounded-lg ${
+                                                item.type === 'added'
+                                                    ? 'bg-green-50 border-l-4 border-green-400'
+                                                    : item.type === 'removed'
+                                                      ? 'bg-red-50 border-l-4 border-red-400 line-through opacity-70'
+                                                      : ''
+                                            }`}
+                                        >
+                                            {item.type === 'added' && (
+                                                <span className="text-[10px] font-bold text-green-600 uppercase mr-1">
+                                                    Improvement:
+                                                </span>
+                                            )}
+                                            {item.type === 'removed' && (
+                                                <span className="text-[10px] font-bold text-red-500 uppercase mr-1">
+                                                    Removed:
+                                                </span>
+                                            )}
+                                            <span className={item.type === 'removed' ? 'text-red-700' : item.type === 'added' ? 'text-green-800' : ''}>
+                                                {cleanText}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    ))}
+
+                    {/* AI Recommendation */}
+                    {recommendation && (
+                        <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+                            <h3 className="flex items-center gap-2 text-lg font-bold text-gray-900 mb-3">
+                                <span>💡</span> AI Recommendation
+                            </h3>
+                            <p className="text-sm text-gray-600 leading-relaxed">{recommendation}</p>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* ── Bottom Navigation ── */}
+            <div className="sticky bottom-0 bg-white border-t border-gray-200 py-4 px-4">
+                <div className="max-w-7xl mx-auto flex items-center justify-between">
+                    {/* Credits */}
+                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                        <svg className="w-4 h-4 text-emerald-500" fill="currentColor" viewBox="0 0 20 20">
+                            <path
+                                fillRule="evenodd"
+                                d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
+                                clipRule="evenodd"
+                            />
+                        </svg>
+                        <span>AI-powered resume analysis</span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                        <button
+                            onClick={handleBack}
+                            className="px-6 py-2.5 rounded-xl border-2 border-gray-300 bg-white text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
+                        >
+                            back
+                        </button>
+                        <button
+                            onClick={handleFinalize}
+                            className="px-6 py-2.5 rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700 transition-all flex items-center gap-2 shadow-md"
+                        >
+                            Finalize Your Resume !
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default AIResumeReview;
