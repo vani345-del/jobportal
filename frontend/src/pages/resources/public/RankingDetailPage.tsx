@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import { fetchRankingBySlug, toggleLike, followAuthor } from '../services/resourceService';
+import { fetchRankingBySlug, followAuthor } from '../services/resourceService';
 import {
-  Trophy, Heart, Eye, ArrowLeft, ArrowUpRight,
-  MapPin, Users, Briefcase, FileText, Share2,
-  Search, Filter, ExternalLink, TrendingUp, ChevronDown,
+  ArrowUpRight,
+  MapPin, Users, Briefcase, FileText,
+  ChevronDown,
   Globe, Info, Sparkles, UserPlus
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
@@ -44,11 +44,6 @@ interface RankingDetail {
   items?: RankingItem[];
 }
 
-function fmtNum(n: number) {
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
-  if (n >= 1_000) return (n / 1_000).toFixed(1) + 'k';
-  return String(n);
-}
 
 function CompanyRankingCard({ item }: { item: RankingItem }) {
   const navigate = useNavigate();
@@ -155,7 +150,6 @@ export default function RankingDetailPage() {
   const [loading, setLoading] = useState(true);
   const [following, setFollowing] = useState(false);
   const [followersCount, setFollowersCount] = useState(0);
-  const navigate = useNavigate();
 
   useEffect(() => {
     if (!slug) return;

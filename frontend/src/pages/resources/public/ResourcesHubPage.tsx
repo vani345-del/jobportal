@@ -358,7 +358,6 @@ export default function ResourcesHubPage() {
                           key={post.id}
                           post={post}
                           to={`/resources/interviews/${post.slug}`}
-                          accentColor="#7c3aed"
                           icon={Code2}
                         />
                       ))}

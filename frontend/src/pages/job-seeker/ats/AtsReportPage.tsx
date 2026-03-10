@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@clerk/clerk-react";
-import { ChevronDown, ChevronLeft, CheckCircle2, XCircle, RefreshCw, Sparkles } from "lucide-react";
+import { ChevronLeft, CheckCircle2, XCircle, RefreshCw, Sparkles } from "lucide-react";
 import { atsApi, type AtsReport } from "../../../services/atsApi";
 
 // ─── Score ring ───────────────────────────────────────────────────────────────
@@ -37,40 +37,7 @@ const ProgBar: React.FC<{ value: number; color?: string }> = ({ value, color }) 
     );
 };
 
-// ─── Section row (expandable) ─────────────────────────────────────────────────
-const SectionRow: React.FC<{
-    title: string;
-    score: number;
-    issues: number;
-    children: React.ReactNode;
-}> = ({ title, score, issues, children }) => {
-    const [open, setOpen] = useState(false);
-    const issueColor = issues === 0 ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700";
-    const scoreColor = score >= 80 ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
-        score >= 60 ? "bg-amber-50 text-amber-700 border-amber-200" :
-            "bg-red-50 text-red-700 border-red-200";
-    return (
-        <div className="border-b border-gray-100 last:border-0">
-            <button
-                onClick={() => setOpen(v => !v)}
-                className="w-full flex flex-col py-2 px-1 hover:bg-gray-50 transition-colors group text-left gap-1"
-            >
-                <div className="flex items-center justify-between w-full">
-                    <span className="text-xs font-semibold text-gray-800">{title}</span>
-                    <div className="flex items-center gap-2 shrink-0">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${issueColor}`}>
-                            {issues === 0 ? "No Issues" : `${issues} Issue${issues !== 1 ? "s" : ""}`}
-                        </span>
-                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${scoreColor}`}>{score}%</span>
-                        <ChevronDown size={14} className={`text-gray-400 transition-transform ${open ? "rotate-180" : ""}`} />
-                    </div>
-                </div>
-                <ProgBar value={score} />
-            </button>
-            {open && <div className="pb-4 px-1 space-y-2">{children}</div>}
-        </div>
-    );
-};
+
 
 // ─── Card item ────────────────────────────────────────────────────────────────
 const CardItem: React.FC<{ label: string; desc?: string; ok?: boolean; warn?: boolean }> = ({ label, desc, ok = true, warn = false }) => (
@@ -165,27 +132,7 @@ export const AtsReportPage: React.FC = () => {
     const { category_scores, must_have_sections, grammar_readability, recruiter_check,
         important_content, buzzwords, personal_pronouns, best_practices } = report;
 
-    const recruiterIssues = [
-        !recruiter_check.phone_present,
-        !recruiter_check.email_present,
-        !recruiter_check.linkedin_valid,
-        !recruiter_check.address_present,
-        !recruiter_check.headline_present,
-    ].filter(Boolean).length;
-    const recruiterScore = Math.round(((5 - recruiterIssues) / 5) * 100);
 
-    const grammarIssueCount = [
-        ...(grammar_readability.spelling_issues || []),
-        ...(grammar_readability.grammar_issues || []),
-        ...(grammar_readability.passive_voice || []),
-        ...(grammar_readability.bullet_point_issues || []),
-        ...(grammar_readability.readability_issues || []),
-    ].length;
-    const grammarScore = Math.max(0, Math.round(100 - grammarIssueCount * 8));
-
-    const mustHaveCount = Object.values(must_have_sections).filter(Boolean).length;
-    const mustHaveTotal = Object.keys(must_have_sections).length;
-    const mustHaveScore = Math.round((mustHaveCount / mustHaveTotal) * 100);
 
     return (
         <div className="min-h-screen bg-[#F3F1E4]">

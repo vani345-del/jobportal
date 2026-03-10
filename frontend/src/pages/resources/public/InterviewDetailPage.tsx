@@ -8,7 +8,7 @@ import type { Post, Comment } from '../services/resourceService';
 import {
   Code2, Heart, Eye, Lock, Clock, MessageSquare,
   CheckCircle, XCircle, ChevronDown, ChevronUp,
-  Send, User, Download, Link2, Home, ChevronLeft, ChevronRight, HelpCircle, ClipboardList, MoreHorizontal, UserPlus,
+  Send, User, Download, Link2, Home, ChevronLeft, ChevronRight, ClipboardList, MoreHorizontal, UserPlus,
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 
@@ -467,13 +467,7 @@ function PromoCardResources() {
 }
 
 // ── Accordion Sidebar ─────────────────────────────────────────────────────
-const SIDEBAR_COLORS = [
-  { bg: 'bg-sky-50', icon: 'text-sky-500' },
-  { bg: 'bg-emerald-50', icon: 'text-panda-green' },
-  { bg: 'bg-amber-50', icon: 'text-amber-500' },
-  { bg: 'bg-violet-50', icon: 'text-violet-500' },
-  { bg: 'bg-rose-50', icon: 'text-rose-500' },
-];
+
 
 function AccordionSidebar({
   sections, activeChapterIdx, viewMode, onSelectChapter, onSelectMCQ, hasMcqs, mcqCount,
@@ -499,7 +493,6 @@ function AccordionSidebar({
         {sections.map((sec, si) => {
           const isActive = si === activeChapterIdx && viewMode === 'chapter';
           const isOpen = si === openIdx;
-          const col = SIDEBAR_COLORS[si % SIDEBAR_COLORS.length];
           return (
             <div key={sec.id} className="border-b border-gray-100 last:border-0">
               <button

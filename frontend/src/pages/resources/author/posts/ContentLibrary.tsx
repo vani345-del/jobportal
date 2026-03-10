@@ -6,7 +6,7 @@ import { fetchAuthorPosts, deletePost } from '../../services/authorService';
 import type { Post } from '../../services/resourceService';
 import {
   Plus, MoreVertical, Eye, Heart, MessageSquare,
-  Edit, Trash2, FileText, Trophy, BookOpen, Search, Clock,
+  Edit, Trash2, FileText, Search, Clock,
   ChevronDown,
 } from 'lucide-react';
 

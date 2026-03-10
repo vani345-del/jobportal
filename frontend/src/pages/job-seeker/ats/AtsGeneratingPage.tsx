@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import { AlertCircle, RefreshCw } from 'lucide-react';
+
 import { GeneratingAnimation } from '../cover-letters/components/GeneratingAnimation';
 import { atsApi } from '../../../services/atsApi';
 

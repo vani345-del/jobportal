@@ -1,13 +1,13 @@
-﻿import { useEffect, useState, useCallback, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+﻿import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import AuthorNavbar from '../../../../components/layout/AuthorNavbar';
 import { fetchAuthorPosts, deletePost } from '../../services/authorService';
 import { fetchPublicArticles } from '../../services/resourceService';
 import type { Post } from '../../services/resourceService';
 import {
-  Plus, MoreVertical, Eye, Heart, Clock,
-  FileText, Edit, Trash2, ChevronDown, MessageSquare,
+  MoreVertical, Eye, Heart, Clock,
+  Trash2,
   Pencil
 } from 'lucide-react';
 
@@ -19,20 +19,6 @@ function fmtNum(n: number) {
   if (n >= 1_000) return (n / 1_000).toFixed(1) + 'k';
   return String(n);
 }
-
-function timeAgo(d: string) {
-  const s = Math.floor((Date.now() - new Date(d).getTime()) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
-}
-
-const STATUS_STYLE: Record<string, string> = {
-  published: 'bg-green-50 text-[#059669] border-green-100',
-  draft: 'bg-amber-50  text-amber-600 border-amber-100',
-  archived: 'bg-gray-50   text-gray-500  border-gray-200',
-};
 
 // ── Article Card (Horizontal) ──────────────────────────────────────────────
 function ArticleCard({

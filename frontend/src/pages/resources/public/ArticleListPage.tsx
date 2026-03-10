@@ -41,7 +41,7 @@ function fmtDate(d: string) {
   return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function tagColor(slug?: string) {
+function tagColor() {
   // New design: no BG, thin black border, black text
   return 'bg-transparent border border-black/10 text-black';
 }
@@ -65,7 +65,7 @@ function ArticleGridCard({ post }: { post: Post }) {
         <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
           <div className="flex gap-1.5 flex-wrap">
             {post.postTerms.slice(0, 2).map((pt) => (
-              <span key={pt.term?.slug ?? pt.term?.id} className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${tagColor(pt.term?.slug ?? pt.term?.name)}`}>
+              <span key={pt.term?.slug ?? pt.term?.id} className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${tagColor()}`}>
                 {pt.term?.name}
               </span>
             ))}
