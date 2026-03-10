@@ -9,10 +9,16 @@ import { ResumeBuilderService } from './resume-builder.service';
 import { AtsAnalyzeDto } from '../dto/ats-analyze.dto';
 
 interface AtsCategoryScores {
-    content_quality: number;
-    section_structure: number;
-    ats_compatibility: number;
-    job_alignment: number;
+    resume_structure: number; // 20%
+    formatting_compatibility: number; // 15%
+    content_quality: number; // 15%
+    grammar_spelling: number; // 10%
+    work_experience: number; // 15%
+    achievements_metrics: number; // 10%
+    skills_section: number; // 5%
+    readability: number; // 5%
+    action_verbs: number; // 3%
+    buzzwords: number; // 2%
 }
 
 interface AtsIssue {
@@ -98,24 +104,34 @@ export class AtsScannerService {
      * Does NOT modify the resume content – it only stores analysis metadata
      * (score + JSON report) on the resume record.
      */
-    async analyzeResume(userId: number, dto: AtsAnalyzeDto): Promise<{ resume: Resume; report: AtsAnalysisResult; }> {
-        this.logger.log(`Starting ATS analysis for resume ${dto.resume_id} (user ${userId})`);
+    async analyzeResume(userId: number, resumeId: number): Promise<{ resume: Resume; report: AtsAnalysisResult; }> {
+        this.logger.log(`Starting ATS analysis for resume ${resumeId} (user ${userId})`);
 
-        const resume = await this.resumeBuilderService.getResumeById(userId, dto.resume_id);
+        const resume = await this.resumeBuilderService.getResumeById(userId, resumeId);
 
         // Build a plain-text representation of the resume for analysis.
         const resumeText = this.buildResumeText(resume);
 
-        const report = await this.callOpenAI(resumeText, dto.job_title, dto.job_description);
+        const report = await this.callOpenAI(resumeText);
 
-        // Persist ATS metadata on the resume entity (but not altering content).
-        resume.ats_score = report.overall_score;
-        resume.ats_report = JSON.stringify(report);
-        resume.ats_last_scanned_on = new Date();
+        // Persist ATS metadata explicitly without triggering the @UpdateDateColumn 
+        // on the resume entity, so it doesn't bump the "Last edited" timestamp.
+        const atsScore = report.overall_score;
+        const atsReportStr = JSON.stringify(report);
+        const atsScannedOn = new Date();
 
-        await this.resumeRepository.save(resume);
+        await this.resumeRepository.update(resume.id, {
+            ats_score: atsScore,
+            ats_report: atsReportStr,
+            ats_last_scanned_on: atsScannedOn,
+        });
 
-        this.logger.log(`ATS analysis stored for resume ${resume.id} with score ${report.overall_score}`);
+        // Patch the returned object for the frontend so it immediately has the data
+        resume.ats_score = atsScore;
+        resume.ats_report = atsReportStr;
+        resume.ats_last_scanned_on = atsScannedOn;
+
+        this.logger.log(`ATS analysis stored for resume ${resume.id} with score ${atsScore}`);
 
         return { resume, report };
     }
@@ -175,7 +191,9 @@ export class AtsScannerService {
         if (resume.parsed_text) {
             // For uploaded resumes, parsed_text already contains a flattened version.
             parts.push('Parsed Resume Text:');
-            parts.push(resume.parsed_text.slice(0, 6000));
+            // Clean up excessive whitespace just in case it's an old un-sanitized resume
+            const cleanText = resume.parsed_text.replace(/[ \t]+/g, ' ').replace(/[\r\n]+/g, '\n').trim();
+            parts.push(cleanText.slice(0, 6000));
         } else {
             if (resume.experiences && resume.experiences.length > 0) {
                 parts.push('Experience:');
@@ -211,22 +229,25 @@ export class AtsScannerService {
         return parts.join('\n');
     }
 
-    private async callOpenAI(resumeText: string, jobTitle: string, jobDescription: string): Promise<AtsAnalysisResult> {
+    private async callOpenAI(resumeText: string): Promise<AtsAnalysisResult> {
         try {
-            this.logger.log('Calling OpenAI for ATS analysis');
+            this.logger.log('Calling OpenAI for General ATS analysis');
 
             const systemPrompt = `You are an expert ATS (Applicant Tracking System) resume evaluator.
 You NEVER rewrite or edit the resume. You only ANALYZE it.
 
-Given a resume and a target job description, you must evaluate:
-- Overall ATS readiness
-- Category scores
-- Presence of must-have sections
-- Grammar & readability issues
-- Recruiter expectations
-- Important content quality
-- Buzzwords & personal pronouns
-- Best-practice alignment
+A candidate has provided their resume. Your goal is to generate an overall "Resume Index Score" between 0 and 100.
+The score MUST be calculated EXACTLY based on these 10 categories and weights:
+1. Resume Structure -> 20% (Contains Contact Info, Summary, Skills, Work Experience, Education)
+2. Formatting & ATS Compatibility -> 15% (No tables, standard headings, clear hierarchy)
+3. Content Quality -> 15% (Concise, professional tone, no long paragraphs)
+4. Grammar & Spelling -> 10% (No typos, good grammar, proper punctuation)
+5. Work Experience Quality -> 15% (Job title, company, dates, bullet points)
+6. Achievements & Metrics -> 10% (Quantifiable results, numbers, percentages)
+7. Skills Section -> 5% (Dedicated section with technical/soft skills)
+8. Readability -> 5% (Scannable in 6-8 seconds)
+9. Action Verbs -> 3% (Bullet points start with strong action verbs)
+10. Buzzword Detection -> 2% (Avoid vague buzzwords like "hardworking", "team player")
 
 Return ONLY valid JSON (no markdown, no code fences) with this exact structure and field names:
 {
@@ -234,10 +255,16 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact structure a
   "issues_count": number,
   "summary": "short overall assessment",
   "category_scores": {
-    "content_quality": 0-100,
-    "section_structure": 0-100,
-    "ats_compatibility": 0-100,
-    "job_alignment": 0-100
+    "resume_structure": 0-20,
+    "formatting_compatibility": 0-15,
+    "content_quality": 0-15,
+    "grammar_spelling": 0-10,
+    "work_experience": 0-15,
+    "achievements_metrics": 0-10,
+    "skills_section": 0-5,
+    "readability": 0-5,
+    "action_verbs": 0-3,
+    "buzzwords": 0-2
   },
   "must_have_sections": {
     "contact_details": true,
@@ -291,10 +318,10 @@ Where AtsIssue is:
 
 Critical rules:
 - Do NOT invent experiences or education that are not in the resume.
-- Focus on analysis and concrete suggestions, not rewriting full sections.
-- Be strict but fair: scores should roughly match professional ATS expectations.`;
+- Focus strictly on general recruiter readiness and formatting.
+- Be objective with math: ensure category_scores add up accurately to the overall_score.`;
 
-            const userPrompt = `TARGET JOB TITLE: ${jobTitle}\n\nJOB DESCRIPTION:\n${jobDescription}\n\nRESUME TEXT:\n${resumeText}`;
+            const userPrompt = `RESUME TEXT:\n${resumeText}`;
 
             const apiParams: any = {
                 model: this.model,
@@ -320,6 +347,7 @@ Critical rules:
 
             let responseText = completion.choices[0]?.message?.content?.trim();
             if (!responseText) {
+                this.logger.warn(`AI Empty Response Raw Payload: ${JSON.stringify(completion, null, 2)}`);
                 throw new Error('AI returned empty response');
             }
 

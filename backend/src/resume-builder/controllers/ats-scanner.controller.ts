@@ -41,8 +41,7 @@ export class AtsScannerController {
             if (!user) {
                 throw new NotFoundException('User not found');
             }
-
-            const { resume, report } = await this.atsScannerService.analyzeResume(user.id, dto);
+            const { resume, report } = await this.atsScannerService.analyzeResume(user.id, dto.resume_id);
 
             return {
                 success: true,

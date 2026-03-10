@@ -142,20 +142,21 @@ export class CompaniesService {
       const skip = (page - 1) * limit;
       const qb = this.companyRepository.createQueryBuilder('company');
 
-      // Always load job count
-      qb.loadRelationCountAndMap('company.job_count', 'company.jobs');
+      // Always load job count and join industry relation for filtering
+      qb.loadRelationCountAndMap('company.job_count', 'company.jobs')
+        .leftJoin('company.industry', 'industry');
 
       // Search Filter
       if (search && search.trim().length > 0) {
         qb.andWhere(
-          `(company.company_name ILIKE :search OR company.industry ILIKE :search OR company.about_company ILIKE :search)`,
+          `(company.company_name ILIKE :search OR industry.name ILIKE :search OR company.about_company ILIKE :search)`,
           { search: `%${search}%` },
         );
       }
 
       // Industry Filter
       if (industry && industry.trim().length > 0) {
-        qb.andWhere('company.industry ILIKE :industry', { industry: `%${industry}%` });
+        qb.andWhere('industry.name ILIKE :industry', { industry: `%${industry}%` });
       }
 
       // Featured Filter
@@ -463,7 +464,7 @@ export class CompaniesService {
         .createQueryBuilder('company')
         .loadRelationCountAndMap('company.job_count', 'company.jobs')
         .where(
-          `(company.company_name ILIKE :keyword OR company.industry ILIKE :keyword OR company.about_company ILIKE :keyword)`,
+          `(company.company_name ILIKE :keyword OR company.about_company ILIKE :keyword)`,
           { keyword: `%${keyword}%` },
         )
         .orderBy('company.company_name', 'ASC')

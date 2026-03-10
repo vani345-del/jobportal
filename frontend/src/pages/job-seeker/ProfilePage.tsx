@@ -1,4 +1,4 @@
-﻿
+
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -148,7 +148,7 @@ function ProfileHeader({
         return (
             <div className="w-full">
                 <div className="w-full bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 p-2">
-                    {/* Banner Placeholder — shown when user has no profile details yet */}
+                    {/* Banner Placeholder � shown when user has no profile details yet */}
                     <div className="relative rounded-xl overflow-hidden">
                         <div className="w-full h-28 md:h-36 bg-gradient-to-r from-gray-100 to-gray-200" />
                         {/* Avatar overlapping banner */}
@@ -530,7 +530,7 @@ export default function ProfilePage() {
     const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string | undefined;
 
     const getAuthToken = async () => {
-        const templateToken = await getToken({ template: 'careerpanda' });
+        const templateToken = await getToken();
         if (templateToken) return templateToken;
         return getToken();
     };
@@ -619,7 +619,7 @@ export default function ProfilePage() {
         loadData();
     }, [dispatch, isSignedIn, getToken]);
 
-    // ── Completeness calculation (mirrors ProfileProgressBar logic) ──────────
+    // -- Completeness calculation (mirrors ProfileProgressBar logic) ----------
     const computeCompleteness = () => {
         let pts = 0;
         if (profile?.firstName && profile?.lastName && profile?.location) pts += 20;
@@ -634,7 +634,7 @@ export default function ProfilePage() {
     };
     const completionPercent = computeCompleteness();
 
-    // ── Load default resume + uploaded resumes ──────────────────────────────
+    // -- Load default resume + uploaded resumes ------------------------------
     const refreshResumes = async () => {
         const token = await getAuthToken();
         if (!token) return;
@@ -653,7 +653,7 @@ export default function ProfilePage() {
         if (!isLoading) refreshResumes();
     }, [isLoading, isSignedIn]);
 
-    // ── Upload a resume file ─────────────────────────────────────────────────
+    // -- Upload a resume file -------------------------------------------------
     const handleResumeFileUpload = async (file: File) => {
         const validTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword'];
         if (!validTypes.includes(file.type)) { alert('Please upload a PDF or DOCX file.'); return; }
@@ -673,7 +673,7 @@ export default function ProfilePage() {
         }
     };
 
-    // ── Set an uploaded resume as default ───────────────────────────────────
+    // -- Set an uploaded resume as default -----------------------------------
     const handleSetDefault = async (resumeId: number) => {
         setSettingDefaultId(resumeId);
         try {
@@ -686,7 +686,7 @@ export default function ProfilePage() {
         }
     };
 
-    // ── Auto-create default resume when profile hits 100% ───────────────────
+    // -- Auto-create default resume when profile hits 100% -------------------
     useEffect(() => {
         if (completionPercent < 100) return;
         if (defaultResume || isCreatingResume || resumeAutoCreated) return;
@@ -807,7 +807,7 @@ export default function ProfilePage() {
                         {/* Two-Column layout: Left sections + Right sidebar */}
                         <div className="flex flex-col lg:flex-row gap-6 xl:gap-8 items-start">
 
-                            {/* ── LEFT COLUMN ──────────────────────────────────── */}
+                            {/* -- LEFT COLUMN ------------------------------------ */}
                             <div className="flex-1 min-w-0 space-y-6">
                                 <ProfileHeader
                                     profile={profile}
@@ -1101,7 +1101,7 @@ export default function ProfilePage() {
                                                         {/* Project URL */}
                                                         {(project.projectUrl || project.project_url) && (
                                                             <a href={project.projectUrl || project.project_url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm 2xl:text-base hover:underline mb-2 inline-flex items-center gap-1">
-                                                                🔗 View Project
+                                                                ?? View Project
                                                             </a>
                                                         )}
 
@@ -1292,7 +1292,7 @@ export default function ProfilePage() {
 
                                                         {(pub.journal || pub.volume || pub.issue) && (
                                                             <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
-                                                                {pub.journal || 'Journal'}{pub.volume ? ` • Vol ${pub.volume}` : ''}{pub.issue ? ` • Issue ${pub.issue}` : ''}
+                                                                {pub.journal || 'Journal'}{pub.volume ? ` � Vol ${pub.volume}` : ''}{pub.issue ? ` � Issue ${pub.issue}` : ''}
                                                             </p>
                                                         )}
 
@@ -1332,7 +1332,7 @@ export default function ProfilePage() {
                                 )}
                             </div>{/* end left column */}
 
-                            {/* ── RIGHT SIDEBAR ─────────────────────────────────── */}
+                            {/* -- RIGHT SIDEBAR ----------------------------------- */}
                             <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-6 flex flex-col gap-4">
 
                                 {/* My Resume Card */}
@@ -1354,11 +1354,11 @@ export default function ProfilePage() {
 
                                     <div className="px-3 pb-3 flex flex-col gap-2">
 
-                                        {/* ── Auto-generated default resume (only when 100% complete) ── */}
+                                        {/* -- Auto-generated default resume (only when 100% complete) -- */}
                                         {completionPercent === 100 && !defaultResume && isCreatingResume && (
                                             <div className="flex items-center gap-2 p-2 rounded-xl border border-[#D1FAE5] bg-[#F0FDF4]">
                                                 <span className="inline-block w-4 h-4 border-2 border-[#059669] border-t-transparent rounded-full animate-spin shrink-0" />
-                                                <p className="text-[10px] text-[#059669] font-medium">Creating your default resume…</p>
+                                                <p className="text-[10px] text-[#059669] font-medium">Creating your default resume�</p>
                                             </div>
                                         )}
 
@@ -1413,7 +1413,7 @@ export default function ProfilePage() {
                                             </div>
                                         )}
 
-                                        {/* ── Uploaded resume cards ── */}
+                                        {/* -- Uploaded resume cards -- */}
                                         {uploadedResumes.map((resume) => (
                                             <div key={resume.id} className="rounded-xl border border-gray-200 overflow-hidden">
                                                 <div className="p-2.5 flex gap-2.5">
@@ -1444,13 +1444,13 @@ export default function ProfilePage() {
                                                         disabled={settingDefaultId === resume.id}
                                                         className="text-[11px] font-semibold text-[#059669] hover:underline disabled:opacity-50"
                                                     >
-                                                        {settingDefaultId === resume.id ? 'Setting…' : 'Set as Default'}
+                                                        {settingDefaultId === resume.id ? 'Setting�' : 'Set as Default'}
                                                     </button>
                                                 </div>
                                             </div>
                                         ))}
 
-                                        {/* ── Upload area ── */}
+                                        {/* -- Upload area -- */}
                                         <div
                                             onDragOver={(e) => { e.preventDefault(); setIsDraggingResume(true); }}
                                             onDragLeave={() => setIsDraggingResume(false)}
@@ -1478,7 +1478,7 @@ export default function ProfilePage() {
                                             {isUploadingResume ? (
                                                 <div className="flex items-center gap-2 py-1">
                                                     <span className="w-4 h-4 border-2 border-[#059669] border-t-transparent rounded-full animate-spin" />
-                                                    <span className="text-[11px] text-[#059669] font-medium">Uploading…</span>
+                                                    <span className="text-[11px] text-[#059669] font-medium">Uploading�</span>
                                                 </div>
                                             ) : (
                                                 <>
@@ -1506,7 +1506,7 @@ export default function ProfilePage() {
                                     <div className="flex items-center gap-2 mb-2">
                                         <Sparkles size={14} className="text-[#059669]" />
                                         <span className="text-sm font-bold text-gray-900">PRO tips</span>
-                                        <span className="ml-auto text-[10px] font-bold text-[#059669] bg-white border border-[#BBF7D0] px-2 py-0.5 rounded-full">💚 Pro</span>
+                                        <span className="ml-auto text-[10px] font-bold text-[#059669] bg-white border border-[#BBF7D0] px-2 py-0.5 rounded-full">?? Pro</span>
                                     </div>
                                     <p className="text-xs text-gray-600 leading-relaxed">
                                         Completeness with <span className="font-bold text-[#059669]">100% profile</span>. Completeness will be{' '}
@@ -1525,7 +1525,7 @@ export default function ProfilePage() {
                                             </button>
                                         )}
                                         {completionPercent === 100 && (
-                                            <span className="text-xs font-bold text-[#059669]">✓ Complete!</span>
+                                            <span className="text-xs font-bold text-[#059669]">? Complete!</span>
                                         )}
                                     </div>
                                 </div>
@@ -1557,4 +1557,5 @@ export default function ProfilePage() {
         </div>
     );
 }
+
 

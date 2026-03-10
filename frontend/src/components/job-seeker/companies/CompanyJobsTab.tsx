@@ -59,7 +59,7 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
         setIsBookmarking(true);
 
         try {
-            const token = await getToken({ template: 'careerpanda' });
+            const token = await getToken();
             if (!token) {
                 console.error('No auth token available');
                 return;
@@ -217,3 +217,4 @@ const CompanyJobsTab: React.FC<CompanyJobsTabProps> = ({ jobs, companyName, logo
 };
 
 export default CompanyJobsTab;
+

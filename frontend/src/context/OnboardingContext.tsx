@@ -91,7 +91,7 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
             // Sync with backend if signed in
             if (isLoaded && isSignedIn) {
                 try {
-                    const token = await getToken({ template: 'careerpanda' });
+                    const token = await getToken();
 
                     await axios.patch(
                         `${API_BASE_URL}/api/auth/onboarding/complete`,
@@ -140,3 +140,4 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         </OnboardingContext.Provider>
     );
 };
+

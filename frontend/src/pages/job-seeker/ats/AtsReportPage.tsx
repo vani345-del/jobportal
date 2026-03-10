@@ -227,10 +227,16 @@ export const AtsReportPage: React.FC = () => {
                             {/* Category scores */}
                             <div className="border-t border-gray-100 pt-4 space-y-3">
                                 {[
-                                    { label: "Content Quality", value: category_scores.content_quality, color: "#10B981" },
-                                    { label: "Section Structure", value: category_scores.section_structure, color: "#3B82F6" },
-                                    { label: "ATS Compatibility", value: category_scores.ats_compatibility, color: "#F59E0B" },
-                                    { label: "Job Alignment", value: category_scores.job_alignment, color: "#8B5CF6" },
+                                    { label: "Resume Structure", value: category_scores.resume_structure * 5, color: "#3B82F6" },
+                                    { label: "ATS Formatting", value: Math.round(category_scores.formatting_compatibility * 6.66), color: "#F59E0B" },
+                                    { label: "Content Quality", value: Math.round(category_scores.content_quality * 6.66), color: "#10B981" },
+                                    { label: "Grammar & Spelling", value: category_scores.grammar_spelling * 10, color: "#8B5CF6" },
+                                    { label: "Work Experience", value: Math.round(category_scores.work_experience * 6.66), color: "#EC4899" },
+                                    { label: "Achievements", value: category_scores.achievements_metrics * 10, color: "#14B8A6" },
+                                    { label: "Skills Section", value: category_scores.skills_section * 20, color: "#6366F1" },
+                                    { label: "Readability", value: category_scores.readability * 20, color: "#F43F5E" },
+                                    { label: "Action Verbs", value: Math.round(category_scores.action_verbs * 33.33), color: "#8B5CF6" },
+                                    { label: "Buzzwords", value: category_scores.buzzwords * 50, color: "#F97316" },
                                 ].map(cat => (
                                     <div key={cat.label}>
                                         <div className="flex justify-between mb-1">
@@ -274,183 +280,239 @@ export const AtsReportPage: React.FC = () => {
                             </div>
                         </section>
 
-                        {/* Must-Have Sections */}
+                        {/* 1. Resume Structure */}
                         <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
-                            <SectionRow title="Must-Have Sections" score={mustHaveScore} issues={mustHaveTotal - mustHaveCount}>
-                                <p className="text-xs text-gray-500 mb-2">These sections are essential for ATS and recruiters to process your resume.</p>
-                                <div className="space-y-2">
-                                    {[
-                                        { key: "contact_details", label: "Contact Details", desc: "This section shares your essential contact info so recruiters can easily reach you." },
-                                        { key: "professional_summary", label: "Professional Summary", desc: "A concise overview of your experience and strengths that gives recruiters a clear snapshot of your profile." },
-                                        { key: "education", label: "Academic Background", desc: "Showcases your education, degrees, and key academic achievements." },
-                                        { key: "skills", label: "Core Skills", desc: "Highlights your technical expertise and professional abilities in a clear, compelling way." },
-                                        { key: "work_experience", label: "Work Experience", desc: "Highlights your technical expertise and professional abilities in a clear, compelling way." },
-                                    ].map(item => {
-                                        const present = (must_have_sections as any)[item.key];
-                                        return <CardItem key={item.key} label={item.label} desc={item.desc} ok={present} warn={!present} />;
-                                    })}
-                                </div>
-                            </SectionRow>
-
-                            {/* Contact Information */}
-                            <SectionRow title="Contact Information" score={recruiterScore} issues={recruiterIssues}>
-                                <div className="space-y-2">
-                                    {[
-                                        { label: "Phone Number", desc: "Your Phone Number is Available Now!", ok: recruiter_check.phone_present },
-                                        { label: "Email Address", desc: "Email is present, valid, and looks professional.", ok: recruiter_check.email_present },
-                                        { label: "LinkedIn URL", desc: recruiter_check.linkedin_valid ? "LinkedIn URL is correctly formatted." : "LinkedIn URL should match 'linkedin.com/in/<user-name>' format.", ok: recruiter_check.linkedin_valid },
-                                        { label: "Address", desc: "Address is present.", ok: recruiter_check.address_present },
-                                        { label: "Headline", desc: "Headline is present.", ok: recruiter_check.headline_present },
-                                    ].map((item, i) => <CardItem key={i} label={item.label} desc={item.desc} ok={item.ok} warn={!item.ok} />)}
-                                </div>
-                                <FixBtn label="Fix it Now Contact Information!" />
-                            </SectionRow>
-
-                            {/* Grammar & Readability */}
-                            <SectionRow title="Spelling, Grammar & Readability" score={grammarScore} issues={grammarIssueCount}>
-                                <p className="text-xs text-gray-500 mb-2">Clarity and correctness help both ATS and human reviewers.</p>
-                                {[
-                                    { title: "Spelling Check", issues: grammar_readability.spelling_issues, desc: "No spelling errors were found in your resume." },
-                                    { title: "Active Voice", issues: grammar_readability.passive_voice, desc: "Your resume uses active voice throughout, keeping your statements clear and direct." },
-                                    { title: "Bullet Point Count", issues: grammar_readability.bullet_point_issues, desc: "Each section has a well-balanced number of bullet points or sentences, making it easy to read." },
-                                    { title: "Content Readability", issues: grammar_readability.readability_issues, desc: "Each section stays concise and easy to read for recruiters and ATS systems." },
-                                ].map((cat, i) => {
-                                    const ok = !cat.issues || cat.issues.length === 0;
-                                    return (
-                                        <div key={i} className="space-y-1.5">
-                                            <CardItem label={cat.title} desc={ok ? cat.desc : ""} ok={ok} />
-                                            {!ok && cat.issues.map((issue, j) => (
-                                                <div key={j}>
-                                                    <div className="ml-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
-                                                        <p className="text-[10px] uppercase text-red-600 font-semibold mb-0.5">⊘ {issue.label}</p>
-                                                        <p className="text-xs text-gray-700">{issue.explanation}</p>
-                                                    </div>
-                                                    <div className="ml-4 mt-1">
-                                                        <FixBtn label="Fix it Now panda!" />
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    );
-                                })}
-                            </SectionRow>
-                        </section>
-
-                        {/* Recruiter Check */}
-                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
-                            <div className="flex items-center justify-between mb-4">
-                                <h2 className="text-base font-bold text-gray-900">Recruiter Check</h2>
-                                <div className="flex items-center gap-2">
-                                    {recruiterIssues > 0 && (
-                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">{recruiterIssues} Issues</span>
-                                    )}
-                                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${recruiterScore >= 80 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>{recruiterScore}%</span>
-                                </div>
+                            <div className="flex justify-between items-center mb-2">
+                                <h2 className="text-base font-bold text-gray-900">1. Resume Structure</h2>
+                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${category_scores.resume_structure * 5 >= 75 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}`}>
+                                    {category_scores.resume_structure * 5} / 100 Points
+                                </span>
                             </div>
-                            <p className="text-xs text-gray-500 mb-3">Quick validation of what recruiters expect to see immediately.</p>
+                            <p className="text-xs text-gray-500 mb-4">Checks if the resume has all the required standard sections (Contact, Summary, Experience, Education, Skills). Missing a section loses points.</p>
+
                             <div className="space-y-2">
-                                <p className="text-xs font-semibold text-gray-700 mb-2">Present Sections</p>
                                 {[
-                                    { label: "Phone Number", desc: recruiter_check.phone_present ? "Your Phone Number is Available Now!" : "Phone number is missing.", ok: recruiter_check.phone_present },
-                                    { label: "Email Address", desc: recruiter_check.email_present ? "Email is present, valid, and looks professional." : "Email address is missing.", ok: recruiter_check.email_present },
-                                    { label: "LinkedIn URL", desc: recruiter_check.linkedin_valid ? "LinkedIn URL is correctly formatted." : "LinkedIn URL should match 'linkedin.com/in/<user-name>' or 'https://www.linkedin.com/in/<user-name>'", ok: recruiter_check.linkedin_valid },
-                                    { label: "Address", desc: recruiter_check.address_present ? "Address is present." : "Address is missing.", ok: recruiter_check.address_present },
-                                    { label: "Headline", desc: recruiter_check.headline_present ? "Headline is present." : "Headline is missing.", ok: recruiter_check.headline_present },
-                                ].map((item, i) => (
-                                    <div key={i} className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${item.ok ? "bg-white border-gray-200" : "bg-red-50 border-red-200"}`}>
-                                        <span className="mt-0.5 shrink-0">{item.ok ? <CheckCircle2 size={14} className="text-emerald-500" /> : <XCircle size={14} className="text-red-500" />}</span>
-                                        <div>
-                                            <p className="text-xs font-semibold text-gray-900">{item.label}</p>
-                                            <p className="text-[11px] text-gray-500 mt-0.5">{item.desc}</p>
-                                        </div>
-                                    </div>
-                                ))}
+                                    { key: "contact_details", label: "Contact Details", desc: "This section shares your essential contact info so recruiters can easily reach you." },
+                                    { key: "professional_summary", label: "Professional Summary", desc: "A concise overview of your experience." },
+                                    { key: "education", label: "Academic Background", desc: "Showcases your education and key academic achievements." },
+                                    { key: "skills", label: "Core Skills", desc: "Highlights your technical expertise." },
+                                    { key: "work_experience", label: "Work Experience", desc: "Your employment history." },
+                                ].map(item => {
+                                    const present = (must_have_sections as any)[item.key];
+                                    return <CardItem key={item.key} label={item.label} desc={item.desc} ok={present} warn={!present} />;
+                                })}
                             </div>
-                            <FixBtn label="Fix it Now Contact Information!" />
+
+                            <p className="text-xs font-semibold text-gray-700 mt-4 mb-2">Recruiter Fast-Checks:</p>
+                            <div className="space-y-2">
+                                {[
+                                    { label: "Phone Number", desc: recruiter_check.phone_present ? "Phone number detected." : "Phone number is missing.", ok: recruiter_check.phone_present },
+                                    { label: "Email Address", desc: recruiter_check.email_present ? "Email is valid." : "Email is missing.", ok: recruiter_check.email_present },
+                                    { label: "LinkedIn URL", desc: recruiter_check.linkedin_valid ? "LinkedIn correctly formatted." : "Missing or improperly formatted LinkedIn URL.", ok: recruiter_check.linkedin_valid },
+                                ].map((item, i) => <CardItem key={i} label={item.label} desc={item.desc} ok={item.ok} warn={!item.ok} />)}
+                            </div>
                         </section>
 
-                        {/* Important Content Checks */}
+                        {/* 2. Formatting & ATS Compatibility */}
                         <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
-                            <h2 className="text-base font-bold text-gray-900 mb-1">Important Content Checks</h2>
-                            <p className="text-xs text-gray-500 mb-4">Your resume's headline and summary are critical for making a strong first impression.</p>
+                            <div className="flex justify-between items-center mb-2">
+                                <h2 className="text-base font-bold text-gray-900">2. Formatting & ATS Compatibility</h2>
+                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${Math.round(category_scores.formatting_compatibility * 6.66) >= 75 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}`}>
+                                    {Math.round(category_scores.formatting_compatibility * 6.66)} / 100 Points
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mb-4">Ensures the text is machine-readable. Standard headings score high, while complex tables or missing hierarchies lose points.</p>
+                            <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+                                <p className="text-xs font-semibold text-gray-900 mb-0.5">ATS Readability</p>
+                                <p className="text-[11px] text-gray-600">{best_practices.ats_readability}</p>
+                            </div>
+                        </section>
+
+                        {/* 3. Content Quality */}
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
+                            <div className="flex justify-between items-center mb-2">
+                                <h2 className="text-base font-bold text-gray-900">3. Content Quality</h2>
+                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${Math.round(category_scores.content_quality * 6.66) >= 75 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}`}>
+                                    {Math.round(category_scores.content_quality * 6.66)} / 100 Points
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mb-4">Evaluates if the tone is professional and concise. Huge, blocky unreadable paragraphs lose points.</p>
                             <div className="space-y-3">
-                                {[
-                                    { label: "Headline", feedback: important_content.headline_feedback },
-                                    { label: "Summary", feedback: important_content.summary_feedback },
-                                    { label: "Experience", feedback: important_content.experience_feedback },
-                                ].map((item, i) => (
-                                    <div key={i} className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
-                                        <p className="text-xs font-semibold text-gray-900 mb-0.5">{item.label}</p>
-                                        <p className="text-[11px] text-gray-600">{item.feedback}</p>
+                                <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+                                    <p className="text-xs font-semibold text-gray-900 mb-0.5">Headline & Summary Feedback</p>
+                                    <p className="text-[11px] text-gray-600 mb-2">{important_content.headline_feedback}</p>
+                                    <p className="text-[11px] text-gray-600">{important_content.summary_feedback}</p>
+                                </div>
+                                {personal_pronouns.detected && personal_pronouns.detected.length > 0 && (
+                                    <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+                                        <p className="text-xs font-semibold text-red-900 mb-0.5">Avoid Personal Pronouns</p>
+                                        <p className="text-[11px] text-red-700 mb-2">{personal_pronouns.explanation}</p>
+                                        <div className="flex gap-2 flex-wrap mb-2">
+                                            {personal_pronouns.detected.map((w, i) => <span key={i} className="bg-white text-red-700 border border-red-200 text-[10px] font-bold px-2 py-0.5 rounded-full">{w}</span>)}
+                                        </div>
+                                        <FixBtn label="Fix personal pronouns panda!" />
                                     </div>
-                                ))}
+                                )}
                             </div>
                         </section>
 
-                        {/* Buzzwords */}
+                        {/* 4. Work Experience Quality */}
                         <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
-                            <h2 className="text-base font-bold text-gray-900 mb-1">Skip the Buzzwords</h2>
-                            <p className="text-xs text-gray-500 mb-4">Generic buzzwords don't show employers your true value and make your resume blend in with others. Highlight real accomplishments instead to showcase your unique strengths.</p>
+                            <div className="flex justify-between items-center mb-2">
+                                <h2 className="text-base font-bold text-gray-900">4. Work Experience Quality</h2>
+                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${Math.round(category_scores.work_experience * 6.66) >= 75 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}`}>
+                                    {Math.round(category_scores.work_experience * 6.66)} / 100 Points
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mb-4">Checks that each job entry has the standard format: Job Title, Company Name, Dates of Employment, and bullet points for the description.</p>
+
+                            <div className={`flex items-start gap-3 rounded-xl border px-4 py-3 mb-3 ${best_practices.experience_order_ok ? "bg-emerald-50 border-emerald-200" : "bg-red-50 border-red-200"}`}>
+                                <span className="mt-0.5 shrink-0">{best_practices.experience_order_ok ? <CheckCircle2 size={16} className="text-emerald-600" /> : <XCircle size={16} className="text-red-600" />}</span>
+                                <div>
+                                    <p className={`text-xs font-bold ${best_practices.experience_order_ok ? 'text-emerald-800' : 'text-red-800'}`}>Chronological Order</p>
+                                    <p className={`text-[11px] mt-0.5 ${best_practices.experience_order_ok ? 'text-emerald-700' : 'text-red-700'}`}>
+                                        {best_practices.experience_order_ok ? "Experiences are correctly ordered from newest to oldest." : "Consider reordering so the most recent roles appear first."}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+                                <p className="text-xs font-semibold text-gray-900 mb-0.5">Experience Feedback</p>
+                                <p className="text-[11px] text-gray-600">{important_content.experience_feedback}</p>
+                            </div>
+                        </section>
+
+                        {/* 5. Grammar & Spelling */}
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
+                            <div className="flex justify-between items-center mb-2">
+                                <h2 className="text-base font-bold text-gray-900">5. Grammar & Spelling</h2>
+                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${category_scores.grammar_spelling * 10 >= 75 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}`}>
+                                    {category_scores.grammar_spelling * 10} / 100 Points
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mb-4">Standard check for typos, poor sentence structure, or confusing punctuation.</p>
+
+                            {[
+                                { title: "Spelling Check", issues: grammar_readability.spelling_issues },
+                                { title: "Grammar Rules", issues: grammar_readability.grammar_issues }
+                            ].map((cat, i) => {
+                                const ok = !cat.issues || cat.issues.length === 0;
+                                return (
+                                    <div key={i} className="mb-3 last:mb-0">
+                                        <CardItem label={cat.title} desc={ok ? `Great job! No ${cat.title.toLowerCase()} found.` : `${cat.issues.length} issue(s) detected.`} ok={ok} warn={!ok} />
+                                        {!ok && cat.issues && cat.issues.map((issue, j) => (
+                                            <div key={j} className="ml-4 mt-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+                                                <p className="text-[10px] uppercase text-red-600 font-semibold mb-0.5">⊘ {issue.label}</p>
+                                                <p className="text-xs text-gray-700 mb-2">{issue.explanation}</p>
+                                                <FixBtn label="Fix this grammar issue details!" />
+                                            </div>
+                                        ))}
+                                    </div>
+                                );
+                            })}
+                        </section>
+
+                        {/* 6. Achievements & Metrics */}
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
+                            <div className="flex justify-between items-center mb-2">
+                                <h2 className="text-base font-bold text-gray-900">6. Achievements & Metrics</h2>
+                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${category_scores.achievements_metrics * 10 >= 75 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}`}>
+                                    {category_scores.achievements_metrics * 10} / 100 Points
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mb-4">The AI scans specifically for numbers, percentages, and quantifiable impact (e.g., "Increased sales by 20%" rather than just "Responsible for sales").</p>
+                            <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+                                <p className="text-xs font-semibold text-gray-900 mb-0.5">Impactful Metrics</p>
+                                <p className="text-[11px] text-gray-600">Ensure your bullet points contain clear data and metrics to validate your achievements. A resume without numbers lacks measurable impact.</p>
+                            </div>
+                        </section>
+
+                        {/* 7. Skills Section */}
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
+                            <div className="flex justify-between items-center mb-2">
+                                <h2 className="text-base font-bold text-gray-900">7. Skills Section</h2>
+                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${category_scores.skills_section * 20 >= 75 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}`}>
+                                    {category_scores.skills_section * 20} / 100 Points
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mb-4">Verifies the existence of a dedicated skills list (both technical tools and soft skills).</p>
+                            <div className="rounded-xl bg-indigo-50 border border-indigo-200 px-4 py-3">
+                                <p className="text-xs font-semibold text-indigo-900 mb-0.5">Keyword Balance</p>
+                                <p className="text-[11px] text-indigo-700">{best_practices.keyword_balance}</p>
+                            </div>
+                        </section>
+
+                        {/* 8. Readability */}
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
+                            <div className="flex justify-between items-center mb-2">
+                                <h2 className="text-base font-bold text-gray-900">8. Readability</h2>
+                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${category_scores.readability * 20 >= 75 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}`}>
+                                    {category_scores.readability * 20} / 100 Points
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mb-4">Evaluates sentence length and complexity. A recruiter should be able to scan the document in 6-8 seconds.</p>
+                            {[
+                                { title: "Content Readability", issues: grammar_readability.readability_issues },
+                                { title: "Active Voice", issues: grammar_readability.passive_voice },
+                                { title: "Bullet Point Length", issues: grammar_readability.bullet_point_issues },
+                            ].map((cat, i) => {
+                                const ok = !cat.issues || cat.issues.length === 0;
+                                return (
+                                    <div key={i} className="mb-3 last:mb-0">
+                                        <CardItem label={cat.title} desc={ok ? `Good job! No issues found.` : `${cat.issues.length} readability issue(s) detected.`} ok={ok} warn={!ok} />
+                                        {!ok && cat.issues && cat.issues.map((issue, j) => (
+                                            <div key={j} className="ml-4 mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                                                <p className="text-[10px] uppercase text-amber-600 font-semibold mb-0.5">⊘ {issue.label}</p>
+                                                <p className="text-xs text-gray-700 mb-2">{issue.explanation}</p>
+                                                <FixBtn label="Fix it Now readability panda!" />
+                                            </div>
+                                        ))}
+                                    </div>
+                                );
+                            })}
+                        </section>
+
+                        {/* 9. Action Verbs */}
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
+                            <div className="flex justify-between items-center mb-2">
+                                <h2 className="text-base font-bold text-gray-900">9. Action Verbs</h2>
+                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${Math.round(category_scores.action_verbs * 33.33) >= 75 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}`}>
+                                    {Math.round(category_scores.action_verbs * 33.33)} / 100 Points
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mb-4">Checks if bullet points start with strong verbs (e.g., "Designed", "Managed", "Implemented") rather than weak phrases like "Helped with" or "Responsible for".</p>
+                            <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+                                <p className="text-[11px] text-gray-600">Action verbs grab recruiters' attention instantly. Ensure every experience bullet starts with an impactful verb.</p>
+                            </div>
+                        </section>
+
+                        {/* 10. Buzzword Detection */}
+                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
+                            <div className="flex justify-between items-center mb-2">
+                                <h2 className="text-base font-bold text-gray-900">10. Buzzword Detection</h2>
+                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${category_scores.buzzwords * 50 >= 75 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}`}>
+                                    {category_scores.buzzwords * 50} / 100 Points
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mb-4">Penalizes the use of empty clichés like "Team player", "Hard worker", or "Detail-oriented".</p>
+
                             {buzzwords.detected && buzzwords.detected.length > 0 ? (
                                 <div className="space-y-4">
-                                    {buzzwords.detected.map((word, i) => (
-                                        <div key={i} className="border-t border-gray-100 pt-3 first:border-0 first:pt-0">
-                                            <span className="inline-block bg-red-50 text-red-700 border border-red-200 text-xs font-semibold px-3 py-1 rounded-full mb-2">{word}</span>
-                                            <p className="text-[11px] font-semibold text-gray-600 mb-0.5">Explanation</p>
-                                            <p className="text-xs text-gray-700 mb-1">{buzzwords.explanation}</p>
-                                            <FixBtn label="Fix it Now panda!" />
+                                    <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+                                        <p className="text-xs text-red-700 font-medium mb-3">{buzzwords.explanation}</p>
+                                        <div className="flex gap-2 flex-wrap mb-2">
+                                            {buzzwords.detected.map((word, i) => (
+                                                <span key={i} className="inline-block bg-white text-red-700 border border-red-200 text-[10px] font-semibold px-2 py-0.5 rounded-full">{word}</span>
+                                            ))}
                                         </div>
-                                    ))}
+                                        <FixBtn label="Fix these buzzwords panda!" />
+                                    </div>
                                 </div>
                             ) : (
                                 <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 rounded-xl px-4 py-3 border border-emerald-200">
                                     <CheckCircle2 size={14} /> No major buzzwords detected. Great job!
                                 </div>
                             )}
-                        </section>
-
-                        {/* Personal Pronouns */}
-                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
-                            <h2 className="text-base font-bold text-gray-900 mb-1">Avoid Personal Pronouns</h2>
-                            <p className="text-xs text-gray-500 mb-4">Skip words like "I" or "my" to keep your resume professional and concise. Highlight your skills and results, letting your achievements speak for themselves.</p>
-                            {personal_pronouns.detected && personal_pronouns.detected.length > 0 ? (
-                                <div className="space-y-3">
-                                    <div className="flex gap-2 flex-wrap">
-                                        {personal_pronouns.detected.map((w, i) => (
-                                            <span key={i} className="bg-red-50 text-red-700 border border-red-200 text-xs font-bold px-3 py-1 rounded-full">{w}</span>
-                                        ))}
-                                    </div>
-                                    <p className="text-[11px] text-gray-500 font-semibold">Summary</p>
-                                    <p className="text-xs text-gray-700">{personal_pronouns.explanation}</p>
-                                    <FixBtn label="Fix it Now panda!" />
-                                </div>
-                            ) : (
-                                <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 rounded-xl px-4 py-3 border border-emerald-200">
-                                    <CheckCircle2 size={14} /> No personal pronouns found. Well done!
-                                </div>
-                            )}
-                        </section>
-
-                        {/* Best Practices */}
-                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4">
-                            <div className="flex items-center gap-3 rounded-xl bg-emerald-50 border border-emerald-200 p-4 mb-3">
-                                <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-                                <div>
-                                    <p className="text-sm font-bold text-emerald-800">Panda Says: Keep It Recent!</p>
-                                    <p className="text-xs text-emerald-700 mt-0.5">
-                                        {best_practices.experience_order_ok
-                                            ? "Your work experience is listed from newest to oldest, so recruiters can see your latest achievements first. Panda-approved for easy reading!"
-                                            : "Consider reordering your work experience so the most recent roles appear first."}
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-3 rounded-xl bg-emerald-50 border border-emerald-200 p-4">
-                                <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-                                <div>
-                                    <p className="text-sm font-bold text-emerald-800">Panda Check: Keywords Balance</p>
-                                    <p className="text-xs text-emerald-700 mt-0.5">{best_practices.keyword_balance}</p>
-                                </div>
-                            </div>
                         </section>
 
                     </div>

@@ -103,7 +103,7 @@ export default function JobCard({ job }: JobCardProps) {
         if (!numericId || isSaving) return;
         setIsSaving(true);
         try {
-            const token = await getToken({ template: 'careerpanda' });
+            const token = await getToken();
             if (!token) return;
             if (isSaved) {
                 await dispatch(unsaveJob({ jobId: numericId, token })).unwrap();
@@ -295,3 +295,4 @@ export default function JobCard({ job }: JobCardProps) {
         </div>
     );
 }
+

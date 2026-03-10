@@ -27,6 +27,16 @@ import { ResumeTemplate } from '../resume-builder/entities/resume-template.entit
 import { CoverLetter } from '../cover-letters/entities/cover-letter.entity';
 import { CoverLetterTemplate } from '../cover-letters/entities/cover-letter-template.entity';
 import { Job } from '../my-jobs/entities/job.entity';
+import { Post } from '../resources/entities/post.entity';
+import { PostTerm } from '../resources/entities/post-term.entity';
+import { Term } from '../resources/entities/term.entity';
+import { Taxonomy } from '../resources/entities/taxonomy.entity';
+import { Like } from '../resources/entities/like.entity';
+import { Comment } from '../resources/entities/comment.entity';
+import { Follower } from '../resources/entities/follower.entity';
+import { ListPost } from '../resources/entities/list-post.entity';
+import { ListItem } from '../resources/entities/list-item.entity';
+import { JobMatchResult } from '../job-match/entities/job-match-result.entity';
 
 config();
 
@@ -80,6 +90,16 @@ export const connectionSource = new DataSource({
     CoverLetter,
     CoverLetterTemplate,
     Job,
+    Post,
+    PostTerm,
+    Term,
+    Taxonomy,
+    Like,
+    Comment,
+    Follower,
+    ListPost,
+    ListItem,
+    JobMatchResult,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development

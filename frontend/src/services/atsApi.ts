@@ -5,8 +5,6 @@ const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\
 
 export interface AtsAnalyzeDto {
     resume_id: number;
-    job_title: string;
-    job_description: string;
 }
 
 export interface AtsSummaryItem {
@@ -29,10 +27,16 @@ export interface AtsReport {
     issues_count: number;
     summary: string;
     category_scores: {
+        resume_structure: number;
+        formatting_compatibility: number;
         content_quality: number;
-        section_structure: number;
-        ats_compatibility: number;
-        job_alignment: number;
+        grammar_spelling: number;
+        work_experience: number;
+        achievements_metrics: number;
+        skills_section: number;
+        readability: number;
+        action_verbs: number;
+        buzzwords: number;
     };
     must_have_sections: {
         contact_details: boolean;

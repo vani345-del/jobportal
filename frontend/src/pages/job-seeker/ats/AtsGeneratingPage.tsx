@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
@@ -8,15 +8,13 @@ import { atsApi } from '../../../services/atsApi';
 
 interface AtsGeneratingState {
     resume_id: number;
-    job_title: string;
-    job_description: string;
 }
 
 const ATS_STEPS = [
-    { icon: '⚡', text: 'Kickstarting resume optimization...' },
-    { icon: '🐼', text: 'AI analyzing the job description...' },
-    { icon: '🎯', text: 'Aligning your skills with the role...' },
-    { icon: '✨', text: 'AI tailoring your resume...' },
+    { icon: '⚡', text: 'Kickstarting resume analysis...' },
+    { icon: '🐼', text: 'AI evaluating formatting and readability...' },
+    { icon: '🎯', text: 'Checking recruiter-readiness and structure...' },
+    { icon: '✨', text: 'AI finalizing your ATS score...' },
 ];
 
 // Total visual step durations (ms) — used to animate before the API responds
@@ -34,6 +32,7 @@ export const AtsGeneratingPage: React.FC = () => {
     const [status, setStatus] = useState<'running' | 'done' | 'error'>('running');
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [resumeId, setResumeId] = useState<number | null>(null);
+    const apiCalledRef = useRef(false);
 
     // Guard: redirect if no state
     useEffect(() => {
@@ -67,13 +66,15 @@ export const AtsGeneratingPage: React.FC = () => {
 
     // API call on mount
     useEffect(() => {
-        if (!state?.resume_id) return;
+        if (!state?.resume_id || apiCalledRef.current) return;
+        apiCalledRef.current = true;
+
         const run = async () => {
             try {
                 const token = await getToken();
                 if (!token) return;
                 const res = await atsApi.analyze(
-                    { resume_id: state.resume_id, job_title: state.job_title, job_description: state.job_description },
+                    { resume_id: state.resume_id },
                     token,
                 );
                 setResumeId(res.data.data.resume_id);
@@ -106,79 +107,104 @@ export const AtsGeneratingPage: React.FC = () => {
     };
 
     return (
-        <div className="flex min-h-screen items-center justify-center px-4 py-8">
-            <div className="w-full max-w-md">
-                {status === 'error' ? (
-                    <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 text-center space-y-4">
-                        <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto">
-                            <AlertCircle size={28} className="text-red-500" />
-                        </div>
-                        <h2 className="text-lg font-bold text-gray-900">Analysis Failed</h2>
-                        <p className="text-sm text-gray-500">{errorMsg}</p>
-                        <button onClick={handleRetry}
-                            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 shadow-md">
-                            <RefreshCw size={14} /> Try Again
-                        </button>
-                    </div>
-                ) : (
-                    <div className="space-y-6 text-center">
-                        {/* Animation */}
-                        <GeneratingAnimation />
-
-                        {/* Headline */}
-                        <div>
-                            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mb-1">
-                                <span className="text-[#1B6CA8]">Hang tight!</span> AI is polishing your resume to perfection... ✏️
-                            </h1>
-                            <p className="text-sm text-gray-500">Watch AI rewrite and tailor your resume to stand out from the crowd! ✨</p>
+        <div className="flex min-h-screen items-center justify-center bg-[#F3F1E4] px-4 py-4 sm:py-8 font-['Plus_Jakarta_Sans',sans-serif]">
+            <div className="w-full max-w-xl">
+                {status !== 'error' ? (
+                    <>
+                        {/* Animated Illustration */}
+                        <div className="mb-3 sm:mb-5">
+                            <GeneratingAnimation />
                         </div>
 
-                        {/* Progress bar */}
-                        <div>
-                            <div className="overflow-hidden rounded-full bg-gray-200 h-3">
-                                <div
-                                    className="h-3 rounded-full bg-gradient-to-r from-[#1B6CA8] to-[#10B981] transition-all duration-300 ease-out"
-                                    style={{ width: `${progress}%` }}
-                                />
-                            </div>
-                            <p className="mt-2 text-sm text-gray-600 text-left">
-                                {Math.round(progress)}% done and counting! 🔥
-                            </p>
+                        {/* Heading */}
+                        <h1 className="mb-1 text-center text-xl sm:text-2xl font-bold text-gray-900">
+                            <span className="text-[#10B981]">Hang tight!</span> AI is polishing your resume to perfection... ✏️
+                        </h1>
+
+                        {/* Subheading */}
+                        <p className="mb-4 text-center text-sm text-gray-600">
+                            Watch AI rewrite and tailor your resume to stand out from the crowd! ✨
+                        </p>
+
+                        {/* Progress Bar */}
+                        <div className="mb-2 overflow-hidden rounded-full bg-gray-200">
+                            <div
+                                className="h-3 rounded-full bg-gradient-to-r from-[#10B981] to-[#047857] transition-all duration-300 ease-out"
+                                style={{ width: `${progress}%` }}
+                            />
                         </div>
+
+                        {/* Progress Text */}
+                        <p className="mb-4 text-center text-sm text-gray-600">
+                            {Math.round(progress)}% done and counting! 🔥
+                        </p>
 
                         {/* Steps */}
-                        <div className="space-y-2 sm:space-y-3 text-left">
-                            {ATS_STEPS.map((step, index) => {
-                                const isCompleted = completedSteps.includes(index);
-                                const isCurrent = currentStepIndex === index && !isCompleted;
+                        <div className="space-y-2 sm:space-y-3">
+                            {ATS_STEPS.map((step, i) => {
+                                const isDone = completedSteps.includes(i);
+                                const isActive = currentStepIndex === i && !isDone;
                                 return (
-                                    <div key={index} className={`flex items-center gap-3 rounded-xl p-2.5 sm:p-3 transition-all duration-500 ${isCompleted
-                                        ? 'bg-[#D1F4E0] border-2 border-[#10B981]'
-                                        : isCurrent
-                                            ? 'bg-white border-2 border-[#10B981] shadow-md'
-                                            : 'bg-white border-2 border-gray-200'
-                                        }`}>
-                                        <span className="text-xl shrink-0">{step.icon}</span>
-                                        <p className={`flex-1 text-sm font-semibold ${isCompleted || isCurrent ? 'text-[#10B981]' : 'text-gray-400'
-                                            }`}>
+                                    <div
+                                        key={i}
+                                        className={`flex items-center gap-3 rounded-xl p-3 transition-all duration-500 ${isDone
+                                            ? 'bg-[#D1F4E0] border-2 border-[#10B981]'
+                                            : isActive
+                                                ? 'bg-white border-2 border-[#10B981] shadow-md'
+                                                : 'bg-white border-2 border-gray-200'
+                                            }`}
+                                    >
+                                        <div className="shrink-0 text-lg sm:text-xl">{step.icon}</div>
+                                        <p className={`flex-1 text-sm font-medium ${isDone || isActive ? 'text-[#10B981]' : 'text-gray-400'}`}>
                                             {step.text}
                                         </p>
-                                        {isCompleted && (
-                                            <div className="w-6 h-6 rounded-full bg-[#10B981] flex items-center justify-center shrink-0">
-                                                <svg className="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                        {isDone && (
+                                            <div className="shrink-0">
+                                                <svg className="h-6 w-6 text-[#10B981]" fill="currentColor" viewBox="0 0 20 20">
+                                                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                                                 </svg>
                                             </div>
+                                        )}
+                                        {isActive && (
+                                            <div className="shrink-0 w-5 h-5 border-2 border-[#10B981] border-t-transparent rounded-full animate-spin" />
                                         )}
                                     </div>
                                 );
                             })}
                         </div>
 
-                        <p className="text-xs text-gray-400">
+                        {/* Footer */}
+                        <p className="mt-4 text-center text-xs text-gray-500">
                             AI-driven optimization scans hundreds of factors to shape your resume into a standout document.
                         </p>
-                    </div>
+                    </>
+                ) : (
+                    <>
+                        {/* Error Icon */}
+                        <div className="mb-6 flex justify-center">
+                            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-red-100">
+                                <svg className="h-10 w-10 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </div>
+                        </div>
+                        <h2 className="mb-4 text-center text-3xl font-bold text-gray-900">Analysis Failed</h2>
+                        <p className="mb-8 text-center text-gray-600">{errorMsg}</p>
+                        <div className="mx-auto max-w-md space-y-3">
+                            <button
+                                onClick={handleRetry}
+                                className="w-full rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white hover:bg-[#047857] shadow-md hover:shadow-lg transition-all"
+                            >
+                                Try Again
+                            </button>
+                            <button
+                                onClick={() => navigate('/ats-check/analyze')}
+                                className="w-full rounded-lg border-2 border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
+                            >
+                                Back to Analyzer
+                            </button>
+                        </div>
+                    </>
                 )}
             </div>
         </div>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { PenSquare } from 'lucide-react';
 
 import {
     LayoutGrid,
@@ -12,6 +13,8 @@ import {
     FileSearch,
     MessageCircleQuestion,
     BookOpen,
+    Trophy,
+    Code2,
     Star,
     Bell,
     User,
@@ -24,11 +27,18 @@ import logo from '../../assets/finallogo.png';
 export default function DashboardNavbar() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isCareerHubOpen, setIsCareerHubOpen] = useState(false);
+    const [isResourcesOpen, setIsResourcesOpen] = useState(false);
     const careerHubRef = useRef<HTMLDivElement>(null);
+    const resourcesRef = useRef<HTMLDivElement>(null);
     const location = useLocation();
     const isActive = (path: string) => location.pathname === path;
-    const isCareerHubActive = ['/career-hub', '/ats-check', '/cover-letters'].some((p) =>
+    const isAuthor = localStorage.getItem('userRole') === 'author';
+    const isAuthorRoute = location.pathname.startsWith('/author/resources');
+    const isCareerHubActive = ['/job-match', '/ats-check', '/cover-letters'].some((p) =>
         location.pathname.startsWith(p)
+    );
+    const isResourcesActive = ['/resources'].some((p) =>
+        location.pathname.startsWith(p) && !location.pathname.startsWith('/author/resources')
     );
 
     // Close Career Hub dropdown when clicking outside
@@ -37,14 +47,18 @@ export default function DashboardNavbar() {
             if (careerHubRef.current && !careerHubRef.current.contains(e.target as Node)) {
                 setIsCareerHubOpen(false);
             }
+            if (resourcesRef.current && !resourcesRef.current.contains(e.target as Node)) {
+                setIsResourcesOpen(false);
+            }
         };
         document.addEventListener('mousedown', handleClickOutside);
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    // Close dropdown on route change
+    // Close dropdowns on route change
     useEffect(() => {
         setIsCareerHubOpen(false);
+        setIsResourcesOpen(false);
     }, [location.pathname]);
 
     const navItemsBefore = [
@@ -57,10 +71,9 @@ export default function DashboardNavbar() {
 
     const navItemsAfter = [
         { label: 'Consultation', path: '/consultation', icon: MessageCircleQuestion },
-        { label: 'Resource', path: '/resources', icon: BookOpen },
         { label: 'Success Stories', path: '/success-stories', icon: Star },
-        { label: 'Notification', path: '/notifications', icon: Bell },
-        { label: 'Profile', path: '/profile', icon: User },
+        ...(!isAuthor ? [{ label: 'Notification', path: '/notifications', icon: Bell }] : []),
+        ...(!isAuthor ? [{ label: 'Profile', path: '/profile', icon: User }] : []),
     ];
 
     const allMobileItems = [...navItemsBefore, ...navItemsAfter];
@@ -137,7 +150,7 @@ export default function DashboardNavbar() {
                                         <FileCheck className="w-4 h-4 text-gray-600" />
                                         ATS Scanner
                                     </Link>
-                                    <Link to="/career-hub" onClick={() => setIsCareerHubOpen(false)}
+                                    <Link to="/job-match" onClick={() => setIsCareerHubOpen(false)}
                                         className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-gray-700 hover:bg-gray-50`}
                                     >
                                         <FileSearch className="w-4 h-4 text-gray-600" />
@@ -153,7 +166,52 @@ export default function DashboardNavbar() {
                             )}
                         </div>
 
-                        {/* Items after Career Hub */}
+                        {/* Resources dropdown */}
+                        <div ref={resourcesRef} className="relative">
+                            <button
+                                type="button"
+                                onClick={() => setIsResourcesOpen((prev) => !prev)}
+                                className={`flex flex-col items-center justify-center px-1.5 xl:px-3 py-2 rounded-lg transition-all duration-200 group min-w-[65px] xl:min-w-[80px]
+                                ${isResourcesActive ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
+                            >
+                                <div className="flex items-center gap-0.5 mb-1">
+                                    <BookOpen size={20} strokeWidth={isResourcesActive ? 2.5 : 2}
+                                        className={`transition-transform group-hover:scale-110 xl:w-6 xl:h-6 ${isResourcesActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                    />
+                                    <ChevronDown size={12}
+                                        className={`transition-transform ${isResourcesOpen ? 'rotate-180' : ''} ${isResourcesActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                    />
+                                </div>
+                                <span className={`text-[9px] xl:text-[11px] font-medium whitespace-nowrap ${isResourcesActive ? 'font-bold' : ''}`}>
+                                    Resource
+                                </span>
+                            </button>
+
+                            {isResourcesOpen && (
+                                <div className="absolute left-0 top-full mt-1 w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[100]">
+                                    <Link to="/resources/articles" onClick={() => setIsResourcesOpen(false)}
+                                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                                    >
+                                        <FileText className="w-4 h-4 text-gray-500" />
+                                        Articles
+                                    </Link>
+                                    <Link to="/resources/rankings" onClick={() => setIsResourcesOpen(false)}
+                                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                                    >
+                                        <Trophy className="w-4 h-4 text-amber-500" />
+                                        Company Rankings
+                                    </Link>
+                                    <Link to="/resources/interviews" onClick={() => setIsResourcesOpen(false)}
+                                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                                    >
+                                        <Code2 className="w-4 h-4 text-violet-500" />
+                                        Interview Prep
+                                    </Link>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Items after Resources */}
                         {navItemsAfter.map((item) => {
                             const active = isActive(item.path);
                             const Icon = item.icon;
@@ -173,6 +231,25 @@ export default function DashboardNavbar() {
                                 </Link>
                             );
                         })}
+
+                        {/* Author Portal — last item, only visible to authors */}
+                        {isAuthor && (
+                            <Link
+                                to="/author/resources/dashboard"
+                                className={`flex flex-col items-center justify-center px-1.5 xl:px-3 py-2 rounded-lg transition-all duration-200 group min-w-[65px] xl:min-w-[80px]
+                                ${isAuthorRoute ? 'text-[#059669] bg-[#ECFDF5]' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
+                            >
+                                <div className="relative">
+                                    <PenSquare size={20} strokeWidth={isAuthorRoute ? 2.5 : 2}
+                                        className={`mb-1 transition-transform group-hover:scale-110 xl:w-6 xl:h-6 ${isAuthorRoute ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                    />
+                                    <span className="absolute -top-1 -right-2 bg-[#059669] text-white text-[7px] font-bold px-1 rounded-full leading-tight">FOR</span>
+                                </div>
+                                <span className={`text-[9px] xl:text-[11px] font-medium whitespace-nowrap ${isAuthorRoute ? 'font-bold' : ''}`}>
+                                    Authors
+                                </span>
+                            </Link>
+                        )}
                     </div>
 
                     {/* Mobile Menu Toggle */}
@@ -205,6 +282,56 @@ export default function DashboardNavbar() {
                                 </Link>
                             );
                         })}
+                        {/* Author Portal — mobile, only for authors */}
+                        {isAuthor && (
+                            <div className="mt-2 border-t border-gray-100 pt-3">
+                                <div className="px-4 py-2 text-xs font-semibold text-[#059669] uppercase tracking-wide flex items-center gap-1.5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#059669] inline-block" />
+                                    For Authors
+                                </div>
+                                {[
+                                    { label: 'Author Dashboard', path: '/author/resources/dashboard' },
+                                    { label: 'Content Library', path: '/author/resources/posts' },
+                                    { label: 'New Article', path: '/author/resources/posts/new' },
+                                    { label: 'Ranking Builder', path: '/author/resources/rankings/new' },
+                                    { label: 'Interview Builder', path: '/author/resources/interviews/new' },
+                                ].map((item) => (
+                                    <Link
+                                        key={item.path}
+                                        to={item.path}
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
+                                        ${location.pathname === item.path ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                                    >
+                                        {item.label}
+                                    </Link>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* Resources section in mobile menu */}
+                        <div className="mt-2 border-t border-gray-100 pt-3">
+                            <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
+                                Resources
+                            </div>
+                            {[
+                                { label: 'All Resources', path: '/resources' },
+                                { label: 'Articles', path: '/resources/articles' },
+                                { label: 'Company Rankings', path: '/resources/rankings' },
+                                { label: 'Interview Prep', path: '/resources/interviews' },
+                            ].map((item) => (
+                                <Link
+                                    key={item.path}
+                                    to={item.path}
+                                    onClick={() => setIsMenuOpen(false)}
+                                    className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
+                                    ${location.pathname === item.path ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                                >
+                                    {item.label}
+                                </Link>
+                            ))}
+                        </div>
+
                         {/* Career Hub section in mobile menu */}
                         <div className="mt-2 border-t border-gray-100 pt-3">
                             <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
@@ -219,10 +346,10 @@ export default function DashboardNavbar() {
                                 ATS Scanner
                             </Link>
                             <Link
-                                to="/career-hub"
+                                to="/job-match"
                                 onClick={() => setIsMenuOpen(false)}
                                 className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
-                                ${location.pathname.startsWith('/career-hub') ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                                ${location.pathname.startsWith('/job-match') ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
                             >
                                 Job Match
                             </Link>

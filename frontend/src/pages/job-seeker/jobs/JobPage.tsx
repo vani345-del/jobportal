@@ -94,7 +94,7 @@ export default function JobPage() {
     // Fetch user's saved jobs so JobCard can show correct bookmark state
     useEffect(() => {
         (async () => {
-            const token = await getToken({ template: 'careerpanda' });
+            const token = await getToken();
             if (token) {
                 dispatch(fetchMyJobs({ token }));
             }
@@ -396,3 +396,4 @@ export default function JobPage() {
         </div>
     );
 }
+

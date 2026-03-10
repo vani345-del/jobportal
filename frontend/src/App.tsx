@@ -42,6 +42,35 @@ import {
   CoverLetterSuccess,
   AIGeneratedCoverLetter
 } from './pages/job-seeker/cover-letters'
+import {
+  JobMatchLanding,
+  JobMatchAnalyzer,
+  JobMatchProcessing,
+  JobMatchResults,
+  JobMatchHistory,
+} from './pages/job-seeker/job-match'
+
+// Resources — Author pages
+import AuthorDashboard from './pages/resources/author/dashboard/AuthorDashboard'
+import ContentLibrary from './pages/resources/author/posts/ContentLibrary'
+import CreatePost from './pages/resources/author/posts/CreatePost'
+import EditPost from './pages/resources/author/posts/EditPost'
+import RankingBuilder from './pages/resources/author/ranking/RankingBuilder'
+import InterviewBuilder from './pages/resources/author/interview/InterviewBuilder'
+import AuthorArticlesPage from './pages/resources/author/articles/AuthorArticlesPage'
+import AuthorRankingsPage from './pages/resources/author/ranking/AuthorRankingsPage'
+import AuthorInterviewsPage from './pages/resources/author/interview/AuthorInterviewsPage'
+import AuthorProfile from './pages/resources/author/profile/AuthorProfile'
+
+// Resources — Public pages
+import ResourcesHubPage from './pages/resources/public/ResourcesHubPage'
+import ArticleListPage from './pages/resources/public/ArticleListPage'
+import ArticleDetailPage from './pages/resources/public/ArticleDetailPage'
+import AuthorPublicPage from './pages/resources/public/AuthorPublicPage'
+import RankingListPage from './pages/resources/public/RankingListPage'
+import RankingDetailPage from './pages/resources/public/RankingDetailPage'
+import InterviewListPage from './pages/resources/public/InterviewListPage'
+import InterviewDetailPage from './pages/resources/public/InterviewDetailPage'
 
 export default function App() {
   return (
@@ -72,7 +101,30 @@ export default function App() {
               <Route path="/companies/:id/add-salary" element={<ProtectedRoute><AddSalary /></ProtectedRoute>} />
               <Route path="/companies/:id/add-benefits" element={<ProtectedRoute><AddBenefits /></ProtectedRoute>} />
               <Route path="/career-hub" element={<ProtectedRoute><CareerHub /></ProtectedRoute>} />
-              <Route path="/resources" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
+
+              {/* Resources — public (no auth required to browse, auth needed for like/comment) */}
+              <Route path="/resources" element={<ResourcesHubPage />} />
+              <Route path="/resources/articles" element={<ArticleListPage />} />
+              <Route path="/resources/articles/:slug" element={<ArticleDetailPage />} />
+              <Route path="/resources/authors/:authorId" element={<AuthorPublicPage />} />
+              <Route path="/resources/rankings" element={<RankingListPage />} />
+              <Route path="/resources/rankings/:slug" element={<RankingDetailPage />} />
+              <Route path="/resources/interviews" element={<InterviewListPage />} />
+              <Route path="/resources/interviews/:slug" element={<InterviewDetailPage />} />
+
+              {/* Resources — Author (protected, role_id 5) */}
+              <Route path="/author/resources/dashboard" element={<ProtectedRoute><AuthorDashboard /></ProtectedRoute>} />
+              <Route path="/author/resources/posts" element={<ProtectedRoute><ContentLibrary /></ProtectedRoute>} />
+              <Route path="/author/resources/posts/new" element={<ProtectedRoute><CreatePost /></ProtectedRoute>} />
+              <Route path="/author/resources/posts/edit/:postId" element={<ProtectedRoute><EditPost /></ProtectedRoute>} />
+              <Route path="/author/resources/articles" element={<ProtectedRoute><AuthorArticlesPage /></ProtectedRoute>} />
+              <Route path="/author/resources/rankings" element={<ProtectedRoute><AuthorRankingsPage /></ProtectedRoute>} />
+              <Route path="/author/resources/rankings/new" element={<ProtectedRoute><RankingBuilder /></ProtectedRoute>} />
+              <Route path="/author/resources/rankings/edit/:postId" element={<ProtectedRoute><RankingBuilder /></ProtectedRoute>} />
+              <Route path="/author/resources/interviews" element={<ProtectedRoute><AuthorInterviewsPage /></ProtectedRoute>} />
+              <Route path="/author/resources/interviews/new" element={<ProtectedRoute><InterviewBuilder /></ProtectedRoute>} />
+              <Route path="/author/resources/interviews/edit/:postId" element={<ProtectedRoute><InterviewBuilder /></ProtectedRoute>} />
+              <Route path="/author/resources/profile" element={<ProtectedRoute><AuthorProfile /></ProtectedRoute>} />
               <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />
               <Route path="/resume-builder" element={<ProtectedRoute><ResumeBuilder /></ProtectedRoute>} />
               <Route path="/resume-builder/templates" element={<ProtectedRoute><TemplateSelection /></ProtectedRoute>} />
@@ -99,6 +151,13 @@ export default function App() {
               <Route path="/cover-letters/generating" element={<ProtectedRoute><GenerationProgress /></ProtectedRoute>} />
               <Route path="/cover-letters/editor/:id" element={<ProtectedRoute><CoverLetterEditor /></ProtectedRoute>} />
               <Route path="/cover-letters/success/:id" element={<ProtectedRoute><CoverLetterSuccess /></ProtectedRoute>} />
+
+              {/* Job Match Routes */}
+              <Route path="/job-match" element={<ProtectedRoute><JobMatchLanding /></ProtectedRoute>} />
+              <Route path="/job-match/analyze" element={<ProtectedRoute><JobMatchAnalyzer /></ProtectedRoute>} />
+              <Route path="/job-match/processing" element={<ProtectedRoute><JobMatchProcessing /></ProtectedRoute>} />
+              <Route path="/job-match/results/:id" element={<ProtectedRoute><JobMatchResults /></ProtectedRoute>} />
+              <Route path="/job-match/history" element={<ProtectedRoute><JobMatchHistory /></ProtectedRoute>} />
 
               {/* Public Marketing/Auth Routes */}
               <Route path="/features" element={<Home />} />

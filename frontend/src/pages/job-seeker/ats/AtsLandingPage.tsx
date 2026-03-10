@@ -4,6 +4,9 @@ import { useAuth } from '@clerk/clerk-react';
 import { FileText, TrendingUp, MoreVertical } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { atsApi, type AtsSummaryItem } from '../../../services/atsApi';
+import { resumeBuilderApi, type Resume } from '../resume-builder/api/resumeBuilderApi';
+import { useTemplateRenderer } from '../resume-builder/hooks/useTemplateRenderer';
+import type { ResumeContent } from '../resume-builder/types';
 
 const formatDate = (iso?: string) => {
     if (!iso) return '';
@@ -23,7 +26,7 @@ const getScoreBgColor = (score: number) => {
 };
 
 const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 90 }) => {
-    const strokeWidth = 10;
+    const strokeWidth = 5;
     const radius = (size - strokeWidth * 2) / 2;
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
@@ -43,10 +46,104 @@ const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 9
     );
 };
 
+// Perfectly scales a real HTML document to fit inside the small card width using an iframe
+const AtsActualResumePreview: React.FC<{ resume?: Resume }> = ({ resume }) => {
+    if (!resume) {
+        return (
+            <div className="w-full aspect-[1/1.414] bg-[#F2F1E8] flex items-center justify-center border-b border-[#E5E5E5] text-xs font-bold text-gray-400 uppercase tracking-widest text-center px-4">
+                No Resume Data
+            </div>
+        );
+    }
+
+    if (!resume.template?.html_code) {
+        // Fallback for uploaded resumes without a template (show parsed text)
+        return (
+            <div className="w-full h-[200px] bg-white border-b border-[#E5E5E5] p-3 text-[6px] leading-[9px] text-gray-600 overflow-hidden font-sans tracking-tight relative" style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+                <div className="w-full text-center border-b border-gray-100 pb-1 mb-2">
+                    <div className="text-[8px] font-serif font-bold text-gray-800 uppercase tracking-wide w-full">
+                        {resume.user?.first_name || ''} {resume.user?.last_name || ''}
+                    </div>
+                </div>
+                <div className="opacity-90 pb-6 whitespace-pre-wrap">
+                    {resume.parsed_text || resume.about || 'No text extracted'}
+                </div>
+                <div className="absolute bottom-0 left-0 w-full h-16 bg-gradient-to-t from-white to-transparent pointer-events-none"></div>
+            </div>
+        );
+    }
+
+    const content: ResumeContent = {
+        personal_info: {
+            first_name: resume.user?.first_name || '',
+            last_name: resume.user?.last_name || '',
+            headline: resume.headline || '',
+            phone: resume.user?.phone || '',
+            email: resume.user?.email || '',
+            linkedin: resume.user?.linkedin || '',
+            website: resume.user?.website || '',
+            address: resume.user?.address || '',
+        },
+        summary: resume.about || '',
+        experiences: resume.experiences || [],
+        educations: resume.educations || [],
+        skills: resume.profile_skills || [],
+        projects: resume.projects || [],
+        certifications: resume.certifications || [],
+        publications: resume.publications || [],
+    };
+
+    const { renderedHtml } = useTemplateRenderer(resume.template.html_code, content, 'Arial');
+
+    // Add minimal CSS to normalize the scaling element inside the iframe body
+    let finalHtml = renderedHtml;
+    const fontOverrideStyles = `
+        <style>
+            html, body {
+                margin: 0 !important;
+                padding: 0 !important;
+                box-sizing: border-box !important;
+                background: white !important;
+                min-height: 100% !important;
+                overflow-x: hidden !important; 
+            }
+        </style>
+    `;
+    if (finalHtml.includes('</head>')) {
+        finalHtml = finalHtml.replace('</head>', `${fontOverrideStyles}</head>`);
+    } else {
+        finalHtml = fontOverrideStyles + finalHtml;
+    }
+
+    return (
+        <div style={{ containerType: 'inline-size' }} className="w-full relative overflow-hidden bg-white border-b border-[#E5E5E5] h-[200px]">
+            <div
+                className="origin-top-left transition-opacity w-[794px]"
+                style={{
+                    height: '1123px', // Only render one page since it gets clipped anyway
+                    transform: 'scale(calc(100cqw / 794))'
+                }}
+            >
+                <iframe
+                    srcDoc={finalHtml}
+                    title="Resume Preview"
+                    sandbox="allow-same-origin"
+                    className="w-full h-full border-none pointer-events-none"
+                    scrolling="no"
+                    tabIndex={-1}
+                />
+            </div>
+            {/* Fade at bottom to show it's clipped */}
+            <div className="absolute bottom-0 left-0 w-full h-16 bg-gradient-to-t from-white to-transparent pointer-events-none mix-blend-multiply"></div>
+        </div>
+    );
+};
+
 export const AtsLandingPage: React.FC = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
     const [items, setItems] = useState<AtsSummaryItem[]>([]);
+    const [resumesMap, setResumesMap] = useState<Record<number, Resume>>({});
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -57,8 +154,29 @@ export const AtsLandingPage: React.FC = () => {
                 setError(null);
                 const token = await getToken();
                 if (!token) return;
-                const res = await atsApi.fetchSummaries(token);
-                setItems(res.data.data || []);
+
+                const [atsRes, resumesRes] = await Promise.all([
+                    atsApi.fetchSummaries(token),
+                    resumeBuilderApi.fetchUserResumes(token).catch(() => ({ data: { data: [] } }))
+                ]);
+
+                setItems(atsRes.data.data || []);
+
+                const fetchedResumes = resumesRes?.data?.data || [];
+                // Fetch fully populated resume objects to get template relations and experiences
+                const fullResumePromises = fetchedResumes.map((r: any) =>
+                    resumeBuilderApi.fetchResume(r.id, token).catch(() => null)
+                );
+                const fullResumes = await Promise.all(fullResumePromises);
+
+                const rMap: Record<number, Resume> = {};
+                fullResumes.forEach(res => {
+                    if (res?.data?.data) {
+                        const r = res.data.data;
+                        rMap[r.id] = r;
+                    }
+                });
+                setResumesMap(rMap);
             } catch (err: any) {
                 setError(err.response?.data?.message || err.message || 'Failed to load summaries');
             } finally {
@@ -73,23 +191,32 @@ export const AtsLandingPage: React.FC = () => {
     const latestItem = items[0];
 
     return (
-        <div className="min-h-screen bg-[#F6F5EE] font-['Outfit',sans-serif]">
+        <div className="min-h-screen bg-[#F6F5EE] font-['Plus_Jakarta_Sans',sans-serif]">
             <DashboardNavbar />
-            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 space-y-3">
+            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-10">
                 {/* ── HERO SECTION ─────────────────────────────────────────────────────── */}
-                <section className="bg-gradient-to-b from-[#EBF4FF] to-[#DCEBFF] border border-[#CDE0FF] rounded-2xl p-4 md:p-5 md:px-8 relative shadow-sm overflow-hidden">
+                <section
+                    className="border border-[#CDE0FF] rounded-[2rem] p-5 md:p-8 relative shadow-sm overflow-hidden"
+                    style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #DAEAFF 100%)' }}
+                >
+                    {/* Decorative Lines (Top Left) */}
+                    <img
+                        src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772103828/Group_4_tuicfu.png"
+                        alt=""
+                        className="absolute top-0 left-0 w-24 md:w-32 opacity-70 pointer-events-none"
+                    />
                     <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6">
                         <div className="flex-1 text-center md:text-left">
-                            <h1 className="text-xl md:text-2xl font-extrabold text-gray-900 leading-tight mb-2">
+                            <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 leading-tight mb-2">
                                 <span className="text-[#2563EB]">ATS-Friendly</span> Resume Evaluator
                             </h1>
-                            <p className="text-[12px] text-gray-700 font-medium max-w-2xl mb-5 leading-relaxed mx-auto md:mx-0">
+                            <p className="text-sm text-gray-700 font-medium max-w-2xl mb-5 leading-relaxed mx-auto md:mx-0">
                                 Ensure your resume gets noticed! Our ATS-Friendly Resume Evaluator scans your resume
                                 against industry-standard Applicant Tracking Systems.
                             </p>
                             <button
                                 onClick={handleCheckScore}
-                                className="inline-flex items-center justify-center gap-2 bg-[#2563EB] hover:bg-blue-700 text-white px-5 py-2 rounded-xl font-bold transition-all shadow-md hover:shadow-lg sm:w-auto w-full text-xs"
+                                className="inline-flex items-center justify-center gap-2 bg-[#2563EB] hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-md hover:shadow-lg sm:w-auto w-full text-sm"
                             >
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z" /><path d="m14 7 3 3" /><path d="M5 6v4" /><path d="M19 14v4" /><path d="M10 2v2" /><path d="M7 8H3" /><path d="M21 16h-4" /><path d="M11 3H9" /></svg>
                                 Check ATS Score
@@ -108,7 +235,7 @@ export const AtsLandingPage: React.FC = () => {
                         <div className="flex items-center gap-4">
                             <ScoreRing score={latestItem?.score ?? 92} />
                             <div>
-                                <h3 className="text-[18px] font-extrabold text-gray-900 leading-tight mb-2">
+                                <h3 className="text-lg md:text-xl font-extrabold text-gray-900 leading-tight mb-2">
                                     Check Out How Your Current<br />Resume Ranked!
                                 </h3>
                                 {latestItem ? (
@@ -129,19 +256,19 @@ export const AtsLandingPage: React.FC = () => {
                             <button
                                 onClick={() => latestItem && handleViewReport(latestItem.resume_id)}
                                 disabled={!latestItem}
-                                className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white px-4 py-1.5 rounded-lg font-bold transition-all shadow-sm hover:shadow-md text-xs"
+                                className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white px-5 py-2 rounded-lg font-bold transition-all shadow-sm hover:shadow-md text-sm"
                             >
-                                <TrendingUp size={14} />
+                                <TrendingUp size={15} />
                                 View Analysis
                             </button>
                             <button
                                 onClick={handleCheckScore}
-                                className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 px-4 py-1.5 rounded-lg font-bold transition-colors shadow-sm text-xs"
+                                className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 px-5 py-2 rounded-lg font-bold transition-colors shadow-sm text-sm"
                             >
                                 Refresh score
                             </button>
                             {latestItem?.analyzed_on && (
-                                <p className="text-[11px] font-medium text-gray-500 mt-1 uppercase tracking-wide">
+                                <p className="text-xs font-medium text-gray-500 mt-1 uppercase tracking-wide">
                                     Last analyzed on {formatDate(latestItem.analyzed_on)}
                                 </p>
                             )}
@@ -153,8 +280,8 @@ export const AtsLandingPage: React.FC = () => {
                 <section>
                     <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 mb-4">
                         <div>
-                            <h2 className="text-xl font-extrabold text-gray-900 mb-1">My Resume Scores</h2>
-                            <p className="text-[13px] text-gray-600 font-medium">Choose a template to design a polished Cover Letter</p>
+                            <h2 className="text-2xl font-extrabold text-gray-900 mb-1">My Resume Scores</h2>
+                            <p className="text-sm text-gray-600 font-medium">Choose a template to design a polished Cover Letter</p>
                         </div>
                         <div className="flex items-center gap-3">
                             <div className="relative">
@@ -194,46 +321,40 @@ export const AtsLandingPage: React.FC = () => {
                     )}
 
                     {!loading && !error && items.length > 0 && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
                             {items.map((item) => (
-                                <div key={item.resume_id} className="bg-[#FAF9F6] rounded-2xl border border-[#E5E5E5] overflow-hidden flex flex-col group hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
-                                    {/* Preview Body */}
-                                    <div className="h-44 bg-[#F2F1E8] relative flex items-center justify-center p-3 border-b border-[#E5E5E5]">
-                                        <div className="bg-white w-full h-full border border-gray-200 rounded-lg shadow-sm p-4 relative overflow-hidden flex flex-col items-center">
-                                            {/* Fake resume text lines */}
-                                            <div className="w-1/2 h-2.5 bg-gray-300 rounded-full mb-4"></div>
-                                            <div className="w-3/4 h-2 bg-gray-200 rounded-full mb-3"></div>
-                                            <div className="w-full h-2 bg-gray-100 rounded-full mb-3"></div>
-                                            <div className="w-5/6 h-2 bg-gray-200 rounded-full mb-8"></div>
+                                <div key={item.resume_id} className="bg-white rounded-2xl border border-[#E5E5E5] shadow-sm overflow-hidden flex flex-col group hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1.5 cursor-pointer relative" onClick={() => handleViewReport(item.resume_id)}>
 
-                                            <div className="w-full h-2 bg-gray-200 rounded-full mb-3"></div>
-                                            <div className="w-4/5 h-2 bg-gray-100 rounded-full mb-3"></div>
-                                            <div className="w-full h-2 bg-gray-200 rounded-full"></div>
-                                        </div>
-                                        {/* Overlay button */}
-                                        <div className="absolute inset-0 bg-[#059669]/10 backdrop-blur-[1px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded-t-2xl">
-                                            <button
-                                                onClick={() => handleViewReport(item.resume_id)}
-                                                className="bg-[#059669] hover:bg-[#047857] text-white font-bold px-6 py-2.5 rounded-xl shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-all"
-                                            >
-                                                View Report
-                                            </button>
-                                        </div>
+                                    {/* Actual Full-Rendered HTML Resume Miniature */}
+                                    <AtsActualResumePreview resume={resumesMap[item.resume_id]} />
+
+                                    {/* Hover Overlay */}
+                                    <div className="absolute inset-0 bg-[#059669]/10 backdrop-blur-[1.5px] opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center pointer-events-none z-10">
+                                        <button
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleViewReport(item.resume_id);
+                                            }}
+                                            className="bg-[#059669] hover:bg-[#047857] text-white font-bold px-6 py-2.5 rounded-xl shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-all pointer-events-auto"
+                                        >
+                                            View Report
+                                        </button>
                                     </div>
+
                                     {/* Footer */}
-                                    <div className="p-3 bg-white">
+                                    <div className="p-3 bg-white z-20 relative">
                                         <div className="flex justify-between items-start mb-3">
                                             <div className="pr-2">
                                                 <h3 className="font-extrabold text-gray-900 text-sm mb-0.5 truncate" title={item.resume_name}>{item.resume_name}</h3>
                                                 <p className="text-[10px] text-gray-500 font-medium tracking-wide">Updated {formatDate(item.analyzed_on)}</p>
                                             </div>
-                                            <button className="text-gray-400 hover:text-gray-900 transition-colors">
+                                            <button className="text-gray-400 hover:text-gray-900 transition-colors pointer-events-auto">
                                                 <MoreVertical size={16} />
                                             </button>
                                         </div>
                                         <div>
                                             <span
-                                                className="inline-flex items-center px-2 py-1 rounded-lg text-[10px] font-bold shadow-sm border border-transparent"
+                                                className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold shadow-sm border border-transparent"
                                                 style={{ backgroundColor: getScoreBgColor(item.score), color: getScoreColor(item.score), borderColor: getScoreBgColor(item.score) === '#D1FAE5' ? '#A7F3D0' : getScoreBgColor(item.score) === '#FEF3C7' ? '#FDE68A' : '#FECACA' }}
                                             >
                                                 Resume Score: {item.score}%
@@ -247,18 +368,18 @@ export const AtsLandingPage: React.FC = () => {
                 </section>
 
                 {/* ── PROMO BANNER ───────────────────────────────────────────────── */}
-                <section className="rounded-[2.5rem] overflow-hidden shadow-sm border border-gray-100">
+                < section className="rounded-3xl overflow-hidden shadow-sm border border-gray-100 my-4" >
                     <img
                         src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771602929/Frame_1891_ck1vpj.png"
                         alt="Premium Upgrade Banner"
-                        className="w-full h-auto object-cover hover:scale-[1.01] transition-transform duration-500 cursor-pointer"
+                        className="w-full h-32 md:h-48 lg:h-56 object-cover hover:scale-[1.01] transition-transform duration-500 cursor-pointer object-center"
                     />
-                </section>
+                </section >
 
                 {/* ── HOW IT WORKS ────────────────────────────────────────────── */}
-                <section className="bg-white rounded-2xl p-3 md:p-4 shadow-sm border border-gray-200 max-w-7xl mx-auto my-2 relative overflow-hidden">
-                    <h2 className="text-base md:text-lg font-extrabold text-gray-900 text-center mb-4 flex items-center justify-center gap-2">
-                        Panda's Guide: How It Works <span className="text-lg text-[1.2em]">🐼</span>
+                < section className="bg-white rounded-2xl p-3 md:p-4 shadow-sm border border-gray-200 max-w-7xl mx-auto my-2 relative overflow-hidden" >
+                    <h2 className="text-xl md:text-2xl font-extrabold text-gray-900 text-center mb-4 flex items-center justify-center gap-2">
+                        Panda's Guide: How It Works <span className="text-xl">🐼</span>
                     </h2>
 
                     <div className="relative flex flex-col md:flex-row items-center justify-between gap-12 md:gap-4 px-2 md:px-8">
@@ -288,8 +409,8 @@ export const AtsLandingPage: React.FC = () => {
                                         <img src={step.img} alt={step.title} className="w-6 h-6 object-contain" />
                                     </div>
                                 </div>
-                                <h3 className="text-[14px] font-extrabold text-gray-900 mb-0.5">{step.title}</h3>
-                                <p className="text-[11px] text-gray-600 font-medium leading-relaxed max-w-[180px]">{step.desc}</p>
+                                <h3 className="text-sm font-extrabold text-gray-900 mb-0.5">{step.title}</h3>
+                                <p className="text-xs text-gray-600 font-medium leading-relaxed max-w-[180px]">{step.desc}</p>
                             </div>
                         ))}
                     </div>
@@ -297,15 +418,15 @@ export const AtsLandingPage: React.FC = () => {
                     <div className="flex justify-center mt-6">
                         <button
                             onClick={handleCheckScore}
-                            className="inline-flex items-center gap-2 bg-[#059669] hover:bg-[#047857] text-white font-extrabold px-6 py-2 rounded-xl shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 text-xs"
+                            className="inline-flex items-center gap-2 bg-[#059669] hover:bg-[#047857] text-white font-extrabold px-6 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 text-sm"
                         >
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
                             Check your Score!
                         </button>
                     </div>
-                </section>
-            </main>
-        </div>
+                </section >
+            </main >
+        </div >
     );
 };
 

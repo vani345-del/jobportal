@@ -56,6 +56,13 @@ export class ResumeParserService {
                 throw new Error(`Unsupported file type: ${mimeType}`);
             }
 
+            // Clean up excessive whitespace: compress multiple spaces/tabs to a single space,
+            // and compress multiple empty newlines to a single newline.
+            parsedText = parsedText
+                .replace(/[ \t]+/g, ' ')
+                .replace(/[\r\n]+/g, '\n')
+                .trim();
+
             this.logger.log(`Parsed ${parsedText.length} characters from ${file.originalname}`);
 
             // Step 2: Validate parsed text

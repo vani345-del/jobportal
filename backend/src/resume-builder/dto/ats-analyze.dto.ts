@@ -8,12 +8,4 @@ export class AtsAnalyzeDto {
     @IsInt()
     @Min(1)
     resume_id: number;
-
-    @IsString()
-    @IsNotEmpty()
-    job_title: string;
-
-    @IsString()
-    @IsNotEmpty()
-    job_description: string;
 }

@@ -1,0 +1,204 @@
+import {
+    Injectable,
+    Logger,
+    NotFoundException,
+    BadRequestException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { JobMatchResult } from '../entities/job-match-result.entity';
+import { Resume } from '../../profile/entities/resume.entity';
+import { Job } from '../../my-jobs/entities/job.entity';
+import { CreateJobMatchDto } from '../dto/create-job-match.dto';
+import { UpdateJobMatchStatusDto } from '../dto/update-job-match-status.dto';
+import { JobMatchAiService } from './job-match-ai.service';
+
+@Injectable()
+export class JobMatchService {
+    private readonly logger = new Logger(JobMatchService.name);
+
+    constructor(
+        @InjectRepository(JobMatchResult)
+        private readonly jobMatchRepo: Repository<JobMatchResult>,
+        @InjectRepository(Resume)
+        private readonly resumeRepo: Repository<Resume>,
+        @InjectRepository(Job)
+        private readonly jobRepo: Repository<Job>,
+        private readonly jobMatchAiService: JobMatchAiService,
+    ) { }
+
+    async createAndAnalyze(userId: number, dto: CreateJobMatchDto): Promise<JobMatchResult> {
+        // Resolve resume
+        let resume: Resume | null = null;
+        if (dto.resumeId) {
+            resume = await this.resumeRepo.findOne({
+                where: { id: dto.resumeId, user_id: userId },
+            });
+            if (!resume) {
+                throw new NotFoundException('Resume not found');
+            }
+        } else {
+            // Fall back to default resume
+            resume = await this.resumeRepo.findOne({
+                where: { user_id: userId, is_default: true },
+            });
+        }
+
+        if (!resume) {
+            throw new BadRequestException('No resume found. Please upload or select a resume.');
+        }
+
+        // Resolve job data from saved job if applicable
+        let savedJob: Job | null = null;
+        let jobTitle = dto.jobTitle;
+        let jobDescription = dto.jobDescription;
+
+        if (dto.jobId) {
+            savedJob = await this.jobRepo.findOne({
+                where: { id: dto.jobId, userId },
+            });
+            if (savedJob) {
+                jobTitle = jobTitle || savedJob.jobTitle;
+                jobDescription = jobDescription || savedJob.jobDescription || '';
+            }
+        }
+
+        // Build resume text for AI
+        const resumeText = this.buildResumeText(resume);
+
+        // Create initial record
+        const record = this.jobMatchRepo.create({
+            userId,
+            resumeId: resume.id,
+            jobId: savedJob?.id || null,
+            jobTitle,
+            jobDescription,
+            jobDescriptionSource: (dto.jobDescriptionSource === 'saved_job' || !!dto.jobId) ? 1 : 0,
+            status: 'processing',
+            isViewed: false,
+            isSaved: false,
+            isApplied: false,
+            isShared: false,
+        });
+
+        const saved = await this.jobMatchRepo.save(record);
+
+        try {
+            // Run AI analysis
+            const analysis = await this.jobMatchAiService.analyzeJobMatch(
+                resumeText,
+                jobTitle,
+                jobDescription,
+            );
+
+            // Update record with results
+            saved.matchScore = analysis.overallMatchScore;
+            saved.aiAnalysis = analysis as unknown as Record<string, any>;
+            saved.status = 'complete';
+
+            return await this.jobMatchRepo.save(saved);
+        } catch (error) {
+            this.logger.error(`AI analysis failed for job match ${saved.id}: ${error.message}`);
+            saved.status = 'failed';
+            await this.jobMatchRepo.save(saved);
+            throw error;
+        }
+    }
+
+    async findByUser(userId: number, limit = 20, offset = 0): Promise<{ data: JobMatchResult[]; total: number }> {
+        const [data, total] = await this.jobMatchRepo.findAndCount({
+            where: { userId },
+            order: { createdOn: 'DESC' },
+            take: limit,
+            skip: offset,
+        });
+        return { data, total };
+    }
+
+    async findOne(id: number, userId: number): Promise<JobMatchResult> {
+        const record = await this.jobMatchRepo.findOne({
+            where: { id, userId },
+        });
+        if (!record) {
+            throw new NotFoundException('Job match result not found');
+        }
+        // Mark as viewed
+        if (!record.isViewed) {
+            record.isViewed = true;
+            await this.jobMatchRepo.save(record);
+        }
+        return record;
+    }
+
+    async updateStatus(id: number, userId: number, dto: UpdateJobMatchStatusDto): Promise<JobMatchResult> {
+        const record = await this.findOne(id, userId);
+        if (dto.isApplied !== undefined) record.isApplied = dto.isApplied;
+        if (dto.isSaved !== undefined) record.isSaved = dto.isSaved;
+        if (dto.isViewed !== undefined) record.isViewed = dto.isViewed;
+        if (dto.isShared !== undefined) record.isShared = dto.isShared;
+        return await this.jobMatchRepo.save(record);
+    }
+
+    async getSavedJobsForUser(userId: number): Promise<Job[]> {
+        return this.jobRepo.find({
+            where: { userId, saved: true },
+            order: { savedDate: 'DESC' },
+            take: 50,
+        });
+    }
+
+    async applyFromMatch(id: number, userId: number): Promise<{ result: JobMatchResult; jobLink: string | null }> {
+        const record = await this.jobMatchRepo.findOne({ where: { id, userId } });
+        if (!record) throw new NotFoundException('Job match result not found');
+
+        let jobLink: string | null = null;
+
+        if (record.jobId) {
+            // Update existing saved job → mark as applied
+            const savedJob = await this.jobRepo.findOne({ where: { id: record.jobId, userId } });
+            if (savedJob) {
+                savedJob.applied = true;
+                savedJob.appliedDate = new Date();
+                savedJob.saved = false;
+                savedJob.updatedOn = new Date();
+                await this.jobRepo.save(savedJob);
+                jobLink = savedJob.jobLink || null;
+            }
+        } else {
+            // No saved job — create a new tracker entry
+            const newJob = this.jobRepo.create({
+                userId,
+                jobTitle: record.jobTitle || 'Job Application',
+                companyName: 'Unknown',
+                jobDescription: record.jobDescription,
+                applied: true,
+                appliedDate: new Date(),
+            });
+            await this.jobRepo.save(newJob);
+        }
+
+        // Mark as applied in job_match_results
+        record.isApplied = true;
+        const saved = await this.jobMatchRepo.save(record);
+        return { result: saved, jobLink };
+    }
+
+    async getResumesForUser(userId: number): Promise<Resume[]> {
+        return this.resumeRepo.find({
+            where: { user_id: userId },
+            order: { is_default: 'DESC' },
+            take: 50,
+        });
+    }
+
+    private buildResumeText(resume: Resume): string {
+        if (resume.parsed_text) {
+            return resume.parsed_text.replace(/[ \t]+/g, ' ').replace(/[\r\n]+/g, '\n').trim();
+        }
+
+        const parts: string[] = [];
+        if (resume.headline) parts.push(`HEADLINE: ${resume.headline}`);
+        if (resume.about) parts.push(`SUMMARY: ${resume.about}`);
+        return parts.join('\n\n') || 'No resume content available';
+    }
+}

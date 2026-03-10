@@ -1,0 +1,541 @@
+﻿import { useState, useRef, useEffect, useCallback } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '@clerk/clerk-react';
+import axios from 'axios';
+import AuthorNavbar from '../../../../components/layout/AuthorNavbar';
+import {
+  createRanking, updateRanking, upsertRankingItems,
+  fetchAuthorRankingById,
+  type CreateRankingPayload, type RankingItemPayload,
+} from '../../services/authorService';
+import { getApiUrl, API_ENDPOINTS } from '../../../../config/api';
+import {
+  GripVertical, ArrowUp, ArrowDown, X, Search,
+  Plus, Building2,
+} from 'lucide-react';
+import EditorSidebar, { type SidebarData } from '../../../../components/common/EditorSidebar';
+import { useToast } from '../../../../context/ToastContext';
+
+// Ranking-specific core categories
+const CATEGORIES: { label: string; slug: string }[] = [
+  { label: 'Technology', slug: 'technology' },
+  { label: 'Immigration', slug: 'immigration' },
+  { label: 'Consultation', slug: 'consultation' },
+  { label: 'Workspace Culture', slug: 'workspace-culture' },
+];
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+interface CompanyResult {
+  id: number;
+  company_name: string;
+  logo_url: string;
+  industry: string;
+  company_type: string;
+  company_size: number;
+}
+
+interface DraftItem {
+  id: string;
+  position: number;
+  companyId?: number;
+  companyName: string;
+  companyLogoUrl: string;
+  industry: string;
+  companySize?: number;
+  note: string;
+  badge: string;
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────────
+
+// ── Component ──────────────────────────────────────────────────────────────────
+
+export default function RankingBuilder() {
+  const { getToken } = useAuth();
+  const navigate = useNavigate();
+  const { postId } = useParams<{ postId?: string }>();
+  const editId = postId ? Number(postId) : null;
+  const { showToast } = useToast();
+
+  const [form, setForm] = useState<CreateRankingPayload & { authorId?: number }>({
+    title: '',
+    listYear: new Date().getFullYear(),
+    status: 'draft',
+    enableComments: true,
+    excerpt: '',
+    thumbnailUrl: '',
+    slug: '',
+    authorId: undefined,
+    categorySlugs: ['rankings'],
+  });
+
+  const [tags, setTags] = useState<string[]>([]);
+
+  const [items, setItems] = useState<DraftItem[]>([]);
+  const [companySearch, setCompanySearch] = useState('');
+  const [companyResults, setCompanyResults] = useState<CompanyResult[]>([]);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savingAction, setSavingAction] = useState<'publish' | 'draft' | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [thumbnailPreview, setThumbnailPreview] = useState('');
+  const [error, setError] = useState('');
+  const [loadingEdit, setLoadingEdit] = useState(!!editId);
+
+  const searchRef = useRef<HTMLDivElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const setF = (k: keyof CreateRankingPayload, v: any) =>
+    setForm((f) => ({ ...f, [k]: v }));
+
+  // Auto-generate slug from title (only when slug is still empty — i.e. new ranking)
+  useEffect(() => {
+    if (!form.slug && form.title) {
+      setF('slug',
+        form.title.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-').slice(0, 160),
+      );
+    }
+  }, [form.title]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Load existing data in edit mode ──────────────────────────────────────────
+  useEffect(() => {
+    if (!editId) return;
+    (async () => {
+      try {
+        const token = await getToken();
+        if (!token) return;
+        const { post, items: existingItems } = await fetchAuthorRankingById(editId, token);
+        setForm({
+          title: post.title ?? '',
+          slug: post.slug ?? '',
+          excerpt: post.excerpt ?? '',
+          thumbnailUrl: post.thumbnailUrl ?? '',
+          status: (post.status?.toLowerCase() as any) ?? 'draft',
+          enableComments: post.enableComments ?? true,
+          listYear: post.listPosts?.[0]?.listYear ?? new Date().getFullYear(),
+          scope: post.listPosts?.[0]?.scope ?? '',
+        });
+        if (post.thumbnailUrl) setThumbnailPreview(post.thumbnailUrl);
+
+        // Separate terms into categories and tags using taxonomy.code; fall back to hardcoded list
+        const coreSlugsSet = new Set(CATEGORIES.map(c => c.slug));
+        const loadedCategories: string[] = [];
+        const loadedTags: string[] = [];
+        for (const pt of (post.postTerms ?? [])) {
+          const slug = (pt.term as any)?.slug;
+          if (!slug) continue;
+          const txCode = (pt.term as any)?.taxonomy?.code;
+          if (txCode === 'category' || (!txCode && coreSlugsSet.has(slug))) {
+            loadedCategories.push(slug);
+          } else {
+            loadedTags.push(slug);
+          }
+        }
+        setF('categorySlugs', loadedCategories);
+        setTags(loadedTags);
+        setItems(
+          existingItems.map((item: any) => ({
+            id: crypto.randomUUID(),
+            position: item.position,
+            companyId: item.companyId ? Number(item.companyId) : undefined,
+            companyName: item.label ?? '',
+            companyLogoUrl: item.snapshot?.logoUrl ?? '',
+            industry: '',
+            note: item.subtitle ?? '',
+            badge: item.snapshot?.badge ?? '',
+          })),
+        );
+      } catch (e: any) {
+        setError(e.response?.data?.message ?? 'Failed to load ranking');
+      } finally {
+        setLoadingEdit(false);
+      }
+    })();
+  }, [editId, getToken]);
+
+  // ── Close dropdown on outside click ──────────────────────────────────────────
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  // ── Debounced company search ──────────────────────────────────────────────────
+  const doSearch = useCallback(async (q: string) => {
+    if (!q.trim()) { setCompanyResults([]); setShowDropdown(false); return; }
+    setSearching(true);
+    try {
+      const res = await axios.get(
+        `${getApiUrl(API_ENDPOINTS.companies.search)}?keyword=${encodeURIComponent(q)}&limit=8`,
+      );
+      const raw = res.data?.data ?? res.data ?? [];
+      setCompanyResults(Array.isArray(raw) ? raw : []);
+      setShowDropdown(true);
+    } catch {
+      setCompanyResults([]);
+    }
+    setSearching(false);
+  }, []);
+
+  const handleSearchChange = (val: string) => {
+    setCompanySearch(val);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!val.trim()) { setShowDropdown(false); setCompanyResults([]); return; }
+    debounceRef.current = setTimeout(() => doSearch(val), 300);
+  };
+
+  const sidebarData: SidebarData = {
+    title: form.title || '',
+    slug: form.slug || '',
+    excerpt: form.excerpt || '',
+    categories: form.categorySlugs || [],
+    tagSlugs: tags,
+    thumbnailUrl: form.thumbnailUrl || '',
+    status: form.status as any,
+    enableComments: !!form.enableComments,
+  };
+
+  const handleSidebarChange = (field: keyof SidebarData, value: any) => {
+    if (field === 'categories') {
+      setF('categorySlugs', value);
+      return;
+    }
+    if (field === 'tagSlugs') {
+      setTags(value);
+      return;
+    }
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+  const addCompanyFromResult = (c: CompanyResult) => {
+    if (items.some((i) => i.companyId === c.id)) {
+      setShowDropdown(false);
+      setCompanySearch('');
+      return;
+    }
+    setItems((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        position: prev.length + 1,
+        companyId: c.id,
+        companyName: c.company_name,
+        companyLogoUrl: c.logo_url ?? '',
+        industry: c.industry ?? '',
+        companySize: c.company_size,
+        note: c.industry ?? '',
+        badge: '',
+      },
+    ]);
+    setCompanySearch('');
+    setShowDropdown(false);
+    setCompanyResults([]);
+  };
+
+  const removeItem = (id: string) =>
+    setItems((prev) =>
+      prev.filter((i) => i.id !== id).map((item, idx) => ({ ...item, position: idx + 1 })),
+    );
+
+  const moveItem = (id: string, dir: 'up' | 'down') => {
+    setItems((prev) => {
+      const idx = prev.findIndex((i) => i.id === id);
+      if (idx === -1) return prev;
+      const swapIdx = dir === 'up' ? idx - 1 : idx + 1;
+      if (swapIdx < 0 || swapIdx >= prev.length) return prev;
+      const next = [...prev];
+      [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
+      return next.map((item, i) => ({ ...item, position: i + 1 }));
+    });
+  };
+
+  const updateItem = (id: string, field: keyof DraftItem, value: string) =>
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, [field]: value } : i)));
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
+    const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string;
+    if (!cloudName || !uploadPreset) { setError('Cloudinary is not configured.'); return; }
+    const slugify = (s: string) =>
+      s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
+    const nameBase = form.title?.trim() ? slugify(form.title.trim()) : `ranking-${Date.now()}`;
+    const localPreview = URL.createObjectURL(file);
+    setThumbnailPreview(localPreview);
+    setUploading(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('upload_preset', uploadPreset);
+      fd.append('folder', 'rankings');
+      fd.append('public_id', nameBase);
+      const res = await fetch(
+        `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+        { method: 'POST', body: fd },
+      );
+      if (!res.ok) throw new Error('Upload failed');
+      const json = await res.json();
+      const secureUrl = json.secure_url ?? json.url;
+      if (!secureUrl) throw new Error('No URL from Cloudinary');
+      setF('thumbnailUrl', secureUrl);
+      setThumbnailPreview(secureUrl);
+    } catch (err: any) {
+      setError(err.message ?? 'Image upload failed');
+      setThumbnailPreview('');
+      setF('thumbnailUrl', '');
+    } finally {
+      setUploading(false);
+      URL.revokeObjectURL(localPreview);
+    }
+  };
+
+  const handlePublish = async (status: 'draft' | 'published') => {
+    if (!form.title.trim()) { setError('Title is required'); return; }
+    const token = await getToken();
+    if (!token) return;
+    setSaving(true);
+    setSavingAction(status === 'published' ? 'publish' : 'draft');
+    setError('');
+    try {
+      const post = editId
+        ? await updateRanking(editId, { ...form, status, categorySlugs: form.categorySlugs || [], tagSlugs: tags }, token)
+        : await createRanking({ ...form, status, categorySlugs: form.categorySlugs || [], tagSlugs: tags }, token);
+      if (items.length > 0) {
+        const payload: RankingItemPayload[] = items.map((item) => ({
+          postId: post.id,
+          position: item.position,
+          companyId: item.companyId,
+          label: item.companyName || undefined,
+          subtitle: item.note || undefined,
+          snapshot: (item.companyLogoUrl || item.badge)
+            ? { logoUrl: item.companyLogoUrl, badge: item.badge }
+            : undefined,
+        }));
+        await upsertRankingItems(post.id, payload, token);
+      }
+      if (status === 'published') {
+        showToast('Ranking published successfully!', 'success');
+        navigate('/author/resources/posts');
+      } else {
+        showToast('Ranking saved as draft.', 'success');
+        navigate('/author/resources/posts');
+      }
+    } catch (e: any) {
+      const msg = e.response?.data?.message ?? 'Failed to save ranking';
+      setError(msg);
+      showToast(msg, 'error');
+    }
+    setSaving(false);
+    setSavingAction(null);
+  };
+
+  if (loadingEdit) {
+    return (
+      <div className="min-h-screen bg-[#F3F1E4]">
+        <AuthorNavbar />
+        <div className="max-w-6xl mx-auto px-4 py-16 text-center text-gray-400">Loading ranking…</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F3F1E4]">
+      <AuthorNavbar />
+
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-2 text-sm text-gray-500 mb-6">
+          <span className="hover:text-gray-800 cursor-pointer" onClick={() => navigate(-1)}>
+            Ranking Builder
+          </span>
+          <span>/</span>
+          <span className="text-gray-800 font-medium">{editId ? 'edit ranking' : 'create new one'}</span>
+        </div>
+
+        {error && (
+          <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-xl text-sm border border-red-200">
+            {error}
+          </div>
+        )}
+
+        {/* Content Section */}
+        <div className="flex gap-6 flex-col lg:flex-row items-stretch">
+          {/* ── Main builder ──────────────────────────────────────────── */}
+          <div className="flex-1 min-w-0 flex flex-col">
+            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex-1 flex flex-col">
+              <h2 className="font-bold text-gray-900 text-xl mb-1">Build Your Rankings</h2>
+              <p className="text-gray-500 text-sm mb-6">
+                Easily create and manage rankings to highlight top performers and content
+              </p>
+
+              {/* Ranking Title & Year Section */}
+              <div className="bg-[#F8F8F8] rounded-xl p-5 mb-6">
+                {/* Ranking Title */}
+                <div className="mb-5">
+                  <label className="text-sm font-semibold text-gray-700 mb-2 block">
+                    Ranking Title
+                  </label>
+                  <input
+                    value={form.title}
+                    onChange={(e) => setF('title', e.target.value)}
+                    placeholder="e.g., top tech companies for new grads"
+                    className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-panda-green/20 focus:border-panda-green"
+                  />
+                </div>
+
+                {/* Year */}
+                <div>
+                  <label className="text-sm font-semibold text-gray-700 mb-2 block">Year</label>
+                  <select
+                    value={form.listYear ?? ''}
+                    onChange={(e) => setF('listYear', Number(e.target.value))}
+                    className="border border-gray-200 rounded-xl px-4 py-2.5 text-sm w-36 focus:outline-none focus:ring-2 focus:ring-panda-green/20"
+                  >
+                    {[2023, 2024, 2025, 2026].map((y) => (
+                      <option key={y} value={y}>{y}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* ── Job Database Connector ─────────────────────────────── */}
+              <div className="bg-[#F8F8F8] border border-gray-100 rounded-xl p-5 mb-6">
+                <h3 className="font-semibold text-gray-800 mb-1 text-sm">
+                  Job Database Connector
+                </h3>
+                <p className="text-xs text-gray-400 mb-3">
+                  Search and pin companies to your ranking
+                </p>
+
+                <div className="flex gap-3 items-start">
+                  <div className="relative flex-1" ref={searchRef}>
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none z-10" />
+                    {searching && (
+                      <svg className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-panda-green animate-spin z-10" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                      </svg>
+                    )}
+                    <input
+                      value={companySearch}
+                      onChange={(e) => handleSearchChange(e.target.value)}
+                      onFocus={() => companyResults.length > 0 && setShowDropdown(true)}
+                      placeholder="Search companies to add"
+                      className="pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl w-full text-sm focus:outline-none focus:ring-2 focus:ring-panda-green/20 focus:border-panda-green"
+                    />
+
+                    {showDropdown && (companyResults.length > 0 || companySearch.trim()) && (
+                      <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-xl shadow-xl border border-gray-100 py-1.5 z-50 max-h-72 overflow-y-auto">
+                        {companyResults.map((c) => {
+                          const alreadyAdded = items.some((i) => i.companyId === c.id);
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              disabled={alreadyAdded}
+                              onClick={() => addCompanyFromResult(c)}
+                              className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition group ${alreadyAdded ? 'opacity-50 cursor-not-allowed' : 'hover:bg-[#F3F1E4] cursor-pointer'}`}
+                            >
+                              <div className="w-9 h-9 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-center shrink-0 overflow-hidden">
+                                {c.logo_url ? <img src={c.logo_url} alt={c.company_name} className="w-full h-full object-contain" /> : <Building2 size={16} className="text-gray-300" />}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-semibold text-gray-800 truncate">{c.company_name}</p>
+                              </div>
+                              {!alreadyAdded && <Plus size={15} className="text-gray-300 group-hover:text-panda-green transition shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* ── Ranking List ───────────────────────────────────────── */}
+              <div className="flex-1 overflow-y-auto min-h-0">
+                <h3 className="font-semibold text-gray-800 mb-3 text-sm flex items-center gap-2">
+                  Ranking List
+                  <span className="bg-panda-green/10 text-panda-green text-xs font-bold px-2 py-0.5 rounded-full min-w-7 text-center">
+                    {String(items.length).padStart(2, '0')}
+                  </span>
+                </h3>
+
+                <div className="space-y-2">
+                  {items.map((item, idx) => (
+                    <div key={item.id} className="flex items-center gap-3 p-3 border border-gray-50 rounded-xl bg-[#F8F8F8] hover:bg-white hover:border-gray-200 hover:shadow-sm transition group">
+                      <div className="w-6 h-6 rounded-full bg-gray-200 group-hover:bg-panda-green/10 flex items-center justify-center shrink-0 transition">
+                        <span className="text-[10px] font-bold text-gray-500 group-hover:text-panda-green">{idx + 1}</span>
+                      </div>
+                      <GripVertical size={15} className="text-gray-300 shrink-0 cursor-grab" />
+                      <div className="w-9 h-9 rounded-lg bg-white border border-gray-100 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+                        {item.companyLogoUrl ? <img src={item.companyLogoUrl} alt={item.companyName} className="w-full h-full object-contain" /> : <span className="text-[11px] font-bold text-gray-400">{item.companyName.slice(0, 1).toUpperCase()}</span>}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <input value={item.companyName} onChange={(e) => updateItem(item.id, 'companyName', e.target.value)} className="font-semibold text-sm text-gray-800 bg-transparent border-none outline-none w-full" />
+                        <input value={item.note} onChange={(e) => updateItem(item.id, 'note', e.target.value)} className="text-xs text-gray-400 bg-transparent border-none outline-none w-full mt-0.5" />
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button onClick={() => moveItem(item.id, 'down')} className="p-1.5 hover:bg-gray-200 rounded-lg transition" title="Move down">
+                          <ArrowDown size={13} className="text-gray-400" />
+                        </button>
+                        <button onClick={() => moveItem(item.id, 'up')} className="p-1.5 hover:bg-gray-200 rounded-lg transition" title="Move up">
+                          <ArrowUp size={13} className="text-gray-400" />
+                        </button>
+                        <button onClick={() => removeItem(item.id)} className="p-1.5 hover:bg-red-50 rounded-lg transition" title="Remove">
+                          <X size={13} className="text-gray-400 hover:text-red-500 transition" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {items.length === 0 && (
+                    <div className="border-2 border-dashed border-gray-200 rounded-xl py-12 flex flex-col items-center justify-center text-center">
+                      <Building2 size={28} className="text-gray-300 mb-2" />
+                      <p className="text-gray-500 text-sm font-medium">No companies added yet</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Post Settings sidebar ─────────────────────────────────── */}
+          <div className="lg:w-[320px] shrink-0 w-full">
+            <EditorSidebar
+              data={sidebarData}
+              thumbnailPreview={thumbnailPreview}
+              uploading={uploading}
+              saving={saving}
+              savingAction={savingAction}
+              isEditing={!!editId}
+              postType="ranking"
+              categories={CATEGORIES}
+              onChange={handleSidebarChange}
+              onPublish={() => handlePublish('published')}
+              onSaveDraft={() => handlePublish('draft')}
+              onFileChange={handleFileChange}
+              customTopSection={
+                <div className="mb-6 pb-6 border-b border-gray-100">
+                  <label className="text-sm font-bold text-gray-800 mb-2 block tracking-tight">Ranking Year</label>
+                  <input
+                    type="number"
+                    value={form.listYear}
+                    onChange={(e) => setForm({ ...form, listYear: Number(e.target.value) })}
+                    className="w-full border border-gray-100 rounded-xl px-4 py-2.5 text-sm text-gray-700 font-medium focus:outline-none focus:ring-1 focus:ring-panda-green/20"
+                  />
+                </div>
+              }
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

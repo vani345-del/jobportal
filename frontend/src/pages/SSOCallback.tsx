@@ -18,7 +18,7 @@ export default function SSOCallback() {
         const checkOnboardingStatus = async () => {
             if (isLoaded && isSignedIn) {
                 try {
-                    const token = await getToken({ template: 'careerpanda' });
+                    const token = await getToken();
                     const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
                     
                     const response = await axios.post(
@@ -72,3 +72,4 @@ export default function SSOCallback() {
         </>
     );
 }
+

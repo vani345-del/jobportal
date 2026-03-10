@@ -19,6 +19,7 @@ import coverLetterEditorReducer from './slices/cover-letters/editorSlice';
 import coverLetterResumesReducer from './slices/cover-letters/resumesSlice';
 import coverLetterTemplatesReducer from './slices/cover-letters/templatesSlice';
 import wizardReducer from './slices/cover-letters/wizardSlice';
+import jobMatchReducer from './slices/jobMatchSlice';
 
 const store = configureStore({
     reducer: {
@@ -40,6 +41,7 @@ const store = configureStore({
         coverLetterResumes: coverLetterResumesReducer,
         coverLetterTemplates: coverLetterTemplatesReducer,
         wizard: wizardReducer,
+        jobMatch: jobMatchReducer,
     },
 });
 

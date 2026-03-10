@@ -21,7 +21,7 @@ export function useMyJobs(tab: TabType) {
 
     useEffect(() => {
         const loadData = async () => {
-            const token = await getToken({ template: 'careerpanda' });
+            const token = await getToken();
             if (token) {
                 dispatch(fetchMyJobs({ tab, token }));
                 dispatch(fetchSummary(token));
@@ -55,3 +55,4 @@ function filterJobsByTab(jobs: JobWithDetails[], tab: TabType): JobWithDetails[]
             return jobs;
     }
 }
+

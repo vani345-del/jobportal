@@ -199,6 +199,10 @@ export class UsersService {
         });
     }
 
+    async findById(id: number) {
+        return this.usersRepository.findOne({ where: { id } });
+    }
+
     async findByEmail(email: string) {
         return this.usersRepository.findOne({
             where: { email },

@@ -28,7 +28,7 @@ export default function UserSync() {
         const syncUser = async () => {
             if (userLoaded && authLoaded && user && !synced && !isProcessingSSO) {
                 try {
-                    const token = await getToken({ template: 'careerpanda' });
+                    const token = await getToken();
 
                     const response = await axios.post<SyncResponse>(
                         `${API_BASE_URL}/api/auth/sync`,
@@ -43,8 +43,9 @@ export default function UserSync() {
                     const { isNewUser, user: userData } = response.data;
                     setSynced(true);
 
-                    // Store onboarding status in localStorage for quick checks
+                    // Store onboarding status and role in localStorage for quick checks
                     localStorage.setItem('onboardingCompleted', String(userData.onboardingCompleted));
+                    localStorage.setItem('userRole', userData.role);
 
                     // Check if we should redirect to onboarding
                     const isOnboardingRoute = location.pathname.startsWith('/onboarding');
@@ -69,3 +70,4 @@ export default function UserSync() {
 
     return null;
 }
+

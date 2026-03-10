@@ -68,7 +68,7 @@ export default function JobDetailsPage() {
 
         // Fetch user's saved/tracked jobs so bookmark state is accurate
         (async () => {
-            const token = await getToken({ template: 'careerpanda' });
+            const token = await getToken();
             if (token) {
                 dispatch(fetchMyJobs({ token }));
             }
@@ -130,7 +130,7 @@ export default function JobDetailsPage() {
         if (!selectedJob) return;
 
         try {
-            const token = await getToken({ template: 'careerpanda' });
+            const token = await getToken();
             if (!token) {
                 setToast({ message: 'Authentication required', type: 'error' });
                 return;
@@ -190,7 +190,7 @@ export default function JobDetailsPage() {
         if (!selectedJob) return;
 
         try {
-            const token = await getToken({ template: 'careerpanda' });
+            const token = await getToken();
             if (!token) {
                 setToast({ message: 'Authentication required', type: 'error' });
                 return;
@@ -236,7 +236,7 @@ export default function JobDetailsPage() {
         if (!selectedJob) return;
 
         try {
-            const token = await getToken({ template: 'careerpanda' });
+            const token = await getToken();
             if (!token) {
                 setToast({ message: 'Authentication required', type: 'error' });
                 return;
@@ -524,3 +524,4 @@ export default function JobDetailsPage() {
         </div>
     );
 }
+

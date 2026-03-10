@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import {
@@ -73,6 +73,7 @@ const JobInputForm: React.FC = () => {
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
     const [searchParams] = useSearchParams();
+    const location = useLocation();
 
     // Redux
     const selectedJob = useSelector((state: RootState) => state.jobs?.selectedJob);
@@ -110,20 +111,29 @@ const JobInputForm: React.FC = () => {
         })();
     }, [dispatch, getToken]);
 
-    /* ── Auto-fill from URL / Redux ── */
+    /* ── Auto-fill from URL / location.state / Redux ── */
     useEffect(() => {
         const urlTitle = searchParams.get('jobTitle');
         const urlDesc = searchParams.get('jobDescription');
         const jobId = searchParams.get('jobId');
+        const stateData = location.state as { jobTitle?: string; jobDescription?: string; resumeId?: number } | null;
+        const stateTitle = stateData?.jobTitle;
+        const stateDesc = stateData?.jobDescription;
+        const stateResumeId = stateData?.resumeId;
 
         if (urlTitle) setJobTitle(urlTitle);
+        else if (stateTitle) setJobTitle(stateTitle);
+
         if (urlDesc) setJobDescription(urlDesc);
+        else if (stateDesc) setJobDescription(stateDesc);
 
         if (jobId && selectedJob) {
-            if (!urlTitle) setJobTitle(selectedJob.job_title || '');
-            if (!urlDesc) setJobDescription(selectedJob.job_description || '');
+            if (!urlTitle && !stateTitle) setJobTitle(selectedJob.job_title || '');
+            if (!urlDesc && !stateDesc) setJobDescription(selectedJob.job_description || '');
         }
-    }, [searchParams, selectedJob]);
+
+        if (stateResumeId) setLocalSelectedResumeId(stateResumeId);
+    }, [searchParams, selectedJob, location.state]);
 
     /* ── Sync redux resume selection ── */
     useEffect(() => {

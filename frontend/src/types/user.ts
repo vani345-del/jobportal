@@ -15,6 +15,8 @@ export interface User {
     currentlyActiveOn?: string;
     websiteUrl?: string;
     websiteLabel?: string;
+    githubUrl?: string;
+    linkedinUrl?: string;
     about?: string;
     avatar?: string;
     role: string;
@@ -48,6 +50,8 @@ export interface UpdateProfileData {
     currently_active_on?: string;
     website_url?: string;
     website_label?: string;
+    github_url?: string;
+    linkedin_url?: string;
     about?: string;
     avatar?: string;
 }

@@ -21,7 +21,7 @@ export function useJobStatusUpdate() {
             setIsUpdating(true);
 
             // Get auth token
-            const token = await getToken({ template: 'careerpanda' });
+            const token = await getToken();
             if (!token) {
                 showToast('Authentication required', 'error');
                 setIsUpdating(false);
@@ -80,3 +80,4 @@ export function useJobStatusUpdate() {
 
     return { updateStatus, isUpdating };
 }
+

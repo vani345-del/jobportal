@@ -1,9 +1,15 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
+import * as express from 'express';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // Disable built-in body parser so we can set our own 10mb limit
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+
+  // Increase JSON / urlencoded body size limit (default 1mb is too small for base64 thumbnails)
+  app.use(express.json({ limit: '10mb' }));
+  app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
   // Enable global validation pipe with transformation
   app.useGlobalPipes(
