@@ -6,6 +6,7 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 import { UserSubscription } from './user-subscription.entity';
+import { SubscriptionConfiguration } from './subscription-configuration.entity';
 
 @Entity({ name: 'subscriptions', schema: 'md' })
 export class Subscription {
@@ -32,4 +33,10 @@ export class Subscription {
     (userSubscription) => userSubscription.subscription,
   )
   userSubscriptions: UserSubscription[];
+
+  @OneToMany(
+    () => SubscriptionConfiguration,
+    (config) => config.subscription,
+  )
+  configurations: SubscriptionConfiguration[];
 }

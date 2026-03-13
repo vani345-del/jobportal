@@ -25,7 +25,7 @@ export class JobMatchService {
         @InjectRepository(Job)
         private readonly jobRepo: Repository<Job>,
         private readonly jobMatchAiService: JobMatchAiService,
-    ) { }
+    ) {}
 
     async createAndAnalyze(userId: number, dto: CreateJobMatchDto): Promise<JobMatchResult> {
         // Resolve resume
@@ -192,9 +192,7 @@ export class JobMatchService {
     }
 
     private buildResumeText(resume: Resume): string {
-        if (resume.parsed_text) {
-            return resume.parsed_text.replace(/[ \t]+/g, ' ').replace(/[\r\n]+/g, '\n').trim();
-        }
+        if (resume.parsed_text) return resume.parsed_text;
 
         const parts: string[] = [];
         if (resume.headline) parts.push(`HEADLINE: ${resume.headline}`);

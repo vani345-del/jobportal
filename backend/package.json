@@ -55,6 +55,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.3",
     "cloudinary": "^2.5.1",
+    "cookie-parser": "^1.4.7",
     "dompurify": "^3.2.2",
     "html-docx-js": "^0.3.1",
     "ioredis": "^5.9.3",
@@ -67,6 +68,7 @@
     "pdf-parse": "^1.1.1",
     "pg": "^8.17.2",
     "puppeteer": "^23.11.1",
+    "razorpay": "^2.9.6",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "typeorm": "^0.3.28"
@@ -77,6 +79,7 @@
     "@nestjs/testing": "^11.0.1",
     "@types/bcrypt": "^6.0.0",
     "@types/bull": "^3.15.9",
+    "@types/cookie-parser": "^1.4.10",
     "@types/dompurify": "^3.2.0",
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",

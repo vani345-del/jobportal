@@ -17,6 +17,8 @@ import { CoverLettersModule } from './cover-letters/cover-letters.module';
 import { ResumeBuilderModule } from './resume-builder/resume-builder.module';
 import { ResourcesModule } from './resources/resources.module';
 import { JobMatchModule } from './job-match/job-match.module';
+import { BillingModule } from './billing/billing.module';
+import { ReferralsModule } from './referrals/referrals.module';
 import { getBullConfig } from './config/bull.config';
 
 @Module({
@@ -48,6 +50,8 @@ import { getBullConfig } from './config/bull.config';
     ResumeBuilderModule,
     ResourcesModule,
     JobMatchModule,
+    BillingModule,
+    ReferralsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

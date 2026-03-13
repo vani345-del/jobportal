@@ -40,8 +40,8 @@ export class UserSubscription {
   @Column({ type: 'timestamp' })
   start_date: Date;
 
-  @Column({ type: 'timestamp' })
-  end_date: Date;
+  @Column({ type: 'timestamp', nullable: true })
+  end_date: Date | null;
 
   @Column({
     type: 'enum',
@@ -49,6 +49,21 @@ export class UserSubscription {
     default: SubscriptionStatus.ACTIVE,
   })
   status: SubscriptionStatus;
+
+  @Column({ nullable: true })
+  invoice_url: string;
+
+  @Column({ name: 'referrer_id', type: 'varchar', nullable: true })
+  referrer_id: string;
+
+  @Column({ name: 'referral_amount', type: 'decimal', precision: 10, scale: 2, nullable: true })
+  referral_amount: number;
+
+  @Column({ name: 'paid_amount', type: 'decimal', precision: 10, scale: 2, nullable: true })
+  paid_amount: number;
+
+  @Column({ name: 'transaction_id', type: 'varchar', nullable: true })
+  transaction_id: string;
 
   @CreateDateColumn()
   created_at: Date;

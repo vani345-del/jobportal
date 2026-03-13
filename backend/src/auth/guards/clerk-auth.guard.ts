@@ -33,8 +33,21 @@ export class ClerkAuthGuard implements CanActivate {
     }
 
     try {
+      // Verify the token first
       const sessionClaims = await this.clerkClient.verifyToken(token);
-      request['user'] = sessionClaims;
+
+      // Extract user ID from the token
+      const userId = sessionClaims.sub;
+
+      // Fetch full user profile from Clerk API
+      const fullUser = await this.clerkClient.users.getUser(userId);
+
+      // Attach full user object to request (includes email, name, phone, etc.)
+      request['user'] = {
+        ...sessionClaims,
+        ...fullUser,
+      };
+
       return true;
     } catch (err) {
       console.error('Clerk Token Verification Error:', err.message);

@@ -50,7 +50,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
     const [showLocationSuggestions, setShowLocationSuggestions] = useState(false);
     const [salaryMin, setSalaryMin] = useState<string>('');
     const [salaryMax, setSalaryMax] = useState<string>('');
-    const [salaryCurrency, setSalaryCurrency] = useState<string>('All currencies');
+    const [salaryCurrency, setSalaryCurrency] = useState<string>('USD');
     const [h1bSponsorship, setH1bSponsorship] = useState(false);
 
     const [skillSearch, setSkillSearch] = useState('');
@@ -551,10 +551,8 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                     onChange={(e) => setSalaryCurrency(e.target.value)}
                                     className="w-full mt-2 border rounded-md h-10 px-3 text-sm focus:border-[#059669] outline-none"
                                 >
-                                    <option value="All currencies">All currencies</option>
                                     <option value="USD">USD ($)</option>
-                                    <option value="EUR">EUR (€)</option>
-                                    <option value="INR">INR (₹)</option>
+                                    <option value="All currencies">All currencies</option>
                                 </select>
                             </div>
 

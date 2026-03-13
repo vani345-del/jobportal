@@ -281,7 +281,7 @@ export default function AuthorInterviewsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F3F1E4]">
+    <div className="min-h-screen bg-[#FDFCF7]">
       <AuthorNavbar />
 
       <main className="max-w-[1440px] mx-auto px-6 lg:px-12 py-12 lg:py-16">

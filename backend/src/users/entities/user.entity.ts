@@ -2,6 +2,7 @@ import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, JoinColum
 import { Role } from './role.entity';
 import { UserSubscription } from './user-subscription.entity';
 import { Resume } from '../../profile/entities/resume.entity';
+import { Referral } from './referral.entity';
 
 @Entity({ name: 'users', schema: 'cp' })
 export class User {
@@ -78,6 +79,18 @@ export class User {
     @Column({ default: false })
     onboarding_completed: boolean;
 
+    @Column({ nullable: true, unique: true })
+    referral_code: string;
+
+    @Column('decimal', { precision: 5, scale: 2, default: 10.00 })
+    commission_percentage: number;
+
+    @Column('decimal', { precision: 10, scale: 2, default: 0.00 })
+    commission_balance: number;
+
+    @Column({ default: 0 })
+    referral_click_count: number;
+
     @CreateDateColumn()
     created_at: Date;
 
@@ -93,4 +106,7 @@ export class User {
 
     @OneToMany(() => Resume, (resume) => resume.user)
     resumes: Resume[];
+
+    @OneToMany(() => Referral, (referral) => referral.referrer)
+    referrals: Referral[];
 }

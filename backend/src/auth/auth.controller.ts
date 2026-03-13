@@ -4,52 +4,125 @@ import { ClerkAuthGuard } from './guards/clerk-auth.guard';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private usersService: UsersService) {}
+  constructor(private usersService: UsersService) { }
 
   @Post('sync')
   @UseGuards(ClerkAuthGuard)
   async syncUser(@Req() req: any) {
-    const clerkUser = req.user;
+    try {
+      const clerkUser = req.user;
 
-    const email = clerkUser.email || clerkUser.primary_email_address;
-    const name = clerkUser.name || clerkUser.full_name || 'User';
-    const contactNumber = clerkUser.contactNumber;
+      // Extract email - support both JWT template format and API format
+      const email = clerkUser.emailAddresses?.[0]?.emailAddress // From Clerk API (camelCase)
+        || clerkUser.email_addresses?.[0]?.email_address // From JWT template (snake_case)
+        || clerkUser.email // From JWT template
+        || clerkUser.primaryEmailAddress?.emailAddress; // From Clerk API
 
-    const { user, isNewUser } = await this.usersService.findOrCreateByClerkId(
-      clerkUser.sub,
-      email,
-      name,
-      contactNumber,
-    );
+      // Extract name - support both formats
+      const firstName = clerkUser.firstName || clerkUser.first_name || '';
+      const lastName = clerkUser.lastName || clerkUser.last_name || '';
+      const name = (firstName || lastName)
+        ? `${firstName} ${lastName}`.trim()
+        : clerkUser.fullName || clerkUser.full_name || 'User';
 
-    const activeSub =
-      user.subscriptions?.find((s) => s.status === 'active')?.subscription
-        ?.name || 'free';
+      console.log('[AuthController] Extracted user data:', {
+        firstName,
+        lastName,
+        name,
+        email,
+        rawClerkUser: JSON.stringify(clerkUser, null, 2)
+      });
 
-    return {
-      user: {
-        id: user.id,
-        role: user.role?.name || 'student',
-        subscription: activeSub,
-        onboardingCompleted: user.onboarding_completed,
-      },
-      isNewUser,
-      token: req.headers.authorization?.split(' ')[1] || '',
-    };
+      // Extract contact number - support both formats
+      const contactNumber = clerkUser.phoneNumbers?.[0]?.phoneNumber // From Clerk API (camelCase)
+        || clerkUser.phone_numbers?.[0]?.phone_number // From JWT template (snake_case)
+        || clerkUser.contactNumber;
+
+      // Extract referral code from cookie
+      const referralCode = req.cookies?.careerpanda_ref || null;
+
+      console.log('[AuthController] Cookie check:', {
+        allCookies: req.cookies,
+        referralCode: referralCode,
+        hasCookies: !!req.cookies,
+        cookieKeys: req.cookies ? Object.keys(req.cookies) : []
+      });
+
+      console.log('[AuthController] Syncing user:', {
+        clerkId: clerkUser.sub || clerkUser.id,
+        email,
+        name,
+        firstName,
+        lastName,
+        referralCode,
+        clerkUserKeys: Object.keys(clerkUser)
+      });
+
+      if (!email) {
+        console.error('[AuthController] No email found in Clerk user object:', clerkUser);
+        throw new Error('Email is required but not provided by Clerk. Please configure JWT template in Clerk Dashboard.');
+      }
+
+      const { user, isNewUser } = await this.usersService.findOrCreateByClerkId(
+        clerkUser.sub || clerkUser.id,
+        email,
+        name,
+        contactNumber,
+        referralCode,
+      );
+
+      console.log('[AuthController] User synced successfully:', {
+        userId: user.id,
+        isNewUser,
+        onboardingCompleted: user.onboarding_completed
+      });
+
+      const activeSub =
+        user.subscriptions?.find((s) => s.status === 'active')?.subscription
+          ?.name || 'free';
+
+      return {
+        user: {
+          id: user.id,
+          role: user.role?.name || 'student',
+          subscription: activeSub,
+          onboardingCompleted: user.onboarding_completed,
+        },
+        isNewUser,
+        token: req.headers.authorization?.split(' ')[1] || '',
+      };
+    } catch (error) {
+      console.error('[AuthController] Error syncing user:', error);
+      throw error;
+    }
   }
 
   @Patch('onboarding/complete')
   @UseGuards(ClerkAuthGuard)
   async completeOnboarding(@Req() req: any) {
     const clerkUser = req.user;
-    console.log('Completing onboarding for user:', clerkUser.sub);
+    console.log('Completing onboarding for user:', clerkUser.sub || clerkUser.id);
 
-    const email = clerkUser.email || clerkUser.primary_email_address;
-    const name = clerkUser.name || clerkUser.full_name || 'User';
-    const contactNumber = clerkUser.contactNumber;
+    // Extract email - support both JWT template format and API format
+    const email = clerkUser.emailAddresses?.[0]?.emailAddress // From Clerk API (camelCase)
+      || clerkUser.email_addresses?.[0]?.email_address // From JWT template (snake_case)
+      || clerkUser.email // From JWT template
+      || clerkUser.primaryEmailAddress?.emailAddress; // From Clerk API
+
+    // Extract name - support both formats
+    const firstName = clerkUser.firstName || clerkUser.first_name || '';
+    const lastName = clerkUser.lastName || clerkUser.last_name || '';
+    const name = (firstName || lastName)
+      ? `${firstName} ${lastName}`.trim()
+      : clerkUser.fullName || clerkUser.full_name || 'User';
+
+    // Extract contact number - support both formats
+    const contactNumber = clerkUser.phoneNumbers?.[0]?.phoneNumber // From Clerk API (camelCase)
+      || clerkUser.phone_numbers?.[0]?.phone_number // From JWT template (snake_case)
+      || clerkUser.contactNumber;
 
     const user = await this.usersService.completeOnboarding(
-      clerkUser.sub,
+      clerkUser.sub || clerkUser.id,
       email,
       name,
       contactNumber,

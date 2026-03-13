@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useUser, useAuth } from '@clerk/clerk-react';
 import { useSSO } from '../context/SSOContext';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../config/api';
 
@@ -20,14 +20,23 @@ export default function UserSync() {
     const { user, isLoaded: userLoaded } = useUser();
     const { getToken, isLoaded: authLoaded } = useAuth();
     const navigate = useNavigate();
-    const location = useLocation();
     const { isProcessingSSO } = useSSO();
     const [synced, setSynced] = useState(false);
 
+    // Guard against multiple sync attempts
+    const hasSyncedRef = useRef(false);
+
     useEffect(() => {
         const syncUser = async () => {
+            // Prevent multiple sync attempts
+            if (hasSyncedRef.current) {
+                return;
+            }
+
             if (userLoaded && authLoaded && user && !synced && !isProcessingSSO) {
                 try {
+                    hasSyncedRef.current = true;
+
                     const token = await getToken();
 
                     const response = await axios.post<SyncResponse>(
@@ -37,6 +46,7 @@ export default function UserSync() {
                             headers: {
                                 Authorization: `Bearer ${token}`,
                             },
+                            withCredentials: true, // Enable sending cookies
                         }
                     );
 
@@ -48,7 +58,8 @@ export default function UserSync() {
                     localStorage.setItem('userRole', userData.role);
 
                     // Check if we should redirect to onboarding
-                    const isOnboardingRoute = location.pathname.startsWith('/onboarding');
+                    // Use window.location.pathname to avoid dependency on location hook
+                    const isOnboardingRoute = window.location.pathname.startsWith('/onboarding');
 
                     // Redirect to onboarding if:
                     // 1. User is new OR onboarding not completed
@@ -59,6 +70,7 @@ export default function UserSync() {
                     }
                 } catch (error) {
                     console.error('Failed to sync user:', error);
+                    hasSyncedRef.current = false; // Reset on error to allow retry
                 }
             }
         };

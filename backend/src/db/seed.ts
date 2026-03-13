@@ -4,6 +4,7 @@ import { Role } from '../users/entities/role.entity';
 import { User } from '../users/entities/user.entity';
 import { UserSubscription } from '../users/entities/user-subscription.entity';
 import { Subscription } from '../users/entities/subscription.entity';
+import { SubscriptionConfiguration } from '../users/entities/subscription-configuration.entity';
 
 import { Resume } from '../profile/entities/resume.entity';
 import { Experience } from '../profile/entities/experience.entity';
@@ -20,7 +21,7 @@ const AppDataSource = new DataSource({
   type: 'postgres',
   url: process.env.DATABASE_URL,
   // schema removed, using entity decorators
-  synchronize: true,
+  synchronize: false,
   logging: true,
   entities: [
     Role,
@@ -30,6 +31,8 @@ const AppDataSource = new DataSource({
     Resume,
     Experience,
     Project,
+    Subscription,
+    SubscriptionConfiguration,
     ResumeTemplate,
     CoverLetterTemplate,
   ],

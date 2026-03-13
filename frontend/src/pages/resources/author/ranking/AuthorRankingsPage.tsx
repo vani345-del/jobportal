@@ -6,9 +6,11 @@ import { fetchAuthorPosts, deletePost } from '../../services/authorService';
 import { fetchPublicRankings } from '../../services/resourceService';
 import type { Post } from '../../services/resourceService';
 import {
-  MoreVertical, Eye, Heart, Trophy,
-  Trash2, Pencil, List
+  Plus, MoreVertical, Eye, Heart, Trophy,
+  Edit, Trash2, ChevronDown, Pencil, List
 } from 'lucide-react';
+
+const DEFAULT_IMAGE = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1773031224/Frame_4577_1_1_hwot7d.png';
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 
@@ -16,6 +18,14 @@ function fmtNum(n: number) {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
   if (n >= 1_000) return (n / 1_000).toFixed(1) + 'k';
   return String(n);
+}
+
+function timeAgo(d: string) {
+  const s = Math.floor((Date.now() - new Date(d).getTime()) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -261,6 +271,8 @@ export default function AuthorRankingsPage() {
   const [loadingMy, setLoadingMy] = useState(true);
   const [loadingComm, setLoadingComm] = useState(true);
 
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [openMenu, setOpenMenu] = useState<number | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<Post | null>(null);
 
@@ -272,7 +284,7 @@ export default function AuthorRankingsPage() {
     setLoadingMy(true);
     try {
       const res = await fetchAuthorPosts(
-        { page: myPage, limit: LIMIT, postType: 'ranking' },
+        { page: myPage, limit: LIMIT, postType: 'ranking', search: search || undefined, status: statusFilter as any || undefined },
         token,
       );
       const filtered = (res.data ?? []).filter((p: any) => p.postType === 'ranking');
@@ -280,7 +292,7 @@ export default function AuthorRankingsPage() {
       setMyTotal(res.total ?? 0);
     } catch { /* */ }
     setLoadingMy(false);
-  }, [getToken, myPage]);
+  }, [getToken, myPage, search, statusFilter]);
 
   const loadCommunity = useCallback(async () => {
     setLoadingComm(true);
@@ -310,7 +322,7 @@ export default function AuthorRankingsPage() {
   const commTotalPages = Math.ceil(communityTotal / LIMIT);
 
   return (
-    <div className="min-h-screen bg-[#F3F1E4]">
+    <div className="min-h-screen bg-[#FDFCF7]">
       <AuthorNavbar />
 
       <main className="max-w-[1400px] mx-auto px-6 lg:px-8 py-8 lg:py-10">
@@ -344,9 +356,9 @@ export default function AuthorRankingsPage() {
               ) : myRankings.length === 0 ? (
                 <div className="bg-white rounded-2xl border-2 border-dashed border-gray-100 p-16 text-center">
                   <p className="font-semibold text-gray-800 text-lg">No rankings yet</p>
-                  <Link to="/author/resources/rankings/new" className="text-[#059669] font-semibold text-sm mt-2 hover:underline block">
+                  <button onClick={() => navigate('/author/resources/rankings/new')} className="text-[#059669] font-semibold text-sm mt-2 hover:underline">
                     Create your first ranking →
-                  </Link>
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-4">

@@ -20,7 +20,7 @@ export default function SSOCallback() {
                 try {
                     const token = await getToken();
                     const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
-                    
+
                     const response = await axios.post(
                         `${baseUrl}/api/auth/sync`,
                         {},
@@ -28,11 +28,12 @@ export default function SSOCallback() {
                             headers: {
                                 Authorization: `Bearer ${token}`,
                             },
+                            withCredentials: true, // Enable sending cookies
                         }
                     );
 
                     const { isNewUser, user } = response.data;
-                    
+
                     // Store onboarding status
                     localStorage.setItem('onboardingCompleted', String(user.onboardingCompleted));
 

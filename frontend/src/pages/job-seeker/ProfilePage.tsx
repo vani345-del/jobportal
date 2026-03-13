@@ -83,6 +83,7 @@ interface ProfileHeaderProps {
     onAvatarChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
     isAvatarUploading: boolean;
     avatarInputRef: React.RefObject<HTMLInputElement>;
+    navigate: (path: string) => void;
 }
 
 function ProfileHeader({
@@ -91,7 +92,8 @@ function ProfileHeader({
     onAvatarClick,
     onAvatarChange,
     isAvatarUploading,
-    avatarInputRef
+    avatarInputRef,
+    navigate
 }: ProfileHeaderProps) {
     // Derived data
     // Handle both camelCase (type) and snake_case (runtime api response)
@@ -148,7 +150,7 @@ function ProfileHeader({
         return (
             <div className="w-full">
                 <div className="w-full bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 p-2">
-                    {/* Banner Placeholder — shown when user has no profile details yet */}
+                    {/* Banner Placeholder ï¿½ shown when user has no profile details yet */}
                     <div className="relative rounded-xl overflow-hidden">
                         <div className="w-full h-28 md:h-36 bg-gradient-to-r from-gray-100 to-gray-200" />
                         {/* Avatar overlapping banner */}
@@ -282,6 +284,27 @@ function ProfileHeader({
                                         <span>{activeStatus}</span>
                                     </div>
                                 )}
+                            </div>
+                            {/* Billing & Referrals navigation */}
+                            <div className="flex gap-2 mt-4">
+                                <button
+                                    onClick={() => navigate('/billing')}
+                                    className="px-3 py-1 rounded-full border border-gray-200 bg-white text-[#059669] hover:bg-green-50 text-sm font-medium"
+                                >
+                                    Billing
+                                </button>
+                                <button
+                                    onClick={() => navigate('/pricing')}
+                                    className="px-3 py-1 rounded-full border border-gray-200 bg-white text-[#059669] hover:bg-green-50 text-sm font-medium"
+                                >
+                                    Pricing
+                                </button>
+                                <button
+                                    onClick={() => navigate('/referrals')}
+                                    className="px-3 py-1 rounded-full border border-gray-200 bg-white text-[#059669] hover:bg-green-50 text-sm font-medium"
+                                >
+                                    Referrals
+                                </button>
                             </div>
                         </div>
 
@@ -511,13 +534,14 @@ export default function ProfilePage() {
             window.removeEventListener('resize', measureOverflow);
         };
     }, [experiences, projects]);
-    const navigate = useNavigate();
+    // 'navigate' is now passed as a prop from ProfilePage
     const isLoading = status === 'loading';
     const { getToken, isSignedIn } = useAuth();
     const [activeModal, setActiveModal] = useState<string | null>(null);
     const [isAvatarUploading, setIsAvatarUploading] = useState(false);
     const avatarInputRef = useRef<HTMLInputElement | null>(null);
     const [defaultResume, setDefaultResume] = useState<any>(null);
+        const navigate = useNavigate();
     const [isCreatingResume, setIsCreatingResume] = useState(false);
     const [resumeAutoCreated, setResumeAutoCreated] = useState(false);
     const [uploadedResumes, setUploadedResumes] = useState<any[]>([]);
@@ -816,6 +840,7 @@ export default function ProfilePage() {
                                     onAvatarChange={handleAvatarChange}
                                     isAvatarUploading={isAvatarUploading}
                                     avatarInputRef={avatarInputRef as React.RefObject<HTMLInputElement>}
+                                    navigate={navigate}
                                 />
 
                                 {/* About Section */}
@@ -1292,7 +1317,7 @@ export default function ProfilePage() {
 
                                                         {(pub.journal || pub.volume || pub.issue) && (
                                                             <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
-                                                                {pub.journal || 'Journal'}{pub.volume ? ` • Vol ${pub.volume}` : ''}{pub.issue ? ` • Issue ${pub.issue}` : ''}
+                                                                {pub.journal || 'Journal'}{pub.volume ? ` ï¿½ Vol ${pub.volume}` : ''}{pub.issue ? ` ï¿½ Issue ${pub.issue}` : ''}
                                                             </p>
                                                         )}
 
@@ -1358,7 +1383,7 @@ export default function ProfilePage() {
                                         {completionPercent === 100 && !defaultResume && isCreatingResume && (
                                             <div className="flex items-center gap-2 p-2 rounded-xl border border-[#D1FAE5] bg-[#F0FDF4]">
                                                 <span className="inline-block w-4 h-4 border-2 border-[#059669] border-t-transparent rounded-full animate-spin shrink-0" />
-                                                <p className="text-[10px] text-[#059669] font-medium">Creating your default resume…</p>
+                                                <p className="text-[10px] text-[#059669] font-medium">Creating your default resumeï¿½</p>
                                             </div>
                                         )}
 
@@ -1444,7 +1469,7 @@ export default function ProfilePage() {
                                                         disabled={settingDefaultId === resume.id}
                                                         className="text-[11px] font-semibold text-[#059669] hover:underline disabled:opacity-50"
                                                     >
-                                                        {settingDefaultId === resume.id ? 'Setting…' : 'Set as Default'}
+                                                        {settingDefaultId === resume.id ? 'Settingï¿½' : 'Set as Default'}
                                                     </button>
                                                 </div>
                                             </div>
@@ -1478,7 +1503,7 @@ export default function ProfilePage() {
                                             {isUploadingResume ? (
                                                 <div className="flex items-center gap-2 py-1">
                                                     <span className="w-4 h-4 border-2 border-[#059669] border-t-transparent rounded-full animate-spin" />
-                                                    <span className="text-[11px] text-[#059669] font-medium">Uploading…</span>
+                                                    <span className="text-[11px] text-[#059669] font-medium">Uploadingï¿½</span>
                                                 </div>
                                             ) : (
                                                 <>

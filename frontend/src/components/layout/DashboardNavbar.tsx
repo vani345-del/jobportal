@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { PenSquare } from 'lucide-react';
 
 import {
@@ -20,9 +20,16 @@ import {
     User,
     Menu,
     X,
-    ChevronDown
+    ChevronDown,
+    Settings,
+    LogOut,
+    CreditCard,
+    Users2,
+    DollarSign
 } from 'lucide-react';
+import { useAuth } from '@clerk/clerk-react';
 import logo from '../../assets/finallogo.png';
+import { getRoleNavigationConfig } from '../../config/roleNavigationConfig';
 
 export default function DashboardNavbar() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -30,9 +37,19 @@ export default function DashboardNavbar() {
     const [isResourcesOpen, setIsResourcesOpen] = useState(false);
     const careerHubRef = useRef<HTMLDivElement>(null);
     const resourcesRef = useRef<HTMLDivElement>(null);
+    const profileRef = useRef<HTMLDivElement>(null);
     const location = useLocation();
+    const navigate = useNavigate();
+    const { signOut } = useAuth();
+    const [isProfileOpen, setIsProfileOpen] = useState(false);
+
     const isActive = (path: string) => location.pathname === path;
-    const isAuthor = localStorage.getItem('userRole') === 'author';
+
+    // Get role-based configuration
+    const userRole = localStorage.getItem('userRole');
+    const roleConfig = getRoleNavigationConfig(userRole);
+    const isAuthor = userRole === 'author';
+
     const isAuthorRoute = location.pathname.startsWith('/author/resources');
     const isCareerHubActive = ['/job-match', '/ats-check', '/cover-letters'].some((p) =>
         location.pathname.startsWith(p)
@@ -50,6 +67,9 @@ export default function DashboardNavbar() {
             if (resourcesRef.current && !resourcesRef.current.contains(e.target as Node)) {
                 setIsResourcesOpen(false);
             }
+            if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+                setIsProfileOpen(false);
+            }
         };
         document.addEventListener('mousedown', handleClickOutside);
         return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -59,6 +79,7 @@ export default function DashboardNavbar() {
     useEffect(() => {
         setIsCareerHubOpen(false);
         setIsResourcesOpen(false);
+        setIsProfileOpen(false);
     }, [location.pathname]);
 
     const navItemsBefore = [
@@ -72,9 +93,21 @@ export default function DashboardNavbar() {
     const navItemsAfter = [
         { label: 'Consultation', path: '/consultation', icon: MessageCircleQuestion },
         { label: 'Success Stories', path: '/success-stories', icon: Star },
-        ...(!isAuthor ? [{ label: 'Notification', path: '/notifications', icon: Bell }] : []),
-        ...(!isAuthor ? [{ label: 'Profile', path: '/profile', icon: User }] : []),
+        ...(roleConfig.showNotifications ? [{ label: 'Notification', path: '/notifications', icon: Bell }] : []),
     ];
+
+    const profileMenuItems = [
+        { label: 'Profile', path: roleConfig.profilePath, icon: User },
+        { label: 'Billing', path: '/billing', icon: CreditCard },
+        { label: 'Pricing', path: '/pricing', icon: DollarSign },
+        { label: 'Referrals', path: '/referrals', icon: Users2 },
+    ];
+
+    const handleLogOut = async () => {
+        setIsProfileOpen(false);
+        await signOut();
+        navigate('/');
+    };
 
     const allMobileItems = [...navItemsBefore, ...navItemsAfter];
 
@@ -250,6 +283,56 @@ export default function DashboardNavbar() {
                                 </span>
                             </Link>
                         )}
+
+                        {/* Profile Dropdown */}
+                        <div ref={profileRef} className="relative ml-2">
+                            <button
+                                onClick={() => setIsProfileOpen(!isProfileOpen)}
+                                className={`flex flex-col items-center justify-center px-1.5 xl:px-3 py-2 rounded-lg transition-all duration-200 group min-w-[65px] xl:min-w-[80px]
+                                ${isActive(roleConfig.profilePath) || isProfileOpen ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
+                            >
+                                <div className="flex items-center gap-0.5 mb-1">
+                                    <User size={20} strokeWidth={isActive(roleConfig.profilePath) ? 2.5 : 2}
+                                        className={`transition-transform group-hover:scale-110 xl:w-6 xl:h-6 ${isActive(roleConfig.profilePath) ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                    />
+                                    <ChevronDown size={12}
+                                        className={`transition-transform ${isProfileOpen ? 'rotate-180' : ''} ${isActive(roleConfig.profilePath) ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                    />
+                                </div>
+                                <span className={`text-[9px] xl:text-[11px] font-medium whitespace-nowrap ${isActive(roleConfig.profilePath) ? 'font-bold' : ''}`}>
+                                    Profile
+                                </span>
+                            </button>
+
+                            {isProfileOpen && (
+                                <div className="absolute right-0 top-full mt-1 w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[100]">
+                                    {profileMenuItems.map((item) => {
+                                        const Icon = item.icon;
+                                        return (
+                                            <Link
+                                                key={item.label}
+                                                to={item.path}
+                                                onClick={() => setIsProfileOpen(false)}
+                                                className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                                            >
+                                                <Icon className={`w-4 h-4 ${isActive(item.path) ? 'text-[#059669]' : 'text-gray-500'}`} />
+                                                <span className={isActive(item.path) ? 'text-[#059669] font-semibold' : ''}>
+                                                    {item.label}
+                                                </span>
+                                            </Link>
+                                        );
+                                    })}
+                                    <div className="my-1 border-t border-gray-100" />
+                                    <button
+                                        onClick={handleLogOut}
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors text-left"
+                                    >
+                                        <LogOut className="w-4 h-4 text-red-500" />
+                                        Log Out
+                                    </button>
+                                </div>
+                            )}
+                        </div>
                     </div>
 
                     {/* Mobile Menu Toggle */}
@@ -282,6 +365,34 @@ export default function DashboardNavbar() {
                                 </Link>
                             );
                         })}
+
+                        {/* Mobile Profile Section */}
+                        {!isAuthor && (
+                            <div className="mt-2 border-t border-gray-100 pt-3">
+                                <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
+                                    Account
+                                </div>
+                                {profileMenuItems.map((item) => (
+                                    <Link
+                                        key={item.label}
+                                        to={item.path}
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
+                                        ${isActive(item.path) ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                                    >
+                                        <item.icon size={20} />
+                                        {item.label}
+                                    </Link>
+                                ))}
+                                <button
+                                    onClick={handleLogOut}
+                                    className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-red-600 hover:bg-red-50 transition-colors"
+                                >
+                                    <LogOut size={20} />
+                                    Log Out
+                                </button>
+                            </div>
+                        )}
                         {/* Author Portal — mobile, only for authors */}
                         {isAuthor && (
                             <div className="mt-2 border-t border-gray-100 pt-3">

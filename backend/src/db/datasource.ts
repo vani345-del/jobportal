@@ -3,6 +3,8 @@ import { config } from 'dotenv';
 import { join } from 'path';
 
 import { User } from '../users/entities/user.entity';
+import { Referral } from '../users/entities/referral.entity';
+import { SubscriptionConfiguration } from '../users/entities/subscription-configuration.entity';
 import { Role } from '../users/entities/role.entity';
 import { Subscription } from '../users/entities/subscription.entity';
 import { UserSubscription } from '../users/entities/user-subscription.entity';
@@ -37,6 +39,8 @@ import { Follower } from '../resources/entities/follower.entity';
 import { ListPost } from '../resources/entities/list-post.entity';
 import { ListItem } from '../resources/entities/list-item.entity';
 import { JobMatchResult } from '../job-match/entities/job-match-result.entity';
+import { ConfigKey } from '../config/entities/config-key.entity';
+import { Transaction } from '../billing/entities/transaction.entity';
 
 config();
 
@@ -78,6 +82,10 @@ export const connectionSource = new DataSource({
     Skill,
     ProfileSkill,
     Degree,
+    // Added SubscriptionConfiguration entity
+    SubscriptionConfiguration,
+    // Added Referral entity
+    Referral,
     FieldOfStudy,
     Industry,
     JobRole,
@@ -100,6 +108,8 @@ export const connectionSource = new DataSource({
     ListPost,
     ListItem,
     JobMatchResult,
+    ConfigKey,
+    Transaction,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development

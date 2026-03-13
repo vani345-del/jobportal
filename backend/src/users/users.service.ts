@@ -6,6 +6,7 @@ import { Role } from './entities/role.entity';
 import { Subscription } from './entities/subscription.entity';
 import { UserSubscription, SubscriptionStatus } from './entities/user-subscription.entity';
 import { Resume } from '../profile/entities/resume.entity';
+import { Referral, ReferralStatus } from './entities/referral.entity';
 
 @Injectable()
 export class UsersService {
@@ -20,9 +21,11 @@ export class UsersService {
         private userSubscriptionRepository: Repository<UserSubscription>,
         @InjectRepository(Resume)
         private resumeRepository: Repository<Resume>,
+        @InjectRepository(Referral)
+        private referralRepository: Repository<Referral>,
     ) { }
 
-    async findOrCreateByClerkId(clerkId: string, email: string, name: string, contactNumber?: string): Promise<{ user: User; isNewUser: boolean }> {
+    async findOrCreateByClerkId(clerkId: string, email: string, name: string, contactNumber?: string, referralCode?: string): Promise<{ user: User; isNewUser: boolean }> {
 
         let user = await this.usersRepository.findOne({
             where: { clerk_user_id: clerkId },
@@ -83,23 +86,63 @@ export class UsersService {
                         contact_number: contactNumber,
                         role_id: defaultRole.id,
                         onboarding_completed: false,
+                        commission_percentage: 10, // Default 10% commission for all users
                     });
                     console.log('Attempting to save new user:', user);
                     user = await this.usersRepository.save(user);
-                    console.log('New user saved successfully. ID:', user.id);
+                    console.log('New user saved successfully. ID:', user.id, 'Commission:', user.commission_percentage);
 
-                    // Assign default free subscription
-                    const freeSub = await this.subscriptionRepository.findOne({ where: { name: 'free' } });
-                    if (freeSub) {
-                        const userSub = this.userSubscriptionRepository.create({
-                            user: user,
-                            subscription: freeSub,
-                            start_date: new Date(),
-                            end_date: new Date(Date.now() + freeSub.duration_days * 24 * 60 * 60 * 1000),
-                            status: SubscriptionStatus.ACTIVE,
-                        });
-                        await this.userSubscriptionRepository.save(userSub);
-                        console.log('Subscription saved for user:', user.id);
+                    // Assign default free subscription (check if not already exists)
+                    const existingSubscription = await this.userSubscriptionRepository.findOne({
+                        where: { user: { id: user.id } }
+                    });
+
+                    if (!existingSubscription) {
+                        const freeSub = await this.subscriptionRepository.findOne({ where: { name: 'free' } });
+                        if (freeSub) {
+                            // Look up referrer and calculate referral amount if referral code provided
+                            let referrerId: string | null = null;
+                            let referralAmount: number | null = null;
+
+                            if (referralCode) {
+                                const referrer = await this.usersRepository.findOne({
+                                    where: { referral_code: referralCode }
+                                });
+                                if (referrer && referrer.id !== user.id) {
+                                    referrerId = referrer.id.toString();
+                                    // Calculate commission based on subscription price and referrer's commission percentage
+                                    const commissionPercentage = referrer.commission_percentage || 10;
+                                    referralAmount = (Number(freeSub.price) * commissionPercentage) / 100;
+                                    console.log(`[UsersService] Referrer found: ${referrerId}, commission: ${commissionPercentage}%, amount: ${referralAmount}`);
+                                }
+                            }
+
+                            const userSub = this.userSubscriptionRepository.create({
+                                user_id: user.id,
+                                subscription_id: freeSub.id,
+                                start_date: new Date(),
+                                end_date: new Date(Date.now() + freeSub.duration_days * 24 * 60 * 60 * 1000),
+                                status: SubscriptionStatus.ACTIVE,
+                                referrer_id: referrerId,
+                                referral_amount: referralAmount,
+                            });
+                            const savedUserSub = await this.userSubscriptionRepository.save(userSub);
+                            console.log('Subscription saved for user:', user.id, 'with referrer_id:', referrerId, 'referral_amount:', referralAmount);
+
+                            // Create referral attribution if referral code provided
+                            // Pass the subscription PLAN ID (freeSub.id), not the user_subscription record ID
+                            if (referralCode) {
+                                console.log('[UsersService] Creating referral attribution with subscription plan ID:', freeSub.id);
+                                try {
+                                    await this.createReferralAttribution(user.id, referralCode, freeSub.id);
+                                } catch (referralError) {
+                                    // Log error but don't crash user creation
+                                    console.error('[UsersService] Referral attribution failed but user creation will continue:', referralError.message);
+                                }
+                            }
+                        }
+                    } else {
+                        console.log('User already has a subscription, skipping creation');
                     }
 
                     // Create default resume immediately to prevent race conditions
@@ -150,21 +193,26 @@ export class UsersService {
                 console.log('User exists but has no subscription. Assigning default free subscription.');
                 const freeSub = await this.subscriptionRepository.findOne({ where: { name: 'free' } });
                 if (freeSub) {
-                    const userSub = this.userSubscriptionRepository.create({
-                        user: user,
-                        subscription: freeSub,
-                        start_date: new Date(),
-                        end_date: new Date(Date.now() + freeSub.duration_days * 24 * 60 * 60 * 1000),
-                        status: SubscriptionStatus.ACTIVE,
-                    });
-                    await this.userSubscriptionRepository.save(userSub);
-                    console.log('Default free subscription assigned to existing user.');
+                    try {
+                        const userSub = this.userSubscriptionRepository.create({
+                            user_id: user.id,
+                            subscription_id: freeSub.id,
+                            start_date: new Date(),
+                            end_date: new Date(Date.now() + freeSub.duration_days * 24 * 60 * 60 * 1000),
+                            status: SubscriptionStatus.ACTIVE,
+                        });
+                        await this.userSubscriptionRepository.save(userSub);
+                        console.log('Default free subscription assigned to existing user.');
 
-                    // Reload user to include the new subscription
-                    user = await this.usersRepository.findOne({
-                        where: { id: user.id },
-                        relations: ['role', 'subscriptions', 'subscriptions.subscription'],
-                    }) as User;
+                        // Reload user to include the new subscription
+                        user = await this.usersRepository.findOne({
+                            where: { id: user.id },
+                            relations: ['role', 'subscriptions', 'subscriptions.subscription'],
+                        }) as User;
+                    } catch (error) {
+                        // Log but don't throw - subscription might already exist from concurrent request
+                        console.log(`[Users] Subscription creation failed (might already exist): ${error.message}`);
+                    }
                 }
             }
 
@@ -279,5 +327,67 @@ export class UsersService {
         }
 
         return this.findByClerkId(clerkId) as Promise<User>;
+    }
+
+    private async createReferralAttribution(newUserId: number, referralCode: string, subscriptionId?: number): Promise<void> {
+        try {
+            console.log(`[createReferralAttribution] Starting - newUserId: ${newUserId}, referralCode: ${referralCode}, subscriptionId: ${subscriptionId}`);
+
+            // Find referrer by referral code
+            const referrer = await this.usersRepository.findOne({
+                where: { referral_code: referralCode }
+            });
+
+            if (!referrer) {
+                console.error(`[createReferralAttribution] VALIDATION FAILED: Referral code ${referralCode} not found in database`);
+                return;
+            }
+
+            console.log(`[createReferralAttribution] Found referrer: User ID ${referrer.id}`);
+
+            // Prevent self-referral
+            if (referrer.id === newUserId) {
+                console.error(`[createReferralAttribution] VALIDATION FAILED: Self-referral attempted by user ${newUserId}`);
+                return;
+            }
+
+            // Check if referral already exists (prevent duplicates)
+            const existingReferral = await this.referralRepository.findOne({
+                where: { referred_user_id: newUserId }
+            });
+
+            if (existingReferral) {
+                console.warn(`[createReferralAttribution] VALIDATION FAILED: Referral already exists for user ${newUserId}`);
+                return;
+            }
+
+            // Create referral record with TRIAL status and subscription_id
+            const referral = this.referralRepository.create({
+                referrer_id: referrer.id,
+                referred_user_id: newUserId,
+                status: ReferralStatus.TRIAL,
+                commission_amount: 0,
+                subscription_id: subscriptionId || null
+            });
+
+            console.log('[createReferralAttribution] Saving referral record:', referral);
+            const savedReferral = await this.referralRepository.save(referral);
+            console.log(`[createReferralAttribution] SUCCESS: Referral created - User ${newUserId} referred by User ${referrer.id}`, savedReferral);
+
+            // Increment referrer's click count after successful registration
+            referrer.referral_click_count = (referrer.referral_click_count || 0) + 1;
+            await this.usersRepository.save(referrer);
+            console.log(`[createReferralAttribution] Incremented click count for referrer ${referrer.id} to ${referrer.referral_click_count}`);
+
+            // Verify it was saved by querying it back
+            const verifyReferral = await this.referralRepository.findOne({
+                where: { referred_user_id: newUserId }
+            });
+            console.log('[createReferralAttribution] Verification query result:', verifyReferral);
+        } catch (error) {
+            console.error('[createReferralAttribution] ERROR:', error);
+            // Don't throw - log the error but allow user creation to continue
+            console.error('[createReferralAttribution] Referral attribution failed, but this should not block user creation');
+        }
     }
 }

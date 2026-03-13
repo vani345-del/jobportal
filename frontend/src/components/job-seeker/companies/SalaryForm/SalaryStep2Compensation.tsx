@@ -7,7 +7,7 @@ interface Step2Props {
     setFormData: React.Dispatch<React.SetStateAction<SalaryFormData>>;
 }
 
-const CURRENCY_OPTIONS = ['USD', 'INR', 'EUR', 'GBP', 'CAD', 'AUD', 'SGD', 'AED'];
+const CURRENCY_OPTIONS = ['USD'];
 
 const ADDITIONAL_PAY_OPTIONS = [
     'Bonus', 'Stock Options', 'Signing Bonus', 'Commission',

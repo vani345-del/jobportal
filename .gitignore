@@ -41,3 +41,19 @@ Thumbs.db
 # Project Specific
 .kiro/
 docs/
+
+# Temporary files
+*.sql
+*.tsbuildinfo
+tmp/
+temp/
+
+# Test files
+test_*.js
+check_*.js
+
+# Documentation (temporary)
+*_SUMMARY.md
+*_GUIDE.md
+*-analysis.md
+REBUILD_*.md

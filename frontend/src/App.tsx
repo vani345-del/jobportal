@@ -5,6 +5,7 @@ import Signup from './pages/Signup'
 import VerifyEmail from './pages/VerifyEmail'
 import ProtectedRoute from './components/ProtectedRoute'
 import Dashboard from './pages/job-seeker/Dashboard'
+import ReferralTracker from './components/ReferralTracker'
 import { OnboardingProvider } from './context/OnboardingContext'
 import { SSOProvider } from './context/SSOContext'
 import { ToastProvider } from './context/ToastContext'
@@ -15,6 +16,10 @@ import OnboardingSuccess from './pages/onboarding/OnboardingSuccess'
 import SSOCallback from './pages/SSOCallback'
 import UserSync from './components/UserSync'
 import ProfilePage from './pages/job-seeker/ProfilePage'
+import PricingPage from './pages/job-seeker/pricing/PricingPage'
+import BillingPage from './pages/job-seeker/billing/BillingPage'
+import PaymentCallbackPage from './pages/job-seeker/billing/PaymentCallbackPage'
+import ReferralsPage from './pages/job-seeker/referrals/ReferralsPage'
 import PlaceholderPage from './pages/job-seeker/PlaceholderPage'
 import JobPage from './pages/job-seeker/jobs/JobPage'
 import JobDetailsPage from './pages/job-seeker/jobs/JobDetailsPage'
@@ -75,6 +80,7 @@ import InterviewDetailPage from './pages/resources/public/InterviewDetailPage'
 export default function App() {
   return (
     <BrowserRouter>
+      <ReferralTracker />
       <SSOProvider>
         <UserSync />
         <ToastProvider>
@@ -84,6 +90,12 @@ export default function App() {
               <Route path="/" element={<Home />} />
               <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+
+              {/* Pricing, Billing, Referrals Routes */}
+              <Route path="/pricing" element={<ProtectedRoute><PricingPage /></ProtectedRoute>} />
+              <Route path="/billing" element={<ProtectedRoute><BillingPage /></ProtectedRoute>} />
+              <Route path="/payment-callback" element={<ProtectedRoute><PaymentCallbackPage /></ProtectedRoute>} />
+              <Route path="/referrals" element={<ProtectedRoute><ReferralsPage /></ProtectedRoute>} />
 
               <Route path="/onboarding">
                 <Route path="step-1" element={<ProtectedRoute><OnboardingOne /></ProtectedRoute>} />
@@ -161,11 +173,11 @@ export default function App() {
 
               {/* Public Marketing/Auth Routes */}
               <Route path="/features" element={<Home />} />
-              <Route path="/pricing" element={<Home />} />
               <Route path="/about" element={<Home />} />
               <Route path="/blog" element={<Home />} />
               <Route path="/sso-callback" element={<SSOCallback />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/signup" element={<Signup />} />
               <Route path="/register" element={<Signup />} />
               <Route path="/verify-email" element={<VerifyEmail />} />
             </Routes>

@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import * as express from 'express';
+import cookieParser from 'cookie-parser';
 
 async function bootstrap() {
   // Disable built-in body parser so we can set our own 10mb limit
@@ -10,6 +11,9 @@ async function bootstrap() {
   // Increase JSON / urlencoded body size limit (default 1mb is too small for base64 thumbnails)
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ limit: '10mb', extended: true }));
+
+  // Enable cookie parser to read cookies from requests
+  app.use(cookieParser());
 
   // Enable global validation pipe with transformation
   app.useGlobalPipes(
