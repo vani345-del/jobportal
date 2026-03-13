@@ -118,14 +118,14 @@ export class UsersService {
                             }
 
                             const userSub = this.userSubscriptionRepository.create({
-                                user: { id: user.id },
-                                subscription: { id: freeSub.id },
+                                user_id: user.id,
+                                subscription_id: freeSub.id,
                                 start_date: new Date(),
                                 end_date: new Date(Date.now() + freeSub.duration_days * 24 * 60 * 60 * 1000),
                                 status: SubscriptionStatus.ACTIVE,
                                 referrer_id: referrerId,
                                 referral_amount: referralAmount,
-                            });
+                            } as any);
                             const savedUserSub = await this.userSubscriptionRepository.save(userSub);
                             console.log('Subscription saved for user:', user.id, 'with referrer_id:', referrerId, 'referral_amount:', referralAmount);
 

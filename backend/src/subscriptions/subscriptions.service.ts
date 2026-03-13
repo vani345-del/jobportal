@@ -364,8 +364,8 @@ export class SubscriptionsService {
             }
 
             const newSub = transactionalManager.create(UserSubscription, {
-                user: { id: userId },
-                subscription: { id: plan.id },
+                user_id: userId,
+                subscription_id: plan.id,
                 start_date: new Date(),
                 // Paid plans last 30 days
                 end_date: new Date(new Date().getTime() + plan.duration_days * 24 * 60 * 60 * 1000),
@@ -375,7 +375,7 @@ export class SubscriptionsService {
                 transaction_id: paymentDetails.orderID || null,
                 referrer_id: referrerId,
                 referral_amount: referralAmount,
-            });
+            } as any);
 
             console.log(`[Subscriptions] Activating new subscription: ${plan.name} with invoice_url: ${invoiceUrl || paymentDetails.invoiceUrl || 'NULL'}, referrer_id: ${referrerId}, referral_amount: ${referralAmount}`);
             const result = await transactionalManager.save(UserSubscription, newSub);
