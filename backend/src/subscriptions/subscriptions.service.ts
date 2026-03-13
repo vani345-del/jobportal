@@ -364,8 +364,8 @@ export class SubscriptionsService {
             }
 
             const newSub = transactionalManager.create(UserSubscription, {
-                user_id: userId,
-                subscription_id: plan.id,
+                user: { id: userId },
+                subscription: { id: plan.id },
                 start_date: new Date(),
                 // Paid plans last 30 days
                 end_date: new Date(new Date().getTime() + plan.duration_days * 24 * 60 * 60 * 1000),

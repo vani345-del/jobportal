@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { fetchArticleBySlug, toggleLike, addComment, followAuthor, fetchPublicArticles } from '../services/resourceService';
 import type { Post } from '../services/resourceService';
-import { Heart, MessageCircle, Share2, Clock, Eye, Lock, ArrowLeft, UserPlus, FileText } from 'lucide-react';
+import { Heart, MessageCircle, Share2, Clock } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import Footer from '../../../components/layout/Footer';
 import {

@@ -2,9 +2,6 @@ import React from 'react';
 import { Image as ImageIcon, X, Plus, ChevronDown } from 'lucide-react';
 import { fetchPublicTerms } from '../../pages/resources/services/resourceService';
 
-// Kept for backward compat — actual slug exclusion is now derived from the `categories` prop
-const CORE_CATEGORY_SLUGS = new Set(['jobs-hiring', 'trending-topics', 'career-advice', 'strategy-growth']);
-
 export type PostType = 'article' | 'ranking' | 'interview';
 
 export interface SidebarData {
@@ -63,7 +60,7 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
         fetchPublicTerms(postType).then((terms) => {
             const extras = terms.filter(t => t.taxonomyCode === 'category' && !coreSlugSet.has(t.slug));
             setExtraDbCategories(extras);
-        }).catch(() => {});
+        }).catch(() => { });
     }, [postType, coreSlugSet]);
 
     // Close custom dropdown on outside click
@@ -204,11 +201,10 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                                     key={c.slug}
                                     type="button"
                                     onClick={() => toggleCategory(c.slug)}
-                                    className={`text-xs px-3 py-1.5 rounded-lg font-bold border transition-all ${
-                                        selected
+                                    className={`text-xs px-3 py-1.5 rounded-lg font-bold border transition-all ${selected
                                             ? 'bg-gray-900 text-white border-gray-900'
                                             : 'bg-white text-gray-500 border-gray-200 hover:border-gray-400'
-                                    }`}
+                                        }`}
                                 >
                                     {c.label}
                                 </button>

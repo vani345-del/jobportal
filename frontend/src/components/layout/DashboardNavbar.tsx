@@ -21,7 +21,6 @@ import {
     Menu,
     X,
     ChevronDown,
-    Settings,
     LogOut,
     CreditCard,
     Users2,
