@@ -10,7 +10,6 @@ import {
   Trash2, Pencil, List
 } from 'lucide-react';
 
-const _DEFAULT_IMAGE = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1773031224/Frame_4577_1_1_hwot7d.png';
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 
@@ -20,13 +19,6 @@ function fmtNum(n: number) {
   return String(n);
 }
 
-function timeAgo(_d: string) {
-  const s = Math.floor((Date.now() - new Date(d).getTime()) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
-}
 
 const STATUS_STYLE: Record<string, string> = {
   published: 'border-green-400 text-green-600',

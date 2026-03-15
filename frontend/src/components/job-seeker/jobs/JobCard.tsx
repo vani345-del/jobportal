@@ -12,7 +12,7 @@ import {
     Wallet,
     Star
 } from "lucide-react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import type { AppDispatch } from "../../../store";
 import { saveJob, unsaveJob } from "../../../store/slices/jobsSlice";
 import { fetchMyJobs, selectMyJobs, createJobTracking, updateJobStatus } from "../../../store/slices/myJobsSlice";
@@ -21,14 +21,12 @@ import { ConfirmationPopup } from "../../../pages/job-seeker/my-jobs/components/
 
 interface JobCardProps {
     job: any;
+    onCreateAIResume?: (job: any) => void;
 }
 
-export default function JobCard({ job }: JobCardProps) {
+export default function JobCard({ job, onCreateAIResume }: JobCardProps) {
     const navigate = useNavigate();
-    const location = useLocation();
 
-    // Detect if we're on the /jobs listing page (not /jobs/:id)
-    const _isJobsListPage = location.pathname === '/jobs' || (location.pathname.startsWith('/jobs') && !/^\/jobs\/\d/.test(location.pathname));
 
     // Handler for Cover Letter button (match JobDetailsPage flow)
     const handleCoverLetter = (e: React.MouseEvent) => {
@@ -44,10 +42,16 @@ export default function JobCard({ job }: JobCardProps) {
     };
 
     // Handler for Create AI Resume button
-    const handleCreateAIResume = (e: React.MouseEvent) => {
+    const handleCreateAIResumeInternal = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
         if (!job) return;
+
+        if (onCreateAIResume) {
+            onCreateAIResume(job);
+            return;
+        }
+
         const params = new URLSearchParams({
             jobId: job._rawId?.toString() || job.id?.toString() || '',
             jobTitle: job.role || job.job_title || '',
@@ -95,7 +99,6 @@ export default function JobCard({ job }: JobCardProps) {
 
     // ATS card color based on score
     const isGoodMatch = score >= 60;
-    const _atsCardBg = score >= 80 ? 'bg-[#DCFCE7]' : score >= 60 ? 'bg-[#FEF9C3]' : score > 0 ? 'bg-gray-100' : 'bg-gray-50';
     // Always green for the circle
     const atsStrokeColor = '#059669';
     const atsTextColor = score >= 80 ? 'text-[#059669]' : score >= 60 ? 'text-[#CA8A04]' : 'text-gray-500';
@@ -339,7 +342,7 @@ export default function JobCard({ job }: JobCardProps) {
                             <Bookmark size={16} className={isSaved ? 'fill-white' : ''} />
                         </button>
                         <button
-                            onClick={handleCreateAIResume}
+                            onClick={handleCreateAIResumeInternal}
                             className="h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 hover:bg-purple-50 transition-all"
                         >
                             <Star size={16} className="fill-[#8B5CF6]" />

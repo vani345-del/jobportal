@@ -69,8 +69,8 @@ vi.mock('react-router-dom', async () => {
 const createMockStore = (initialState = {}) => {
     return configureStore({
         reducer: {
-            jobs: (state = { savedJobs: [], ...initialState.jobs }) => state,
-            myJobs: (state = { jobs: [], loading: false, ...initialState.myJobs }) => state,
+            jobs: (state = { savedJobs: [], ...(initialState as any).jobs }) => state,
+            myJobs: (state = { jobs: [], loading: false, ...(initialState as any).myJobs }) => state,
         },
     });
 };
@@ -617,7 +617,7 @@ describe('Preservation Property Tests: Functional Behavior Unchanged', () => {
                     fc.constantFrom(320, 375, 768, 1024, 1440),
                     (job, viewportWidth) => {
                         // Simulate viewport width
-                        global.innerWidth = viewportWidth;
+                        vi.stubGlobal('innerWidth', viewportWidth);
 
                         const { container, unmount } = render(
                             <TestWrapper>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
@@ -347,7 +347,7 @@ describe('Bug Condition Exploration: Design Elements Match Figma Specifications'
                     jobArbitrary,
                     (job) => {
                         // Simulate mobile viewport
-                        global.innerWidth = 375;
+                        vi.stubGlobal('innerWidth', 375);
 
                         const { container } = render(
                             <TestWrapper>

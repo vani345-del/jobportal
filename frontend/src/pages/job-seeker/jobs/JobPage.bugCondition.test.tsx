@@ -119,13 +119,13 @@ const createMockStore = (initialState = {}) => {
                 filteredCompaniesStatus: 'idle',
                 filteredJobRoles: [],
                 filteredJobRolesStatus: 'idle',
-                ...initialState.jobs
+                ...((initialState as any).jobs || {})
             },
             myJobs: {
                 jobs: [],
                 status: 'idle',
                 error: null,
-                ...initialState.myJobs
+                ...((initialState as any).myJobs || {})
             }
         }
     });
@@ -212,7 +212,6 @@ describe('JobPage - Bug Condition Exploration Tests', () => {
                         const { unmount } = renderJobPage();
 
                         // Job mode buttons should be visible without clicking Edit Filters
-                        const editFiltersButton = screen.getByText(/Edit Filters/i);
 
                         // Check if job mode button exists BEFORE clicking Edit Filters
                         const jobModeButton = screen.queryByRole('button', { name: new RegExp(jobMode, 'i') });

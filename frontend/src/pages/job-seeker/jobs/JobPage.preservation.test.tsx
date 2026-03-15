@@ -103,7 +103,7 @@ const createMockStore = (initialState = {}) => {
                 filteredCompaniesStatus: 'idle',
                 filteredJobRoles: [],
                 filteredJobRolesStatus: 'idle',
-                ...initialState.jobs
+                ...((initialState as any).jobs || {})
             },
             myJobs: {
                 jobs: [],
@@ -112,7 +112,7 @@ const createMockStore = (initialState = {}) => {
                 status: 'idle',
                 error: null,
                 optimisticUpdates: {},
-                ...initialState.myJobs
+                ...((initialState as any).myJobs || {})
             }
         }
     });
