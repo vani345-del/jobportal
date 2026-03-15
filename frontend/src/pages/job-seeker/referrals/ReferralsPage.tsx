@@ -322,9 +322,10 @@ export default function ReferralsPage() {
                                             type="text"
                                             readOnly
                                             value={referralLink || 'Loading...'}
-                                            className="bg-transparent text-white truncate px-3 py-2 w-full text-sm outline-none placeholder-green-200"
+                                            className="bg-transparent text-white px-3 py-2 w-full text-xs outline-none placeholder-green-200 overflow-x-auto"
+                                            style={{ minWidth: 0 }}
                                         />
-                                        <button onClick={handleCopyLink} className="p-2 hover:bg-[#008f63] rounded transition-colors" title="Copy link">
+                                        <button onClick={handleCopyLink} className="p-2 hover:bg-[#008f63] rounded transition-colors flex-shrink-0" title="Copy link">
                                             <Copy className="w-4 h-4 text-white" />
                                         </button>
                                     </div>

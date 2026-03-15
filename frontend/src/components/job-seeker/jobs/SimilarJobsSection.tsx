@@ -1,4 +1,4 @@
-import JobCard from './JobCard';
+import CompactJobCard from './CompactJobCard';
 
 interface SimilarJobsSectionProps {
     jobs: any[];
@@ -39,7 +39,7 @@ export default function SimilarJobsSection({
             <div className="space-y-6">
                 {filteredJobs.map((job) => (
                     <div key={job.id}>
-                        <JobCard job={job} />
+                        <CompactJobCard job={job} />
                     </div>
                 ))}
             </div>

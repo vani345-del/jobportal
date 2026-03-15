@@ -27,7 +27,7 @@ export default function FreshCareerPicksWidget({
     };
 
     return (
-        <div className="hidden lg:block bg-white rounded-[1.5rem] border border-gray-100 p-6 sticky top-8">
+        <div className="hidden lg:block w-80 xl:w-96 bg-white rounded-[1.5rem] border border-gray-100 p-6 sticky top-8">
             <h2 className="text-lg font-bold text-gray-900 mb-4">Fresh Career Picks</h2>
             <div className="space-y-4">
                 {jobs.slice(0, 5).map((job) => (
@@ -70,7 +70,7 @@ export default function FreshCareerPicksWidget({
                         {/* Salary */}
                         <div className="flex items-center gap-1.5 text-gray-600 text-xs">
                             <Wallet size={12} className="text-[#3B82F6] shrink-0" />
-                            <span className="font-semibold">{formatSalary(job)}</span>
+                            <span className="bg-[#D4F6EC] text-gray-700 px-2 py-1 rounded-md font-semibold">{formatSalary(job)}</span>
                         </div>
                     </div>
                 ))}

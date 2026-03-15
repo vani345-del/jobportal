@@ -1,11 +1,28 @@
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useOnboarding } from '../../context/OnboardingContext';
 import { useUser } from '@clerk/clerk-react';
 
 const OnboardingSuccess = () => {
     const navigate = useNavigate();
-    const { completeOnboarding } = useOnboarding();
+    const { completeOnboarding, isOnboardingCompleted } = useOnboarding();
     const { user } = useUser();
+
+    useEffect(() => {
+        if (isOnboardingCompleted) {
+            navigate('/dashboard', { replace: true });
+        }
+    }, [isOnboardingCompleted, navigate]);
+
+    const handleSkip = async () => {
+        await completeOnboarding();
+        navigate('/dashboard');
+    };
+
+    const handleWorkOnProfile = async () => {
+        await completeOnboarding();
+        navigate('/profile');
+    };
 
     const handleDashboard = async () => {
         await completeOnboarding();
@@ -57,15 +74,15 @@ const OnboardingSuccess = () => {
 
                     {/* Action Buttons */}
                     <div className="flex flex-wrap gap-3 2xl:gap-4 [@media(min-width:2560px)]:gap-6">
-                        <button className="px-6 2xl:px-8 [@media(min-width:2560px)]:px-12 py-2 2xl:py-3 [@media(min-width:2560px)]:py-4 rounded-lg 2xl:rounded-lg [@media(min-width:2560px)]:rounded-xl border border-gray-200 text-gray-500 hover:border-gray-300 hover:bg-gray-50 transition-colors text-xs md:text-sm 2xl:text-lg [@media(min-width:2560px)]:text-xl font-medium">
+                        <button onClick={handleSkip} className="px-6 2xl:px-8 [@media(min-width:2560px)]:px-12 py-2 2xl:py-3 [@media(min-width:2560px)]:py-4 rounded-lg 2xl:rounded-lg [@media(min-width:2560px)]:rounded-xl border border-gray-200 text-gray-500 hover:border-gray-300 hover:bg-gray-50 transition-colors text-xs md:text-sm 2xl:text-lg [@media(min-width:2560px)]:text-xl font-medium">
                             Skip
                         </button>
-                        <button className="px-6 2xl:px-8 [@media(min-width:2560px)]:px-12 py-2 2xl:py-3 [@media(min-width:2560px)]:py-4 rounded-lg 2xl:rounded-lg [@media(min-width:2560px)]:rounded-xl border border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-50 transition-colors text-xs md:text-sm 2xl:text-lg [@media(min-width:2560px)]:text-xl font-medium flex items-center gap-2 2xl:gap-3 [@media(min-width:2560px)]:gap-4">
+                        <button onClick={handleWorkOnProfile} className="px-6 2xl:px-8 [@media(min-width:2560px)]:px-12 py-2 2xl:py-3 [@media(min-width:2560px)]:py-4 rounded-lg 2xl:rounded-lg [@media(min-width:2560px)]:rounded-xl border border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-50 transition-colors text-xs md:text-sm 2xl:text-lg [@media(min-width:2560px)]:text-xl font-medium flex items-center gap-2 2xl:gap-3 [@media(min-width:2560px)]:gap-4">
                             <svg className="w-4 h-4 2xl:w-5 2xl:h-5 [@media(min-width:2560px)]:w-6 [@media(min-width:2560px)]:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                                 <circle cx="12" cy="7" r="4"></circle>
                             </svg>
-                            Working on profile
+                            Work on profile
                         </button>
                     </div>
                 </div>

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CircleCheck, HelpCircle, X } from 'lucide-react';
 
 interface ConfirmationPopupProps {
@@ -6,6 +7,7 @@ interface ConfirmationPopupProps {
     onConfirm: () => void;
     onCancel: () => void;
     type?: 'rejection' | 'application';
+    isLoading?: boolean;
 }
 
 export const ConfirmationPopup: React.FC<ConfirmationPopupProps> = ({
@@ -13,15 +15,23 @@ export const ConfirmationPopup: React.FC<ConfirmationPopupProps> = ({
     onConfirm,
     onCancel,
     type = 'rejection',
+    isLoading = false,
 }) => {
     const isApplication = type === 'application';
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
-            {/* Overlay with backdrop blur */}
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+        return () => setMounted(false);
+    }, []);
+
+    const popupContent = (
+        <div className="fixed inset-0 z-[99998] flex items-center justify-center p-4 overflow-y-auto">
+            {/* Overlay */}
             <div
                 className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm transition-opacity animate-in fade-in duration-300"
-                onClick={onCancel}
+                onClick={!isLoading ? onCancel : undefined}
             />
 
             {/* Modal Card */}
@@ -29,7 +39,8 @@ export const ConfirmationPopup: React.FC<ConfirmationPopupProps> = ({
                 {/* Close Button */}
                 <button
                     onClick={onCancel}
-                    className="absolute top-6 right-6 p-2 rounded-xl hover:bg-gray-50 text-gray-400 hover:text-gray-600 transition-colors"
+                    disabled={isLoading}
+                    className="absolute top-6 right-6 p-2 rounded-xl hover:bg-gray-50 text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-50"
                 >
                     <X size={20} />
                 </button>
@@ -56,16 +67,18 @@ export const ConfirmationPopup: React.FC<ConfirmationPopupProps> = ({
                 <div className="flex flex-col gap-3">
                     <button
                         onClick={onConfirm}
-                        className={`w-full py-4 px-6 rounded-2xl font-bold text-sm transition-all shadow-lg active:scale-[0.98] ${isApplication
+                        disabled={isLoading}
+                        className={`w-full py-4 px-6 rounded-2xl font-bold text-sm transition-all shadow-lg active:scale-[0.98] ${isLoading ? 'opacity-70 cursor-wait' : ''} ${isApplication
                                 ? 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-200/50'
                                 : 'bg-gray-900 text-white hover:bg-black shadow-gray-200/50'
                             }`}
                     >
-                        {isApplication ? 'Yes, I applied!' : 'Confirm Action'}
+                        {isLoading ? 'Processing...' : (isApplication ? 'Yes, I applied!' : 'Confirm Action')}
                     </button>
                     <button
                         onClick={onCancel}
-                        className="w-full py-4 px-6 rounded-2xl font-bold text-sm border border-gray-100 text-gray-600 hover:bg-gray-50 transition-all active:scale-[0.98]"
+                        disabled={isLoading}
+                        className={`w-full py-4 px-6 rounded-2xl font-bold text-sm border border-gray-100 text-gray-600 hover:bg-gray-50 transition-all active:scale-[0.98] ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
                     >
                         {isApplication ? "No, I haven't yet" : 'Cancel'}
                     </button>
@@ -73,4 +86,7 @@ export const ConfirmationPopup: React.FC<ConfirmationPopupProps> = ({
             </div>
         </div>
     );
+
+    if (!mounted) return null;
+    return createPortal(popupContent, document.body);
 };

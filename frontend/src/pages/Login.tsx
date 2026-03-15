@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSignIn, useAuth } from '@clerk/clerk-react';
-import logo from '../assets/finallogo.png';
+import logo from '../assets/CareerPanda-final-logo.png';
 
 export default function Login() {
     const { isLoaded, signIn, setActive } = useSignIn();
@@ -12,31 +12,41 @@ export default function Login() {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+    const [rememberMe, setRememberMe] = useState(() => localStorage.getItem('cp_remember') === 'true');
 
-    // Redirect if already signed in
+    useEffect(() => {
+        if (rememberMe) {
+            const saved = localStorage.getItem('cp_email');
+            if (saved) setEmail(saved);
+        }
+    }, []);
+
     if (isSignedIn) {
-        navigate('/dashboard', { replace: true });
+        // Let UserSync handle the redirect — it checks onboarding status
+        const onboardingDone = localStorage.getItem('onboardingCompleted') === 'true';
+        navigate(onboardingDone ? '/dashboard' : '/onboarding/step-1', { replace: true });
         return null;
     }
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!isLoaded) return;
-
         setError('');
         setLoading(true);
-
         try {
-            const result = await signIn.create({
-                identifier: email,
-                password,
-            });
-
-            if (result.status === "complete") {
+            const result = await signIn.create({ identifier: email, password });
+            if (result.status === 'complete') {
+                if (rememberMe) {
+                    localStorage.setItem('cp_remember', 'true');
+                    localStorage.setItem('cp_email', email);
+                } else {
+                    localStorage.removeItem('cp_remember');
+                    localStorage.removeItem('cp_email');
+                }
                 await setActive({ session: result.createdSessionId });
                 navigate('/');
             } else {
-                setError("Login incomplete. Please try again.");
+                setError('Login incomplete. Please try again.');
             }
         } catch (err: any) {
             setError(err.errors?.[0]?.message || 'Invalid email or password.');
@@ -46,38 +56,24 @@ export default function Login() {
     };
 
     const handleOAuth = (strategy: 'oauth_google' | 'oauth_linkedin_oidc') => {
-        if (!isLoaded) {
-            console.error('SignIn not loaded');
-            return;
-        }
-        try {
-            signIn.authenticateWithRedirect({
-                strategy,
-                redirectUrl: '/sso-callback',
-                redirectUrlComplete: '/sso-callback',
-            }).catch((error) => {
-                console.error('OAuth error:', error);
-                setError('Failed to initiate OAuth. Please try again.');
-            });
-        } catch (error) {
-            console.error('OAuth authentication error:', error);
-            setError('OAuth provider is not configured. Please check with support.');
-        }
+        if (!isLoaded) return;
+        signIn.authenticateWithRedirect({
+            strategy,
+            signInForceRedirectUrl: window.location.origin + '/sso-callback',
+            signUpForceRedirectUrl: window.location.origin + '/sso-callback',
+        }).catch(() => setError('Failed to initiate OAuth. Please try again.'));
     };
 
     return (
-        <div className="flex flex-col lg:flex-row h-screen bg-[#F2F1E8] overflow-hidden">
-            {/* Left Column - Branding Section */}
-            <div className="hidden lg:flex w-1/2 bg-[#008459] p-8 xl:p-10 flex-col justify-between text-white relative overflow-hidden">
-                {/* Decorative Circles */}
-                <div className="absolute top-0 left-0 w-[400px] h-[400px] xl:w-[500px] xl:h-[500px] border-[1px] border-white/10 rounded-full -translate-x-1/2 -translate-y-1/2 pointer-events-none" />
-                <div className="absolute bottom-0 left-[30%] w-[500px] h-[500px] xl:w-[650px] xl:h-[650px] border-[2px] border-white/10 rounded-full translate-y-1/2 pointer-events-none" />
+        <div className="flex flex-col lg:flex-row min-h-screen bg-[#F2F1E8]">
+            {/* Left Column - Branding */}
+            <div className="hidden lg:flex lg:w-1/2 bg-[#008459] p-8 xl:p-10 flex-col text-white relative overflow-hidden sticky top-0 h-screen">
+                <div className="absolute top-0 left-0 w-[500px] h-[500px] border border-white/10 rounded-full -translate-x-1/2 -translate-y-1/2 pointer-events-none" />
+                <div className="absolute bottom-0 left-[30%] w-[650px] h-[650px] border-2 border-white/10 rounded-full translate-y-1/2 pointer-events-none" />
 
-                <div className="relative z-10">
-                    <button
-                        onClick={() => navigate('/')}
-                        className="flex items-center gap-2 text-sm font-semibold hover:text-white/80 transition-all font-jakarta"
-                    >
+                {/* Back button */}
+                <div className="relative z-10 mb-8">
+                    <button onClick={() => navigate('/')} className="flex items-center gap-2 text-sm font-semibold hover:text-white/80 transition-all font-jakarta">
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
                         </svg>
@@ -85,139 +81,83 @@ export default function Login() {
                     </button>
                 </div>
 
-                <div className="relative z-10 space-y-6">
-                    <div className="max-w-xl">
-                        <h1 className="text-[32px] xl:text-[36px] font-bold leading-[1.15] mb-3 font-jakarta tracking-tight">
+                {/* Main content */}
+                <div className="relative z-10 flex-1 flex flex-col justify-center gap-6">
+                    <div>
+                        <h1 className="text-[28px] xl:text-[34px] font-bold leading-[1.2] mb-2 font-jakarta tracking-tight">
                             Welcome Back, Panda 🐼.<br />
                             Ready for Smarter Career Moves?
                         </h1>
-                        <p className="text-white/90 text-sm xl:text-[15px] font-medium mb-0 max-w-[420px] font-jakarta leading-snug">
+                        <p className="text-white/80 text-[14px] font-medium font-jakarta leading-snug">
                             Sign in to continue building your career with personalized insights, jobs, and tools—powered by CareerPanda.ai
                         </p>
                     </div>
 
-                    <div className="max-w-xl w-full">
-                        <div className="space-y-3.5 w-full">
-                            {[
-                                {
-                                    title: "Smart Job Matching",
-                                    desc: "AI-Powered recommendation tailored to your profile",
-                                    icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                                },
-                                {
-                                    title: "Instant Resume Boost",
-                                    desc: "Get Actionable feedback to improve your chances",
-                                    icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                },
-                                {
-                                    title: "Career Growth Tools",
-                                    desc: "Get Actionable feedback to improve your chances",
-                                    icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.1} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.538.538a2 2 0 01-1.414.586H9.828a2 2 0 01-1.414-.586l-.538-.538z" />
-                                }
-                            ].map((item, idx) => (
-                                <div key={idx} className="flex gap-3.5 items-start text-left">
-                                    <div className="w-10 h-10 xl:w-11 xl:h-11 bg-white/10 rounded-xl flex items-center justify-center shrink-0 border border-white/5">
-                                        <svg className="w-5 h-5 text-white/90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            {item.icon}
-                                        </svg>
-                                    </div>
-                                    <div className="flex flex-col pt-0.5">
-                                        <h3 className="text-[15px] xl:text-base font-bold leading-tight font-jakarta mb-0.5">{item.title}</h3>
-                                        <p className="text-white/70 text-[13px] xl:text-sm font-jakarta leading-snug">{item.desc}</p>
-                                    </div>
+                    <div className="space-y-3">
+                        {[
+                            { title: 'Smart Job Matching', desc: 'AI Powered recommendation tailored to your profile', icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /> },
+                            { title: 'Instant Resume Boost', desc: 'Get Actionable feedback to improve your chances', icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /> },
+                            { title: 'Career Growth Tools', desc: 'Get Actionable feedback to improve your chances', icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.1} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.538.538a2 2 0 01-1.414.586H9.828a2 2 0 01-1.414-.586l-.538-.538z" /> },
+                        ].map((item, idx) => (
+                            <div key={idx} className="flex gap-3 items-start">
+                                <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center shrink-0 border border-white/5">
+                                    <svg className="w-5 h-5 text-white/90" fill="none" viewBox="0 0 24 24" stroke="currentColor">{item.icon}</svg>
                                 </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-
-                <div className="relative z-10">
-                    <div className="flex gap-1 mb-2.5">
-                        {[...Array(5)].map((_, i) => (
-                            <svg key={i} className="w-4 h-4 xl:w-5 xl:h-5 text-[#FFB800] fill-current" viewBox="0 0 20 20">
-                                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                            </svg>
+                                <div className="pt-0.5">
+                                    <h3 className="text-[14px] font-bold font-jakarta mb-0.5">{item.title}</h3>
+                                    <p className="text-white/70 text-[13px] font-jakarta leading-snug">{item.desc}</p>
+                                </div>
+                            </div>
                         ))}
                     </div>
-                    <p className="text-sm xl:text-[15px] font-medium leading-snug mb-3 max-w-md text-white italic font-jakarta">
-                        "We love Landingfolio! Our designers were using it for their projects, so we already knew what kind of design they want."
-                    </p>
-                    <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 xl:w-12 xl:h-12 rounded-full bg-white/20 flex items-center justify-center font-bold text-sm border-2 border-white/10">
-                            DL
+
+                    {/* Testimonial */}
+                    <div className="bg-white/10 rounded-2xl p-4 border border-white/10">
+                        <div className="flex gap-0.5 mb-2">
+                            {[...Array(5)].map((_, i) => (
+                                <svg key={i} className="w-4 h-4 text-[#FFB800] fill-current" viewBox="0 0 20 20">
+                                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                                </svg>
+                            ))}
                         </div>
-                        <div>
-                            <p className="font-bold text-sm xl:text-[15px] font-jakarta">Devon Lane</p>
-                            <p className="text-white/60 text-xs xl:text-[13px] font-jakarta">Co-Founder, Design.co</p>
+                        <p className="text-[13px] font-medium leading-snug mb-3 text-white/90 italic font-jakarta">
+                            "We love Landingfolio! Our designers were using it for their projects, so we already knew what kind of design they want."
+                        </p>
+                        <div className="flex items-center gap-2">
+                            <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center font-bold text-xs border border-white/10">DL</div>
+                            <div>
+                                <p className="font-bold text-[13px] font-jakarta">Devon Lane</p>
+                                <p className="text-white/60 text-[12px] font-jakarta">Co-Founder, Design.co</p>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            {/* Right Column - Form Section */}
-            <div className="w-full lg:w-1/2 flex p-6 md:p-8 lg:p-10 bg-[#F2F1E8] overflow-y-auto h-full">
-                <div className="w-full max-w-[440px] lg:max-w-[480px] m-auto">
-                    {/* White Card Container */}
-                    <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgba(0,0,0,0.08)] p-8 md:p-10 lg:p-12">
-
-                        {/* Logo and Headings Section */}
+            {/* Right Column - Form */}
+            <div className="w-full lg:w-1/2 flex items-center justify-center p-6 md:p-10 bg-[#F2F1E8] overflow-y-auto">
+                <div className="w-full max-w-[460px] py-6">
+                    <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgba(0,0,0,0.08)] px-8 pt-8 pb-10">
+                        {/* Logo */}
                         <div className="flex flex-col items-center text-center mb-6">
-                            <img
-                                src={logo}
-                                alt="CareerPanda"
-                                className="h-32 md:h-40 w-auto object-contain -mt-8 mb-0"
-                            />
-                            <h1 className="text-[28px] md:text-[32px] font-bold text-gray-900 mb-2 font-jakarta relative z-10 -mt-2">
-                                Welcome Back!
-                            </h1>
-                            <p className="text-gray-600 text-[15px] leading-relaxed font-jakarta max-w-[380px] mx-auto">
+                            <img src={logo} alt="CareerPanda" className="h-14 w-auto object-contain mb-4" />
+                            <h1 className="text-[28px] font-bold text-gray-900 mb-2 font-jakarta">Welcome Back!</h1>
+                            <p className="text-gray-500 text-[14px] leading-relaxed font-jakarta max-w-[340px]">
                                 CareerPanda gives you AI-powered tools and building blocks to create a strong, job-ready career profile
                             </p>
                         </div>
 
-                        {/* OAuth Buttons */}
-                        <div className="space-y-3 mb-6">
-                            <button
-                                onClick={() => handleOAuth('oauth_google')}
-                                className="w-full flex items-center justify-center gap-3 py-3.5 px-4 border-2 border-gray-200 rounded-xl hover:bg-gray-50 transition-all font-semibold text-[15px] text-gray-700 font-jakarta"
-                            >
-                                <img src="https://www.svgrepo.com/show/475656/google-color.svg" className="w-5 h-5" alt="Google" />
-                                <span>Continue with Google</span>
-                            </button>
-                            <button
-                                onClick={() => handleOAuth('oauth_linkedin_oidc')}
-                                className="w-full flex items-center justify-center gap-3 py-3.5 px-4 border-2 border-gray-200 rounded-xl hover:bg-gray-50 transition-all font-semibold text-[15px] text-gray-700 font-jakarta"
-                            >
-                                <img src="https://www.svgrepo.com/show/475661/linkedin-color.svg" className="w-5 h-5" alt="LinkedIn" />
-                                <span>Continue with LinkedIn</span>
-                            </button>
-                        </div>
-
-                        {/* Divider */}
-                        <div className="relative my-6">
-                            <div className="absolute inset-0 flex items-center">
-                                <div className="w-full border-t border-gray-300"></div>
-                            </div>
-                            <div className="relative flex justify-center">
-                                <span className="px-4 text-xs font-medium text-gray-400 bg-white uppercase tracking-wider font-jakarta">
-                                    or login with email
-                                </span>
-                            </div>
-                        </div>
-
-                        {/* Error Message */}
                         {error && (
-                            <div className="mb-5 rounded-xl bg-red-50 border border-red-200 p-3.5 text-sm font-medium text-red-600 flex items-center gap-2 font-jakarta">
-                                <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <div className="mb-4 rounded-xl bg-red-50 border border-red-200 p-3 text-sm font-medium text-red-600 flex items-center gap-2 font-jakarta">
+                                <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
                                 {error}
                             </div>
                         )}
 
-                        {/* Login Form */}
                         <form onSubmit={handleLogin} className="space-y-4">
-                            {/* Email Input */}
+                            {/* Email */}
                             <div className="relative">
                                 <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
                                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -229,12 +169,12 @@ export default function Login() {
                                     required
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
-                                    placeholder="Enter Your Email Address"
-                                    className="w-full pl-12 pr-4 py-3.5 border-2 border-gray-200 rounded-xl text-[15px] font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none focus:ring-2 focus:ring-[#008459]/10 transition-all font-jakarta"
+                                    placeholder="Enter Your Full Name"
+                                    className="w-full pl-12 pr-4 py-3.5 border border-gray-200 rounded-xl text-[14px] font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none focus:ring-2 focus:ring-[#008459]/10 transition-all font-jakarta"
                                 />
                             </div>
 
-                            {/* Password Input */}
+                            {/* Password */}
                             <div className="relative">
                                 <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
                                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -242,54 +182,67 @@ export default function Login() {
                                     </svg>
                                 </div>
                                 <input
-                                    type={showPassword ? "text" : "password"}
+                                    type={showPassword ? 'text' : 'password'}
                                     required
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
                                     placeholder="Password"
-                                    className="w-full pl-12 pr-12 py-3.5 border-2 border-gray-200 rounded-xl text-[15px] font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none focus:ring-2 focus:ring-[#008459]/10 transition-all font-jakarta"
+                                    className="w-full pl-12 pr-12 py-3.5 border border-gray-200 rounded-xl text-[14px] font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none focus:ring-2 focus:ring-[#008459]/10 transition-all font-jakarta"
                                 />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                                >
+                                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={showPassword ? "M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.878 9.878L5.136 5.136m9.014 9.014L18.864 18.864M18.864 5.136L14.152 9.848m-5.32 5.32l-3.696 3.696" : "M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"} />
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                                            d={showPassword
+                                                ? 'M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.878 9.878L5.136 5.136m9.014 9.014L18.864 18.864M18.864 5.136L14.152 9.848m-5.32 5.32l-3.696 3.696'
+                                                : 'M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z'}
+                                        />
                                     </svg>
                                 </button>
                             </div>
 
-                            {/* Remember Me & Forgot Password */}
-                            <div className="flex items-center justify-between pt-1">
+                            {/* Remember me + Forgot password */}
+                            <div className="flex items-center justify-between">
                                 <label className="flex items-center gap-2 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        className="w-4 h-4 rounded border-gray-300 text-[#008459] focus:ring-[#008459] focus:ring-offset-0"
-                                    />
-                                    <span className="text-sm font-medium text-gray-600 font-jakarta">Remember me</span>
+                                    <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="w-4 h-4 rounded border-gray-300 text-[#008459] focus:ring-[#008459]" />
+                                    <span className="text-[13px] text-gray-600 font-jakarta">Remember Me!</span>
                                 </label>
-                                <a href="#" className="text-sm font-semibold text-[#008459] hover:underline font-jakarta">
-                                    Forgot password?
-                                </a>
+                                <Link to="/forgot-password" className="text-[13px] text-[#008459] font-semibold hover:underline font-jakarta">
+                                    Forget Password
+                                </Link>
                             </div>
 
-                            {/* Submit Button */}
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="w-full py-4 bg-[#1F2937] hover:bg-black text-white font-bold text-[16px] rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg font-jakarta mt-2"
+                                className="w-full py-3.5 bg-[#1F2937] hover:bg-black text-white font-bold text-[15px] rounded-xl transition-all disabled:opacity-50 shadow-lg font-jakarta mt-2"
                             >
-                                {loading ? 'Signing in...' : 'Sign In Now!'}
+                                {loading ? 'Signing in...' : 'Sign Up Now!'}
                             </button>
-
-                            {/* Sign Up Link */}
-                            <div className="pt-4 text-center mt-2">
-                                <p className="text-[15px] font-medium text-gray-600 font-jakarta">
-                                    Don't have an account? <Link to="/register" className="text-[#008459] font-bold hover:underline">Sign Up</Link>
-                                </p>
-                            </div>
                         </form>
+
+                        {/* Divider */}
+                        <div className="relative my-5">
+                            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-200" /></div>
+                            <div className="relative flex justify-center">
+                                <span className="px-4 text-xs font-medium text-gray-400 bg-white uppercase tracking-wider font-jakarta">OR</span>
+                            </div>
+                        </div>
+
+                        {/* OAuth Buttons */}
+                        <div className="space-y-3">
+                            <button onClick={() => handleOAuth('oauth_google')} className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-200 rounded-xl hover:bg-gray-50 transition-all font-semibold text-[14px] text-gray-700 font-jakarta">
+                                <img src="https://www.svgrepo.com/show/475656/google-color.svg" className="w-5 h-5" alt="Google" />
+                                Sign In with Google
+                            </button>
+                            <button onClick={() => handleOAuth('oauth_linkedin_oidc')} className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-200 rounded-xl hover:bg-gray-50 transition-all font-semibold text-[14px] text-gray-700 font-jakarta">
+                                <img src="https://www.svgrepo.com/show/475661/linkedin-color.svg" className="w-5 h-5" alt="LinkedIn" />
+                                Sign In with LinkedIn
+                            </button>
+                        </div>
+
+                        <p className="mt-6 text-center text-[14px] font-medium text-gray-500 font-jakarta">
+                            Create New Account? <Link to="/register" className="text-[#008459] font-bold hover:underline">Sign Up</Link>
+                        </p>
                     </div>
                 </div>
             </div>

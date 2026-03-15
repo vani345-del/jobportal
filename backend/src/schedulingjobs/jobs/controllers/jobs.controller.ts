@@ -13,14 +13,25 @@ import { JobsService } from '../services/jobs.service';
 import { SchedulerService } from '../../scheduler/scheduler.service';
 import { SearchJobsDto, SearchJobsResponse } from '../dto/search-jobs.dto';
 import { MasterDataService } from '../services/master-data.service';
+import { UsersService } from '../../../users/users.service';
+import { createClerkClient } from '@clerk/clerk-sdk-node';
+import { ConfigService } from '@nestjs/config';
 
 @Controller('jobs')
 export class JobsController {
+  private clerkClient;
+
   constructor(
     private readonly jobsService: JobsService,
     private readonly schedulerService: SchedulerService,
     private readonly masterDataService: MasterDataService,
-  ) { }
+    private readonly usersService: UsersService,
+    private readonly configService: ConfigService,
+  ) {
+    this.clerkClient = createClerkClient({
+      secretKey: this.configService.get<string>('CLERK_SECRET_KEY'),
+    });
+  }
 
   /**
    * Search jobs with comprehensive filtering, sorting, and pagination
@@ -32,9 +43,21 @@ export class JobsController {
     @Req() request: any,
   ): Promise<SearchJobsResponse> {
     try {
-      // Extract user_id from request object
-      // If user is authenticated, use their ID; otherwise use 0 for anonymous
-      const userId = request.user?.id || 0;
+      // Optionally extract DB user ID from auth token (no guard - search works for anonymous too)
+      let userId = 0;
+      try {
+        const authHeader = request.headers.authorization;
+        if (authHeader) {
+          const token = authHeader.split(' ')[1];
+          if (token) {
+            const sessionClaims = await this.clerkClient.verifyToken(token);
+            const dbUser = await this.usersService.findByClerkId(sessionClaims.sub);
+            if (dbUser) userId = dbUser.id;
+          }
+        }
+      } catch {
+        // Auth extraction failed silently - proceed with userId=0
+      }
 
       // Call JobsService.searchJobs() method
       const result = await this.jobsService.searchJobs(query, userId);

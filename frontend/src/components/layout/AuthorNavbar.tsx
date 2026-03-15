@@ -14,8 +14,6 @@ import {
   Settings,
   LogOut,
   LayoutDashboard,
-  CreditCard,
-  Users2
 } from 'lucide-react';
 import logo from '../../assets/finallogo.png';
 
@@ -144,23 +142,6 @@ export default function AuthorNavbar() {
                       Switch Mode
                     </button>
                     <div className="my-1 border-t border-gray-100" />
-                    <Link
-                      to="/billing"
-                      onClick={() => setIsProfileOpen(false)}
-                      className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                    >
-                      <CreditCard size={15} className="text-gray-500" />
-                      Billing
-                    </Link>
-                    <Link
-                      to="/referrals"
-                      onClick={() => setIsProfileOpen(false)}
-                      className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                    >
-                      <Users2 size={15} className="text-gray-500" />
-                      Referrals
-                    </Link>
-                    <div className="my-1 border-t border-gray-100" />
                     <button
                       onClick={handleLogOut}
                       className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors"
@@ -228,23 +209,6 @@ export default function AuthorNavbar() {
                 <LayoutDashboard size={20} />
                 Switch Mode
               </button>
-              <div className="my-1 border-t border-gray-100" />
-              <Link
-                to="/billing"
-                onClick={() => setIsMenuOpen(false)}
-                className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-gray-600 hover:bg-gray-50 transition-colors"
-              >
-                <CreditCard size={20} />
-                Billing
-              </Link>
-              <Link
-                to="/referrals"
-                onClick={() => setIsMenuOpen(false)}
-                className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-gray-600 hover:bg-gray-50 transition-colors"
-              >
-                <Users2 size={20} />
-                Referrals
-              </Link>
               <button
                 onClick={handleLogOut}
                 className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-red-600 hover:bg-red-50 transition-colors"

@@ -1,4 +1,6 @@
+import { useNavigate } from 'react-router-dom';
 export function FreshArticlesSidebarWidget() {
+    const navigate = useNavigate();
     const articles = [
         {
             image: "https://res.cloudinary.com/dinjlr7se/image/upload/v1771601399/Frame_310_4_dekwpc.png",
@@ -38,6 +40,7 @@ export function FreshArticlesSidebarWidget() {
                     <div
                         key={index}
                         className="bg-white rounded-[1.2rem] p-4 flex gap-4 border border-white/50 shadow-sm hover:shadow-md transition-all cursor-pointer group/card"
+                        onClick={() => navigate('/resources/articles')}
                     >
                         {/* Left Side: Image */}
                         <div className="w-[100px] h-full shrink-0 overflow-hidden rounded-lg">

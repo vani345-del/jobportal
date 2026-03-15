@@ -1,6 +1,6 @@
 import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
 import { useNavigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useAuth } from '@clerk/clerk-react';
 import { useSSO } from '../context/SSOContext';
 import axios from 'axios';
@@ -10,58 +10,82 @@ export default function SSOCallback() {
     const { getToken, isLoaded, isSignedIn } = useAuth();
     const { setIsProcessingSSO } = useSSO();
     const [isProcessing, setIsProcessing] = useState(true);
+    const hasSynced = useRef(false);
 
+    // Mark SSO processing as active on mount
     useEffect(() => {
-        // Mark SSO processing as active to block other routes
         setIsProcessingSSO(true);
+    }, [setIsProcessingSSO]);
 
-        const checkOnboardingStatus = async () => {
-            if (isLoaded && isSignedIn) {
-                try {
-                    const token = await getToken();
-                    const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
+    // Once AuthenticateWithRedirectCallback completes the OAuth exchange
+    // and Clerk marks the user as signed in, sync with backend and redirect
+    useEffect(() => {
+        if (!isLoaded || !isSignedIn || hasSynced.current) return;
+        hasSynced.current = true;
 
-                    const response = await axios.post(
-                        `${baseUrl}/api/auth/sync`,
-                        {},
-                        {
-                            headers: {
-                                Authorization: `Bearer ${token}`,
-                            },
-                            withCredentials: true, // Enable sending cookies
-                        }
-                    );
+        const syncAndRedirect = async () => {
+            try {
+                const token = await getToken();
+                const baseUrl = (
+                    import.meta.env.VITE_API_URL || 'http://localhost:3000'
+                ).replace(/\/$/, '');
 
-                    const { isNewUser, user } = response.data;
+                const response = await axios.post(
+                    `${baseUrl}/api/auth/sync`,
+                    {},
+                    {
+                        headers: { Authorization: `Bearer ${token}` },
+                        withCredentials: true,
+                    },
+                );
+                if (cancelled) return;
+                
+                // Defensive extraction to handle cases where the response is wrapped in { success, data }
+                const payload = response.data?.data || response.data;
+                const { isNewUser, user } = payload;
 
-                    // Store onboarding status
+                if (!user && !isNewUser) {
+                    console.error('User data missing from sync response:', response.data);
+                    throw new Error('User data missing from sync response');
+                }
+
+                // For new users, force onboardingCompleted to false to clear stale data
+                if (isNewUser) {
+                    localStorage.setItem('onboardingCompleted', 'false');
+                } else if (user) {
                     localStorage.setItem('onboardingCompleted', String(user.onboardingCompleted));
+                }
 
-                    // Redirect based on onboarding status - use replace to prevent back button issues
-                    if (isNewUser || !user.onboardingCompleted) {
-                        navigate('/onboarding/step-1', { replace: true });
-                    } else {
-                        navigate('/dashboard', { replace: true });
-                    }
-                } catch (error) {
-                    console.error('Error checking onboarding status:', error);
-                    // Default to dashboard on error
+                if (isNewUser || (user && !user.onboardingCompleted)) {
+                    navigate('/onboarding/step-1', { replace: true });
+                } else {
                     navigate('/dashboard', { replace: true });
-                } finally {
+                }
+            } catch (error) {
+                console.error('Error checking onboarding status:', error);
+                if (!cancelled) {
+                    navigate('/dashboard', { replace: true });
+                }
+            } finally {
+                if (!cancelled) {
                     setIsProcessing(false);
                     setIsProcessingSSO(false);
                 }
             }
         };
 
-        // Check onboarding status immediately when auth is loaded and user is signed in
-        checkOnboardingStatus();
+        syncAndRedirect();
+
+        return () => { cancelled = true; };
     }, [isLoaded, isSignedIn, getToken, navigate, setIsProcessingSSO]);
 
     // Don't render anything visible while processing
     return (
         <>
-            <AuthenticateWithRedirectCallback />
+            <AuthenticateWithRedirectCallback 
+                signInForceRedirectUrl={window.location.origin + '/sso-callback'}
+                signUpForceRedirectUrl={window.location.origin + '/sso-callback'}
+            />
             {isProcessing && (
                 <div className="w-screen h-screen fixed inset-0 flex items-center justify-center bg-gradient-to-br from-cyan-50 to-teal-50 z-50">
                     <div className="text-center">
@@ -73,4 +97,3 @@ export default function SSOCallback() {
         </>
     );
 }
-

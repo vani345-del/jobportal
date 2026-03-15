@@ -1,6 +1,8 @@
 import { MessageSquare } from "lucide-react";
+import { useNavigate } from 'react-router-dom';
 
 export function ConsultationSidebarWidget() {
+    const navigate = useNavigate();
     return (
         <div
             className="rounded-[20px] p-6 border border-gray-100 shadow-sm relative overflow-hidden group hover:shadow-xl transition-all duration-700 min-h-[450px] flex flex-col"
@@ -20,6 +22,7 @@ export function ConsultationSidebarWidget() {
             <div className="relative z-10 mb-10">
                 <button
                     className="h-12 px-6 rounded-lg bg-[#1877F2] text-white text-[14px] font-black shadow-lg hover:bg-blue-600 transition-all flex items-center gap-2 group/btn"
+                    onClick={() => navigate('/consultation')}
                 >
                     <MessageSquare size={16} className="group-hover/btn:scale-110 transition-transform" />
                     Consult Now!

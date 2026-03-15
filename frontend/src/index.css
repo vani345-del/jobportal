@@ -124,6 +124,21 @@ body {
 /* Smooth button transition */
 button {
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    cursor: pointer !important;
+}
+
+/* Ensure all interactive elements and cards have cursor-pointer */
+[role="button"],
+.card,
+[class*="Card_"],
+[class*="Card-"],
+div[class*="rounded-xl"][class*="border"][class*="shadow"],
+div[class*="rounded-2xl"][class*="border"][class*="shadow"],
+div[class*="rounded-3xl"][class*="border"][class*="shadow"],
+.bg-white.rounded-xl.border,
+.bg-white.rounded-2xl.border,
+.bg-white.rounded-3xl.border {
+    cursor: pointer !important;
 }
 
 /* Utility to pull content up */
@@ -194,6 +209,19 @@ button {
         height: 60vh !important;
         max-height: 1200px !important;
     }
+}
+
+/* Remove native browser password reveal / clear eye icons */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+    display: none;
+}
+
+input[type="password"]::-webkit-credentials-auto-fill-button,
+input[type="password"]::-webkit-textfield-decoration-container {
+    display: none !important;
+    visibility: hidden;
+    pointer-events: none;
 }
 
 /* Notification Stack Safe Container */

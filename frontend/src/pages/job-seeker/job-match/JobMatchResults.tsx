@@ -34,7 +34,7 @@ const getScoreSubtext = (score: number) => {
 
 const ScoreRingLarge: React.FC<{ score: number }> = ({ score }) => {
     const size = 160;
-    const sw = 12;
+    const sw = 9;
     const r = (size - sw * 2) / 2;
     const circ = 2 * Math.PI * r;
     const offset = circ - (score / 100) * circ;

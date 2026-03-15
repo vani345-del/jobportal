@@ -27,7 +27,7 @@ export class ReferralsService {
 
         return {
             code: user.referral_code,
-            link: `https://careerpanda.com/signup?ref=${user.referral_code}`
+            link: `${process.env.FRONTEND_URL || 'https://careerpanda.com'}/signup?ref=${user.referral_code}`
         };
     }
 

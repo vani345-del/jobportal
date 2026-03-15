@@ -1,119 +1,227 @@
-import { useState, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useOnboarding } from '../../context/OnboardingContext';
 import ProgressBar from '../../components/onboarding/ProgressBar';
 import OnboardingHeader from '../../components/onboarding/OnboardingHeader';
+import LocationInput from '../../components/job-seeker/common/LocationInput';
+import ChipInput from '../../components/ChipInput';
 import logo from '../../assets/blacklogo1.png';
 
+// Task 5.4: Pure helper — exported for property-based testing
+export function validateDateRange(startDate: string, expiryDate: string): string | null {
+    if (startDate && expiryDate && expiryDate < startDate) {
+        return 'Expiry date must be after start date';
+    }
+    return null;
+}
+
+const VISA_OPTIONS = ['F-1', 'OPT', 'H-1B', 'Green Card', 'Citizen', 'TN', 'L-1', 'Other'];
+
+// Task 5.1: OnboardingTwo with all required local state
 const OnboardingTwo = () => {
     const navigate = useNavigate();
-    const { updateOnboardingData } = useOnboarding();
-    const [file, setFile] = useState<File | null>(null);
-    const [isDragging, setIsDragging] = useState(false);
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const { updateOnboardingData, isOnboardingCompleted } = useOnboarding();
 
-    const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(true); };
-    const handleDragLeave = () => { setIsDragging(false); };
-    const handleDrop = (e: React.DragEvent) => {
-        e.preventDefault(); setIsDragging(false);
-        const droppedFile = e.dataTransfer.files[0];
-        validateAndSetFile(droppedFile);
-    };
+    useEffect(() => {
+        if (isOnboardingCompleted) {
+            navigate('/dashboard', { replace: true });
+        }
+    }, [isOnboardingCompleted, navigate]);
 
-    const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const selectedFile = e.target.files?.[0];
-        if (selectedFile) validateAndSetFile(selectedFile);
-    };
+    const [location, setLocation] = useState('');
+    const [locationObj, setLocationObj] = useState<{
+        formatted: string;
+        city?: string;
+        state?: string;
+        country?: string;
+    } | null>(null);
+    const [visaStatuses, setVisaStatuses] = useState<string[]>([]);
+    const [startDate, setStartDate] = useState('');
+    const [expiryDate, setExpiryDate] = useState('');
+    const [requiresH1b, setRequiresH1b] = useState(false);
+    const [dateError, setDateError] = useState('');
 
-    const validateAndSetFile = (file: File) => {
-        if (!file) return;
-        const validTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword'];
-        if (!validTypes.includes(file.type)) { alert('Please upload a PDF or DOCX file'); return; }
-        if (file.size > 5 * 1024 * 1024) { alert('File size must be less than 5MB'); return; }
-        setFile(file);
-    };
-
+    // Task 5.6: handleNext — validate, update context, navigate
     const handleNext = () => {
-        if (!file) { alert('Please upload your resume'); return; }
-        updateOnboardingData('resume', file);
+        const error = validateDateRange(startDate, expiryDate);
+        if (error) {
+            setDateError(error);
+            return;
+        }
+        updateOnboardingData('location', locationObj);
+        updateOnboardingData('visa', {
+            statuses: visaStatuses,
+            startDate,
+            expiryDate,
+            requiresH1bSponsorship: requiresH1b,
+        });
+        navigate('/onboarding/step-3');
+    };
+
+    // Task 5.7: Skip — navigate without saving
+    const handleSkip = () => {
         navigate('/onboarding/step-3');
     };
 
     return (
         <div
-            className="h-screen w-screen overflow-hidden flex flex-col items-center justify-center p-[2vh] md:p-[3vh]"
-            style={{ background: 'linear-gradient(68.02deg, #F3F1E4 18.76%, #DDFFF4 98.03%)' }}
+            className="min-h-screen w-screen flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 lg:p-10 2xl:p-12"
+            style={{
+                background: 'linear-gradient(68.02deg, #F3F1E4 18.76%, #DDFFF4 98.03%)',
+            }}
         >
-            <div className="w-full h-full max-w-4xl 2xl:max-w-5xl flex flex-col justify-between 2xl:justify-center 2xl:gap-16">
-
-                {/* Header */}
-                <div className="flex-shrink-0 flex flex-col gap-[1vh] mb-[1vh]">
-                    <div className="flex items-start justify-between">
-                        <ProgressBar currentStep={2} totalSteps={3} />
-                        <img src={logo} alt="CareerPanda" className="h-20 sm:h-24 md:h-28 lg:h-32 2xl:h-36 object-contain" />
+            {/* Main Container */}
+            <div className="w-full max-w-2xl lg:max-w-3xl 2xl:max-w-4xl flex flex-col gap-4 sm:gap-6 md:gap-8 lg:gap-10 2xl:gap-12">
+                {/* Header Section */}
+                <div className="flex-shrink-0 flex flex-col gap-3 sm:gap-4 md:gap-5 lg:gap-6">
+                    {/* Top Bar — Task 5.1: ProgressBar currentStep=2 totalSteps=4 */}
+                    <div className="flex items-center justify-between gap-4">
+                        <ProgressBar currentStep={2} totalSteps={4} />
+                        <img
+                            src={logo}
+                            alt="CareerPanda"
+                            className="h-20 sm:h-24 md:h-28 lg:h-32 2xl:h-36 object-contain"
+                        />
                     </div>
+
+                    {/* Header Content */}
                     <OnboardingHeader
-                        icon="https://res.cloudinary.com/dinjlr7se/image/upload/v1769835923/onbording2resumeicon_eg3nc5.png"
-                        title="Your resume is the key! Let the right opportunities"
-                        highlight="find you"
-                        subtitle="Find your best job matches, instantly."
+                        icon="https://res.cloudinary.com/dinjlr7se/image/upload/v1769835923/onbording1bag_gfs6gs.png"
+                        title="Tell us where you are,"
+                        highlight="and where you're headed"
+                        subtitle="Share your location and work authorization so we can surface the right opportunities."
                     />
-                    <h3 className="text-sm sm:text-base md:text-lg lg:text-3xl 2xl:text-4xl font-semibold text-center text-gray-900 leading-tight mt-[1vh]">
-                        Smart job search starts with your Resume 📎
-                    </h3>
                 </div>
 
-                {/* Main Content: Flexible Upload Area */}
-                <div className="flex-1 2xl:flex-none w-full mb-[2vh] flex flex-col items-center">
-                    <div
-                        onDragOver={handleDragOver}
-                        onDragLeave={handleDragLeave}
-                        onDrop={handleDrop}
-                        onClick={() => fileInputRef.current?.click()}
-                        className={`flex-1 w-full lg:max-w-5xl border-2 border-dashed rounded-2xl flex flex-col items-center justify-center cursor-pointer transition-all ${isDragging
-                            ? 'border-teal-500 bg-teal-50/30'
-                            : file ? 'border-teal-400 bg-teal-50/30' : 'border-gray-300 bg-white/50 hover:border-gray-400'
-                            }`}
-                    >
-                        <input ref={fileInputRef} type="file" accept=".pdf,.doc,.docx" onChange={handleFileInput} className="hidden" />
+                {/* Form Section */}
+                <div className="flex-shrink-0 flex flex-col gap-5 sm:gap-6 bg-white rounded-2xl p-5 sm:p-6 md:p-8 shadow-sm">
+                    {/* Task 5.2: Location input via Geoapify */}
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Where are you currently located
+                        </label>
+                        <LocationInput
+                            value={location}
+                            onChange={(val, placeObj) => {
+                                setLocation(val);
+                                if (placeObj) {
+                                    setLocationObj({
+                                        formatted: placeObj.formatted ?? val,
+                                        city: placeObj.city,
+                                        state: placeObj.state,
+                                        country: placeObj.country,
+                                    });
+                                }
+                            }}
+                            placeholder="Eg: Austin, TX, United States"
+                            type="full"
+                        />
+                    </div>
 
-                        {file ? (
-                            <div className="flex flex-col items-center justify-center p-4">
-                                <div className="w-[clamp(40px,6vh,80px)] h-[clamp(40px,6vh,80px)] mb-[2vh] bg-teal-100 rounded-full flex items-center justify-center">
-                                    <svg className="w-[50%] h-[50%] text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                    </svg>
-                                </div>
-                                <p className="text-[clamp(14px,2vh,24px)] font-medium text-gray-900 mb-1 text-center">{file.name}</p>
-                                <p className="text-[clamp(12px,1.5vh,18px)] text-gray-600">{(file.size / 1024).toFixed(2)} KB</p>
-                                <button
-                                    onClick={(e) => { e.stopPropagation(); setFile(null); }}
-                                    className="mt-[2vh] text-[clamp(12px,1.5vh,16px)] text-red-600 hover:text-red-700 underline"
-                                >
-                                    Remove file
-                                </button>
-                            </div>
-                        ) : (
-                            <div className="flex flex-col items-center justify-center p-4 text-center">
-                                <div className="w-[clamp(40px,6vh,80px)] h-[clamp(40px,6vh,80px)] mb-[2vh] bg-gray-100 rounded-full flex items-center justify-center">
-                                    <svg className="w-[50%] h-[50%] text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                                    </svg>
-                                </div>
-                                <p className="text-[clamp(14px,2vh,22px)] text-gray-700 mb-[1vh]">Drag and drop release here</p>
-                                <div className="flex gap-4 text-[clamp(11px,1.5vh,16px)] text-gray-500">
-                                    <span>📄 PDF File</span>
-                                    <span>📝 DOCX File</span>
-                                </div>
-                            </div>
-                        )}
+                    {/* Task 5.3: Visa status chip input */}
+                    <ChipInput
+                        label="What is your current visa status"
+                        chips={visaStatuses}
+                        onAdd={(val) => {
+                            if (!visaStatuses.includes(val)) {
+                                setVisaStatuses((prev) => [...prev, val]);
+                            }
+                        }}
+                        onRemove={(val) =>
+                            setVisaStatuses((prev) => prev.filter((s) => s !== val))
+                        }
+                        predefinedOptions={VISA_OPTIONS}
+                        placeholder="Select or type a visa status"
+                    />
+
+                    {/* Task 5.4: Date fields */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label
+                                htmlFor="visa-start-date"
+                                className="block text-sm font-medium text-gray-700 mb-1"
+                            >
+                                Visa Start Date
+                            </label>
+                            <input
+                                id="visa-start-date"
+                                type="date"
+                                value={startDate}
+                                onChange={(e) => {
+                                    setStartDate(e.target.value);
+                                    setDateError('');
+                                }}
+                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                            />
+                        </div>
+                        <div>
+                            <label
+                                htmlFor="visa-expiry-date"
+                                className="block text-sm font-medium text-gray-700 mb-1"
+                            >
+                                Visa Expiry Date
+                            </label>
+                            <input
+                                id="visa-expiry-date"
+                                type="date"
+                                value={expiryDate}
+                                onChange={(e) => {
+                                    setExpiryDate(e.target.value);
+                                    setDateError('');
+                                }}
+                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Date validation error */}
+                    {dateError && (
+                        <p className="text-sm text-red-600" role="alert">
+                            {dateError}
+                        </p>
+                    )}
+
+                    {/* Task 5.5: H1B sponsorship toggle */}
+                    <div className="flex items-center justify-between gap-4">
+                        <label
+                            htmlFor="h1b-toggle"
+                            className="text-sm font-medium text-gray-700 cursor-pointer"
+                        >
+                            Do you require H1B visa sponsorship now or in future?
+                        </label>
+                        <button
+                            id="h1b-toggle"
+                            type="button"
+                            role="switch"
+                            aria-checked={requiresH1b}
+                            onClick={() => setRequiresH1b((prev) => !prev)}
+                            className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 ${requiresH1b ? 'bg-teal-600' : 'bg-gray-200'
+                                }`}
+                        >
+                            <span
+                                aria-hidden="true"
+                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${requiresH1b ? 'translate-x-5' : 'translate-x-0'
+                                    }`}
+                            />
+                        </button>
                     </div>
                 </div>
 
-                {/* Footer */}
-                <div className="flex-shrink-0 flex items-center justify-center gap-6 pb-2">
-                    <button onClick={() => navigate('/onboarding/step-3')} className="px-[clamp(24px,3vw,50px)] py-[clamp(10px,1.5vh,20px)] border-2 border-gray-300 hover:border-gray-400 text-gray-700 font-medium rounded-lg text-[clamp(14px,1.5vh,20px)]">Skip ⏭️</button>
-                    <button onClick={handleNext} className="px-[clamp(30px,4vw,60px)] py-[clamp(10px,1.5vh,20px)] bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-lg shadow-lg text-[clamp(14px,1.5vh,20px)]">Next</button>
+                {/* Footer — Task 5.6 Next, Task 5.7 Skip */}
+                <div className="flex-shrink-0 flex items-center justify-center gap-4 sm:gap-6 md:gap-8 lg:gap-10">
+                    <button
+                        onClick={handleSkip}
+                        className="text-xs sm:text-sm md:text-base lg:text-lg 2xl:text-xl text-gray-600 hover:text-gray-800 underline transition-colors"
+                    >
+                        Skip
+                    </button>
+
+                    <button
+                        onClick={handleNext}
+                        className="px-6 sm:px-8 md:px-10 lg:px-12 2xl:px-16 py-2 sm:py-2.5 md:py-3 lg:py-3.5 2xl:py-4 bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-lg shadow-lg text-sm sm:text-base md:text-lg lg:text-xl 2xl:text-2xl transition-colors"
+                    >
+                        Next
+                    </button>
                 </div>
             </div>
         </div>

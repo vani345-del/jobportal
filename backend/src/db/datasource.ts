@@ -39,8 +39,6 @@ import { Follower } from '../resources/entities/follower.entity';
 import { ListPost } from '../resources/entities/list-post.entity';
 import { ListItem } from '../resources/entities/list-item.entity';
 import { JobMatchResult } from '../job-match/entities/job-match-result.entity';
-import { ConfigKey } from '../config/entities/config-key.entity';
-import { Transaction } from '../billing/entities/transaction.entity';
 
 config();
 
@@ -83,7 +81,7 @@ export const connectionSource = new DataSource({
     ProfileSkill,
     Degree,
     // Added SubscriptionConfiguration entity
-    SubscriptionConfiguration,
+      SubscriptionConfiguration,
     // Added Referral entity
     Referral,
     FieldOfStudy,
@@ -108,8 +106,6 @@ export const connectionSource = new DataSource({
     ListPost,
     ListItem,
     JobMatchResult,
-    ConfigKey,
-    Transaction,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development

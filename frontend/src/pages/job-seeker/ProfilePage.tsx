@@ -101,7 +101,7 @@ function ProfileHeader({
     const lastName = profile?.lastName || (profile as any)?.last_name;
     const preferredName = profile?.preferredName || (profile as any)?.preferred_name;
     const displayFirstName = preferredName || firstName;
-    const fullName = (displayFirstName && lastName) ? `${displayFirstName} ${lastName}`.trim() : (profile?.name || "Job Seeker");
+    const fullName = (displayFirstName && lastName) ? `${displayFirstName} ${lastName}`.trim() : (displayFirstName || lastName || profile?.name || "");
 
     const currentPosition = profile?.currentPosition || (profile as any)?.current_position;
     const currentCompany = profile?.currentCompany || (profile as any)?.current_company;
@@ -150,19 +150,19 @@ function ProfileHeader({
         return (
             <div className="w-full">
                 <div className="w-full bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 p-2">
-                    {/* Banner Placeholder � shown when user has no profile details yet */}
-                    <div className="relative rounded-xl overflow-hidden">
-                        <div className="w-full h-28 md:h-36 bg-gradient-to-r from-gray-100 to-gray-200" />
-                        {/* Avatar overlapping banner */}
-                        <div className="absolute -bottom-12 left-8 md:left-12 z-20">
-                            <div className="w-24 h-24 md:w-40 md:h-40 rounded-full border-[6px] border-white bg-[#E6FFFA] flex items-center justify-center text-[#059669]">
-                                <User size={48} className="md:w-20 md:h-20" />
+                    {/* Banner + Avatar overlapping boundary like Figma */}
+                    <div className="relative rounded-xl overflow-visible">
+                        <div className="w-full h-40 md:h-48 rounded-xl" style={{ background: 'linear-gradient(85.47deg, #EEFFFA 1.27%, #CDFFEF 50.34%, rgba(208, 255, 241, 0.53) 99.42%)' }} />
+                        {/* Avatar on left, centered on the boundary between banner and bottom */}
+                        <div className="absolute bottom-0 left-8 md:left-12 translate-y-1/2 z-20">
+                            <div className="w-28 h-28 md:w-36 md:h-36 rounded-full border-[6px] border-white bg-[#E6FFFA] flex items-center justify-center text-[#059669] shadow-sm">
+                                <User size={48} className="md:w-16 md:h-16" />
                             </div>
                         </div>
                     </div>
 
-                    <div className="px-8 md:px-12 pt-16 pb-6 flex items-center justify-between">
-                        <h4 className="text-xl md:text-3xl 2xl:text-5xl font-bold text-[#0F1729]">{fullName}</h4>
+                    <div className="px-8 md:px-12 pt-20 md:pt-24 pb-6 flex items-center justify-between">
+                        <h4 className="text-xl md:text-3xl 2xl:text-5xl font-bold text-[#0F1729]">{fullName || "Your Name"}</h4>
                         <button
                             onClick={onEditProfile}
                             className="flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors text-sm md:text-base font-medium"
@@ -181,58 +181,51 @@ function ProfileHeader({
             {/* Main Profile Card */}
             <div className="w-full bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 mb-6">
 
-                {/* Banner Image */}
-                <div className="w-full overflow-hidden">
-                    <img
-                        src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772608924/Frame_1355_1_as0fz7.png"
-                        alt="CareerPanda - Always choose the path right for you"
-                        className="w-full h-auto block"
-                    />
+                {/* Banner Gradient Background */}
+                <div className="w-full h-40 md:h-48 relative" style={{ background: 'linear-gradient(85.47deg, #EEFFFA 1.27%, #CDFFEF 50.34%, rgba(208, 255, 241, 0.53) 99.42%)' }}>
+                    {/* Avatar Container - Centered and floating outside the card */}
+                    <div className="absolute left-1/2 -translate-x-1/2 -bottom-16 z-30 flex flex-col items-center">
+                        <div className="w-40 h-40 md:w-48 md:h-48 rounded-full border-[6px] border-white bg-white shadow-xl overflow-hidden relative">
+                            {profile?.avatar ? (
+                                <img src={profile.avatar} alt="Profile" className="w-full h-full object-cover" />
+                            ) : (
+                                <div className="w-full h-full bg-[#E2E8F0] flex items-center justify-center text-gray-400">
+                                    <User size={64} />
+                                </div>
+                            )}
+                            {/* Image Upload Overlay */}
+                            <button
+                                type="button"
+                                onClick={onAvatarClick}
+                                disabled={isAvatarUploading}
+                                className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer disabled:cursor-not-allowed"
+                            >
+                                <div className="bg-white/20 p-2 rounded-full backdrop-blur-sm">
+                                    <div className="bg-white p-2 rounded-full text-gray-700">
+                                        <span className="sr-only">Upload Photo</span>
+                                        {isAvatarUploading ? (
+                                            <span className="text-xs font-semibold text-gray-700">Uploading...</span>
+                                        ) : (
+                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2-3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                                        )}
+                                    </div>
+                                </div>
+                            </button>
+                        </div>
+                        <input
+                            ref={avatarInputRef}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={onAvatarChange}
+                        />
+                    </div>
                 </div>
 
                 {/* Profile Info Section */}
                 <div className="px-4 pb-4 md:px-7 md:pb-6 relative">
 
-                    {/* Avatar Container - Perfectly centered on the border line */}
-                    <div className="absolute -top-20 md:-top-24 left-4 md:left-8 z-20">
-                        <div className="relative group">
-                            <div className="w-40 h-40 md:w-48 md:h-48 rounded-full border-[6px] border-white bg-white shadow-xl overflow-hidden relative">
-                                {profile?.avatar ? (
-                                    <img src={profile.avatar} alt="Profile" className="w-full h-full object-cover" />
-                                ) : (
-                                    <div className="w-full h-full bg-[#E2E8F0] flex items-center justify-center text-gray-400">
-                                        <User size={64} />
-                                    </div>
-                                )}
-
-                                {/* Image Upload Overlay */}
-                                <button
-                                    type="button"
-                                    onClick={onAvatarClick}
-                                    disabled={isAvatarUploading}
-                                    className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer disabled:cursor-not-allowed"
-                                >
-                                    <div className="bg-white/20 p-2 rounded-full backdrop-blur-sm">
-                                        <div className="bg-white p-2 rounded-full text-gray-700">
-                                            <span className="sr-only">Upload Photo</span>
-                                            {isAvatarUploading ? (
-                                                <span className="text-xs font-semibold text-gray-700">Uploading...</span>
-                                            ) : (
-                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2-3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-                                            )}
-                                        </div>
-                                    </div>
-                                </button>
-                            </div>
-                            <input
-                                ref={avatarInputRef}
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={onAvatarChange}
-                            />
-                        </div>
-                    </div>
+                    {/* Avatar is now handled in the banner above for proper overlap */}
 
                     {/* Controls (Top Right of white area) */}
                     <div className="flex justify-end pt-4 mb-2">
@@ -541,7 +534,7 @@ export default function ProfilePage() {
     const [isAvatarUploading, setIsAvatarUploading] = useState(false);
     const avatarInputRef = useRef<HTMLInputElement | null>(null);
     const [defaultResume, setDefaultResume] = useState<any>(null);
-        const navigate = useNavigate();
+    const navigate = useNavigate();
     const [isCreatingResume, setIsCreatingResume] = useState(false);
     const [resumeAutoCreated, setResumeAutoCreated] = useState(false);
     const [uploadedResumes, setUploadedResumes] = useState<any[]>([]);

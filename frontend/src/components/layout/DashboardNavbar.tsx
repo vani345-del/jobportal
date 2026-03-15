@@ -21,14 +21,14 @@ import {
     Menu,
     X,
     ChevronDown,
+    Settings,
     LogOut,
     CreditCard,
     Users2,
     DollarSign
 } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
-import logo from '../../assets/finallogo.png';
-import { getRoleNavigationConfig } from '../../config/roleNavigationConfig';
+import logo from '../../assets/CareerPanda-final-logo.png';
 
 export default function DashboardNavbar() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -43,12 +43,7 @@ export default function DashboardNavbar() {
     const [isProfileOpen, setIsProfileOpen] = useState(false);
 
     const isActive = (path: string) => location.pathname === path;
-
-    // Get role-based configuration
-    const userRole = localStorage.getItem('userRole');
-    const roleConfig = getRoleNavigationConfig(userRole);
-    const isAuthor = userRole === 'author';
-
+    const isAuthor = localStorage.getItem('userRole') === 'author';
     const isAuthorRoute = location.pathname.startsWith('/author/resources');
     const isCareerHubActive = ['/job-match', '/ats-check', '/cover-letters'].some((p) =>
         location.pathname.startsWith(p)
@@ -92,11 +87,11 @@ export default function DashboardNavbar() {
     const navItemsAfter = [
         { label: 'Consultation', path: '/consultation', icon: MessageCircleQuestion },
         { label: 'Success Stories', path: '/success-stories', icon: Star },
-        ...(roleConfig.showNotifications ? [{ label: 'Notification', path: '/notifications', icon: Bell }] : []),
+        ...(!isAuthor ? [{ label: 'Notification', path: '/notifications', icon: Bell }] : []),
     ];
 
     const profileMenuItems = [
-        { label: 'Profile', path: roleConfig.profilePath, icon: User },
+        { label: 'Profile', path: '/profile', icon: User },
         { label: 'Billing', path: '/billing', icon: CreditCard },
         { label: 'Pricing', path: '/pricing', icon: DollarSign },
         { label: 'Referrals', path: '/referrals', icon: Users2 },
@@ -115,7 +110,7 @@ export default function DashboardNavbar() {
     }, [isMenuOpen]);
 
     return (
-        <nav className="sticky top-0 z-50 w-full bg-white border-b border-gray-200 shadow-sm">
+        <nav className="sticky top-0 z-[9999] w-full bg-white border-b border-gray-200 shadow-sm overflow-visible">
             <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex items-center justify-between h-20">
 
@@ -125,13 +120,13 @@ export default function DashboardNavbar() {
                             <img
                                 src={logo}
                                 alt="Career Panda"
-                                className="h-36 md:h-40 lg:h-48 xl:h-56 2xl:h-64 w-auto object-contain"
+                                className="h-8 md:h-9 lg:h-10 w-auto object-contain"
                             />
                         </Link>
                     </div>
 
                     {/* Desktop Navigation - Right Aligned */}
-                    <div className="hidden lg:flex ml-auto items-center space-x-0.5 xl:space-x-1 px-2 xl:px-4">
+                    <div className="hidden lg:flex ml-auto items-center h-full gap-0.5 xl:gap-1 px-2">
                         {/* Items before Career Hub */}
                         {navItemsBefore.map((item) => {
                             const active = isActive(item.path);
@@ -140,13 +135,13 @@ export default function DashboardNavbar() {
                                 <Link
                                     key={item.label}
                                     to={item.path}
-                                    className={`flex flex-col items-center justify-center px-1.5 xl:px-3 py-2 rounded-lg transition-all duration-200 group min-w-[65px] xl:min-w-[80px]
+                                    className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
                                     ${active ? 'text-[#059669]' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
                                 >
-                                    <Icon size={20} strokeWidth={active ? 2.5 : 2}
-                                        className={`mb-1 transition-transform group-hover:scale-110 xl:w-6 xl:h-6 ${active ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                    <Icon size={18} strokeWidth={active ? 2.5 : 2}
+                                        className={`mb-0.5 transition-transform group-hover:scale-110 ${active ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
                                     />
-                                    <span className={`text-[9px] xl:text-[11px] font-medium whitespace-nowrap ${active ? 'font-bold' : ''}`}>
+                                    <span className={`text-[10px] font-medium whitespace-nowrap ${active ? 'font-bold' : ''}`}>
                                         {item.label}
                                     </span>
                                 </Link>
@@ -154,28 +149,28 @@ export default function DashboardNavbar() {
                         })}
 
                         {/* Career Hub dropdown — sits right after AI Resume Builder */}
-                        <div ref={careerHubRef} className="relative">
+                        <div ref={careerHubRef} className="relative flex items-center h-full">
                             <button
                                 type="button"
                                 onClick={() => setIsCareerHubOpen((prev) => !prev)}
-                                className={`flex flex-col items-center justify-center px-1.5 xl:px-3 py-2 rounded-lg transition-all duration-200 group min-w-[65px] xl:min-w-[80px]
+                                className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
                                 ${isCareerHubActive ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
                             >
                                 <div className="flex items-center gap-0.5 mb-1">
-                                    <FileEdit size={20} strokeWidth={isCareerHubActive ? 2.5 : 2}
-                                        className={`transition-transform group-hover:scale-110 xl:w-6 xl:h-6 ${isCareerHubActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                    <FileEdit size={18} strokeWidth={isCareerHubActive ? 2.5 : 2}
+                                        className={`transition-transform group-hover:scale-110 ${isCareerHubActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
                                     />
                                     <ChevronDown size={12}
                                         className={`transition-transform ${isCareerHubOpen ? 'rotate-180' : ''} ${isCareerHubActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
                                     />
                                 </div>
-                                <span className={`text-[9px] xl:text-[11px] font-medium whitespace-nowrap ${isCareerHubActive ? 'font-bold' : ''}`}>
+                                <span className={`text-[10px] font-medium whitespace-nowrap ${isCareerHubActive ? 'font-bold' : ''}`}>
                                     Career Hub
                                 </span>
                             </button>
 
                             {isCareerHubOpen && (
-                                <div className="absolute left-0 top-full mt-1 w-48 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[100]">
+                                <div className="absolute left-0 top-[calc(100%+1px)] w-48 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
                                     <Link to="/ats-check" onClick={() => setIsCareerHubOpen(false)}
                                         className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-gray-700 hover:bg-gray-50`}
                                     >
@@ -199,28 +194,28 @@ export default function DashboardNavbar() {
                         </div>
 
                         {/* Resources dropdown */}
-                        <div ref={resourcesRef} className="relative">
+                        <div ref={resourcesRef} className="relative flex items-center h-full">
                             <button
                                 type="button"
                                 onClick={() => setIsResourcesOpen((prev) => !prev)}
-                                className={`flex flex-col items-center justify-center px-1.5 xl:px-3 py-2 rounded-lg transition-all duration-200 group min-w-[65px] xl:min-w-[80px]
+                                className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
                                 ${isResourcesActive ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
                             >
                                 <div className="flex items-center gap-0.5 mb-1">
-                                    <BookOpen size={20} strokeWidth={isResourcesActive ? 2.5 : 2}
-                                        className={`transition-transform group-hover:scale-110 xl:w-6 xl:h-6 ${isResourcesActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                    <BookOpen size={18} strokeWidth={isResourcesActive ? 2.5 : 2}
+                                        className={`transition-transform group-hover:scale-110 ${isResourcesActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
                                     />
                                     <ChevronDown size={12}
                                         className={`transition-transform ${isResourcesOpen ? 'rotate-180' : ''} ${isResourcesActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
                                     />
                                 </div>
-                                <span className={`text-[9px] xl:text-[11px] font-medium whitespace-nowrap ${isResourcesActive ? 'font-bold' : ''}`}>
+                                <span className={`text-[10px] font-medium whitespace-nowrap ${isResourcesActive ? 'font-bold' : ''}`}>
                                     Resource
                                 </span>
                             </button>
 
                             {isResourcesOpen && (
-                                <div className="absolute left-0 top-full mt-1 w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[100]">
+                                <div className="absolute left-0 top-[calc(100%+1px)] w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
                                     <Link to="/resources/articles" onClick={() => setIsResourcesOpen(false)}
                                         className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
                                     >
@@ -251,13 +246,13 @@ export default function DashboardNavbar() {
                                 <Link
                                     key={item.label}
                                     to={item.path}
-                                    className={`flex flex-col items-center justify-center px-1.5 xl:px-3 py-2 rounded-lg transition-all duration-200 group min-w-[65px] xl:min-w-[80px]
+                                    className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
                                     ${active ? 'text-[#059669]' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
                                 >
-                                    <Icon size={20} strokeWidth={active ? 2.5 : 2}
-                                        className={`mb-1 transition-transform group-hover:scale-110 xl:w-6 xl:h-6 ${active ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                    <Icon size={18} strokeWidth={active ? 2.5 : 2}
+                                        className={`mb-0.5 transition-transform group-hover:scale-110 ${active ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
                                     />
-                                    <span className={`text-[9px] xl:text-[11px] font-medium whitespace-nowrap ${active ? 'font-bold' : ''}`}>
+                                    <span className={`text-[10px] font-medium whitespace-nowrap ${active ? 'font-bold' : ''}`}>
                                         {item.label}
                                     </span>
                                 </Link>
@@ -268,70 +263,72 @@ export default function DashboardNavbar() {
                         {isAuthor && (
                             <Link
                                 to="/author/resources/dashboard"
-                                className={`flex flex-col items-center justify-center px-1.5 xl:px-3 py-2 rounded-lg transition-all duration-200 group min-w-[65px] xl:min-w-[80px]
+                                className={`flex flex-col items-center justify-center px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
                                 ${isAuthorRoute ? 'text-[#059669] bg-[#ECFDF5]' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
                             >
                                 <div className="relative">
-                                    <PenSquare size={20} strokeWidth={isAuthorRoute ? 2.5 : 2}
-                                        className={`mb-1 transition-transform group-hover:scale-110 xl:w-6 xl:h-6 ${isAuthorRoute ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                    <PenSquare size={18} strokeWidth={isAuthorRoute ? 2.5 : 2}
+                                        className={`mb-0.5 transition-transform group-hover:scale-110 ${isAuthorRoute ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
                                     />
                                     <span className="absolute -top-1 -right-2 bg-[#059669] text-white text-[7px] font-bold px-1 rounded-full leading-tight">FOR</span>
                                 </div>
-                                <span className={`text-[9px] xl:text-[11px] font-medium whitespace-nowrap ${isAuthorRoute ? 'font-bold' : ''}`}>
+                                <span className={`text-[10px] font-medium whitespace-nowrap ${isAuthorRoute ? 'font-bold' : ''}`}>
                                     Authors
                                 </span>
                             </Link>
                         )}
 
                         {/* Profile Dropdown */}
-                        <div ref={profileRef} className="relative ml-2">
-                            <button
-                                onClick={() => setIsProfileOpen(!isProfileOpen)}
-                                className={`flex flex-col items-center justify-center px-1.5 xl:px-3 py-2 rounded-lg transition-all duration-200 group min-w-[65px] xl:min-w-[80px]
-                                ${isActive(roleConfig.profilePath) || isProfileOpen ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
-                            >
-                                <div className="flex items-center gap-0.5 mb-1">
-                                    <User size={20} strokeWidth={isActive(roleConfig.profilePath) ? 2.5 : 2}
-                                        className={`transition-transform group-hover:scale-110 xl:w-6 xl:h-6 ${isActive(roleConfig.profilePath) ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
-                                    />
-                                    <ChevronDown size={12}
-                                        className={`transition-transform ${isProfileOpen ? 'rotate-180' : ''} ${isActive(roleConfig.profilePath) ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
-                                    />
-                                </div>
-                                <span className={`text-[9px] xl:text-[11px] font-medium whitespace-nowrap ${isActive(roleConfig.profilePath) ? 'font-bold' : ''}`}>
-                                    Profile
-                                </span>
-                            </button>
+                        {!isAuthor && (
+                            <div ref={profileRef} className="relative flex items-center h-full ml-2">
+                                <button
+                                    onClick={() => setIsProfileOpen(!isProfileOpen)}
+                                    className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
+                                    ${isActive('/profile') || isProfileOpen ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
+                                >
+                                    <div className="flex items-center gap-0.5 mb-1">
+                                        <User size={18} strokeWidth={isActive('/profile') ? 2.5 : 2}
+                                            className={`transition-transform group-hover:scale-110 ${isActive('/profile') ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                        />
+                                        <ChevronDown size={12}
+                                            className={`transition-transform ${isProfileOpen ? 'rotate-180' : ''} ${isActive('/profile') ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                        />
+                                    </div>
+                                    <span className={`text-[10px] font-medium whitespace-nowrap ${isActive('/profile') ? 'font-bold' : ''}`}>
+                                        Profile
+                                    </span>
+                                </button>
 
-                            {isProfileOpen && (
-                                <div className="absolute right-0 top-full mt-1 w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[100]">
-                                    {profileMenuItems.map((item) => {
-                                        const Icon = item.icon;
-                                        return (
-                                            <Link
-                                                key={item.label}
-                                                to={item.path}
-                                                onClick={() => setIsProfileOpen(false)}
-                                                className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                                            >
-                                                <Icon className={`w-4 h-4 ${isActive(item.path) ? 'text-[#059669]' : 'text-gray-500'}`} />
-                                                <span className={isActive(item.path) ? 'text-[#059669] font-semibold' : ''}>
-                                                    {item.label}
-                                                </span>
-                                            </Link>
-                                        );
-                                    })}
-                                    <div className="my-1 border-t border-gray-100" />
-                                    <button
-                                        onClick={handleLogOut}
-                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors text-left"
-                                    >
-                                        <LogOut className="w-4 h-4 text-red-500" />
-                                        Log Out
-                                    </button>
-                                </div>
-                            )}
-                        </div>
+                                {isProfileOpen && (
+                                    <div className="absolute right-0 top-[calc(100%+1px)] w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
+                                        {profileMenuItems.map((item) => {
+                                            const Icon = item.icon;
+                                            return (
+                                                <Link
+                                                    key={item.label}
+                                                    to={item.path}
+                                                    onClick={() => setIsProfileOpen(false)}
+                                                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                                                >
+                                                    <Icon className={`w-4 h-4 ${isActive(item.path) ? 'text-[#059669]' : 'text-gray-500'}`} />
+                                                    <span className={isActive(item.path) ? 'text-[#059669] font-semibold' : ''}>
+                                                        {item.label}
+                                                    </span>
+                                                </Link>
+                                            );
+                                        })}
+                                        <div className="my-1 border-t border-gray-100" />
+                                        <button
+                                            onClick={handleLogOut}
+                                            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors text-left"
+                                        >
+                                            <LogOut className="w-4 h-4 text-red-500" />
+                                            Log Out
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     {/* Mobile Menu Toggle */}

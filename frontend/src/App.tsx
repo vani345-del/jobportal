@@ -3,22 +3,22 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import VerifyEmail from './pages/VerifyEmail'
+import ForgotPassword from './pages/ForgotPassword'
 import ProtectedRoute from './components/ProtectedRoute'
-import Dashboard from './pages/job-seeker/Dashboard'
-import ReferralTracker from './components/ReferralTracker'
+import Dashboard from './pages/job-seeker/dashboard'
 import { OnboardingProvider } from './context/OnboardingContext'
 import { SSOProvider } from './context/SSOContext'
 import { ToastProvider } from './context/ToastContext'
 import OnboardingOne from './pages/onboarding/OnboardingOne'
 import OnboardingTwo from './pages/onboarding/OnboardingTwo'
 import OnboardingThree from './pages/onboarding/OnboardingThree'
+import OnboardingFour from './pages/onboarding/OnboardingFour'
 import OnboardingSuccess from './pages/onboarding/OnboardingSuccess'
 import SSOCallback from './pages/SSOCallback'
 import UserSync from './components/UserSync'
 import ProfilePage from './pages/job-seeker/ProfilePage'
 import PricingPage from './pages/job-seeker/pricing/PricingPage'
 import BillingPage from './pages/job-seeker/billing/BillingPage'
-import PaymentCallbackPage from './pages/job-seeker/billing/PaymentCallbackPage'
 import ReferralsPage from './pages/job-seeker/referrals/ReferralsPage'
 import PlaceholderPage from './pages/job-seeker/PlaceholderPage'
 import JobPage from './pages/job-seeker/jobs/JobPage'
@@ -80,7 +80,6 @@ import InterviewDetailPage from './pages/resources/public/InterviewDetailPage'
 export default function App() {
   return (
     <BrowserRouter>
-      <ReferralTracker />
       <SSOProvider>
         <UserSync />
         <ToastProvider>
@@ -94,13 +93,13 @@ export default function App() {
               {/* Pricing, Billing, Referrals Routes */}
               <Route path="/pricing" element={<ProtectedRoute><PricingPage /></ProtectedRoute>} />
               <Route path="/billing" element={<ProtectedRoute><BillingPage /></ProtectedRoute>} />
-              <Route path="/payment-callback" element={<ProtectedRoute><PaymentCallbackPage /></ProtectedRoute>} />
               <Route path="/referrals" element={<ProtectedRoute><ReferralsPage /></ProtectedRoute>} />
 
               <Route path="/onboarding">
                 <Route path="step-1" element={<ProtectedRoute><OnboardingOne /></ProtectedRoute>} />
                 <Route path="step-2" element={<ProtectedRoute><OnboardingTwo /></ProtectedRoute>} />
                 <Route path="step-3" element={<ProtectedRoute><OnboardingThree /></ProtectedRoute>} />
+                <Route path="step-4" element={<ProtectedRoute><OnboardingFour /></ProtectedRoute>} />
                 <Route path="success" element={<ProtectedRoute><OnboardingSuccess /></ProtectedRoute>} />
               </Route>
 
@@ -177,9 +176,9 @@ export default function App() {
               <Route path="/blog" element={<Home />} />
               <Route path="/sso-callback" element={<SSOCallback />} />
               <Route path="/login" element={<Login />} />
-              <Route path="/signup" element={<Signup />} />
               <Route path="/register" element={<Signup />} />
               <Route path="/verify-email" element={<VerifyEmail />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
             </Routes>
           </OnboardingProvider>
         </ToastProvider>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import {
@@ -10,6 +10,7 @@ import {
     ExternalLink,
     Briefcase,
     ChevronRight,
+    ChevronLeft,
     Home
 } from 'lucide-react';
 import { fetchCompanyDetails, fetchCompanyJobs } from '../../../store/slices/companiesSlice';
@@ -100,16 +101,29 @@ const CompanyDetails = () => {
 
             <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
                 {/* Breadcrumbs */}
-                {/* Breadcrumbs */}
+                {/* Back Button + Breadcrumbs */}
                 <div className="flex items-center gap-2 text-sm text-gray-500 mb-6">
+                    <button
+                        className="flex items-center justify-center w-9 h-9 rounded-full hover:bg-gray-100 transition-colors mr-1"
+                        aria-label="Back"
+                        onClick={() => {
+                            if (window.history.length > 2) {
+                                navigate(-1);
+                            } else {
+                                navigate('/companies');
+                            }
+                        }}
+                    >
+                        <ChevronLeft size={20} />
+                    </button>
                     <Home size={18} className="text-gray-400 hover:text-gray-600 cursor-pointer" onClick={() => navigate('/')} />
                     <ChevronRight size={14} className="text-gray-300" />
-                    <span
-                        onClick={() => navigate('/companies')}
+                    <Link
+                        to="/companies"
                         className="cursor-pointer hover:text-[#059669] transition-colors"
                     >
                         Companies
-                    </span>
+                    </Link>
                     <ChevronRight size={14} className="text-gray-300" />
                     <span className="font-semibold text-[#059669]">{company.company_name}</span>
                 </div>

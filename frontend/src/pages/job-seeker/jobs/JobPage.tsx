@@ -4,14 +4,18 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import JobCard from '../../../components/job-seeker/jobs/JobCard';
+import { useNavigate } from 'react-router-dom';
 import type { RootState, AppDispatch } from '../../../store';
 import {
     fetchRecentJobs,
     searchJobsWithFilters,
     setFilters,
+    clearFilters,
     selectJobsPagination,
     selectJobsStatus,
     selectFilters,
+    selectFilteredJobRoles,
+    fetchFilteredJobRoles,
     type JobFilters,
 } from '../../../store/slices/jobsSlice';
 import { fetchMyJobs } from '../../../store/slices/myJobsSlice';
@@ -65,11 +69,23 @@ function EditFiltersButton({ onFiltersApplied }: { onFiltersApplied: (f: JobFilt
     );
 }
 
-function timeAgo(dateStr?: string | Date) {
+function timeAgo(dateStr?: string | Date | number) {
     if (!dateStr) return '';
-    const date = new Date(dateStr);
-    const diff = Date.now() - date.getTime();
+    let date = new Date(dateStr);
+    
+    // Safely parse numeric strings or timestamps
+    if (typeof dateStr === 'string' && !isNaN(Number(dateStr))) {
+        date = new Date(Number(dateStr));
+    } else if (typeof dateStr === 'number') {
+        date = new Date(dateStr);
+    }
+    
+    if (isNaN(date.getTime())) return '';
+    
+    const diff = Math.max(0, Date.now() - date.getTime()); // Prevent negative diffs
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    
+    if (isNaN(days)) return '';
     if (days <= 0) return 'Today';
     if (days === 1) return '1d ago';
     if (days < 7) return `${days}d ago`;
@@ -79,53 +95,102 @@ function timeAgo(dateStr?: string | Date) {
 }
 
 
+const JOB_MODES = ['Full Time', 'Remote', 'Work From Office', 'Hybrid', 'Contract'] as const;
+
 export default function JobPage() {
+    const navigate = useNavigate();
+    const [selectedJobModes, setSelectedJobModes] = useState<string[]>([]);
+
+    const handleJobModeToggle = useCallback((mode: string) => {
+        setSelectedJobModes(prev => {
+            const next = prev.includes(mode) ? prev.filter(m => m !== mode) : [...prev, mode];
+            return next;
+        });
+    }, []);
+
+    // Handler for Create AI Resume button on job card
+    const handleCreateAIResume = (job: any) => {
+        if (!job) return;
+        const params = new URLSearchParams({
+            jobId: job._rawId?.toString() || job.id?.toString() || '',
+            jobTitle: job.role || job.job_title || '',
+            jobDescription: job.jobDescription || job.job_description || ''
+        });
+        navigate(`/resume-builder/job-optimizer/input?${params.toString()}`);
+    };
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
     const jobsState = useSelector((s: RootState) => s.jobs);
     const pagination = useSelector(selectJobsPagination);
     const status = useSelector(selectJobsStatus);
     const currentFilters = useSelector(selectFilters);
+    const jobRolesMaster = useSelector(selectFilteredJobRoles);
     const [searchInput, setSearchInput] = useState(currentFilters.searchString || '');
     const [sortColumn, setSortColumn] = useState(currentFilters.sortColumn || 'post_date');
     const [sortOrder, setSortOrder] = useState(currentFilters.sortOrder || 'DESC');
     const hasActiveFilters = Object.keys(currentFilters).length > 0;
 
     // Fetch user's saved jobs so JobCard can show correct bookmark state
+    const [authToken, setAuthToken] = useState<string | null>(null);
     useEffect(() => {
         (async () => {
             const token = await getToken();
             if (token) {
+                setAuthToken(token);
                 dispatch(fetchMyJobs({ token }));
             }
         })();
     }, [dispatch, getToken]);
 
-    // Initial load
     useEffect(() => {
         if (hasActiveFilters) {
-            dispatch(searchJobsWithFilters({ filters: currentFilters, page: pagination.page, pageSize: pagination.limit }));
+            dispatch(searchJobsWithFilters({ filters: currentFilters, page: pagination.page, pageSize: pagination.limit, token: authToken }));
+            // Also fetch role names if we have industry filters
+            if (currentFilters.industries && currentFilters.industries.length > 0) {
+                dispatch(fetchFilteredJobRoles({ industryIds: currentFilters.industries }));
+            }
         } else {
-            dispatch(fetchRecentJobs({ limit: pagination.limit, offset: (pagination.page - 1) * pagination.limit }));
+            dispatch(fetchRecentJobs({ limit: pagination.limit, offset: (pagination.page - 1) * pagination.limit, token: authToken }));
         }
-    }, [dispatch, pagination.page]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [dispatch, pagination.page, authToken, currentFilters.industries]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleFiltersApplied = useCallback((filters: JobFilters) => {
+        // Merge top-level job mode selections into the filters from the form
+        const mergedJobModes = [
+            ...(filters.jobMode || []),
+            ...selectedJobModes.filter(m => !(filters.jobMode || []).includes(m))
+        ];
+        const merged = { ...filters, ...(mergedJobModes.length ? { jobMode: mergedJobModes } : {}) };
+        // Clear first so no stale values (like postedWithinDays) linger from a previous filter session
+        dispatch(clearFilters());
+        dispatch(setFilters(merged));
+        dispatch(searchJobsWithFilters({ filters: { ...merged, sortColumn, sortOrder }, page: 1, pageSize: pagination.limit, token: authToken }));
+    }, [dispatch, sortColumn, sortOrder, pagination.limit, authToken, selectedJobModes]);
+
+    // Re-run search whenever top-level job mode selection changes
+    useEffect(() => {
+        if (authToken === null) return; // wait for auth
+        const filters: JobFilters = {
+            ...currentFilters,
+            ...(selectedJobModes.length ? { jobMode: selectedJobModes } : { jobMode: undefined }),
+            sortColumn,
+            sortOrder,
+        };
         dispatch(setFilters(filters));
-        dispatch(searchJobsWithFilters({ filters: { ...filters, sortColumn, sortOrder }, page: 1, pageSize: pagination.limit }));
-    }, [dispatch, sortColumn, sortOrder, pagination.limit]);
+        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
+    }, [selectedJobModes]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleSearch = useCallback(() => {
         const filters: JobFilters = { ...currentFilters, searchString: searchInput || undefined, sortColumn, sortOrder };
         dispatch(setFilters(filters));
-        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit }));
-    }, [dispatch, searchInput, currentFilters, sortColumn, sortOrder, pagination.limit]);
+        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
+    }, [dispatch, searchInput, currentFilters, sortColumn, sortOrder, pagination.limit, authToken]);
 
     const handlePageChange = useCallback((newPage: number) => {
         if (newPage < 1 || newPage > pagination.totalPages) return;
         const filters = { ...currentFilters, sortColumn, sortOrder };
-        dispatch(searchJobsWithFilters({ filters, page: newPage, pageSize: pagination.limit }));
-    }, [dispatch, currentFilters, sortColumn, sortOrder, pagination]);
+        dispatch(searchJobsWithFilters({ filters, page: newPage, pageSize: pagination.limit, token: authToken }));
+    }, [dispatch, currentFilters, sortColumn, sortOrder, pagination, authToken]);
 
     const mappedJobs: any[] = useMemo(() => {
         return (jobsState.jobs || []).map((raw: any, index: number) => {
@@ -164,7 +229,7 @@ export default function JobPage() {
                 tags: raw.skills || [],
                 featured: !!(company.featured),
                 // Real data from SP
-                matchScore: raw.matchScore ?? raw.match_score ?? null,
+                matchScore: raw.matchScore != null ? Number(raw.matchScore) : (raw.match_score != null ? Number(raw.match_score) : null),
                 matchBand: raw.matchBand ?? raw.match_band ?? null,
                 saved: raw.saved ?? false,
                 applied: raw.applied ?? false,
@@ -209,12 +274,12 @@ export default function JobPage() {
             <div className="max-w-[1400px] xl:max-w-[1800px] mx-auto px-4 lg:px-8 py-8">
 
                 {/* --- 1. Top Category Carousel --- */}
-                <div className="flex items-center gap-4 mb-10 overflow-hidden">
-                    <div className="flex gap-4 overflow-x-auto no-scrollbar flex-1 pb-2">
+                <div className="flex justify-center mb-8">
+                    <div className="flex items-center gap-2 px-4 py-3 overflow-x-auto no-scrollbar" style={{ background: '#FCFCFC', borderRadius: '16px' }}>
                         {CATEGORIES.map((cat, idx) => (
-                            <button key={idx} className={`flex items-center gap-3 px-6 py-4 rounded-[1.2rem] border border-transparent transition-all shadow-sm group ${idx === 0 ? 'bg-white ring-2 ring-blue-400/20 shadow-blue-100/30' : 'bg-white hover:bg-gray-50'}`}>
-                                <span className={`p-2.5 rounded-xl ${cat.color} group-hover:scale-110 transition-transform`}>{cat.icon}</span>
-                                <span className="font-black text-[#111827] whitespace-nowrap text-base md:text-xl tracking-tight">{cat.label}</span>
+                            <button key={idx} className={`flex items-center gap-2 px-4 py-2.5 border border-transparent transition-all shadow-sm group whitespace-nowrap ${idx === 0 ? 'bg-white ring-2 ring-blue-400/20 shadow-blue-100/30' : 'bg-white hover:bg-gray-50'}`} style={{ borderRadius: '8px' }}>
+                                <span className={`p-1.5 ${cat.color} group-hover:scale-110 transition-transform`} style={{ borderRadius: '6px' }}>{cat.icon}</span>
+                                <span className="font-bold text-[#111827] text-sm tracking-tight">{cat.label}</span>
                             </button>
                         ))}
                     </div>
@@ -228,26 +293,51 @@ export default function JobPage() {
                         {/* ── Unified Filter + Cards Section ── */}
                         <div className="rounded-3xl p-5 space-y-6" style={{ background: '#FCFCFC' }}>
 
-                            {/* Redesigned Filters Section */}
-                            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-6">
-                                <div className="flex flex-col gap-6">
-                                    <div className="flex items-center justify-between">
-                                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em]">JOB FILTERS</p>
+                            {/* Unified Filters Section */}
+                            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-8">
+                                
+                                {/* Job Roles Section */}
+                                <div>
+                                    <div className="flex items-center justify-between mb-4">
+                                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em]">JOB ROLES</p>
                                         <EditFiltersButton onFiltersApplied={handleFiltersApplied} />
                                     </div>
-                                    {hasActiveFilters && (
-                                        <div className="flex flex-wrap gap-2">
-                                            {currentFilters.jobMode?.map((m) => (
-                                                <span key={m} className="px-4 py-2 rounded-full text-xs font-extrabold bg-[#ecfdf5] text-[#059669] border border-[#059669]">{m}</span>
-                                            ))}
-                                            {currentFilters.locations?.map((l) => (
-                                                <span key={l} className="px-4 py-2 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">{l}</span>
-                                            ))}
-                                            {currentFilters.jobLevels?.map((lv) => (
-                                                <span key={lv} className="px-4 py-2 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">{lv}</span>
-                                            ))}
-                                        </div>
-                                    )}
+                                    <div className="flex flex-wrap gap-2">
+                                        {currentFilters.jobRoles && currentFilters.jobRoles.length > 0 ? (
+                                            currentFilters.jobRoles.map((roleId) => {
+                                                const role = jobRolesMaster.find(r => r.id === roleId);
+                                                return (
+                                                    <span key={roleId} className="px-4 py-2 rounded-xl text-xs font-extrabold bg-gray-50 text-gray-600 border border-gray-200 shadow-sm whitespace-nowrap">
+                                                        {role?.role_name || `Role ${roleId}`}
+                                                    </span>
+                                                );
+                                            })
+                                        ) : (
+                                            <span className="text-xs font-bold text-gray-300 italic">No specific roles selected</span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Job Mode Section */}
+                                <div className="pt-4 border-t border-gray-50">
+                                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em] mb-4">JOB MODE</p>
+                                    <div className="flex flex-wrap gap-3">
+                                        {JOB_MODES.map((mode) => {
+                                            const active = selectedJobModes.includes(mode);
+                                            return (
+                                                <button
+                                                    key={mode}
+                                                    onClick={() => handleJobModeToggle(mode)}
+                                                    className={`px-5 py-2.5 rounded-xl text-sm font-extrabold border transition-all ${active
+                                                            ? 'bg-[#059669] text-white border-[#059669] shadow-sm'
+                                                            : 'bg-white text-gray-600 border-gray-200 hover:border-[#059669] hover:text-[#059669]'
+                                                        }`}
+                                                >
+                                                    {mode}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
                                 </div>
 
                                 {/* Search Bar Group */}
@@ -259,13 +349,13 @@ export default function JobPage() {
                                             onChange={(e) => setSearchInput(e.target.value)}
                                             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                                             placeholder="Search for jobs..."
-                                            className="w-full h-16 bg-gray-50 border border-gray-100 rounded-2xl pl-12 pr-4 text-sm font-extrabold placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-[#059669]/5 focus:bg-white transition-all"
+                                            className="w-full h-12 bg-gray-50 border border-gray-100 rounded-xl pl-12 pr-4 text-sm font-extrabold placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-[#059669]/5 focus:bg-white transition-all transition-shadow shadow-sm"
                                         />
-                                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#059669] transition-colors" size={22} />
+                                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#059669] transition-colors" size={18} />
                                     </div>
                                     <button
                                         onClick={handleSearch}
-                                        className="h-16 px-8 bg-[#059669] text-white rounded-2xl text-sm font-extrabold hover:bg-[#047857] transition-all shadow-sm"
+                                        className="h-12 px-8 bg-[#059669] text-white rounded-xl text-sm font-extrabold hover:bg-[#047857] transition-all shadow-md active:scale-95"
                                     >
                                         Search
                                     </button>
@@ -277,9 +367,9 @@ export default function JobPage() {
                                                 setSortColumn(col);
                                                 setSortOrder(ord);
                                                 const filters = { ...currentFilters, searchString: searchInput || undefined, sortColumn: col, sortOrder: ord };
-                                                dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit }));
+                                                dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
                                             }}
-                                            className="h-16 px-6 pr-10 bg-white border border-gray-200 rounded-2xl text-[13px] font-extrabold text-gray-800 appearance-none hover:bg-gray-50 transition-all shadow-sm"
+                                            className="h-12 px-6 pr-10 bg-white border border-gray-200 rounded-xl text-[13px] font-extrabold text-gray-800 appearance-none hover:bg-gray-50 transition-all shadow-sm focus:ring-4 focus:ring-[#059669]/5 focus:outline-none"
                                         >
                                             <option value="post_date:DESC">Newest First</option>
                                             <option value="post_date:ASC">Oldest First</option>
@@ -288,7 +378,7 @@ export default function JobPage() {
                                             <option value="experience_years:ASC">Least Experience</option>
                                             <option value="experience_years:DESC">Most Experience</option>
                                         </select>
-                                        <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                                        <ChevronDown size={14} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                                     </div>
                                 </div>
                             </div>
@@ -320,7 +410,7 @@ export default function JobPage() {
 
                                 {mappedJobs.slice(0, 6).map((job) => (
                                     <Link key={job.id} to={`/jobs/${job._rawId || job.id}`} className="block hover:opacity-95 transition-opacity">
-                                        <JobCard job={job} />
+                                        <JobCard job={job} onCreateAIResume={handleCreateAIResume} />
                                     </Link>
                                 ))}
 
@@ -337,7 +427,7 @@ export default function JobPage() {
 
                                 {mappedJobs.slice(6).map((job) => (
                                     <Link key={job.id} to={`/jobs/${job._rawId || job.id}`} className="block hover:opacity-95 transition-opacity">
-                                        <JobCard job={job} />
+                                        <JobCard job={job} onCreateAIResume={handleCreateAIResume} />
                                     </Link>
                                 ))}
                             </div>

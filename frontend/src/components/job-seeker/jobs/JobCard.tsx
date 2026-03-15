@@ -9,17 +9,53 @@ import {
     ExternalLink,
     GraduationCap,
     Check,
-    Wallet
+    Wallet,
+    Star
 } from "lucide-react";
+import { useNavigate, useLocation } from "react-router-dom";
 import type { AppDispatch } from "../../../store";
 import { saveJob, unsaveJob } from "../../../store/slices/jobsSlice";
-import { fetchMyJobs, selectMyJobs } from "../../../store/slices/myJobsSlice";
+import { fetchMyJobs, selectMyJobs, createJobTracking, updateJobStatus } from "../../../store/slices/myJobsSlice";
+import { SuccessToast } from "../../../pages/job-seeker/my-jobs/components/SuccessToast";
+import { ConfirmationPopup } from "../../../pages/job-seeker/my-jobs/components/ConfirmationPopup";
 
 interface JobCardProps {
     job: any;
+    onCreateAIResume?: (job: any) => void;
 }
 
-export default function JobCard({ job }: JobCardProps) {
+export default function JobCard({ job, onCreateAIResume }: JobCardProps) {
+    const navigate = useNavigate();
+    const location = useLocation();
+
+    // Detect if we're on the /jobs listing page (not /jobs/:id)
+    const isJobsListPage = location.pathname === '/jobs' || (location.pathname.startsWith('/jobs') && !/^\/jobs\/\d/.test(location.pathname));
+
+    // Handler for Cover Letter button (match JobDetailsPage flow)
+    const handleCoverLetter = (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!job) return;
+        const params = new URLSearchParams({
+            jobTitle: job.role || job.job_title || '',
+            companyName: typeof job.company === 'object' ? (job.company?.companyName || job.company?.company_name || job.company?.name || '') : (job.company || ''),
+            jobDescription: job.jobDescription || job.job_description || ''
+        });
+        navigate(`/cover-letters/templates?${params.toString()}`);
+    };
+
+    // Handler for Create AI Resume button
+    const handleCreateAIResume = (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!job) return;
+        const params = new URLSearchParams({
+            jobId: job._rawId?.toString() || job.id?.toString() || '',
+            jobTitle: job.role || job.job_title || '',
+            jobDescription: job.jobDescription || job.job_description || ''
+        });
+        navigate(`/resume-builder/job-optimizer/input?${params.toString()}`);
+    };
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
     const myJobs = useSelector(selectMyJobs);
@@ -33,6 +69,7 @@ export default function JobCard({ job }: JobCardProps) {
     const jobTitle = job.role || job.job_title || job.jobTitle || '';
 
     const isAlreadySaved = !!job.saved || myJobs.some(j => {
+        if (!j.saved) return false;
         // Match by apiJobId (most reliable)
         if (jobApiId && j.apiJobId && j.apiJobId === jobApiId) return true;
         // Match by jobLink
@@ -60,23 +97,14 @@ export default function JobCard({ job }: JobCardProps) {
     // ATS card color based on score
     const isGoodMatch = score >= 60;
     const atsCardBg = score >= 80 ? 'bg-[#DCFCE7]' : score >= 60 ? 'bg-[#FEF9C3]' : score > 0 ? 'bg-gray-100' : 'bg-gray-50';
-    const atsStrokeColor = score >= 80 ? '#059669' : score >= 60 ? '#CA8A04' : score > 0 ? '#6B7280' : '#D1D5DB';
+    // Always green for the circle
+    const atsStrokeColor = '#059669';
     const atsTextColor = score >= 80 ? 'text-[#059669]' : score >= 60 ? 'text-[#CA8A04]' : 'text-gray-500';
 
     // Circular Progress for Score values
-    const radius = 20;
+    const radius = 32;
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
-
-    const timeAgo = (dateStr?: string) => {
-        if (!dateStr) return '';
-        const date = new Date(dateStr);
-        const diff = Date.now() - date.getTime();
-        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-        if (days <= 0) return 'Today';
-        if (days === 1) return '1d ago';
-        return `${days}d ago`;
-    };
 
     // Safely extract company name and logo
     const companyName = typeof job.company === 'object'
@@ -102,34 +130,110 @@ export default function JobCard({ job }: JobCardProps) {
         const numericId = Number(job._rawId || job.id);
         if (!numericId || isSaving) return;
         setIsSaving(true);
+        // Optimistic update
+        const previousState = isSaved;
+        setIsSaved(!isSaved);
         try {
             const token = await getToken();
-            if (!token) return;
-            if (isSaved) {
+            if (!token) {
+                setIsSaved(previousState);
+                return;
+            }
+            if (previousState) {
                 await dispatch(unsaveJob({ jobId: numericId, token })).unwrap();
             } else {
                 await dispatch(saveJob({ jobId: numericId, token })).unwrap();
             }
-            setIsSaved(!isSaved);
-            // Refresh myJobs so the My Jobs page stays in sync
+            // Fire-and-forget refresh for My Jobs page sync
             dispatch(fetchMyJobs({ token }));
-        } catch {
-            // revert nothing — keep current state
+        } catch (_err) {
+            // Revert on failure
+            setIsSaved(previousState);
         } finally {
             setIsSaving(false);
         }
     };
 
+    const [showApplicationConfirmation, setShowApplicationConfirmation] = useState(false);
+    const [isApplying, setIsApplying] = useState(false);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+    // Apply Now button logic matching JobDetailsPage
     const handleApply = (e: React.MouseEvent) => {
+        // Prevent popup opening from triggering link navigation
         e.preventDefault();
         e.stopPropagation();
-        if (job.jobLink) {
-            window.open(job.jobLink, '_blank', 'noopener,noreferrer');
+        if (!job || !job.jobLink) return;
+        window.open(job.jobLink, '_blank', 'noopener,noreferrer');
+        setShowApplicationConfirmation(true);
+    };
+
+    // Confirm application logic (tracks as applied)
+    const handleApplicationConfirmed = async (e?: React.MouseEvent) => {
+        e?.preventDefault();
+        e?.stopPropagation();
+        if (isApplying) return;
+        setIsApplying(true);
+        try {
+            let token: string | null = null;
+            try {
+                token = await getToken();
+            } catch {
+                // Clerk token fetch failed (e.g. 500 from Clerk server) - retry once
+                try {
+                    token = await getToken();
+                } catch {
+                    setToast({ message: 'Authentication error. Please try again.', type: 'error' });
+                    setShowApplicationConfirmation(false);
+                    return;
+                }
+            }
+            if (!token) {
+                setToast({ message: 'Authentication required', type: 'error' });
+                setShowApplicationConfirmation(false);
+                return;
+            }
+            // Try to find tracked job by title+company
+            const trackedJob = myJobs.find(j =>
+                j.jobTitle === (job.role || job.job_title || job.jobTitle || '') &&
+                j.companyName === (typeof job.company === 'object'
+                    ? (job.company?.companyName || job.company?.company_name || job.company?.name || '')
+                    : (job.company || ''))
+            );
+            if (trackedJob) {
+                await dispatch(updateJobStatus({
+                    jobId: trackedJob.id,
+                    status: 'applied',
+                    token
+                })).unwrap();
+            } else {
+                const newTracking = await dispatch(createJobTracking({ jobId: job._rawId || job.id, token })).unwrap();
+                await dispatch(updateJobStatus({
+                    jobId: newTracking.id,
+                    status: 'applied',
+                    token
+                })).unwrap();
+            }
+            setToast({ message: 'Your application has been submitted successfully. We wish you the best!', type: 'success' });
+            setShowApplicationConfirmation(false);
+        } catch (error: any) {
+            setToast({ message: error?.message || 'Failed to submit application', type: 'error' });
+            setShowApplicationConfirmation(false);
+        } finally {
+            setIsApplying(false);
         }
     };
 
+    const handleApplicationCancelled = (e?: React.MouseEvent) => {
+        e?.preventDefault();
+        e?.stopPropagation();
+        setShowApplicationConfirmation(false);
+    };
+
     return (
-        <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6 sm:p-7 flex flex-col md:flex-row gap-8 hover:shadow-lg transition-all duration-300 group">
+        <div
+            className="bg-white rounded-[1.5rem] border border-gray-100 p-6 sm:p-7 flex flex-col md:flex-row gap-8 hover:shadow-lg transition-all duration-300 group"
+        >
 
             {/* --- LEFT SECTION: JOB DETAILS --- */}
             <div className="flex-1 flex flex-col">
@@ -159,7 +263,7 @@ export default function JobCard({ job }: JobCardProps) {
                             </h3>
                             {job.posted && (
                                 <span className="bg-[#DCFCE7] text-[#059669] text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
-                                    {timeAgo(job.posted)}
+                                    {job.posted}
                                 </span>
                             )}
                             {isGoodMatch && (
@@ -235,48 +339,80 @@ export default function JobCard({ job }: JobCardProps) {
                         >
                             <Bookmark size={16} className={isSaved ? 'fill-white' : ''} />
                         </button>
+                        <button
+                            onClick={handleCreateAIResume}
+                            className="h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 hover:bg-purple-50 transition-all"
+                        >
+                            <Star size={16} className="fill-[#8B5CF6]" />
+                            Create with AI
+                        </button>
                         <button className="h-9 px-3 sm:px-4 rounded-lg border border-[#059669] text-[#059669] text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 hover:bg-green-50 transition-all whitespace-nowrap shrink-0 shadow-sm">
                             <ChevronRight size={14} className="rotate-[-45deg]" />
-                            Cover Letter
+                            <span onClick={handleCoverLetter}>Cover Letter</span>
                         </button>
                         <button
                             onClick={handleApply}
                             className="h-9 px-4 sm:px-5 rounded-lg bg-[#059669] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 hover:bg-[#047857] transition-all shadow-sm whitespace-nowrap shrink-0"
                         >
-                            Apply Now!
+                            Apply Now
                             <ExternalLink size={14} />
                         </button>
                     </div>
                 </div>
             </div>
 
+            {/* Application Confirmation Popup */}
+            {showApplicationConfirmation && (
+                <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                    <ConfirmationPopup
+                        message="Please confirm that you have submitted your application on the company's website."
+                        onConfirm={() => handleApplicationConfirmed()}
+                        onCancel={() => handleApplicationCancelled()}
+                        type="application"
+                        isLoading={isApplying}
+                    />
+                </div>
+            )}
+
+            {/* Toast notification - rendered outside flex containers */}
+            {toast && (
+                <SuccessToast
+                    message={toast.message}
+                    type={toast.type}
+                    onClose={() => setToast(null)}
+                />
+            )}
+
             {/* --- RIGHT SECTION: REAL ATS SCORE CARD --- */}
-            <div className={`w-full md:w-[150px] ${atsCardBg} rounded-[1.25rem] flex flex-col items-center justify-center p-5 text-center shrink-0 border border-green-50 self-stretch`}>
+            <div
+                className={`w-full md:w-[150px] rounded-[1.25rem] flex flex-col items-center justify-center p-5 text-center shrink-0 border border-green-50 self-stretch`}
+                style={{ background: 'linear-gradient(270deg, #FFFFFF 0%, #BCF9E6 100%)' }}
+            >
                 <p className="text-xs font-bold text-black/80 mb-3 uppercase tracking-wider">ATS Score</p>
 
-                <div className="relative w-16 h-16 flex items-center justify-center mb-3">
-                    <svg className="w-full h-full transform -rotate-90 drop-shadow-sm" viewBox="0 0 50 50">
+                <div className="relative w-24 h-24 flex items-center justify-center mb-3">
+                    <svg className="w-full h-full transform -rotate-90 drop-shadow-sm" viewBox="0 0 72 72">
                         <circle
-                            cx="25"
-                            cy="25"
+                            cx="36"
+                            cy="36"
                             r={radius}
                             stroke="white"
-                            strokeWidth="3"
+                            strokeWidth="4"
                             fill="transparent"
                         />
                         <circle
-                            cx="25"
-                            cy="25"
+                            cx="36"
+                            cy="36"
                             r={radius}
                             stroke={atsStrokeColor}
-                            strokeWidth="5"
+                            strokeWidth="7"
                             fill="transparent"
                             strokeDasharray={circumference}
                             strokeDashoffset={offset}
                             strokeLinecap="round"
                         />
                     </svg>
-                    <span className="absolute text-lg sm:text-xl font-black text-[#111827]">
+                    <span className="absolute text-2xl sm:text-3xl font-black text-[#111827]">
                         {hasScore ? `${score}%` : '—'}
                     </span>
                 </div>

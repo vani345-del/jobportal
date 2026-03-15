@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import { AlertCircle, Home, ChevronRight } from 'lucide-react';
@@ -22,7 +22,8 @@ import {
     selectSimilarJobs,
     selectRecommendedJobs,
     selectJobDetailsLoading,
-    selectSimilarJobsLoading
+    selectSimilarJobsLoading,
+    setSelectedJob
 } from '../../../store/slices/jobsSlice';
 import {
     createJobTracking,
@@ -39,6 +40,7 @@ import {
 export default function JobDetailsPage() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const location = useLocation();
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
 
@@ -52,6 +54,7 @@ export default function JobDetailsPage() {
 
     // Local state for UI interactions
     const [showApplicationConfirmation, setShowApplicationConfirmation] = useState(false);
+    const [isApplying, setIsApplying] = useState(false);
     const [isBookmarked, setIsBookmarked] = useState(false);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
@@ -63,7 +66,56 @@ export default function JobDetailsPage() {
         }
 
         const jobId = parseInt(id);
-        dispatch(fetchJobById(jobId));
+        
+        // If we navigated from "My Jobs", use the cached tracking job and map its camelCase properties to snake_case
+        if (location.state?.trackedJob) {
+            const tracked = location.state.trackedJob;
+            const mappedRawJob = {
+                id: jobId,
+                api_job_id: tracked.apiJobId,
+                job_link: tracked.jobLink,
+                company_name: tracked.companyName,
+                company: {
+                    company_name: tracked.companyName,
+                    logo_url: tracked.companyLogoUrl,
+                },
+                job_title: tracked.jobTitle,
+                job_description: tracked.jobDescription,
+                easy_apply: tracked.easyApply,
+                job_apply_grad: tracked.jobApplyGrad,
+                job_benefits: tracked.jobBenefits,
+                job_domain: tracked.jobDomain,
+                job_sub_domain: tracked.jobSubDomain,
+                education_qualification: tracked.educationQualification,
+                experience_years: tracked.experienceYears,
+                post_date: tracked.postDate,
+                last_date: tracked.lastDate,
+                role: tracked.role,
+                job_level: tracked.jobLevel,
+                city: tracked.city,
+                state: tracked.state,
+                country: tracked.country,
+                salary_max: tracked.salaryMax,
+                salary_min: tracked.salaryMin,
+                salary_type: tracked.salaryType,
+                salary_currency: tracked.salaryCurrency,
+                security_clearance: tracked.securityClearance,
+                shift_schedule: tracked.shiftSchedule,
+                sponsorship: tracked.sponsorship,
+                requirements: tracked.requirements,
+                responsibilities: tracked.responsibilities,
+                skills: tracked.skills,
+                travel_requirement: tracked.travelRequirement,
+                job_work_mode: tracked.jobMode,
+                status: tracked.status,
+                technical: tracked.technical,
+                work_authorization: tracked.workAuthorization,
+            };
+            dispatch(setSelectedJob(mappedRawJob));
+        } else {
+            dispatch(fetchJobById(jobId));
+        }
+
         dispatch(fetchRecommendedJobs(5));
 
         // Fetch user's saved/tracked jobs so bookmark state is accurate
@@ -95,7 +147,7 @@ export default function JobDetailsPage() {
                 if (j.jobTitle === title && j.companyName === company) return true;
                 return false;
             });
-            setIsBookmarked(!!trackedJob);
+            setIsBookmarked(!!trackedJob && !!trackedJob.saved);
         }
     }, [selectedJob, myJobs]);
 
@@ -188,6 +240,8 @@ export default function JobDetailsPage() {
     // Handle internal job application
     const handleInternalApplication = async () => {
         if (!selectedJob) return;
+        if (isApplying) return;
+        setIsApplying(true);
 
         try {
             const token = await getToken();
@@ -228,12 +282,16 @@ export default function JobDetailsPage() {
                 message: error || 'Failed to submit application',
                 type: 'error'
             });
+        } finally {
+            setIsApplying(false);
         }
     };
 
     // Handle third-party application confirmation
     const handleApplicationConfirmed = async () => {
         if (!selectedJob) return;
+        if (isApplying) return;
+        setIsApplying(true);
 
         try {
             const token = await getToken();
@@ -276,6 +334,8 @@ export default function JobDetailsPage() {
                 message: error || 'Failed to update application status',
                 type: 'error'
             });
+        } finally {
+            setIsApplying(false);
         }
     };
 
@@ -403,29 +463,28 @@ export default function JobDetailsPage() {
 
             <div className="max-w-[1400px] xl:max-w-[1800px] mx-auto px-4 lg:px-8 py-8">
                 {/* Breadcrumb Navigation */}
-                <motion.nav
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex items-center gap-2 text-sm text-gray-500 mb-6"
-                >
+                <nav className="flex items-center gap-2 text-sm text-gray-500 mb-6 relative z-[60]">
                     <Link
-                        to="/jobs"
-                        className="flex items-center gap-1 hover:text-[#059669] transition-colors"
+                        to="/dashboard"
+                        className="flex items-center gap-1 hover:text-[#059669] transition-colors cursor-pointer no-underline text-gray-500"
+                        onClick={(e) => e.stopPropagation()}
                     >
                         <Home size={16} />
+                        <span>Home</span>
                     </Link>
                     <ChevronRight size={16} className="text-gray-400" />
                     <Link
                         to="/jobs"
-                        className="hover:text-[#059669] transition-colors"
+                        className="hover:text-[#059669] transition-colors cursor-pointer no-underline text-gray-500"
+                        onClick={(e) => e.stopPropagation()}
                     >
                         Jobs
                     </Link>
                     <ChevronRight size={16} className="text-gray-400" />
                     <span className="text-gray-700 font-medium truncate max-w-md">
-                        {selectedJob.job_title}
+                        Job Details
                     </span>
-                </motion.nav>
+                </nav>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                     {/* Main Content - 9/12 */}
@@ -510,6 +569,7 @@ export default function JobDetailsPage() {
                     onConfirm={handleApplicationConfirmed}
                     onCancel={handleApplicationCancelled}
                     type="application"
+                    isLoading={isApplying}
                 />
             )}
 

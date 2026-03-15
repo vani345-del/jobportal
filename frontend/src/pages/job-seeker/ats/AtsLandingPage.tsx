@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { FileText, TrendingUp, MoreVertical } from 'lucide-react';
@@ -26,17 +26,20 @@ const getScoreBgColor = (score: number) => {
 };
 
 const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 90 }) => {
-    const strokeWidth = 5;
-    const radius = (size - strokeWidth * 2) / 2;
+    const strokeWidth = 4;
+    const padding = 12;
+    const innerSize = size - padding;
+    const radius = (innerSize - strokeWidth) / 2;
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
     const color = getScoreColor(score);
+    
     return (
         <div className="relative flex items-center justify-center shrink-0 bg-white rounded-full p-1.5 shadow-sm" style={{ width: size, height: size }}>
-            <svg width={size - 12} height={size - 12} viewBox={`0 0 ${size - 12} ${size - 12}`} className="-rotate-90 absolute inset-0 m-auto">
-                <circle cx={(size - 12) / 2} cy={(size - 12) / 2} r={radius - 6} stroke="#F3F4F6" strokeWidth={strokeWidth} fill="none" />
-                <circle cx={(size - 12) / 2} cy={(size - 12) / 2} r={radius - 6} stroke={color} strokeWidth={strokeWidth}
-                    strokeLinecap="round" strokeDasharray={circumference - (12 * Math.PI)} strokeDashoffset={offset - (12 * Math.PI)} fill="none" />
+            <svg width={innerSize} height={innerSize} viewBox={`0 0 ${innerSize} ${innerSize}`} className="-rotate-90 absolute inset-0 m-auto">
+                <circle cx={innerSize / 2} cy={innerSize / 2} r={radius} stroke="#F3F4F6" strokeWidth={strokeWidth} fill="none" />
+                <circle cx={innerSize / 2} cy={innerSize / 2} r={radius} stroke={color} strokeWidth={strokeWidth}
+                    strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset} fill="none" />
             </svg>
             <div className="flex flex-col items-center z-10 text-center">
                 <span className="text-xl font-extrabold text-gray-900 leading-none">{score}<span className="text-[10px] text-gray-400 font-bold">/100</span></span>

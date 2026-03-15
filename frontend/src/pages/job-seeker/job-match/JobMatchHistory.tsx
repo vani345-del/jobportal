@@ -41,7 +41,7 @@ const formatDate = (iso?: string | null) => {
 // ─── Mini Score Ring ─────────────────────────────────────────────────────────
 
 const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 48 }) => {
-    const sw = 5;
+    const sw = 3.5;
     const r = (size - sw * 2) / 2;
     const circ = 2 * Math.PI * r;
     const offset = circ - (score / 100) * circ;

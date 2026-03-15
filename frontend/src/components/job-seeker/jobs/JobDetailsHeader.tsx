@@ -20,11 +20,19 @@ export default function JobDetailsHeader({
     jobStatus
 }: JobDetailsHeaderProps) {
     // Calculate time ago
-    const timeAgo = (dateStr?: string | Date) => {
+    const timeAgo = (dateStr?: string | Date | number) => {
         if (!dateStr) return '1d ago';
-        const date = new Date(dateStr);
-        const diff = Date.now() - date.getTime();
+        let date = new Date(dateStr);
+        if (typeof dateStr === 'string' && !isNaN(Number(dateStr))) {
+            date = new Date(Number(dateStr));
+        } else if (typeof dateStr === 'number') {
+            date = new Date(dateStr);
+        }
+        
+        if (isNaN(date.getTime())) return 'Recently posted';
+        const diff = Math.max(0, Date.now() - date.getTime());
         const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        if (isNaN(days)) return 'Recently posted';
         if (days <= 0) return 'Today';
         if (days === 1) return '1d ago';
         if (days < 7) return `${days}d ago`;

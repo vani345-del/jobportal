@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useOnboarding } from '../../context/OnboardingContext';
 import ProgressBar from '../../components/onboarding/ProgressBar';
@@ -8,8 +8,14 @@ import logo from '../../assets/blacklogo1.png';
 
 const OnboardingOne = () => {
     const navigate = useNavigate();
-    const { updateOnboardingData } = useOnboarding();
+    const { updateOnboardingData, skipOnboarding, isOnboardingCompleted } = useOnboarding();
     const [selectedOption, setSelectedOption] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (isOnboardingCompleted) {
+            navigate('/dashboard', { replace: true });
+        }
+    }, [isOnboardingCompleted, navigate]);
 
     const options = [
         {
@@ -44,9 +50,7 @@ const OnboardingOne = () => {
     };
 
     const handleSkipOnboarding = () => {
-        if (window.confirm('Are you sure you want to skip onboarding? You can set this later.')) {
-            navigate('/dashboard');
-        }
+        skipOnboarding();
     };
 
     return (
@@ -62,7 +66,7 @@ const OnboardingOne = () => {
                 <div className="flex-shrink-0 flex flex-col gap-3 sm:gap-4 md:gap-5 lg:gap-6">
                     {/* Top Bar */}
                     <div className="flex items-center justify-between gap-4">
-                        <ProgressBar currentStep={1} totalSteps={3} />
+                        <ProgressBar currentStep={1} totalSteps={4} />
                         <img
                             src={logo}
                             alt="CareerPanda"
@@ -87,7 +91,7 @@ const OnboardingOne = () => {
                 {/* Cards Grid Section */}
                 <div className="flex-shrink-0 flex items-center justify-center w-full">
                     <div className="w-fit">
-                        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:gap-6 lg:gap-8 2xl:gap-10 auto-rows-max justify-center">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 md:gap-6 lg:gap-8 2xl:gap-10 auto-rows-max justify-center">
                             {options.map((option) => (
                                 <OptionCard
                                     key={option.value}

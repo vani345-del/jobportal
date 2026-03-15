@@ -11,6 +11,7 @@ import { MasterDataService } from './services/master-data.service';
 import { JobFetchProcessor } from './processors/job-fetch.processor';
 import { SchedulerModule } from '../scheduler/scheduler.module';
 import { CompanyModule } from '../../company/company.module';
+import { UsersModule } from '../../users/users.module';
 import { Industry } from '../../profile/entities/industry.entity';
 import { JobRole } from '../../profile/entities/job-role.entity';
 
@@ -28,6 +29,7 @@ const isSchedulerEnabled = process.env.ENABLE_SCHEDULER === 'true';
       : []),
     SchedulerModule,
     CompanyModule,
+    UsersModule,
   ],
   controllers: [JobsController],
   providers: [

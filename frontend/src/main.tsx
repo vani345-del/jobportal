@@ -25,7 +25,15 @@ if (!PUBLISHABLE_KEY) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Provider store={store}>
-      <ClerkProvider publishableKey={PUBLISHABLE_KEY}>
+      <ClerkProvider
+        publishableKey={PUBLISHABLE_KEY}
+        signInUrl="/login"
+        signUpUrl="/register"
+        signInFallbackRedirectUrl="/sso-callback"
+        signUpFallbackRedirectUrl="/sso-callback"
+        signInForceRedirectUrl="/sso-callback"
+        signUpForceRedirectUrl="/sso-callback"
+      >
         <App />
       </ClerkProvider>
     </Provider>

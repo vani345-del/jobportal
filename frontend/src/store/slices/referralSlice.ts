@@ -42,7 +42,7 @@ const referralSlice = createSlice({
         totalEarnings: 0,
         activeReferrals: 0,
         conversionRate: 0,
-        recentReferrals: [],
+        recentReferrals: [] as any[],
         bonusTierProgress: 0,
         loading: false,
         error: null as string | null
@@ -50,7 +50,7 @@ const referralSlice = createSlice({
     reducers: {},
     extraReducers: (builder) => {
         builder.addCase(fetchReferralAnalytics.fulfilled, (state, action) => {
-            const payload = action.payload || {};
+            const payload = action.payload?.data || action.payload || {};
             state.totalEarnings = payload.totalEarnings || 0;
             state.activeReferrals = payload.activeReferrals || 0;
             state.conversionRate = payload.conversionRate || 0;
@@ -58,14 +58,33 @@ const referralSlice = createSlice({
             state.error = null;
         });
         builder.addCase(generateReferralLink.fulfilled, (state, action) => {
-            state.referralLink = action.payload?.link || null;
+            console.log('generateReferralLink fulfilled payload:', action.payload);
+            const payload = action.payload?.data || action.payload || {};
+            let link = payload.link || payload.referralLink || payload.url || null;
+            
+            // Dynamically rewrite the link to match the current running domain (localhost vs production)
+            if (link) {
+                try {
+                    const parsedUrl = new URL(link);
+                    link = `${window.location.origin}${parsedUrl.pathname}${parsedUrl.search}`;
+                } catch (e) {
+                    if (payload.code) {
+                        link = `${window.location.origin}/signup?ref=${payload.code}`;
+                    }
+                }
+            } else if (payload.code) {
+                link = `${window.location.origin}/signup?ref=${payload.code}`;
+            }
+
+            state.referralLink = link;
             state.error = null;
         });
         builder.addCase(generateReferralLink.rejected, (state, action) => {
             state.error = action.payload as string || 'Failed to generate referral link';
         });
         builder.addCase(fetchReferralHistory.fulfilled, (state, action) => {
-            state.recentReferrals = action.payload || [];
+            const payload = action.payload?.data || action.payload || [];
+            state.recentReferrals = Array.isArray(payload) ? payload : [];
             state.error = null;
         });
     }

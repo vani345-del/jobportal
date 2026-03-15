@@ -1,4 +1,6 @@
+import { useNavigate } from 'react-router-dom';
 export function CoverLetterSidebarWidget() {
+    const navigate = useNavigate();
     return (
         <div className="bg-[#F6FAFF] rounded-[20px] p-6 border border-gray-100 shadow-sm relative overflow-hidden group hover:shadow-xl transition-all duration-500">
             {/* SECTION 1: HEADING AREA */}
@@ -42,6 +44,7 @@ export function CoverLetterSidebarWidget() {
                 style={{
                     background: 'linear-gradient(360deg, #059669 0%, #059669 51.8%)'
                 }}
+                onClick={() => navigate('/cover-letters')}
             >
                 Write cover letter
             </button>

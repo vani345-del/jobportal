@@ -1,6 +1,8 @@
 
 
+import { useNavigate } from 'react-router-dom';
 export function AtsResumeSidebarWidget() {
+    const navigate = useNavigate();
     return (
         <div className="bg-[#F6FAFF] rounded-[20px] p-6 border border-gray-100 shadow-sm relative overflow-hidden group hover:shadow-xl transition-all duration-500">
             {/* SECTION 1: Heading & Info */}
@@ -81,6 +83,7 @@ export function AtsResumeSidebarWidget() {
             <button
                 className="w-full h-14 rounded-xl text-white text-[16px] font-black shadow-lg transition-all hover:scale-[1.02] active:scale-[0.98] uppercase tracking-wide flex items-center justify-center gap-2"
                 style={{ background: 'linear-gradient(180deg, #0073FF 0%, #0DA2FF 100%)' }}
+                onClick={() => navigate('/resume-builder')}
             >
                 Build resume now!
             </button>

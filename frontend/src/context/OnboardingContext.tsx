@@ -1,17 +1,35 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth } from '@clerk/clerk-react';
 import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../config/api';
 
-interface OnboardingPreferences {
-    roles: string;
-    companies: string;
+// Task 1.1: New interfaces for extended onboarding data
+interface LocationData {
+    formatted: string;
+    city?: string;
+    state?: string;
+    country?: string;
+}
+
+interface VisaData {
+    statuses: string[];
+    startDate: string;
+    expiryDate: string;
+    requiresH1bSponsorship: boolean;
+}
+
+interface PreferencesData {
+    roles: string[];
+    companies: string[];
 }
 
 interface OnboardingData {
     jobIntent: string | null;
+    location: LocationData | null;
+    visa: VisaData | null;
     resume: File | null;
-    preferences: OnboardingPreferences;
+    preferences: PreferencesData;
 }
 
 interface OnboardingContextType {
@@ -19,6 +37,7 @@ interface OnboardingContextType {
     updateOnboardingData: (field: string, value: any) => void;
     isOnboardingCompleted: boolean;
     completeOnboarding: () => Promise<boolean>;
+    skipOnboarding: () => Promise<void>;
     loading: boolean;
 }
 
@@ -41,12 +60,15 @@ export const useOnboarding = () => {
  */
 export const OnboardingProvider = ({ children }: { children: React.ReactNode }) => {
     const { getToken, isLoaded, isSignedIn } = useAuth();
-    const [onboardingData, setOnboardingData] = useState({
+    const navigate = useNavigate();
+    const [onboardingData, setOnboardingData] = useState<OnboardingData>({
         jobIntent: null,
+        location: null,
+        visa: null,
         resume: null,
         preferences: {
-            roles: '',
-            companies: '',
+            roles: [],
+            companies: [],
         },
     });
 
@@ -59,19 +81,46 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
     }, [isLoaded, isSignedIn]);
 
     /**
-     * Check onboarding status from localStorage first, then sync with backend
+     * Task 1.4: Sync onboarding status with backend.
+     * Trusts backend over localStorage when they conflict.
+     */
+    const syncWithBackend = async () => {
+        if (!isLoaded || !isSignedIn) return;
+        try {
+            const token = await getToken();
+            const response = await axios.post(
+                `${API_BASE_URL}/api/auth/sync`,
+                {},
+                {
+                    headers: { Authorization: `Bearer ${token}` },
+                }
+            );
+            const payload = response.data?.data || response.data;
+            const backendCompleted = payload?.user?.onboardingCompleted === true;
+            // Trust backend over localStorage — update both directions
+            localStorage.setItem('onboardingCompleted', String(backendCompleted));
+            setIsOnboardingCompleted(backendCompleted);
+        } catch (error) {
+            console.error('Failed to sync onboarding status with backend:', error);
+        }
+    };
+
+    /**
+     * Task 1.4: Check onboarding status from localStorage first, then sync with backend.
+     * Backend is trusted over localStorage when they conflict.
+     * Always syncs with backend to handle stale localStorage from previous user sessions.
      */
     const checkOnboardingStatus = async () => {
         try {
-            // First check localStorage for quick response
             const localStatus = localStorage.getItem('onboardingCompleted');
 
             if (localStatus === 'true') {
                 setIsOnboardingCompleted(true);
-                setLoading(false);
-                return;
             }
 
+            // Always sync with backend to catch conflicts and stale localStorage
+            // (e.g. different user on same browser)
+            await syncWithBackend();
             setLoading(false);
         } catch (error) {
             console.error('Error checking onboarding status:', error);
@@ -117,6 +166,29 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
     };
 
     /**
+     * Task 1.2: Permanently skip onboarding.
+     * Calls PATCH /api/auth/onboarding/complete, sets localStorage, and navigates to /dashboard.
+     * Logs (but does not throw) on backend failure.
+     */
+    const skipOnboarding = async () => {
+        try {
+            const token = await getToken();
+            await axios.patch(
+                `${API_BASE_URL}/api/auth/onboarding/complete`,
+                {},
+                {
+                    headers: { Authorization: `Bearer ${token}` },
+                }
+            );
+        } catch (err) {
+            console.error('Failed to mark onboarding complete on backend:', err);
+        }
+        localStorage.setItem('onboardingCompleted', 'true');
+        setIsOnboardingCompleted(true);
+        navigate('/dashboard');
+    };
+
+    /**
      * Update onboarding data
      */
     const updateOnboardingData = (field: string, value: any) => {
@@ -131,6 +203,7 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         updateOnboardingData,
         isOnboardingCompleted,
         completeOnboarding,
+        skipOnboarding,
         loading,
     };
 
@@ -140,4 +213,3 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         </OnboardingContext.Provider>
     );
 };
-

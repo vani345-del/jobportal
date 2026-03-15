@@ -8,6 +8,7 @@ import publicationReducer from './slices/profile/publicationSlice';
 import companiesReducer from './slices/companiesSlice';
 import jobsReducer from './slices/jobsSlice';
 import myJobsReducer from './slices/myJobsSlice';
+import referralReducer from './slices/referralSlice';
 import {
     resumeTemplatesReducer,
     resumeEditorReducer,
@@ -20,8 +21,6 @@ import coverLetterResumesReducer from './slices/cover-letters/resumesSlice';
 import coverLetterTemplatesReducer from './slices/cover-letters/templatesSlice';
 import wizardReducer from './slices/cover-letters/wizardSlice';
 import jobMatchReducer from './slices/jobMatchSlice';
-import billingReducer from './slices/billingSlice';
-import referralReducer from './slices/referralSlice';
 
 const store = configureStore({
     reducer: {
@@ -33,6 +32,7 @@ const store = configureStore({
         publications: publicationReducer,
         jobs: jobsReducer,
         myJobs: myJobsReducer,
+        referrals: referralReducer,
         companies: companiesReducer,
         resumeTemplates: resumeTemplatesReducer,
         resumeEditor: resumeEditorReducer,
@@ -44,8 +44,6 @@ const store = configureStore({
         coverLetterTemplates: coverLetterTemplatesReducer,
         wizard: wizardReducer,
         jobMatch: jobMatchReducer,
-        billing: billingReducer,
-        referrals: referralReducer,
     },
 });
 

@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CheckCircle2, XCircle, X } from 'lucide-react';
 
 interface SuccessToastProps {
@@ -24,8 +25,15 @@ export const SuccessToast: React.FC<SuccessToastProps> = ({
 
     const isSuccess = type === 'success';
 
-    return (
-        <div className="fixed top-6 right-6 z-[100] animate-in fade-in slide-in-from-top-4 duration-300">
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+        return () => setMounted(false);
+    }, []);
+
+    const toastContent = (
+        <div className="fixed top-6 right-6 z-[99999] animate-in fade-in slide-in-from-top-4 duration-300">
             <div
                 className={`
                     flex items-center gap-4 px-5 py-4 rounded-2xl shadow-2xl border min-w-[320px] max-w-md backdrop-blur-md
@@ -57,4 +65,7 @@ export const SuccessToast: React.FC<SuccessToastProps> = ({
             </div>
         </div>
     );
+
+    if (!mounted) return null;
+    return createPortal(toastContent, document.body);
 };

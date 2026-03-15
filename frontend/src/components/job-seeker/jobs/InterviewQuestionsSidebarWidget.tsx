@@ -1,4 +1,6 @@
+import { useNavigate } from 'react-router-dom';
 export function InterviewQuestionsSidebarWidget() {
+    const navigate = useNavigate();
     return (
         <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm relative overflow-hidden group hover:shadow-xl transition-all duration-500">
             {/* SECTION 1: HEADING AREA */}
@@ -59,6 +61,7 @@ export function InterviewQuestionsSidebarWidget() {
             <button
                 className="w-full h-14 rounded-xl text-white text-[16px] font-black shadow-lg transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
                 style={{ background: '#7E0EE0' }}
+                onClick={() => navigate('/resources/interviews')}
             >
                 View Interview Question
             </button>

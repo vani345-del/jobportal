@@ -12,6 +12,7 @@ export interface JobFilters {
     locations?: string[];
     salaryMin?: number;
     salaryMax?: number;
+    salaryCurrency?: string;
     workAuth?: string[];
     skills?: number[];
     industries?: number[];
@@ -119,9 +120,12 @@ const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\
 /** Fetch recent jobs (no filters, sorted by post_date DESC) */
 export const fetchRecentJobs = createAsyncThunk(
     'jobs/fetchRecent',
-    async ({ limit = 20, offset = 0 }: { limit?: number; offset?: number }, { rejectWithValue }) => {
+    async ({ limit = 20, offset = 0, token }: { limit?: number; offset?: number; token?: string | null }, { rejectWithValue }) => {
         try {
             const pageNo = Math.floor(offset / limit) + 1;
+            const headers: Record<string, string> = {};
+            if (token) headers.Authorization = `Bearer ${token}`;
+
             const response = await axios.get(`${API_URL}/jobs/search`, {
                 params: {
                     sortColumn: 'post_date',
@@ -129,6 +133,7 @@ export const fetchRecentJobs = createAsyncThunk(
                     pageNo,
                     pageSize: limit,
                 },
+                headers,
             });
             return response.data;
         } catch (error: any) {
@@ -141,7 +146,7 @@ export const fetchRecentJobs = createAsyncThunk(
 export const searchJobsWithFilters = createAsyncThunk(
     'jobs/searchWithFilters',
     async (
-        { filters, page = 1, pageSize = 20 }: { filters: JobFilters; page?: number; pageSize?: number },
+        { filters, page = 1, pageSize = 20, token }: { filters: JobFilters; page?: number; pageSize?: number; token?: string | null },
         { rejectWithValue },
     ) => {
         try {
@@ -171,7 +176,10 @@ export const searchJobsWithFilters = createAsyncThunk(
             if (filters.remoteCulture !== undefined) params.remoteCulture = filters.remoteCulture;
             if (filters.responsive !== undefined) params.responsive = filters.responsive;
 
-            const response = await axios.get(`${API_URL}/jobs/search`, { params });
+            const headers: Record<string, string> = {};
+            if (token) headers.Authorization = `Bearer ${token}`;
+
+            const response = await axios.get(`${API_URL}/jobs/search`, { params, headers });
             return response.data;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to search jobs');
@@ -346,6 +354,10 @@ const jobsSlice = createSlice({
             state.status = 'idle';
             state.error = null;
         },
+        setSelectedJob: (state, action: PayloadAction<any>) => {
+            state.selectedJob = action.payload;
+            state.selectedJobStatus = 'succeeded';
+        },
     },
     extraReducers: (builder) => {
         // fetchRecentJobs
@@ -491,7 +503,7 @@ const jobsSlice = createSlice({
     },
 });
 
-export const { setFilters, clearFilters, setPage, resetJobsState } = jobsSlice.actions;
+export const { setFilters, clearFilters, setPage, resetJobsState, setSelectedJob } = jobsSlice.actions;
 export const clearAllFilters = clearFilters;
 export default jobsSlice.reducer;
 

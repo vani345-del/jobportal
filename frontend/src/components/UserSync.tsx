@@ -50,22 +50,30 @@ export default function UserSync() {
                         }
                     );
 
-                    const { isNewUser, user: userData } = response.data;
+                    // Defensive extraction
+                    const payload = (response.data as any)?.data || response.data;
+                    const { isNewUser, user: userData } = payload;
+                    
+                    if (!userData && !isNewUser) {
+                        console.error('User data missing from sync response:', response.data);
+                        throw new Error('User data missing from sync response');
+                    }
+
                     setSynced(true);
 
                     // Store onboarding status and role in localStorage for quick checks
-                    localStorage.setItem('onboardingCompleted', String(userData.onboardingCompleted));
-                    localStorage.setItem('userRole', userData.role);
+                    if (isNewUser) {
+                        localStorage.setItem('onboardingCompleted', 'false');
+                    } else if (userData) {
+                        localStorage.setItem('onboardingCompleted', String(userData.onboardingCompleted));
+                        localStorage.setItem('userRole', userData.role);
+                    }
 
                     // Check if we should redirect to onboarding
-                    // Use window.location.pathname to avoid dependency on location hook
                     const isOnboardingRoute = window.location.pathname.startsWith('/onboarding');
 
-                    // Redirect to onboarding if:
-                    // 1. User is new OR onboarding not completed
-                    // 2. Not already on an onboarding route
-                    if ((isNewUser || !userData.onboardingCompleted) && !isOnboardingRoute) {
-                        console.log('Redirecting to onboarding - isNewUser:', isNewUser, 'onboardingCompleted:', userData.onboardingCompleted);
+                    if ((isNewUser || (userData && !userData.onboardingCompleted)) && !isOnboardingRoute) {
+                        console.log('Redirecting to onboarding - isNewUser:', isNewUser, 'userData:', userData);
                         navigate('/onboarding/step-1', { replace: true });
                     }
                 } catch (error) {

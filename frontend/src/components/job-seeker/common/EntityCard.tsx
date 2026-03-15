@@ -6,6 +6,7 @@ import {
     ArrowRight,
     Users
 } from "lucide-react";
+import { useNavigate } from 'react-router-dom';
 import type { Company } from "../../../store/slices/companiesSlice";
 
 // We can import the Job interface from the old component for now, or redefine it here 
@@ -30,6 +31,7 @@ type EntityCardProps =
     | { type: 'job'; data: Job; layout?: 'row' | 'column' };
 
 export default function EntityCard({ type, data, layout = 'row' }: EntityCardProps) {
+    const navigate = useNavigate();
     // Helper to get common fields safely
     const isCompany = type === 'company';
     const isJob = type === 'job';
@@ -49,7 +51,10 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
         // Design for Featured Companies (Keep existing)
         if (featured) {
             return (
-                <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-lg transition-all h-full flex flex-col">
+                <div 
+                    onClick={() => navigate(`/companies/${companyData.id}`)}
+                    className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-lg transition-all h-full flex flex-col cursor-pointer group"
+                >
                     {/* Header: Logo & Status */}
                     <div className="flex justify-between items-start mb-3">
                         <div className="h-12 w-12 border border-gray-100 rounded-xl flex items-center justify-center p-2">
@@ -66,55 +71,46 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                     </div>
 
                     {/* Company Info */}
-                    <div className="mb-4">
+                    <div className="mb-4 flex-1 flex flex-col">
                         <h3 className="text-lg font-bold text-gray-900 mb-0.5 leading-tight">{name}</h3>
-                        <p className="text-xs text-gray-500 font-medium mb-3">{companyData.industry} • {companyData.company_type || 'Technology'}</p>
+                        
+                        {(companyData.industry || companyData.company_type) && (
+                            <p className="text-xs text-gray-500 font-medium mb-3">
+                                {[companyData.industry, companyData.company_type]
+                                    .filter(val => val && val.toLowerCase() !== 'unknown')
+                                    .join(' • ')}
+                            </p>
+                        )}
 
-                        <div className="flex flex-wrap gap-2 mt-1">
-                            <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-semibold text-gray-600 bg-gray-50 px-2 py-1 rounded-md border border-gray-100">
-                                <MapPin size={10} className="text-blue-500" />
-                                12 Locations
+                        {companyData.company_size && (
+                            <div className="flex flex-wrap gap-2 mt-1 mb-3">
+                                <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-semibold text-gray-600 bg-gray-50 px-2 py-1 rounded-md border border-gray-100">
+                                    <Users size={10} className="text-blue-500" />
+                                    {companyData.company_size.toLocaleString()} Employees
+                                </div>
                             </div>
-                            <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-semibold text-gray-600 bg-gray-50 px-2 py-1 rounded-md border border-gray-100">
-                                <Users size={10} className="text-blue-500" />
-                                {companyData.company_size?.toLocaleString() || '100+'} Employees
-                            </div>
-                            <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-semibold text-gray-600 bg-gray-50 px-2 py-1 rounded-md border border-gray-100">
-                                <Briefcase size={10} className="text-blue-500" />
-                                50+ Benefits
-                            </div>
-                        </div>
-                    </div>
+                        )}
 
-                    {/* Job Stats */}
-                    <div className="flex-1 border-t border-gray-50 pt-3 mt-1">
-                        <div className="flex items-center gap-1.5 mb-2">
-                            <Briefcase size={14} className="text-gray-400" />
-                            <span className="text-xs font-bold text-gray-700">
-                                {companyData.job_count || 0} Open Positions:
-                            </span>
-                        </div>
-
-                        <div className="flex flex-wrap gap-1.5 mb-4">
-                            {companyData.job_categories && companyData.job_categories.length > 0 ? (
-                                companyData.job_categories.map((cat, idx) => (
-                                    <span key={idx} className="text-[10px] font-medium text-[#059669] bg-[#F0FDF4] px-1.5 py-0.5 rounded border border-[#059669]/20">
-                                        {cat.name} <span className="text-[#059669]/70">({cat.count})</span>
-                                    </span>
-                                ))
-                            ) : (
-                                <span className="text-[10px] text-gray-400 italic">Various roles available</span>
-                            )}
-                        </div>
+                        {companyData.about_company && (
+                            <p
+                                className="text-gray-500 text-xs line-clamp-3 mb-2 flex-1"
+                                style={{
+                                    fontFamily: '"Plus Jakarta Sans", sans-serif',
+                                    fontWeight: 500,
+                                    lineHeight: '18px',
+                                }}
+                            >
+                                {companyData.about_company.replace(/<[^>]*>?/gm, '')}
+                            </p>
+                        )}
                     </div>
 
                     {/* Action Button */}
-                    <button
-                        onClick={() => window.location.href = `/companies/${companyData.id}`}
-                        className="w-full bg-[#059669] text-white py-2.5 rounded-xl text-xs sm:text-sm font-bold hover:bg-[#047857] shadow-sm shadow-green-200 transition-all flex items-center justify-center gap-2 mt-auto"
+                    <div
+                        className="w-full bg-[#059669] text-white py-2.5 rounded-xl text-xs sm:text-sm font-bold group-hover:bg-[#047857] shadow-sm shadow-green-200 transition-all flex items-center justify-center gap-2 mt-auto"
                     >
                         View Details <ArrowRight size={14} />
-                    </button>
+                    </div>
                 </div>
             );
         }
@@ -122,7 +118,10 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
         // Design for Regular Companies (New Design request)
         // Logo, Title, 3 lines of text (Plus Jakarta Sans, 14px, 18px line height), Website Link
         return (
-            <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all h-full flex flex-col items-start text-left">
+            <div 
+                onClick={() => navigate(`/companies/${companyData.id}`)}
+                className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all h-full flex flex-col items-start text-left cursor-pointer group"
+            >
                 {/* Logo */}
                 <div className="h-14 w-14 border border-gray-100 rounded-xl flex items-center justify-center p-2 mb-4 bg-white shadow-sm">
                     {logo ? (
@@ -136,9 +135,13 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                 <h3 className="text-xl font-bold text-gray-900 mb-1">{name}</h3>
 
                 {/* Industry/Tags row */}
-                <p className="text-xs text-gray-400 font-bold uppercase tracking-wider mb-2">
-                    {companyData.industry} • {companyData.company_type || 'Business'}
-                </p>
+                {(companyData.industry || companyData.company_type) && (
+                    <p className="text-xs text-gray-400 font-bold uppercase tracking-wider mb-2">
+                        {[companyData.industry, companyData.company_type]
+                            .filter(val => val && val.toLowerCase() !== 'unknown')
+                            .join(' • ')}
+                    </p>
+                )}
 
                 {/* Website Link */}
                 {companyData.website && (
@@ -146,6 +149,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                         href={companyData.website}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
                         className="text-[#059669] text-xs font-bold flex items-center gap-1 mb-4 hover:underline"
                     >
                         Website <ArrowRight size={12} className="-rotate-45" />
@@ -153,26 +157,27 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                 )}
 
                 {/* Description */}
-                <p
-                    className="text-gray-500 mb-6 line-clamp-3 flex-1"
-                    style={{
-                        fontFamily: '"Plus Jakarta Sans", sans-serif',
-                        fontWeight: 500,
-                        fontSize: '14px',
-                        lineHeight: '18px',
-                        letterSpacing: '0px'
-                    }}
-                >
-                    {companyData.about_company ? companyData.about_company.replace(/<[^>]*>?/gm, '') : `${name} is a leading company in the ${companyData.industry} industry, known for innovation and excellence.`}
-                </p>
+                {companyData.about_company && (
+                    <p
+                        className="text-gray-500 mb-6 line-clamp-3 flex-1"
+                        style={{
+                            fontFamily: '"Plus Jakarta Sans", sans-serif',
+                            fontWeight: 500,
+                            fontSize: '14px',
+                            lineHeight: '18px',
+                            letterSpacing: '0px'
+                        }}
+                    >
+                        {companyData.about_company.replace(/<[^>]*>?/gm, '')}
+                    </p>
+                )}
 
                 {/* View Details Button (Styled like Featured) */}
-                <button
-                    onClick={() => window.location.href = `/companies/${companyData.id}`}
-                    className="w-full bg-[#059669] text-white py-2.5 rounded-xl text-xs sm:text-sm font-bold hover:bg-[#047857] shadow-sm shadow-green-200 transition-all flex items-center justify-center gap-2 mt-auto"
+                <div
+                    className="w-full bg-[#059669] text-white py-2.5 rounded-xl text-xs sm:text-sm font-bold group-hover:bg-[#047857] shadow-sm shadow-green-200 transition-all flex items-center justify-center gap-2 mt-auto"
                 >
                     View Details <ArrowRight size={14} />
-                </button>
+                </div>
             </div>
         );
     }

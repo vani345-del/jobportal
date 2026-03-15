@@ -50,7 +50,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
     const [showLocationSuggestions, setShowLocationSuggestions] = useState(false);
     const [salaryMin, setSalaryMin] = useState<string>('');
     const [salaryMax, setSalaryMax] = useState<string>('');
-    const [salaryCurrency, setSalaryCurrency] = useState<string>('USD');
+    const [salaryCurrency, setSalaryCurrency] = useState<string>('All currencies');
     const [h1bSponsorship, setH1bSponsorship] = useState(false);
 
     const [skillSearch, setSkillSearch] = useState('');
@@ -83,9 +83,6 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
     const [companySizeRangeError, setCompanySizeRangeError] = useState<string>('');
     const [mounted, setMounted] = useState(false);
     const debounceTimerRef = useRef<any>(null);
-    const industryHoverRef = useRef<any>(null);
-    const companyHoverRef = useRef<any>(null);
-    const roleHoverRef = useRef<any>(null);
 
     useEffect(() => {
         setMounted(true);
@@ -116,7 +113,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
             setLocations(currentFilters.locations || []);
             setSalaryMin(currentFilters.salaryMin != null ? String(currentFilters.salaryMin) : '');
             setSalaryMax(currentFilters.salaryMax != null ? String(currentFilters.salaryMax) : '');
-            setSalaryCurrency('All currencies');
+            setSalaryCurrency(currentFilters.salaryCurrency || 'All currencies');
             setH1bSponsorship(currentFilters.workAuth?.includes('H1B') || false);
             setSelectedSkills(currentFilters.skills || []);
             setSelectedIndustries(currentFilters.industries || []);
@@ -129,7 +126,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
             setCompanySizeMax(currentFilters.companySizeMax ?? 1000);
 
 
-            // Map days back to selection
+            // Map days back to selection label
             if (currentFilters.postedWithinDays != null) {
                 const daysMap: Record<number, string> = {
                     0: 'Today',
@@ -137,11 +134,10 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                     7: '1 week',
                     14: '2 weeks',
                     21: '3 weeks',
-                    30: '1 month'
                 };
-                setPostedWithin(daysMap[currentFilters.postedWithinDays] || '');
+                setPostedWithin(daysMap[currentFilters.postedWithinDays] || 'Anytime');
             } else {
-                setPostedWithin('');
+                setPostedWithin('Anytime');
             }
         }
     }, [open, currentFilters]);
@@ -154,6 +150,50 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
             dispatch(fetchFilteredCompanies(selectedIndustries));
         }
     }, [selectedIndustries, open, dispatch]);
+
+    // Location normalization utility
+    const normalizeLocation = (location: string): string => {
+        return location.trim().toLowerCase();
+    };
+
+    // Fuzzy location matching - checks if two locations are similar
+    const locationsMatch = (loc1: string, loc2: string): boolean => {
+        const norm1 = normalizeLocation(loc1);
+        const norm2 = normalizeLocation(loc2);
+
+        // Handle empty strings - they should only match each other
+        if (norm1.length === 0 || norm2.length === 0) {
+            return norm1 === norm2;
+        }
+
+        // Exact match after normalization
+        if (norm1 === norm2) return true;
+
+        // Check if one location is contained in the other (handles "New York" vs "New York, NY")
+        if (norm1.includes(norm2) || norm2.includes(norm1)) return true;
+
+        // Extract city name (first part before comma) and compare
+        const city1 = norm1.split(',')[0].trim();
+        const city2 = norm2.split(',')[0].trim();
+        if (city1 === city2 && city1.length > 0) return true;
+
+        // Handle common abbreviations (e.g., "NYC" vs "New York")
+        const abbreviations: Record<string, string[]> = {
+            'nyc': ['new york', 'new york city'],
+            'sf': ['san francisco'],
+            'la': ['los angeles'],
+            'dc': ['washington', 'washington dc'],
+        };
+
+        for (const [abbr, fullNames] of Object.entries(abbreviations)) {
+            if ((norm1 === abbr && fullNames.some(fn => norm2.includes(fn))) ||
+                (norm2 === abbr && fullNames.some(fn => norm1.includes(fn)))) {
+                return true;
+            }
+        }
+
+        return false;
+    };
 
     // Debounced location autocomplete
     const handleLocationInputChange = useCallback((text: string) => {
@@ -179,7 +219,10 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
     // Handle location selection from suggestions
     const handleLocationSelect = (suggestion: LocationSuggestion) => {
-        if (!locations.includes(suggestion.formatted)) {
+        // Use fuzzy matching to check if location already exists
+        const alreadyExists = locations.some(loc => locationsMatch(loc, suggestion.formatted));
+
+        if (!alreadyExists) {
             setLocations([...locations, suggestion.formatted]);
         }
         setLocationInput('');
@@ -316,16 +359,16 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
     };
 
     // Map Posted Within selection to days
-    const mapPostedWithinToDays = (selection: string): number | null => {
+    const mapPostedWithinToDays = (selection: string): number | undefined => {
         const mapping: Record<string, number> = {
             'Today': 0,
             'Yesterday': 1,
             '1 week': 7,
             '2 weeks': 14,
             '3 weeks': 21,
-            '1 month': 30
         };
-        return selection ? mapping[selection] : null;
+        // 'Anytime' and unrecognized values return undefined (no filter)
+        return mapping[selection];
     };
 
     // Validate form
@@ -364,6 +407,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
         if (locations.length) filters.locations = locations;
         if (salaryMin) filters.salaryMin = parseFloat(salaryMin);
         if (salaryMax) filters.salaryMax = parseFloat(salaryMax);
+        if (salaryCurrency && salaryCurrency !== 'All currencies') filters.salaryCurrency = salaryCurrency;
         if (h1bSponsorship) filters.workAuth = ['H1B'];
         if (selectedSkills.length) filters.skills = selectedSkills;
         if (selectedIndustries.length) filters.industries = selectedIndustries;
@@ -375,7 +419,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
         if (companySizeMin > 1) filters.companySizeMin = companySizeMin;
         if (companySizeMax < 1000) filters.companySizeMax = companySizeMax;
         const days = mapPostedWithinToDays(postedWithin);
-        if (days !== null) filters.postedWithinDays = days;
+        if (days !== undefined) filters.postedWithinDays = days;
         if (currentFilters.searchString) filters.searchString = currentFilters.searchString;
 
         onSave(filters);
@@ -524,23 +568,23 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                         <div className="grid grid-cols-2 gap-4">
                             <div className="border rounded-lg p-4 bg-white">
                                 <label className="text-xs font-semibold text-gray-600">Salary</label>
-                                <div className="mt-2 flex gap-2">
+                                <div className="mt-2 flex gap-2 w-full">
                                     <input
                                         type="number"
                                         value={salaryMin}
                                         onChange={(e) => handleSalaryMinChange(e.target.value)}
-                                        placeholder="Minimum Salary"
+                                        placeholder="Min Salary"
                                         min="0"
-                                        className={`flex-1 border rounded-md h-10 px-3 text-sm bg-white ${salaryRangeError ? 'border-red-300' : ''}`}
+                                        className={`flex-1 min-w-0 border rounded-md h-10 px-3 text-sm bg-white ${salaryRangeError ? 'border-red-300' : ''}`}
                                     />
-                                    <div className="flex items-center text-gray-300">......</div>
+                                    <div className="flex items-center text-gray-300">...</div>
                                     <input
                                         type="number"
                                         value={salaryMax}
                                         onChange={(e) => handleSalaryMaxChange(e.target.value)}
-                                        placeholder="Maximum Salary"
+                                        placeholder="Max Salary"
                                         min="0"
-                                        className={`flex-1 border rounded-md h-10 px-3 text-sm bg-white ${salaryRangeError ? 'border-red-300' : ''}`}
+                                        className={`flex-1 min-w-0 border rounded-md h-10 px-3 text-sm bg-white ${salaryRangeError ? 'border-red-300' : ''}`}
                                     />
                                 </div>
                                 {salaryRangeError && (
@@ -551,8 +595,13 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                     onChange={(e) => setSalaryCurrency(e.target.value)}
                                     className="w-full mt-2 border rounded-md h-10 px-3 text-sm focus:border-[#059669] outline-none"
                                 >
-                                    <option value="USD">USD ($)</option>
                                     <option value="All currencies">All currencies</option>
+                                    <option value="USD">USD ($)</option>
+                                    <option value="INR">INR (₹)</option>
+                                    <option value="EUR">EUR (€)</option>
+                                    <option value="GBP">GBP (£)</option>
+                                    <option value="CAD">CAD ($)</option>
+                                    <option value="AUD">AUD ($)</option>
                                 </select>
                             </div>
 
@@ -593,20 +642,24 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                     </div>
                                     {showSkillDropdown && (
                                         <div className="absolute z-10 w-full mt-1 bg-white border rounded-md shadow-lg max-h-48 overflow-y-auto">
-                                            {skillsData.filter(s => s.skill_name.toLowerCase().includes(skillSearch.toLowerCase())).map((skill) => (
-                                                <button
-                                                    key={skill.id}
-                                                    onMouseDown={(e) => {
-                                                        e.preventDefault();
-                                                        toggleSkill(skill.id);
-                                                        setSkillSearch('');
-                                                        setShowSkillDropdown(false);
-                                                    }}
-                                                    className="w-full text-left px-3 py-2 hover:bg-gray-100 text-sm"
-                                                >
-                                                    {skill.skill_name}
-                                                </button>
-                                            ))}
+                                            {skillsData.filter(s => s.skill_name.toLowerCase().includes(skillSearch.toLowerCase())).map((skill) => {
+                                                const isSelected = selectedSkills.includes(skill.id);
+                                                return (
+                                                    <button
+                                                        key={skill.id}
+                                                        onMouseDown={(e) => {
+                                                            e.preventDefault();
+                                                            toggleSkill(skill.id);
+                                                            setSkillSearch('');
+                                                            setShowSkillDropdown(false);
+                                                        }}
+                                                        className={`w-full text-left px-3 py-2 hover:bg-gray-100 text-sm flex items-center justify-between ${isSelected ? 'bg-blue-50 text-blue-600' : ''}`}
+                                                    >
+                                                        <span>{skill.skill_name}</span>
+                                                        {isSelected && <span className="text-xs font-semibold">✓ Selected</span>}
+                                                    </button>
+                                                );
+                                            })}
                                             {skillsData.filter(s => s.skill_name.toLowerCase().includes(skillSearch.toLowerCase())).length === 0 && (
                                                 <div className="px-3 py-2 text-sm text-gray-500">No skills found</div>
                                             )}
@@ -628,16 +681,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
                             <div className="border rounded-lg p-4 bg-white">
                                 <label className="text-xs font-semibold text-gray-600">Industries</label>
-                                <div
-                                    className="mt-2 relative"
-                                    onMouseEnter={() => {
-                                        if (industryHoverRef.current) clearTimeout(industryHoverRef.current);
-                                        setShowIndustryDropdown(true);
-                                    }}
-                                    onMouseLeave={() => {
-                                        industryHoverRef.current = setTimeout(() => setShowIndustryDropdown(false), 300);
-                                    }}
-                                >
+                                <div className="mt-2 relative">
                                     <div className="flex items-center gap-2 border rounded-md px-3 py-2">
                                         <input
                                             value={industrySearch}
@@ -652,20 +696,24 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                     {showIndustryDropdown && (
                                         <div className="absolute z-10 w-full mt-1 bg-white border rounded-md shadow-lg max-h-48 overflow-y-auto">
                                             {industriesData.length > 0 ? (
-                                                industriesData.filter(i => i.industry_name.toLowerCase().includes(industrySearch.toLowerCase())).map((industry) => (
-                                                    <button
-                                                        key={industry.id}
-                                                        onMouseDown={(e) => {
-                                                            e.preventDefault();
-                                                            toggleIndustry(industry.id);
-                                                            setIndustrySearch('');
-                                                            setShowIndustryDropdown(false);
-                                                        }}
-                                                        className="w-full text-left px-3 py-2 hover:bg-gray-100 text-sm"
-                                                    >
-                                                        {industry.industry_name}
-                                                    </button>
-                                                ))
+                                                industriesData.filter(i => i.industry_name.toLowerCase().includes(industrySearch.toLowerCase())).map((industry) => {
+                                                    const isSelected = selectedIndustries.includes(industry.id);
+                                                    return (
+                                                        <button
+                                                            key={industry.id}
+                                                            onMouseDown={(e) => {
+                                                                e.preventDefault();
+                                                                toggleIndustry(industry.id);
+                                                                setIndustrySearch('');
+                                                                setShowIndustryDropdown(false);
+                                                            }}
+                                                            className={`w-full text-left px-3 py-2 hover:bg-gray-100 text-sm flex items-center justify-between ${isSelected ? 'bg-blue-50 text-blue-600' : ''}`}
+                                                        >
+                                                            <span>{industry.industry_name}</span>
+                                                            {isSelected && <span className="text-xs font-semibold">✓ Selected</span>}
+                                                        </button>
+                                                    );
+                                                })
                                             ) : (
                                                 <div className="px-3 py-2 text-sm text-gray-500">
                                                     No industries found
@@ -691,18 +739,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                 {filteredCompaniesStatus === 'loading' && (
                                     <p className="text-xs text-gray-400 mt-1">Loading companies...</p>
                                 )}
-                                <div
-                                    className="mt-2 relative"
-                                    onMouseEnter={() => {
-                                        if (selectedIndustries.length > 0) {
-                                            if (companyHoverRef.current) clearTimeout(companyHoverRef.current);
-                                            setShowCompanyDropdown(true);
-                                        }
-                                    }}
-                                    onMouseLeave={() => {
-                                        companyHoverRef.current = setTimeout(() => setShowCompanyDropdown(false), 300);
-                                    }}
-                                >
+                                <div className="mt-2 relative">
                                     <div className="flex items-center gap-2 border rounded-md px-3 py-2">
                                         <input
                                             value={companySearch}
@@ -717,20 +754,24 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                     </div>
                                     {showCompanyDropdown && selectedIndustries.length > 0 && (
                                         <div className="absolute z-10 w-full mt-1 bg-white border rounded-md shadow-lg max-h-48 overflow-y-auto">
-                                            {companiesData.filter(c => c.company_name.toLowerCase().includes(companySearch.toLowerCase())).map((company) => (
-                                                <button
-                                                    key={company.id}
-                                                    onMouseDown={(e) => {
-                                                        e.preventDefault();
-                                                        toggleCompany(company.id);
-                                                        setCompanySearch('');
-                                                        setShowCompanyDropdown(false);
-                                                    }}
-                                                    className="w-full text-left px-3 py-2 hover:bg-gray-100 text-sm"
-                                                >
-                                                    {company.company_name}
-                                                </button>
-                                            ))}
+                                            {companiesData.filter(c => c.company_name.toLowerCase().includes(companySearch.toLowerCase())).map((company) => {
+                                                const isSelected = selectedCompanies.includes(company.id);
+                                                return (
+                                                    <button
+                                                        key={company.id}
+                                                        onMouseDown={(e) => {
+                                                            e.preventDefault();
+                                                            toggleCompany(company.id);
+                                                            setCompanySearch('');
+                                                            setShowCompanyDropdown(false);
+                                                        }}
+                                                        className={`w-full text-left px-3 py-2 hover:bg-gray-100 text-sm flex items-center justify-between ${isSelected ? 'bg-blue-50 text-blue-600' : ''}`}
+                                                    >
+                                                        <span>{company.company_name}</span>
+                                                        {isSelected && <span className="text-xs font-semibold">✓ Selected</span>}
+                                                    </button>
+                                                );
+                                            })}
                                             {companiesData.filter(c => c.company_name.toLowerCase().includes(companySearch.toLowerCase())).length === 0 && (
                                                 <div className="px-3 py-2 text-sm text-gray-500">No companies found</div>
                                             )}
@@ -754,18 +795,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                 {filteredJobRolesStatus === 'loading' && (
                                     <p className="text-xs text-gray-400 mt-1">Loading job roles...</p>
                                 )}
-                                <div
-                                    className="mt-2 relative"
-                                    onMouseEnter={() => {
-                                        if (selectedIndustries.length > 0) {
-                                            if (roleHoverRef.current) clearTimeout(roleHoverRef.current);
-                                            setShowRoleDropdown(true);
-                                        }
-                                    }}
-                                    onMouseLeave={() => {
-                                        roleHoverRef.current = setTimeout(() => setShowRoleDropdown(false), 300);
-                                    }}
-                                >
+                                <div className="mt-2 relative">
                                     <div className="flex items-center gap-2 border rounded-md px-3 py-2">
                                         <input
                                             value={roleSearch}
@@ -780,20 +810,24 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                     </div>
                                     {showRoleDropdown && selectedIndustries.length > 0 && (
                                         <div className="absolute z-10 w-full mt-1 bg-white border rounded-md shadow-lg max-h-48 overflow-y-auto">
-                                            {jobRolesData.filter(r => r.role_name.toLowerCase().includes(roleSearch.toLowerCase())).map((role) => (
-                                                <button
-                                                    key={role.id}
-                                                    onMouseDown={(e) => {
-                                                        e.preventDefault();
-                                                        toggleJobRole(role.id);
-                                                        setRoleSearch('');
-                                                        setShowRoleDropdown(false);
-                                                    }}
-                                                    className="w-full text-left px-3 py-2 hover:bg-gray-100 text-sm"
-                                                >
-                                                    {role.role_name}
-                                                </button>
-                                            ))}
+                                            {jobRolesData.filter(r => r.role_name.toLowerCase().includes(roleSearch.toLowerCase())).map((role) => {
+                                                const isSelected = selectedJobRoles.includes(role.id);
+                                                return (
+                                                    <button
+                                                        key={role.id}
+                                                        onMouseDown={(e) => {
+                                                            e.preventDefault();
+                                                            toggleJobRole(role.id);
+                                                            setRoleSearch('');
+                                                            setShowRoleDropdown(false);
+                                                        }}
+                                                        className={`w-full text-left px-3 py-2 hover:bg-gray-100 text-sm flex items-center justify-between ${isSelected ? 'bg-blue-50 text-blue-600' : ''}`}
+                                                    >
+                                                        <span>{role.role_name}</span>
+                                                        {isSelected && <span className="text-xs font-semibold">✓ Selected</span>}
+                                                    </button>
+                                                );
+                                            })}
                                             {jobRolesData.filter(r => r.role_name.toLowerCase().includes(roleSearch.toLowerCase())).length === 0 && (
                                                 <div className="px-3 py-2 text-sm text-gray-500">
                                                     {selectedCompanies.length > 0
@@ -935,7 +969,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                     <div>
                         <p className="text-sm font-bold text-gray-500 mb-3">Posted</p>
                         <div className="flex flex-wrap gap-2">
-                            {['Anytime', 'Past 24 hours', 'Past week', 'Past month'].map((time) => (
+                            {['Anytime', 'Today', 'Yesterday', '1 week', '2 weeks', '3 weeks'].map((time) => (
                                 <button
                                     key={time}
                                     onClick={() => setPostedWithin(time)}

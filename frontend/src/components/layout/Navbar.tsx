@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { SignedIn, SignedOut, useAuth } from '@clerk/clerk-react';
-import logo from '../../assets/finallogo.png';
+import logo from '../../assets/CareerPanda-final-logo.png';
 
 interface NavLinkProps {
   to: string;
@@ -30,7 +30,7 @@ export default function Navbar(): React.JSX.Element {
             <img
               src={logo}
               alt="Career Panda Logo"
-              className="h-36 md:h-40 lg:h-48 xl:h-56 2xl:h-64 w-auto object-contain"
+              className="h-8 md:h-9 lg:h-10 w-auto object-contain"
             />
           </Link>
         </div>

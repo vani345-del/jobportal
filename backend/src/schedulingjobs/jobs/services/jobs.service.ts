@@ -863,7 +863,7 @@ export class JobsService {
 
       // Matching fields
       technical: row.technical,
-      matchScore: row.match_score,
+      matchScore: row.match_score ? parseFloat(String(row.match_score).replace('%', '')) : null,
       matchBand: row.match_band,
 
       // Status and timestamps
@@ -1166,5 +1166,6 @@ export class JobsService {
       throw error;
     }
   }
+
 
 }
