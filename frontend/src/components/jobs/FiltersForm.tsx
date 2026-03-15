@@ -465,7 +465,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
     if (!open) return null;
 
     const modal = (
-        <div className="fixed inset-0 z-50 flex items-start justify-center px-4 py-8">
+        <div className="fixed inset-0 z-[10000] flex items-start justify-center px-4 py-8">
             <div className="absolute inset-0 bg-black/40" onClick={handleCancel} />
 
             <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-xl p-6 overflow-auto max-h-[90vh]">

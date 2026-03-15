@@ -61,19 +61,20 @@ const referralSlice = createSlice({
             console.log('generateReferralLink fulfilled payload:', action.payload);
             const payload = action.payload?.data || action.payload || {};
             let link = payload.link || payload.referralLink || payload.url || null;
-            
+
             // Dynamically rewrite the link to match the current running domain (localhost vs production)
             if (link) {
                 try {
                     const parsedUrl = new URL(link);
-                    link = `${window.location.origin}${parsedUrl.pathname}${parsedUrl.search}`;
+                    // Always use /register route and preserve the query string
+                    link = `${window.location.origin}/register${parsedUrl.search}`;
                 } catch (e) {
                     if (payload.code) {
-                        link = `${window.location.origin}/signup?ref=${payload.code}`;
+                        link = `${window.location.origin}/register?ref=${payload.code}`;
                     }
                 }
             } else if (payload.code) {
-                link = `${window.location.origin}/signup?ref=${payload.code}`;
+                link = `${window.location.origin}/register?ref=${payload.code}`;
             }
 
             state.referralLink = link;
