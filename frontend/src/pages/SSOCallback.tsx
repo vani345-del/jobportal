@@ -1,6 +1,6 @@
 import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
 import { useNavigate } from 'react-router-dom';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useAuth } from '@clerk/clerk-react';
 import { useSSO } from '../context/SSOContext';
 import axios from 'axios';
@@ -9,7 +9,6 @@ export default function SSOCallback() {
     const navigate = useNavigate();
     const { getToken, isLoaded, isSignedIn } = useAuth();
     const { setIsProcessingSSO } = useSSO();
-    const [isProcessing, setIsProcessing] = useState(true);
     const hasSynced = useRef(false);
 
     // Mark SSO processing as active on mount
@@ -36,20 +35,28 @@ export default function SSOCallback() {
                     `${baseUrl}/api/auth/sync`,
                     {},
                     {
-                        headers: { Authorization: `Bearer ${token}` },
-                        withCredentials: true,
-                    },
+                        headers: {
+                            Authorization: `Bearer ${token}`,
+                        },
+                    }
                 );
                 if (cancelled) return;
+
+                console.log('[SSOCallback] Sync response:', response.data);
 
                 // Defensive extraction to handle cases where the response is wrapped in { success, data }
                 const payload = (response.data as any)?.data || response.data;
                 const { isNewUser, user } = payload;
 
+                console.log('[SSOCallback] Extracted data:', { isNewUser, user });
+
                 if (!user && !isNewUser) {
-                    console.error('User data missing from sync response:', response.data);
+                    console.error('[SSOCallback] User data missing from sync response:', response.data);
                     throw new Error('User data missing from sync response');
                 }
+
+                hasSynced.current = true;
+                setIsProcessingSSO(false);
 
                 // For new users, force onboardingCompleted to false to clear stale data
                 if (isNewUser) {
@@ -58,44 +65,37 @@ export default function SSOCallback() {
                     localStorage.setItem('onboardingCompleted', String(user.onboardingCompleted));
                 }
 
+                // Explicitly check for onboarding status and navigate to fixed strings
                 if (isNewUser || (user && !user.onboardingCompleted)) {
+                    console.log('[SSOCallback] Redirecting to onboarding step 1');
                     navigate('/onboarding/step-1', { replace: true });
                 } else {
+                    console.log('[SSOCallback] Redirecting to dashboard');
                     navigate('/dashboard', { replace: true });
                 }
             } catch (error) {
-                console.error('Error checking onboarding status:', error);
+                console.error('[SSOCallback] Error during sync and redirect:', error);
+                setIsProcessingSSO(false);
                 if (!cancelled) {
                     navigate('/dashboard', { replace: true });
-                }
-            } finally {
-                if (!cancelled) {
-                    setIsProcessing(false);
-                    setIsProcessingSSO(false);
                 }
             }
         };
 
         syncAndRedirect();
 
-        return () => { cancelled = true; };
+        return () => {
+            cancelled = true;
+        };
     }, [isLoaded, isSignedIn, getToken, navigate, setIsProcessingSSO]);
 
-    // Don't render anything visible while processing
     return (
-        <>
-            <AuthenticateWithRedirectCallback
-                signInForceRedirectUrl={window.location.origin + '/sso-callback'}
-                signUpForceRedirectUrl={window.location.origin + '/sso-callback'}
-            />
-            {isProcessing && (
-                <div className="w-screen h-screen fixed inset-0 flex items-center justify-center bg-gradient-to-br from-cyan-50 to-teal-50 z-50">
-                    <div className="text-center">
-                        <div className="w-16 h-16 border-4 border-teal-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-                        <p className="text-gray-600">Signing you in...</p>
-                    </div>
-                </div>
-            )}
-        </>
+        <div className="flex min-h-screen items-center justify-center bg-[#fcfbf7]">
+            <div className="text-center">
+                <AuthenticateWithRedirectCallback />
+                <div className="mt-4 h-8 w-8 animate-spin rounded-full border-4 border-[#059669] border-t-transparent mx-auto"></div>
+                <p className="mt-4 text-gray-600 font-medium">Signing you in...</p>
+            </div>
+        </div>
     );
 }

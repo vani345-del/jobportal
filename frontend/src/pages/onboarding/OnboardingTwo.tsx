@@ -20,13 +20,22 @@ const VISA_OPTIONS = ['F-1', 'OPT', 'H-1B', 'Green Card', 'Citizen', 'TN', 'L-1'
 // Task 5.1: OnboardingTwo with all required local state
 const OnboardingTwo = () => {
     const navigate = useNavigate();
-    const { updateOnboardingData, isOnboardingCompleted } = useOnboarding();
+    const { updateOnboardingData, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
 
     useEffect(() => {
         if (isOnboardingCompleted) {
             navigate('/dashboard', { replace: true });
         }
     }, [isOnboardingCompleted, navigate]);
+
+    if (contextLoading) {
+        return (
+            <div className="min-h-screen w-screen flex flex-col items-center justify-center bg-[#F3F1E4]">
+                <div className="w-16 h-16 border-4 border-[#008459] border-t-transparent rounded-full animate-spin mb-4"></div>
+                <p className="text-gray-600 font-medium font-jakarta text-lg sm:text-xl">Loading your profile...</p>
+            </div>
+        );
+    }
 
     const [location, setLocation] = useState('');
     const [locationObj, setLocationObj] = useState<{

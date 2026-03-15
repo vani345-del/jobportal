@@ -50,35 +50,42 @@ export default function UserSync() {
                         }
                     );
 
+                    console.log('[UserSync] Sync response:', response.data);
+
                     // Defensive extraction
                     const payload = (response.data as any)?.data || response.data;
                     const { isNewUser, user: userData } = payload;
+
+                    console.log('[UserSync] Extracted data:', { isNewUser, userData });
                     
                     if (!userData && !isNewUser) {
-                        console.error('User data missing from sync response:', response.data);
+                        console.error('[UserSync] User data missing from sync response');
                         throw new Error('User data missing from sync response');
                     }
 
                     setSynced(true);
 
-                    // Store onboarding status and role in localStorage for quick checks
-                    if (isNewUser) {
-                        localStorage.setItem('onboardingCompleted', 'false');
-                    } else if (userData) {
+                    // Update local storage
+                    if (userData) {
                         localStorage.setItem('onboardingCompleted', String(userData.onboardingCompleted));
-                        localStorage.setItem('userRole', userData.role);
+                        if (userData.role) localStorage.setItem('userRole', userData.role); // Conditional set for role
+                    } else if (isNewUser) { // Handle case where isNewUser is true but userData might be null/undefined
+                        localStorage.setItem('onboardingCompleted', 'false');
                     }
 
+
                     // Check if we should redirect to onboarding
-                    const isOnboardingRoute = window.location.pathname.startsWith('/onboarding');
+                    const isOnboardingRoute = location.pathname.startsWith('/onboarding');
 
                     if ((isNewUser || (userData && !userData.onboardingCompleted)) && !isOnboardingRoute) {
-                        console.log('Redirecting to onboarding - isNewUser:', isNewUser, 'userData:', userData);
+                        console.log('[UserSync] Redirecting to onboarding step 1');
                         navigate('/onboarding/step-1', { replace: true });
                     }
                 } catch (error) {
-                    console.error('Failed to sync user:', error);
-                    hasSyncedRef.current = false; // Reset on error to allow retry
+                    console.error('[UserSync] Sync error:', error);
+                    // If sync fails, we don't necessarily redirect, 
+                    // but we stop trying for this session
+                    setSynced(true); // Stop further sync attempts for this session
                 }
             }
         };

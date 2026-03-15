@@ -12,13 +12,22 @@ import logo from '../../assets/blacklogo1.png';
 const OnboardingFour = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
-    const { updateOnboardingData, isOnboardingCompleted } = useOnboarding();
+    const { updateOnboardingData, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
 
     useEffect(() => {
         if (isOnboardingCompleted) {
             navigate('/dashboard', { replace: true });
         }
     }, [isOnboardingCompleted, navigate]);
+
+    if (contextLoading) {
+        return (
+            <div className="min-h-screen w-screen flex flex-col items-center justify-center bg-[#F3F1E4]">
+                <div className="w-16 h-16 border-4 border-[#008459] border-t-transparent rounded-full animate-spin mb-4"></div>
+                <p className="text-gray-600 font-medium font-jakarta text-lg sm:text-xl">Loading your profile...</p>
+            </div>
+        );
+    }
     const [roles, setRoles] = useState<string[]>([]);
     const [companies, setCompanies] = useState<string[]>([]);
     const [roleSuggestions, setRoleSuggestions] = useState<string[]>([]);

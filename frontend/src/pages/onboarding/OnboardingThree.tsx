@@ -31,13 +31,22 @@ export function validateFileSize(sizeBytes: number): string | null {
 const OnboardingThree = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
-    const { updateOnboardingData, isOnboardingCompleted } = useOnboarding();
+    const { updateOnboardingData, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
 
     useEffect(() => {
         if (isOnboardingCompleted) {
             navigate('/dashboard', { replace: true });
         }
     }, [isOnboardingCompleted, navigate]);
+
+    if (contextLoading) {
+        return (
+            <div className="min-h-screen w-screen flex flex-col items-center justify-center bg-[#F3F1E4]">
+                <div className="w-16 h-16 border-4 border-[#008459] border-t-transparent rounded-full animate-spin mb-4"></div>
+                <p className="text-gray-600 font-medium font-jakarta text-lg sm:text-xl">Loading your profile...</p>
+            </div>
+        );
+    }
     const [file, setFile] = useState<File | null>(null);
     const [isDragging, setIsDragging] = useState(false);
     const [fileError, setFileError] = useState<string | null>(null);
