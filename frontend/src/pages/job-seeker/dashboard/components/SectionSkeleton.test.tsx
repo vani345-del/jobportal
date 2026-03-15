@@ -4,7 +4,7 @@ import SectionSkeleton from './SectionSkeleton';
 
 describe('SectionSkeleton', () => {
     it('renders default 3 skeleton cards', () => {
-        const { container } = render(<SectionSkeleton variant="job" />);
+        render(<SectionSkeleton variant="job" />);
         const wrapper = screen.getByTestId('section-skeleton');
         expect(wrapper.children).toHaveLength(3);
     });

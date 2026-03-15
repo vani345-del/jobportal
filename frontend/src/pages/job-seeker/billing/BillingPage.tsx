@@ -13,7 +13,7 @@ export default function BillingPage() {
     const navigate = useNavigate();
     const location = useLocation();
     const { getToken } = useAuth();
-    const { currentPlan, invoices, usage, loading } = useSelector((state: RootState) => state.billing as any) || { currentPlan: null, invoices: [], usage: null, loading: false };
+    const { currentPlan, invoices, usage, loading } = useSelector((state: RootState) => (state as any).billing ?? { currentPlan: null, invoices: [], usage: null, loading: false });
 
     useEffect(() => {
         const loadData = async () => {

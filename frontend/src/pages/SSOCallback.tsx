@@ -23,6 +23,8 @@ export default function SSOCallback() {
         if (!isLoaded || !isSignedIn || hasSynced.current) return;
         hasSynced.current = true;
 
+        let cancelled = false;
+
         const syncAndRedirect = async () => {
             try {
                 const token = await getToken();
@@ -39,9 +41,9 @@ export default function SSOCallback() {
                     },
                 );
                 if (cancelled) return;
-                
+
                 // Defensive extraction to handle cases where the response is wrapped in { success, data }
-                const payload = response.data?.data || response.data;
+                const payload = (response.data as any)?.data || response.data;
                 const { isNewUser, user } = payload;
 
                 if (!user && !isNewUser) {
@@ -82,7 +84,7 @@ export default function SSOCallback() {
     // Don't render anything visible while processing
     return (
         <>
-            <AuthenticateWithRedirectCallback 
+            <AuthenticateWithRedirectCallback
                 signInForceRedirectUrl={window.location.origin + '/sso-callback'}
                 signUpForceRedirectUrl={window.location.origin + '/sso-callback'}
             />

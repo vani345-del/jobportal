@@ -50,15 +50,24 @@ export const fetchUsage = createAsyncThunk('billing/fetchUsage', async (token: s
     }
 });
 
+export interface BillingState {
+    currentPlan: any | null;
+    paymentMethod: any | null;
+    invoices: any[];
+    usage: any | null;
+    loading: boolean;
+}
+
+const initialState: BillingState = {
+    currentPlan: null,
+    paymentMethod: null,
+    invoices: [],
+    usage: null,
+    loading: false,
+};
 const billingSlice = createSlice({
     name: 'billing',
-    initialState: {
-        currentPlan: null,
-        paymentMethod: null,
-        invoices: [],
-        usage: null,
-        loading: false,
-    },
+    initialState,
     reducers: {
         updatePaymentMethod(state, action) {
             state.paymentMethod = action.payload;

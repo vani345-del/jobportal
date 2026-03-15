@@ -6,11 +6,11 @@ import { fetchAuthorPosts, deletePost } from '../../services/authorService';
 import { fetchPublicRankings } from '../../services/resourceService';
 import type { Post } from '../../services/resourceService';
 import {
-  Plus, MoreVertical, Eye, Heart, Trophy,
-  Edit, Trash2, ChevronDown, Pencil, List
+  MoreVertical, Eye, Heart, Trophy,
+  Trash2, Pencil, List
 } from 'lucide-react';
 
-const DEFAULT_IMAGE = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1773031224/Frame_4577_1_1_hwot7d.png';
+const _DEFAULT_IMAGE = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1773031224/Frame_4577_1_1_hwot7d.png';
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 
@@ -20,7 +20,7 @@ function fmtNum(n: number) {
   return String(n);
 }
 
-function timeAgo(d: string) {
+function timeAgo(_d: string) {
   const s = Math.floor((Date.now() - new Date(d).getTime()) / 1000);
   if (s < 60) return 'just now';
   if (s < 3600) return `${Math.floor(s / 60)}m ago`;
@@ -257,6 +257,7 @@ function TrendingRankings({ posts }: { posts: Post[] }) {
 
 export default function AuthorRankingsPage() {
   const { getToken } = useAuth();
+  const navigate = useNavigate();
 
   const [myRankings, setMyRankings] = useState<Post[]>([]);
   const [myTotal, setMyTotal] = useState(0);
@@ -271,8 +272,8 @@ export default function AuthorRankingsPage() {
   const [loadingMy, setLoadingMy] = useState(true);
   const [loadingComm, setLoadingComm] = useState(true);
 
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [search, _setSearch] = useState('');
+  const [statusFilter, _setStatusFilter] = useState('');
   const [openMenu, setOpenMenu] = useState<number | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<Post | null>(null);
 

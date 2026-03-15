@@ -44,35 +44,36 @@ const createMockStore = (initialFilters = {}) => {
                 selectedJob: null,
                 similarJobs: [],
                 recommendedJobs: [],
-                status: 'idle',
-                selectedJobStatus: 'idle',
-                similarJobsStatus: 'idle',
+                status: 'idle' as any,
+                selectedJobStatus: 'idle' as any,
+                similarJobsStatus: 'idle' as any,
+                recommendedJobsStatus: 'idle' as any,
                 error: null,
                 filters: initialFilters,
-                pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+                pagination: { page: 1, limit: 10, total: 0, totalPages: 0 },
                 skills: [
                     { id: 1, skill_name: 'JavaScript' },
                     { id: 2, skill_name: 'React' },
                     { id: 3, skill_name: 'TypeScript' }
                 ],
-                skillsStatus: 'succeeded',
+                skillsStatus: 'succeeded' as any,
                 industries: [
                     { id: 1, industry_name: 'Technology' },
                     { id: 2, industry_name: 'Finance' },
                     { id: 3, industry_name: 'Healthcare' }
                 ],
-                industriesStatus: 'succeeded',
+                industriesStatus: 'succeeded' as any,
                 filteredCompanies: [
                     { id: 1, company_name: 'Google' },
                     { id: 2, company_name: 'Microsoft' }
                 ],
-                filteredCompaniesStatus: 'succeeded',
+                filteredCompaniesStatus: 'succeeded' as any,
                 filteredJobRoles: [
                     { id: 1, role_name: 'Software Engineer' },
                     { id: 2, role_name: 'Product Manager' }
                 ],
-                filteredJobRolesStatus: 'succeeded'
-            }
+                filteredJobRolesStatus: 'succeeded' as any
+            } as any
         }
     });
 };

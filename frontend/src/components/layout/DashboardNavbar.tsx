@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { PenSquare } from 'lucide-react';
-
 import {
     LayoutGrid,
     Briefcase,
@@ -21,11 +19,11 @@ import {
     Menu,
     X,
     ChevronDown,
-    Settings,
     LogOut,
     CreditCard,
     Users2,
-    DollarSign
+    DollarSign,
+    PenSquare,
 } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import logo from '../../assets/CareerPanda-final-logo.png';

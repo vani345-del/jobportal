@@ -38,14 +38,22 @@ const createMockStore = (myJobsState: Record<string, any> = {}) => {
         preloadedState: {
             jobs: {
                 jobs: [], selectedJob: null, similarJobs: [], recommendedJobs: [],
-                status: 'idle', selectedJobStatus: 'idle', similarJobsStatus: 'idle',
+                status: 'idle' as any, selectedJobStatus: 'idle' as any, similarJobsStatus: 'idle' as any,
                 error: null, filters: {},
                 pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
-                skills: [], skillsStatus: 'idle', industries: [], industriesStatus: 'idle',
-                filteredCompanies: [], filteredCompaniesStatus: 'idle',
-                filteredJobRoles: [], filteredJobRolesStatus: 'idle'
-            },
-            myJobs: { jobs: [], status: 'idle', error: null, ...myJobsState }
+                skills: [], skillsStatus: 'idle' as any, industries: [], industriesStatus: 'idle' as any,
+                filteredCompanies: [], filteredCompaniesStatus: 'idle' as any,
+                filteredJobRoles: [], filteredJobRolesStatus: 'idle' as any
+            } as any,
+            myJobs: { 
+                jobs: [], 
+                status: 'idle' as any, 
+                error: null, 
+                summary: { totalTracked: 0, applicationsSubmitted: 0, interviewStage: 0 }, 
+                activeTab: 'all' as any, 
+                optimisticUpdates: {}, 
+                ...myJobsState 
+            } as any
         }
     });
 };

@@ -57,7 +57,7 @@ export default function Login() {
 
     const handleOAuth = (strategy: 'oauth_google' | 'oauth_linkedin_oidc') => {
         if (!isLoaded) return;
-        signIn.authenticateWithRedirect({
+        (signIn.authenticateWithRedirect as any)({
             strategy,
             signInForceRedirectUrl: window.location.origin + '/sso-callback',
             signUpForceRedirectUrl: window.location.origin + '/sso-callback',
