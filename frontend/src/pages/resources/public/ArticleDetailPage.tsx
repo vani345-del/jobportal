@@ -4,6 +4,7 @@ import { useAuth } from '@clerk/clerk-react';
 import { fetchArticleBySlug, toggleLike, addComment, followAuthor, fetchPublicArticles } from '../services/resourceService';
 import type { Post } from '../services/resourceService';
 import { Heart, MessageCircle, Share2, Clock } from 'lucide-react';
+// Eye, Lock, ArrowLeft, UserPlus, FileText removed - unused
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import Footer from '../../../components/layout/Footer';
 import {

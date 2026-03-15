@@ -31,8 +31,6 @@ createRoot(document.getElementById('root')!).render(
         signUpUrl="/register"
         signInFallbackRedirectUrl="/sso-callback"
         signUpFallbackRedirectUrl="/sso-callback"
-        signInForceRedirectUrl="/sso-callback"
-        signUpForceRedirectUrl="/sso-callback"
       >
         <App />
       </ClerkProvider>

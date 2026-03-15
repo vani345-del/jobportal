@@ -24,7 +24,7 @@ interface JobCardProps {
     onCreateAIResume?: (job: any) => void;
 }
 
-export default function JobCard({ job, onCreateAIResume }: JobCardProps) {
+export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: JobCardProps) {
     const navigate = useNavigate();
 
 
@@ -47,8 +47,8 @@ export default function JobCard({ job, onCreateAIResume }: JobCardProps) {
         e.stopPropagation();
         if (!job) return;
 
-        if (onCreateAIResume) {
-            onCreateAIResume(job);
+        if (_onCreateAIResume) {
+            _onCreateAIResume(job);
             return;
         }
 

@@ -68,10 +68,10 @@ export default function Signup() {
         if (!isLoaded) return;
         // Use signUp for OAuth on the Signup page — creates the Clerk user if new.
         // AuthenticateWithRedirectCallback handles transfer to signIn if user already exists.
-        (signUp!.authenticateWithRedirect as any)({
+        signUp!.authenticateWithRedirect({
             strategy,
-            signInForceRedirectUrl: window.location.origin + '/sso-callback',
-            signUpForceRedirectUrl: window.location.origin + '/sso-callback',
+            redirectUrl: '/sso-callback',
+            redirectUrlComplete: '/dashboard',
         }).catch(() => setError('Failed to initiate OAuth. Please try again.'));
     };
 

@@ -57,10 +57,10 @@ export default function Login() {
 
     const handleOAuth = (strategy: 'oauth_google' | 'oauth_linkedin_oidc') => {
         if (!isLoaded) return;
-        (signIn.authenticateWithRedirect as any)({
+        signIn.authenticateWithRedirect({
             strategy,
-            signInForceRedirectUrl: window.location.origin + '/sso-callback',
-            signUpForceRedirectUrl: window.location.origin + '/sso-callback',
+            redirectUrl: '/sso-callback',
+            redirectUrlComplete: '/dashboard',
         }).catch(() => setError('Failed to initiate OAuth. Please try again.'));
     };
 

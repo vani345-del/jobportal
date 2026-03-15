@@ -10,7 +10,6 @@ import {
   Trash2, Pencil, List
 } from 'lucide-react';
 
-
 // ── helpers ─────────────────────────────────────────────────────────────────
 
 function fmtNum(n: number) {
