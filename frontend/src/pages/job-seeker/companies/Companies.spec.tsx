@@ -2,7 +2,7 @@
 // Unit test: CompanyFilters component renders all required controls and "Clear Filters" resets state
 // Validates: Requirements 5.1, 5.11
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
@@ -44,7 +44,7 @@ function makeStore(preloadedState?: any) {
             companies: companiesReducer,
             jobs: jobsReducer,
             user: (state = { profile: { id: 1 } }) => state,
-        },
+        } as any,
         preloadedState,
     });
 }

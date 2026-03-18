@@ -31,12 +31,12 @@ const SaveVersionModal: React.FC<SaveVersionModalProps> = ({
     isOpen,
     onClose,
     resumeId,
-    currentContent,
-    templateId,
+    currentContent: _currentContent,
+    templateId: _templateId,
     triggerSave,
     onSuccess,
     onError,
-    onRefreshPreview,
+    onRefreshPreview: _onRefreshPreview,
 }) => {
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();

@@ -33,7 +33,7 @@ const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 9
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
     const color = getScoreColor(score);
-    
+
     return (
         <div className="relative flex items-center justify-center shrink-0 bg-white rounded-full p-1.5 shadow-sm" style={{ width: size, height: size }}>
             <svg width={innerSize} height={innerSize} viewBox={`0 0 ${innerSize} ${innerSize}`} className="-rotate-90 absolute inset-0 m-auto">
@@ -84,6 +84,7 @@ const AtsActualResumePreview: React.FC<{ resume?: Resume }> = ({ resume }) => {
             phone: resume.user?.phone || '',
             email: resume.user?.email || '',
             linkedin: resume.user?.linkedin || '',
+            github: resume.user?.github || '',
             website: resume.user?.website || '',
             address: resume.user?.address || '',
         },

@@ -5,7 +5,7 @@
 // Property 10: Clear filters resets all state
 // Property 11: Existing listing endpoint backward compatibility
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
 import { configureStore } from '@reduxjs/toolkit';
 import companiesReducer, {
@@ -16,8 +16,6 @@ import companiesReducer, {
     setJobTitleQuery,
     setSelectedJobFunctions,
     clearAllFilters,
-    type Company,
-    type CompaniesState,
 } from './companiesSlice';
 
 // UUID v4 regex

@@ -135,6 +135,7 @@ const ResumeSelector: React.FC = () => {
                 phone: personalInfo.phone || '',
                 email: personalInfo.email || '',
                 linkedin: personalInfo.linkedin || '',
+                github: personalInfo.github || '',
                 website: personalInfo.website || '',
                 address: personalInfo.address || '',
             },

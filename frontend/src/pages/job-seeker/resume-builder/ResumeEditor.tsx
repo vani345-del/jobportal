@@ -13,7 +13,6 @@ import {
     selectHasUnsavedChanges,
     selectSaveError,
     setCompleteness,
-    setSaveError,
     setSaved,
     setPreviewContent,
     setPreviewLoading,

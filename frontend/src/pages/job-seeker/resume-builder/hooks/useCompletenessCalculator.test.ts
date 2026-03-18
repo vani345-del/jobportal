@@ -33,6 +33,7 @@ const createResumeContent = (sections: {
         phone: sections.hasPersonalInfo ? '1234567890' : '',
         email: sections.hasPersonalInfo ? 'john@example.com' : '',
         linkedin: '',
+        github: '',
         website: '',
         address: '',
     },

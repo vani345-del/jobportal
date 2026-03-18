@@ -70,11 +70,11 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
     templateId,
     onSuccess,
     onError,
-    onRefreshPreview,
+    onRefreshPreview: _onRefreshPreview,
 }) => {
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
-    const { versions, status, error } = useSelector((state: RootState) => state.resumeVersions) ?? { versions: [], status: 'idle' as const, error: null };
+    const { versions, status, error: _error } = useSelector((state: RootState) => state.resumeVersions) ?? { versions: [], status: 'idle' as const, error: null };
 
     const [editState, setEditState] = useState<EditState | null>(null);
     const [deleteState, setDeleteState] = useState<DeleteState | null>(null);

@@ -22,7 +22,7 @@ interface JobCardProps {
     onCreateAIResume?: (job: any) => void;
 }
 
-export default function JobCard({ job, onCreateAIResume }: JobCardProps) {
+export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: JobCardProps) {
     // Handler for Cover Letter button (match JobDetailsPage flow)
     const handleCoverLetter = (e: React.MouseEvent) => {
         e.preventDefault();
@@ -88,7 +88,7 @@ export default function JobCard({ job, onCreateAIResume }: JobCardProps) {
 
     // ATS card color based on score
     const isGoodMatch = score >= 60;
-    const atsCardBg = score >= 80 ? 'bg-[#DCFCE7]' : score >= 60 ? 'bg-[#FEF9C3]' : score > 0 ? 'bg-gray-100' : 'bg-gray-50';
+    const _atsCardBg = score >= 80 ? 'bg-[#DCFCE7]' : score >= 60 ? 'bg-[#FEF9C3]' : score > 0 ? 'bg-gray-100' : 'bg-gray-50';
     // Always green for the circle
     const atsStrokeColor = '#059669';
     const atsTextColor = score >= 80 ? 'text-[#059669]' : score >= 60 ? 'text-[#CA8A04]' : 'text-gray-500';
@@ -98,7 +98,7 @@ export default function JobCard({ job, onCreateAIResume }: JobCardProps) {
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
 
-    const timeAgo = (dateStr?: string) => {
+    const _timeAgo = (dateStr?: string) => {
         if (!dateStr) return '';
         const date = new Date(dateStr);
         const diff = Date.now() - date.getTime();

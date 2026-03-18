@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
-import type { AppDispatch, RootState } from '../../../../store';
+import type { AppDispatch } from '../../../../store';
 import { createVersion } from '../../../../store/slices/resume-builder/versionsSlice';
 import { loadResume, markDirty, selectPersonalInfo } from '../../../../store/slices/resume-builder/editorSlice';
 import { selectResumeTemplates } from '../../../../store/slices/resume-builder/templatesSlice';
@@ -36,7 +36,7 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
     resumeId,
     templateId,
     triggerSave,
-    onRefreshPreview,
+    onRefreshPreview: _onRefreshPreview,
     onSuccess,
     onError,
 }) => {

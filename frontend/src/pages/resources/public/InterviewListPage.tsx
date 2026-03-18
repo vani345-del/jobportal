@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { fetchPublicInterviews } from '../services/resourceService';
 import type { Post } from '../services/resourceService';
 import {
-  Code2, Building2, Eye, Heart, Clock, Lock,
+  Code2, Building2, Eye, Heart, Clock,
   TrendingUp, FileText, Hash, ChevronRight, Home,
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
