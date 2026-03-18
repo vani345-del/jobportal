@@ -105,6 +105,15 @@ export interface Resume {
     ats_score?: number | null;
     ats_report?: string | null;
     ats_last_scanned_on?: string | null;
+    // Personal info columns stored directly on the resume
+    first_name?: string | null;
+    last_name?: string | null;
+    mobile_no?: string | null;
+    email?: string | null;
+    linkedin_url?: string | null;
+    github_url?: string | null;
+    website_url?: string | null;
+    city?: string | null;
     experiences: any[];
     educations: any[];
     projects: any[];
