@@ -6,6 +6,7 @@ import { Role } from './entities/role.entity';
 import { Subscription } from './entities/subscription.entity';
 import { UserSubscription, SubscriptionStatus } from './entities/user-subscription.entity';
 import { Resume } from '../profile/entities/resume.entity';
+import { Referral, ReferralStatus } from './entities/referral.entity';
 import { WorkAuthorizationType } from '../profile/entities/work-authorization-type.entity';
 import { UserWorkAuthorization } from '../profile/entities/user-work-authorization.entity';
 import { UserWorkAuthSummary } from '../profile/entities/user-work-auth-summary.entity';
@@ -35,6 +36,8 @@ export class UsersService {
         private userTargetRoleRepository: Repository<UserTargetRole>,
         @InjectRepository(UserTargetCompany)
         private userTargetCompanyRepository: Repository<UserTargetCompany>,
+        @InjectRepository(Referral)
+        private referralRepository: Repository<Referral>,
     ) { }
 
     async findOrCreateByClerkId(clerkId: string, email: string, name: string, contactNumber?: string, referralCode?: string): Promise<{ user: User; isNewUser: boolean }> {
@@ -126,6 +129,34 @@ export class UsersService {
                     });
                     await this.resumeRepository.save(defaultResume);
                     console.log('Default resume created for new user:', user.id);
+
+                    // Create referral attribution if a referral code was provided
+                    if (referralCode) {
+                        try {
+                            const referrer = await this.usersRepository.findOne({ where: { referral_code: referralCode } });
+                            if (referrer && referrer.id !== user.id) {
+                                // Check no existing referral record for this user
+                                const existingReferral = await this.referralRepository.findOne({ where: { referred_user_id: user.id } });
+                                if (!existingReferral) {
+                                    const referral = this.referralRepository.create({
+                                        referrer_id: referrer.id,
+                                        referred_user_id: user.id,
+                                        status: ReferralStatus.TRIAL,
+                                        commission_amount: 0,
+                                    });
+                                    await this.referralRepository.save(referral);
+                                    // Increment referrer's click count
+                                    await this.usersRepository.increment({ id: referrer.id }, 'referral_click_count', 1);
+                                    console.log(`[Referral] Attribution created: referrer ${referrer.id} → new user ${user.id} (code: ${referralCode})`);
+                                }
+                            } else if (!referrer) {
+                                console.warn(`[Referral] Referral code "${referralCode}" not found — no attribution created`);
+                            }
+                        } catch (refError) {
+                            // Don't fail user creation if referral attribution fails
+                            console.error('[Referral] Failed to create referral attribution:', refError);
+                        }
+                    }
 
                     console.log('New user, subscription, and resume transaction complete.');
                 } catch (error) {
