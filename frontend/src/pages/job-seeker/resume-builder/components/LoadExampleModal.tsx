@@ -36,7 +36,7 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
     resumeId,
     templateId,
     triggerSave,
-    onRefreshPreview: _onRefreshPreview,
+    onRefreshPreview,
     onSuccess,
     onError,
 }) => {
@@ -47,7 +47,13 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
     const [isLoading, setIsLoading] = useState(false);
 
     const handleConfirm = async () => {
+        // Capture values before closing
+        const capturedPersonalInfo = currentPersonalInfo;
+        const capturedTemplateIndex = templates.findIndex(t => t.id === templateId);
+
+        // Close modal immediately — work happens in the background
         setIsLoading(true);
+        onClose();
 
         try {
             // Try to create a version snapshot before overwriting content
@@ -70,9 +76,8 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
             }
 
             // Determine sample index based on the template's index in the Redux templates array
-            const templateIndex = templates.findIndex(t => t.id === templateId);
-            const targetIndex = templateIndex >= 0
-                ? (templateIndex % sampleResumeContents.length)
+            const targetIndex = capturedTemplateIndex >= 0
+                ? (capturedTemplateIndex % sampleResumeContents.length)
                 : 0;
 
             // Load the selected example but preserve the current resume's personal info
@@ -84,7 +89,7 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
                     content: {
                         ...sampleContent,
                         personal_info: {
-                            ...currentPersonalInfo,
+                            ...capturedPersonalInfo,
                             headline: sampleContent.personal_info.headline,
                         },
                     },
@@ -93,19 +98,17 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
 
             // Mark as dirty so auto-save persists the sample data to DB
             dispatch(markDirty());
+
+            // Refresh preview — this triggers the preview loading overlay
+            if (onRefreshPreview) {
+                try { await onRefreshPreview(); } catch { /* proceed anyway */ }
+            }
+
             onSuccess?.();
         } catch {
             onError?.();
         } finally {
-            // Always close the modal and reset loading state, even if something threw
             setIsLoading(false);
-            onClose();
-        }
-    };
-
-    const handleClose = () => {
-        if (!isLoading) {
-            onClose();
         }
     };
 
@@ -122,7 +125,7 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
                 justifyContent: 'center',
                 zIndex: 1000,
             }}
-            onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
+            onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
         >
             <div
                 style={{
@@ -153,15 +156,12 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
                     ⚠️ Loading an example will replace your current resume content. Your template will be preserved.
                 </div>
 
-
-
                 {/* Actions */}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                     <button
                         type="button"
-                        onClick={handleClose}
+                        onClick={onClose}
                         style={buttonStyle}
-                        disabled={isLoading}
                     >
                         Cancel
                     </button>

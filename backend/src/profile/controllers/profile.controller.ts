@@ -62,48 +62,18 @@ export class ProfileController {
             return this.resumeRepository.save(newResume);
         }
 
-        // If we have multiple resumes, pick the best one
-        if (resumes.length > 1) {
-            console.warn(`Found ${resumes.length} resumes for user ${userId}. Picking the best one.`);
-        }
-
-        const resumeScore = (resume: Resume) => {
-            const experienceCount = resume.experiences?.length ?? 0;
-            const educationCount = resume.educations?.length ?? 0;
-            const projectCount = resume.projects?.length ?? 0;
-            const certificationCount = resume.certifications?.length ?? 0;
-            const publicationCount = resume.publications?.length ?? 0;
-            return experienceCount + educationCount + projectCount + certificationCount + publicationCount;
-        };
-
+        // Always honour the explicit is_default flag — profile data belongs to the
+        // default resume and must never be overridden by a resume-builder resume.
         const defaultResume = resumes.find((item) => item.is_default);
-        const scored = resumes.map((item) => ({ resume: item, score: resumeScore(item) }));
-        const best = scored.sort((a, b) => b.score - a.score)[0];
-
-        // If a default exists and has content, use it.
-        if (defaultResume && resumeScore(defaultResume) > 0) {
+        if (defaultResume) {
             return defaultResume;
         }
 
-        // If another one is better, make it the default and return it.
-        if (best && best.score > 0) {
-            if (!defaultResume || defaultResume.id !== best.resume.id) {
-                console.log(`Setting resume ${best.resume.id} as default due to better content score.`);
-                // Reset other defaults if they exist
-                for (const r of resumes) {
-                    if (r.is_default) {
-                        r.is_default = false;
-                        await this.resumeRepository.save(r);
-                    }
-                }
-                best.resume.is_default = true;
-                await this.resumeRepository.save(best.resume);
-            }
-            return best.resume;
-        }
-
-        // Fallback to the first default or the first record found
-        return defaultResume ?? resumes[0];
+        // No default set yet — mark the first resume as default and return it.
+        const first = resumes[0];
+        first.is_default = true;
+        await this.resumeRepository.save(first);
+        return first;
     }
 
     // ===== EXPERIENCE ENDPOINTS =====
@@ -385,11 +355,10 @@ export class ProfileController {
         if (!user) throw new Error('User not found');
         const resume = await this.getResumeForUser(user.id);
 
-        // Update about text
-        resume.about = data.about;
-        await this.resumeRepository.save(resume);
+        // Save about to cp.users — profile page about is user-level, not resume-level
+        await this.usersService.updateProfile(clerkId, { about: data.about });
 
-        // Update skills
+        // Update skills on the profile resume
         if (data.skills) {
             const profileSkillsRepository = this.resumeRepository.manager.getRepository(ProfileSkill);
             await profileSkillsRepository.delete({ resume_id: resume.id });

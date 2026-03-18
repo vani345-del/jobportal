@@ -140,13 +140,20 @@ const JobInputForm: React.FC = () => {
         if (reduxSelectedResumeId) setLocalSelectedResumeId(reduxSelectedResumeId);
     }, [reduxSelectedResumeId]);
 
+    // Show only completed/downloaded resumes and manually uploaded ones — exclude drafts and versions
+    const eligibleResumes = resumes.filter((r: any) =>
+        r.is_manual === true ||
+        r.status === 'completed' ||
+        r.status === 'downloaded'
+    );
+
     /* ── Auto-select first resume if none selected ── */
     useEffect(() => {
-        if (!localSelectedResumeId && resumes.length > 0) {
-            const defaultResume = resumes.find((r: any) => r.is_default) || resumes[0];
+        if (!localSelectedResumeId && eligibleResumes.length > 0) {
+            const defaultResume = eligibleResumes.find((r: any) => r.is_default) || eligibleResumes[0];
             setLocalSelectedResumeId(defaultResume.id);
         }
-    }, [resumes, localSelectedResumeId]);
+    }, [eligibleResumes, localSelectedResumeId]);
 
     /* ── Validation ── */
     const validate = (): boolean => {
@@ -299,9 +306,9 @@ const JobInputForm: React.FC = () => {
                             <div className="text-sm text-red-600 bg-red-50 rounded-lg p-3 mb-3">{resumesError}</div>
                         )}
 
-                        {!isLoadingResumes && resumes.length === 0 && !resumesError && (
+                        {!isLoadingResumes && eligibleResumes.length === 0 && !resumesError && (
                             <div className="text-center py-10 text-gray-500 text-sm">
-                                <p className="mb-3">No resumes found. Create one first!</p>
+                                <p className="mb-3">No completed resumes found. Finish building a resume first!</p>
                                 <button
                                     onClick={() => navigate('/resume-builder/templates')}
                                     className="inline-flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700 transition-colors"
@@ -312,9 +319,9 @@ const JobInputForm: React.FC = () => {
                         )}
 
                         {/* Resume cards */}
-                        {!isLoadingResumes && resumes.length > 0 && (
+                        {!isLoadingResumes && eligibleResumes.length > 0 && (
                             <div className="space-y-2 flex-1 overflow-y-auto max-h-[320px] pr-1">
-                                {resumes.map((resume: any) => {
+                                {eligibleResumes.map((resume: any) => {
                                     const isSelected = localSelectedResumeId === resume.id;
                                     const isDefault = resume.is_default;
                                     return (
@@ -365,7 +372,7 @@ const JobInputForm: React.FC = () => {
                         )}
 
                         {/* Create new resume button */}
-                        {!isLoadingResumes && resumes.length > 0 && (
+                        {!isLoadingResumes && eligibleResumes.length > 0 && (
                             <button
                                 onClick={() => navigate('/resume-builder/templates')}
                                 className="mt-3 w-full flex items-center gap-3 p-3 rounded-xl border-2 border-dashed border-gray-300 hover:border-green-400 hover:bg-green-50/40 transition-all text-left"

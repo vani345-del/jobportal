@@ -16,6 +16,7 @@ import {
     selectHiddenSections,
     selectResumeId,
     selectIsSaving,
+    selectCompleteness,
     setSelectedFont,
     setTemplateId,
 } from '../../../../store/slices/resume-builder/editorSlice';
@@ -82,6 +83,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     const [isAtsCardVisible, setIsAtsCardVisible] = useState(true);
     const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
     const [isSwitchingTemplate, setIsSwitchingTemplate] = useState(false);
+    const [atsWarning, setAtsWarning] = useState(false);
 
     // Available fonts
     const fonts = [
@@ -104,6 +106,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     const isPreviewLoading = useSelector((state: RootState) => selectIsPreviewLoading(state));
     const resumeId = useSelector((state: RootState) => selectResumeId(state));
     const isSaving = useSelector((state: RootState) => selectIsSaving(state));
+    const completenessPercent = useSelector((state: RootState) => selectCompleteness(state));
 
     // Use props if provided, otherwise fall back to Redux
     const content = contentProp ?? reduxContent;
@@ -424,6 +427,20 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                         <p style={{ margin: '0 0 12px 0', fontSize: '13px', color: '#4b5563', lineHeight: 1.4 }}>
                             Unlock an AI resume review, ATS analysis, and job match score to improve your chances.
                         </p>
+                        {atsWarning && (
+                            <div style={{
+                                background: '#fef3c7',
+                                border: '1px solid #f59e0b',
+                                borderRadius: '6px',
+                                padding: '8px 12px',
+                                marginBottom: '10px',
+                                fontSize: '12px',
+                                color: '#92400e',
+                                lineHeight: 1.4,
+                            }}>
+                                ⚠️ Please fill at least <strong>90%</strong> of your resume before checking the ATS score. Currently at <strong>{completenessPercent}%</strong>.
+                            </div>
+                        )}
                         <button style={{
                             backgroundColor: '#10B981',
                             color: 'white',
@@ -438,9 +455,20 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                             gap: '8px'
                         }}
                             onClick={() => {
-                                if (resumeId) {
-                                    navigate('/ats-check/generating', { state: { resume_id: resumeId } });
+                                if (!resumeId) return;
+                                if (completenessPercent < 90) {
+                                    setAtsWarning(true);
+                                    setTimeout(() => setAtsWarning(false), 5000);
+                                    return;
                                 }
+                                setAtsWarning(false);
+                                navigate('/ats-check/generating', {
+                                    state: {
+                                        resume_id: resumeId,
+                                        from_editor: true,
+                                        editor_resume_id: resumeId,
+                                    }
+                                });
                             }}>
                             Check Score
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

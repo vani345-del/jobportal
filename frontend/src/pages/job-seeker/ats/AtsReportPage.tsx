@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@clerk/clerk-react";
 import { ChevronLeft, CheckCircle2, XCircle, RefreshCw, Sparkles } from "lucide-react";
 import { atsApi, type AtsReport } from "../../../services/atsApi";
@@ -82,6 +82,9 @@ export const AtsReportPage: React.FC = () => {
     const { resumeId } = useParams<{ resumeId: string }>();
     const { getToken } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
+    const fromEditor: boolean = (location.state as any)?.from_editor === true;
+    const editorResumeId: number | undefined = (location.state as any)?.editor_resume_id;
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [report, setReport] = useState<AtsReport | null>(null);
@@ -140,11 +143,14 @@ export const AtsReportPage: React.FC = () => {
                 {/* Dashboard Navigation */}
                 <div className="flex items-center justify-between mb-6">
                     <button
-                        onClick={() => navigate('/dashboard')}
+                        onClick={() => fromEditor && editorResumeId
+                            ? navigate(`/resume-builder/editor/${editorResumeId}`)
+                            : navigate('/dashboard')
+                        }
                         className="flex items-center text-sm font-bold text-[#10B981] hover:text-[#059669] transition-colors"
                     >
                         <ChevronLeft size={18} />
-                        Back to Dashboard
+                        {fromEditor ? 'Back to Resume Editor' : 'Back to Dashboard'}
                     </button>
                     <div className="flex items-center gap-2">
                         <span className="text-xs font-medium text-gray-500">ATS Tracker / Report</span>
@@ -197,10 +203,17 @@ export const AtsReportPage: React.FC = () => {
 
                             {/* Actions */}
                             <div className="border-t border-gray-100 pt-4 space-y-2">
-                                <button onClick={() => navigate("/resume-builder")}
-                                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-sm">
-                                    <Sparkles size={14} /> Optimize My Resume
-                                </button>
+                                {fromEditor && editorResumeId ? (
+                                    <button onClick={() => navigate(`/resume-builder/editor/${editorResumeId}`)}
+                                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-sm">
+                                        <ChevronLeft size={14} /> Back to Resume Editor
+                                    </button>
+                                ) : (
+                                    <button onClick={() => navigate("/resume-builder")}
+                                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-sm">
+                                        <Sparkles size={14} /> Optimize My Resume
+                                    </button>
+                                )}
                                 <button onClick={() => navigate("/ats-check/analyze")}
                                     className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 py-2.5 text-xs font-semibold text-gray-700 hover:bg-gray-50">
                                     <RefreshCw size={13} /> Re-Analysis

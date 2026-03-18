@@ -624,7 +624,7 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
 
     const handleAiMagic = async (index: number, fieldName: string) => {
         if (fieldName !== 'description') return;
-        if (sectionType !== 'experience' && sectionType !== 'projects') return;
+        if (sectionType !== 'experience' && sectionType !== 'projects' && sectionType !== 'education') return;
         const entry = entries[index] as Record<string, any>;
         const trimmedDescription = ((entry.description as string) || '').trim();
         if (!trimmedDescription) { alert('Please enter some text in the description first.'); return; }
@@ -639,6 +639,9 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
             if (sectionType === 'experience') {
                 const expEntry = entry as Experience;
                 response = await fetch(`${API_URL}/resume-builder/ai/improve-experience`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: trimmedDescription, role: expEntry.role, company: expEntry.company }) });
+            } else if (sectionType === 'education') {
+                const eduEntry = entry as Education;
+                response = await fetch(`${API_URL}/resume-builder/ai/improve-education`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: trimmedDescription, degree: eduEntry.degree, institution: eduEntry.institution }) });
             } else {
                 const projEntry = entry as Project;
                 response = await fetch(`${API_URL}/resume-builder/ai/improve-project`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: trimmedDescription, project_name: projEntry.name }) });
@@ -646,6 +649,7 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
             if (!response.ok) { const err = await response.json(); throw new Error(err.message || 'Failed'); }
             const data = await response.json();
             if (sectionType === 'experience' && data.success && data.data?.improved_experience) handleUpdate(index, fieldName, data.data.improved_experience);
+            else if (sectionType === 'education' && data.success && data.data?.improved_education) handleUpdate(index, fieldName, data.data.improved_education);
             else if (sectionType === 'projects' && data.success && data.data?.improved_project) handleUpdate(index, fieldName, data.data.improved_project);
             else throw new Error('Invalid response from server');
         } catch (err: any) {
@@ -705,7 +709,7 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
                         onUpdate={handleUpdate}
                         onRemove={handleRemove}
                         getEntryTitle={config.getEntryTitle}
-                        onAiMagic={(sectionType === 'experience' || sectionType === 'projects') ? handleAiMagic : undefined}
+                        onAiMagic={(sectionType === 'experience' || sectionType === 'projects' || sectionType === 'education') ? handleAiMagic : undefined}
                         generatingFields={generatingFields}
                     />
                 ))

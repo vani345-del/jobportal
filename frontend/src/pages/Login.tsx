@@ -57,14 +57,16 @@ export default function Login() {
     };
 
     const handleOAuth = (strategy: 'oauth_google' | 'oauth_linkedin_oidc') => {
-        if (!isLoaded) return;
-        setOauthLoading(strategy);
+        if (!isLoaded || !signIn) return;
+        setError('');
+        // Defer state update so React re-render doesn't interrupt the redirect
+        setTimeout(() => setOauthLoading(strategy), 0);
         signIn.authenticateWithRedirect({
             strategy,
-            redirectUrl: '/sso-callback',
-            redirectUrlComplete: '/dashboard',
-        }).catch(() => {
-            setError('Failed to initiate OAuth. Please try again.');
+            redirectUrl: `${window.location.origin}/sso-callback`,
+            redirectUrlComplete: `${window.location.origin}/dashboard`,
+        }).catch((err: any) => {
+            setError(err?.errors?.[0]?.message || 'Failed to initiate OAuth. Please try again.');
             setOauthLoading(null);
         });
     };

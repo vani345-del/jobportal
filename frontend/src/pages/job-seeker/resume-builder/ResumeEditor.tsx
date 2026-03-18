@@ -170,15 +170,16 @@ export const ResumeEditor: React.FC = () => {
                 const user = (resume.user || {}) as any;
                 const resumeContent: ResumeContent = {
                     personal_info: {
-                        first_name: user.first_name || '',
-                        last_name: user.last_name || '',
+                        // Prefer resume-own columns; fall back to user profile only if resume column is empty
+                        first_name: resume.first_name || user.first_name || '',
+                        last_name: resume.last_name || user.last_name || '',
                         headline: resume.headline || user.current_position || '',
-                        phone: user.contact_number || '',
-                        email: user.email || '',
-                        linkedin: user.linkedin_url || '',
-                        github: user.github_url || '',
-                        website: user.website_url || '',
-                        address: user.location || '',
+                        phone: resume.mobile_no || user.contact_number || '',
+                        email: resume.email || user.email || '',
+                        linkedin: resume.linkedin_url || user.linkedin_url || '',
+                        github: resume.github_url || user.github_url || '',
+                        website: resume.website_url || user.website_url || '',
+                        address: resume.city || user.location || '',
                     },
                     summary: resume.about || '',
                     experiences: (resume.experiences || []).map((exp: any) => ({
@@ -365,15 +366,16 @@ export const ResumeEditor: React.FC = () => {
             const user = (resume.user || {}) as any;
             const dbContent: ResumeContent = {
                 personal_info: {
-                    first_name: user.first_name || '',
-                    last_name: user.last_name || '',
+                    // Prefer resume-own columns; fall back to user profile only if resume column is empty
+                    first_name: resume.first_name || user.first_name || '',
+                    last_name: resume.last_name || user.last_name || '',
                     headline: resume.headline || user.current_position || '',
-                    phone: user.contact_number || '',
-                    email: user.email || '',
-                    linkedin: user.linkedin_url || '',
-                    github: user.github_url || '',
-                    website: user.website_url || '',
-                    address: user.location || '',
+                    phone: resume.mobile_no || user.contact_number || '',
+                    email: resume.email || user.email || '',
+                    linkedin: resume.linkedin_url || user.linkedin_url || '',
+                    github: resume.github_url || user.github_url || '',
+                    website: resume.website_url || user.website_url || '',
+                    address: resume.city || user.location || '',
                 },
                 summary: resume.about || '',
                 experiences: (resume.experiences || []).map((exp: any) => ({

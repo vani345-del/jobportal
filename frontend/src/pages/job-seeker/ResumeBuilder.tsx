@@ -24,7 +24,7 @@ import TemplatePreviewCard from './resume-builder/components/TemplatePreviewCard
 // Helper function to determine resume status
 const getResumeStatus = (resume: Resume): 'Active' | 'Tailored' | 'Completed' | 'Draft' => {
     if (resume.is_default) return 'Active';
-    if (resume.status === 'completed') return 'Completed';
+    if (resume.status === 'completed' || resume.status === 'downloaded') return 'Completed';
     if (resume.completeness_percent >= 100) return 'Tailored';
     return 'Draft';
 };
@@ -482,7 +482,7 @@ export default function ResumeBuilder() {
                                     <th className="px-6 py-4 text-left text-xs md:text-sm font-semibold text-gray-500 uppercase tracking-wider w-[40%]">File Name</th>
                                     <th className="px-6 py-4 text-left text-xs md:text-sm font-semibold text-gray-500 uppercase tracking-wider w-[15%]">Status</th>
                                     <th className="px-6 py-4 text-left text-xs md:text-sm font-semibold text-gray-500 uppercase tracking-wider w-[15%]">Last Modified</th>
-                                    <th className="px-6 py-4 text-left text-xs md:text-sm font-semibold text-gray-500 uppercase tracking-wider w-[15%]">ATS Score</th>
+                                    <th className="px-6 py-4 text-left text-xs md:text-sm font-semibold text-gray-500 uppercase tracking-wider w-[15%]">Score</th>
                                     <th className="px-6 py-4 text-right text-xs md:text-sm font-semibold text-gray-500 uppercase tracking-wider w-[15%]">Actions</th>
                                 </tr>
                             </thead>
@@ -520,8 +520,10 @@ export default function ResumeBuilder() {
                                 ) : (
                                     filteredResumes.map((resume) => {
                                         const status = getResumeStatus(resume);
-                                        const atsScore = resume.completeness_percent || 0;
-                                        const atsLabel = getAtsLabel(atsScore);
+                                        const hasAtsScore = resume.ats_score != null && resume.ats_score > 0;
+                                        const displayScore = hasAtsScore ? (resume.ats_score as number) : (resume.completeness_percent || 0);
+                                        const scoreKind = hasAtsScore ? 'ATS Score' : 'Completed';
+                                        const atsLabel = getAtsLabel(displayScore);
                                         const displayName = resume.headline || resume.file_name || 'Untitled Resume';
 
                                         return (
@@ -561,8 +563,11 @@ export default function ResumeBuilder() {
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     <div className="flex items-center gap-3">
-                                                        <CircularScore score={atsScore} />
-                                                        <span className="text-xs md:text-sm font-medium text-gray-600">{atsLabel}</span>
+                                                        <CircularScore score={displayScore} />
+                                                        <div className="flex flex-col">
+                                                            <span className="text-xs md:text-sm font-medium text-gray-600">{atsLabel}</span>
+                                                            <span className="text-[10px] md:text-xs text-gray-400">{scoreKind}</span>
+                                                        </div>
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-4 text-right">

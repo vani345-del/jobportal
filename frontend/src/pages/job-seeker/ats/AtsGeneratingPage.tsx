@@ -8,6 +8,8 @@ import { atsApi } from '../../../services/atsApi';
 
 interface AtsGeneratingState {
     resume_id: number;
+    from_editor?: boolean;
+    editor_resume_id?: number;
 }
 
 const ATS_STEPS = [
@@ -96,7 +98,12 @@ export const AtsGeneratingPage: React.FC = () => {
     useEffect(() => {
         if (status === 'done' && resumeId) {
             const timer = setTimeout(() => {
-                navigate(`/ats-check/report/${resumeId}`);
+                navigate(`/ats-check/report/${resumeId}`, {
+                    state: {
+                        from_editor: state?.from_editor,
+                        editor_resume_id: state?.editor_resume_id,
+                    }
+                });
             }, 900);
             return () => clearTimeout(timer);
         }

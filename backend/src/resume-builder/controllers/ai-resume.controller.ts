@@ -40,6 +40,18 @@ class ImproveProjectDto {
     project_name?: string;
 }
 
+class ImproveEducationDto {
+    @IsString()
+    @IsNotEmpty()
+    description: string;
+
+    @IsString()
+    degree?: string;
+
+    @IsString()
+    institution?: string;
+}
+
 @Controller('resume-builder/ai')
 @UseGuards(ClerkAuthGuard)
 export class AiResumeController {
@@ -169,6 +181,48 @@ export class AiResumeController {
             throw new InternalServerErrorException({
                 success: false,
                 message: error.message || 'Failed to improve project description',
+            });
+        }
+    }
+
+    /**
+     * Improve education description using AI
+     * POST /api/resume-builder/ai/improve-education
+     */
+    @Post('improve-education')
+    async improveEducation(@Body() dto: ImproveEducationDto, @Req() req: any) {
+        try {
+            const clerkUserId = req.user?.sub;
+            if (!clerkUserId) {
+                throw new UnauthorizedException('User not authenticated');
+            }
+
+            if (!dto.description || dto.description.trim().length === 0) {
+                throw new BadRequestException('Description text is required');
+            }
+
+            if (dto.description.length > 5000) {
+                throw new BadRequestException('Description text is too long (max 5000 characters)');
+            }
+
+            const improvedEducation = await this.aiSummaryService.improveEducation(dto.description, dto.degree, dto.institution);
+
+            return {
+                success: true,
+                data: {
+                    improved_education: improvedEducation,
+                },
+                message: 'Education description improved successfully',
+            };
+        } catch (error) {
+            if (error instanceof BadRequestException || error instanceof UnauthorizedException) {
+                throw error;
+            }
+
+            console.error('Error improving education description:', error);
+            throw new InternalServerErrorException({
+                success: false,
+                message: error.message || 'Failed to improve education description',
             });
         }
     }

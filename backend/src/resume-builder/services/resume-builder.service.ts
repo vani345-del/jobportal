@@ -138,6 +138,9 @@ export class ResumeBuilderService {
                     updated_on: resume.updated_on,
                     completeness_percent: resume.completeness_percent || 0,
                     template_name: templateName,
+                    status: resume.status || 'draft',
+                    is_manual: resume.is_manual || false,
+                    is_default: resume.is_default || false,
                 };
             })
         );

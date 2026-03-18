@@ -10,11 +10,8 @@ export class UsersController {
         const activeSubRecord = user.subscriptions?.find((s: any) => s.status === 'active');
         const subscriptionName = activeSubRecord?.subscription?.name || 'free';
 
-        // Get 'about' from resumes table (prefer default if it has content)
-        const defaultResume = user.resumes?.find((r: any) => r.is_default);
-        const resumeWithAbout = user.resumes?.find((r: any) => r.about);
-        const aboutSource = (defaultResume?.about ? defaultResume : resumeWithAbout) || user.resumes?.[0];
-        const about = aboutSource?.about || null;
+        // Get 'about' from cp.users — profile page about is user-level, never from resumes
+        const about = user.about || null;
 
         // DEBUG LOGGING
         // console.log('Mapping User Response. Resumes count:', user.resumes?.length);

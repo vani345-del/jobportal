@@ -610,9 +610,7 @@ export default function ProfilePage() {
         }
     };
 
-    const resumeAbout = (profile as any)?.resumes?.find((resume: any) => resume?.is_default)?.about
-        ?? (profile as any)?.resumes?.[0]?.about;
-    const aboutText = profile?.about || resumeAbout;
+    const aboutText = profile?.about || '';
 
     const profileSkills = ((profile as any)?.resumes?.find((resume: any) => resume?.is_default)?.profile_skills
         ?? (profile as any)?.resumes?.[0]?.profile_skills) || [];

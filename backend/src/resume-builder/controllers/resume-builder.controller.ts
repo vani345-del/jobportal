@@ -108,6 +108,8 @@ export class ResumeBuilderController {
                     template_id: resume.template_id,
                     version: resume.version,
                     status: resume.status || 'draft',
+                    ats_score: resume.ats_score ?? null,
+                    ats_last_scanned_on: resume.ats_last_scanned_on ?? null,
                     created_at: resume.created_on,
                     updated_at: resume.updated_on,
                 })),
