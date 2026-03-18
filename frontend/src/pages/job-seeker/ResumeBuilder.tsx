@@ -523,7 +523,6 @@ export default function ResumeBuilder() {
                                         const atsScore = resume.completeness_percent || 0;
                                         const atsLabel = getAtsLabel(atsScore);
                                         const displayName = resume.headline || resume.file_name || 'Untitled Resume';
-                                        const _isDraft = status === 'Draft';
 
                                         return (
                                             <tr key={resume.id} className="group hover:bg-gray-50 transition-colors">

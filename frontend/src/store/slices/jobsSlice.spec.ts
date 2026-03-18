@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fc from 'fast-check';
 import { configureStore } from '@reduxjs/toolkit';
 import axios from 'axios';
-import jobsReducer, { fetchJobById, fetchJobsByCompany } from './jobsSlice';
+import jobsReducer, { fetchJobById } from './jobsSlice';
 
 vi.mock('axios');
 const mockedAxios = vi.mocked(axios, true);

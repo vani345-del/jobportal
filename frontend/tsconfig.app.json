@@ -11,7 +11,8 @@
     "module": "ESNext",
     "types": [
       "vite/client",
-      "./src/geoapify.d.ts"
+      "./src/geoapify.d.ts",
+      "node"
     ],
     "skipLibCheck": true,
     /* Bundler mode */
