@@ -79,10 +79,12 @@ import RankingListPage from './pages/resources/public/RankingListPage'
 import RankingDetailPage from './pages/resources/public/RankingDetailPage'
 import InterviewListPage from './pages/resources/public/InterviewListPage'
 import InterviewDetailPage from './pages/resources/public/InterviewDetailPage'
+import ReferralTracker from './components/ReferralTracker'
 
 export default function App() {
   return (
     <BrowserRouter>
+      <ReferralTracker />
       <SSOProvider>
         <UserSync />
         <ToastProvider>

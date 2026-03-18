@@ -45,9 +45,15 @@ export default function UserSync() {
 
                     const token = await getToken();
 
+                    // Read referral code from localStorage (set by ReferralTracker)
+                    let referralCode: string | null = null;
+                    try {
+                        referralCode = localStorage.getItem('careerpanda_ref');
+                    } catch { /* ignore */ }
+
                     const response = await axios.post<SyncResponse>(
                         `${API_BASE_URL}/api/auth/sync`,
-                        {},
+                        { referralCode }, // Pass referral code in body as fallback to cookie
                         {
                             headers: {
                                 Authorization: `Bearer ${token}`,

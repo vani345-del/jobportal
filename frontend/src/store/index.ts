@@ -22,6 +22,7 @@ import coverLetterTemplatesReducer from './slices/cover-letters/templatesSlice';
 import wizardReducer from './slices/cover-letters/wizardSlice';
 import jobMatchReducer from './slices/jobMatchSlice';
 import referralReducer from './slices/referralSlice';
+import billingReducer from './slices/billingSlice';
 
 const store = configureStore({
     reducer: {
@@ -46,6 +47,7 @@ const store = configureStore({
         wizard: wizardReducer,
         jobMatch: jobMatchReducer,
         referrals: referralReducer,
+        billing: billingReducer,
     },
 });
 

@@ -127,6 +127,16 @@ export class EducationDto {
 
     @IsString()
     @IsOptional()
+    @MaxLength(200)
+    location?: string;
+
+    @IsString()
+    @IsOptional()
+    @MaxLength(10)
+    gpa?: string;
+
+    @IsString()
+    @IsOptional()
     @MaxLength(2000)
     description?: string;
 }

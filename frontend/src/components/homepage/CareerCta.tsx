@@ -32,6 +32,7 @@ export default function CareerCta() {
     const navigate = useNavigate();
     const { isLoaded, isSignedIn, getToken } = useAuth();
     const [currentPlan, setCurrentPlan] = useState<any>(null);
+    const [loadingPlanId, setLoadingPlanId] = useState<number | null>(null);
 
     useEffect(() => {
         const fetchPlan = async () => {
@@ -80,10 +81,12 @@ export default function CareerCta() {
         }
 
         try {
+            setLoadingPlanId(planId);
             const token = await getToken();
             if (!token) throw new Error('No auth token');
             await startCheckout(planId, token);
         } catch (e: any) {
+            setLoadingPlanId(null);
             alert(e.message);
         }
     };
@@ -164,8 +167,19 @@ export default function CareerCta() {
                             </ul>
                             <button
                                 onClick={() => handleUpgrade(2, 'Basic', '9.99')}
-                                className="w-full bg-[#F97316] hover:bg-orange-600 text-white font-bold py-2 lg:py-2.5 xl:py-3 2xl:py-5 rounded-lg lg:rounded-xl xl:rounded-[18px] 2xl:rounded-2xl transition-colors mt-auto shadow-lg shadow-orange-900/20 relative z-10 text-xs lg:text-sm xl:text-sm 2xl:text-lg">
-                                {isSignedIn ? 'Upgrade Now' : 'Start Free Trial'}
+                                disabled={loadingPlanId !== null}
+                                className="w-full bg-[#F97316] hover:bg-orange-600 text-white font-bold py-2 lg:py-2.5 xl:py-3 2xl:py-5 rounded-lg lg:rounded-xl xl:rounded-[18px] 2xl:rounded-2xl transition-colors mt-auto shadow-lg shadow-orange-900/20 relative z-10 text-xs lg:text-sm xl:text-sm 2xl:text-lg disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                                {loadingPlanId === 2 ? (
+                                    <>
+                                        <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                        </svg>
+                                        Processing...
+                                    </>
+                                ) : (
+                                    isSignedIn ? 'Upgrade Now' : 'Start Free Trial'
+                                )}
                             </button>
                         </div>
                     </div>
@@ -188,8 +202,19 @@ export default function CareerCta() {
                         </ul>
                         <button
                             onClick={() => handleUpgrade(3, 'Premium', '19.99')}
-                            className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-2 lg:py-2.5 xl:py-3 2xl:py-5 rounded-lg lg:rounded-xl xl:rounded-[18px] 2xl:rounded-2xl transition-colors mt-auto shadow-lg shadow-blue-200 text-xs lg:text-sm xl:text-sm 2xl:text-lg">
-                            {isSignedIn ? 'Upgrade Now' : 'Get Started'}
+                            disabled={loadingPlanId !== null}
+                            className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-2 lg:py-2.5 xl:py-3 2xl:py-5 rounded-lg lg:rounded-xl xl:rounded-[18px] 2xl:rounded-2xl transition-colors mt-auto shadow-lg shadow-blue-200 text-xs lg:text-sm xl:text-sm 2xl:text-lg disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                            {loadingPlanId === 3 ? (
+                                <>
+                                    <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                    </svg>
+                                    Processing...
+                                </>
+                            ) : (
+                                isSignedIn ? 'Upgrade Now' : 'Get Started'
+                            )}
                         </button>
                     </div>
 

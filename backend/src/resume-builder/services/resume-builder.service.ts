@@ -379,6 +379,8 @@ export class ResumeBuilderService {
                     degree: edu.degree || '',
                     field_of_study_id: fosId as any,
                     description: edu.description || '',
+                    location: edu.location || '',
+                    gpa: edu.gpa ? parseFloat(edu.gpa) as any : null as any,
                 };
                 if (edu.start_date) {
                     updateData.start_date = new Date(edu.start_date);
@@ -394,6 +396,8 @@ export class ResumeBuilderService {
                 newEdu.degree = edu.degree || '';
                 newEdu.field_of_study_id = fosId as any;
                 newEdu.description = edu.description || '';
+                newEdu.location = edu.location || '';
+                newEdu.gpa = edu.gpa ? parseFloat(edu.gpa) as any : null as any;
                 if (edu.start_date) {
                     newEdu.start_date = new Date(edu.start_date);
                 }
@@ -774,6 +778,8 @@ export class ResumeBuilderService {
                 field_of_study: edu.field_of_study?.name || '',
                 start_date: edu.start_date || '',
                 end_date: edu.end_date || '',
+                location: edu.location || '',
+                gpa: edu.gpa != null ? String(edu.gpa) : '',
                 description: edu.description || '',
             })),
             skills: (version.profile_skills || []).map((ps: any) => ({
@@ -1026,8 +1032,8 @@ export class ResumeBuilderService {
                         <strong>${edu.degree || ''}</strong>
                         <span class="field">${fieldName}</span>
                     </div>
-                    <div class="institution">${edu.school_name || ''}</div>
-                    ${dateRange ? `<div class="education-dates">${dateRange}</div>` : ''}
+                    <div class="institution">${edu.school_name || ''}${edu.location ? ` · ${edu.location}` : ''}</div>
+                    ${dateRange ? `<div class="education-dates">${dateRange}${edu.gpa ? ` · GPA: ${edu.gpa}` : ''}</div>` : (edu.gpa ? `<div class="education-dates">GPA: ${edu.gpa}</div>` : '')}
                     ${edu.description ? `<div class="education-description">${this.formatDescriptionToHtml(edu.description)}</div>` : ''}
                 </div>`.trim();
             })

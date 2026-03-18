@@ -55,7 +55,7 @@ export class SubscriptionsService {
             order: { start_date: 'DESC' }
         });
 
-        if (activeSub && activeSub.end_date && new Date() > activeSub.end_date) {
+        if (activeSub && activeSub.end_date && new Date() > new Date(activeSub.end_date)) {
             // Auto-expire if end_date is reached
             activeSub.status = SubscriptionStatus.EXPIRED;
             await this.userSubscriptionRepo.save(activeSub);
@@ -63,23 +63,9 @@ export class SubscriptionsService {
         }
 
         if (!activeSub) {
-            // If no active subscription, try to find if the user EVER had a subscription
-            const lastSub = await this.userSubscriptionRepo.findOne({
-                where: { user_id: userId },
-                relations: ['subscription'],
-                order: { start_date: 'DESC' }
-            });
-
-            if (!lastSub) {
-                // No subscription found - creation is handled by findOrCreateByClerkId only
-                // This function is read-only (query only, never create)
-                console.log(`[Subscriptions] No subscription found for user ${userId} - should be created during registration`);
-                return null;
-            } else {
-                // User has an expired or cancelled subscription. 
-                // We do NOT reactivate the free plan here if they already had any plan.
-                return null;
-            }
+            // No active subscription found
+            console.log(`[Subscriptions] No active subscription found for user ${userId}`);
+            return null;
         }
 
         return activeSub;

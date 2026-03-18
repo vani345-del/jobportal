@@ -100,7 +100,7 @@ export default function PaymentCallbackPage() {
 
                 // Redirect to billing page after 3 seconds
                 setTimeout(() => {
-                    navigate('/billing');
+                    navigate('/billing', { state: { fromPayment: true } });
                 }, 3000);
             } catch (error: any) {
                 console.error('Payment verification error:', error);

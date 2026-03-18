@@ -71,7 +71,13 @@ const billingSlice = createSlice({
     reducers: {
         updatePaymentMethod(state, action) {
             state.paymentMethod = action.payload;
-        }
+        },
+        resetBilling(state) {
+            state.currentPlan = null;
+            state.invoices = [];
+            state.usage = null;
+            state.loading = false;
+        },
     },
     extraReducers: (builder) => {
         builder
@@ -99,5 +105,5 @@ const billingSlice = createSlice({
     }
 });
 
-export const { updatePaymentMethod } = billingSlice.actions;
+export const { updatePaymentMethod, resetBilling } = billingSlice.actions;
 export default billingSlice.reducer;

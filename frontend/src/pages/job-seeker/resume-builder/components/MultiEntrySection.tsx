@@ -144,9 +144,11 @@ const educationFields: FieldConfig[] = [
     { name: 'institution', label: 'Institution', type: 'text', placeholder: 'University or school name', required: true, gridColumn: 'full' },
     { name: 'degree', label: 'Degree', type: 'text', placeholder: 'e.g. Bachelor of Science', required: true, gridColumn: 'half' },
     { name: 'field_of_study', label: 'Field of Study', type: 'text', placeholder: 'e.g. Computer Science', gridColumn: 'half' },
+    { name: 'location', label: 'Location', type: 'text', placeholder: 'e.g. New York, NY', gridColumn: 'half' },
+    { name: 'gpa', label: 'GPA', type: 'text', placeholder: 'e.g. 3.8', gridColumn: 'half' },
     { name: 'start_date', label: 'Start Date', type: 'date', gridColumn: 'half' },
     { name: 'end_date', label: 'End Date', type: 'date', gridColumn: 'half' },
-    { name: 'description', label: 'Description', type: 'textarea', placeholder: 'Additional details, achievements, GPA...', gridColumn: 'full' },
+    { name: 'description', label: 'Description', type: 'textarea', placeholder: 'Additional details, achievements, honors...', gridColumn: 'full' },
 ];
 
 const projectFields: FieldConfig[] = [
@@ -192,7 +194,7 @@ const sectionConfig: Record<MultiEntrySectionType, {
         title: 'Education',
         icon: <EducationIcon />,
         fields: educationFields,
-        emptyEntry: { institution: '', degree: '', field_of_study: '', start_date: '', end_date: '', description: '' },
+        emptyEntry: { institution: '', degree: '', field_of_study: '', location: '', gpa: '', start_date: '', end_date: '', description: '' },
         getEntryTitle: (entry, index) => (entry.institution as string) || (entry.degree as string) || `Education ${index + 1}`,
     },
     skills: {
@@ -360,14 +362,14 @@ const DynamicField: React.FC<DynamicFieldProps> = ({ field, value, entry, onChan
     return (
         <>
             <FieldLabel label={field.label} required={field.required} />
-            <input 
-                type={field.type === 'date' ? 'date' : field.type === 'url' ? 'url' : 'text'} 
-                value={(value as string) || ''} 
-                onChange={(e) => field.type === 'date' ? handleDateChange(e.target.value) : onChange(e.target.value)} 
-                placeholder={field.placeholder} 
-                style={inputStyle} 
-                onFocus={handleFocus} 
-                onBlur={handleBlur} 
+            <input
+                type={field.type === 'date' ? 'date' : field.type === 'url' ? 'url' : 'text'}
+                value={(value as string) || ''}
+                onChange={(e) => field.type === 'date' ? handleDateChange(e.target.value) : onChange(e.target.value)}
+                placeholder={field.placeholder}
+                style={inputStyle}
+                onFocus={handleFocus}
+                onBlur={handleBlur}
             />
         </>
     );

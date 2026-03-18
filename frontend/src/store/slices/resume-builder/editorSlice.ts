@@ -30,6 +30,8 @@ export interface Education {
     field_of_study: string;
     start_date: string;
     end_date: string;
+    gpa?: string;
+    location?: string;
     description: string;
 }
 

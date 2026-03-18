@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import type { RootState } from '../../../store';
-import { fetchCurrentPlan, fetchInvoices, fetchUsage } from '../../../store/slices/billingSlice';
+import { fetchCurrentPlan, fetchInvoices, fetchUsage, resetBilling } from '../../../store/slices/billingSlice';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import BillingNavigation from '../../../components/billing/BillingNavigation';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
@@ -13,34 +13,66 @@ export default function BillingPage() {
     const navigate = useNavigate();
     const location = useLocation();
     const { getToken } = useAuth();
-    const { currentPlan, invoices, usage, loading } = useSelector((state: RootState) => (state as any).billing ?? { currentPlan: null, invoices: [], usage: null, loading: false });
+    const { currentPlan, invoices, usage, loading } = useSelector((state: RootState) => state.billing);
+    const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const retryCountRef = useRef(0);
 
     useEffect(() => {
+        const fromPayment = (location.state as any)?.fromPayment === true;
+        retryCountRef.current = 0;
+
+        // Persist fromPayment in sessionStorage so it survives re-renders
+        if (fromPayment) {
+            sessionStorage.setItem('billingFromPayment', '1');
+        }
+        const isFromPayment = fromPayment || sessionStorage.getItem('billingFromPayment') === '1';
+
         const loadData = async () => {
             try {
                 const token = await getToken();
-                if (token) {
-                    // Force refresh by dispatching all actions
-                    const results = await Promise.all([
-                        dispatch(fetchCurrentPlan(token) as any),
-                        dispatch(fetchInvoices(token) as any),
-                        dispatch(fetchUsage(token) as any),
-                    ]);
-                    console.log('[BillingPage] Data loaded:', results);
+                if (!token) return;
+
+                const [planResult] = await Promise.all([
+                    dispatch(fetchCurrentPlan(token) as any),
+                    dispatch(fetchInvoices(token) as any),
+                    dispatch(fetchUsage(token) as any),
+                ]);
+
+                // If coming from payment and plan is still null/free, retry up to 5 times
+                const planPayload = planResult?.payload;
+                const planIsStale = !planPayload || planPayload?.name?.toLowerCase() === 'free';
+
+                if (isFromPayment && planIsStale && retryCountRef.current < 5) {
+                    retryCountRef.current += 1;
+                    const delay = retryCountRef.current * 2000; // 2s, 4s, 6s, 8s, 10s
+                    console.log(`[BillingPage] Plan still stale after payment, retry ${retryCountRef.current}/5 in ${delay}ms`);
+                    retryRef.current = setTimeout(loadData, delay);
+                } else if (!planIsStale) {
+                    // Plan loaded successfully — clear the flag
+                    sessionStorage.removeItem('billingFromPayment');
                 }
             } catch (error) {
-                console.error('Error fetching billing data:', error);
+                console.error('[BillingPage] Error fetching billing data:', error);
             }
         };
-        loadData();
-    }, [dispatch, getToken, location.key]); // location.key changes on navigation, forcing refresh
 
-    console.log('[BillingPage] Current state:', { currentPlan, invoices, usage, loading });
+        // On first load after payment, clear stale state immediately
+        if (fromPayment) {
+            dispatch(resetBilling());
+        }
+
+        loadData();
+
+        return () => {
+            if (retryRef.current) clearTimeout(retryRef.current);
+        };
+    }, [dispatch, getToken, location.key]); // location.key changes on navigation, forcing refresh
 
     const planName = currentPlan?.name || 'Free';
     const planPrice = currentPlan?.price || '0';
     const isPremium = planName.toLowerCase() === 'premium';
     const isBasic = planName.toLowerCase() === 'basic';
+    const isRetrying = sessionStorage.getItem('billingFromPayment') === '1' && (!currentPlan || currentPlan?.name?.toLowerCase() === 'free');
 
     // Credit calculation
     const usedResumes = usage?.resumes?.current || 0;
@@ -51,8 +83,9 @@ export default function BillingPage() {
         return (
             <div className="min-h-screen bg-[#F3F1E4] font-[Inter,sans-serif]">
                 <DashboardNavbar />
-                <div className="flex items-center justify-center py-20">
+                <div className="flex flex-col items-center justify-center py-20 gap-3">
                     <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#009A6C] border-t-transparent"></div>
+                    {isRetrying && <p className="text-sm text-gray-500">Confirming your subscription...</p>}
                 </div>
             </div>
         );

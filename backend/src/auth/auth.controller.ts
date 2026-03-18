@@ -8,7 +8,7 @@ export class AuthController {
 
   @Post('sync')
   @UseGuards(ClerkAuthGuard)
-  async syncUser(@Req() req: any) {
+  async syncUser(@Req() req: any, @Body() body: any) {
     try {
       const clerkUser = req.user;
 
@@ -38,8 +38,8 @@ export class AuthController {
         || clerkUser.phone_numbers?.[0]?.phone_number // From JWT template (snake_case)
         || clerkUser.contactNumber;
 
-      // Extract referral code from cookie
-      const referralCode = req.cookies?.careerpanda_ref || null;
+      // Extract referral code: cookie takes priority, body is fallback (for localStorage-stored codes)
+      const referralCode = req.cookies?.careerpanda_ref || body?.referralCode || null;
 
       console.log('[AuthController] Cookie check:', {
         allCookies: req.cookies,
