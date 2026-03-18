@@ -184,6 +184,14 @@ const EditorPanel: React.FC = () => {
                 </div>
             )}
 
+            {/* Skills Section */}
+            {!isHidden('skills') && (
+                <div>
+                    <SectionDeleteButton sectionKey="skills" sectionLabel="Skills" onHide={handleHide} />
+                    <MultiEntrySection sectionType="skills" defaultOpen={true} />
+                </div>
+            )}
+
             {/* Work Experience Section */}
             {!isHidden('experiences') && (
                 <div>
@@ -197,14 +205,6 @@ const EditorPanel: React.FC = () => {
                 <div>
                     <SectionDeleteButton sectionKey="educations" sectionLabel="Education" onHide={handleHide} />
                     <MultiEntrySection sectionType="education" defaultOpen={true} />
-                </div>
-            )}
-
-            {/* Skills Section */}
-            {!isHidden('skills') && (
-                <div>
-                    <SectionDeleteButton sectionKey="skills" sectionLabel="Skills" onHide={handleHide} />
-                    <MultiEntrySection sectionType="skills" defaultOpen={true} />
                 </div>
             )}
 

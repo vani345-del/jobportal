@@ -16,6 +16,9 @@ import { Referral } from '../users/entities/referral.entity';
 import { Transaction } from '../billing/entities/transaction.entity';
 
 import { PaypalService } from './paypal.service';
+import { StripeService } from './stripe.service';
+import { RazorpayService } from './razorpay.service';
+import { PaymentGatewayFactory } from './payment-gateway.factory';
 import { ReferralsModule } from '../referrals/referrals.module';
 
 @Module({
@@ -37,7 +40,7 @@ import { ReferralsModule } from '../referrals/referrals.module';
     ReferralsModule
   ],
   controllers: [SubscriptionsController],
-  providers: [SubscriptionsService, PaypalService],
+  providers: [SubscriptionsService, PaypalService, StripeService, RazorpayService, PaymentGatewayFactory],
   exports: [SubscriptionsService]
 })
 export class SubscriptionsModule { }

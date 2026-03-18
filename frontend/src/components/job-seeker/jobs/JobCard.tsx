@@ -16,18 +16,13 @@ import { useNavigate } from "react-router-dom";
 import type { AppDispatch } from "../../../store";
 import { saveJob, unsaveJob } from "../../../store/slices/jobsSlice";
 import { fetchMyJobs, selectMyJobs, createJobTracking, updateJobStatus } from "../../../store/slices/myJobsSlice";
-import { SuccessToast } from "../../../pages/job-seeker/my-jobs/components/SuccessToast";
-import { ConfirmationPopup } from "../../../pages/job-seeker/my-jobs/components/ConfirmationPopup";
 
 interface JobCardProps {
     job: any;
     onCreateAIResume?: (job: any) => void;
 }
 
-export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: JobCardProps) {
-    const navigate = useNavigate();
-
-
+export default function JobCard({ job, onCreateAIResume }: JobCardProps) {
     // Handler for Cover Letter button (match JobDetailsPage flow)
     const handleCoverLetter = (e: React.MouseEvent) => {
         e.preventDefault();
@@ -40,18 +35,13 @@ export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: Jo
         });
         navigate(`/cover-letters/templates?${params.toString()}`);
     };
+    const navigate = useNavigate();
 
     // Handler for Create AI Resume button
-    const handleCreateAIResumeInternal = (e: React.MouseEvent) => {
+    const handleCreateAIResume = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
         if (!job) return;
-
-        if (_onCreateAIResume) {
-            _onCreateAIResume(job);
-            return;
-        }
-
         const params = new URLSearchParams({
             jobId: job._rawId?.toString() || job.id?.toString() || '',
             jobTitle: job.role || job.job_title || '',
@@ -72,7 +62,6 @@ export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: Jo
     const jobTitle = job.role || job.job_title || job.jobTitle || '';
 
     const isAlreadySaved = !!job.saved || myJobs.some(j => {
-        if (!j.saved) return false;
         // Match by apiJobId (most reliable)
         if (jobApiId && j.apiJobId && j.apiJobId === jobApiId) return true;
         // Match by jobLink
@@ -99,6 +88,7 @@ export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: Jo
 
     // ATS card color based on score
     const isGoodMatch = score >= 60;
+    const atsCardBg = score >= 80 ? 'bg-[#DCFCE7]' : score >= 60 ? 'bg-[#FEF9C3]' : score > 0 ? 'bg-gray-100' : 'bg-gray-50';
     // Always green for the circle
     const atsStrokeColor = '#059669';
     const atsTextColor = score >= 80 ? 'text-[#059669]' : score >= 60 ? 'text-[#CA8A04]' : 'text-gray-500';
@@ -107,6 +97,16 @@ export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: Jo
     const radius = 32;
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
+
+    const timeAgo = (dateStr?: string) => {
+        if (!dateStr) return '';
+        const date = new Date(dateStr);
+        const diff = Date.now() - date.getTime();
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        if (days <= 0) return 'Today';
+        if (days === 1) return '1d ago';
+        return `${days}d ago`;
+    };
 
     // Safely extract company name and logo
     const companyName = typeof job.company === 'object'
@@ -157,12 +157,10 @@ export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: Jo
     };
 
     const [showApplicationConfirmation, setShowApplicationConfirmation] = useState(false);
-    const [isApplying, setIsApplying] = useState(false);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
     // Apply Now button logic matching JobDetailsPage
     const handleApply = (e: React.MouseEvent) => {
-        // Prevent popup opening from triggering link navigation
         e.preventDefault();
         e.stopPropagation();
         if (!job || !job.jobLink) return;
@@ -172,24 +170,9 @@ export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: Jo
 
     // Confirm application logic (tracks as applied)
     const handleApplicationConfirmed = async (e?: React.MouseEvent) => {
-        e?.preventDefault();
         e?.stopPropagation();
-        if (isApplying) return;
-        setIsApplying(true);
         try {
-            let token: string | null = null;
-            try {
-                token = await getToken();
-            } catch {
-                // Clerk token fetch failed (e.g. 500 from Clerk server) - retry once
-                try {
-                    token = await getToken();
-                } catch {
-                    setToast({ message: 'Authentication error. Please try again.', type: 'error' });
-                    setShowApplicationConfirmation(false);
-                    return;
-                }
-            }
+            const token = await getToken();
             if (!token) {
                 setToast({ message: 'Authentication required', type: 'error' });
                 setShowApplicationConfirmation(false);
@@ -217,25 +200,20 @@ export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: Jo
                 })).unwrap();
             }
             setToast({ message: 'Your application has been submitted successfully. We wish you the best!', type: 'success' });
-            setShowApplicationConfirmation(false);
         } catch (error: any) {
             setToast({ message: error?.message || 'Failed to submit application', type: 'error' });
-            setShowApplicationConfirmation(false);
         } finally {
-            setIsApplying(false);
+            setShowApplicationConfirmation(false);
         }
     };
 
     const handleApplicationCancelled = (e?: React.MouseEvent) => {
-        e?.preventDefault();
         e?.stopPropagation();
         setShowApplicationConfirmation(false);
     };
 
     return (
-        <div
-            className="bg-white rounded-[1.5rem] border border-gray-100 p-6 sm:p-7 flex flex-col md:flex-row gap-8 hover:shadow-lg transition-all duration-300 group"
-        >
+        <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6 sm:p-7 flex flex-col md:flex-row gap-8 hover:shadow-lg transition-all duration-300 group">
 
             {/* --- LEFT SECTION: JOB DETAILS --- */}
             <div className="flex-1 flex flex-col">
@@ -342,7 +320,7 @@ export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: Jo
                             <Bookmark size={16} className={isSaved ? 'fill-white' : ''} />
                         </button>
                         <button
-                            onClick={handleCreateAIResumeInternal}
+                            onClick={handleCreateAIResume}
                             className="h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 hover:bg-purple-50 transition-all"
                         >
                             <Star size={16} className="fill-[#8B5CF6]" />
@@ -359,31 +337,41 @@ export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: Jo
                             Apply Now
                             <ExternalLink size={14} />
                         </button>
+                        {showApplicationConfirmation && (
+                            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                                <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6 relative" onClick={(e) => e.stopPropagation()}>
+                                    <div className="flex flex-col items-center text-center mb-6">
+                                        <div className="w-20 h-20 rounded-[1.5rem] flex items-center justify-center mb-4 bg-emerald-50 text-emerald-600">
+                                            <ExternalLink size={40} />
+                                        </div>
+                                        <h3 className="text-2xl font-black text-[#111827] tracking-tight mb-2">Confirm Application</h3>
+                                        <p className="text-gray-500 font-medium mt-2 leading-relaxed">Please confirm that you have submitted your application on the company's website.</p>
+                                    </div>
+                                    <div className="flex flex-col gap-3">
+                                        <button
+                                            onClick={handleApplicationConfirmed}
+                                            className="w-full py-4 px-6 rounded-2xl font-bold text-sm transition-all shadow-lg active:scale-[0.98] bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-200/50"
+                                        >
+                                            Yes, I applied!
+                                        </button>
+                                        <button
+                                            onClick={handleApplicationCancelled}
+                                            className="w-full py-4 px-6 rounded-2xl font-bold text-sm border border-gray-100 text-gray-600 hover:bg-gray-50 transition-all active:scale-[0.98]"
+                                        >
+                                            Cancel
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                        {toast && (
+                            <div className={`fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-xl font-bold text-sm shadow-lg ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-500 text-white'}`}>
+                                {toast.message}
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
-
-            {/* Application Confirmation Popup */}
-            {showApplicationConfirmation && (
-                <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-                    <ConfirmationPopup
-                        message="Please confirm that you have submitted your application on the company's website."
-                        onConfirm={() => handleApplicationConfirmed()}
-                        onCancel={() => handleApplicationCancelled()}
-                        type="application"
-                        isLoading={isApplying}
-                    />
-                </div>
-            )}
-
-            {/* Toast notification - rendered outside flex containers */}
-            {toast && (
-                <SuccessToast
-                    message={toast.message}
-                    type={toast.type}
-                    onClose={() => setToast(null)}
-                />
-            )}
 
             {/* --- RIGHT SECTION: REAL ATS SCORE CARD --- */}
             <div

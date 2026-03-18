@@ -3,6 +3,7 @@
 
 export interface DashboardJob {
     id: number;
+    publicId?: string;
     title: string;
     company: string;
     companyLogo?: string;
@@ -26,6 +27,7 @@ export interface DashboardCompany {
     website?: string;
     jobCount?: number;
     jobCategories?: { name: string; count: number }[];
+    featured?: boolean;
 }
 
 export interface DashboardArticle {

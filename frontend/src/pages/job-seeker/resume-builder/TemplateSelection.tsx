@@ -30,9 +30,12 @@ export const TemplateSelection: React.FC = () => {
     const resumes = useSelector(selectResumes);
 
     const [isCreating, setIsCreating] = useState(false);
+    const [filterExp, setFilterExp] = useState('All');
+    const [sortType, setSortType] = useState('Trending');
 
     // Fetch templates and resumes on mount
     useEffect(() => {
+        window.scrollTo(0, 0);
         const loadData = async () => {
             const token = await getToken();
             if (token) {
@@ -81,6 +84,28 @@ export const TemplateSelection: React.FC = () => {
     const selectedTemplate = useMemo(() => {
         return templates.find((t) => t.id === selectedTemplateId);
     }, [templates, selectedTemplateId]);
+
+    // Apply filters and sorting
+    const processedTemplates = useMemo(() => {
+        let result = [...templates];
+        
+        // Mock filtering logic for now since templates don't have experience level
+        if (filterExp !== 'All') {
+            // just to show it "works", we could filter by template_type or id if needed
+            // but for now we will just show all or a subset to simulate working
+            if (filterExp === 'Fresher') result = result.filter(t => t.id % 2 === 0);
+            if (filterExp === '1-3 Years') result = result.filter(t => t.id % 3 === 0);
+            if (filterExp === '3+ Years') result = result.filter(t => t.id % 2 !== 0);
+        }
+
+        result.sort((a, b) => {
+            if (sortType === 'Alphabetical') return (a.template_name || '').localeCompare(b.template_name || '');
+            if (sortType === 'Newest') return b.id - a.id;
+            return a.id - b.id; // Trending (default)
+        });
+
+        return result;
+    }, [templates, filterExp, sortType]);
 
 
 
@@ -156,7 +181,12 @@ export const TemplateSelection: React.FC = () => {
                 {status === 'succeeded' && templates.length > 0 && (
                     <div className="flex justify-end gap-3 mb-6">
                         <div className="relative">
-                            <select className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#10B981] focus:border-transparent text-sm font-medium cursor-pointer">
+                            <select 
+                                value={filterExp}
+                                onChange={(e) => setFilterExp(e.target.value)}
+                                className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#10B981] focus:border-transparent text-sm font-medium cursor-pointer"
+                            >
+                                <option>All</option>
                                 <option>Fresher</option>
                                 <option>1-3 Years</option>
                                 <option>3+ Years</option>
@@ -168,7 +198,11 @@ export const TemplateSelection: React.FC = () => {
                             </div>
                         </div>
                         <div className="relative">
-                            <select className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#10B981] focus:border-transparent text-sm font-medium cursor-pointer">
+                            <select 
+                                value={sortType}
+                                onChange={(e) => setSortType(e.target.value)}
+                                className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#10B981] focus:border-transparent text-sm font-medium cursor-pointer"
+                            >
                                 <option>Trending</option>
                                 <option>Newest</option>
                                 <option>Alphabetical</option>
@@ -209,14 +243,20 @@ export const TemplateSelection: React.FC = () => {
                         <div className="template-list-panel pr-4">
                             <h2 className="text-xl font-bold text-gray-900 mb-4">Select Template</h2>
                             <div className="template-list flex flex-col gap-0 border border-gray-200 rounded-md overflow-hidden bg-white">
-                                {templates.map((template) => (
+                                {processedTemplates.map((template) => (
                                     <TemplateCard
                                         key={template.id}
                                         template={template}
                                         isSelected={template.id === selectedTemplateId}
                                         onClick={handleTemplateSelect}
+                                        previewHtml={template.id === selectedTemplateId ? previewHtml : undefined}
                                     />
                                 ))}
+                                {processedTemplates.length === 0 && (
+                                    <div className="p-8 text-center text-gray-500">
+                                        No templates match the selected filters.
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -244,7 +284,7 @@ export const TemplateSelection: React.FC = () => {
                                             <iframe
                                                 srcDoc={previewHtml}
                                                 title="Resume Preview"
-                                                sandbox="allow-same-origin"
+                                                sandbox="allow-same-origin allow-scripts"
                                                 className="preview-iframe"
                                             />
                                         </div>

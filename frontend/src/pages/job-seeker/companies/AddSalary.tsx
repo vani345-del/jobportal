@@ -16,7 +16,7 @@ const STEPS = [
 ];
 
 const AddSalary: React.FC = () => {
-    const { id } = useParams<{ id: string }>();
+    const { publicId } = useParams<{ publicId: string }>();
     const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
     const { selectedCompany } = useSelector((state: RootState) => state.companies);
@@ -50,13 +50,13 @@ const AddSalary: React.FC = () => {
     });
 
     useEffect(() => {
-        if (id && !selectedCompany) {
-            dispatch(fetchCompanyDetails({ companyId: parseInt(id) }));
+        if (publicId && !selectedCompany) {
+            dispatch(fetchCompanyDetails({ companyId: publicId }));
         }
-    }, [id, selectedCompany, dispatch]);
+    }, [publicId, selectedCompany, dispatch]);
 
     const companyName = selectedCompany?.company_name || '';
-    const companyId = selectedCompany?.id || parseInt(id || '0');
+    const companyId = selectedCompany?.id || 0;
 
     const handleNext = () => {
         if (step < 3) setStep(step + 1);
@@ -67,7 +67,7 @@ const AddSalary: React.FC = () => {
     };
 
     const handleCancel = () => {
-        navigate(`/companies/${id}`);
+        navigate(`/companies/${publicId}`);
     };
 
     const handleSubmit = async () => {
@@ -103,7 +103,7 @@ const AddSalary: React.FC = () => {
             };
 
             await dispatch(submitCompanySalary({ companyId, salaryData: payload })).unwrap();
-            navigate(`/companies/${id}`);
+            navigate(`/companies/${publicId}`);
         } catch (error) {
             console.error('Failed to submit salary:', error);
         } finally {

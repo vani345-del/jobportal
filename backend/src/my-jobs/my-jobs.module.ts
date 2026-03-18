@@ -5,11 +5,12 @@ import { MyJobsService } from './services/my-jobs.service';
 import { Job } from './entities/job.entity';
 import { RawJob } from '../schedulingjobs/jobs/entities/raw-job.entity';
 import { Company } from '../schedulingjobs/jobs/entities/company.entity';
+import { Resume } from '../profile/entities/resume.entity';
 import { UsersModule } from '../users/users.module';
 
 @Module({
     imports: [
-        TypeOrmModule.forFeature([Job, RawJob, Company]),
+        TypeOrmModule.forFeature([Job, RawJob, Company, Resume]),
         UsersModule,
     ],
     controllers: [MyJobsController],

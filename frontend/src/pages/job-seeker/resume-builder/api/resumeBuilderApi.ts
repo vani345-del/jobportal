@@ -18,6 +18,7 @@ export interface UpdateResumeDto {
         phone?: string;
         email?: string;
         linkedin?: string;
+        github?: string;
         website?: string;
         address?: string;
     };
@@ -95,10 +96,15 @@ export interface Resume {
     completeness_percent: number;
     is_default: boolean;
     is_manual: boolean;
+    is_version?: boolean;
     version: number;
     pdf_path: string;
     file_name: string;
     parsed_text: string;
+    status?: string;
+    ats_score?: number | null;
+    ats_report?: string | null;
+    ats_last_scanned_on?: string | null;
     experiences: any[];
     educations: any[];
     projects: any[];
@@ -113,6 +119,7 @@ export interface Resume {
         email?: string;
         phone?: string;
         linkedin?: string;
+        github?: string;
         website?: string;
         address?: string;
     };
@@ -141,6 +148,25 @@ export interface ResumeListItem {
     is_default?: boolean;
     is_manual?: boolean;
     file_size?: number;
+}
+
+// Version control types
+export interface CreateVersionApiDto {
+    version_name: string;
+    version_description?: string;
+}
+
+export interface UpdateVersionApiDto {
+    version_name: string;
+    version_description?: string;
+}
+
+export interface VersionListItem {
+    id: number;
+    version_name: string;
+    version_description: string | null;
+    created_on: string;
+    parent_resume_headline: string;
 }
 
 export const resumeBuilderApi = {
@@ -224,10 +250,10 @@ export const resumeBuilderApi = {
         );
     },
 
-    downloadPDF: async (id: number, token: string) => {
+    downloadPDF: async (id: number, token: string, font?: string) => {
         return await axios.post(
             `${API_URL}/resume-builder/resumes/${id}/download/pdf`,
-            {},
+            { font },
             {
                 responseType: 'blob',
                 headers: { Authorization: `Bearer ${token}` },
@@ -235,10 +261,10 @@ export const resumeBuilderApi = {
         );
     },
 
-    downloadDOCX: async (id: number, token: string) => {
+    downloadDOCX: async (id: number, token: string, font?: string) => {
         return await axios.post(
             `${API_URL}/resume-builder/resumes/${id}/download/docx`,
-            {},
+            { font },
             {
                 responseType: 'blob',
                 headers: { Authorization: `Bearer ${token}` },
@@ -283,6 +309,44 @@ export const resumeBuilderApi = {
                     'Content-Type': 'multipart/form-data',
                 },
             }
+        );
+    },
+
+    // Version control
+    createVersion: async (resumeId: number, dto: CreateVersionApiDto, token: string) => {
+        return await axios.post<{ success: boolean; data: { id: number; version_name: string; created_on: string } }>(
+            `${API_URL}/resume-builder/resumes/${resumeId}/versions`,
+            dto,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+    },
+
+    fetchVersions: async (resumeId: number, token: string) => {
+        return await axios.get<{ success: boolean; data: VersionListItem[] }>(
+            `${API_URL}/resume-builder/resumes/${resumeId}/versions`,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+    },
+
+    fetchVersionById: async (resumeId: number, versionId: number, token: string) => {
+        return await axios.get<{ success: boolean; data: any }>(
+            `${API_URL}/resume-builder/resumes/${resumeId}/versions/${versionId}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+    },
+
+    updateVersion: async (resumeId: number, versionId: number, dto: UpdateVersionApiDto, token: string) => {
+        return await axios.put<{ success: boolean; data: { id: number; version_name: string; version_description: string | null } }>(
+            `${API_URL}/resume-builder/resumes/${resumeId}/versions/${versionId}`,
+            dto,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+    },
+
+    deleteVersion: async (resumeId: number, versionId: number, token: string) => {
+        return await axios.delete<{ success: boolean; message: string }>(
+            `${API_URL}/resume-builder/resumes/${resumeId}/versions/${versionId}`,
+            { headers: { Authorization: `Bearer ${token}` } }
         );
     },
 };

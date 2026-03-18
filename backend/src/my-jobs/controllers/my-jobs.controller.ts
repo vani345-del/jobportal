@@ -133,6 +133,29 @@ export class MyJobsController {
     }
 
     /**
+     * Mark a job as viewed
+     * PATCH /api/my-jobs/:id/viewed
+     */
+    @Patch(':id/viewed')
+    async markViewed(@Param('id', ParseIntPipe) id: number, @Req() req?: any) {
+        try {
+            const clerkUserId = req.user?.sub;
+            if (!clerkUserId) {
+                throw new HttpException({ success: false, message: 'User not authenticated' }, HttpStatus.UNAUTHORIZED);
+            }
+            const user = await this.usersService.findByClerkId(clerkUserId);
+            if (!user) {
+                throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+            }
+            await this.myJobsService.markViewed(user.id, id);
+            return { success: true, message: 'Job marked as viewed' };
+        } catch (error) {
+            if (error instanceof HttpException) throw error;
+            throw new HttpException({ success: false, message: 'Failed to mark job as viewed', error: error.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    /**
      * Update job status
      * PATCH /api/my-jobs/:id/status
      */

@@ -10,7 +10,7 @@ import { Copy, Download, Share2, Wallet, Users, BarChart3, Clock, Loader2 } from
 export default function ReferralsPage() {
     const dispatch = useDispatch();
     const { getToken } = useAuth();
-    const { totalEarnings, activeReferrals, conversionRate, bonusTierProgress, referralLink, recentReferrals, error } = useSelector((state: RootState) => state.referrals) || { totalEarnings: 0, activeReferrals: 0, conversionRate: 0, bonusTierProgress: 0, referralLink: '', recentReferrals: [], error: null };
+    const { totalEarnings, activeReferrals, conversionRate, bonusTierProgress, referralLink, recentReferrals, linkError, linkLoading } = useSelector((state: RootState) => state.referrals) || { totalEarnings: 0, activeReferrals: 0, conversionRate: 0, bonusTierProgress: 0, referralLink: '', recentReferrals: [], linkError: null, linkLoading: false };
     const [isInitialLoading, setIsInitialLoading] = useState(true);
 
     useEffect(() => {
@@ -310,9 +310,9 @@ export default function ReferralsPage() {
                                 Get 10% commission for every friend who subscribes to a pro plan.
                             </p>
 
-                            {error ? (
+                            {linkError ? (
                                 <div className="bg-red-500 rounded-lg p-4 mb-4">
-                                    <p className="text-white text-sm font-medium">{error}</p>
+                                    <p className="text-white text-sm font-medium">{linkError}</p>
                                     <p className="text-red-100 text-xs mt-2">Upgrade to a paid plan to start earning commissions!</p>
                                 </div>
                             ) : (
@@ -321,16 +321,16 @@ export default function ReferralsPage() {
                                         <input
                                             type="text"
                                             readOnly
-                                            value={referralLink || 'Loading...'}
+                                            value={linkLoading ? 'Loading...' : referralLink || 'Unable to load referral link'}
                                             className="bg-transparent text-white px-3 py-2 w-full text-xs outline-none placeholder-green-200 overflow-x-auto"
                                             style={{ minWidth: 0 }}
                                         />
-                                        <button onClick={handleCopyLink} className="p-2 hover:bg-[#008f63] rounded transition-colors flex-shrink-0" title="Copy link">
+                                        <button onClick={handleCopyLink} disabled={!referralLink} className="p-2 hover:bg-[#008f63] rounded transition-colors flex-shrink-0 disabled:opacity-50" title="Copy link">
                                             <Copy className="w-4 h-4 text-white" />
                                         </button>
                                     </div>
 
-                                    <button onClick={handleCopyLink} className="w-full bg-white text-[#009A6C] font-bold py-3 rounded-lg shadow-sm hover:bg-gray-50 transition-colors">
+                                    <button onClick={handleCopyLink} disabled={!referralLink} className="w-full bg-white text-[#009A6C] font-bold py-3 rounded-lg shadow-sm hover:bg-gray-50 transition-colors disabled:opacity-50">
                                         Copy Link
                                     </button>
                                 </>

@@ -175,63 +175,103 @@ const PersonalInfoForm: React.FC = () => {
             </div>
 
             <FieldLabel label="Headline" />
-            <input
-                type="text"
-                value={personalInfo.headline}
-                onChange={(e) => handleChange('headline', e.target.value)}
-                placeholder="e.g. Senior Software Engineer"
-                style={inputStyle}
-                onFocus={handleFocus}
-                onBlur={handleBlur}
-            />
+            <div style={{ position: 'relative' }}>
+                <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', display: 'flex', alignItems: 'center' }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M7 20h10M7 4h10M4 12h16" /></svg>
+                </span>
+                <input
+                    type="text"
+                    value={personalInfo.headline}
+                    onChange={(e) => handleChange('headline', e.target.value)}
+                    placeholder="e.g. Senior Software Engineer"
+                    style={{ ...inputStyle, paddingLeft: '34px' }}
+                    onFocus={handleFocus}
+                    onBlur={handleBlur}
+                />
+            </div>
 
             <FieldLabel label="Phone Number" />
-            <input
-                type="text"
-                value={personalInfo.phone}
-                onChange={(e) => handleChange('phone', e.target.value)}
-                placeholder="Enter phone number"
-                style={inputStyle}
-                onFocus={handleFocus}
-                onBlur={handleBlur}
-            />
+            <div style={{ position: 'relative' }}>
+                <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', display: 'flex', alignItems: 'center' }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21L8.5 10.5s1.5 3 5 5l1.113-1.724a1 1 0 011.21-.502l4.493 1.498A1 1 0 0121 15.72V19a2 2 0 01-2 2C8.716 21 3 15.284 3 8V5z" /></svg>
+                </span>
+                <input
+                    type="text"
+                    value={personalInfo.phone}
+                    onChange={(e) => handleChange('phone', e.target.value)}
+                    placeholder="Enter phone number"
+                    style={{ ...inputStyle, paddingLeft: '34px' }}
+                    onFocus={handleFocus}
+                    onBlur={handleBlur}
+                />
+            </div>
 
             <FieldLabel label="Email" />
-            <input
-                type="email"
-                value={personalInfo.email}
-                onChange={(e) => handleChange('email', e.target.value)}
-                placeholder="your@email.com"
-                style={inputStyle}
-                onFocus={handleFocus}
-                onBlur={handleBlur}
-            />
+            <div style={{ position: 'relative' }}>
+                <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', display: 'flex', alignItems: 'center' }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                </span>
+                <input
+                    type="email"
+                    value={personalInfo.email}
+                    readOnly
+                    placeholder="your@email.com"
+                    style={{ ...inputStyle, paddingLeft: '34px', background: '#f3f4f6', cursor: 'not-allowed', color: '#6b7280' }}
+                    title="Email is set from your registration and cannot be changed here"
+                />
+            </div>
 
             <div style={twoColStyle}>
                 <div>
                     <FieldLabel label="LinkedIn URL" />
-                    <input
-                        type="text"
-                        value={personalInfo.linkedin}
-                        onChange={(e) => handleChange('linkedin', e.target.value)}
-                        placeholder="www.linkedin.com/in/yourprofile"
-                        style={inputStyle}
-                        onFocus={handleFocus}
-                        onBlur={handleBlur}
-                    />
+                    <div style={{ position: 'relative' }}>
+                        <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', display: 'flex', alignItems: 'center' }}>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2z" /><circle cx="4" cy="4" r="2" /></svg>
+                        </span>
+                        <input
+                            type="text"
+                            value={personalInfo.linkedin}
+                            onChange={(e) => handleChange('linkedin', e.target.value)}
+                            placeholder="linkedin.com/in/yourprofile"
+                            style={{ ...inputStyle, paddingLeft: '34px' }}
+                            onFocus={handleFocus}
+                            onBlur={handleBlur}
+                        />
+                    </div>
                 </div>
                 <div>
-                    <FieldLabel label="Website" />
-                    <input
-                        type="text"
-                        value={personalInfo.website}
-                        onChange={(e) => handleChange('website', e.target.value)}
-                        placeholder="https://yourwebsite.com"
-                        style={inputStyle}
-                        onFocus={handleFocus}
-                        onBlur={handleBlur}
-                    />
+                    <FieldLabel label="GitHub URL" />
+                    <div style={{ position: 'relative' }}>
+                        <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', display: 'flex', alignItems: 'center' }}>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
+                        </span>
+                        <input
+                            type="text"
+                            value={personalInfo.github}
+                            onChange={(e) => handleChange('github', e.target.value)}
+                            placeholder="github.com/yourusername"
+                            style={{ ...inputStyle, paddingLeft: '34px' }}
+                            onFocus={handleFocus}
+                            onBlur={handleBlur}
+                        />
+                    </div>
                 </div>
+            </div>
+
+            <FieldLabel label="Website" />
+            <div style={{ position: 'relative' }}>
+                <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', display: 'flex', alignItems: 'center' }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z" /></svg>
+                </span>
+                <input
+                    type="text"
+                    value={personalInfo.website}
+                    onChange={(e) => handleChange('website', e.target.value)}
+                    placeholder="https://yourwebsite.com"
+                    style={{ ...inputStyle, paddingLeft: '34px' }}
+                    onFocus={handleFocus}
+                    onBlur={handleBlur}
+                />
             </div>
 
             <FieldLabel label="Address" />
@@ -242,14 +282,17 @@ const PersonalInfoForm: React.FC = () => {
                     top: '50%',
                     transform: 'translateY(-50%)',
                     color: '#9ca3af',
-                    fontSize: '14px',
-                }}>📍</span>
+                    display: 'flex',
+                    alignItems: 'center',
+                }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                </span>
                 <input
                     type="text"
                     value={personalInfo.address}
                     onChange={(e) => handleChange('address', e.target.value)}
                     placeholder="City, Country"
-                    style={{ ...inputStyle, paddingLeft: '32px' }}
+                    style={{ ...inputStyle, paddingLeft: '34px' }}
                     onFocus={handleFocus}
                     onBlur={handleBlur}
                 />

@@ -1,13 +1,22 @@
 
+import { useState } from "react";
 import {
     Bookmark,
     MapPin,
     Briefcase,
     ArrowRight,
-    Users
+    Users,
+    ExternalLink,
 } from "lucide-react";
 import { useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { useAuth } from '@clerk/clerk-react';
+import type { AppDispatch } from '../../../store';
+import { createJobTracking, updateJobStatus, selectMyJobs } from '../../../store/slices/myJobsSlice';
+import { ConfirmationPopup } from '../../../pages/job-seeker/my-jobs/components/ConfirmationPopup';
+import { SuccessToast } from '../../../pages/job-seeker/my-jobs/components/SuccessToast';
 import type { Company } from "../../../store/slices/companiesSlice";
+import type { DashboardCompany } from "../../../pages/job-seeker/dashboard/types";
 
 // We can import the Job interface from the old component for now, or redefine it here 
 // to avoid circular dependency if we delete the old one.
@@ -26,9 +35,130 @@ export interface Job {
     featured?: boolean;
 }
 
+type EntityData = Company | DashboardCompany;
+
 type EntityCardProps =
-    | { type: 'company'; data: Company; layout?: 'row' | 'column' }
+    | { type: 'company'; data: EntityData; layout?: 'row' | 'column' }
     | { type: 'job'; data: Job; layout?: 'row' | 'column' };
+
+// Standalone functional job column card with apply logic
+function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | undefined; name: string | undefined }) {
+    const dispatch = useDispatch<AppDispatch>();
+    const myJobs = useSelector(selectMyJobs);
+    const { getToken } = useAuth();
+    const navigate = useNavigate();
+    const [showConfirmation, setShowConfirmation] = useState(false);
+    const [isApplying, setIsApplying] = useState(false);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+    const jobLink = (jobData as any).jobLink || (jobData as any).job_link || '';
+    const jobTitle = jobData.role || '';
+    const companyName = typeof jobData.company === 'string' ? jobData.company : '';
+
+    const handleCardClick = () => {
+        if (showConfirmation) return;
+        const id = (jobData as any).publicId || (jobData as any)._rawId || (jobData as any).id;
+        if (id) {
+            window.scrollTo(0, 0);
+            navigate(`/jobs/${id}`);
+        }
+    };
+
+    const handleApply = (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (jobLink) {
+            window.open(jobLink, '_blank', 'noopener,noreferrer');
+        }
+        setShowConfirmation(true);
+    };
+
+    const handleConfirmed = async () => {
+        if (isApplying) return;
+        setIsApplying(true);
+        try {
+            const token = await getToken();
+            if (!token) { setToast({ message: 'Authentication required', type: 'error' }); return; }
+            const trackedJob = myJobs.find(j => j.jobTitle === jobTitle && j.companyName === companyName);
+            if (trackedJob) {
+                await dispatch(updateJobStatus({ jobId: trackedJob.id, status: 'applied', token })).unwrap();
+            } else {
+                const newTracking = await dispatch(createJobTracking({ jobId: (jobData as any)._rawId || (jobData as any).id, token })).unwrap();
+                await dispatch(updateJobStatus({ jobId: newTracking.id, status: 'applied', token })).unwrap();
+            }
+            setToast({ message: 'Application recorded!', type: 'success' });
+        } catch (err: any) {
+            setToast({ message: err?.message || 'Failed to record application', type: 'error' });
+        } finally {
+            setIsApplying(false);
+            setShowConfirmation(false);
+        }
+    };
+
+    return (
+        <div
+            onClick={handleCardClick}
+            className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-lg transition-all h-full flex flex-col group cursor-pointer"
+        >            <div className="flex justify-between items-start mb-4">
+                <div className="w-12 h-12 bg-white border border-gray-100 rounded-xl flex items-center justify-center p-2 shadow-sm">
+                    {logo ? (
+                        <img src={logo} alt={name} className="w-full h-full object-contain" />
+                    ) : (
+                        <Briefcase className="w-6 h-6 text-gray-400" />
+                    )}
+                </div>
+                {jobData.posted && (
+                    <span className="text-[10px] font-bold text-[#059669] bg-[#ECFDF5] px-2 py-1 rounded-full">{jobData.posted}</span>
+                )}
+            </div>
+
+            <div className="mb-4">
+                <h3 className="font-bold text-gray-900 text-lg mb-1 line-clamp-1" title={name}>{name}</h3>
+                <p className="text-sm text-gray-500 font-medium mb-3">{jobData.company}</p>
+                <div className="flex flex-wrap gap-2">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-gray-600 bg-gray-50 px-2 py-1 rounded border border-gray-100">
+                        <MapPin size={10} className="text-gray-400" /> {jobData.location}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-gray-600 bg-gray-50 px-2 py-1 rounded border border-gray-100">
+                        <Briefcase size={10} className="text-gray-400" /> {jobData.type}
+                    </span>
+                </div>
+            </div>
+
+            <div className="mt-auto pt-4 border-t border-gray-50">
+                <div className="flex justify-between items-center mb-3">
+                    <span className="text-xs font-bold text-gray-400 uppercase">Salary</span>
+                    <span className="text-sm font-bold text-gray-900">
+                        {jobData.salary
+                            ? <>{jobData.salary}<span className="text-xs text-gray-400 font-normal">/yr</span></>
+                            : <span className="text-gray-400 font-normal">Not specified</span>
+                        }
+                    </span>
+                </div>
+                <button
+                    onClick={handleApply}
+                    className="w-full text-white py-2.5 rounded-xl text-sm font-extrabold transition-all flex items-center justify-center gap-2 shadow-sm"
+                    style={{ background: '#EE9413' }}
+                >
+                    Apply Now <ExternalLink size={14} />
+                </button>
+            </div>
+
+            {showConfirmation && (
+                <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                    <ConfirmationPopup
+                        message="Please confirm that you have submitted your application on the company's website."
+                        onConfirm={handleConfirmed}
+                        onCancel={() => setShowConfirmation(false)}
+                        type="application"
+                        isLoading={isApplying}
+                    />
+                </div>
+            )}
+            {toast && <SuccessToast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+        </div>
+    );
+}
 
 export default function EntityCard({ type, data, layout = 'row' }: EntityCardProps) {
     const navigate = useNavigate();
@@ -37,12 +167,17 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
     const isJob = type === 'job';
 
     // Cast data for specific access
-    const companyData = isCompany ? (data as Company) : null;
+    const companyData = isCompany ? (data as any) : null;
     const jobData = isJob ? (data as Job) : null;
 
     const featured = isCompany ? companyData?.featured : jobData?.featured;
-    const logo = isCompany ? companyData?.logo_url : jobData?.logo;
-    const name = isCompany ? companyData?.company_name : jobData?.role;
+    const logo = isCompany ? (companyData?.logo_url || companyData?.logoUrl) : jobData?.logo;
+    const name = isCompany ? (companyData?.company_name || companyData?.name) : jobData?.role;
+
+    // Additional fields for Company
+    const aboutCompany = companyData?.about_company || companyData?.aboutCompany;
+    const jobCount = companyData?.job_count || companyData?.jobCount;
+    const jobCategories = companyData?.job_categories || companyData?.jobCategories;
 
     // For subtitle: Job uses "Company Name • Design...", Company uses "Industry • Type"
 
@@ -51,8 +186,8 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
         // Design for Featured Companies (Keep existing)
         if (featured) {
             return (
-                <div 
-                    onClick={() => navigate(`/companies/${companyData.id}`)}
+                <div
+                    onClick={() => navigate(`/companies/${companyData.publicId || companyData.id}`)}
                     className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-lg transition-all h-full flex flex-col cursor-pointer group"
                 >
                     {/* Header: Logo & Status */}
@@ -73,7 +208,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                     {/* Company Info */}
                     <div className="mb-4 flex-1 flex flex-col">
                         <h3 className="text-lg font-bold text-gray-900 mb-0.5 leading-tight">{name}</h3>
-                        
+
                         {(companyData.industry || companyData.company_type) && (
                             <p className="text-xs text-gray-500 font-medium mb-3">
                                 {[companyData.industry, companyData.company_type]
@@ -91,7 +226,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                             </div>
                         )}
 
-                        {companyData.about_company && (
+                        {aboutCompany && (
                             <p
                                 className="text-gray-500 text-xs line-clamp-3 mb-2 flex-1"
                                 style={{
@@ -100,10 +235,34 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                                     lineHeight: '18px',
                                 }}
                             >
-                                {companyData.about_company.replace(/<[^>]*>?/gm, '')}
+                                {aboutCompany.replace(/<[^>]*>?/gm, '')}
                             </p>
                         )}
                     </div>
+
+                    {/* Job Stats - Unified */}
+                    {(jobCount > 0 || (jobCategories && jobCategories.length > 0)) && (
+                        <div className="border-t border-gray-50 pt-3 mt-1 mb-4">
+                            <div className="flex items-center gap-1.5 mb-2">
+                                <Briefcase size={14} className="text-gray-400" />
+                                <span className="text-xs font-bold text-gray-700">
+                                    {jobCount || 0} Open Positions:
+                                </span>
+                            </div>
+
+                            <div className="flex flex-wrap gap-1.5 max-h-[46px] overflow-hidden">
+                                {jobCategories && jobCategories.length > 0 ? (
+                                    jobCategories.map((cat: any, idx: number) => (
+                                        <span key={idx} className="text-[10px] font-medium text-[#059669] bg-[#F0FDF4] px-1.5 py-0.5 rounded border border-[#059669]/20">
+                                            {cat.name} <span className="text-[#059669]/70">({cat.count})</span>
+                                        </span>
+                                    ))
+                                ) : (
+                                    <span className="text-[10px] text-gray-400 italic">Various roles available</span>
+                                )}
+                            </div>
+                        </div>
+                    )}
 
                     {/* Action Button */}
                     <div
@@ -118,8 +277,8 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
         // Design for Regular Companies (New Design request)
         // Logo, Title, 3 lines of text (Plus Jakarta Sans, 14px, 18px line height), Website Link
         return (
-            <div 
-                onClick={() => navigate(`/companies/${companyData.id}`)}
+            <div
+                onClick={() => navigate(`/companies/${companyData.publicId || companyData.id}`)}
                 className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all h-full flex flex-col items-start text-left cursor-pointer group"
             >
                 {/* Logo */}
@@ -157,7 +316,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                 )}
 
                 {/* Description */}
-                {companyData.about_company && (
+                {aboutCompany && (
                     <p
                         className="text-gray-500 mb-6 line-clamp-3 flex-1"
                         style={{
@@ -168,8 +327,32 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                             letterSpacing: '0px'
                         }}
                     >
-                        {companyData.about_company.replace(/<[^>]*>?/gm, '')}
+                        {aboutCompany.replace(/<[^>]*>?/gm, '')}
                     </p>
+                )}
+
+                {/* Job Stats - Unified for Regular */}
+                {(jobCount > 0 || (jobCategories && jobCategories.length > 0)) && (
+                    <div className="w-full border-t border-gray-50 pt-3 mt-1 mb-4">
+                        <div className="flex items-center gap-1.5 mb-2">
+                            <Briefcase size={14} className="text-gray-400" />
+                            <span className="text-xs font-bold text-gray-700">
+                                {jobCount || 0} Open Positions:
+                            </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5 max-h-[46px] overflow-hidden">
+                            {jobCategories && jobCategories.length > 0 ? (
+                                jobCategories.map((cat: any, idx: number) => (
+                                    <span key={idx} className="text-[10px] font-medium text-[#059669] bg-[#F0FDF4] px-1.5 py-0.5 rounded border border-[#059669]/20">
+                                        {cat.name} <span className="text-[#059669]/70">({cat.count})</span>
+                                    </span>
+                                ))
+                            ) : (
+                                <span className="text-[10px] text-gray-400 italic">Various roles available</span>
+                            )}
+                        </div>
+                    </div>
                 )}
 
                 {/* View Details Button (Styled like Featured) */}
@@ -184,47 +367,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
 
     // Job Card Layout (Column / Vertical)
     if (isJob && jobData && layout === 'column') {
-        return (
-            <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-lg transition-all h-full flex flex-col group">
-                <div className="flex justify-between items-start mb-4">
-                    <div className="w-12 h-12 bg-white border border-gray-100 rounded-xl flex items-center justify-center p-2 shadow-sm">
-                        {logo ? (
-                            <img src={logo} alt={name} className="w-full h-full object-contain" />
-                        ) : (
-                            <Briefcase className="w-6 h-6 text-gray-400" />
-                        )}
-                    </div>
-                    {jobData.posted && (
-                        <span className="text-[10px] font-bold text-[#059669] bg-[#ECFDF5] px-2 py-1 rounded-full">{jobData.posted}</span>
-                    )}
-                </div>
-
-                <div className="mb-4">
-                    <h3 className="font-bold text-gray-900 text-lg mb-1 line-clamp-1" title={name}>{name}</h3>
-                    <p className="text-sm text-gray-500 font-medium mb-3">{jobData.company}</p>
-
-                    <div className="flex flex-wrap gap-2">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-gray-600 bg-gray-50 px-2 py-1 rounded border border-gray-100">
-                            <MapPin size={10} className="text-gray-400" /> {jobData.location}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-gray-600 bg-gray-50 px-2 py-1 rounded border border-gray-100">
-                            <Briefcase size={10} className="text-gray-400" /> {jobData.type}
-                        </span>
-                    </div>
-                </div>
-
-                <div className="mt-auto pt-4 border-t border-gray-50">
-                    <div className="flex justify-between items-center mb-3">
-                        <span className="text-xs font-bold text-gray-400 uppercase">Salary</span>
-                        <span className="text-sm font-bold text-gray-900">{jobData.salary}</span>
-                    </div>
-
-                    <button className="w-full bg-white border border-[#059669] text-[#059669] hover:bg-[#059669] hover:text-white py-2.5 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2">
-                        Apply Now <ArrowRight size={14} />
-                    </button>
-                </div>
-            </div>
-        );
+        return <JobColumnCard jobData={jobData} logo={logo} name={name} />;
     }
 
     // Job Card Layout (Row / Horizontal - Default)

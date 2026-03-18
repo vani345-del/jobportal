@@ -20,6 +20,7 @@ import { JobMatchModule } from './job-match/job-match.module';
 import { ReferralsModule } from './referrals/referrals.module';
 import { BillingModule } from './billing/billing.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
+import { ReportJobModule } from './report-job/report-job.module';
 import { getBullConfig } from './config/bull.config';
 
 @Module({
@@ -54,6 +55,7 @@ import { getBullConfig } from './config/bull.config';
     ReferralsModule,
     BillingModule,
     SubscriptionsModule,
+    ReportJobModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -3,10 +3,9 @@ import { Link } from 'react-router-dom';
 import { fetchPublicInterviews } from '../services/resourceService';
 import type { Post } from '../services/resourceService';
 import {
-  Code2, Building2, Eye, Heart, Clock,
-  TrendingUp, FileText, Hash, ChevronRight, Home
+  Code2, Building2, Eye, Heart, Clock, Lock,
+  TrendingUp, FileText, Hash, ChevronRight, Home,
 } from 'lucide-react';
-// Lock removed - unused
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 
 function fmtNum(n: number) {

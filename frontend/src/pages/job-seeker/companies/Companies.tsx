@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import {
-
     Loader,
     ChevronRight,
     ChevronLeft,
-    Search
+    Search,
+    X,
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import {
@@ -16,38 +16,132 @@ import {
     fetchCompaniesByIndustry,
     setSearchQuery,
     setSelectedIndustry,
-
+    setLocationQuery,
+    setJobTitleQuery,
+    setSelectedJobFunctions,
+    clearAllFilters,
     setPage,
 } from '../../../store/slices/companiesSlice';
 import type { AppDispatch, RootState } from "../../../store";
 import type { Company } from "../../../store/slices/companiesSlice";
 import EntityCard from '../../../components/job-seeker/common/EntityCard';
+import { API_ENDPOINTS, getApiUrl } from '../../../config/api';
+import axios from 'axios';
 
 // --- Internal Components ---
 
 interface CompanyFiltersProps {
     searchQuery: string;
     onSearchChange: (value: string) => void;
-    locationQuery?: string;
-    onLocationChange?: (value: string) => void;
-    jobTitleQuery?: string;
-    onJobTitleChange?: (value: string) => void;
+    locationQuery: string;
+    onLocationChange: (value: string) => void;
+    jobTitleQuery: string;
+    onJobTitleChange: (value: string) => void;
     selectedIndustry: string | null;
     onIndustryChange: (industry: string | null) => void;
-    industries: string[];
+    selectedJobFunctions: string[];
+    onJobFunctionsChange: (fns: string[]) => void;
+    onClearFilters: () => void;
+    onFilterChange: (params: {
+        searchQuery?: string;
+        location?: string;
+        jobTitle?: string;
+        industry?: string | null;
+        jobFunctions?: string[];
+    }) => void;
+}
+
+function useTypeahead(endpoint: string) {
+    const [suggestions, setSuggestions] = useState<string[]>([]);
+    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const fetch = (q: string) => {
+        if (timerRef.current) clearTimeout(timerRef.current);
+        if (q.length < 2) { setSuggestions([]); return; }
+        timerRef.current = setTimeout(async () => {
+            try {
+                const res = await axios.get(`${getApiUrl(endpoint)}?q=${encodeURIComponent(q)}`);
+                setSuggestions(res.data?.data || []);
+            } catch { setSuggestions([]); }
+        }, 300);
+    };
+
+    const clear = () => setSuggestions([]);
+    return { suggestions, fetch, clear };
 }
 
 const CompanyFilters = ({
     searchQuery,
     onSearchChange,
-    locationQuery = '',
+    locationQuery,
     onLocationChange,
-    jobTitleQuery = '',
+    jobTitleQuery,
     onJobTitleChange,
     selectedIndustry,
     onIndustryChange,
-    industries
+    selectedJobFunctions,
+    onJobFunctionsChange,
+    onClearFilters,
+    onFilterChange,
 }: CompanyFiltersProps) => {
+    const nameTa = useTypeahead(API_ENDPOINTS.companies.suggestNames);
+    const locationTa = useTypeahead(API_ENDPOINTS.companies.suggestLocations);
+    const titleTa = useTypeahead(API_ENDPOINTS.companies.suggestJobTitles);
+
+    const [jobFunctions, setJobFunctions] = useState<string[]>([]);
+    const [industries, setIndustries] = useState<string[]>([]);
+
+    const nameRef = useRef<HTMLDivElement>(null);
+    const locationRef = useRef<HTMLDivElement>(null);
+    const titleRef = useRef<HTMLDivElement>(null);
+
+    // Fetch job functions and industries on mount
+    useEffect(() => {
+        axios.get(getApiUrl(API_ENDPOINTS.companies.jobFunctions))
+            .then(r => setJobFunctions(r.data?.data || []))
+            .catch(() => { });
+        axios.get(getApiUrl(API_ENDPOINTS.companies.filterIndustries))
+            .then(r => setIndustries(r.data?.data || []))
+            .catch(() => { });
+    }, []);
+
+    // Click-outside handlers
+    useEffect(() => {
+        const handler = (e: MouseEvent) => {
+            if (nameRef.current && !nameRef.current.contains(e.target as Node)) nameTa.clear();
+            if (locationRef.current && !locationRef.current.contains(e.target as Node)) locationTa.clear();
+            if (titleRef.current && !titleRef.current.contains(e.target as Node)) titleTa.clear();
+        };
+        document.addEventListener('mousedown', handler);
+        return () => document.removeEventListener('mousedown', handler);
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const SuggestionDropdown = ({ suggestions, onSelect }: { suggestions: string[]; onSelect: (s: string) => void }) => {
+        if (!suggestions.length) return null;
+        return (
+            <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
+                {suggestions.map((s) => (
+                    <button
+                        key={s}
+                        type="button"
+                        onMouseDown={(e) => { e.preventDefault(); onSelect(s); }}
+                        className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                    >
+                        {s}
+                    </button>
+                ))}
+            </div>
+        );
+    };
+
+    const toggleJobFunction = (fn: string) => {
+        const next = selectedJobFunctions.includes(fn)
+            ? selectedJobFunctions.filter(f => f !== fn)
+            : [...selectedJobFunctions, fn];
+        onJobFunctionsChange(next);
+        onFilterChange({ jobFunctions: next });
+    };
+
     return (
         <div className="bg-white p-6 rounded-2xl border border-gray-100 space-y-8 shadow-sm">
             {/* Header */}
@@ -58,86 +152,119 @@ const CompanyFilters = ({
             {/* Company Name Input */}
             <div className="space-y-3">
                 <label className="text-sm font-bold text-gray-700">Company Name</label>
-                <div className="relative">
+                <div className="relative" ref={nameRef}>
                     <input
                         type="text"
                         placeholder="Search company name"
                         value={searchQuery}
-                        onChange={(e) => onSearchChange(e.target.value)}
+                        onChange={(e) => {
+                            onSearchChange(e.target.value);
+                            nameTa.fetch(e.target.value);
+                        }}
+                        onBlur={() => setTimeout(nameTa.clear, 150)}
                         className="w-full pl-4 pr-10 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all text-sm"
                     />
                     <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+                    <SuggestionDropdown suggestions={nameTa.suggestions} onSelect={(s) => {
+                        onSearchChange(s);
+                        nameTa.clear();
+                        onFilterChange({ searchQuery: s });
+                    }} />
                 </div>
             </div>
 
-            {/* Company Location Input */}
+            {/* Location Input */}
             <div className="space-y-3">
                 <label className="text-sm font-bold text-gray-700">Location</label>
-                <div className="relative">
+                <div className="relative" ref={locationRef}>
                     <input
                         type="text"
                         placeholder="Select Location"
                         value={locationQuery}
-                        onChange={(e) => onLocationChange && onLocationChange(e.target.value)}
+                        onChange={(e) => {
+                            onLocationChange(e.target.value);
+                            locationTa.fetch(e.target.value);
+                        }}
+                        onBlur={() => setTimeout(locationTa.clear, 150)}
                         className="w-full pl-4 pr-10 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all text-sm"
                     />
                     <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+                    <SuggestionDropdown suggestions={locationTa.suggestions} onSelect={(s) => {
+                        onLocationChange(s);
+                        locationTa.clear();
+                        onFilterChange({ location: s });
+                    }} />
                 </div>
             </div>
 
             {/* Job Title Input */}
             <div className="space-y-3">
                 <label className="text-sm font-bold text-gray-700">Job Title</label>
-                <div className="relative">
+                <div className="relative" ref={titleRef}>
                     <input
                         type="text"
                         placeholder="Enter job title"
                         value={jobTitleQuery}
-                        onChange={(e) => onJobTitleChange && onJobTitleChange(e.target.value)}
+                        onChange={(e) => {
+                            onJobTitleChange(e.target.value);
+                            titleTa.fetch(e.target.value);
+                        }}
+                        onBlur={() => setTimeout(titleTa.clear, 150)}
                         className="w-full pl-4 pr-10 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all text-sm"
                     />
                     <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+                    <SuggestionDropdown suggestions={titleTa.suggestions} onSelect={(s) => {
+                        onJobTitleChange(s);
+                        titleTa.clear();
+                        onFilterChange({ jobTitle: s });
+                    }} />
                 </div>
             </div>
 
-            {/* Job Function (Industries) */}
-            <div className="space-y-4">
-                <div className="flex items-center justify-between">
+            {/* Job Functions */}
+            {jobFunctions.length > 0 && (
+                <div className="space-y-4">
                     <label className="text-sm font-bold text-gray-700">Job Function</label>
-                    <span className="text-gray-400 text-xs">▼</span>
+                    <div className="space-y-2 max-h-[200px] overflow-y-auto pr-2">
+                        {jobFunctions.map((fn) => (
+                            <label key={fn} className="flex items-center gap-3 cursor-pointer group">
+                                <div className={`w-5 h-5 rounded border flex items-center justify-center transition-all ${selectedJobFunctions.includes(fn) ? 'bg-[#059669] border-[#059669]' : 'border-gray-300 bg-white group-hover:border-[#059669]'}`}>
+                                    {selectedJobFunctions.includes(fn) && <span className="text-white text-xs">✓</span>}
+                                </div>
+                                <input type="checkbox" className="hidden" checked={selectedJobFunctions.includes(fn)} onChange={() => toggleJobFunction(fn)} />
+                                <span className={`text-sm ${selectedJobFunctions.includes(fn) ? 'text-gray-900 font-medium' : 'text-gray-600'}`}>{fn}</span>
+                            </label>
+                        ))}
+                    </div>
                 </div>
+            )}
 
-                <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
-                    {/* 'All' Option */}
-                    <label className="flex items-center gap-3 cursor-pointer group">
-                        <div className={`w-5 h-5 rounded border flex items-center justify-center transition-all ${!selectedIndustry ? 'bg-[#059669] border-[#059669]' : 'border-gray-300 bg-white group-hover:border-[#059669]'}`}>
-                            {!selectedIndustry && <span className="text-white text-xs">✓</span>}
-                        </div>
-                        <input
-                            type="checkbox"
-                            className="hidden"
-                            checked={!selectedIndustry}
-                            onChange={() => onIndustryChange(null)}
-                        />
-                        <span className={`text-sm ${!selectedIndustry ? 'text-gray-900 font-medium' : 'text-gray-600'}`}>All Functions</span>
-                    </label>
-
-                    {industries.map((industry) => (
-                        <label key={industry} className="flex items-center gap-3 cursor-pointer group">
-                            <div className={`w-5 h-5 rounded border flex items-center justify-center transition-all ${selectedIndustry === industry ? 'bg-[#059669] border-[#059669]' : 'border-gray-300 bg-white group-hover:border-[#059669]'}`}>
-                                {selectedIndustry === industry && <span className="text-white text-xs">✓</span>}
-                            </div>
-                            <input
-                                type="checkbox"
-                                className="hidden"
-                                checked={selectedIndustry === industry}
-                                onChange={() => onIndustryChange(selectedIndustry === industry ? null : industry)}
-                            />
-                            <span className={`text-sm ${selectedIndustry === industry ? 'text-gray-900 font-medium' : 'text-gray-600'}`}>{industry}</span>
-                        </label>
+            {/* Industry (single-select dropdown) */}
+            <div className="space-y-3">
+                <label className="text-sm font-bold text-gray-700">Industry</label>
+                <select
+                    value={selectedIndustry || ''}
+                    onChange={(e) => {
+                        const val = e.target.value || null;
+                        onIndustryChange(val);
+                        onFilterChange({ industry: val });
+                    }}
+                    className="w-full py-3 px-4 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all text-sm bg-white"
+                >
+                    <option value="">All Industries</option>
+                    {industries.map((ind) => (
+                        <option key={ind} value={ind}>{ind}</option>
                     ))}
-                </div>
+                </select>
             </div>
+
+            {/* Clear Filters */}
+            <button
+                onClick={onClearFilters}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-all"
+            >
+                <X size={14} /> Clear Filters
+            </button>
         </div>
     );
 };
@@ -238,72 +365,56 @@ const Companies = () => {
     const {
         companies,
         featuredCompanies,
-        industries,
         pagination,
         status,
         error,
         searchQuery,
         selectedIndustry,
+        selectedJobFunctions,
+        locationQuery,
+        jobTitleQuery,
         sortBy,
     } = useSelector((state: RootState) => state.companies);
 
-    console.log('Companies State Debug:', {
-        companiesCount: companies.length,
-        featuredCount: featuredCompanies.length,
-        status,
-        error,
-        featuredCompanies, // Log actual array to check structure
-        companies // Log actual array
-    });
-
-    const [locationQuery, setLocationQuery] = useState('');
-    const [jobTitleQuery, setJobTitleQuery] = useState('');
-
     // Load featured companies and industries on mount
     useEffect(() => {
+        if (!profile?.id) return;
         dispatch(fetchFeaturedCompanies({ limit: 6 }));
         dispatch(fetchIndustries());
         dispatch(fetchCompanies({ page: 1, limit: 12, sortBy: 'recent' }));
     }, [dispatch, profile?.id]);
 
-    // Handle search (from filters)
-    const handleSearchChange = (value: string) => {
-        dispatch(setSearchQuery(value));
+    // Unified filter change handler
+    const handleFilterChange = (params: {
+        searchQuery?: string;
+        location?: string;
+        jobTitle?: string;
+        industry?: string | null;
+        jobFunctions?: string[];
+    }) => {
+        const sq = params.searchQuery !== undefined ? params.searchQuery : searchQuery;
+        const ind = params.industry !== undefined ? params.industry : selectedIndustry;
         dispatch(setPage(1));
-        dispatch(
-            fetchCompanies({
-                page: 1,
-                limit: 12,
-                searchQuery: value,
-                industry: selectedIndustry || undefined,
-                sortBy,
-            })
-        );
+        if (ind) {
+            dispatch(fetchCompaniesByIndustry({ industry: ind, page: 1, limit: 12 }));
+        } else {
+            dispatch(fetchCompanies({ page: 1, limit: 12, searchQuery: sq || undefined, sortBy }));
+        }
     };
 
-    // Handle industry filter
+    const handleSearchChange = (value: string) => {
+        dispatch(setSearchQuery(value));
+    };
+
     const handleIndustryFilter = (industry: string | null) => {
         dispatch(setSelectedIndustry(industry));
-        dispatch(setPage(1));
+        handleFilterChange({ industry });
+    };
 
-        if (industry) {
-            dispatch(
-                fetchCompaniesByIndustry({
-                    industry,
-                    page: 1,
-                    limit: 12,
-                })
-            );
-        } else {
-            dispatch(
-                fetchCompanies({
-                    page: 1,
-                    limit: 12,
-                    searchQuery,
-                    sortBy,
-                })
-            );
-        }
+    const handleClearFilters = () => {
+        dispatch(clearAllFilters());
+        dispatch(setPage(1));
+        dispatch(fetchCompanies({ page: 1, limit: 12, sortBy }));
     };
 
     // Handle pagination
@@ -365,12 +476,15 @@ const Companies = () => {
                             searchQuery={searchQuery}
                             onSearchChange={handleSearchChange}
                             locationQuery={locationQuery}
-                            onLocationChange={setLocationQuery}
+                            onLocationChange={(v) => dispatch(setLocationQuery(v))}
                             jobTitleQuery={jobTitleQuery}
-                            onJobTitleChange={setJobTitleQuery}
+                            onJobTitleChange={(v) => dispatch(setJobTitleQuery(v))}
                             selectedIndustry={selectedIndustry}
                             onIndustryChange={handleIndustryFilter}
-                            industries={industries}
+                            selectedJobFunctions={selectedJobFunctions}
+                            onJobFunctionsChange={(fns) => dispatch(setSelectedJobFunctions(fns))}
+                            onClearFilters={handleClearFilters}
+                            onFilterChange={handleFilterChange}
                         />
                     </motion.aside>
 

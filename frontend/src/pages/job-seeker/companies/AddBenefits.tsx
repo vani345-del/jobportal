@@ -19,7 +19,7 @@ const STEPS = [
 ];
 
 const AddBenefits: React.FC = () => {
-    const { id } = useParams<{ id: string }>();
+    const { publicId } = useParams<{ publicId: string }>();
     const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
     const { showToast } = useToast();
@@ -67,13 +67,13 @@ const AddBenefits: React.FC = () => {
     });
 
     useEffect(() => {
-        if (id && !selectedCompany) {
-            dispatch(fetchCompanyDetails({ companyId: parseInt(id) }));
+        if (publicId && !selectedCompany) {
+            dispatch(fetchCompanyDetails({ companyId: publicId }));
         }
-    }, [id, selectedCompany, dispatch]);
+    }, [publicId, selectedCompany, dispatch]);
 
     const companyName = selectedCompany?.company_name || '';
-    const companyId = selectedCompany?.id || parseInt(id || '0');
+    const companyId = selectedCompany?.id || 0;
 
     const handleNext = () => {
         if (step < 4) setStep(step + 1);
@@ -84,7 +84,7 @@ const AddBenefits: React.FC = () => {
     };
 
     const handleCancel = () => {
-        navigate(`/companies/${id}`);
+        navigate(`/companies/${publicId}`);
     };
 
     const handleSubmit = async () => {
@@ -127,7 +127,7 @@ const AddBenefits: React.FC = () => {
             await dispatch(submitCompanyBenefits({ companyId, benefitsData: payload })).unwrap();
             dispatch(fetchCompanyBenefits(companyId));
             showToast('Benefits review submitted successfully!', 'success');
-            navigate(`/companies/${id}`);
+            navigate(`/companies/${publicId}`);
         } catch (error) {
             console.error('Failed to submit benefits review:', error);
             showToast('Failed to submit benefits review. Please try again.', 'error');

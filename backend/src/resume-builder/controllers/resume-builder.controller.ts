@@ -26,6 +26,8 @@ import { CreateResumeDto } from '../dto/create-resume.dto';
 import { UpdateResumeDto } from '../dto/update-resume.dto';
 import { SwitchTemplateDto } from '../dto/switch-template.dto';
 import { ResumeListItemDto } from '../dto/resume-list-item.dto';
+import { CreateVersionDto } from '../dto/create-version.dto';
+import { UpdateVersionDto } from '../dto/update-version.dto';
 
 @Controller('resume-builder/resumes')
 @UseGuards(ClerkAuthGuard)
@@ -101,8 +103,11 @@ export class ResumeBuilderController {
                     file_name: resume.file_name,
                     completeness_percent: resume.completeness_percent,
                     is_default: resume.is_default,
+                    is_manual: resume.is_manual,
+                    is_version: resume.is_version,
                     template_id: resume.template_id,
                     version: resume.version,
+                    status: resume.status || 'draft',
                     created_at: resume.created_on,
                     updated_at: resume.updated_on,
                 })),
@@ -186,6 +191,7 @@ export class ResumeBuilderController {
                     educations: resume.educations,
                     projects: resume.projects,
                     certifications: resume.certifications,
+                    publications: resume.publications,
                     profile_skills: resume.profile_skills,
                     user: resume.user,
                     created_at: resume.created_on,
@@ -382,8 +388,11 @@ export class ResumeBuilderController {
                 throw new NotFoundException('User not found');
             }
 
-            const pdf = await this.resumeBuilderService.downloadPDF(user.id, id);
+            const pdf = await this.resumeBuilderService.downloadPDF(user.id, id, undefined, req.body?.font);
             const resume = await this.resumeBuilderService.getResumeById(user.id, id);
+
+            // Mark resume as downloaded
+            await this.resumeBuilderService.updateResumeStatus(user.id, id, 'downloaded');
 
             const filename = `${resume.file_name || resume.headline || 'Resume'}_${id}.pdf`;
 
@@ -423,8 +432,11 @@ export class ResumeBuilderController {
                 throw new NotFoundException('User not found');
             }
 
-            const docx = await this.resumeBuilderService.downloadDOCX(user.id, id);
+            const docx = await this.resumeBuilderService.downloadDOCX(user.id, id, undefined, req.body?.font);
             const resume = await this.resumeBuilderService.getResumeById(user.id, id);
+
+            // Mark resume as downloaded
+            await this.resumeBuilderService.updateResumeStatus(user.id, id, 'downloaded');
 
             const filename = `${resume.file_name || resume.headline || 'Resume'}_${id}.docx`;
 
@@ -440,6 +452,134 @@ export class ResumeBuilderController {
                 throw error;
             }
             throw new InternalServerErrorException('Failed to download DOCX');
+        }
+    }
+
+    // ─── Version Control Endpoints ─────────────────────────────────────────────
+
+    /**
+     * Create a version snapshot
+     * POST /api/resume-builder/resumes/:id/versions
+     */
+    @Post(':id/versions')
+    async createVersion(
+        @Param('id', ParseIntPipe) id: number,
+        @Body() dto: CreateVersionDto,
+        @Req() req: any,
+    ) {
+        try {
+            const clerkUserId = req.user?.sub;
+            if (!clerkUserId) throw new UnauthorizedException('User not authenticated');
+            const user = await this.usersService.findByClerkId(clerkUserId);
+            if (!user) throw new NotFoundException('User not found');
+
+            const version = await this.resumeBuilderService.createVersion(user.id, id, dto);
+            return {
+                success: true,
+                data: { id: version.id, version_name: version.version_name, created_on: version.created_on },
+            };
+        } catch (error) {
+            if (error instanceof HttpException) throw error;
+            throw new InternalServerErrorException('Failed to create version');
+        }
+    }
+
+    /**
+     * List versions for a resume
+     * GET /api/resume-builder/resumes/:id/versions
+     */
+    @Get(':id/versions')
+    async getVersions(
+        @Param('id', ParseIntPipe) id: number,
+        @Req() req: any,
+    ) {
+        try {
+            const clerkUserId = req.user?.sub;
+            if (!clerkUserId) throw new UnauthorizedException('User not authenticated');
+            const user = await this.usersService.findByClerkId(clerkUserId);
+            if (!user) throw new NotFoundException('User not found');
+
+            const versions = await this.resumeBuilderService.getVersions(user.id, id);
+            return { success: true, data: versions };
+        } catch (error) {
+            if (error instanceof HttpException) throw error;
+            throw new InternalServerErrorException('Failed to fetch versions');
+        }
+    }
+
+    /**
+     * Get full content of a version
+     * GET /api/resume-builder/resumes/:id/versions/:versionId
+     */
+    @Get(':id/versions/:versionId')
+    async getVersionContent(
+        @Param('id', ParseIntPipe) id: number,
+        @Param('versionId', ParseIntPipe) versionId: number,
+        @Req() req: any,
+    ) {
+        try {
+            const clerkUserId = req.user?.sub;
+            if (!clerkUserId) throw new UnauthorizedException('User not authenticated');
+            const user = await this.usersService.findByClerkId(clerkUserId);
+            if (!user) throw new NotFoundException('User not found');
+
+            const content = await this.resumeBuilderService.getVersionContent(user.id, id, versionId);
+            return { success: true, data: content };
+        } catch (error) {
+            if (error instanceof HttpException) throw error;
+            throw new InternalServerErrorException('Failed to fetch version content');
+        }
+    }
+
+    /**
+     * Update version name/description
+     * PUT /api/resume-builder/resumes/:id/versions/:versionId
+     */
+    @Put(':id/versions/:versionId')
+    async updateVersion(
+        @Param('id', ParseIntPipe) id: number,
+        @Param('versionId', ParseIntPipe) versionId: number,
+        @Body() dto: UpdateVersionDto,
+        @Req() req: any,
+    ) {
+        try {
+            const clerkUserId = req.user?.sub;
+            if (!clerkUserId) throw new UnauthorizedException('User not authenticated');
+            const user = await this.usersService.findByClerkId(clerkUserId);
+            if (!user) throw new NotFoundException('User not found');
+
+            const version = await this.resumeBuilderService.updateVersion(user.id, id, versionId, dto);
+            return {
+                success: true,
+                data: { id: version.id, version_name: version.version_name, version_description: version.version_description },
+            };
+        } catch (error) {
+            if (error instanceof HttpException) throw error;
+            throw new InternalServerErrorException('Failed to update version');
+        }
+    }
+
+    /**
+     * Delete a version
+     * DELETE /api/resume-builder/resumes/:id/versions/:versionId
+     */
+    @Delete(':id/versions/:versionId')
+    async deleteVersion(
+        @Param('id', ParseIntPipe) id: number,
+        @Param('versionId', ParseIntPipe) versionId: number,
+        @Req() req: any,
+    ) {
+        try {
+            const clerkUserId = req.user?.sub;
+            if (!clerkUserId) throw new UnauthorizedException('User not authenticated');
+            const user = await this.usersService.findByClerkId(clerkUserId);
+            if (!user) throw new NotFoundException('User not found');
+
+            await this.resumeBuilderService.deleteVersion(user.id, id, versionId);
+            return { success: true, message: 'Version deleted' };
+        } catch (error) {
+            if (error instanceof HttpException) throw error;
+            throw new InternalServerErrorException('Failed to delete version');
         }
     }
 }

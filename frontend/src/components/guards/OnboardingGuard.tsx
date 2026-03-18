@@ -1,4 +1,4 @@
-// import { Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useOnboarding } from '../../context/OnboardingContext';
 
 /**
@@ -6,7 +6,7 @@ import { useOnboarding } from '../../context/OnboardingContext';
  * Redirects to dashboard if onboarding is already completed
  */
 const OnboardingGuard = ({ children }: { children: React.ReactNode }) => {
-    const { loading } = useOnboarding();
+    const { loading, isOnboardingCompleted } = useOnboarding();
 
     // Show loading state while checking onboarding status
     if (loading) {
@@ -20,11 +20,10 @@ const OnboardingGuard = ({ children }: { children: React.ReactNode }) => {
         );
     }
 
-    // TEMPORARILY DISABLED FOR TESTING - Allow access to onboarding anytime
     // Redirect to dashboard if onboarding is completed
-    // if (isOnboardingCompleted) {
-    //     return <Navigate to="/dashboard" replace />;
-    // }
+    if (isOnboardingCompleted) {
+        return <Navigate to="/dashboard" replace />;
+    }
 
     return children;
 };

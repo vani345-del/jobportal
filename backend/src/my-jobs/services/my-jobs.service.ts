@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull } from 'typeorm';
 import { Job } from '../entities/job.entity';
 import { RawJob } from '../../schedulingjobs/jobs/entities/raw-job.entity';
+import { Resume } from '../../profile/entities/resume.entity';
 import { JobStatus } from '../dto/update-job-status.dto';
 import { TabFilter } from '../dto/job-filters.dto';
 import { JobSummaryDto } from '../dto/job-summary.dto';
@@ -22,6 +23,8 @@ export class MyJobsService {
         private jobRepository: Repository<Job>,
         @InjectRepository(RawJob)
         private rawJobRepository: Repository<RawJob>,
+        @InjectRepository(Resume)
+        private resumeRepository: Repository<Resume>,
     ) { }
 
     /**
@@ -212,18 +215,41 @@ export class MyJobsService {
      * Get summary counts for user's tracked jobs
      */
     async getSummary(userId: number): Promise<JobSummaryDto> {
-        const [totalTracked, applicationsSubmitted, interviewStage] =
+        const [totalTracked, applicationsSubmitted, interviewStage, viewedCount, resumeCount] =
             await Promise.all([
                 this.jobRepository.count({ where: { userId } }),
                 this.jobRepository.count({ where: { userId, applied: true } }),
                 this.jobRepository.count({ where: { userId, interviewed: true } }),
+                this.jobRepository.count({ where: { userId, viewed: true } }),
+                this.resumeRepository.count({ where: { user_id: userId } }),
             ]);
 
         return {
             totalTracked,
             applicationsSubmitted,
             interviewStage,
+            hasResume: resumeCount > 0,
+            hasViewedJob: viewedCount > 0,
+            hasApplied: applicationsSubmitted > 0,
+            hasInterviewed: interviewStage > 0,
         };
+    }
+
+    /**
+     * Mark a job as viewed
+     */
+    async markViewed(userId: number, jobId: number): Promise<void> {
+        const job = await this.jobRepository.findOne({ where: { id: jobId, userId } });
+        if (!job) {
+            throw new NotFoundException({
+                success: false,
+                statusCode: 404,
+                message: 'Job tracking entry not found',
+            });
+        }
+        job.viewed = true;
+        job.lastViewedDate = new Date();
+        await this.jobRepository.save(job);
     }
 
     /**
@@ -267,6 +293,7 @@ export class MyJobsService {
         // Create a new Job entry (cp.jobs) by copying data from RawJob with truncation for safety
         const newJob = this.jobRepository.create({
             apiJobId: originalJob.api_job_id ? String(originalJob.api_job_id).substring(0, 100) : undefined,
+            rawJobPublicId: originalJob.publicId || null,
             userId: userId,
             jobLink: originalJob.job_link,
             companyName: (originalJob.company?.company_name || originalJob.role || 'Unknown Company').substring(0, 200),

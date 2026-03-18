@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
-import { AlertCircle, Home, ChevronRight } from 'lucide-react';
+import { AlertCircle, Home, ChevronRight, Flag } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import JobDetailsHeader from '../../../components/job-seeker/jobs/JobDetailsHeader';
@@ -13,6 +13,8 @@ import FreshCareerPicksWidget from '../../../components/job-seeker/jobs/FreshCar
 import JobDetailsLoadingSkeleton from '../../../components/job-seeker/jobs/JobDetailsLoadingSkeleton';
 import { ConfirmationPopup } from '../my-jobs/components/ConfirmationPopup';
 import { SuccessToast } from '../my-jobs/components/SuccessToast';
+import ReportJobModal from '../../../components/job-seeker/jobs/ReportJobModal';
+import { reportJobApi } from './api/reportJobApi';
 import type { RootState, AppDispatch } from '../../../store';
 import {
     fetchJobById,
@@ -38,7 +40,7 @@ import {
 } from '../../../store/slices/cover-letters/wizardSlice';
 
 export default function JobDetailsPage() {
-    const { id } = useParams<{ id: string }>();
+    const { publicId } = useParams<{ publicId: string }>();
     const navigate = useNavigate();
     const location = useLocation();
     const dispatch = useDispatch<AppDispatch>();
@@ -57,21 +59,21 @@ export default function JobDetailsPage() {
     const [isApplying, setIsApplying] = useState(false);
     const [isBookmarked, setIsBookmarked] = useState(false);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const [showReportModal, setShowReportModal] = useState(false);
+    const [isReporting, setIsReporting] = useState(false);
 
     // Validate job ID and fetch data
     useEffect(() => {
-        if (!id || isNaN(parseInt(id)) || parseInt(id) <= 0) {
+        if (!publicId) {
             navigate('/jobs', { replace: true });
             return;
         }
 
-        const jobId = parseInt(id);
-        
         // If we navigated from "My Jobs", use the cached tracking job and map its camelCase properties to snake_case
         if (location.state?.trackedJob) {
             const tracked = location.state.trackedJob;
             const mappedRawJob = {
-                id: jobId,
+                id: tracked.id,
                 api_job_id: tracked.apiJobId,
                 job_link: tracked.jobLink,
                 company_name: tracked.companyName,
@@ -113,7 +115,7 @@ export default function JobDetailsPage() {
             };
             dispatch(setSelectedJob(mappedRawJob));
         } else {
-            dispatch(fetchJobById(jobId));
+            dispatch(fetchJobById(publicId));
         }
 
         dispatch(fetchRecommendedJobs(5));
@@ -125,7 +127,7 @@ export default function JobDetailsPage() {
                 dispatch(fetchMyJobs({ token }));
             }
         })();
-    }, [id, dispatch, navigate, getToken]);
+    }, [publicId, dispatch, navigate, getToken]);
 
     // Fetch similar jobs when selectedJob loads
     useEffect(() => {
@@ -397,8 +399,28 @@ export default function JobDetailsPage() {
     };
 
     // Handle recommended job click
-    const handleRecommendedJobClick = (jobId: number) => {
-        navigate(`/jobs/${jobId}`);
+    const handleRecommendedJobClick = (publicId: string | number) => {
+        navigate(`/jobs/${publicId}`);
+    };
+
+    // Handle Report Job
+    const handleReportJob = async (reason: string) => {
+        if (!selectedJob) return;
+        setIsReporting(true);
+        try {
+            const token = await getToken();
+            if (!token) {
+                setToast({ message: 'Authentication required', type: 'error' });
+                return;
+            }
+            await reportJobApi.reportJob(selectedJob.id, reason, token);
+            setShowReportModal(false);
+            setToast({ message: 'Your report has been submitted Successfully', type: 'success' });
+        } catch {
+            setToast({ message: 'Failed to submit report. Please try again.', type: 'error' });
+        } finally {
+            setIsReporting(false);
+        }
     };
 
     // Error state
@@ -418,7 +440,7 @@ export default function JobDetailsPage() {
                             <p className="text-gray-600 mb-6">{jobsState.error || 'Job not found'}</p>
                             <div className="flex gap-3 justify-center">
                                 <button
-                                    onClick={() => dispatch(fetchJobById(parseInt(id!)))}
+                                    onClick={() => dispatch(fetchJobById(publicId!))}
                                     className="px-6 py-2 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-colors"
                                 >
                                     Try Again
@@ -506,24 +528,33 @@ export default function JobDetailsPage() {
                             />
                         </motion.div>
 
-                        {/* Job Match Keywords - Conditional */}
-                        {selectedJob.skills && selectedJob.skills.length > 0 && (
-                            <motion.div
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.3, delay: 0.1 }}
-                            >
-                                <JobMatchKeywords skills={selectedJob.skills} maxDisplay={15} />
-                            </motion.div>
-                        )}
-
-                        {/* Job Details Content */}
+                        {/* Unified Job Details Section */}
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.3, delay: 0.2 }}
+                            transition={{ duration: 0.3, delay: 0.1 }}
+                            className="bg-white rounded-[1.5rem] border border-gray-100 p-6 md:p-8 relative"
                         >
-                            <JobDetailsContent job={selectedJob} />
+                            <div className="space-y-10">
+                                {/* Job Match Keywords */}
+                                {selectedJob.skills && selectedJob.skills.length > 0 && (
+                                    <JobMatchKeywords skills={selectedJob.skills} maxDisplay={15} />
+                                )}
+
+                                {/* Job Details Content */}
+                                <JobDetailsContent job={selectedJob} />
+                            </div>
+
+                            {/* Relocated Report Button */}
+                            <div className="mt-12 pt-6 border-t border-gray-50 flex justify-end">
+                                <button
+                                    onClick={() => setShowReportModal(true)}
+                                    className="flex items-center gap-2 text-xs font-bold text-red-400 hover:text-red-600 transition-all uppercase tracking-wider group bg-red-50/50 hover:bg-red-50 px-4 py-2 rounded-lg"
+                                >
+                                    <Flag size={14} className="fill-red-400 group-hover:fill-red-600" />
+                                    Report this job
+                                </button>
+                            </div>
                         </motion.div>
 
                         {/* Similar Jobs - Conditional */}
@@ -561,6 +592,14 @@ export default function JobDetailsPage() {
                     </div>
                 </div>
             </div>
+
+            {/* Report Job Modal */}
+            <ReportJobModal
+                isOpen={showReportModal}
+                onClose={() => setShowReportModal(false)}
+                onSubmit={handleReportJob}
+                isSubmitting={isReporting}
+            />
 
             {/* Application Confirmation Popup */}
             {showApplicationConfirmation && (

@@ -6,7 +6,7 @@ import headpanda from '../../assets/homepage/headpanda.png';
 const grass = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770112922/grass_s8tbce.png";
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-async function startPayPalCheckout(planId: number, token: string) {
+async function startCheckout(planId: number, token: string) {
     const res = await fetch(`${API_URL}/api/subscriptions/create-order`, {
         method: 'POST',
         headers: {
@@ -21,10 +21,10 @@ async function startPayPalCheckout(planId: number, token: string) {
     }
     const order = await res.json();
 
-    if (order.approvalUrl) {
-        window.location.href = order.approvalUrl;
+    if (order.redirectUrl) {
+        window.location.href = order.redirectUrl;
     } else {
-        throw new Error('No approval URL returned from backend');
+        throw new Error('No redirect URL returned from backend');
     }
 }
 
@@ -82,7 +82,7 @@ export default function CareerCta() {
         try {
             const token = await getToken();
             if (!token) throw new Error('No auth token');
-            await startPayPalCheckout(planId, token);
+            await startCheckout(planId, token);
         } catch (e: any) {
             alert(e.message);
         }

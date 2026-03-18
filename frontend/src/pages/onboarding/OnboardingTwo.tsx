@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@clerk/clerk-react';
 import { useOnboarding } from '../../context/OnboardingContext';
+import { API_BASE_URL } from '../../config/api';
 import ProgressBar from '../../components/onboarding/ProgressBar';
 import OnboardingHeader from '../../components/onboarding/OnboardingHeader';
 import LocationInput from '../../components/job-seeker/common/LocationInput';
 import ChipInput from '../../components/ChipInput';
+import axios from 'axios';
 import logo from '../../assets/blacklogo1.png';
 
 // Task 5.4: Pure helper — exported for property-based testing
@@ -20,6 +23,7 @@ const VISA_OPTIONS = ['F-1', 'OPT', 'H-1B', 'Green Card', 'Citizen', 'TN', 'L-1'
 // Task 5.1: OnboardingTwo with all required local state
 const OnboardingTwo = () => {
     const navigate = useNavigate();
+    const { getToken } = useAuth();
     const { updateOnboardingData, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
 
     useEffect(() => {
@@ -49,22 +53,45 @@ const OnboardingTwo = () => {
     const [expiryDate, setExpiryDate] = useState('');
     const [requiresH1b, setRequiresH1b] = useState(false);
     const [dateError, setDateError] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [apiError, setApiError] = useState('');
 
-    // Task 5.6: handleNext — validate, update context, navigate
-    const handleNext = () => {
+    // Task 3.7: handleNext — validate, call backend, update context, navigate
+    const handleNext = async () => {
         const error = validateDateRange(startDate, expiryDate);
         if (error) {
             setDateError(error);
             return;
         }
-        updateOnboardingData('location', locationObj);
-        updateOnboardingData('visa', {
-            statuses: visaStatuses,
-            startDate,
-            expiryDate,
-            requiresH1bSponsorship: requiresH1b,
-        });
-        navigate('/onboarding/step-3');
+        setIsSubmitting(true);
+        setApiError('');
+        try {
+            const token = await getToken();
+            await axios.post(
+                `${API_BASE_URL}/api/auth/onboarding/work-auth`,
+                {
+                    location: locationObj,
+                    visaStatuses,
+                    startDate,
+                    expiryDate,
+                    requiresH1bSponsorship: requiresH1b,
+                },
+                {
+                    headers: { Authorization: `Bearer ${token}` },
+                }
+            );
+            updateOnboardingData('location', locationObj);
+            updateOnboardingData('visa', {
+                statuses: visaStatuses,
+                startDate,
+                expiryDate,
+                requiresH1bSponsorship: requiresH1b,
+            });
+            navigate('/onboarding/step-3');
+        } catch {
+            setApiError('Failed to save your work authorization. Please try again.');
+            setIsSubmitting(false);
+        }
     };
 
     // Task 5.7: Skip — navigate without saving
@@ -174,6 +201,7 @@ const OnboardingTwo = () => {
                                 id="visa-expiry-date"
                                 type="date"
                                 value={expiryDate}
+                                min={startDate || undefined}
                                 onChange={(e) => {
                                     setExpiryDate(e.target.value);
                                     setDateError('');
@@ -227,11 +255,19 @@ const OnboardingTwo = () => {
 
                     <button
                         onClick={handleNext}
-                        className="px-6 sm:px-8 md:px-10 lg:px-12 2xl:px-16 py-2 sm:py-2.5 md:py-3 lg:py-3.5 2xl:py-4 bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-lg shadow-lg text-sm sm:text-base md:text-lg lg:text-xl 2xl:text-2xl transition-colors"
+                        disabled={isSubmitting}
+                        className="px-6 sm:px-8 md:px-10 lg:px-12 2xl:px-16 py-2 sm:py-2.5 md:py-3 lg:py-3.5 2xl:py-4 bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-lg shadow-lg text-sm sm:text-base md:text-lg lg:text-xl 2xl:text-2xl transition-colors disabled:opacity-50"
                     >
-                        Next
+                        {isSubmitting ? 'Saving...' : 'Next'}
                     </button>
                 </div>
+
+                {/* Task 3.7: Inline API error */}
+                {apiError && (
+                    <p className="text-sm text-red-600 text-center" role="alert">
+                        {apiError}
+                    </p>
+                )}
             </div>
         </div>
     );

@@ -19,6 +19,40 @@ export class Resume {
     @JoinColumn({ name: 'user_id' })
     user: User;
 
+    // Personal info columns (stored per-resume, mapped from cp.resumes table)
+    @Column({ type: 'varchar', nullable: true })
+    first_name: string | null;
+
+    @Column({ type: 'varchar', nullable: true })
+    last_name: string | null;
+
+    @Column({ type: 'varchar', nullable: true })
+    country_code: string | null;
+
+    @Column({ type: 'varchar', nullable: true })
+    mobile_no: string | null;
+
+    @Column({ type: 'varchar', nullable: true })
+    email: string | null;
+
+    @Column({ type: 'varchar', nullable: true })
+    linkedin_url: string | null;
+
+    @Column({ type: 'varchar', nullable: true })
+    website_url: string | null;
+
+    @Column({ type: 'varchar', nullable: true })
+    github_url: string | null;
+
+    @Column({ type: 'varchar', nullable: true })
+    city: string | null;
+
+    @Column({ type: 'varchar', nullable: true })
+    state: string | null;
+
+    @Column({ type: 'varchar', nullable: true })
+    country: string | null;
+
     @Column({ name: 'headline', nullable: true })
     headline: string;
 
@@ -52,9 +86,26 @@ export class Resume {
     @Column({ name: 'parsing_failed', default: false, nullable: true })
     parsing_failed: boolean;
 
+    // Version control columns
+    @Column({ name: 'is_version', type: 'boolean', default: false })
+    is_version: boolean;
+
+    @Column({ name: 'parent_resume_id', type: 'bigint', nullable: true })
+    parent_resume_id: number | null;
+
+    @Column({ name: 'version_name', type: 'varchar', length: 150, nullable: true })
+    version_name: string | null;
+
+    @Column({ name: 'version_description', type: 'text', nullable: true })
+    version_description: string | null;
+
     // Latest ATS analysis score for this resume (0-100). Optional.
     @Column({ name: 'ats_score', type: 'integer', nullable: true })
     ats_score: number | null;
+
+    // Resume lifecycle status: draft | downloaded
+    @Column({ name: 'status', type: 'varchar', length: 20, default: 'draft' })
+    status: string;
 
     // Full ATS analysis report stored as JSON string. Optional.
     @Column({ name: 'ats_report', type: 'text', nullable: true })

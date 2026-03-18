@@ -22,6 +22,7 @@ import { useAutoSave } from '../hooks/useAutoSave';
  * Available fonts for the resume.
  */
 const AVAILABLE_FONTS = [
+    'Roboto',
     'Arial',
     'Times New Roman',
     'Georgia',
@@ -131,7 +132,7 @@ const EditorControls: React.FC<EditorControlsProps> = ({
         setFinishError(null);
         try {
             // First save any pending changes
-            triggerSave();
+            await triggerSave();
             const token = await getToken();
             if (!token) throw new Error('Authentication required');
 

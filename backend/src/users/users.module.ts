@@ -9,6 +9,11 @@ import { UserSubscription } from './entities/user-subscription.entity';
 import { Resume } from '../profile/entities/resume.entity';
 import { SubscriptionConfiguration } from './entities/subscription-configuration.entity';
 import { Referral } from './entities/referral.entity';
+import { WorkAuthorizationType } from '../profile/entities/work-authorization-type.entity';
+import { UserWorkAuthorization } from '../profile/entities/user-work-authorization.entity';
+import { UserWorkAuthSummary } from '../profile/entities/user-work-auth-summary.entity';
+import { UserTargetRole } from '../profile/entities/user-target-role.entity';
+import { UserTargetCompany } from '../profile/entities/user-target-company.entity';
 
 @Module({
   imports: [
@@ -20,6 +25,11 @@ import { Referral } from './entities/referral.entity';
       Resume,
       SubscriptionConfiguration,
       Referral,
+      WorkAuthorizationType,
+      UserWorkAuthorization,
+      UserWorkAuthSummary,
+      UserTargetRole,
+      UserTargetCompany,
     ]),
   ],
   controllers: [UsersController],

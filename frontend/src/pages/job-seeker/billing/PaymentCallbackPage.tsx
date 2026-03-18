@@ -26,11 +26,41 @@ export default function PaymentCallbackPage() {
                 return;
             }
             hasFiredRef.current = true;
-            const token = searchParams.get('token');
-            const planId = searchParams.get('planId');
-            const payerId = searchParams.get('PayerID');
 
-            if (!token || !planId) {
+            // Auto-detect provider from URL params
+            const sessionId = searchParams.get('session_id');
+            const razorpayPaymentId = searchParams.get('razorpay_payment_id');
+            const token = searchParams.get('token');
+
+            let planId: string | null = null;
+            let paymentDetails: Record<string, any>;
+
+            if (sessionId) {
+                // Stripe callback
+                planId = searchParams.get('planId');
+                paymentDetails = { sessionId };
+            } else if (razorpayPaymentId) {
+                // Razorpay callback
+                planId = searchParams.get('planId');
+                paymentDetails = {
+                    razorpay_payment_id: razorpayPaymentId,
+                    razorpay_order_id: searchParams.get('razorpay_order_id'),
+                    razorpay_signature: searchParams.get('razorpay_signature'),
+                };
+            } else if (token) {
+                // PayPal callback (existing behavior)
+                planId = searchParams.get('planId');
+                paymentDetails = {
+                    orderID: token,
+                    payerId: searchParams.get('PayerID'),
+                };
+            } else {
+                setStatus('error');
+                setMessage('Invalid payment callback. Missing required parameters.');
+                return;
+            }
+
+            if (!planId) {
                 setStatus('error');
                 setMessage('Invalid payment callback. Missing required parameters.');
                 return;
@@ -46,10 +76,7 @@ export default function PaymentCallbackPage() {
                     },
                     body: JSON.stringify({
                         planId: parseInt(planId),
-                        paymentDetails: {
-                            orderID: token,
-                            payerId,
-                        },
+                        paymentDetails,
                     }),
                 });
 

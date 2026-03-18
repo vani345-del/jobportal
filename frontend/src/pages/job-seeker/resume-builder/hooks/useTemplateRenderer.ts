@@ -127,7 +127,9 @@ const renderEducations = (educations: Education[]): string => {
     if (!educations || educations.length === 0) return '';
 
     return educations.map(edu => {
-        const dateRange = `${formatDate(edu.start_date)} - ${formatDate(edu.end_date)}`;
+        const start = formatDate(edu.start_date);
+        const end = formatDate(edu.end_date);
+        const dateRange = start && end ? `${start} - ${end}` : start || end || '';
 
         return `
             <div class="education-item">
@@ -136,7 +138,7 @@ const renderEducations = (educations: Education[]): string => {
                     <span class="field">${sanitizeUserInput(edu.field_of_study)}</span>
                 </div>
                 <div class="institution">${sanitizeUserInput(edu.institution)}</div>
-                <div class="education-dates">${sanitizeUserInput(dateRange)}</div>
+                ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
                 ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
             </div>
         `.trim();
@@ -249,16 +251,18 @@ const renderCertifications = (certifications: Certification[]): string => {
     if (!certifications || certifications.length === 0) return '';
 
     return certifications.map(cert => {
-        const dateInfo = cert.expiry_date
+        const dateInfo = cert.issue_date && cert.expiry_date
             ? `${formatDate(cert.issue_date)} - ${formatDate(cert.expiry_date)}`
-            : formatDate(cert.issue_date);
+            : cert.issue_date
+                ? formatDate(cert.issue_date)
+                : '';
 
         return `
             <div class="certification-item">
                 <div class="certification-header">
                     <strong>${sanitizeUserInput(cert.name)}</strong>
                 </div>
-                <div class="certification-issuer">${sanitizeUserInput(cert.issuer)}</div>
+                ${cert.issuer ? `<div class="certification-issuer">${sanitizeUserInput(cert.issuer)}</div>` : ''}
                 ${dateInfo ? `<div class="certification-dates">${sanitizeUserInput(dateInfo)}</div>` : ''}
                 ${cert.credential_id ? `<div class="credential-id">Credential ID: ${sanitizeUserInput(cert.credential_id)}</div>` : ''}
                 ${cert.credential_url ? `<a href="${sanitizeUserInput(cert.credential_url)}" class="credential-link">View Credential</a>` : ''}
@@ -420,6 +424,47 @@ const getPreviewStyles = (selectedFont?: string): string => {
 };
 
 /**
+ * Inline SVG icon builders for contact fields.
+ * Returns an empty string if value is empty so nothing is rendered.
+ */
+const withIcon = (svgPath: string, value: string, extraSvg?: string): string => {
+    if (!value) return '';
+    const icon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;margin-right:3px;flex-shrink:0;" width="11" height="11">${svgPath}${extraSvg || ''}</svg>`;
+    return `<span style="display:inline-flex;align-items:center;gap:2px;">${icon}${value}</span>`;
+};
+
+const phoneIcon = (v: string) => withIcon(
+    '<path d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2C8.716 21 3 15.284 3 8V5z"/>',
+    v
+);
+
+const emailIcon = (v: string) => withIcon(
+    '<path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>',
+    v
+);
+
+const linkedinIcon = (v: string) => withIcon(
+    '<path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6z"/><rect x="2" y="9" width="4" height="12"/>',
+    v,
+    '<circle cx="4" cy="4" r="2"/>'
+);
+
+const websiteIcon = (v: string) => withIcon(
+    '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/>',
+    v
+);
+
+const githubIcon = (v: string) => withIcon(
+    '<path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/>',
+    v
+);
+
+const addressIcon = (v: string) => withIcon(
+    '<path d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>',
+    v
+);
+
+/**
  * Builds a placeholder map from resume content.
  */
 const buildPlaceholderMap = (content: ResumeContent): Record<string, string> => {
@@ -430,16 +475,25 @@ const buildPlaceholderMap = (content: ResumeContent): Record<string, string> => 
         .filter(Boolean)
         .join(' ');
 
+    const rawPhone = sanitizeUserInput(personal_info.phone);
+    const rawEmail = sanitizeUserInput(personal_info.email);
+    const rawLinkedin = sanitizeUserInput(personal_info.linkedin);
+    const rawGithub = sanitizeUserInput(personal_info.github);
+    const rawWebsite = sanitizeUserInput(personal_info.website);
+    const rawAddress = sanitizeUserInput(personal_info.address);
+
     return {
         full_name: sanitizeUserInput(fullName),
         first_name: sanitizeUserInput(personal_info.first_name),
         last_name: sanitizeUserInput(personal_info.last_name),
         headline: sanitizeUserInput(personal_info.headline),
-        email: sanitizeUserInput(personal_info.email),
-        phone: sanitizeUserInput(personal_info.phone),
-        linkedin: sanitizeUserInput(personal_info.linkedin),
-        website: sanitizeUserInput(personal_info.website),
-        address: sanitizeUserInput(personal_info.address),
+        // Contact fields get icon + text so they render with icons in the preview
+        email: emailIcon(rawEmail) || rawEmail,
+        phone: phoneIcon(rawPhone) || rawPhone,
+        linkedin: linkedinIcon(rawLinkedin) || rawLinkedin,
+        github: githubIcon(rawGithub) || rawGithub,
+        website: websiteIcon(rawWebsite) || rawWebsite,
+        address: addressIcon(rawAddress) || rawAddress,
         summary: sanitizeUserInput(summary),
         experiences: renderExperiences(experiences),
         educations: renderEducations(educations),
@@ -609,6 +663,24 @@ export const useTemplateRenderer = (
             renderedPreview: rendered.substring(0, 300),
         });
 
+        // If template doesn't have a {{certifications}} placeholder but we have certifications content,
+        // inject a certifications section before </body> so users can see it
+        if (!templateHtml.includes('{{certifications}}') && content?.certifications && content.certifications.length > 0) {
+            const certHtml = renderCertifications(content.certifications);
+            if (certHtml) {
+                const certSection = `
+                    <section data-section="certifications">
+                        <h2>Certifications</h2>
+                        ${certHtml}
+                    </section>`;
+                if (rendered.includes('</body>')) {
+                    rendered = rendered.replace('</body>', `${certSection}</body>`);
+                } else {
+                    rendered += certSection;
+                }
+            }
+        }
+
         // If template doesn't have a {{publications}} placeholder but we have publications content,
         // inject a publications section before </body> so users can see it
         if (!templateHtml.includes('{{publications}}') && content?.publications && content.publications.length > 0) {
@@ -630,11 +702,36 @@ export const useTemplateRenderer = (
         // Remove any remaining unresolved placeholders (replace with empty string)
         rendered = rendered.replace(/\{\{\w+\}\}/g, '');
 
-        // Clean up dangling pipes left by empty contact info
-        rendered = rendered.replace(/\|\s*\|/g, '|');
-        rendered = rendered.replace(/>\s*\|\s*</g, '><');
-        rendered = rendered.replace(/>\s*\|\s*/g, '>');
-        rendered = rendered.replace(/\s*\|\s*</g, '<');
+        // Remove empty headline / title divs (class="headline" or class="title") with nothing inside
+        rendered = rendered.replace(/<div\s+class="(headline|title)"[^>]*>\s*<\/div>/gi, '');
+        rendered = rendered.replace(/<div\s+class="(headline|title)"[^>]*>\s*<\/div>/gi, '');
+
+        // Remove empty <span> elements in contact rows (spans that are just whitespace)
+        rendered = rendered.replace(/<span[^>]*>\s*<\/span>/gi, '');
+
+        // Clean up dangling pipes left by empty contact info fields
+        // Replace multiple pipes with a single pipe
+        rendered = rendered.replace(/(\s*\|\s*){2,}/g, ' | ');
+
+        // Clean up dangling bullet separators • left by empty fields
+        // Replace multiple bullets with a single bullet
+        rendered = rendered.replace(/(\s*•\s*){2,}/g, ' • ');
+
+        // Clean up dangling <br> tags left by empty fields
+        // Replace multiple <br> with a single <br>
+        rendered = rendered.replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
+
+        // Remove trailing/leading separators in contact spans (| or • or <br>) at start/end of contact div
+        rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*[|•]\s*/gi, '$1');
+        rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*<br\s*\/?>\s*/gi, '$1');
+
+        rendered = rendered.replace(/\s*[|•]\s*(<\/div>)/gi, '$1');
+        rendered = rendered.replace(/\s*<br\s*\/?>\s*(<\/div>)/gi, '$1');
+
+        // Aggressively remove stray bullets inside empty spans or between empty elements
+        rendered = rendered.replace(/>\s*[|•]\s*</g, '><');
+        rendered = rendered.replace(/>\s*[|•]\s*$/g, '>');
+        rendered = rendered.replace(/(<span[^>]*>)\s*[|•]\s*(<\/span>)/gi, '$1$2');
 
         // Remove empty sections and hidden sections from the preview
         // This ensures no empty headings are visible
@@ -660,6 +757,8 @@ export const useTemplateRenderer = (
                 'head',
                 'body',
                 'style',
+                'link',
+                'meta',
                 'div',
                 'p',
                 'h1',
@@ -674,16 +773,21 @@ export const useTemplateRenderer = (
                 'b',
                 'i',
                 'br',
+                'hr',
                 'ul',
                 'ol',
                 'li',
                 'a',
+                'img',
                 'table',
                 'thead',
                 'tbody',
                 'tr',
                 'th',
                 'td',
+                'colgroup',
+                'col',
+                'caption',
                 'section',
                 'article',
                 'header',
@@ -691,8 +795,43 @@ export const useTemplateRenderer = (
                 'nav',
                 'main',
                 'aside',
+                'figure',
+                'figcaption',
+                'dl',
+                'dt',
+                'dd',
+                'abbr',
+                'address',
+                'blockquote',
+                'cite',
+                'code',
+                'pre',
+                'small',
+                'sub',
+                'sup',
+                'time',
+                'mark',
+                // SVG elements for inline icons
+                'svg',
+                'path',
+                'circle',
+                'rect',
+                'line',
+                'polyline',
+                'polygon',
+                'g',
             ],
-            ALLOWED_ATTR: ['class', 'style', 'href', 'target', 'rel', 'data-section'],
+            ALLOWED_ATTR: [
+                'id', 'class', 'style', 'href', 'target', 'rel', 'data-section', 'data-*',
+                'src', 'alt', 'title', 'loading',
+                'type', 'media', 'charset', 'name', 'content',
+                'colspan', 'rowspan', 'scope',
+                'role', 'aria-label', 'aria-hidden',
+                // SVG attributes
+                'viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin',
+                'd', 'cx', 'cy', 'r', 'x', 'y', 'x1', 'y1', 'x2', 'y2',
+                'width', 'height', 'rx', 'ry', 'points',
+            ],
             FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input'],
             FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur'],
         });

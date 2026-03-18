@@ -18,8 +18,10 @@ export const generateReferralLink = createAsyncThunk('referrals/generateLink', a
         const response = await axios.get(getApiUrl('/api/referrals/link'), {
             headers: { Authorization: `Bearer ${token}` }
         });
+        console.log('[Referral] API response:', response.data);
         return response.data;
     } catch (error: any) {
+        console.error('[Referral] API error:', error.response?.status, error.response?.data);
         return rejectWithValue(error.response?.data?.message || 'Failed to generate link');
     }
 });
@@ -38,13 +40,15 @@ export const fetchReferralHistory = createAsyncThunk('referrals/fetchHistory', a
 const referralSlice = createSlice({
     name: 'referrals',
     initialState: {
-        referralLink: null,
+        referralLink: null as string | null,
         totalEarnings: 0,
         activeReferrals: 0,
         conversionRate: 0,
         recentReferrals: [] as any[],
         bonusTierProgress: 0,
         loading: false,
+        linkLoading: false,
+        linkError: null as string | null,
         error: null as string | null
     },
     reducers: {},
@@ -57,31 +61,43 @@ const referralSlice = createSlice({
             state.bonusTierProgress = payload.bonusTierProgress || 0;
             state.error = null;
         });
+        builder.addCase(generateReferralLink.pending, (state) => {
+            state.linkLoading = true;
+            state.linkError = null;
+        });
         builder.addCase(generateReferralLink.fulfilled, (state, action) => {
-            console.log('generateReferralLink fulfilled payload:', action.payload);
+            state.linkLoading = false;
             const payload = action.payload?.data || action.payload || {};
-            let link = payload.link || payload.referralLink || payload.url || null;
+            const code = payload.code || payload.referral_code || null;
 
-            // Dynamically rewrite the link to match the current running domain (localhost vs production)
-            if (link) {
+            if (code) {
+                state.referralLink = `${window.location.origin}/register?ref=${code}`;
+                state.linkError = null;
+            } else if (payload.link) {
+                // Fallback: extract code from the link URL returned by backend
                 try {
-                    const parsedUrl = new URL(link);
-                    // Always use /register route and preserve the query string
-                    link = `${window.location.origin}/register${parsedUrl.search}`;
-                } catch (e) {
-                    if (payload.code) {
-                        link = `${window.location.origin}/register?ref=${payload.code}`;
+                    const url = new URL(payload.link);
+                    const refParam = url.searchParams.get('ref');
+                    if (refParam) {
+                        state.referralLink = `${window.location.origin}/register?ref=${refParam}`;
+                        state.linkError = null;
+                    } else {
+                        state.referralLink = null;
+                        state.linkError = 'No referral code found. Please try again.';
                     }
+                } catch {
+                    state.referralLink = null;
+                    state.linkError = 'No referral code found. Please try again.';
                 }
-            } else if (payload.code) {
-                link = `${window.location.origin}/register?ref=${payload.code}`;
+            } else {
+                state.referralLink = null;
+                state.linkError = 'No referral code found. Please try again.';
             }
-
-            state.referralLink = link;
-            state.error = null;
         });
         builder.addCase(generateReferralLink.rejected, (state, action) => {
-            state.error = action.payload as string || 'Failed to generate referral link';
+            state.linkLoading = false;
+            state.referralLink = null;
+            state.linkError = action.payload as string || 'Failed to generate referral link';
         });
         builder.addCase(fetchReferralHistory.fulfilled, (state, action) => {
             const payload = action.payload?.data || action.payload || [];

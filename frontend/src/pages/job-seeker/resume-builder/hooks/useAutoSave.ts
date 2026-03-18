@@ -10,6 +10,7 @@ import {
     setSaving,
     setSaved,
     setSaveError,
+    setPreviewContent,
     selectIsSaving,
     selectSaveError,
     type ResumeContent,
@@ -46,6 +47,9 @@ const contentToDto = (content: ResumeContent): UpdateResumeDto => {
     const cleanedPersonalInfo = { ...content.personal_info } as any;
     if (!cleanedPersonalInfo.linkedin || cleanedPersonalInfo.linkedin.trim() === '') {
         delete cleanedPersonalInfo.linkedin;
+    }
+    if (!cleanedPersonalInfo.github || cleanedPersonalInfo.github.trim() === '') {
+        delete cleanedPersonalInfo.github;
     }
     if (!cleanedPersonalInfo.website || cleanedPersonalInfo.website.trim() === '') {
         delete cleanedPersonalInfo.website;
@@ -134,9 +138,9 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
     /**
      * Performs the actual save operation with retry logic.
      */
-    const performSave = useCallback(async () => {
+    const performSave = useCallback(async (): Promise<void> => {
         if (!resumeId || isSavingRef.current) {
-            return;
+            return Promise.resolve();
         }
 
         isSavingRef.current = true;
@@ -154,6 +158,8 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
             // Success - reset retry count and update state
             retryCountRef.current = 0;
             dispatch(setSaved());
+            // Auto-refresh preview with the content that was just saved
+            dispatch(setPreviewContent(contentRef.current));
         } catch (error: unknown) {
             console.error('=== Auto-save Error ===');
             console.error('Error object:', error);
@@ -175,23 +181,24 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
 
             const errorMessage = error instanceof Error ? error.message : 'Failed to save changes';
 
-            // Check if we should retry
             if (retryCountRef.current < maxRetries) {
                 const delay = getBackoffDelay(retryCountRef.current);
                 retryCountRef.current += 1;
 
-                // Schedule retry with exponential backoff
-                retryTimeoutRef.current = setTimeout(() => {
-                    isSavingRef.current = false;
-                    performSave();
-                }, delay);
-
                 // Keep saving state during retry
                 dispatch(setSaveError(`Retrying... (attempt ${retryCountRef.current}/${maxRetries})`));
+
+                return new Promise<void>((resolve, reject) => {
+                    retryTimeoutRef.current = setTimeout(() => {
+                        isSavingRef.current = false;
+                        performSave().then(resolve).catch(reject);
+                    }, delay);
+                });
             } else {
                 // Max retries exceeded - report final error
                 retryCountRef.current = 0;
                 dispatch(setSaveError(errorMessage));
+                throw error;
             }
         } finally {
             if (retryCountRef.current === 0) {
@@ -203,13 +210,13 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
     /**
      * Triggers a manual save operation.
      */
-    const triggerSave = useCallback(() => {
+    const triggerSave = useCallback(async (): Promise<void> => {
         // Clear any pending debounce
         if (debounceTimeoutRef.current) {
             clearTimeout(debounceTimeoutRef.current);
             debounceTimeoutRef.current = null;
         }
-        performSave();
+        return performSave();
     }, [performSave]);
 
     // Auto-save effect with debouncing
@@ -236,6 +243,19 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
             }
         };
     }, [enabled, hasUnsavedChanges, resumeId, debounceMs, performSave]);
+
+    // Periodic auto-save every 2 minutes as a safety net
+    useEffect(() => {
+        if (!enabled || !resumeId) return;
+
+        const intervalId = setInterval(() => {
+            if (contentRef.current && !isSavingRef.current) {
+                performSave();
+            }
+        }, 120000); // 2 minutes
+
+        return () => clearInterval(intervalId);
+    }, [enabled, resumeId, performSave]);
 
     // Cleanup retry timeout on unmount
     useEffect(() => {

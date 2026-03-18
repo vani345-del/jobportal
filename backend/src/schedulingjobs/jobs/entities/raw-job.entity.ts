@@ -9,9 +9,12 @@ import {
 } from 'typeorm';
 import { Company } from './company.entity';
 import { Industry } from '../../../profile/entities/industry.entity';
+import { PublicIdMixin } from '../../../common/mixins/public-id.mixin';
+
+const RawJobBase = PublicIdMixin(class { });
 
 @Entity('raw_jobs', { schema: 'api' })
-export class RawJob {
+export class RawJob extends RawJobBase {
   @PrimaryGeneratedColumn()
   id: number;
 

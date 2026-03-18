@@ -143,7 +143,7 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, onStatusChange }) => 
                             <div className="flex flex-col items-end gap-1 shrink-0">
                                 {getStatusBadge()}
                                 <button
-                                    onClick={() => navigate(`/jobs/${job.id}`, { state: { trackedJob: job } })}
+                                    onClick={() => navigate(`/jobs/${job.rawJobPublicId || (job as any).publicId || job.id}`, { state: { trackedJob: job } })}
                                     className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 font-medium mt-1"
                                 >
                                     View Details <ChevronRight size={14} />

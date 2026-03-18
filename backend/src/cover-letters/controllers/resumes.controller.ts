@@ -194,6 +194,13 @@ export class ResumesController {
 
             await this.resumeRepo.save(resume);
 
+            // Set is_default=true if this is the user's only resume
+            const count = await this.resumeRepo.count({ where: { user_id: user.id } });
+            if (count === 1) {
+                resume.is_default = true;
+                await this.resumeRepo.save(resume);
+            }
+
             return {
                 success: true,
                 message: parsedData.parsingFailed

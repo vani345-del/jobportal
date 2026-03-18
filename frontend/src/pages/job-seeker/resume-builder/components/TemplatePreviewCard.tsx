@@ -1,5 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
+import { setSelectedTemplate } from '../../../../store/slices/resume-builder/templatesSlice';
 import type { ResumeTemplate } from '../api/resumeBuilderApi';
 import { useTemplateRenderer } from '../hooks/useTemplateRenderer';
 
@@ -20,6 +22,7 @@ const getTemplateTypeBadge = (templateType: string): { label: string; bgColor: s
 
 const TemplatePreviewCard: React.FC<TemplatePreviewCardProps> = ({ template }) => {
     const navigate = useNavigate();
+    const dispatch = useDispatch();
     const badge = getTemplateTypeBadge(template.template_type);
 
     // Use the same renderer as TemplateSelection page — fills all placeholders with persona sample data
@@ -31,54 +34,52 @@ const TemplatePreviewCard: React.FC<TemplatePreviewCardProps> = ({ template }) =
     );
 
     return (
-        <div className="group bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-lg transition-all flex flex-col pt-5">
-            {/* Header area containing template name and badge */}
-            <div className="flex justify-between items-start mb-3">
-                <h3 className="font-bold text-gray-900 truncate pr-2 text-lg leading-tight">
-                    {template.template_name || 'Template'}
-                </h3>
+        <div className="group relative bg-white border border-gray-200 shadow-sm hover:shadow-lg transition-all flex flex-col overflow-hidden w-full" style={{ aspectRatio: '793 / 1122' }}>
+            
+            {/* Preview Container */}
+            <div className="absolute inset-0 bg-white overflow-hidden">
+                <iframe
+                    srcDoc={renderedHtml}
+                    title={template.template_name}
+                    sandbox="allow-same-origin allow-scripts"
+                    className="absolute top-0 left-0 border-none bg-white origin-top-left pointer-events-none"
+                    style={{
+                        width: '793px',
+                        height: '1122px',
+                        transformOrigin: 'top left',
+                    }}
+                    onLoad={(e) => {
+                        const iframe = e.target as HTMLIFrameElement;
+                        const container = iframe.parentElement;
+                        if (container) {
+                            const scale = container.clientWidth / 793;
+                            iframe.style.transform = `scale(${scale})`;
+                        }
+                    }}
+                />
+            </div>
+
+            {/* Overlay on Hover */}
+            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors pointer-events-none"></div>
+
+            {/* Badges Floating Top Right */}
+            <div className="absolute top-4 right-4 z-10">
                 <span
-                    className="px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase shrink-0"
+                    className="px-4 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase shadow-sm"
                     style={{ backgroundColor: badge.bgColor, color: badge.textColor }}
                 >
                     {badge.label}
                 </span>
             </div>
 
-            {/* Preview Container — uses useTemplateRenderer for rich persona-based preview */}
-            <div className="relative rounded-lg overflow-hidden bg-white mb-4 border border-gray-200 shadow-sm flex-grow" style={{ minHeight: '320px' }}>
-                <div className="absolute inset-0 bg-white overflow-hidden">
-                    <iframe
-                        srcDoc={renderedHtml}
-                        title={template.template_name}
-                        sandbox="allow-same-origin"
-                        className="absolute top-0 left-0 border-none bg-white origin-top-left pointer-events-none"
-                        style={{
-                            width: '793px',
-                            height: '1122px',
-                            transformOrigin: 'top left',
-                        }}
-                        onLoad={(e) => {
-                            const iframe = e.target as HTMLIFrameElement;
-                            const container = iframe.parentElement;
-                            if (container) {
-                                // Scale to fill full width of the container; overflow on height is hidden
-                                const scale = container.clientWidth / 793;
-                                iframe.style.transform = `scale(${scale})`;
-                            }
-                        }}
-                    />
-                </div>
-
-                {/* Overlay on Hover */}
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors"></div>
-            </div>
-
-            {/* Action Button */}
-            <div className="flex justify-center w-full">
+            {/* Action Button Floating Bottom */}
+            <div className="absolute bottom-6 left-0 right-0 flex justify-center w-full z-10 px-8">
                 <button
-                    onClick={() => navigate('/resume-builder/templates')}
-                    className="w-full bg-[#00A36C] text-white px-8 py-2.5 rounded-full text-sm md:text-base font-bold shadow-md hover:bg-[#008f5d] transition-colors"
+                    onClick={() => {
+                        dispatch(setSelectedTemplate(template.id));
+                        navigate('/resume-builder/templates');
+                    }}
+                    className="w-full bg-[#00A36C] text-white px-8 py-3 rounded-full text-sm md:text-base font-bold shadow-lg shadow-black/20 hover:bg-[#008f5d] transition-transform hover:scale-105"
                 >
                     Use Template
                 </button>

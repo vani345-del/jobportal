@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
@@ -8,11 +8,15 @@ import { SuccessToast } from '../my-jobs/components/SuccessToast';
 import {
     loadResume,
     selectResumeContent,
+    selectResumeId,
     selectTemplateId,
     selectHasUnsavedChanges,
     selectSaveError,
     setCompleteness,
     setSaveError,
+    setSaved,
+    setPreviewContent,
+    setPreviewLoading,
     type ResumeContent,
 } from '../../../store/slices/resume-builder/editorSlice';
 import {
@@ -27,6 +31,9 @@ import { useCompletenessCalculator } from './hooks/useCompletenessCalculator';
 import EditorPanel from './components/EditorPanel';
 import PreviewPanel from './components/PreviewPanel';
 import CompletenessIndicator from './components/CompletenessIndicator';
+import SaveVersionModal from './components/SaveVersionModal';
+import LoadExampleModal from './components/LoadExampleModal';
+import VersionHistoryPanel from './components/VersionHistoryPanel';
 
 /**
  * Initial empty resume content for edit history initialization.
@@ -39,6 +46,7 @@ const initialContent: ResumeContent = {
         phone: '',
         email: '',
         linkedin: '',
+        github: '',
         website: '',
         address: '',
     },
@@ -68,6 +76,11 @@ export const ResumeEditor: React.FC = () => {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [templateHtml, setTemplateHtml] = useState<string | null>(null);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const [showSaveVersionModal, setShowSaveVersionModal] = useState(false);
+    const [showLoadExampleModal, setShowLoadExampleModal] = useState(false);
+    const [showVersionHistoryPanel, setShowVersionHistoryPanel] = useState(false);
+    const [showMobileMenu, setShowMobileMenu] = useState(false);
+    const mobileMenuRef = useRef<HTMLDivElement>(null);
 
 
     // Redux state
@@ -87,6 +100,19 @@ export const ResumeEditor: React.FC = () => {
     useEffect(() => {
         dispatch(setCompleteness(percentage));
     }, [percentage, dispatch]);
+
+    // Close mobile menu on outside click
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            if (mobileMenuRef.current && !mobileMenuRef.current.contains(e.target as Node)) {
+                setShowMobileMenu(false);
+            }
+        };
+        if (showMobileMenu) {
+            document.addEventListener('mousedown', handleClickOutside);
+        }
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [showMobileMenu]);
 
 
 
@@ -151,6 +177,7 @@ export const ResumeEditor: React.FC = () => {
                         phone: user.contact_number || '',
                         email: user.email || '',
                         linkedin: user.linkedin_url || '',
+                        github: user.github_url || '',
                         website: user.website_url || '',
                         address: user.location || '',
                     },
@@ -311,6 +338,108 @@ export const ResumeEditor: React.FC = () => {
         redo();
     }, [redo]);
 
+    // Resume ID from Redux (numeric)
+    const resumeId = useSelector((state: RootState) => selectResumeId(state));
+
+    /**
+     * Handle refresh preview: save → fetch from DB → update previewContent.
+     */
+    const handleRefreshPreview = useCallback(async () => {
+        if (!resumeId) return;
+        try {
+            dispatch(setPreviewLoading(true));
+
+            // Save first — but don't let save failure block the refresh
+            try {
+                await triggerSave();
+            } catch (saveErr) {
+                console.warn('Save failed during refresh, continuing with fetch:', saveErr);
+            }
+
+            const token = await getToken();
+            if (!token) {
+                dispatch(setPreviewLoading(false));
+                return;
+            }
+            const response = await resumeBuilderApi.fetchResume(resumeId, token);
+            const resume = response.data.data;
+            const user = (resume.user || {}) as any;
+            const dbContent: ResumeContent = {
+                personal_info: {
+                    first_name: user.first_name || '',
+                    last_name: user.last_name || '',
+                    headline: resume.headline || user.current_position || '',
+                    phone: user.contact_number || '',
+                    email: user.email || '',
+                    linkedin: user.linkedin_url || '',
+                    github: user.github_url || '',
+                    website: user.website_url || '',
+                    address: user.location || '',
+                },
+                summary: resume.about || '',
+                experiences: (resume.experiences || []).map((exp: any) => ({
+                    id: exp.id,
+                    company: exp.company_name || '',
+                    role: exp.job_role?.name || exp.role || '',
+                    start_date: exp.start_date || '',
+                    end_date: exp.end_date || '',
+                    is_current: exp.is_current || false,
+                    description: exp.description || '',
+                })),
+                educations: (resume.educations || []).map((edu: any) => ({
+                    id: edu.id,
+                    institution: edu.school_name || '',
+                    degree: edu.degree || '',
+                    field_of_study: edu.field_of_study?.name || edu.field_of_study || '',
+                    start_date: edu.start_date || '',
+                    end_date: edu.end_date || '',
+                    description: edu.description || '',
+                })),
+                skills: resume.profile_skills?.map((s: any) => {
+                    if (typeof s === 'string') {
+                        return { name: s, category: 'Skills' };
+                    }
+                    return {
+                        name: s.skill?.name || s.skill_name || '',
+                        category: s.resume_category || 'Skills',
+                        rating: s.proficiency || undefined,
+                    };
+                }) || [],
+                projects: (resume.projects || []).map((proj: any) => ({
+                    id: proj.id,
+                    name: proj.title || '',
+                    description: proj.description || '',
+                    url: proj.project_url || '',
+                    start_date: proj.start_date || '',
+                    end_date: proj.end_date || '',
+                })),
+                certifications: (resume.certifications || []).map((cert: any) => ({
+                    id: cert.id,
+                    name: cert.name || '',
+                    issuer: cert.issuer || '',
+                    issue_date: cert.issue_date || '',
+                    expiry_date: cert.expiry_date || '',
+                    credential_id: cert.credential_id || '',
+                    credential_url: cert.credential_url || '',
+                })),
+                publications: (resume.publications || []).map((pub: any) => ({
+                    id: pub.id,
+                    title: pub.title || '',
+                    publisher: pub.publisher || pub.journal || '',
+                    publication_date: pub.publication_date || pub.issue_date || '',
+                    url: pub.url || '',
+                    description: pub.description || pub.abstract || '',
+                })),
+            };
+            dispatch(setPreviewContent(dbContent));
+        } catch (error) {
+            console.error('Failed to refresh preview:', error);
+            setToast({ message: 'Failed to refresh preview. Please try again.', type: 'error' });
+        } finally {
+            dispatch(setPreviewLoading(false));
+        }
+    }, [resumeId, dispatch, triggerSave, getToken]);
+
     /**
      * Handle back navigation.
      */
@@ -397,52 +526,162 @@ export const ResumeEditor: React.FC = () => {
                                 <CompletenessIndicator percentage={percentage} />
                             </div>
 
-                            {/* Menu Button */}
-                            <button
-                                style={{
-                                    background: 'white',
-                                    border: '1px solid #e5e7eb',
-                                    borderRadius: '6px',
-                                    padding: '8px',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    color: '#374151',
-                                }}
-                            >
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
-                                </svg>
-                            </button>
+                            {/* Desktop buttons — hidden on mobile */}
+                            <div className="desktop-header-buttons" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                {/* Save Draft Button */}
+                                <button
+                                    onClick={async () => {
+                                        try {
+                                            await triggerSave();
+                                            setToast({ message: 'Draft saved successfully', type: 'success' });
+                                        } catch {
+                                            setToast({ message: 'Failed to save draft. Please try again.', type: 'error' });
+                                        }
+                                    }}
+                                    disabled={saveStatus === 'Saving...'}
+                                    style={{
+                                        background: 'white',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '6px',
+                                        padding: '6px 16px',
+                                        fontSize: '14px',
+                                        fontWeight: 500,
+                                        cursor: saveStatus === 'Saving...' ? 'not-allowed' : 'pointer',
+                                        color: saveStatus === 'Saving...' ? '#9ca3af' : '#374151',
+                                    }}
+                                >
+                                    Save Draft
+                                </button>
 
-                            {/* Save Button */}
-                            <button
-                                onClick={() => triggerSave()}
-                                disabled={saveStatus === 'Saving...'}
-                                style={{
-                                    background: 'white',
-                                    border: '1px solid #e5e7eb',
-                                    borderRadius: '6px',
-                                    padding: '6px 16px',
-                                    fontSize: '14px',
-                                    fontWeight: 500,
-                                    cursor: saveStatus === 'Saving...' ? 'not-allowed' : 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    color: saveStatus === 'Saving...' ? '#9ca3af' : '#374151',
-                                }}
-                            >
-                                {saveStatus === 'Saving...' ? 'Saving...' : 'Save'}
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
-                                </svg>
-                            </button>
+                                {/* Save Version Button */}
+                                <button
+                                    onClick={() => setShowSaveVersionModal(true)}
+                                    style={{
+                                        background: 'white',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '6px',
+                                        padding: '6px 16px',
+                                        fontSize: '14px',
+                                        fontWeight: 500,
+                                        cursor: 'pointer',
+                                        color: '#374151',
+                                    }}
+                                >
+                                    Save Version
+                                </button>
+
+                                {/* Load Examples Button */}
+                                <button
+                                    onClick={() => setShowLoadExampleModal(true)}
+                                    style={{
+                                        background: 'white',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '6px',
+                                        padding: '6px 16px',
+                                        fontSize: '14px',
+                                        fontWeight: 500,
+                                        cursor: 'pointer',
+                                        color: '#374151',
+                                    }}
+                                >
+                                    Load Examples
+                                </button>
+
+                                {/* History Button */}
+                                <button
+                                    onClick={() => setShowVersionHistoryPanel(true)}
+                                    style={{
+                                        background: 'white',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '6px',
+                                        padding: '6px 16px',
+                                        fontSize: '14px',
+                                        fontWeight: 500,
+                                        cursor: 'pointer',
+                                        color: '#374151',
+                                    }}
+                                >
+                                    History
+                                </button>
+                            </div>
+
+                            {/* Mobile three-dots menu — visible only on small screens */}
+                            <div className="mobile-menu-wrapper" ref={mobileMenuRef} style={{ position: 'relative', display: 'none' }}>
+                                <button
+                                    onClick={() => setShowMobileMenu(!showMobileMenu)}
+                                    style={{
+                                        background: 'white',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '6px',
+                                        padding: '8px',
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        color: '#374151',
+                                    }}
+                                >
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                                    </svg>
+                                </button>
+                                {showMobileMenu && (
+                                    <div style={{
+                                        position: 'absolute',
+                                        top: '100%',
+                                        right: 0,
+                                        marginTop: '4px',
+                                        background: 'white',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '8px',
+                                        boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                                        zIndex: 100,
+                                        minWidth: '180px',
+                                        overflow: 'hidden',
+                                    }}>
+                                        {[
+                                            { label: 'Save Draft', action: async () => { try { await triggerSave(); setToast({ message: 'Draft saved successfully', type: 'success' }); } catch { setToast({ message: 'Failed to save draft.', type: 'error' }); } } },
+                                            { label: 'Save Version', action: () => setShowSaveVersionModal(true) },
+                                            { label: 'Load Examples', action: () => setShowLoadExampleModal(true) },
+                                            { label: 'History', action: () => setShowVersionHistoryPanel(true) },
+                                        ].map((item) => (
+                                            <button
+                                                key={item.label}
+                                                onClick={() => { setShowMobileMenu(false); item.action(); }}
+                                                style={{
+                                                    display: 'block',
+                                                    width: '100%',
+                                                    textAlign: 'left',
+                                                    padding: '10px 16px',
+                                                    background: 'none',
+                                                    border: 'none',
+                                                    borderBottom: '1px solid #f3f4f6',
+                                                    fontSize: '14px',
+                                                    color: '#374151',
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                {item.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
 
                             {/* Download Button → navigates to styled download page */}
                             <button
-                                onClick={() => navigate(`/resume-builder/success/${id}`)}
+                                onClick={async () => {
+                                    if (hasUnsavedChanges) {
+                                        setToast({ message: 'Please refresh preview to save changes before download', type: 'error' });
+                                        return;
+                                    }
+                                    try {
+                                        await triggerSave();
+                                    } catch {
+                                        // proceed even if save fails
+                                    }
+                                    navigate(`/resume-builder/success/${id}`);
+                                }}
                                 style={{
                                     background: '#10B981',
                                     color: 'white',
@@ -485,15 +724,24 @@ export const ResumeEditor: React.FC = () => {
                             Failed to save changes. Your data is preserved.
                         </span>
                     </div>
-                    <button
-                        onClick={() => {
-                            dispatch(setSaveError(null as unknown as string));
-                            triggerSave();
-                        }}
-                        className="rounded-md bg-red-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-600"
-                    >
-                        Retry
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <button
+                            onClick={() => {
+                                dispatch(setSaved());
+                                triggerSave();
+                            }}
+                            className="rounded-md bg-red-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-600"
+                        >
+                            Retry
+                        </button>
+                        <button
+                            onClick={() => dispatch(setSaved())}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', fontSize: '18px', lineHeight: 1, padding: '0 4px' }}
+                            aria-label="Dismiss"
+                        >
+                            ×
+                        </button>
+                    </div>
                 </div>
             )}
 
@@ -531,6 +779,7 @@ export const ResumeEditor: React.FC = () => {
                             canRedo={canRedo}
                             onUndo={handleUndo}
                             onRedo={handleRedo}
+                            onRefreshPreview={handleRefreshPreview}
                         />
                     </div>
                 </div>
@@ -544,6 +793,48 @@ export const ResumeEditor: React.FC = () => {
                     onClose={() => setToast(null)}
                 />
             )}
+
+            {/* Save Version Modal */}
+            <SaveVersionModal
+                isOpen={showSaveVersionModal}
+                onClose={() => setShowSaveVersionModal(false)}
+                resumeId={parseInt(id ?? '0', 10)}
+                currentContent={content}
+                templateId={templateId ?? 1}
+                triggerSave={triggerSave}
+                onSuccess={() => setToast({ message: 'Version saved successfully', type: 'success' })}
+                onError={() => setToast({ message: 'Failed to save version. Please try again.', type: 'error' })}
+                onRefreshPreview={handleRefreshPreview}
+            />
+
+            {/* Load Example Modal */}
+            <LoadExampleModal
+                isOpen={showLoadExampleModal}
+                onClose={() => setShowLoadExampleModal(false)}
+                resumeId={parseInt(id ?? '0', 10)}
+                templateId={templateId ?? 1}
+                triggerSave={triggerSave}
+                onRefreshPreview={handleRefreshPreview}
+                onSuccess={() => setToast({ message: 'Example loaded successfully', type: 'success' })}
+                onError={(warning) =>
+                    setToast(
+                        warning
+                            ? { message: 'Example loaded, but auto-save failed.', type: 'error' }
+                            : { message: 'Failed to load example. Please try again.', type: 'error' }
+                    )
+                }
+            />
+
+            {/* Version History Panel */}
+            <VersionHistoryPanel
+                isOpen={showVersionHistoryPanel}
+                onClose={() => setShowVersionHistoryPanel(false)}
+                resumeId={parseInt(id ?? '0', 10)}
+                templateId={templateId ?? 1}
+                onSuccess={() => setToast({ message: 'Version restored successfully', type: 'success' })}
+                onError={() => setToast({ message: 'Failed to restore version. Please try again.', type: 'error' })}
+                onRefreshPreview={handleRefreshPreview}
+            />
 
             {/* Responsive Styles */}
             <style>

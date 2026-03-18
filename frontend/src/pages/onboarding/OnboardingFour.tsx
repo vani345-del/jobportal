@@ -9,10 +9,20 @@ import OnboardingHeader from '../../components/onboarding/OnboardingHeader';
 import ChipInput from '../../components/ChipInput';
 import logo from '../../assets/blacklogo1.png';
 
+interface RoleEntry {
+    id: number | null;
+    name: string;
+}
+
+interface CompanyEntry {
+    id: number | null;
+    name: string;
+}
+
 const OnboardingFour = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
-    const { updateOnboardingData, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
+    const { updateOnboardingData, completeOnboarding, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
 
     useEffect(() => {
         if (isOnboardingCompleted) {
@@ -28,11 +38,17 @@ const OnboardingFour = () => {
             </div>
         );
     }
-    const [roles, setRoles] = useState<string[]>([]);
-    const [companies, setCompanies] = useState<string[]>([]);
+
+    const [roles, setRoles] = useState<RoleEntry[]>([]);
+    const [companies, setCompanies] = useState<CompanyEntry[]>([]);
     const [roleSuggestions, setRoleSuggestions] = useState<string[]>([]);
     const [companySuggestions, setCompanySuggestions] = useState<string[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [apiError, setApiError] = useState('');
+
+    // Maps to track search-returned IDs alongside display name strings
+    const roleIdMap = useRef<Map<string, number | null>>(new Map());
+    const companyIdMap = useRef<Map<string, number | null>>(new Map());
 
     const roleDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const companyDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -48,7 +64,10 @@ const OnboardingFour = () => {
                 `${API_BASE_URL}/api/companies/job-roles/search?q=${encodeURIComponent(query)}`,
                 { headers: { Authorization: `Bearer ${token}` } }
             );
-            setRoleSuggestions(res.data.data.map((r: any) => r.name));
+            const results: Array<{ id: number; name: string }> = res.data.data ?? [];
+            // Store id→name mapping for later lookup
+            results.forEach((r) => roleIdMap.current.set(r.name, r.id));
+            setRoleSuggestions(results.map((r) => r.name));
         } catch {
             setRoleSuggestions([]);
         }
@@ -62,10 +81,12 @@ const OnboardingFour = () => {
         try {
             const token = await getToken();
             const res = await axios.get(
-                `${API_BASE_URL}/api/companies/search?keyword=${encodeURIComponent(query)}`,
+                `${API_BASE_URL}/api/companies/suggest/names?q=${encodeURIComponent(query)}`,
                 { headers: { Authorization: `Bearer ${token}` } }
             );
-            setCompanySuggestions(res.data.data?.companies?.map((c: any) => c.name) ?? []);
+            const results: Array<{ id: number; company_name: string }> = res.data.data ?? [];
+            results.forEach((c) => companyIdMap.current.set(c.company_name, c.id));
+            setCompanySuggestions(results.map((c) => c.company_name));
         } catch {
             setCompanySuggestions([]);
         }
@@ -82,11 +103,26 @@ const OnboardingFour = () => {
     }, [fetchCompanySuggestions]);
 
     const handleCompleteSetup = async () => {
-        if (roles.length === 0) { alert('Please enter target role'); return; }
+        if (roles.length === 0) {
+            setApiError('Please enter at least one target role.');
+            return;
+        }
         setIsSubmitting(true);
-        updateOnboardingData('preferences', { roles, companies });
-        navigate('/onboarding/success');
-        setIsSubmitting(false);
+        setApiError('');
+        try {
+            const token = await getToken();
+            await axios.post(
+                `${API_BASE_URL}/api/auth/onboarding/preferences`,
+                { roles, companies },
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            updateOnboardingData('preferences', { roles, companies });
+            await completeOnboarding();
+            navigate('/onboarding/success');
+        } catch {
+            setApiError('Failed to save your preferences. Please try again.');
+            setIsSubmitting(false);
+        }
     };
 
     return (
@@ -118,9 +154,15 @@ const OnboardingFour = () => {
                     <div className="w-full">
                         <ChipInput
                             label="What roles are you Targeting?"
-                            chips={roles}
-                            onAdd={(role) => setRoles((prev) => prev.includes(role) ? prev : [...prev, role])}
-                            onRemove={(role) => setRoles((prev) => prev.filter((r) => r !== role))}
+                            chips={roles.map((r) => r.name)}
+                            onAdd={(role) => {
+                                setRoles((prev) =>
+                                    prev.some((r) => r.name === role)
+                                        ? prev
+                                        : [...prev, { id: roleIdMap.current.get(role) ?? null, name: role }]
+                                );
+                            }}
+                            onRemove={(role) => setRoles((prev) => prev.filter((r) => r.name !== role))}
                             suggestions={roleSuggestions}
                             onQueryChange={handleRoleQueryChange}
                             placeholder="Eg: Web Developer, AI/ML Engineer"
@@ -130,9 +172,15 @@ const OnboardingFour = () => {
                     <div className="w-full">
                         <ChipInput
                             label="Do you have specific companies in mind?"
-                            chips={companies}
-                            onAdd={(company) => setCompanies((prev) => prev.includes(company) ? prev : [...prev, company])}
-                            onRemove={(company) => setCompanies((prev) => prev.filter((c) => c !== company))}
+                            chips={companies.map((c) => c.name)}
+                            onAdd={(company) => {
+                                setCompanies((prev) =>
+                                    prev.some((c) => c.name === company)
+                                        ? prev
+                                        : [...prev, { id: companyIdMap.current.get(company) ?? null, name: company }]
+                                );
+                            }}
+                            onRemove={(company) => setCompanies((prev) => prev.filter((c) => c.name !== company))}
                             suggestions={companySuggestions}
                             onQueryChange={handleCompanyQueryChange}
                             placeholder="Eg: Google, Facebook, Amazon"
@@ -140,10 +188,28 @@ const OnboardingFour = () => {
                     </div>
                 </div>
 
+                {/* Inline API error */}
+                {apiError && (
+                    <p className="text-sm text-red-600 text-center" role="alert">
+                        {apiError}
+                    </p>
+                )}
+
                 {/* Footer */}
                 <div className="flex-shrink-0 flex items-center justify-center gap-6 mt-4">
-                    <button onClick={() => navigate('/onboarding/step-3')} className="px-8 sm:px-10 py-2.5 sm:py-3 border-2 border-gray-300 hover:border-gray-400 text-gray-700 font-medium rounded-lg text-sm sm:text-base">Back</button>
-                    <button onClick={handleCompleteSetup} disabled={isSubmitting} className="px-10 sm:px-12 py-2.5 sm:py-3 bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-lg shadow-lg text-sm sm:text-base">{isSubmitting ? 'Completing...' : 'Complete Setup'}</button>
+                    <button
+                        onClick={() => navigate('/onboarding/step-3')}
+                        className="px-8 sm:px-10 py-2.5 sm:py-3 border-2 border-gray-300 hover:border-gray-400 text-gray-700 font-medium rounded-lg text-sm sm:text-base"
+                    >
+                        Back
+                    </button>
+                    <button
+                        onClick={handleCompleteSetup}
+                        disabled={isSubmitting}
+                        className="px-10 sm:px-12 py-2.5 sm:py-3 bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-lg shadow-lg text-sm sm:text-base"
+                    >
+                        {isSubmitting ? 'Completing...' : 'Complete Setup'}
+                    </button>
                 </div>
             </div>
         </div>

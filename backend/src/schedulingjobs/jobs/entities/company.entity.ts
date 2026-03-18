@@ -11,9 +11,12 @@ import {
 import { RawJob } from './raw-job.entity';
 import { CompanyReview } from './company-review.entity';
 import { Industry } from '../../../profile/entities/industry.entity';
+import { PublicIdMixin } from '../../../common/mixins/public-id.mixin';
+
+const CompanyBase = PublicIdMixin(class { });
 
 @Entity('companies', { schema: 'api' })
-export class Company {
+export class Company extends CompanyBase {
   @PrimaryGeneratedColumn()
   id: number;
 
@@ -55,6 +58,9 @@ export class Company {
 
   @Column({ name: 'company_type', type: 'varchar', nullable: true })
   company_type: string;
+
+  @Column({ name: 'image_urls', type: 'text', array: true, nullable: true })
+  image_urls: string[];
 
   @CreateDateColumn({
     name: 'created_on',

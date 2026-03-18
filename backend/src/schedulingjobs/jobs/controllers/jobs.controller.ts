@@ -512,54 +512,13 @@ export class JobsController {
   }
 
   /**
-   * Get a single job by ID with complete details
+   * Get a single job by public UUID
    */
-  @Get(':id')
-  async getJobById(@Param('id') id: string) {
-    try {
-      // Validate ID format
-      const jobId = parseInt(id, 10);
-      if (isNaN(jobId) || jobId <= 0) {
-        throw new HttpException(
-          {
-            success: false,
-            message: 'Invalid job ID format',
-            statusCode: 400,
-          },
-          HttpStatus.BAD_REQUEST,
-        );
-      }
-
-      const job = await this.jobsService.getJobById(jobId);
-
-      if (!job) {
-        throw new HttpException(
-          {
-            success: false,
-            message: 'Job not found',
-            statusCode: 404,
-          },
-          HttpStatus.NOT_FOUND,
-        );
-      }
-
-      return {
-        success: true,
-        job,
-      };
-    } catch (error) {
-      if (error instanceof HttpException) {
-        throw error;
-      }
-      throw new HttpException(
-        {
-          success: false,
-          message: 'Failed to fetch job details',
-          error: error.message,
-        },
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
+  @Get(':publicId')
+  async getJobByPublicId(@Param('publicId') publicId: string) {
+    const job = await this.jobsService.getJobByPublicId(publicId);
+    if (!job) throw new HttpException({ success: false, message: 'Job not found' }, HttpStatus.NOT_FOUND);
+    return { success: true, job };
   }
 
   /**

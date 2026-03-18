@@ -18,6 +18,7 @@ export default function Signup() {
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const [oauthLoading, setOauthLoading] = useState<string | null>(null);
 
     if (isSignedIn) {
         // Let UserSync handle the redirect — it checks onboarding status
@@ -66,13 +67,17 @@ export default function Signup() {
 
     const handleOAuth = (strategy: 'oauth_google' | 'oauth_linkedin_oidc') => {
         if (!isLoaded) return;
+        setOauthLoading(strategy);
         // Use signUp for OAuth on the Signup page — creates the Clerk user if new.
         // AuthenticateWithRedirectCallback handles transfer to signIn if user already exists.
         signUp!.authenticateWithRedirect({
             strategy,
             redirectUrl: '/sso-callback',
             redirectUrlComplete: '/dashboard',
-        }).catch(() => setError('Failed to initiate OAuth. Please try again.'));
+        }).catch(() => {
+            setError('Failed to initiate OAuth. Please try again.');
+            setOauthLoading(null);
+        });
     };
 
     const EyeIcon = ({ open }: { open: boolean }) => (
@@ -170,13 +175,21 @@ export default function Signup() {
 
                         {/* OAuth Buttons */}
                         <div className="space-y-3 mb-5">
-                            <button onClick={() => handleOAuth('oauth_google')} className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-200 rounded-xl hover:bg-gray-50 transition-all font-semibold text-[14px] text-gray-700 font-jakarta">
-                                <img src="https://www.svgrepo.com/show/475656/google-color.svg" className="w-5 h-5" alt="Google" />
-                                Sign Up with Google
+                            <button onClick={() => handleOAuth('oauth_google')} disabled={!!oauthLoading} className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-200 rounded-xl hover:bg-gray-50 transition-all font-semibold text-[14px] text-gray-700 font-jakarta disabled:opacity-50 disabled:cursor-not-allowed">
+                                {oauthLoading === 'oauth_google' ? (
+                                    <div className="w-5 h-5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+                                ) : (
+                                    <img src="https://www.svgrepo.com/show/475656/google-color.svg" className="w-5 h-5" alt="Google" />
+                                )}
+                                {oauthLoading === 'oauth_google' ? 'Connecting...' : 'Sign Up with Google'}
                             </button>
-                            <button onClick={() => handleOAuth('oauth_linkedin_oidc')} className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-200 rounded-xl hover:bg-gray-50 transition-all font-semibold text-[14px] text-gray-700 font-jakarta">
-                                <img src="https://www.svgrepo.com/show/475661/linkedin-color.svg" className="w-5 h-5" alt="LinkedIn" />
-                                Sign Up with LinkedIn
+                            <button onClick={() => handleOAuth('oauth_linkedin_oidc')} disabled={!!oauthLoading} className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-200 rounded-xl hover:bg-gray-50 transition-all font-semibold text-[14px] text-gray-700 font-jakarta disabled:opacity-50 disabled:cursor-not-allowed">
+                                {oauthLoading === 'oauth_linkedin_oidc' ? (
+                                    <div className="w-5 h-5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+                                ) : (
+                                    <img src="https://www.svgrepo.com/show/475661/linkedin-color.svg" className="w-5 h-5" alt="LinkedIn" />
+                                )}
+                                {oauthLoading === 'oauth_linkedin_oidc' ? 'Connecting...' : 'Sign Up with LinkedIn'}
                             </button>
                         </div>
 

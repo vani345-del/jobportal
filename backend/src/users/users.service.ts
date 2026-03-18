@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
@@ -6,6 +6,11 @@ import { Role } from './entities/role.entity';
 import { Subscription } from './entities/subscription.entity';
 import { UserSubscription, SubscriptionStatus } from './entities/user-subscription.entity';
 import { Resume } from '../profile/entities/resume.entity';
+import { WorkAuthorizationType } from '../profile/entities/work-authorization-type.entity';
+import { UserWorkAuthorization } from '../profile/entities/user-work-authorization.entity';
+import { UserWorkAuthSummary } from '../profile/entities/user-work-auth-summary.entity';
+import { UserTargetRole } from '../profile/entities/user-target-role.entity';
+import { UserTargetCompany } from '../profile/entities/user-target-company.entity';
 
 @Injectable()
 export class UsersService {
@@ -20,6 +25,16 @@ export class UsersService {
         private userSubscriptionRepository: Repository<UserSubscription>,
         @InjectRepository(Resume)
         private resumeRepository: Repository<Resume>,
+        @InjectRepository(WorkAuthorizationType)
+        private workAuthTypeRepository: Repository<WorkAuthorizationType>,
+        @InjectRepository(UserWorkAuthorization)
+        private userWorkAuthRepository: Repository<UserWorkAuthorization>,
+        @InjectRepository(UserWorkAuthSummary)
+        private userWorkAuthSummaryRepository: Repository<UserWorkAuthSummary>,
+        @InjectRepository(UserTargetRole)
+        private userTargetRoleRepository: Repository<UserTargetRole>,
+        @InjectRepository(UserTargetCompany)
+        private userTargetCompanyRepository: Repository<UserTargetCompany>,
     ) { }
 
     async findOrCreateByClerkId(clerkId: string, email: string, name: string, contactNumber?: string, referralCode?: string): Promise<{ user: User; isNewUser: boolean }> {
@@ -238,46 +253,113 @@ export class UsersService {
             throw new Error('User not found');
         }
 
-        // Extract 'about' field separately (it goes to Resume, not User)
+        // Extract 'about' from data — it now saves to cp.users.about
         const { about, ...userData } = data;
 
-        // Apply updates to User (excluding 'about')
-        console.log('DEBUG updateProfile - userData (without about):', userData);
+        // Apply updates to User
         Object.assign(user, userData);
-        const savedUser = await this.usersRepository.save(user);
 
-        // Update Resume 'about' if provided
+        // Save about directly on the user entity
         if (about !== undefined) {
-            console.log('DEBUG updateProfile - Saving about to Resume:', about);
-            let resume = await this.resumeRepository.findOne({
-                where: { user_id: user.id, is_default: true }
-            });
-
-            if (!resume) {
-                // If no default resume, find any resume or create one
-                resume = await this.resumeRepository.findOne({
-                    where: { user_id: user.id }
-                });
-
-                if (!resume) {
-                    console.log('DEBUG updateProfile - Creating new resume with about');
-                    resume = this.resumeRepository.create({
-                        user: user,
-                        is_default: true,
-                        about: about
-                    });
-                } else {
-                    console.log('DEBUG updateProfile - Updating existing resume (non-default) with about');
-                    resume.about = about;
-                }
-            } else {
-                console.log('DEBUG updateProfile - Updating default resume with about');
-                resume.about = about;
-            }
-            const savedResume = await this.resumeRepository.save(resume);
-            console.log('DEBUG updateProfile - Resume saved, about value:', savedResume.about);
+            user.about = about;
         }
 
+        await this.usersRepository.save(user);
+
         return this.findByClerkId(clerkId) as Promise<User>;
+    }
+
+    async saveWorkAuth(clerkId: string, payload: any): Promise<void> {
+        const user = await this.usersRepository.findOne({ where: { clerk_user_id: clerkId } });
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+
+        // Update location fields on cp.users
+        if (payload.location) {
+            user.location = payload.location.formatted ?? user.location;
+            user.city = payload.location.city ?? user.city;
+            user.state = payload.location.state ?? user.state;
+            user.country = payload.location.country ?? user.country;
+            await this.usersRepository.save(user);
+        }
+
+        // Delete existing work authorizations for the user
+        await this.userWorkAuthRepository.delete({ user_id: user.id });
+
+        // Insert new work authorization rows for each matched visa status
+        const visaStatuses: string[] = payload.visaStatuses ?? [];
+        for (const visaStatus of visaStatuses) {
+            const waType = await this.workAuthTypeRepository
+                .createQueryBuilder('wat')
+                .where('LOWER(wat.name) = LOWER(:name)', { name: visaStatus })
+                .getOne();
+
+            if (waType) {
+                const waRow = this.userWorkAuthRepository.create({
+                    user_id: user.id,
+                    wa_type_id: waType.id,
+                    start_date: payload.startDate ?? null,
+                    end_date: payload.expiryDate ?? null,
+                    is_active: true,
+                    source: 'onboarding',
+                });
+                await this.userWorkAuthRepository.save(waRow);
+            }
+        }
+
+        // Upsert user_work_auth_summary
+        const existingSummary = await this.userWorkAuthSummaryRepository.findOne({ where: { user_id: user.id } });
+        if (existingSummary) {
+            existingSummary.location_text = payload.location?.formatted ?? null;
+            existingSummary.needs_sponsorship = payload.requiresH1bSponsorship ?? false;
+            existingSummary.has_valid_work_auth = (visaStatuses.length > 0);
+            existingSummary.earliest_expiry_date = payload.expiryDate ?? null;
+            await this.userWorkAuthSummaryRepository.save(existingSummary);
+        } else {
+            const summary = this.userWorkAuthSummaryRepository.create({
+                user_id: user.id,
+                location_text: payload.location?.formatted ?? null,
+                needs_sponsorship: payload.requiresH1bSponsorship ?? false,
+                has_valid_work_auth: (visaStatuses.length > 0),
+                earliest_expiry_date: payload.expiryDate ?? null,
+            });
+            await this.userWorkAuthSummaryRepository.save(summary);
+        }
+    }
+
+    async savePreferences(clerkId: string, payload: any): Promise<void> {
+        const user = await this.usersRepository.findOne({ where: { clerk_user_id: clerkId } });
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+
+        // Delete and re-insert target roles
+        await this.userTargetRoleRepository.delete({ user_id: user.id });
+        const roles: Array<{ id?: number | null; name: string }> = payload.roles ?? [];
+        for (let i = 0; i < roles.length; i++) {
+            const role = roles[i];
+            const roleRow = this.userTargetRoleRepository.create({
+                user_id: user.id,
+                job_role_id: role.id ?? null,
+                role_text: role.name,
+                position: i,
+            });
+            await this.userTargetRoleRepository.save(roleRow);
+        }
+
+        // Delete and re-insert target companies
+        await this.userTargetCompanyRepository.delete({ user_id: user.id });
+        const companies: Array<{ id?: number | null; name: string }> = payload.companies ?? [];
+        for (let i = 0; i < companies.length; i++) {
+            const company = companies[i];
+            const companyRow = this.userTargetCompanyRepository.create({
+                user_id: user.id,
+                company_id: company.id ?? null,
+                company_name: company.name,
+                position: i,
+            });
+            await this.userTargetCompanyRepository.save(companyRow);
+        }
     }
 }

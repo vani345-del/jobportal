@@ -16,6 +16,7 @@ export interface JobWithDetails {
     offered: boolean;
     rejected: boolean;
     updatedOn: string;
+    rawJobPublicId: string | null;
     // Job details (directly on the entity)
     apiJobId: string | null;
     jobTitle: string;
@@ -37,6 +38,10 @@ export interface JobSummary {
     totalTracked: number;
     applicationsSubmitted: number;
     interviewStage: number;
+    hasResume: boolean;
+    hasViewedJob: boolean;
+    hasApplied: boolean;
+    hasInterviewed: boolean;
 }
 
 export type TabType = 'all' | 'saved' | 'applied' | 'interviewed' | 'offered' | 'rejected';
@@ -56,6 +61,10 @@ const initialState: MyJobsState = {
         totalTracked: 0,
         applicationsSubmitted: 0,
         interviewStage: 0,
+        hasResume: false,
+        hasViewedJob: false,
+        hasApplied: false,
+        hasInterviewed: false,
     },
     activeTab: 'all',
     status: 'idle',
@@ -143,6 +152,20 @@ export const deleteJobTracking = createAsyncThunk(
             return rejectWithValue(
                 error.response?.data?.message || 'Failed to remove job'
             );
+        }
+    }
+);
+
+export const markJobViewed = createAsyncThunk(
+    'myJobs/markViewed',
+    async ({ jobId, token }: { jobId: number; token: string }, { rejectWithValue }) => {
+        try {
+            await axios.patch(`${API_URL}/my-jobs/${jobId}/viewed`, {}, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            return jobId;
+        } catch (error: any) {
+            return rejectWithValue(error.response?.data?.message || 'Failed to mark job as viewed');
         }
     }
 );

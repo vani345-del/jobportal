@@ -5,6 +5,7 @@ import { API_ENDPOINTS, getApiUrl } from '../../config/api';
 
 export interface Company {
     id: number;
+    publicId: string;
     company_name: string;
     logo_url: string;
     industry: string;
@@ -17,6 +18,7 @@ export interface Company {
     job_count?: number;
     job_categories?: { name: string; count: number }[];
     created_on: Date;
+    image_urls?: string[];
 }
 
 export interface CompanyReview {
@@ -84,6 +86,10 @@ export interface CompaniesState {
     searchQuery: string;
     selectedIndustry: string | null;
     sortBy: 'name' | 'recent' | 'hiring';
+    locationQuery: string;
+    jobTitleQuery: string;
+    selectedJobFunctions: string[];
+    isFollowingCompany: boolean;
 }
 
 const initialState: CompaniesState = {
@@ -111,6 +117,10 @@ const initialState: CompaniesState = {
     searchQuery: '',
     selectedIndustry: null,
     sortBy: 'recent',
+    locationQuery: '',
+    jobTitleQuery: '',
+    selectedJobFunctions: [],
+    isFollowingCompany: false,
 };
 
 // Async Thunks
@@ -129,9 +139,12 @@ export const fetchCompanies = createAsyncThunk(
             featured?: boolean;
             sortBy?: 'name' | 'recent' | 'hiring';
         } = {},
-        { rejectWithValue }
+        { rejectWithValue, getState }
     ) => {
         try {
+            const state = getState() as any;
+            const userId = state.user?.profile?.id;
+
             const queryParams = new URLSearchParams();
             if (params.page) queryParams.append('page', params.page.toString());
             if (params.limit) queryParams.append('limit', params.limit.toString());
@@ -139,6 +152,7 @@ export const fetchCompanies = createAsyncThunk(
             if (params.industry) queryParams.append('industry', params.industry);
             if (params.featured !== undefined) queryParams.append('featured', params.featured.toString());
             if (params.sortBy) queryParams.append('sortBy', params.sortBy);
+            if (userId) queryParams.append('userId', userId.toString());
 
             const response = await axios.get(
                 `${getApiUrl(API_ENDPOINTS.companies.all)}?${queryParams.toString()}`
@@ -156,10 +170,17 @@ export const fetchCompanies = createAsyncThunk(
  */
 export const fetchFeaturedCompanies = createAsyncThunk(
     'companies/fetchFeatured',
-    async ({ limit = 6 }: { limit?: number } = {}, { rejectWithValue }) => {
+    async ({ limit = 6 }: { limit?: number } = {}, { rejectWithValue, getState }) => {
         try {
+            const state = getState() as any;
+            const userId = state.user?.profile?.id;
+
+            const queryParams = new URLSearchParams();
+            queryParams.append('limit', limit.toString());
+            if (userId) queryParams.append('userId', userId.toString());
+
             const response = await axios.get(
-                `${getApiUrl(API_ENDPOINTS.companies.featured)}?limit=${limit}`
+                `${getApiUrl(API_ENDPOINTS.companies.featured)}?${queryParams.toString()}`
             );
             return response.data.data;
         } catch (error: any) {
@@ -175,13 +196,17 @@ export const searchCompanies = createAsyncThunk(
     'companies/search',
     async (
         params: { keyword: string; page?: number; limit?: number },
-        { rejectWithValue }
+        { rejectWithValue, getState }
     ) => {
         try {
+            const state = getState() as any;
+            const userId = state.user?.profile?.id;
+
             const queryParams = new URLSearchParams();
             queryParams.append('keyword', params.keyword);
             if (params.page) queryParams.append('page', params.page.toString());
             if (params.limit) queryParams.append('limit', params.limit.toString());
+            if (userId) queryParams.append('userId', userId.toString());
 
             const response = await axios.get(
                 `${getApiUrl(API_ENDPOINTS.companies.search)}?${queryParams.toString()}`
@@ -252,12 +277,22 @@ export const fetchCompanyStatistics = createAsyncThunk(
  */
 export const fetchCompanyDetails = createAsyncThunk(
     'companies/fetchDetails',
-    async ({ companyId }: { companyId: number }, { rejectWithValue }) => {
+    async ({ companyId }: { companyId: string }, { rejectWithValue, getState }) => {
         try {
+            const state = getState() as any;
+            const userId = state.user?.profile?.id;
+
+            const queryParams = new URLSearchParams();
+            if (userId) queryParams.append('userId', userId.toString());
+
             const response = await axios.get(
-                `${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}`
+                `${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}?${queryParams.toString()}`
             );
-            return response.data.data;
+            const company = response.data.data;
+            if (company && response.data.jobCount != null) {
+                company.job_count = response.data.jobCount;
+            }
+            return company;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to fetch company details');
         }
@@ -372,6 +407,51 @@ export const submitCompanyBenefits = createAsyncThunk(
     }
 );
 
+/**
+ * Follow a company
+ */
+export const followCompany = createAsyncThunk(
+    'companies/followCompany',
+    async ({ companyId, userId }: { companyId: number; userId: number }, { rejectWithValue }) => {
+        try {
+            const response = await axios.post(`${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}/follow`, { user_id: userId });
+            return response.data;
+        } catch (error: any) {
+            return rejectWithValue(error.response?.data?.message || 'Failed to follow company');
+        }
+    }
+);
+
+/**
+ * Unfollow a company
+ */
+export const unfollowCompany = createAsyncThunk(
+    'companies/unfollowCompany',
+    async ({ companyId, userId }: { companyId: number; userId: number }, { rejectWithValue }) => {
+        try {
+            const response = await axios.post(`${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}/unfollow`, { user_id: userId });
+            return response.data;
+        } catch (error: any) {
+            return rejectWithValue(error.response?.data?.message || 'Failed to unfollow company');
+        }
+    }
+);
+
+/**
+ * Check if user is following a company
+ */
+export const checkIsFollowing = createAsyncThunk(
+    'companies/checkIsFollowing',
+    async ({ companyId, userId }: { companyId: number; userId: number }, { rejectWithValue }) => {
+        try {
+            const response = await axios.get(`${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}/is-following?userId=${userId}`);
+            return response.data.isFollowing;
+        } catch (error: any) {
+            return rejectWithValue(error.response?.data?.message || 'Failed to check follow status');
+        }
+    }
+);
+
 const companiesSlice = createSlice({
     name: 'companies',
     initialState,
@@ -399,6 +479,22 @@ const companiesSlice = createSlice({
             state.companyBenefits = { submissions: [], summary: null };
             state.status = 'idle';
             state.error = null;
+        },
+        setLocationQuery(state, action: PayloadAction<string>) {
+            state.locationQuery = action.payload;
+        },
+        setJobTitleQuery(state, action: PayloadAction<string>) {
+            state.jobTitleQuery = action.payload;
+        },
+        setSelectedJobFunctions(state, action: PayloadAction<string[]>) {
+            state.selectedJobFunctions = action.payload;
+        },
+        clearAllFilters(state) {
+            state.searchQuery = '';
+            state.selectedIndustry = null;
+            state.locationQuery = '';
+            state.jobTitleQuery = '';
+            state.selectedJobFunctions = [];
         },
     },
     extraReducers: (builder) => {
@@ -582,6 +678,21 @@ const companiesSlice = createSlice({
             state.status = 'failed';
             state.error = action.payload as string;
         });
+
+        // Follow Company
+        builder.addCase(followCompany.fulfilled, (state) => {
+            state.isFollowingCompany = true;
+        });
+
+        // Unfollow Company
+        builder.addCase(unfollowCompany.fulfilled, (state) => {
+            state.isFollowingCompany = false;
+        });
+
+        // Check Is Following
+        builder.addCase(checkIsFollowing.fulfilled, (state, action) => {
+            state.isFollowingCompany = action.payload;
+        });
     },
 });
 
@@ -592,6 +703,10 @@ export const {
     setPage,
     clearError,
     resetCompaniesState,
+    setLocationQuery,
+    setJobTitleQuery,
+    setSelectedJobFunctions,
+    clearAllFilters,
 } = companiesSlice.actions;
 
 export default companiesSlice.reducer;

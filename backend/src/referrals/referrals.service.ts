@@ -23,12 +23,15 @@ export class ReferralsService {
         if (!user.referral_code) {
             user.referral_code = 'REF-' + Math.random().toString(36).substring(2, 8).toUpperCase() + '-' + userId;
             user = await this.userRepo.save(user);
+            console.log('[Referral] Generated new referral code:', user.referral_code, 'for user:', userId);
         }
 
-        return {
+        const result = {
             code: user.referral_code,
             link: `${process.env.FRONTEND_URL || 'https://careerpanda.com'}/register?ref=${user.referral_code}`
         };
+        console.log('[Referral] Returning link data:', JSON.stringify(result));
+        return result;
     }
 
     async getAnalytics(userId: number) {

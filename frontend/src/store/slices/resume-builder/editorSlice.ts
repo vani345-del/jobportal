@@ -8,6 +8,7 @@ export interface PersonalInfo {
     phone: string;
     email: string;
     linkedin: string;
+    github: string;
     website: string;
     address: string;
 }
@@ -82,10 +83,13 @@ interface EditorState {
     resumeId: number | null;
     templateId: number | null;
     content: ResumeContent;
+    previewContent: ResumeContent | null;
+    isPreviewLoading: boolean;
     hiddenSections: string[];
     isSaving: boolean;
     lastSaved: number | null;
     hasUnsavedChanges: boolean;
+    downloadBlocked: boolean;
     saveError: string | null;
     completenessPercent: number;
     selectedFont: string;
@@ -99,6 +103,7 @@ const initialContent: ResumeContent = {
         phone: '',
         email: '',
         linkedin: '',
+        github: '',
         website: '',
         address: '',
     },
@@ -115,13 +120,16 @@ const initialState: EditorState = {
     resumeId: null,
     templateId: null,
     content: initialContent,
+    previewContent: null,
+    isPreviewLoading: false,
     hiddenSections: [],
     isSaving: false,
     lastSaved: null,
     hasUnsavedChanges: false,
+    downloadBlocked: false,
     saveError: null,
     completenessPercent: 0,
-    selectedFont: 'Arial',
+    selectedFont: 'Roboto',
 };
 
 
@@ -136,55 +144,79 @@ const editorSlice = createSlice({
             state.resumeId = action.payload.resumeId;
             state.templateId = action.payload.templateId;
             state.content = action.payload.content;
+            state.previewContent = action.payload.content;
             state.hasUnsavedChanges = false;
+            state.downloadBlocked = false;
             state.lastSaved = Date.now();
+            state.saveError = null;
+        },
+        restoreVersion: (
+            state,
+            action: PayloadAction<{ resumeId: number; templateId: number; content: ResumeContent }>
+        ) => {
+            state.resumeId = action.payload.resumeId;
+            state.templateId = action.payload.templateId;
+            state.content = action.payload.content;
+            state.previewContent = action.payload.content;
+            state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
             state.saveError = null;
         },
         updatePersonalInfo: (state, action: PayloadAction<Partial<PersonalInfo>>) => {
             state.content.personal_info = { ...state.content.personal_info, ...action.payload };
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         updateSummary: (state, action: PayloadAction<string>) => {
             state.content.summary = action.payload;
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         setExperiences: (state, action: PayloadAction<Experience[]>) => {
             state.content.experiences = action.payload;
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         addExperience: (state, action: PayloadAction<Experience>) => {
             state.content.experiences.push(action.payload);
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         updateExperience: (state, action: PayloadAction<{ index: number; data: Partial<Experience> }>) => {
             const { index, data } = action.payload;
             if (state.content.experiences[index]) {
                 state.content.experiences[index] = { ...state.content.experiences[index], ...data };
                 state.hasUnsavedChanges = true;
+                state.downloadBlocked = true;
             }
         },
         removeExperience: (state, action: PayloadAction<number>) => {
             state.content.experiences.splice(action.payload, 1);
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         setEducations: (state, action: PayloadAction<Education[]>) => {
             state.content.educations = action.payload;
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         addEducation: (state, action: PayloadAction<Education>) => {
             state.content.educations.push(action.payload);
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         updateEducation: (state, action: PayloadAction<{ index: number; data: Partial<Education> }>) => {
             const { index, data } = action.payload;
             if (state.content.educations[index]) {
                 state.content.educations[index] = { ...state.content.educations[index], ...data };
                 state.hasUnsavedChanges = true;
+                state.downloadBlocked = true;
             }
         },
         removeEducation: (state, action: PayloadAction<number>) => {
             state.content.educations.splice(action.payload, 1);
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         setSkills: (state, action: PayloadAction<StructuredSkill[] | string[]>) => {
             // Handle backwards compatibility for string[] payloads
@@ -195,6 +227,7 @@ const editorSlice = createSlice({
                 state.content.skills = payload as StructuredSkill[];
             }
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         addSkill: (state, action: PayloadAction<StructuredSkill | string>) => {
             const newSkill: StructuredSkill = typeof action.payload === 'string'
@@ -204,6 +237,7 @@ const editorSlice = createSlice({
             if (!state.content.skills.some(s => s.name === newSkill.name && s.category === newSkill.category)) {
                 state.content.skills.push(newSkill);
                 state.hasUnsavedChanges = true;
+                state.downloadBlocked = true;
             }
         },
         updateSkill: (state, action: PayloadAction<{ index: number; data: Partial<StructuredSkill> }>) => {
@@ -211,82 +245,99 @@ const editorSlice = createSlice({
             if (state.content.skills[index]) {
                 state.content.skills[index] = { ...state.content.skills[index], ...data };
                 state.hasUnsavedChanges = true;
+                state.downloadBlocked = true;
             }
         },
         removeSkill: (state, action: PayloadAction<number>) => {
             state.content.skills.splice(action.payload, 1);
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         setProjects: (state, action: PayloadAction<Project[]>) => {
             state.content.projects = action.payload;
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         addProject: (state, action: PayloadAction<Project>) => {
             state.content.projects.push(action.payload);
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         updateProject: (state, action: PayloadAction<{ index: number; data: Partial<Project> }>) => {
             const { index, data } = action.payload;
             if (state.content.projects[index]) {
                 state.content.projects[index] = { ...state.content.projects[index], ...data };
                 state.hasUnsavedChanges = true;
+                state.downloadBlocked = true;
             }
         },
         removeProject: (state, action: PayloadAction<number>) => {
             state.content.projects.splice(action.payload, 1);
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         setCertifications: (state, action: PayloadAction<Certification[]>) => {
             state.content.certifications = action.payload;
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         addCertification: (state, action: PayloadAction<Certification>) => {
             state.content.certifications.push(action.payload);
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         updateCertification: (state, action: PayloadAction<{ index: number; data: Partial<Certification> }>) => {
             const { index, data } = action.payload;
             if (state.content.certifications[index]) {
                 state.content.certifications[index] = { ...state.content.certifications[index], ...data };
                 state.hasUnsavedChanges = true;
+                state.downloadBlocked = true;
             }
         },
         removeCertification: (state, action: PayloadAction<number>) => {
             state.content.certifications.splice(action.payload, 1);
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         setPublications: (state, action: PayloadAction<Publication[]>) => {
             state.content.publications = action.payload;
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         addPublication: (state, action: PayloadAction<Publication>) => {
             state.content.publications.push(action.payload);
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         updatePublication: (state, action: PayloadAction<{ index: number; data: Partial<Publication> }>) => {
             const { index, data } = action.payload;
             if (state.content.publications[index]) {
                 state.content.publications[index] = { ...state.content.publications[index], ...data };
                 state.hasUnsavedChanges = true;
+                state.downloadBlocked = true;
             }
         },
         removePublication: (state, action: PayloadAction<number>) => {
             state.content.publications.splice(action.payload, 1);
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         hideSection: (state, action: PayloadAction<string>) => {
             if (!state.hiddenSections.includes(action.payload)) {
                 state.hiddenSections.push(action.payload);
                 state.hasUnsavedChanges = true;
+                state.downloadBlocked = true;
             }
         },
         showSection: (state, action: PayloadAction<string>) => {
             state.hiddenSections = state.hiddenSections.filter(s => s !== action.payload);
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         setTemplateId: (state, action: PayloadAction<number>) => {
             state.templateId = action.payload;
             state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
         },
         setSelectedFont: (state, action: PayloadAction<string>) => {
             state.selectedFont = action.payload;
@@ -302,6 +353,7 @@ const editorSlice = createSlice({
             state.isSaving = false;
             state.lastSaved = Date.now();
             state.hasUnsavedChanges = false;
+            state.downloadBlocked = false;
             state.saveError = null;
         },
         setSaveError: (state, action: PayloadAction<string>) => {
@@ -309,12 +361,23 @@ const editorSlice = createSlice({
             state.saveError = action.payload;
         },
         resetEditor: () => initialState,
+        setPreviewContent: (state, action: PayloadAction<ResumeContent | null>) => {
+            state.previewContent = action.payload;
+        },
+        setPreviewLoading: (state, action: PayloadAction<boolean>) => {
+            state.isPreviewLoading = action.payload;
+        },
+        markDirty: (state) => {
+            state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
+        },
     },
 });
 
 
 export const {
     loadResume,
+    restoreVersion,
     updatePersonalInfo,
     updateSummary,
     setExperiences,
@@ -350,6 +413,9 @@ export const {
     setSaved,
     setSaveError,
     resetEditor,
+    setPreviewContent,
+    setPreviewLoading,
+    markDirty,
 } = editorSlice.actions;
 
 // Selectors
@@ -368,8 +434,11 @@ export const selectHiddenSections = (state: { resumeEditor: EditorState }) => st
 export const selectIsSaving = (state: { resumeEditor: EditorState }) => state.resumeEditor.isSaving;
 export const selectLastSaved = (state: { resumeEditor: EditorState }) => state.resumeEditor.lastSaved;
 export const selectHasUnsavedChanges = (state: { resumeEditor: EditorState }) => state.resumeEditor.hasUnsavedChanges;
+export const selectDownloadBlocked = (state: { resumeEditor: EditorState }) => state.resumeEditor.downloadBlocked;
 export const selectSaveError = (state: { resumeEditor: EditorState }) => state.resumeEditor.saveError;
 export const selectCompleteness = (state: { resumeEditor: EditorState }) => state.resumeEditor.completenessPercent;
 export const selectSelectedFont = (state: { resumeEditor: EditorState }) => state.resumeEditor.selectedFont;
+export const selectPreviewContent = (state: { resumeEditor: EditorState }) => state.resumeEditor.previewContent;
+export const selectIsPreviewLoading = (state: { resumeEditor: EditorState }) => state.resumeEditor.isPreviewLoading;
 
 export default editorSlice.reducer;

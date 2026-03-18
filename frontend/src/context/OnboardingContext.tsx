@@ -20,8 +20,8 @@ interface VisaData {
 }
 
 interface PreferencesData {
-    roles: string[];
-    companies: string[];
+    roles: Array<{ id: number | null; name: string }>;
+    companies: Array<{ id: number | null; name: string }>;
 }
 
 interface OnboardingData {

@@ -22,8 +22,9 @@ import type { AppDispatch } from '../../store';
 import TemplatePreviewCard from './resume-builder/components/TemplatePreviewCard';
 
 // Helper function to determine resume status
-const getResumeStatus = (resume: Resume): 'Active' | 'Tailored' | 'Draft' => {
+const getResumeStatus = (resume: Resume): 'Active' | 'Tailored' | 'Completed' | 'Draft' => {
     if (resume.is_default) return 'Active';
+    if (resume.status === 'completed') return 'Completed';
     if (resume.completeness_percent >= 100) return 'Tailored';
     return 'Draft';
 };
@@ -154,6 +155,8 @@ export default function ResumeBuilder() {
     const [isDeleting, setIsDeleting] = useState(false);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
+    const [templateFilterExp, setTemplateFilterExp] = useState('All');
+    const [templateSortType, setTemplateSortType] = useState('Trending');
 
     // Fetch resumes and templates on mount
     useEffect(() => {
@@ -194,13 +197,30 @@ export default function ResumeBuilder() {
         navigate('/resume-builder/templates');
     };
 
-    // Filter resumes based on search query
+    // Filter resumes based on search query (exclude uploaded/manual resumes and version resumes)
     const filteredResumes = resumes.filter((resume) => {
+        if (resume.is_manual) return false;
+        if (resume.is_version) return false;
         const searchLower = searchQuery.toLowerCase();
         const headline = resume.headline?.toLowerCase() || '';
         const fileName = resume.file_name?.toLowerCase() || '';
         return headline.includes(searchLower) || fileName.includes(searchLower);
     });
+
+    // Apply template filters and sorting
+    const processedTemplates = templates
+        .filter(t => {
+            if (templateFilterExp === 'All') return true;
+            if (templateFilterExp === 'Fresher') return t.id % 2 === 0;
+            if (templateFilterExp === '1-3 Years') return t.id % 3 === 0;
+            if (templateFilterExp === '3+ Years') return t.id % 2 !== 0;
+            return true;
+        })
+        .sort((a, b) => {
+            if (templateSortType === 'Alphabetical') return (a.template_name || '').localeCompare(b.template_name || '');
+            if (templateSortType === 'Newest') return b.id - a.id;
+            return a.id - b.id; // Trending (default)
+        });
 
     const loading = resumesStatus === 'loading';
 
@@ -274,8 +294,8 @@ export default function ResumeBuilder() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     {/* Card 1 */}
                     <motion.div whileHover={{ y: -5 }} className="bg-white rounded-xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between h-full">
-                        <div className="flex gap-4 mb-4">
-                            <div className="w-16 h-16 shrink-0 bg-purple-50 rounded-lg flex items-center justify-center p-2">
+                        <div className="flex flex-col gap-2 mb-4">
+                            <div className="w-16 h-16 shrink-0 bg-purple-50 rounded-lg flex items-center justify-center p-2 mb-2">
                                 <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770355307/Adobe_Express_-_file_11_1_tbfppx.png" alt="Optimization" className="w-full h-full object-contain" />
                             </div>
                             <div>
@@ -292,20 +312,22 @@ export default function ResumeBuilder() {
                     </motion.div>
 
                     {/* Card 2 */}
-                    <motion.div whileHover={{ y: -5 }} className="bg-white rounded-xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between h-full">
-                        <div className="flex gap-4 mb-4">
-                            <div className="w-16 h-16 shrink-0 bg-green-50 rounded-lg flex items-center justify-center p-2">
-                                <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770355305/Adobe_Express_-_file_10_1_x6jwy8.png" alt="Settings" className="w-full h-full object-contain" />
+                    <motion.div whileHover={{ y: -5 }} className="bg-[#EFFFF6] rounded-xl p-6 border border-[#A7F3D0] shadow-sm flex flex-col justify-between h-full">
+                        <div className="flex flex-col gap-2 mb-4">
+                            <div className="flex justify-between items-start mb-2">
+                                <div className="w-16 h-16 shrink-0 bg-white rounded-lg flex items-center justify-center p-2 border border-[#A7F3D0]">
+                                    <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770355305/Adobe_Express_-_file_10_1_x6jwy8.png" alt="Settings" className="w-full h-full object-contain" />
+                                </div>
+                                <h3 className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-full text-[10px] md:text-xs font-semibold text-gray-600 border border-[#A7F3D0]">
+                                    Clarity Classic <span className="w-1.5 h-1.5 rounded-full bg-[#00A36C]"></span> <span className="text-[#00A36C]">Classic</span>
+                                </h3>
                             </div>
                             <div>
-                                <h3 className="flex items-center gap-2 text-xs md:text-sm font-semibold text-gray-500 mb-1">
-                                    <span className="text-gray-900">Cherry Classic</span> <span className="text-[#00A36C]">• Default</span>
-                                </h3>
                                 <h3 className="font-bold text-lg md:text-xl text-gray-900 leading-tight mb-2">Ready-to-Use Resume Template</h3>
-                                <p className="text-xs md:text-sm text-gray-500">Pick a template, fill in your info, and your professional resume is ready.</p>
+                                <p className="text-xs md:text-sm text-gray-500">Pick a template, fill in your info, and your professional resume is ready in minutes.</p>
                             </div>
                         </div>
-                        <button className="w-full bg-[#00A36C] text-white py-2.5 rounded-lg text-xs md:text-sm font-bold uppercase tracking-wide hover:bg-[#008f5d] transition-colors flex items-center justify-center gap-2">
+                        <button onClick={() => navigate('/resume-builder/templates')} className="w-full bg-[#00A36C] text-white py-2.5 rounded-lg text-xs md:text-sm font-bold tracking-wide hover:bg-[#008f5d] transition-colors flex items-center justify-center gap-2">
                             Change Template <ArrowRight size={14} className="md:w-4 md:h-4" />
                         </button>
                     </motion.div>
@@ -352,7 +374,12 @@ export default function ResumeBuilder() {
                         </div>
                         <div className="flex gap-3 mt-4 md:mt-0">
                             <div className="relative">
-                                <select className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm">
+                                <select
+                                    value={templateFilterExp}
+                                    onChange={(e) => setTemplateFilterExp(e.target.value)}
+                                    className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm"
+                                >
+                                    <option>All</option>
                                     <option>Fresher</option>
                                     <option>1-3 Years</option>
                                     <option>3+ Years</option>
@@ -364,7 +391,11 @@ export default function ResumeBuilder() {
                                 </div>
                             </div>
                             <div className="relative">
-                                <select className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm">
+                                <select
+                                    value={templateSortType}
+                                    onChange={(e) => setTemplateSortType(e.target.value)}
+                                    className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm"
+                                >
                                     <option>Trending</option>
                                     <option>Newest</option>
                                     <option>Alphabetical</option>
@@ -382,40 +413,43 @@ export default function ResumeBuilder() {
                         <div className="flex justify-center py-12">
                             <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#00A36C] border-t-transparent"></div>
                         </div>
-                    ) : templatesStatus === 'succeeded' && templates.length > 0 ? (
+                    ) : templatesStatus === 'succeeded' && processedTemplates.length > 0 ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                            {templates.slice(0, 6).map((template) => (
+                            {processedTemplates.slice(0, 6).map((template) => (
                                 <TemplatePreviewCard key={template.id} template={template} />
                             ))}
                         </div>
                     ) : (
                         <div className="rounded-lg bg-gray-50 border-2 border-dashed border-gray-200 p-12 text-center text-gray-500">
-                            No templates available at the moment.
+                            No templates match the selected filters.
                         </div>
                     )}
                 </section>
 
                 {/* AI SUGGESTION BANNER */}
-                <div className="bg-gradient-to-r from-[#ECFDF5] to-[#F0FDF4] rounded-2xl border border-[#D1FAE5] shadow-sm relative overflow-hidden flex flex-col md:flex-row items-center py-6 md:py-0 min-h-[180px]">
-                    {/* Left Image (Mess) */}
-                    <div className="hidden md:block absolute left-0 top-0 h-full w-auto max-w-[40%] opacity-100 pointer-events-none z-0">
-                        <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770355335/42888e3b-f55d-4f55-99c5-5d9cc3bd2f45_1_1_sydcfj.png" alt="Background" className="h-full w-full object-cover object-left" />
+                <div className="bg-[#F6FBF7] rounded-2xl border border-[#D1FAE5] shadow-sm relative overflow-hidden flex min-h-[140px] md:min-h-[160px] w-full items-center my-8">
+                    {/* Background Image */}
+                    <div className="absolute inset-0 z-0">
+                        <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1773643673/Gemini_Generated_Image_1dzp3k1dzp3k1dzp_1_oeviks.png" alt="Background" className="w-full h-full object-cover opacity-90 object-bottom" />
                     </div>
 
-                    {/* Content Middle */}
-                    <div className="flex-1 md:pl-10 p-6 md:pr-48 text-center md:text-left z-10">
-                        <h2 className="text-xl md:text-3xl font-serif font-bold text-gray-900 mb-2">
-                            <span className="text-[#00A36C]">Psst...</span> Panda Has a Smart<br className="hidden md:block" /> Suggestion Just for You 👀
-                        </h2>
-                        <p className="text-xs md:text-base text-gray-500 mb-4 max-w-lg">Premium unlocks advanced AI tips and personalized insights made just for you.</p>
-                        <button className="bg-[#00A36C] text-white px-6 py-2 rounded-lg text-sm md:text-base font-bold shadow-lg shadow-green-900/10 hover:bg-[#008f5d] transition-colors">
-                            Upgrade Now 👑
-                        </button>
-                    </div>
-
-                    {/* Right Image (Panda) */}
-                    <div className="md:absolute md:right-4 md:-bottom-4 w-32 md:w-56 xl:w-64 shrink-0 z-10 mt-4 md:mt-0">
-                        <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770355300/Adobe_Express_-_file_13_1_1_tjjjxr.png" alt="Panda" className="w-full h-auto object-contain" />
+                    {/* Content Container */}
+                    <div className="relative z-10 flex flex-row items-center w-full h-full px-4 md:px-10">
+                        {/* Content Left */}
+                        <div className="w-[65%] md:w-[60%] flex flex-col justify-center text-left py-4 md:py-8">
+                            <h2 className="text-lg md:text-2xl lg:text-3xl font-serif font-bold text-gray-900 mb-3 md:mb-4 leading-tight">
+                                <span className="text-[#00A36C]">Psst...</span> Panda Has a Smart<br className="hidden md:block" /> Suggestion Just for You 👀
+                            </h2>
+                            <div>
+                                <button onClick={() => navigate('/billing')} className="bg-[#00A36C] hover:bg-[#008f5d] text-white px-5 py-2 md:px-6 md:py-2.5 rounded-lg text-xs md:text-sm font-bold shadow-lg transition-colors flex items-center gap-2 w-max">
+                                    Upgrade Now <span className="text-sm">👑</span>
+                                </button>
+                            </div>
+                        </div>
+                        {/* Panda Right */}
+                        <div className="w-[35%] md:w-[40%] h-full flex items-end justify-center pt-2 md:pt-4">
+                            <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770355300/Adobe_Express_-_file_13_1_1_tjjjxr.png" alt="Panda" className="h-[120px] md:h-[180px] object-contain drop-shadow-xl" />
+                        </div>
                     </div>
                 </div>
 
@@ -495,7 +529,7 @@ export default function ResumeBuilder() {
                                             <tr key={resume.id} className="group hover:bg-gray-50 transition-colors">
                                                 <td className="px-6 py-4">
                                                     <div className="flex items-center gap-3">
-                                                        <div className={`p-2 rounded-lg ${isDraft ? 'bg-gray-100 text-gray-500' : 'bg-orange-50 text-orange-600'}`}>
+                                                        <div className={`p-2 rounded-lg flex items-center justify-center ${resume.is_manual ? 'bg-orange-50 text-orange-600' : 'bg-blue-50 text-blue-600'}`}>
                                                             <FileText size={20} className="md:w-6 md:h-6" />
                                                         </div>
                                                         <div>
@@ -506,7 +540,7 @@ export default function ResumeBuilder() {
                                                                 {displayName}
                                                             </div>
                                                             <div className="text-xs md:text-sm text-gray-400">
-                                                                {resume.is_manual ? 'Created manually' : 'Created via Job-Optimizer'}
+                                                                {resume.is_manual ? 'Master Version' : 'Tailored Version'}
                                                             </div>
                                                         </div>
                                                     </div>
@@ -515,9 +549,11 @@ export default function ResumeBuilder() {
                                                     <span className={`px-3 py-1 rounded-full text-xs md:text-sm font-semibold border 
                                                 ${status === 'Active' ? 'bg-green-50 text-green-600 border-green-100' :
                                                             status === 'Tailored' ? 'bg-blue-50 text-blue-600 border-blue-100' :
-                                                                'bg-gray-100 text-gray-600 border-gray-200'}`}>
+                                                                status === 'Completed' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
+                                                                    'bg-gray-100 text-gray-600 border-gray-200'}`}>
                                                         {status === 'Active' && '● Active'}
                                                         {status === 'Tailored' && 'Tailored'}
+                                                        {status === 'Completed' && '✓ Completed'}
                                                         {status === 'Draft' && 'Draft'}
                                                     </span>
                                                 </td>

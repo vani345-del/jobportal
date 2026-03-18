@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import type { RootState, AppDispatch } from '../../../../store';
 import { useTemplateRenderer } from '../hooks/useTemplateRenderer';
 import TemplateCard from './TemplateCard';
@@ -9,14 +10,18 @@ import {
     selectResumeTemplatesStatus,
 } from '../../../../store/slices/resume-builder/templatesSlice';
 import {
-    selectResumeContent,
+    selectPreviewContent,
+    selectIsPreviewLoading,
     selectSelectedFont,
     selectHiddenSections,
+    selectResumeId,
+    selectIsSaving,
     setSelectedFont,
     setTemplateId,
 } from '../../../../store/slices/resume-builder/editorSlice';
 import type { ResumeContent } from '../types';
 import { useAuth } from '@clerk/clerk-react';
+import { resumeBuilderApi } from '../api/resumeBuilderApi';
 
 /**
  * A4 document dimensions in pixels at 96 DPI
@@ -41,6 +46,8 @@ interface PreviewPanelProps {
     onUndo?: () => void;
     /** Redo handler */
     onRedo?: () => void;
+    /** Refresh preview handler — saves to DB, fetches, and updates previewContent */
+    onRefreshPreview?: () => void;
 }
 
 /**
@@ -65,7 +72,9 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     canRedo = false,
     onUndo,
     onRedo,
+    onRefreshPreview,
 }) => {
+    const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
     const containerRef = useRef<HTMLDivElement>(null);
@@ -76,22 +85,25 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
 
     // Available fonts
     const fonts = [
+        { name: 'Roboto', value: 'Roboto' },
         { name: 'Arial', value: 'Arial' },
         { name: 'Helvetica', value: 'Helvetica' },
         { name: 'Times New Roman', value: 'Times New Roman' },
         { name: 'Georgia', value: 'Georgia' },
-        { name: 'Roboto', value: 'Roboto' },
         { name: 'Open Sans', value: 'Open Sans' },
         { name: 'Lato', value: 'Lato' },
         { name: 'Montserrat', value: 'Montserrat' },
     ];
 
     // Read from Redux if props not provided
-    const reduxContent = useSelector((state: RootState) => selectResumeContent(state));
+    const reduxContent = useSelector((state: RootState) => selectPreviewContent(state));
     const reduxSelectedFont = useSelector((state: RootState) => selectSelectedFont(state));
     const hiddenSections = useSelector((state: RootState) => selectHiddenSections(state));
     const templates = useSelector((state: RootState) => selectResumeTemplates(state));
     const templatesStatus = useSelector((state: RootState) => selectResumeTemplatesStatus(state));
+    const isPreviewLoading = useSelector((state: RootState) => selectIsPreviewLoading(state));
+    const resumeId = useSelector((state: RootState) => selectResumeId(state));
+    const isSaving = useSelector((state: RootState) => selectIsSaving(state));
 
     // Use props if provided, otherwise fall back to Redux
     const content = contentProp ?? reduxContent;
@@ -164,19 +176,15 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     const handleTemplateSelect = async (templateId: number) => {
         try {
             console.log('Template selected:', templateId);
-
             setIsSwitchingTemplate(true);
 
-            // Get resume ID from URL
-            const resumeId = window.location.pathname.split('/').pop();
-            if (!resumeId || isNaN(Number(resumeId))) {
-                console.error('Invalid resume ID');
+            if (!resumeId) {
+                console.error('No resume ID in Redux');
                 setIsSwitchingTemplate(false);
                 setIsTemplateModalOpen(false);
                 return;
             }
 
-            // Call backend API to switch template
             const token = await getToken();
             if (!token) {
                 console.error('No auth token');
@@ -185,29 +193,16 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 return;
             }
 
-            const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-            const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\/$/, '')}/api`;
-
-            const response = await fetch(`${API_URL}/resume-builder/resumes/${resumeId}/template`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`,
-                },
-                body: JSON.stringify({ template_id: templateId }),
-            });
-
-            if (!response.ok) {
-                console.error('Failed to switch template');
-                setIsSwitchingTemplate(false);
-                setIsTemplateModalOpen(false);
-                return;
-            }
-
+            await resumeBuilderApi.switchTemplate(resumeId, { template_id: templateId }, token);
             console.log('Template switched successfully');
 
             // Update Redux state with new template ID
             dispatch(setTemplateId(templateId));
+
+            // Refresh preview from DB with new template
+            if (onRefreshPreview) {
+                try { await onRefreshPreview(); } catch { /* best effort */ }
+            }
 
             // Close modal and stop loading
             setIsTemplateModalOpen(false);
@@ -244,11 +239,25 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         // The useTemplateRenderer already injects styles, but we ensure font is applied
         let result = renderedHtml;
 
+        // Only import Roboto from Google Fonts if selected
+        const fontImport = selectedFont === 'Roboto'
+            ? '@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap");'
+            : '';
+
+        const fontFamilyMapping: Record<string, string> = {
+            'Roboto': '"Roboto", sans-serif',
+            'Arial': 'Arial, sans-serif',
+            'Times New Roman': '"Times New Roman", Times, serif',
+            'Helvetica': 'Helvetica, sans-serif',
+        };
+        const fontFamily = fontFamilyMapping[selectedFont] || `${selectedFont}, Arial, sans-serif`;
+
         // Additional font override to ensure consistency
         const fontOverrideStyles = `
             <style>
+                ${fontImport}
                 body, * {
-                    font-family: ${selectedFont}, Arial, sans-serif !important;
+                    font-family: ${fontFamily} !important;
                 }
                 body {
                     margin: 0;
@@ -330,11 +339,45 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 display: 'flex',
                 flexDirection: 'column',
                 backgroundColor: '#F3F1E4',
-                overflow: 'hidden',
+                overflowY: 'auto',
+                overflowX: 'hidden',
                 minHeight: 0,
                 height: '100%',
+                position: 'relative',
             }}
         >
+            {/* Loading Spinner Overlay — covers the full visible area of the preview panel */}
+            {(isPreviewLoading || isSaving) && (
+                <div style={{
+                    position: 'sticky',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: 0,
+                    zIndex: 20,
+                    overflow: 'visible',
+                }}>
+                    <div style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        height: 'calc(100vh - 65px)',
+                        backgroundColor: 'rgba(243, 241, 228, 0.85)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '12px',
+                    }}>
+                        <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
+                        <span style={{ fontSize: '14px', color: '#6b7280', fontWeight: 500 }}>
+                            {isPreviewLoading ? 'Refreshing preview...' : 'Saving & updating preview...'}
+                        </span>
+                    </div>
+                </div>
+            )}
+
             {/* ATS Score Card */}
             {isAtsCardVisible && (
                 <div style={{
@@ -393,7 +436,12 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                             display: 'flex',
                             alignItems: 'center',
                             gap: '8px'
-                        }}>
+                        }}
+                            onClick={() => {
+                                if (resumeId) {
+                                    navigate('/ats-check/generating', { state: { resume_id: resumeId } });
+                                }
+                            }}>
                             Check Score
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M12 5l7 7-7 7" />
@@ -510,35 +558,40 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     </button>
                 </div>
 
-                {/* Live Preview Indicator */}
+                {/* Refresh Preview Button */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                    <div style={{
-                        width: '8px',
-                        height: '8px',
-                        borderRadius: '50%',
-                        backgroundColor: '#10b981',
-                        animation: 'pulse 2s infinite',
-                        flexShrink: 0,
-                    }} />
-                    <span style={{
-                        fontSize: '13px',
-                        fontWeight: 500,
-                        color: '#6b7280',
-                        whiteSpace: 'nowrap',
-                    }}>
-                        Live Preview
-                    </span>
+                    <button
+                        onClick={onRefreshPreview}
+                        disabled={isPreviewLoading}
+                        style={{
+                            background: '#10B981',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '6px',
+                            padding: '6px 12px',
+                            cursor: isPreviewLoading ? 'not-allowed' : 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            fontSize: '13px',
+                            fontWeight: 500,
+                            opacity: isPreviewLoading ? 0.6 : 1,
+                        }}
+                    >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                            style={{ animation: isPreviewLoading ? 'spin 1s linear infinite' : 'none' }}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        {isPreviewLoading ? 'Refreshing...' : 'Refresh Preview'}
+                    </button>
                 </div>
             </div>
 
             {/* Document Container with A4 Scaling */}
             <div style={{
-                flex: 1,
                 display: 'flex',
                 justifyContent: 'center',
                 alignItems: 'flex-start',
-                overflowY: 'auto',
-                overflowX: 'hidden',
                 padding: '32px',
                 backgroundColor: '#F3F1E4',
             }}>
@@ -557,7 +610,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     <iframe
                         srcDoc={getIframeContent()}
                         title="Resume Preview"
-                        sandbox="allow-same-origin"
+                        sandbox="allow-scripts allow-same-origin"
                         style={{
                             width: '100%',
                             height: '100%',
@@ -683,12 +736,16 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 </div>
             )}
 
-            {/* Pulse animation keyframes */}
+            {/* Animation keyframes */}
             <style>
                 {`
                     @keyframes pulse {
                         0%, 100% { opacity: 1; }
                         50% { opacity: 0.4; }
+                    }
+                    @keyframes spin {
+                        from { transform: rotate(0deg); }
+                        to { transform: rotate(360deg); }
                     }
                 `}
             </style>

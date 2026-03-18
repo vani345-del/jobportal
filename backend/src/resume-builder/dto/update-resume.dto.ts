@@ -38,12 +38,17 @@ export class PersonalInfoDto {
     @MaxLength(255)
     email?: string;
 
-    @IsUrl()
+    @IsString()
     @IsOptional()
     @MaxLength(255)
     linkedin?: string;
 
-    @IsUrl()
+    @IsString()
+    @IsOptional()
+    @MaxLength(255)
+    github?: string;
+
+    @IsString()
     @IsOptional()
     @MaxLength(255)
     website?: string;
@@ -141,7 +146,7 @@ export class ProjectDto {
     @MaxLength(2000)
     description?: string;
 
-    @IsUrl()
+    @IsString()
     @IsOptional()
     @MaxLength(255)
     url?: string;
@@ -187,7 +192,7 @@ export class CertificationDto {
     @MaxLength(100)
     credential_id?: string;
 
-    @IsUrl()
+    @IsString()
     @IsOptional()
     @MaxLength(255)
     credential_url?: string;
@@ -213,7 +218,7 @@ export class PublicationDto {
     @MaxLength(50)
     publication_date?: string;
 
-    @IsUrl()
+    @IsString()
     @IsOptional()
     @MaxLength(500)
     url?: string;

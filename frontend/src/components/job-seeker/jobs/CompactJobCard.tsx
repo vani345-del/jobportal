@@ -77,7 +77,7 @@ export default function CompactJobCard({ job }: CompactJobCardProps) {
     const handleViewDetails = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        const jobId = job._rawId || job.id;
+        const jobId = job.publicId || job._rawId || job.id;
         if (jobId) {
             navigate(`/jobs/${jobId}`);
         }

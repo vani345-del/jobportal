@@ -4,7 +4,7 @@ import SectionSkeleton from './SectionSkeleton';
 import SectionError from './SectionError';
 import SectionEmpty from './SectionEmpty';
 import Carousel from './Carousel';
-import CompanyCard from './CompanyCard';
+import EntityCard from '../../../../components/job-seeker/common/EntityCard';
 
 export default function CompaniesSection() {
     const { data, loading, error, retry } = useFeaturedCompanies();
@@ -25,7 +25,9 @@ export default function CompaniesSection() {
             {!loading && !error && data && data.length > 0 && (
                 <Carousel>
                     {data.map((company) => (
-                        <CompanyCard key={company.id} {...company} />
+                        <div key={company.id} className="w-[300px] sm:w-[340px] flex-shrink-0 snap-start">
+                            <EntityCard type="company" data={company} />
+                        </div>
                     ))}
                 </Carousel>
             )}

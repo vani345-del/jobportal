@@ -52,6 +52,8 @@ async function updateResumeTemplates() {
     body { font-family: 'Times New Roman', Times, serif; font-size: 11px; line-height: 1.3; color: #000; margin: 0; padding: 24px 32px; max-width: 800px; }
     .header { text-align: center; margin-bottom: 12px; }
     .header h1 { font-size: 24px; text-transform: uppercase; font-weight: bold; margin: 0; letter-spacing: 1px; }
+    .headline { font-size: 13px; color: #555; margin: 4px 0 6px 0; font-style: italic; }
+    .headline:empty { display: none; }
     .contact { font-size: 10px; margin-top: 4px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
     section { margin-top: 12px; }
     h2 { font-size: 12px; font-weight: bold; text-transform: uppercase; border-bottom: 1px solid #000; padding-bottom: 2px; margin: 0 0 8px 0; }
@@ -86,8 +88,9 @@ async function updateResumeTemplates() {
 <body>
   <div class="header">
     <h1>{{full_name}}</h1>
+    <div class="headline">{{headline}}</div>
     <div class="contact">
-      {{email}} | {{phone}} | {{linkedin}} | {{address}}
+      {{email}} | {{phone}} | {{linkedin}} | {{website}} | {{address}}
     </div>
   </div>
   
@@ -135,7 +138,8 @@ async function updateResumeTemplates() {
     body { font-family: 'Arial', sans-serif; font-size: 11px; line-height: 1.4; color: #222; margin: 0; padding: 32px; max-width: 800px; }
     .header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; border-bottom: 2px solid #222; padding-bottom: 12px; }
     .header-left h1 { font-size: 32px; font-weight: bold; margin: 0; color: #000; letter-spacing: -0.5px; }
-    .header-left .title { font-size: 14px; color: #555; margin-top: 4px; font-weight: bold; }
+    .headline { font-size: 14px; color: #555; margin-top: 4px; font-weight: bold; }
+    .headline:empty { display: none; }
     .header-right { text-align: right; font-size: 10px; color: #444; line-height: 1.6; }
     section { margin-top: 16px; }
     h2 { font-size: 14px; font-weight: bold; color: #000; margin: 0 0 10px 0; text-transform: uppercase; letter-spacing: 0.5px; }
@@ -169,10 +173,10 @@ async function updateResumeTemplates() {
   <div class="header">
     <div class="header-left">
         <h1>{{full_name}}</h1>
-        <div class="title">{{headline}}</div>
+        <div class="headline">{{headline}}</div>
     </div>
     <div class="header-right">
-      {{email}}<br>{{phone}}<br>{{linkedin}}<br>{{address}}
+      {{email}}<br>{{phone}}<br>{{linkedin}}<br>{{website}}<br>{{address}}
     </div>
   </div>
   
@@ -225,7 +229,8 @@ async function updateResumeTemplates() {
     body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; line-height: 1.5; color: #2c3e50; margin: 0; padding: 32px; max-width: 800px; }
     .header { text-align: center; margin-bottom: 24px; }
     .header h1 { font-size: 28px; font-weight: 700; margin: 0; color: #1a252f; }
-    .header .title { font-size: 15px; font-weight: 500; color: #34495e; margin-top: 6px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px; }
+    .headline { font-size: 15px; font-weight: 500; color: #34495e; margin-top: 6px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px; }
+    .headline:empty { display: none; }
     .contact { font-size: 10.5px; color: #7f8c8d; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
     
     section { margin-top: 20px; }
@@ -260,7 +265,7 @@ async function updateResumeTemplates() {
 <body>
   <div class="header">
     <h1>{{full_name}}</h1>
-    <div class="title">{{headline}}</div>
+    <div class="headline">{{headline}}</div>
     <div class="contact">
       <span>{{email}}</span> • <span>{{phone}}</span> • <span>{{linkedin}}</span> • <span>{{website}}</span> • <span>{{address}}</span>
     </div>

@@ -13,6 +13,7 @@ export default function Login() {
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [rememberMe, setRememberMe] = useState(() => localStorage.getItem('cp_remember') === 'true');
+    const [oauthLoading, setOauthLoading] = useState<string | null>(null);
 
     useEffect(() => {
         if (rememberMe) {
@@ -57,11 +58,15 @@ export default function Login() {
 
     const handleOAuth = (strategy: 'oauth_google' | 'oauth_linkedin_oidc') => {
         if (!isLoaded) return;
+        setOauthLoading(strategy);
         signIn.authenticateWithRedirect({
             strategy,
             redirectUrl: '/sso-callback',
             redirectUrlComplete: '/dashboard',
-        }).catch(() => setError('Failed to initiate OAuth. Please try again.'));
+        }).catch(() => {
+            setError('Failed to initiate OAuth. Please try again.');
+            setOauthLoading(null);
+        });
     };
 
     return (
@@ -230,13 +235,21 @@ export default function Login() {
 
                         {/* OAuth Buttons */}
                         <div className="space-y-3">
-                            <button onClick={() => handleOAuth('oauth_google')} className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-200 rounded-xl hover:bg-gray-50 transition-all font-semibold text-[14px] text-gray-700 font-jakarta">
-                                <img src="https://www.svgrepo.com/show/475656/google-color.svg" className="w-5 h-5" alt="Google" />
-                                Sign In with Google
+                            <button onClick={() => handleOAuth('oauth_google')} disabled={!!oauthLoading} className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-200 rounded-xl hover:bg-gray-50 transition-all font-semibold text-[14px] text-gray-700 font-jakarta disabled:opacity-50 disabled:cursor-not-allowed">
+                                {oauthLoading === 'oauth_google' ? (
+                                    <div className="w-5 h-5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+                                ) : (
+                                    <img src="https://www.svgrepo.com/show/475656/google-color.svg" className="w-5 h-5" alt="Google" />
+                                )}
+                                {oauthLoading === 'oauth_google' ? 'Connecting...' : 'Sign In with Google'}
                             </button>
-                            <button onClick={() => handleOAuth('oauth_linkedin_oidc')} className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-200 rounded-xl hover:bg-gray-50 transition-all font-semibold text-[14px] text-gray-700 font-jakarta">
-                                <img src="https://www.svgrepo.com/show/475661/linkedin-color.svg" className="w-5 h-5" alt="LinkedIn" />
-                                Sign In with LinkedIn
+                            <button onClick={() => handleOAuth('oauth_linkedin_oidc')} disabled={!!oauthLoading} className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-200 rounded-xl hover:bg-gray-50 transition-all font-semibold text-[14px] text-gray-700 font-jakarta disabled:opacity-50 disabled:cursor-not-allowed">
+                                {oauthLoading === 'oauth_linkedin_oidc' ? (
+                                    <div className="w-5 h-5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+                                ) : (
+                                    <img src="https://www.svgrepo.com/show/475661/linkedin-color.svg" className="w-5 h-5" alt="LinkedIn" />
+                                )}
+                                {oauthLoading === 'oauth_linkedin_oidc' ? 'Connecting...' : 'Sign In with LinkedIn'}
                             </button>
                         </div>
 

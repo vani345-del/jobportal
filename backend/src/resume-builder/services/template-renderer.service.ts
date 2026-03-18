@@ -9,6 +9,7 @@ export interface ResumeRenderData {
     email?: string;
     phone?: string;
     linkedin?: string;
+    github?: string;
     website?: string;
     address?: string;
     summary?: string;
@@ -17,6 +18,7 @@ export interface ResumeRenderData {
     skills?: string;
     projects?: string;
     certifications?: string;
+    publications?: string;
     [key: string]: string | undefined;
 }
 
@@ -65,10 +67,17 @@ export class TemplateRendererService {
     }
 
     private sanitizeContent(content: string): string {
-        // Sanitize to prevent XSS attacks
+        // Sanitize to prevent XSS attacks while preserving structural tags needed for download rendering
         const sanitized = DOMPurify.sanitize(content, {
-            ALLOWED_TAGS: ['b', 'i', 'em', 'strong', 'br', 'p', 'span', 'ul', 'ol', 'li', 'div'],
-            ALLOWED_ATTR: [],
+            ALLOWED_TAGS: [
+                'b', 'i', 'em', 'strong', 'br', 'p', 'span', 'ul', 'ol', 'li', 'div',
+                'a', 'section', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+                'table', 'thead', 'tbody', 'tr', 'th', 'td',
+                'header', 'footer', 'article',
+            ],
+            ALLOWED_ATTR: ['class', 'href', 'style', 'target', 'rel', 'data-section'],
+            FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input'],
+            FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur'],
         });
 
         return sanitized;

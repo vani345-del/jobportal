@@ -127,6 +127,7 @@ export const ResumeDirectory: React.FC = () => {
     };
 
     const filtered = [...resumes]
+        .filter(r => !r.is_manual)
         .filter(r => {
             const q = search.toLowerCase();
             return !q || (r.headline || '').toLowerCase().includes(q) || (r.file_name || '').toLowerCase().includes(q);
@@ -253,8 +254,9 @@ export const ResumeDirectory: React.FC = () => {
                     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
                         {filtered.map(resume => {
                             const name = resume.headline || resume.file_name || 'Untitled Resume';
-                            const score = resume.completeness_percent || 0;
-                            const isCompleted = score >= 80;
+                            const atsScore = (resume as any).ats_score;
+                            const score = atsScore != null ? atsScore : (resume.completeness_percent || 0);
+                            const resumeStatus = (resume as any).status || 'draft';
                             const isHovered = hovered === resume.id;
 
                             return (
@@ -350,14 +352,18 @@ export const ResumeDirectory: React.FC = () => {
                                             </div>
                                         </div>
 
-                                        {/* Completed badge */}
-                                        {isCompleted && (
-                                            <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-10">
+                                        {/* Status badge */}
+                                        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-10">
+                                            {resumeStatus === 'completed' ? (
                                                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full whitespace-nowrap">
                                                     ● Completed
                                                 </span>
-                                            </div>
-                                        )}
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                                                    ● Draft
+                                                </span>
+                                            )}
+                                        </div>
 
                                         {/* View Details hover button */}
                                         <div

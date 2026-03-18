@@ -74,7 +74,12 @@ const userSlice = createSlice({
             state.profile = null;
             state.status = 'idle';
             state.error = null;
-        }
+        },
+        setProfile(state, action: PayloadAction<Partial<User> & { id: number }>) {
+            // Merge sync response data into profile so SP calls have a valid user id
+            state.profile = { ...state.profile, ...action.payload } as User;
+            state.status = 'succeeded';
+        },
     },
     extraReducers: (builder) => {
         // Fetch User Profile
@@ -108,5 +113,5 @@ const userSlice = createSlice({
     }
 });
 
-export const { clearUserError, resetUserState } = userSlice.actions;
+export const { clearUserError, resetUserState, setProfile } = userSlice.actions;
 export default userSlice.reducer;

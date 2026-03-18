@@ -5,6 +5,7 @@ interface TemplateCardProps {
     template: ResumeTemplate;
     isSelected?: boolean;
     onClick: (templateId: number) => void;
+    previewHtml?: string;
 }
 
 /**
@@ -24,7 +25,7 @@ const getTemplateTypeBadge = (templateType: string): { label: string; bgColor: s
     return { label: templateType?.toUpperCase() || 'STANDARD', bgColor: '#F3F4F6', textColor: '#374151' };
 };
 
-const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = false, onClick }) => {
+const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = false, onClick, previewHtml }) => {
     const badge = getTemplateTypeBadge(template.template_type);
 
     return (
@@ -53,7 +54,7 @@ const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = fals
 
             {!isSelected && (
                 <button
-                    className="flex items-center gap-1.5 text-[13px] font-semibold text-[#10B981] hover:text-[#059669] transition-colors"
+                    className="flex md:hidden items-center gap-1.5 text-[13px] font-semibold text-[#10B981] hover:text-[#059669] transition-colors"
                     onClick={(e) => {
                         e.stopPropagation();
                         onClick(template.id);
@@ -65,6 +66,37 @@ const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = fals
                     </svg>
                     Preview
                 </button>
+            )}
+
+            {isSelected && previewHtml && (
+                <div className="md:hidden mt-4 w-full aspect-[793/1122] rounded-md relative overflow-hidden bg-white border border-gray-200 shadow-sm pointer-events-none">
+                    <iframe
+                        srcDoc={previewHtml}
+                        title={template.template_name}
+                        sandbox="allow-same-origin allow-scripts"
+                        className="absolute top-0 left-0 border-none bg-white origin-top-left pointer-events-none"
+                        style={{
+                            width: '793px',
+                            height: '1122px',
+                            transformOrigin: 'top left',
+                        }}
+                        onLoad={(e) => {
+                            const iframe = e.target as HTMLIFrameElement;
+                            const container = iframe.parentElement;
+                            if (container) {
+                                const scale = container.clientWidth / 793;
+                                iframe.style.transform = `scale(${scale})`;
+                            }
+                            // Re-calculate on resize
+                            window.addEventListener('resize', () => {
+                                if (container) {
+                                    const newScale = container.clientWidth / 793;
+                                    iframe.style.transform = `scale(${newScale})`;
+                                }
+                            });
+                        }}
+                    />
+                </div>
             )}
         </div>
     );

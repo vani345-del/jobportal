@@ -2,9 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConfigKey } from '../config/entities/config-key.entity';
+import {
+    PaymentGatewayInterface,
+    CheckoutSessionResult,
+    PaymentVerificationResult,
+} from './payment-gateway.interface';
 
 @Injectable()
-export class PaypalService {
+export class PaypalService implements PaymentGatewayInterface {
     private readonly baseUrl = 'https://api-m.sandbox.paypal.com';
 
     constructor(
@@ -30,7 +35,7 @@ export class PaypalService {
         return { clientId: clientId.value, secret: secret.value };
     }
 
-    async generateAccessToken() {
+    private async generateAccessToken() {
         const { clientId, secret } = await this.getKeys();
         const auth = Buffer.from(`${clientId}:${secret}`).toString('base64');
         const response = await fetch(`${this.baseUrl}/v1/oauth2/token`, {
@@ -49,7 +54,7 @@ export class PaypalService {
         return data.access_token;
     }
 
-    async createOrder(price: any, planId: number, frontendUrl?: string) {
+    private async createOrder(price: any, planId: number, frontendUrl?: string) {
         const accessToken = await this.generateAccessToken();
         const baseUrl = frontendUrl || 'http://localhost:5173';
 
@@ -87,7 +92,7 @@ export class PaypalService {
         return data;
     }
 
-    async captureOrder(orderId: string) {
+    private async captureOrder(orderId: string) {
         const accessToken = await this.generateAccessToken();
         const response = await fetch(`${this.baseUrl}/v2/checkout/orders/${orderId}/capture`, {
             method: 'POST',
@@ -103,5 +108,48 @@ export class PaypalService {
             throw new Error(`PayPal Capture Error: ${data.message || JSON.stringify(data)}`);
         }
         return data;
+    }
+
+    getProviderName(): string {
+        return 'paypal';
+    }
+
+    async createCheckoutSession(
+        amount: number,
+        currency: string,
+        planId: number,
+        frontendUrl: string,
+    ): Promise<CheckoutSessionResult> {
+        const order = await this.createOrder(amount, planId, frontendUrl);
+        const approvalUrl = order.links?.find(
+            (link: any) => link.rel === 'approve',
+        )?.href;
+        if (!approvalUrl) {
+            throw new Error('PayPal Error: No approval URL found in order response');
+        }
+        return {
+            orderId: order.id,
+            redirectUrl: approvalUrl,
+        };
+    }
+
+    async verifyPayment(
+        paymentDetails: Record<string, any>,
+    ): Promise<PaymentVerificationResult> {
+        const captureData = await this.captureOrder(paymentDetails.orderID);
+        const capture =
+            captureData.purchase_units?.[0]?.payments?.captures?.[0];
+        const capturedAmount = capture
+            ? parseFloat(capture.amount?.value || '0')
+            : 0;
+        const invoiceUrl = capture?.invoice_id || null;
+
+        return {
+            capturedAmount,
+            currency: 'USD',
+            status: captureData.status,
+            invoiceUrl,
+            paymentId: captureData.id,
+        };
     }
 }

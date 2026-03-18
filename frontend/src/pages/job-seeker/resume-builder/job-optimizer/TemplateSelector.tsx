@@ -202,7 +202,7 @@ const TemplateSelector: React.FC = () => {
                                             <iframe
                                                 srcDoc={previewHtml}
                                                 title="Resume Preview"
-                                                sandbox="allow-same-origin"
+                                                sandbox="allow-same-origin allow-scripts"
                                                 className="opt-preview-iframe"
                                             />
                                         </div>

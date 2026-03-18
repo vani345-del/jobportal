@@ -40,6 +40,7 @@ Thumbs.db
 
 # Project Specific
 .kiro/
+*.kiro
 docs/
 
 # Temporary files

@@ -345,6 +345,30 @@ export class JobsService {
   }
 
   /**
+   * Get a single job by public UUID with company information.
+   * Falls back to numeric ID lookup for backwards compatibility.
+   */
+  async getJobByPublicId(publicId: string): Promise<RawJob | null> {
+    // Try UUID lookup first
+    const byPublicId = await this.jobRepository.findOne({
+      where: { publicId, status: true },
+      relations: ['company'],
+    });
+    if (byPublicId) return byPublicId;
+
+    // Fallback: if the param looks like a numeric ID, try by primary key
+    const numericId = parseInt(publicId, 10);
+    if (!isNaN(numericId) && String(numericId) === publicId) {
+      return this.jobRepository.findOne({
+        where: { id: numericId, status: true },
+        relations: ['company'],
+      });
+    }
+
+    return null;
+  }
+
+  /**
    * Get similar jobs based on title, skills, or company
    */
   async getSimilarJobs(
@@ -423,213 +447,6 @@ export class JobsService {
       this.logger.error('Error fetching recommended jobs:', error);
       throw error;
     }
-  }
-
-  /**
-   * Validate sort column against whitelist
-   * Throws BadRequestException if sort column is invalid
-   */
-  validateSortColumn(sortColumn: string): string {
-    const ALLOWED_SORT_COLUMNS = ['post_date', 'salary_max', 'experience_years', 'job_title'];
-
-    if (!ALLOWED_SORT_COLUMNS.includes(sortColumn)) {
-      throw new BadRequestException(`Invalid sort column: ${sortColumn}. Allowed columns are: ${ALLOWED_SORT_COLUMNS.join(', ')}`);
-    }
-
-    return sortColumn;
-  }
-
-  /**
-   * Applies filter logic to query builder with OR within categories and AND across categories
-   * Empty arrays and null values are treated as no restriction
-   * 
-   * @param qb - TypeORM SelectQueryBuilder instance
-   * @param params - Filter parameters from SearchJobsDto
-   */
-  private applyFilters(
-    qb: any,
-    params: {
-      jobMode?: string[];
-      locations?: string[];
-      salaryMin?: number;
-      salaryMax?: number;
-      workAuth?: string[];
-      skills?: number[];
-      industries?: number[];
-      companies?: number[];
-      jobRoles?: number[];
-      jobLevels?: string[];
-      experienceMin?: number;
-      experienceMax?: number;
-      companySizeMin?: number;
-      companySizeMax?: number;
-      postedWithinDays?: number;
-      investmentStage?: string[];
-      searchString?: string;
-    }
-  ): void {
-    // Job Mode filter (OR within category)
-    if (params.jobMode && params.jobMode.length > 0) {
-      qb.andWhere('job.job_work_mode IN (:...jobModes)', {
-        jobModes: params.jobMode
-      });
-    }
-
-    // Locations filter (OR within category) - matches city OR state
-    if (params.locations && params.locations.length > 0) {
-      const locationConditions = params.locations.map((_, idx) =>
-        `(job.city ILIKE :loc${idx} OR job.state ILIKE :loc${idx})`
-      ).join(' OR ');
-
-      const locationParams = params.locations.reduce((acc, loc, idx) => {
-        acc[`loc${idx}`] = `%${loc}%`;
-        return acc;
-      }, {} as Record<string, string>);
-
-      qb.andWhere(`(${locationConditions})`, locationParams);
-    }
-
-    // Salary range filter (AND across min/max)
-    if (params.salaryMin !== undefined && params.salaryMin !== null) {
-      if (params.salaryMin === 0) {
-        qb.andWhere('(job.salary_max >= :salaryMin OR job.salary_max IS NULL)', {
-          salaryMin: params.salaryMin
-        });
-      } else {
-        qb.andWhere('job.salary_max >= :salaryMin', {
-          salaryMin: params.salaryMin
-        });
-      }
-    }
-    if (params.salaryMax !== undefined && params.salaryMax !== null) {
-      qb.andWhere('(job.salary_min <= :salaryMax OR job.salary_min IS NULL)', {
-        salaryMax: params.salaryMax
-      });
-    }
-
-    // Work Authorization filter (OR within category)
-    if (params.workAuth && params.workAuth.length > 0) {
-      qb.andWhere('job.work_authorization IN (:...workAuth)', {
-        workAuth: params.workAuth
-      });
-    }
-
-    // Skills filter (OR within category) - array overlap operator
-    if (params.skills && params.skills.length > 0) {
-      qb.andWhere('job.skills && :skills', {
-        skills: params.skills.map(String)
-      });
-    }
-
-    // Industries filter (OR within category) - check job industry only
-    if (params.industries && params.industries.length > 0) {
-      this.logger.log(`🔍 Applying industry filter: ${params.industries.join(',')}`);
-      qb.andWhere(
-        'job.industry_id IN (:...industries)',
-        { industries: params.industries }
-      );
-      this.logger.log(`✅ Industry filter applied: job.industry_id IN (${params.industries.join(',')})`);
-    }
-
-    // Companies filter (OR within category)
-    if (params.companies && params.companies.length > 0) {
-      qb.andWhere('job.our_company_id IN (:...companies)', {
-        companies: params.companies
-      });
-    }
-
-    // Job Roles filter (OR within category)
-    if (params.jobRoles && params.jobRoles.length > 0) {
-      qb.andWhere('job.job_category_id IN (:...jobRoles)', {
-        jobRoles: params.jobRoles
-      });
-    }
-
-    // Job Levels filter (OR within category)
-    if (params.jobLevels && params.jobLevels.length > 0) {
-      qb.andWhere('job.job_level IN (:...jobLevels)', {
-        jobLevels: params.jobLevels
-      });
-    }
-
-    // Experience range filter (AND across min/max)
-    if (params.experienceMin !== undefined && params.experienceMin !== null) {
-      if (params.experienceMin === 0) {
-        qb.andWhere('(job.experience_years >= :expMin OR job.experience_years IS NULL)', {
-          expMin: params.experienceMin
-        });
-      } else {
-        qb.andWhere('job.experience_years >= :expMin', {
-          expMin: params.experienceMin
-        });
-      }
-    }
-    if (params.experienceMax !== undefined && params.experienceMax !== null) {
-      qb.andWhere('(job.experience_years <= :expMax OR job.experience_years IS NULL)', {
-        expMax: params.experienceMax
-      });
-    }
-
-    // Company size range filter (AND across min/max)
-    if (params.companySizeMin !== undefined && params.companySizeMin !== null) {
-      if (params.companySizeMin === 0 || params.companySizeMin === 1) {
-        qb.andWhere('(company.company_size >= :sizeMin OR company.company_size IS NULL)', {
-          sizeMin: params.companySizeMin
-        });
-      } else {
-        qb.andWhere('company.company_size >= :sizeMin', {
-          sizeMin: params.companySizeMin
-        });
-      }
-    }
-    if (params.companySizeMax !== undefined && params.companySizeMax !== null) {
-      qb.andWhere('(company.company_size <= :sizeMax OR company.company_size IS NULL)', {
-        sizeMax: params.companySizeMax
-      });
-    }
-
-    // Posted within days filter
-    if (params.postedWithinDays !== undefined && params.postedWithinDays !== null) {
-      const cutoffDate = new Date();
-      cutoffDate.setDate(cutoffDate.getDate() - params.postedWithinDays);
-      qb.andWhere('job.post_date >= :cutoffDate', { cutoffDate });
-    }
-
-    // Investment stage filter (OR within category) - maps to company_type
-    if (params.investmentStage && params.investmentStage.length > 0) {
-      qb.andWhere('company.company_type IN (:...investmentStage)', {
-        investmentStage: params.investmentStage
-      });
-    }
-
-    // Search string filter - searches in job title and description
-    if (params.searchString && params.searchString.trim() !== '') {
-      qb.andWhere(
-        '(job.job_title ILIKE :search OR job.job_description ILIKE :search)',
-        { search: `%${params.searchString}%` }
-      );
-    }
-  }
-
-  /**
-   * Applies sorting to the query builder
-   * @param qb - TypeORM query builder
-   * @param params - Sort parameters (sortColumn, sortOrder)
-   */
-  private applySorting(
-    qb: any,
-    params: { sortColumn?: string; sortOrder?: string }
-  ): void {
-    const columnMap: Record<string, string> = {
-      post_date: 'job.post_date',
-      salary_max: 'job.salary_max',
-      experience_years: 'job.experience_years',
-      job_title: 'job.job_title'
-    };
-
-    const column = columnMap[params.sortColumn || 'post_date'] || 'job.post_date';
-    const order = params.sortOrder === 'ASC' ? 'ASC' : 'DESC';
-    qb.orderBy(column, order);
   }
 
   /**
@@ -782,6 +599,16 @@ export class JobsService {
   }
 
   /**
+   * Fetch a map of industry id → industry name from md.industries
+   */
+  private async getIndustryMap(): Promise<Map<number, string>> {
+    const rows = await this.dataSource.query(`SELECT id, name FROM md.industries`);
+    const map = new Map<number, string>();
+    for (const r of rows) map.set(Number(r.id), r.name);
+    return map;
+  }
+
+  /**
    * Transform cursor result from stored procedure to JobWithCompany objects
    * Maps snake_case database fields to camelCase TypeScript properties
    * Nests company data within each job object
@@ -800,6 +627,7 @@ export class JobsService {
     totalCount: number,
     pageNo: number,
     pageSize: number,
+    industryMap?: Map<number, string>,
   ): {
     jobs: any[];
     pagination: {
@@ -814,6 +642,7 @@ export class JobsService {
       // Job fields - map snake_case to camelCase
       // Prioritize raw_job_pk (serial ID) or id from the table
       id: row.raw_job_pk || row.id || row.job_id,
+      publicId: row.public_id || null,
       rawJobPk: row.raw_job_pk,
       apiJobId: row.api_job_id,
       jobLink: row.job_link,
@@ -847,7 +676,14 @@ export class JobsService {
 
       // Role and industry from stored procedure
       role: row.role,
-      industry: row.industry,
+      industry: (() => {
+        const raw = row.industry ?? row.industry_id ?? '';
+        if (industryMap && raw !== '') {
+          const asNum = Number(raw);
+          if (!isNaN(asNum) && industryMap.has(asNum)) return industryMap.get(asNum)!;
+        }
+        return String(raw);
+      })(),
       industryId: row.industry_id,
       jobCategoryId: row.job_category_id,
       jobRoleId: row.job_role_id,
@@ -942,6 +778,11 @@ export class JobsService {
       message: string;
     };
   }> {
+    // Validate sort column if provided (throws BadRequestException for invalid values)
+    if (params.sortColumn) {
+      this.validateSortColumn(params.sortColumn);
+    }
+
     try {
       this.logger.log(`🔍 searchJobs called via SP for user ${userId}, industries: ${params.industries?.join(',') || 'none'}`);
 
@@ -968,6 +809,28 @@ export class JobsService {
         pageSize,
       );
 
+      // Enrich jobs with publicId from api.raw_jobs (SP cursor may not include it)
+      const rawJobIds = response.jobs.map(j => j.id).filter(Boolean);
+      if (rawJobIds.length > 0) {
+        try {
+          const publicIdRows = await this.dataSource.query(
+            `SELECT id, public_id FROM api.raw_jobs WHERE id = ANY($1)`,
+            [rawJobIds],
+          );
+          const publicIdMap = new Map<number, string>();
+          for (const r of publicIdRows) {
+            if (r.public_id) publicIdMap.set(Number(r.id), r.public_id);
+          }
+          for (const job of response.jobs) {
+            if (!job.publicId && publicIdMap.has(Number(job.id))) {
+              job.publicId = publicIdMap.get(Number(job.id))!;
+            }
+          }
+        } catch {
+          // public_id column not yet migrated — skip enrichment silently
+        }
+      }
+
       return {
         success: true,
         ...response,
@@ -975,68 +838,7 @@ export class JobsService {
       };
       // ─── END: Stored procedure call ────────────────────────────────────────
 
-      /* OLD TypeORM QueryBuilder implementation – commented out
-      // Validate sort column if provided
-      if (params.sortColumn) {
-        params.sortColumn = this.validateSortColumn(params.sortColumn);
-      }
 
-      // Build query with TypeORM QueryBuilder
-      const qb = this.jobRepository
-        .createQueryBuilder('job')
-        .leftJoinAndSelect('job.company', 'company');
-
-      // Apply filters using the new method
-      this.applyFilters(qb, params);
-
-      // Apply sorting
-      this.applySorting(qb, params);
-
-      // Execute with pagination
-      const [jobs, total] = await qb
-        .skip((pageNo - 1) * pageSize)
-        .take(pageSize)
-        .getManyAndCount();
-
-      // Check if result is empty
-      if (!jobs || jobs.length === 0) {
-        this.logger.warn('Query returned no results');
-        return {
-          success: true,
-          jobs: [],
-          pagination: { page: pageNo, pageSize, total: 0, totalPages: 0 },
-          status: { code: 200, message: 'Success' },
-        };
-      }
-
-      // Transform TypeORM results to flat format for transformCursorToJobsResponse
-      const flatRows = jobs.map(job => ({
-        job_id: job.id, id: job.id,
-        api_job_id: job.api_job_id, job_link: job.job_link, job_title: job.job_title,
-        job_description: job.job_description, experience_years: job.experience_years,
-        post_date: job.post_date, last_date: job.last_date,
-        city: job.city, state: job.state, country: job.country,
-        salary_min: job.salary_min, salary_max: job.salary_max,
-        salary_currency: job.salary_currency, salary_type: job.salary_type,
-        skills: job.skills || [], job_work_mode: job.job_work_mode, job_level: job.job_level,
-        job_domain: job.job_domain, job_sub_domain: job.job_sub_domain,
-        work_authorization: job.work_authorization, sponsorship: job.sponsorship,
-        easy_apply: job.easy_apply, job_benefits: job.job_benefits,
-        requirements: job.requirements, responsibilities: job.responsibilities,
-        education_qualification: job.education_qualification, shift_schedule: job.shift_schedule,
-        security_clearance: job.security_clearance, travel_requirement: job.travel_requirement,
-        role: job.role, industry_id: job.industry_id, job_category_id: job.job_category_id,
-        technical: job.technical, status: job.status, updated_on: job.updated_on,
-        created_on: job.created_on,
-        company_id: job.company?.id, company_name: job.company?.company_name,
-        logo_url: job.company?.logo_url, company_size: job.company?.company_size,
-        company_industry: job.company?.company_type, website: job.company?.website,
-        about_company: job.company?.about_company,
-      }));
-
-      const response = this.transformCursorToJobsResponse(flatRows, total, pageNo, pageSize);
-      return { success: true, ...response, status: { code: 200, message: 'Success' } };
-      END OLD TypeORM implementation */
 
     } catch (error) {
       // Re-throw BadRequestException for validation errors
@@ -1106,20 +908,9 @@ export class JobsService {
    */
   async getJobRoles(industryId?: number): Promise<Array<{ id: number; role_name: string }>> {
     try {
-      let query = `SELECT DISTINCT id, name as role_name FROM md.job_roles`;
-      const params: any[] = [];
-
-      if (industryId) {
-        query = `
-          SELECT DISTINCT jr.id, jr.name as role_name 
-          FROM md.job_roles jr
-          JOIN api.raw_jobs j ON j.job_category_id = jr.id
-          WHERE j.industry_id = $1
-        `;
-        params.push(industryId);
-      }
-
-      const result = await this.dataSource.query(`${query} ORDER BY role_name ASC`, params);
+      const result = await this.dataSource.query(
+        `SELECT id, name as role_name FROM md.job_roles ORDER BY name ASC`,
+      );
       return result;
     } catch (error) {
       this.logger.error('Error fetching job roles:', error);
@@ -1128,44 +919,108 @@ export class JobsService {
   }
 
   /**
-   * Get companies, optionally filtered by industry
+   * Validate sort column against allowed list to prevent SQL injection
+   * Throws BadRequestException if sort column is invalid
    */
-  async getCompanies(industryId?: number): Promise<Array<{ id: number; company_name: string }>> {
-    try {
-      let query = `SELECT id, company_name FROM api.companies`;
-      const params: any[] = [];
-
-      if (industryId) {
-        query += ` WHERE industry_id = $1`;
-        params.push(industryId);
-      }
-
-      return await this.dataSource.query(`${query} ORDER BY company_name ASC`, params);
-    } catch (error) {
-      this.logger.error('Error fetching companies:', error);
-      throw error;
+  validateSortColumn(sortColumn: string): string {
+    const ALLOWED_SORT_COLUMNS = ['post_date', 'salary_max', 'experience_years', 'job_title'];
+    if (!ALLOWED_SORT_COLUMNS.includes(sortColumn)) {
+      throw new BadRequestException(
+        `Invalid sort column: ${sortColumn}. Allowed columns are: ${ALLOWED_SORT_COLUMNS.join(', ')}`,
+      );
     }
+    return sortColumn;
   }
 
   /**
-   * Get roles available for a specific company
+   * Applies filter logic to query builder with OR within categories and AND across categories
    */
-  async getRolesByCompany(companyId: number): Promise<Array<{ id: number; role_name: string }>> {
-    try {
-      const result = await this.dataSource.query(
-        `SELECT DISTINCT jr.id, jr.name as role_name 
-         FROM md.job_roles jr
-         JOIN api.raw_jobs j ON j.job_category_id = jr.id
-         WHERE j.our_company_id = $1
-         ORDER BY role_name ASC`,
-        [companyId],
+  private applyFilters(
+    qb: any,
+    params: {
+      jobMode?: string[];
+      locations?: string[];
+      salaryMin?: number;
+      salaryMax?: number;
+      workAuth?: string[];
+      skills?: number[];
+      industries?: number[];
+      companies?: number[];
+      jobRoles?: number[];
+      jobLevels?: string[];
+      experienceMin?: number;
+      experienceMax?: number;
+      companySizeMin?: number;
+      companySizeMax?: number;
+      postedWithinDays?: number;
+      investmentStage?: string[];
+      searchString?: string;
+    },
+  ): void {
+    if (params.jobMode?.length) {
+      qb.andWhere('job.job_work_mode IN (:...jobModes)', { jobModes: params.jobMode });
+    }
+    if (params.locations?.length) {
+      const locConditions = params.locations
+        .map((_, i) => `(job.city ILIKE :loc${i} OR job.state ILIKE :loc${i})`)
+        .join(' OR ');
+      const locParams: Record<string, string> = {};
+      params.locations.forEach((loc, i) => { locParams[`loc${i}`] = `%${loc}%`; });
+      qb.andWhere(`(${locConditions})`, locParams);
+    }
+    if (params.workAuth?.length) {
+      qb.andWhere('job.work_authorization IN (:...workAuth)', { workAuth: params.workAuth });
+    }
+    if (params.skills?.length) {
+      qb.andWhere('job.skills && :skills', { skills: params.skills.map(String) });
+    }
+    if (params.industries?.length) {
+      qb.andWhere(
+        '(job.industry_id IN (:...industries) OR company.industry_id IN (:...industries))',
+        { industries: params.industries },
       );
-      return result;
-    } catch (error) {
-      this.logger.error('Error fetching roles by company:', error);
-      throw error;
+    }
+    if (params.companies?.length) {
+      qb.andWhere('job.our_company_id IN (:...companies)', { companies: params.companies });
+    }
+    if (params.jobRoles?.length) {
+      qb.andWhere('job.role IN (:...jobRoles)', { jobRoles: params.jobRoles.map(String) });
+    }
+    if (params.jobLevels?.length) {
+      qb.andWhere('job.job_level IN (:...jobLevels)', { jobLevels: params.jobLevels });
+    }
+    if (params.investmentStage?.length) {
+      qb.andWhere('company.company_type IN (:...investmentStage)', { investmentStage: params.investmentStage });
+    }
+    if (params.salaryMin != null) {
+      qb.andWhere('job.salary_max >= :salaryMin', { salaryMin: params.salaryMin });
+    }
+    if (params.salaryMax != null) {
+      qb.andWhere('job.salary_min <= :salaryMax', { salaryMax: params.salaryMax });
+    }
+    if (params.experienceMin != null) {
+      qb.andWhere('job.experience_years >= :expMin', { expMin: params.experienceMin });
+    }
+    if (params.experienceMax != null) {
+      qb.andWhere('job.experience_years <= :expMax', { expMax: params.experienceMax });
+    }
+    if (params.companySizeMin != null) {
+      qb.andWhere('company.company_size >= :sizeMin', { sizeMin: params.companySizeMin });
+    }
+    if (params.companySizeMax != null) {
+      qb.andWhere('company.company_size <= :sizeMax', { sizeMax: params.companySizeMax });
+    }
+    if (params.postedWithinDays != null) {
+      const cutoffDate = new Date();
+      cutoffDate.setDate(cutoffDate.getDate() - params.postedWithinDays);
+      qb.andWhere('job.post_date >= :cutoffDate', { cutoffDate });
+    }
+    if (params.searchString?.trim()) {
+      qb.andWhere(
+        '(job.job_title ILIKE :search OR job.job_description ILIKE :search)',
+        { search: `%${params.searchString.trim()}%` },
+      );
     }
   }
-
 
 }

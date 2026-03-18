@@ -97,6 +97,22 @@ export class AuthController {
     }
   }
 
+  @Post('onboarding/work-auth')
+  @UseGuards(ClerkAuthGuard)
+  async saveWorkAuth(@Req() req: any, @Body() body: any) {
+    const clerkId = req.user.sub || req.user.id;
+    await this.usersService.saveWorkAuth(clerkId, body);
+    return { success: true };
+  }
+
+  @Post('onboarding/preferences')
+  @UseGuards(ClerkAuthGuard)
+  async savePreferences(@Req() req: any, @Body() body: any) {
+    const clerkId = req.user.sub || req.user.id;
+    await this.usersService.savePreferences(clerkId, body);
+    return { success: true };
+  }
+
   @Patch('onboarding/complete')
   @UseGuards(ClerkAuthGuard)
   async completeOnboarding(@Req() req: any) {

@@ -61,6 +61,8 @@ const ChipInput = ({
         }
     };
 
+    const inputRef = useRef<HTMLInputElement>(null);
+
     const handleSelectOption = (option: string) => {
         onAdd(option);
         setInputValue('');
@@ -68,6 +70,8 @@ const ChipInput = ({
         if (!predefinedOptions) {
             onQueryChange?.('');
         }
+        // Blur the input after selection so it doesn't stay active
+        inputRef.current?.blur();
     };
 
     // For predefined options, filter by current input; for async, use suggestions as-is
@@ -112,6 +116,7 @@ const ChipInput = ({
 
             {/* Text input */}
             <input
+                ref={inputRef}
                 type="text"
                 value={inputValue}
                 onChange={handleInputChange}

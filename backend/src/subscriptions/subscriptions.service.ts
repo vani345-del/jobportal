@@ -13,10 +13,7 @@ import { Referral, ReferralStatus } from '../users/entities/referral.entity';
 import { User } from '../users/entities/user.entity';
 import { Transaction, TransactionType } from '../billing/entities/transaction.entity';
 import { Between, MoreThanOrEqual } from 'typeorm';
-import Razorpay from 'razorpay';
-import * as crypto from 'crypto';
-
-import { PaypalService } from './paypal.service';
+import { PaymentGatewayFactory } from './payment-gateway.factory';
 import { CommissionService } from '../referrals/commission/commission.service';
 
 @Injectable()
@@ -42,7 +39,7 @@ export class SubscriptionsService {
         private jobRepo: Repository<Job>,
         @InjectRepository(Transaction)
         private transactionRepo: Repository<Transaction>,
-        private paypalService: PaypalService,
+        private paymentGatewayFactory: PaymentGatewayFactory,
         private commissionService: CommissionService,
     ) { }
 
@@ -245,26 +242,22 @@ export class SubscriptionsService {
 
         console.log(`[SubscriptionsService] Amount to pay: ${amountToPay} for plan ${plan.name} (${planId})`);
 
-        // Create PayPal Order
         try {
-            const paypalOrder = await this.paypalService.createOrder(amountToPay, planId, origin);
-            const paypalClientId = await this.configKeyRepo.findOne({ where: { key: 'PAYPAL_CLIENT_ID' } });
+            const provider = await this.paymentGatewayFactory.getActiveProvider();
+            const result = await provider.createCheckoutSession(amountToPay, 'USD', planId, origin || '');
 
-            const approvalUrl = paypalOrder.links.find((link: any) => link.rel === 'approve')?.href;
-
-            console.log(`[SubscriptionsService] PayPal order created: ${paypalOrder.id}, Approval URL: ${approvalUrl}`);
+            console.log(`[SubscriptionsService] ${provider.getProviderName()} order created: ${result.orderId}, Redirect URL: ${result.redirectUrl}`);
 
             return {
-                provider: 'paypal',
-                orderId: paypalOrder.id,
-                approvalUrl,
+                provider: provider.getProviderName(),
+                orderId: result.orderId,
+                redirectUrl: result.redirectUrl,
                 amount: amountToPay,
                 currency: 'USD',
-                paypalClientId: paypalClientId?.value
             };
         } catch (error: any) {
-            console.error('PayPal Order Error:', error);
-            throw new BadRequestException(error.message || 'Could not create PayPal order');
+            console.error('Payment Order Error:', error);
+            throw new BadRequestException(error.message || 'Could not create payment order');
         }
     }
 
@@ -272,52 +265,37 @@ export class SubscriptionsService {
         const plan = await this.subscriptionRepo.findOne({ where: { id: planId } });
         if (!plan) throw new NotFoundException('Plan not found');
 
-        let capturedAmount = Number(plan.price);
-        let invoiceUrl: string | null = null;
-
-        // PayPal Capture
-        if (paymentDetails.orderID) {
-            console.log(`[Subscriptions] Verifying PayPal Order: ${paymentDetails.orderID} for user ${userId}`);
-            const capture = await this.paypalService.captureOrder(paymentDetails.orderID);
-            console.log(`[Subscriptions] PayPal Capture Status: ${capture.status}`);
-            console.log(`[Subscriptions] PayPal Capture Response:`, JSON.stringify(capture, null, 2));
-
-            if (capture.status !== 'COMPLETED') {
-                throw new Error('PayPal payment not completed');
-            }
-
-            // Use the actually captured amount from PayPal if available
-            capturedAmount = Number(capture.purchase_units[0].payments.captures[0].amount.value);
-
-            // Extract invoice URL from PayPal response
-            // PayPal provides links in the response, look for invoice or receipt link
-            if (capture.links && Array.isArray(capture.links)) {
-                const invoiceLink = capture.links.find((link: any) =>
-                    link.rel === 'invoice' || link.rel === 'receipt' || link.rel === 'self'
-                );
-                if (invoiceLink) {
-                    invoiceUrl = invoiceLink.href;
-                    console.log(`[Subscriptions] Invoice URL found: ${invoiceUrl}`);
-                }
-            }
-
-            // Fallback: use the capture ID to construct a PayPal receipt URL
-            if (!invoiceUrl && capture.id) {
-                invoiceUrl = `https://www.paypal.com/activity/payment/${capture.id}`;
-                console.log(`[Subscriptions] Using constructed invoice URL: ${invoiceUrl}`);
-            }
+        // Detect provider from paymentDetails keys
+        let detectedProvider: string;
+        if (paymentDetails.sessionId) {
+            detectedProvider = 'stripe';
+        } else if (paymentDetails.orderID) {
+            detectedProvider = 'paypal';
+        } else if (paymentDetails.razorpay_payment_id) {
+            detectedProvider = 'razorpay';
+        } else {
+            throw new BadRequestException('Cannot detect payment provider from payment details');
         }
+
+        console.log(`[Subscriptions] Detected provider: ${detectedProvider} for user ${userId}`);
+
+        const provider = this.paymentGatewayFactory.getProviderByName(detectedProvider);
+        const verificationResult = await provider.verifyPayment(paymentDetails);
+
+        const capturedAmount = verificationResult.capturedAmount;
+        const invoiceUrl = verificationResult.invoiceUrl;
+        const paymentId = verificationResult.paymentId;
 
         return await this.userSubscriptionRepo.manager.transaction(async (transactionalManager) => {
             // DUPLICATE PREVENTION: Check if this payment has already been processed
             const existingTransaction = await transactionalManager.findOne(Transaction, {
-                where: { payment_id: paymentDetails.orderID }
+                where: { payment_id: paymentId }
             });
 
             if (existingTransaction) {
-                console.log(`[Subscriptions] Payment ${paymentDetails.orderID} already processed - returning existing subscription`);
+                console.log(`[Subscriptions] Payment ${paymentId} already processed - returning existing subscription`);
                 const existingSub = await transactionalManager.findOne(UserSubscription, {
-                    where: { transaction_id: paymentDetails.orderID },
+                    where: { transaction_id: paymentId },
                     relations: ['subscription']
                 });
                 if (existingSub) {
@@ -372,7 +350,7 @@ export class SubscriptionsService {
                 status: SubscriptionStatus.ACTIVE,
                 invoice_url: invoiceUrl || paymentDetails.invoiceUrl || null,
                 paid_amount: capturedAmount,
-                transaction_id: paymentDetails.orderID || null,
+                transaction_id: paymentId || null,
                 referrer_id: referrerId,
                 referral_amount: referralAmount,
             } as any);
@@ -384,16 +362,16 @@ export class SubscriptionsService {
             // Create transaction record for the payment (USER pays subscription)
             const userTransaction = transactionalManager.create(Transaction, {
                 user_id: userId,
-                payment_id: paymentDetails.orderID || null,
+                payment_id: paymentId || undefined,
                 transaction_type: TransactionType.DEBIT,
                 service_type: 'subscription',
-                payment_mode: 'paypal',
+                payment_mode: detectedProvider,
                 payment_amount: capturedAmount,
                 currency: 'USD',
                 time_zone: 'UTC',
             });
             await transactionalManager.save(Transaction, userTransaction);
-            console.log(`[Subscriptions] Created USER DEBIT transaction for payment ${paymentDetails.orderID}`);
+            console.log(`[Subscriptions] Created USER DEBIT transaction for payment ${paymentId}`);
 
             // Create Admin CREDIT transaction (admin receives the payment)
             // Find admin user by role_id = 3
@@ -404,16 +382,16 @@ export class SubscriptionsService {
             if (adminUser) {
                 const adminTransaction = transactionalManager.create(Transaction, {
                     user_id: adminUser.id,
-                    payment_id: paymentDetails.orderID || null,
+                    payment_id: paymentId || undefined,
                     transaction_type: TransactionType.CREDIT,
                     service_type: 'subscription',
-                    payment_mode: 'paypal',
+                    payment_mode: detectedProvider,
                     payment_amount: capturedAmount,
                     currency: 'USD',
                     time_zone: 'UTC',
                 });
                 await transactionalManager.save(Transaction, adminTransaction);
-                console.log(`[Subscriptions] Created ADMIN CREDIT transaction for user ${adminUser.id} (payment ${paymentDetails.orderID})`);
+                console.log(`[Subscriptions] Created ADMIN CREDIT transaction for user ${adminUser.id} (payment ${paymentId})`);
             } else {
                 console.error(`[Subscriptions] CRITICAL: No admin user found with role_id=3 - Admin CREDIT transaction NOT created`);
             }
@@ -429,7 +407,7 @@ export class SubscriptionsService {
                     const commissionSuccess = await this.commissionService.calculateCommission(
                         referral.id,
                         capturedAmount,
-                        paymentDetails.orderID,
+                        paymentId,
                         result.id
                     );
                     if (commissionSuccess) {

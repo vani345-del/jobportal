@@ -42,6 +42,11 @@ export const API_ENDPOINTS = {
         statistics: '/api/companies/statistics',
         details: '/api/companies',
         jobRolesSearch: '/api/companies/job-roles/search',
+        suggestNames: '/api/companies/suggest/names',
+        suggestLocations: '/api/companies/suggest/locations',
+        suggestJobTitles: '/api/companies/suggest/job-titles',
+        jobFunctions: '/api/companies/filter-options/job-functions',
+        filterIndustries: '/api/companies/filter-options/industries',
     },
     jobs: {
         all: '/api/jobs',

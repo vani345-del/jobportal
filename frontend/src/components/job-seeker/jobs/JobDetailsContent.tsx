@@ -52,9 +52,9 @@ export default function JobDetailsContent({ job }: JobDetailsContentProps) {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-8">
             {/* Job Description Section */}
-            <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6">
+            <div className="p-0">
                 <h2 className="text-lg font-bold text-gray-900 mb-4">Job Description</h2>
                 <div className="text-gray-700 text-sm leading-relaxed whitespace-pre-wrap">
                     {displayDescription}
@@ -71,7 +71,7 @@ export default function JobDetailsContent({ job }: JobDetailsContentProps) {
 
             {/* Key Responsibilities Section */}
             {responsibilities.length > 0 && (
-                <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6">
+                <div className="p-0">
                     <h2 className="text-lg font-bold text-gray-900 mb-4">Key Responsibilities</h2>
                     <ul className="space-y-2">
                         {responsibilities.map((responsibility: string, index: number) => (
@@ -85,7 +85,7 @@ export default function JobDetailsContent({ job }: JobDetailsContentProps) {
             )}
 
             {/* Skills Required Section */}
-            <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6">
+            <div className="p-0">
                 <h2 className="text-lg font-bold text-gray-900 mb-4">Skills Required</h2>
                 {job.skills && job.skills.length > 0 ? (
                     <div className="flex flex-wrap gap-2">
@@ -104,7 +104,7 @@ export default function JobDetailsContent({ job }: JobDetailsContentProps) {
             </div>
 
             {/* Additional Details Section */}
-            <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6">
+            <div className="p-0">
                 <h2 className="text-lg font-bold text-gray-900 mb-4">Additional Details</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Experience */}

@@ -91,6 +91,9 @@ export class User {
     @Column({ default: 0 })
     referral_click_count: number;
 
+    @Column({ type: 'text', nullable: true })
+    about: string;
+
     @CreateDateColumn()
     created_at: Date;
 

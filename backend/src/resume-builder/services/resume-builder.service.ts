@@ -55,6 +55,8 @@ export class ResumeBuilderService {
         private fieldOfStudyRepo: Repository<FieldOfStudy>,
         @InjectRepository(ResumeTemplate)
         private templateRepo: Repository<ResumeTemplate>,
+        @InjectRepository(User)
+        private userRepo: Repository<User>,
         private templateRendererService: TemplateRendererService,
         private downloadService: DownloadService,
         private completenessService: CompletenessService,
@@ -69,111 +71,32 @@ export class ResumeBuilderService {
     async createResume(userId: number, dto: CreateResumeDto): Promise<Resume> {
         this.logger.log(`Creating resume for user ${userId}`);
 
-        // Find the user's default resume to clone data from
-        const defaultResume = await this.resumeRepo.findOne({
-            where: { user_id: userId, is_default: true },
-            relations: ['experiences', 'educations', 'projects', 'certifications', 'publications', 'profile_skills'],
-        });
-
         const resume = this.resumeRepo.create({
             user_id: userId,
-            headline: dto.headline || (defaultResume ? defaultResume.headline : 'New Resume'),
-            about: defaultResume ? defaultResume.about : '',
+            headline: dto.headline || 'New Resume',
+            about: '',
             is_default: false,
-            is_manual: true,
+            is_manual: false,
             version: 1,
-            completeness_percent: defaultResume ? defaultResume.completeness_percent : 0,
+            completeness_percent: 0,
             template_id: dto.template_id,
         } as any);
 
         const savedResume = await this.resumeRepo.save(resume);
         const newResume = Array.isArray(savedResume) ? savedResume[0] : savedResume;
 
-        this.logger.log(`Created resume ${newResume.id} for user ${userId}. Initializing with cloned data.`);
-
-        if (defaultResume) {
-            // Clone Experiences
-            if (defaultResume.experiences && defaultResume.experiences.length > 0) {
-                const newExperiences = defaultResume.experiences.map(exp => {
-                    const { id, created_on, updated_on, resume, ...data } = exp;
-                    return this.experienceRepo.create({
-                        ...data,
-                        resume_id: newResume.id,
-                    });
-                });
-                await this.experienceRepo.save(newExperiences);
-            }
-
-            // Clone Educations
-            if (defaultResume.educations && defaultResume.educations.length > 0) {
-                const newEducations = defaultResume.educations.map(edu => {
-                    const { id, created_on, updated_on, resume, ...data } = edu;
-                    return this.educationRepo.create({
-                        ...data,
-                        resume_id: newResume.id,
-                    });
-                });
-                await this.educationRepo.save(newEducations);
-            }
-
-            // Clone Projects
-            if (defaultResume.projects && defaultResume.projects.length > 0) {
-                const newProjects = defaultResume.projects.map(proj => {
-                    const { id, created_on, updated_on, resume, ...data } = proj;
-                    return this.projectRepo.create({
-                        ...data,
-                        resume_id: newResume.id,
-                    });
-                });
-                await this.projectRepo.save(newProjects);
-            }
-
-            // Clone Certifications
-            if (defaultResume.certifications && defaultResume.certifications.length > 0) {
-                const newCertifications = defaultResume.certifications.map(cert => {
-                    const { id, created_on, updated_on, resume, ...data } = cert;
-                    return this.certificationRepo.create({
-                        ...data,
-                        resume_id: newResume.id,
-                    });
-                });
-                await this.certificationRepo.save(newCertifications);
-            }
-
-            // Clone Publications
-            if (defaultResume.publications && defaultResume.publications.length > 0) {
-                const newPublications = defaultResume.publications.map(pub => {
-                    const { id, created_on, updated_on, resume, ...data } = pub;
-                    return this.publicationRepo.create({
-                        ...data,
-                        resume_id: newResume.id,
-                    });
-                });
-                await this.publicationRepo.save(newPublications);
-            }
-
-            // Clone Skills
-            if (defaultResume.profile_skills && defaultResume.profile_skills.length > 0) {
-                const newProfileSkills = defaultResume.profile_skills.map(ps => {
-                    const { resume, ...data } = ps;
-                    return this.profileSkillRepo.create({
-                        ...data,
-                        resume_id: newResume.id,
-                    });
-                });
-                await this.profileSkillRepo.save(newProfileSkills);
-            }
-        }
+        this.logger.log(`Created empty resume ${newResume.id} for user ${userId} with template ${dto.template_id}`);
 
         return newResume;
     }
 
     /**
-     * Get all resumes for a user
+     * Get all resumes for a user (excludes version snapshots)
      */
     async getUserResumes(userId: number): Promise<Resume[]> {
         return this.resumeRepo.find({
-            where: { user_id: userId },
+            where: { user_id: userId, is_version: false, is_manual: false },
+            relations: ['user', 'experiences', 'profile_skills', 'profile_skills.skill'],
             order: { updated_on: 'DESC' },
         });
     }
@@ -187,7 +110,7 @@ export class ResumeBuilderService {
      */
     async getUserResumesForSelection(userId: number): Promise<any[]> {
         const resumes = await this.resumeRepo.find({
-            where: { user_id: userId },
+            where: { user_id: userId, is_version: false },
             order: { updated_on: 'DESC' },
         });
 
@@ -257,6 +180,15 @@ export class ResumeBuilderService {
     }
 
     /**
+     * Update resume status (e.g. 'draft' -> 'downloaded')
+     */
+    async updateResumeStatus(userId: number, resumeId: number, status: string): Promise<void> {
+        const resume = await this.getResumeById(userId, resumeId);
+        resume.status = status;
+        await this.resumeRepo.save(resume);
+    }
+
+    /**
      * Update a resume
      * Increments version on each save (version V → V+1)
      * Updates updated_on timestamp automatically via TypeORM
@@ -271,10 +203,21 @@ export class ResumeBuilderService {
         if (dto.about !== undefined) resume.about = dto.about;
         if (dto.template_id !== undefined) resume.template_id = dto.template_id;
 
-        // Handle personal_info - store in headline/about or user profile
-        // Personal info is typically stored on the User entity, but headline can be updated
+        // Handle personal_info - update headline on resume and persist contact fields on User entity
         if (dto.personal_info?.headline !== undefined) {
             resume.headline = dto.personal_info.headline;
+        }
+
+        // Persist personal_info fields to the resume entity's own columns (per-resume personal info)
+        if (dto.personal_info) {
+            if (dto.personal_info.first_name !== undefined) resume.first_name = dto.personal_info.first_name;
+            if (dto.personal_info.last_name !== undefined) resume.last_name = dto.personal_info.last_name;
+            if (dto.personal_info.phone !== undefined) resume.mobile_no = dto.personal_info.phone;
+            if (dto.personal_info.email !== undefined) resume.email = dto.personal_info.email;
+            if (dto.personal_info.linkedin !== undefined) resume.linkedin_url = dto.personal_info.linkedin;
+            if (dto.personal_info.github !== undefined) resume.github_url = dto.personal_info.github;
+            if (dto.personal_info.website !== undefined) resume.website_url = dto.personal_info.website;
+            if (dto.personal_info.address !== undefined) resume.city = dto.personal_info.address;
         }
 
         // Increment version (version V → V+1)
@@ -655,6 +598,265 @@ export class ResumeBuilderService {
         }
     }
 
+    // ─── Version Control Methods ───────────────────────────────────────────────
+
+    /**
+     * Create a version snapshot of a working resume.
+     * Clones the resume row and all child records into a new row with is_version=true.
+     */
+    async createVersion(userId: number, resumeId: number, dto: { version_name: string; version_description?: string }): Promise<Resume> {
+        const workingResume = await this.getResumeById(userId, resumeId);
+
+        this.logger.log(`Creating version "${dto.version_name}" for resume ${resumeId}`);
+
+        const versionRow = this.resumeRepo.create({
+            user_id: workingResume.user_id,
+            headline: workingResume.headline,
+            about: workingResume.about,
+            template_id: workingResume.template_id,
+            is_version: true,
+            parent_resume_id: resumeId,
+            version_name: dto.version_name,
+            version_description: dto.version_description || null,
+            is_default: false,
+            is_manual: false,
+            version: 1,
+            completeness_percent: workingResume.completeness_percent,
+        } as any);
+
+        const savedVersion = await this.resumeRepo.save(versionRow);
+        const newVersion = Array.isArray(savedVersion) ? savedVersion[0] : savedVersion;
+
+        // Clone experiences
+        if (workingResume.experiences?.length > 0) {
+            const cloned = workingResume.experiences.map(exp => {
+                const { id, created_on, updated_on, resume, ...data } = exp;
+                return this.experienceRepo.create({ ...data, resume_id: newVersion.id });
+            });
+            await this.experienceRepo.save(cloned);
+        }
+
+        // Clone educations
+        if (workingResume.educations?.length > 0) {
+            const cloned = workingResume.educations.map(edu => {
+                const { id, created_on, updated_on, resume, ...data } = edu;
+                return this.educationRepo.create({ ...data, resume_id: newVersion.id });
+            });
+            await this.educationRepo.save(cloned);
+        }
+
+        // Clone projects
+        if (workingResume.projects?.length > 0) {
+            const cloned = workingResume.projects.map(proj => {
+                const { id, created_on, updated_on, resume, ...data } = proj;
+                return this.projectRepo.create({ ...data, resume_id: newVersion.id });
+            });
+            await this.projectRepo.save(cloned);
+        }
+
+        // Clone certifications
+        if (workingResume.certifications?.length > 0) {
+            const cloned = workingResume.certifications.map(cert => {
+                const { id, created_on, updated_on, resume, ...data } = cert;
+                return this.certificationRepo.create({ ...data, resume_id: newVersion.id });
+            });
+            await this.certificationRepo.save(cloned);
+        }
+
+        // Clone publications
+        if (workingResume.publications?.length > 0) {
+            const cloned = workingResume.publications.map(pub => {
+                const { id, created_on, updated_on, resume, ...data } = pub;
+                return this.publicationRepo.create({ ...data, resume_id: newVersion.id });
+            });
+            await this.publicationRepo.save(cloned);
+        }
+
+        // Clone profile skills
+        if (workingResume.profile_skills?.length > 0) {
+            const cloned = workingResume.profile_skills.map(ps => {
+                const { resume, ...data } = ps;
+                return this.profileSkillRepo.create({ ...data, resume_id: newVersion.id });
+            });
+            await this.profileSkillRepo.save(cloned);
+        }
+
+        this.logger.log(`Created version ${newVersion.id} for resume ${resumeId}`);
+        return newVersion;
+    }
+
+    /**
+     * List all version snapshots for a working resume.
+     */
+    async getVersions(userId: number, resumeId: number): Promise<{ id: number; version_name: string; version_description: string | null; created_on: Date; parent_resume_headline: string }[]> {
+        // Ownership check
+        await this.getResumeById(userId, resumeId);
+
+        const versions = await this.resumeRepo
+            .createQueryBuilder('v')
+            .leftJoin('Resume', 'parent', 'parent.id = v.parent_resume_id')
+            .where('v.user_id = :userId', { userId })
+            .andWhere('v.is_version = true')
+            .orderBy('v.created_on', 'DESC')
+            .select([
+                'v.id AS id',
+                'v.version_name AS version_name',
+                'v.version_description AS version_description',
+                'v.created_on AS created_on',
+                'parent.headline AS parent_resume_headline',
+            ])
+            .getRawMany();
+
+        return versions.map(v => ({
+            id: Number(v.id),
+            version_name: v.version_name || '',
+            version_description: v.version_description || null,
+            created_on: v.created_on,
+            parent_resume_headline: v.parent_resume_headline || '',
+        }));
+    }
+
+    /**
+     * Get the full content of a version snapshot as a ResumeContent-compatible object.
+     */
+    async getVersionContent(userId: number, resumeId: number, versionId: number): Promise<any> {
+        // Ownership check on parent
+        await this.getResumeById(userId, resumeId);
+
+        const version = await this.resumeRepo.findOne({
+            where: { id: versionId, parent_resume_id: resumeId, is_version: true } as any,
+            relations: [
+                'experiences',
+                'experiences.job_role',
+                'educations',
+                'educations.field_of_study',
+                'projects',
+                'certifications',
+                'publications',
+                'profile_skills',
+                'profile_skills.skill',
+                'user',
+            ],
+        });
+
+        if (!version) {
+            throw new NotFoundException('Version not found');
+        }
+
+        const user = (version as any).user || {};
+
+        return {
+            personal_info: {
+                first_name: user.first_name || '',
+                last_name: user.last_name || '',
+                headline: version.headline || '',
+                phone: user.contact_number || '',
+                email: user.email || '',
+                linkedin: user.linkedin_url || '',
+                github: user.github_url || '',
+                website: user.website_url || '',
+                address: user.location || '',
+            },
+            summary: version.about || '',
+            experiences: (version.experiences || []).map((exp: any) => ({
+                id: exp.id,
+                company: exp.company_name || '',
+                role: exp.job_role?.name || '',
+                start_date: exp.start_date || '',
+                end_date: exp.end_date || '',
+                is_current: exp.is_current || false,
+                description: exp.description || '',
+            })),
+            educations: (version.educations || []).map((edu: any) => ({
+                id: edu.id,
+                institution: edu.school_name || '',
+                degree: edu.degree || '',
+                field_of_study: edu.field_of_study?.name || '',
+                start_date: edu.start_date || '',
+                end_date: edu.end_date || '',
+                description: edu.description || '',
+            })),
+            skills: (version.profile_skills || []).map((ps: any) => ({
+                name: ps.skill?.name || '',
+                category: ps.resume_category || 'Skills',
+                rating: ps.proficiency || undefined,
+            })),
+            projects: (version.projects || []).map((proj: any) => ({
+                id: proj.id,
+                name: proj.title || '',
+                description: proj.description || '',
+                url: proj.project_url || '',
+                start_date: proj.start_date || '',
+                end_date: proj.end_date || '',
+            })),
+            certifications: (version.certifications || []).map((cert: any) => ({
+                id: cert.id,
+                name: cert.name || '',
+                issuer: cert.issuer || '',
+                issue_date: cert.issue_date || '',
+                expiry_date: cert.expiry_date || '',
+                credential_id: cert.credential_id || '',
+                credential_url: cert.credential_url || '',
+            })),
+            publications: (version.publications || []).map((pub: any) => ({
+                id: pub.id,
+                title: pub.title || '',
+                publisher: pub.journal || '',
+                publication_date: pub.issue_date || '',
+                url: pub.url || '',
+                description: pub.abstract || '',
+            })),
+        };
+    }
+
+    /**
+     * Update version_name and version_description on a version snapshot.
+     */
+    async updateVersion(userId: number, resumeId: number, versionId: number, dto: { version_name: string; version_description?: string }): Promise<Resume> {
+        // Ownership check on parent
+        await this.getResumeById(userId, resumeId);
+
+        const version = await this.resumeRepo.findOne({
+            where: { id: versionId, parent_resume_id: resumeId, is_version: true } as any,
+        });
+
+        if (!version) {
+            throw new NotFoundException('Version not found');
+        }
+
+        version.version_name = dto.version_name;
+        version.version_description = dto.version_description !== undefined ? dto.version_description : version.version_description;
+
+        return this.resumeRepo.save(version);
+    }
+
+    /**
+     * Delete a version snapshot and all its child records.
+     */
+    async deleteVersion(userId: number, resumeId: number, versionId: number): Promise<void> {
+        // Ownership check on parent
+        await this.getResumeById(userId, resumeId);
+
+        const version = await this.resumeRepo.findOne({
+            where: { id: versionId, parent_resume_id: resumeId, is_version: true } as any,
+        });
+
+        if (!version) {
+            throw new NotFoundException('Version not found');
+        }
+
+        // Delete child records
+        await this.experienceRepo.delete({ resume_id: versionId });
+        await this.educationRepo.delete({ resume_id: versionId });
+        await this.projectRepo.delete({ resume_id: versionId });
+        await this.certificationRepo.delete({ resume_id: versionId });
+        await this.publicationRepo.delete({ resume_id: versionId });
+        await this.profileSkillRepo.delete({ resume_id: versionId });
+
+        await this.resumeRepo.remove(version);
+        this.logger.log(`Deleted version ${versionId} for resume ${resumeId}`);
+    }
+
     /**
      * Delete a resume
      */
@@ -761,6 +963,9 @@ export class ResumeBuilderService {
         // For now, we'll store a reference path
         (resume as any).pdf_path = `/resumes/${userId}/${resumeId}/${filename}`;
 
+        // Mark resume as completed
+        resume.status = 'completed';
+
         // Increment version
         resume.version = (resume.version || 1) + 1;
 
@@ -776,131 +981,179 @@ export class ResumeBuilderService {
     private buildRenderData(resume: Resume): ResumeRenderData {
         const user = resume.user;
 
-        // Build full name
-        const firstName = user?.first_name || '';
-        const lastName = user?.last_name || '';
+        // Read personal info from resume-level columns first, fall back to user for backward compatibility
+        const firstName = resume.first_name || user?.first_name || '';
+        const lastName = resume.last_name || user?.last_name || '';
         const fullName = `${firstName} ${lastName}`.trim();
 
-        // Build experiences HTML
+        const phone = resume.mobile_no || user?.contact_number || '';
+        const email = resume.email || user?.email || '';
+        const linkedin = resume.linkedin_url || user?.linkedin_url || '';
+        const github = resume.github_url || user?.github_url || '';
+        const website = resume.website_url || user?.website_url || '';
+        const address = resume.city || user?.location || '';
+
+        // ── Experiences ──
         const experiencesHtml = (resume.experiences || [])
-            .map(exp => `
+            .map(exp => {
+                const role = exp.job_role?.name || '';
+                const company = exp.company_name || '';
+                const dateRange = exp.is_current
+                    ? `${this.formatDate(exp.start_date)} - Present`
+                    : `${this.formatDate(exp.start_date)} - ${this.formatDate(exp.end_date)}`;
+                return `
                 <div class="experience-item">
-                    <strong>${exp.company_name || ''}</strong>
-                    ${exp.start_date ? `<span>${this.formatDate(exp.start_date)} - ${exp.is_current ? 'Present' : this.formatDate(exp.end_date)}</span>` : ''}
-                    <p>${exp.description || ''}</p>
-                </div>
-            `)
-            .join('');
+                    <div class="experience-header">
+                        <strong>${role}</strong>
+                        <span class="company">${company}</span>
+                    </div>
+                    <div class="experience-dates">${dateRange}</div>
+                    <div class="experience-description">${this.formatDescriptionToHtml(exp.description)}</div>
+                </div>`.trim();
+            })
+            .join('\n');
 
-        // Build educations HTML
+        // ── Educations ──
         const educationsHtml = (resume.educations || [])
-            .map(edu => `
+            .map(edu => {
+                const start = this.formatDate(edu.start_date);
+                const end = this.formatDate(edu.end_date);
+                const dateRange = start && end ? `${start} - ${end}` : start || end || '';
+                const fieldName = edu.field_of_study?.name || '';
+                return `
                 <div class="education-item">
-                    <strong>${edu.school_name || ''}</strong>
-                    ${edu.degree ? `<span>${edu.degree}</span>` : ''}
-                    ${edu.start_date ? `<span>${this.formatDate(edu.start_date)} - ${this.formatDate(edu.end_date)}</span>` : ''}
-                    ${edu.description ? `<p>${edu.description}</p>` : ''}
-                </div>
-            `)
-            .join('');
+                    <div class="education-header">
+                        <strong>${edu.degree || ''}</strong>
+                        <span class="field">${fieldName}</span>
+                    </div>
+                    <div class="institution">${edu.school_name || ''}</div>
+                    ${dateRange ? `<div class="education-dates">${dateRange}</div>` : ''}
+                    ${edu.description ? `<div class="education-description">${this.formatDescriptionToHtml(edu.description)}</div>` : ''}
+                </div>`.trim();
+            })
+            .join('\n');
 
-        // Build skills HTML
+        // ── Skills (grouped by category, matching frontend) ──
         let skillsHtml = '';
         if (resume.profile_skills && resume.profile_skills.length > 0) {
-            // Group skills by category
             const categoryMap = new Map<string, typeof resume.profile_skills>();
-
             resume.profile_skills.forEach(ps => {
-                // Determine category, default to "Other Skills" if empty
                 const cat = ps.resume_category ? String(ps.resume_category).trim() : 'Skills';
                 const actualCategory = cat === '' ? 'Skills' : cat;
-
-                if (!categoryMap.has(actualCategory)) {
-                    categoryMap.set(actualCategory, []);
-                }
+                if (!categoryMap.has(actualCategory)) categoryMap.set(actualCategory, []);
                 categoryMap.get(actualCategory)!.push(ps);
             });
 
-            // Build HTML grouped by category
             const htmlFragments: string[] = [];
-
             for (const [category, groupedSkills] of categoryMap.entries()) {
-                const categoryClass = categoryMap.size > 1 ? `<strong class="skill-category-title">${category}</strong>` : '';
+                const hasRatings = groupedSkills.some(s => s.proficiency != null);
 
-                const skillItemsHtml = groupedSkills.map(ps => {
-                    const skillName = ps.skill?.name || '';
-                    if (!skillName) return '';
+                if (hasRatings) {
+                    const ratedItems = groupedSkills
+                        .filter(s => s.proficiency != null && s.skill?.name)
+                        .map(s => `
+                            <div class="skill-item">
+                                <span class="skill-name">${s.skill?.name || ''}</span>
+                                <div class="skill-bar-container">
+                                    <div class="skill-bar-fill" style="width: ${s.proficiency}%"></div>
+                                </div>
+                            </div>`)
+                        .join('');
 
-                    if (ps.proficiency !== null && ps.proficiency !== undefined) {
-                        return `
-                        <div class="skill-item">
-                            <span class="skill-name">${skillName}</span>
-                            <div class="skill-bar-container">
-                                <div class="skill-bar-fill" style="width: ${ps.proficiency}%"></div>
-                            </div>
-                        </div>`;
-                    } else {
-                        return `<span class="skill-tag">${skillName}</span>`;
+                    const unrated = groupedSkills
+                        .filter(s => s.proficiency == null && s.skill?.name)
+                        .map(s => s.skill?.name || '')
+                        .filter(Boolean);
+                    const unratedHtml = unrated.length > 0
+                        ? `<span class="skill-category-inline">${unrated.join(', ')}</span>`
+                        : '';
+
+                    if (ratedItems || unratedHtml) {
+                        htmlFragments.push(`
+                            <div class="skill-category-group">
+                                <div class="skill-category-title"><strong>${category}</strong></div>
+                                ${ratedItems ? `<div class="skill-list has-bars">${ratedItems}</div>` : ''}
+                                ${unratedHtml}
+                            </div>`);
                     }
-                }).filter(Boolean).join(' ');
-
-                if (skillItemsHtml) {
-                    htmlFragments.push(`
-                        <div class="skill-category-group">
-                            ${categoryClass}
-                            <div class="skill-list ${groupedSkills.some(s => s.proficiency != null) ? 'has-bars' : ''}">${skillItemsHtml}</div>
-                        </div>
-                    `);
+                } else {
+                    const skillNames = groupedSkills
+                        .map(s => s.skill?.name || '')
+                        .filter(Boolean)
+                        .join(', ');
+                    if (skillNames) {
+                        htmlFragments.push(`
+                            <div class="skill-category-group">
+                                <span class="skill-category-inline"><strong>${category}:</strong> ${skillNames}</span>
+                            </div>`);
+                    }
                 }
             }
             skillsHtml = htmlFragments.join('\n');
         }
 
-        // Build projects HTML
+        // ── Projects ──
         const projectsHtml = (resume.projects || [])
-            .map(proj => `
+            .map(proj => {
+                const dateRange = proj.start_date
+                    ? `${this.formatDate(proj.start_date)}${proj.end_date ? ` - ${this.formatDate(proj.end_date)}` : ''}`
+                    : '';
+                return `
                 <div class="project-item">
-                    <strong>${proj.description?.substring(0, 50) || 'Project'}</strong>
-                    ${proj.project_url ? `<a href="${proj.project_url}">${proj.project_url}</a>` : ''}
-                    <p>${proj.description || ''}</p>
-                </div>
-            `)
-            .join('');
+                    <div class="project-header">
+                        <strong>${proj.title || ''}</strong>
+                        ${proj.project_url ? `<a href="${proj.project_url}" class="project-link">${proj.project_url}</a>` : ''}
+                    </div>
+                    ${dateRange ? `<div class="project-dates">${dateRange}</div>` : ''}
+                    <div class="project-description">${this.formatDescriptionToHtml(proj.description)}</div>
+                </div>`.trim();
+            })
+            .join('\n');
 
-        // Build certifications HTML
+        // ── Certifications ──
         const certificationsHtml = (resume.certifications || [])
-            .map(cert => `
+            .map(cert => {
+                const dateInfo = cert.issue_date && cert.expiry_date
+                    ? `${this.formatDate(cert.issue_date)} - ${this.formatDate(cert.expiry_date)}`
+                    : cert.issue_date
+                        ? this.formatDate(cert.issue_date)
+                        : '';
+                return `
                 <div class="certification-item">
-                    <strong>${cert.name || ''}</strong>
-                    ${cert.issuer ? `<span>Issued by ${cert.issuer}</span>` : ''}
-                    ${cert.issue_date ? `<span>${this.formatDate(cert.issue_date)}</span>` : ''}
-                </div>
-            `)
-            .join('');
+                    <div class="certification-header">
+                        <strong>${cert.name || ''}</strong>
+                    </div>
+                    ${cert.issuer ? `<div class="certification-issuer">${cert.issuer}</div>` : ''}
+                    ${dateInfo ? `<div class="certification-dates">${dateInfo}</div>` : ''}
+                    ${cert.credential_id ? `<div class="credential-id">Credential ID: ${cert.credential_id}</div>` : ''}
+                    ${cert.credential_url ? `<a href="${cert.credential_url}" class="credential-link">View Credential</a>` : ''}
+                </div>`.trim();
+            })
+            .join('\n');
 
-        // Build publications HTML
+        // ── Publications ──
         const publicationsHtml = (resume.publications || [])
             .map(pub => `
                 <div class="publication-item">
                     <div class="publication-header"><strong>${pub.title || ''}</strong></div>
-                    ${pub.journal ? `<span class="publication-publisher">${pub.journal}</span>` : ''}
-                    ${pub.issue_date ? `<span class="publication-date">${this.formatDate(pub.issue_date)}</span>` : ''}
+                    ${pub.journal ? `<div class="publication-publisher">${pub.journal}</div>` : ''}
+                    ${pub.issue_date ? `<div class="publication-date">${this.formatDate(pub.issue_date)}</div>` : ''}
                     ${pub.url ? `<a class="publication-link" href="${pub.url}">${pub.url}</a>` : ''}
-                    ${pub.abstract ? `<p class="publication-description">${pub.abstract}</p>` : ''}
-                </div>
-            `)
-            .join('');
+                    ${pub.abstract ? `<div class="publication-description">${this.formatDescriptionToHtml(pub.abstract)}</div>` : ''}
+                </div>`.trim())
+            .join('\n');
 
         return {
             full_name: fullName,
             first_name: firstName,
             last_name: lastName,
             headline: resume.headline || '',
-            email: user?.email || '',
-            phone: user?.contact_number || '',
-            linkedin: user?.linkedin_url || '',
-            website: user?.website_url || '',
-            address: user?.location || '',
+            email,
+            phone,
+            linkedin,
+            github,
+            website,
+            address,
             summary: resume.about || '',
             experiences: experiencesHtml,
             educations: educationsHtml,
@@ -910,6 +1163,7 @@ export class ResumeBuilderService {
             publications: publicationsHtml,
         };
     }
+
 
     /**
      * Format date for display
@@ -921,9 +1175,119 @@ export class ResumeBuilderService {
     }
 
     /**
+     * Convert plain-text description (with bullet lines) to HTML.
+     * Matches the frontend formatDescriptionToHtml logic.
+     */
+    private formatDescriptionToHtml(text: string | null | undefined): string {
+        if (!text) return '';
+        const lines = text.split('\n');
+        let html = '';
+        let inList = false;
+
+        lines.forEach(line => {
+            const trimmed = line.trim();
+            if (!trimmed) {
+                if (inList) { html += '</ul>\n'; inList = false; }
+                html += '<br/>\n';
+                return;
+            }
+            const isBullet = /^[\u2022\-\*]\s+(.*)$/.exec(trimmed);
+            if (isBullet) {
+                if (!inList) { html += '<ul class="description-list">\n'; inList = true; }
+                html += `  <li>${isBullet[1]}</li>\n`;
+            } else {
+                if (inList) { html += '</ul>\n'; inList = false; }
+                html += `<p>${trimmed}</p>\n`;
+            }
+        });
+        if (inList) html += '</ul>\n';
+        return html;
+    }
+
+    /**
+     * Clean up rendered HTML to remove empty sections and dangling separators.
+     * Mirrors the frontend useTemplateRenderer cleanup logic.
+     */
+    /**
+     * Inject certifications/publications sections if the template didn't have their placeholders.
+     */
+    private injectMissingSections(renderedHtml: string, originalTemplate: string, renderData: ResumeRenderData): string {
+        let result = renderedHtml;
+
+        if (!originalTemplate.includes('{{certifications}}') && renderData.certifications) {
+            const section = `<section data-section="certifications"><h2>Certifications</h2>${renderData.certifications}</section>`;
+            if (result.includes('</body>')) {
+                result = result.replace('</body>', `${section}</body>`);
+            } else {
+                result += section;
+            }
+        }
+
+        if (!originalTemplate.includes('{{publications}}') && renderData.publications) {
+            const section = `<section data-section="publications"><h2>Publications</h2>${renderData.publications}</section>`;
+            if (result.includes('</body>')) {
+                result = result.replace('</body>', `${section}</body>`);
+            } else {
+                result += section;
+            }
+        }
+
+        return result;
+    }
+
+    private cleanupRenderedHtml(html: string): string {
+        let result = html;
+
+        // Remove any remaining unresolved placeholders
+        result = result.replace(/\{\{\w+\}\}/g, '');
+
+        // Remove empty headline / title divs
+        result = result.replace(/<div\s+class="(headline|title)"[^>]*>\s*<\/div>/gi, '');
+
+        // Remove empty <span> elements
+        result = result.replace(/<span[^>]*>\s*<\/span>/gi, '');
+
+        // Clean up dangling pipes
+        result = result.replace(/(\s*\|\s*){2,}/g, ' | ');
+
+        // Clean up dangling bullet separators •
+        result = result.replace(/(\s*•\s*){2,}/g, ' • ');
+
+        // Clean up multiple <br> tags
+        result = result.replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
+
+        // Remove leading/trailing separators in contact areas
+        result = result.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*[|•]\s*/gi, '$1');
+        result = result.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*<br\s*\/?>\s*/gi, '$1');
+        result = result.replace(/\s*[|•]\s*(<\/div>)/gi, '$1');
+        result = result.replace(/\s*<br\s*\/?>\s*(<\/div>)/gi, '$1');
+
+        // Remove stray separators between empty elements
+        result = result.replace(/>\s*[|•]\s*</g, '><');
+        result = result.replace(/>\s*[|•]\s*$/g, '>');
+
+        // Remove empty sections (sections with only headings and no real content)
+        result = result.replace(
+            /<section[^>]*>([\s\S]*?)<\/section>/gi,
+            (fullMatch, innerContent) => {
+                const withoutHeading = innerContent
+                    .replace(/<h[23][^>]*>[\s\S]*?<\/h[23]>/gi, '')
+                    .replace(/<div[^>]*class="[^"]*summary[^"]*"[^>]*>\s*<\/div>/gi, '')
+                    .replace(/<div[^>]*class="[^"]*skills-container[^"]*"[^>]*>\s*<\/div>/gi, '')
+                    .replace(/<[^>]+>/g, '')
+                    .trim();
+                if (!withoutHeading) return '';
+                return fullMatch;
+            }
+        );
+
+        return result;
+    }
+
+    /**
      * Download resume as PDF
      */
-    async downloadPDF(userId: number, resumeId: number, templateId?: number): Promise<Buffer> {
+    async downloadPDF(userId: number, resumeId: number, templateId?: number, font?: string): Promise<Buffer> {
         const resume = await this.getResumeById(userId, resumeId);
 
         this.logger.log(`Generating PDF download for resume ${resumeId}`);
@@ -944,19 +1308,27 @@ export class ResumeBuilderService {
             throw new NotFoundException('Template not found');
         }
 
-        // Build render data and render HTML
+        // Build render data, render HTML, and clean up
         const renderData = this.buildRenderData(resume);
-        const renderedHTML = this.templateRendererService.renderTemplate(template.htmlCode, renderData);
+        const rawHTML = this.templateRendererService.renderTemplate(template.htmlCode, renderData);
+        const withSections = this.injectMissingSections(rawHTML, template.htmlCode, renderData);
+        const renderedHTML = this.cleanupRenderedHtml(withSections);
 
         // Generate PDF
         const filename = `Resume_${resume.headline || 'Untitled'}_${resumeId}.pdf`;
-        return this.downloadService.generatePDF(renderedHTML, filename);
+        const pdfBuffer = await this.downloadService.generatePDF(renderedHTML, filename, font);
+
+        // Mark resume as completed
+        resume.status = 'completed';
+        await this.resumeRepo.save(resume);
+
+        return pdfBuffer;
     }
 
     /**
      * Download resume as DOCX
      */
-    async downloadDOCX(userId: number, resumeId: number, templateId?: number): Promise<Buffer> {
+    async downloadDOCX(userId: number, resumeId: number, templateId?: number, font?: string): Promise<Buffer> {
         const resume = await this.getResumeById(userId, resumeId);
 
         this.logger.log(`Generating DOCX download for resume ${resumeId}`);
@@ -977,12 +1349,20 @@ export class ResumeBuilderService {
             throw new NotFoundException('Template not found');
         }
 
-        // Build render data and render HTML
+        // Build render data, render HTML, and clean up
         const renderData = this.buildRenderData(resume);
-        const renderedHTML = this.templateRendererService.renderTemplate(template.htmlCode, renderData);
+        const rawHTML = this.templateRendererService.renderTemplate(template.htmlCode, renderData);
+        const withSections = this.injectMissingSections(rawHTML, template.htmlCode, renderData);
+        const renderedHTML = this.cleanupRenderedHtml(withSections);
 
         // Generate DOCX
         const filename = `Resume_${resume.headline || 'Untitled'}_${resumeId}.docx`;
-        return this.downloadService.generateDOCX(renderedHTML, filename);
+        const docxBuffer = await this.downloadService.generateDOCX(renderedHTML, filename, font);
+
+        // Mark resume as completed
+        resume.status = 'completed';
+        await this.resumeRepo.save(resume);
+
+        return docxBuffer;
     }
 }

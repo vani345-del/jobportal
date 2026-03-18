@@ -11,6 +11,8 @@ interface CompanyObj {
 
 interface JobApiItem {
     id: number;
+    public_id?: string;
+    publicId?: string;
     job_title?: string;
     role?: string;
     company?: string | CompanyObj;
@@ -67,6 +69,7 @@ export function transformJobs(response: JobsApiResponse): DashboardJob[] {
     const jobs = response?.jobs ?? [];
     return jobs.map((job) => ({
         id: job.id,
+        publicId: job.publicId || job.public_id,
         title: job.role || job.job_title || 'Untitled',
         company: extractCompanyName(job),
         companyLogo: extractCompanyLogo(job),
