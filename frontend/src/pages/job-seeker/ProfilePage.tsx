@@ -5,6 +5,7 @@ import axios from 'axios';
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
 import ProfileForm from '../../components/job-seeker/profile/ProfileForm';
 import ProfileProgressBar from '../../components/job-seeker/profile/ProfileProgressBar';
+import logo from '../../assets/CareerPanda-final-logo.png';
 import { Plus, GraduationCap, User, X, MapPin, FileText, Download, ChevronRight, Sparkles, ExternalLink, UploadCloud } from 'lucide-react';
 import { FiEdit } from "react-icons/fi";
 import { useDispatch, useSelector } from 'react-redux';
@@ -46,7 +47,7 @@ function Modal({ isOpen, onClose, title, children }: ModalProps) {
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
             {/* Backdrop */}
             <div
                 className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
@@ -179,13 +180,33 @@ function ProfileHeader({
     return (
         <div className="w-full">
             {/* Main Profile Card */}
-            <div className="w-full bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 mb-6">
+            <div className="w-full bg-white rounded-2xl shadow-sm border border-gray-100 mb-6">
 
-                {/* Banner Gradient Background */}
-                <div className="w-full h-40 md:h-48 relative" style={{ background: 'linear-gradient(85.47deg, #EEFFFA 1.27%, #CDFFEF 50.34%, rgba(208, 255, 241, 0.53) 99.42%)' }}>
-                    {/* Avatar Container - Centered and floating outside the card */}
-                    <div className="absolute left-1/2 -translate-x-1/2 -bottom-16 z-30 flex flex-col items-center">
-                        <div className="w-40 h-40 md:w-48 md:h-48 rounded-full border-[6px] border-white bg-white shadow-xl overflow-hidden relative">
+                {/* Banner */}
+                <div className="w-full h-40 md:h-48 relative rounded-t-2xl overflow-hidden" style={{ background: 'linear-gradient(85.47deg, #EEFFFA 1.27%, #CDFFEF 50.34%, rgba(208, 255, 241, 0.53) 99.42%)' }}>
+                    {/* Panda character — covers full banner */}
+                    <img
+                        src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770870998/Gemini_Generated_Image_rkqod0rkqod0rkqo_1_a2gdkh.png"
+                        alt="Career Panda"
+                        className="absolute inset-0 w-full h-full object-cover z-10"
+                    />
+                    {/* Logo — top left */}
+                    <div className="absolute top-3 left-4 md:left-6 z-20">
+                        <img src={logo} alt="CareerPanda" className="h-7 md:h-9 object-contain" />
+                    </div>
+                    {/* Headline — slightly left of center */}
+                    <div className="absolute inset-0 flex items-center justify-center z-20 pr-[20%] md:pr-[25%]">
+                        <p className="text-xl sm:text-2xl md:text-4xl leading-snug" style={{ fontFamily: "'Georgia', 'Times New Roman', serif", fontWeight: 900 }}>
+                            Always choose the path<br />
+                            that's <span className="text-[#059669]">right for you....</span>
+                        </p>
+                    </div>
+                </div>
+
+                {/* Avatar — sits between banner and content, left aligned */}
+                <div className="relative h-16">
+                    <div className="absolute left-4 sm:left-8 md:left-12 -top-16 z-30">
+                        <div className="w-32 h-32 md:w-36 md:h-36 rounded-full border-[5px] border-white bg-white shadow-xl overflow-hidden relative group">
                             {profile?.avatar ? (
                                 <img src={profile.avatar} alt="Profile" className="w-full h-full object-cover" />
                             ) : (
@@ -193,7 +214,6 @@ function ProfileHeader({
                                     <User size={64} />
                                 </div>
                             )}
-                            {/* Image Upload Overlay */}
                             <button
                                 type="button"
                                 onClick={onAvatarClick}
@@ -277,27 +297,6 @@ function ProfileHeader({
                                         <span>{activeStatus}</span>
                                     </div>
                                 )}
-                            </div>
-                            {/* Billing & Referrals navigation */}
-                            <div className="flex gap-2 mt-4">
-                                <button
-                                    onClick={() => navigate('/billing')}
-                                    className="px-3 py-1 rounded-full border border-gray-200 bg-white text-[#059669] hover:bg-green-50 text-sm font-medium"
-                                >
-                                    Billing
-                                </button>
-                                <button
-                                    onClick={() => navigate('/pricing')}
-                                    className="px-3 py-1 rounded-full border border-gray-200 bg-white text-[#059669] hover:bg-green-50 text-sm font-medium"
-                                >
-                                    Pricing
-                                </button>
-                                <button
-                                    onClick={() => navigate('/referrals')}
-                                    className="px-3 py-1 rounded-full border border-gray-200 bg-white text-[#059669] hover:bg-green-50 text-sm font-medium"
-                                >
-                                    Referrals
-                                </button>
                             </div>
                         </div>
 
@@ -610,7 +609,9 @@ export default function ProfilePage() {
         }
     };
 
-    const aboutText = profile?.about || '';
+    const resumeAbout = (profile as any)?.resumes?.find((resume: any) => resume?.is_default)?.about
+        ?? (profile as any)?.resumes?.[0]?.about;
+    const aboutText = profile?.about || resumeAbout;
 
     const profileSkills = ((profile as any)?.resumes?.find((resume: any) => resume?.is_default)?.profile_skills
         ?? (profile as any)?.resumes?.[0]?.profile_skills) || [];

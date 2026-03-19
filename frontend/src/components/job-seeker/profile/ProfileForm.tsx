@@ -5,7 +5,7 @@ import LocationInput from '../common/LocationInput';
 import { useAuth } from '@clerk/clerk-react';
 import { useDispatch } from 'react-redux';
 import type { AppDispatch } from '../../../store';
-import { updateUserProfile } from '../../../store/slices/profile/userSlice';
+import { updateUserProfile, fetchUserProfile } from '../../../store/slices/profile/userSlice';
 import { createExperience } from '../../../store/slices/profile/experienceSlice';
 import { createEducation } from '../../../store/slices/profile/educationSlice';
 import { getApiUrl, API_ENDPOINTS } from '../../../config/api';
@@ -20,8 +20,41 @@ interface ProfileFormProps {
 }
 
 export default function ProfileForm({ type, initialData, onClose }: ProfileFormProps) {
-    const [formData, setFormData] = useState<Record<string, any>>(initialData || {});
+    // Normalize camelCase profile keys to snake_case so form fields work correctly
+    const normalizeInitialData = (data: any): Record<string, any> => {
+        if (!data) return {};
+        return {
+            ...data,
+            first_name: data.first_name ?? data.firstName ?? '',
+            last_name: data.last_name ?? data.lastName ?? '',
+            preferred_name: data.preferred_name ?? data.preferredName ?? '',
+            pronoun: data.pronoun ?? '',
+            current_position: data.current_position ?? data.currentPosition ?? '',
+            current_company: data.current_company ?? data.currentCompany ?? '',
+            current_company_start_date: data.current_company_start_date ?? data.currentCompanyStartDate ?? '',
+            website_url: data.website_url ?? data.websiteUrl ?? '',
+            website_label: data.website_label ?? data.websiteLabel ?? '',
+            currently_active_on: data.currently_active_on ?? data.currentlyActiveOn ?? '',
+            phone_number: data.phone_number ?? data.phoneNumber ?? '',
+            city: data.city ?? '',
+            state: data.state ?? '',
+            country: data.country ?? '',
+            university: data.university ?? '',
+            industry: data.industry ?? '',
+            degree: data.degree ?? '',
+            field_of_study: data.field_of_study ?? data.fieldOfStudy ?? '',
+            about: data.about ?? '',
+            // experience/education/project fields
+            title: data.title ?? data.role ?? '',
+            company_name: data.company_name ?? data.companyName ?? data.company ?? '',
+            school_name: data.school_name ?? data.schoolName ?? '',
+            start_date: data.start_date ?? data.startDate ?? '',
+            end_date: data.end_date ?? data.endDate ?? '',
+        };
+    };
+    const [formData, setFormData] = useState<Record<string, any>>(() => normalizeInitialData(initialData));
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
     const [isMediaUploading, setIsMediaUploading] = useState(false);
     const mediaInputRef = useRef<HTMLInputElement>(null);
     const [skillSearch, setSkillSearch] = useState('');
@@ -33,6 +66,31 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
     const [masterFieldsOfStudy, setMasterFieldsOfStudy] = useState<any[]>([]);
     const [masterIndustries, setMasterIndustries] = useState<any[]>([]);
     const searchRef = useRef<HTMLDivElement>(null);
+
+    // Autocomplete for current_position (job roles from md.job_roles)
+    const [positionSearch, setPositionSearch] = useState('');
+    const [positionResults, setPositionResults] = useState<{ id: number; name: string }[]>([]);
+    const [showPositionResults, setShowPositionResults] = useState(false);
+    const positionRef = useRef<HTMLDivElement>(null);
+
+    // Autocomplete for current_company (company names from api.companies)
+    const [companySearch, setCompanySearch] = useState('');
+    const [companyResults, setCompanyResults] = useState<{ id: number; company_name: string; logo_url?: string }[]>([]);
+    const [showCompanyResults, setShowCompanyResults] = useState(false);
+    const companyRef = useRef<HTMLDivElement>(null);
+
+    // Autocomplete for experience role
+    const [expRoleSearch, setExpRoleSearch] = useState('');
+    const [expRoleResults, setExpRoleResults] = useState<{ id: number; name: string }[]>([]);
+    const [showExpRoleResults, setShowExpRoleResults] = useState(false);
+    const expRoleRef = useRef<HTMLDivElement>(null);
+
+    // Autocomplete for experience company
+    const [expCompanySearch, setExpCompanySearch] = useState('');
+    const [expCompanyResults, setExpCompanyResults] = useState<{ id: number; company_name: string; logo_url?: string }[]>([]);
+    const [showExpCompanyResults, setShowExpCompanyResults] = useState(false);
+    const expCompanyRef = useRef<HTMLDivElement>(null);
+
     const { getToken } = useAuth();
 
     const dispatch = useDispatch<AppDispatch>();
@@ -84,7 +142,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
             }
         };
         fetchDegrees();
-    }, [initialData, type, getToken]);
+    }, [initialData, type]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
@@ -114,17 +172,109 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
         const timeoutId = setTimeout(searchSkills, 300);
         return () => clearTimeout(timeoutId);
-    }, [skillSearch, getToken]);
+    }, [skillSearch]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
                 setShowResults(false);
             }
+            if (positionRef.current && !positionRef.current.contains(event.target as Node)) {
+                setShowPositionResults(false);
+            }
+            if (companyRef.current && !companyRef.current.contains(event.target as Node)) {
+                setShowCompanyResults(false);
+            }
+            if (expRoleRef.current && !expRoleRef.current.contains(event.target as Node)) {
+                setShowExpRoleResults(false);
+            }
+            if (expCompanyRef.current && !expCompanyRef.current.contains(event.target as Node)) {
+                setShowExpCompanyResults(false);
+            }
         };
         document.addEventListener('mousedown', handleClickOutside);
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
+
+    // Debounced job role search for current_position
+    useEffect(() => {
+        if (positionSearch.length < 2) { setPositionResults([]); return; }
+        const id = setTimeout(async () => {
+            try {
+                const token = await getToken();
+                const res = await fetch(
+                    `${getApiUrl(API_ENDPOINTS.companies.jobRolesSearch)}?q=${encodeURIComponent(positionSearch)}`,
+                    { headers: { Authorization: `Bearer ${token}` } }
+                );
+                if (res.ok) {
+                    const json = await res.json();
+                    setPositionResults(json.data || []);
+                    setShowPositionResults(true);
+                }
+            } catch { /* silent */ }
+        }, 300);
+        return () => clearTimeout(id);
+    }, [positionSearch]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Debounced company name search for current_company
+    useEffect(() => {
+        if (companySearch.length < 2) { setCompanyResults([]); return; }
+        const id = setTimeout(async () => {
+            try {
+                const token = await getToken();
+                const res = await fetch(
+                    `${getApiUrl(API_ENDPOINTS.companies.suggestNames)}?q=${encodeURIComponent(companySearch)}`,
+                    { headers: { Authorization: `Bearer ${token}` } }
+                );
+                if (res.ok) {
+                    const json = await res.json();
+                    setCompanyResults(json.data || []);
+                    setShowCompanyResults(true);
+                }
+            } catch { /* silent */ }
+        }, 300);
+        return () => clearTimeout(id);
+    }, [companySearch]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Debounced role search for experience
+    useEffect(() => {
+        if (expRoleSearch.length < 2) { setExpRoleResults([]); return; }
+        const id = setTimeout(async () => {
+            try {
+                const token = await getToken();
+                const res = await fetch(
+                    `${getApiUrl(API_ENDPOINTS.companies.jobRolesSearch)}?q=${encodeURIComponent(expRoleSearch)}`,
+                    { headers: { Authorization: `Bearer ${token}` } }
+                );
+                if (res.ok) {
+                    const json = await res.json();
+                    setExpRoleResults(json.data || []);
+                    setShowExpRoleResults(true);
+                }
+            } catch { /* silent */ }
+        }, 300);
+        return () => clearTimeout(id);
+    }, [expRoleSearch]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Debounced company search for experience
+    useEffect(() => {
+        if (expCompanySearch.length < 2) { setExpCompanyResults([]); return; }
+        const id = setTimeout(async () => {
+            try {
+                const token = await getToken();
+                const res = await fetch(
+                    `${getApiUrl(API_ENDPOINTS.companies.suggestNames)}?q=${encodeURIComponent(expCompanySearch)}`,
+                    { headers: { Authorization: `Bearer ${token}` } }
+                );
+                if (res.ok) {
+                    const json = await res.json();
+                    setExpCompanyResults(json.data || []);
+                    setShowExpCompanyResults(true);
+                }
+            } catch { /* silent */ }
+        }, 300);
+        return () => clearTimeout(id);
+    }, [expCompanySearch]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleSelectSkill = (skill: any) => {
         if (type === 'experience' || type === 'projects') {
@@ -224,6 +374,31 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
     };
 
     const handleSubmit = async () => {
+        // Validate experience form
+        if (type === 'experience') {
+            const errors: Record<string, string> = {};
+            if (!formData.title?.trim()) errors.title = 'Role is required';
+            if (!formData.company_name?.trim()) errors.company_name = 'Company is required';
+            if (!formData.start_date) {
+                errors.start_date = 'Start date is required';
+            } else {
+                const start = new Date(formData.start_date);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                if (start > today) errors.start_date = 'Start date cannot be in the future';
+            }
+            if (!formData.is_current && formData.end_date) {
+                const start = new Date(formData.start_date);
+                const end = new Date(formData.end_date);
+                if (end <= start) errors.end_date = 'End date must be after start date';
+                if (end > new Date()) errors.end_date = 'End date cannot be in the future';
+            }
+            if (Object.keys(errors).length > 0) {
+                setValidationErrors(errors);
+                return;
+            }
+        }
+        setValidationErrors({});
         try {
             setIsSubmitting(true);
             const token = await getToken();
@@ -389,7 +564,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                 if (!response.ok) throw new Error('Failed to update about section');
                 showToast('About section updated successfully');
                 onClose();
-                setTimeout(() => window.location.reload(), 1000); // Give time for toast
+                dispatch(fetchUserProfile({ token }));
                 return;
             }
 
@@ -403,7 +578,6 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                 current_company_start_date: formData.current_company_start_date,
                 university: formData.university,
                 industry: formData.industry,
-                location: formData.location,
                 city: formData.city,
                 state: formData.state,
                 country: formData.country,
@@ -419,7 +593,6 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
             showToast('Profile updated successfully');
             onClose();
-            setTimeout(() => window.location.reload(), 1000);
         } catch (error: any) {
             console.error('Error updating profile:', error);
             // Detailed error logging for publications to help debug 500 errors
@@ -441,9 +614,12 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
             <button
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="bg-[#059669] text-white px-4 py-2 md:px-6 md:py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-xs md:text-sm 2xl:text-xl hover:bg-[#047857] transition-all shadow-sm"
+                className="flex items-center gap-2 bg-[#059669] text-white px-4 py-2 md:px-6 md:py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-xs md:text-sm 2xl:text-xl hover:bg-[#047857] transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
             >
-                {text}
+                {isSubmitting && (
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
+                )}
+                {isSubmitting ? 'Saving...' : text}
             </button>
         </div>
     );
@@ -556,63 +732,119 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                             {/* Role */}
                             <div>
                                 <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Role *</label>
-                                <div className="relative">
-                                    <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                <div className="relative" ref={expRoleRef}>
+                                    <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7 z-10" />
                                     <input
                                         name="title"
                                         type="text"
-                                        value={formData.title || formData.role || (initialData as any)?.title || ''}
-                                        onChange={handleChange}
-                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        autoComplete="off"
+                                        value={formData.title ?? ''}
+                                        onChange={(e) => {
+                                            handleChange(e);
+                                            setExpRoleSearch(e.target.value);
+                                        }}
+                                        onFocus={() => expRoleSearch.length >= 2 && setShowExpRoleResults(true)}
+                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none ${validationErrors.title ? 'border-red-400' : 'border-gray-200'}`}
                                         placeholder="Frontend Developer"
                                     />
+                                    {showExpRoleResults && expRoleResults.length > 0 && (
+                                        <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
+                                            {expRoleResults.map((r) => (
+                                                <button key={r.id} type="button"
+                                                    onClick={() => {
+                                                        setFormData(prev => ({ ...prev, title: r.name }));
+                                                        setExpRoleSearch(r.name);
+                                                        setShowExpRoleResults(false);
+                                                        setValidationErrors(prev => ({ ...prev, title: '' }));
+                                                    }}
+                                                    className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-b border-gray-50 last:border-none"
+                                                >{r.name}</button>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
+                                {validationErrors.title && <p className="text-red-500 text-xs mt-1">{validationErrors.title}</p>}
                             </div>
 
                             {/* Company */}
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Company*</label>
-                                <div className="relative">
-                                    <GraduationCap className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Company *</label>
+                                <div className="relative" ref={expCompanyRef}>
+                                    <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7 z-10" />
                                     <input
                                         name="company_name"
                                         type="text"
-                                        value={formData.company_name || formData.company || (initialData as any)?.company_name || (initialData as any)?.companyName || ''}
-                                        onChange={handleChange}
-                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        autoComplete="off"
+                                        value={formData.company_name ?? ''}
+                                        onChange={(e) => {
+                                            handleChange(e);
+                                            setExpCompanySearch(e.target.value);
+                                        }}
+                                        onFocus={() => expCompanySearch.length >= 2 && setShowExpCompanyResults(true)}
+                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none ${validationErrors.company_name ? 'border-red-400' : 'border-gray-200'}`}
                                         placeholder="Google"
                                     />
+                                    {showExpCompanyResults && expCompanyResults.length > 0 && (
+                                        <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
+                                            {expCompanyResults.map((r) => (
+                                                <button key={r.id} type="button"
+                                                    onClick={() => {
+                                                        setFormData(prev => ({ ...prev, company_name: r.company_name }));
+                                                        setExpCompanySearch(r.company_name);
+                                                        setShowExpCompanyResults(false);
+                                                        setValidationErrors(prev => ({ ...prev, company_name: '' }));
+                                                    }}
+                                                    className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-b border-gray-50 last:border-none flex items-center gap-3"
+                                                >
+                                                    {r.logo_url ? (
+                                                        <img src={r.logo_url} alt="" className="w-8 h-8 object-contain rounded" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                                                    ) : (
+                                                        <div className="w-8 h-8 bg-gray-100 rounded flex items-center justify-center text-gray-400 text-xs font-bold">
+                                                            {r.company_name[0]?.toUpperCase()}
+                                                        </div>
+                                                    )}
+                                                    <span>{r.company_name}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
+                                {validationErrors.company_name && <p className="text-red-500 text-xs mt-1">{validationErrors.company_name}</p>}
                             </div>
 
                             {/* Dates */}
                             <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
                                 <div>
                                     <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
-                                    <div className="relative">
-                                        <input
-                                            name="start_date"
-                                            type="date"
-                                            value={formData.start_date || (initialData as any)?.start_date || (initialData as any)?.startDate || ''}
-                                            onChange={handleChange}
-                                            className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
-                                            placeholder="DD - MM - YYYY"
-                                        />
-                                    </div>
+                                    <input
+                                        name="start_date"
+                                        type="date"
+                                        value={formData.start_date ?? ''}
+                                        max={new Date().toISOString().split('T')[0]}
+                                        onChange={(e) => {
+                                            handleChange(e);
+                                            setValidationErrors(prev => ({ ...prev, start_date: '', end_date: '' }));
+                                        }}
+                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none ${validationErrors.start_date ? 'border-red-400' : 'border-gray-200'}`}
+                                    />
+                                    {validationErrors.start_date && <p className="text-red-500 text-xs mt-1">{validationErrors.start_date}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
-                                    <div className="relative">
-                                        <input
-                                            name="end_date"
-                                            type="date"
-                                            value={formData.end_date || (initialData as any)?.end_date || (initialData as any)?.endDate || ''}
-                                            onChange={handleChange}
-                                            disabled={formData.is_current}
-                                            className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed"
-                                            placeholder="DD - MM - YYYY"
-                                        />
-                                    </div>
+                                    <input
+                                        name="end_date"
+                                        type="date"
+                                        value={formData.end_date ?? ''}
+                                        min={formData.start_date || undefined}
+                                        max={new Date().toISOString().split('T')[0]}
+                                        onChange={(e) => {
+                                            handleChange(e);
+                                            setValidationErrors(prev => ({ ...prev, end_date: '' }));
+                                        }}
+                                        disabled={formData.is_current}
+                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed ${validationErrors.end_date ? 'border-red-400' : 'border-gray-200'}`}
+                                    />
+                                    {validationErrors.end_date && <p className="text-red-500 text-xs mt-1">{validationErrors.end_date}</p>}
                                 </div>
                             </div>
 
@@ -623,9 +855,10 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     id="is_current"
                                     name="is_current"
                                     checked={formData.is_current || false}
-                                    onChange={(e) => handleChange({
-                                        target: { name: 'is_current', value: e.target.checked }
-                                    } as any)}
+                                    onChange={(e) => {
+                                        handleChange({ target: { name: 'is_current', value: e.target.checked } } as any);
+                                        if (e.target.checked) setValidationErrors(prev => ({ ...prev, end_date: '' }));
+                                    }}
                                     className="w-4 h-4 rounded border-gray-200 text-[#059669] focus:ring-[#059669]"
                                 />
                                 <label htmlFor="is_current" className="text-xs md:text-sm 2xl:text-xl font-medium text-gray-700">
@@ -719,7 +952,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         name="school_name"
                                         type="text"
                                         onChange={handleChange}
-                                        value={formData.school_name || (initialData as any)?.school_name || initialData?.schoolName || ''}
+                                        value={formData.school_name ?? ''}
                                         className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                         placeholder="Enter school/college Name"
                                     />
@@ -743,7 +976,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                             <SearchableSelect
                                 label="Field of Study *"
                                 options={masterFieldsOfStudy.filter(f => !formData.degree || f.degree?.name === formData.degree)}
-                                value={formData.field_of_study || (initialData as any)?.field_of_study || ''}
+                                value={formData.field_of_study ?? ''}
                                 onChange={(val: string) => setFormData(prev => ({ ...prev, field_of_study: val }))}
                                 placeholder="Select Field of Study"
                                 icon={<BookOpen size={18} />}
@@ -1198,7 +1431,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         name="first_name"
                                         type="text"
                                         onChange={handleChange}
-                                        value={formData.first_name || (initialData as any)?.first_name || initialData?.firstName || ''}
+                                        value={formData.first_name ?? ''}
                                         className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                         placeholder="Enter your first name"
                                     />
@@ -1209,7 +1442,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         name="last_name"
                                         type="text"
                                         onChange={handleChange}
-                                        value={formData.last_name || (initialData as any)?.last_name || initialData?.lastName || ''}
+                                        value={formData.last_name ?? ''}
                                         className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                         placeholder="Enter your last name"
                                     />
@@ -1223,7 +1456,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         name="preferred_name"
                                         type="text"
                                         onChange={handleChange}
-                                        value={formData.preferred_name || (initialData as any)?.preferred_name || initialData?.preferredName || ''}
+                                        value={formData.preferred_name ?? ''}
                                         className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                         placeholder="How should we call you?"
                                     />
@@ -1256,25 +1489,82 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
                                 <div>
                                     <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Current Position</label>
-                                    <input
-                                        name="current_position"
-                                        type="text"
-                                        onChange={handleChange}
-                                        value={formData.current_position || (initialData as any)?.current_position || initialData?.currentPosition || ''}
-                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
-                                        placeholder="e.g. Senior Product Manager"
-                                    />
+                                    <div className="relative" ref={positionRef}>
+                                        <input
+                                            name="current_position"
+                                            type="text"
+                                            autoComplete="off"
+                                            onChange={(e) => {
+                                                handleChange(e);
+                                                setPositionSearch(e.target.value);
+                                            }}
+                                            onFocus={() => positionSearch.length >= 2 && setShowPositionResults(true)}
+                                            value={formData.current_position ?? ''}
+                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                            placeholder="e.g. Senior Product Manager"
+                                        />
+                                        {showPositionResults && positionResults.length > 0 && (
+                                            <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
+                                                {positionResults.map((r) => (
+                                                    <button
+                                                        key={r.id}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setFormData(prev => ({ ...prev, current_position: r.name }));
+                                                            setPositionSearch(r.name);
+                                                            setShowPositionResults(false);
+                                                        }}
+                                                        className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-sm border-b border-gray-50 last:border-none"
+                                                    >
+                                                        {r.name}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                                 <div>
                                     <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Current Company</label>
-                                    <input
-                                        name="current_company"
-                                        type="text"
-                                        onChange={handleChange}
-                                        value={formData.current_company || (initialData as any)?.current_company || initialData?.currentCompany || ''}
-                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
-                                        placeholder="e.g. Google"
-                                    />
+                                    <div className="relative" ref={companyRef}>
+                                        <input
+                                            name="current_company"
+                                            type="text"
+                                            autoComplete="off"
+                                            onChange={(e) => {
+                                                handleChange(e);
+                                                setCompanySearch(e.target.value);
+                                            }}
+                                            onFocus={() => companySearch.length >= 2 && setShowCompanyResults(true)}
+                                            value={formData.current_company ?? ''}
+                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                            placeholder="e.g. Google"
+                                        />
+                                        {showCompanyResults && companyResults.length > 0 && (
+                                            <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
+                                                {companyResults.map((r) => (
+                                                    <button
+                                                        key={r.id}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setFormData(prev => ({ ...prev, current_company: r.company_name }));
+                                                            setCompanySearch(r.company_name);
+                                                            setShowCompanyResults(false);
+                                                        }}
+                                                        className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-sm border-b border-gray-50 last:border-none flex items-center gap-3"
+                                                    >
+                                                        {r.logo_url ? (
+                                                            <img src={r.logo_url} alt="" className="w-8 h-8 object-contain rounded" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                                                        ) : (
+                                                            <div className="w-8 h-8 bg-gray-100 rounded flex items-center justify-center text-gray-400 text-xs font-bold">
+                                                                {r.company_name[0]?.toUpperCase()}
+                                                            </div>
+                                                        )}
+                                                        <span>{r.company_name}</span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                                 <div>
                                     <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Start Date</label>
@@ -1284,9 +1574,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             type="date"
                                             onChange={handleChange}
                                             value={normalizeDate(
-                                                formData.current_company_start_date ||
-                                                (initialData as any)?.current_company_start_date ||
-                                                initialData?.currentCompanyStartDate
+                                                formData.current_company_start_date
                                             ) || ''}
                                             className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                             placeholder="Select a date"
@@ -1401,7 +1689,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     <select
                                         name="currently_active_on"
                                         onChange={handleChange}
-                                        value={formData.currently_active_on || (initialData as any)?.currently_active_on || initialData?.currentlyActiveOn || ''}
+                                        value={formData.currently_active_on ?? ''}
                                         className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-500 focus:ring-1 focus:ring-[#059669] focus:outline-none bg-white appearance-none cursor-pointer"
                                     >
                                         <option value="">Choose your Active part</option>
@@ -1430,7 +1718,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         name="website_url"
                                         type="text"
                                         onChange={handleChange}
-                                        value={formData.website_url || (initialData as any)?.website_url || initialData?.websiteUrl || ''}
+                                        value={formData.website_url ?? ''}
                                         className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                         placeholder="https://www.behance.net"
                                     />
@@ -1441,7 +1729,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         name="website_label"
                                         type="text"
                                         onChange={handleChange}
-                                        value={formData.website_label || (initialData as any)?.website_label || initialData?.websiteLabel || ''}
+                                        value={formData.website_label ?? ''}
                                         className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                         placeholder="Enter your Text"
                                     />
@@ -1459,8 +1747,11 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                             <button
                                 onClick={handleSubmit}
                                 disabled={isSubmitting}
-                                className="bg-[#059669] text-white px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-sm 2xl:text-xl hover:bg-[#047857] transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="flex items-center gap-2 bg-[#059669] text-white px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-sm 2xl:text-xl hover:bg-[#047857] transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
                             >
+                                {isSubmitting && (
+                                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
+                                )}
                                 {isSubmitting ? 'Saving...' : 'Save Profile'}
                             </button>
                         </div>

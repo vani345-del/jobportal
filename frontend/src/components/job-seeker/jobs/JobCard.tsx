@@ -22,7 +22,7 @@ interface JobCardProps {
     onCreateAIResume?: (job: any) => void;
 }
 
-export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: JobCardProps) {
+export default function JobCard({ job, onCreateAIResume }: JobCardProps) {
     // Handler for Cover Letter button (match JobDetailsPage flow)
     const handleCoverLetter = (e: React.MouseEvent) => {
         e.preventDefault();
@@ -88,6 +88,7 @@ export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: Jo
 
     // ATS card color based on score
     const isGoodMatch = score >= 60;
+    const atsCardBg = score >= 80 ? 'bg-[#DCFCE7]' : score >= 60 ? 'bg-[#FEF9C3]' : score > 0 ? 'bg-gray-100' : 'bg-gray-50';
     // Always green for the circle
     const atsStrokeColor = '#059669';
     const atsTextColor = score >= 80 ? 'text-[#059669]' : score >= 60 ? 'text-[#CA8A04]' : 'text-gray-500';
@@ -96,6 +97,16 @@ export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: Jo
     const radius = 32;
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
+
+    const timeAgo = (dateStr?: string) => {
+        if (!dateStr) return '';
+        const date = new Date(dateStr);
+        const diff = Date.now() - date.getTime();
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        if (days <= 0) return 'Today';
+        if (days === 1) return '1d ago';
+        return `${days}d ago`;
+    };
 
     // Safely extract company name and logo
     const companyName = typeof job.company === 'object'
@@ -232,7 +243,7 @@ export default function JobCard({ job, onCreateAIResume: _onCreateAIResume }: Jo
                             </h3>
                             {job.posted && (
                                 <span className="bg-[#DCFCE7] text-[#059669] text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
-                                    {job.posted}
+                                    {timeAgo(job.posted)}
                                 </span>
                             )}
                             {isGoodMatch && (
