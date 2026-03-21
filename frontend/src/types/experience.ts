@@ -1,6 +1,8 @@
 export interface Experience {
     id?: number;
     title: string;
+    job_role_id?: number;
+    job_role?: { id: number; name: string };
     companyName: string;
     location?: string;
     startDate: string;

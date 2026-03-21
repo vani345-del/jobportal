@@ -276,7 +276,7 @@ export const fetchCompanyStatistics = createAsyncThunk(
  */
 export const fetchCompanyDetails = createAsyncThunk(
     'companies/fetchDetails',
-    async ({ companyId }: { companyId: string }, { rejectWithValue, getState }) => {
+    async ({ companyId }: { companyId: string | number }, { rejectWithValue, getState }) => {
         try {
             const state = getState() as any;
             const userId = state.user?.profile?.id;
