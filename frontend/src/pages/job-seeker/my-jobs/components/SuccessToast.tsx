@@ -36,13 +36,13 @@ export const SuccessToast: React.FC<SuccessToastProps> = ({
         <div className="fixed top-6 right-6 z-[99999] animate-in fade-in slide-in-from-top-4 duration-300">
             <div
                 className={`
-                    flex items-center gap-4 px-5 py-4 rounded-2xl shadow-2xl border min-w-[320px] max-w-md backdrop-blur-md
+                    flex items-center gap-4 px-5 py-4 rounded-2xl shadow-2xl min-w-[320px] max-w-md
                     ${isSuccess
-                        ? 'bg-white/95 border-emerald-100 text-emerald-900 shadow-emerald-100/50'
-                        : 'bg-white/95 border-rose-100 text-rose-900 shadow-rose-100/50'}
+                        ? 'bg-[#059669] text-white shadow-emerald-200/50'
+                        : 'bg-red-600 text-white shadow-red-200/50'}
                 `}
             >
-                <div className={`p-2 rounded-xl ${isSuccess ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
+                <div className={`p-2 rounded-xl ${isSuccess ? 'bg-white/20 text-white' : 'bg-white/20 text-white'}`}>
                     {isSuccess ? <CheckCircle2 size={20} /> : <XCircle size={20} />}
                 </div>
 
@@ -50,14 +50,14 @@ export const SuccessToast: React.FC<SuccessToastProps> = ({
                     <p className="text-sm font-bold leading-tight">
                         {isSuccess ? 'Success' : 'Error'}
                     </p>
-                    <p className="text-[13px] font-medium text-gray-600 mt-0.5">
+                    <p className="text-[13px] font-medium text-white/95 mt-0.5">
                         {message}
                     </p>
                 </div>
 
                 <button
                     onClick={onClose}
-                    className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
+                    className="p-1.5 rounded-lg hover:bg-white/20 text-white/90 hover:text-white transition-colors"
                     aria-label="Close"
                 >
                     <X size={16} />

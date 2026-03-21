@@ -32,6 +32,37 @@ export interface CompanyResponse {
 export class CompaniesService {
   private readonly logger = new Logger(CompaniesService.name);
 
+  private async enrichJobCounts(companies: CompanyResponse[]): Promise<CompanyResponse[]> {
+    if (!companies.length) return companies;
+
+    const companyIds = companies
+      .map((c) => Number(c.id))
+      .filter((id) => Number.isFinite(id) && id > 0);
+
+    if (!companyIds.length) return companies;
+
+    const rows = await this.dataSource.query(
+      `
+        SELECT our_company_id AS company_id, COUNT(*)::int AS job_count
+        FROM api.raw_jobs
+        WHERE our_company_id = ANY($1)
+          AND COALESCE(status, true) = true
+        GROUP BY our_company_id
+      `,
+      [companyIds],
+    );
+
+    const countMap = new Map<number, number>();
+    for (const row of rows) {
+      countMap.set(Number(row.company_id), Number(row.job_count));
+    }
+
+    return companies.map((company) => ({
+      ...company,
+      job_count: countMap.get(Number(company.id)) ?? Number(company.job_count ?? 0),
+    }));
+  }
+
   async fetchLogoBinary(url: string): Promise<{ buffer: Buffer; contentType: string }> {
     const parsed = new URL(url);
     if (!['http:', 'https:'].includes(parsed.protocol)) {
@@ -325,7 +356,7 @@ export class CompaniesService {
 
       const industryMap = await this.getIndustryMap();
       const companies = rows.map(r => this.mapSpRowToCompanyResponse(r, industryMap));
-      return companies;
+      return this.enrichJobCounts(companies);
     } catch (error) {
       this.logger.error('Error fetching featured companies via SP:', error);
       throw error;
@@ -395,7 +426,7 @@ export class CompaniesService {
 
       // 2. Get job count separately
       const jobCountRows = await this.dataSource.query(
-        `SELECT COUNT(*) as cnt FROM api.raw_jobs WHERE our_company_id = $1 AND status = true`,
+        `SELECT COUNT(*) as cnt FROM api.raw_jobs WHERE our_company_id = $1 AND COALESCE(status, true) = true`,
         [companyId],
       );
       const jobCount = Number(jobCountRows[0]?.cnt ?? 0);

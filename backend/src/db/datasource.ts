@@ -44,6 +44,7 @@ import { Follower } from '../resources/entities/follower.entity';
 import { ListPost } from '../resources/entities/list-post.entity';
 import { ListItem } from '../resources/entities/list-item.entity';
 import { JobMatchResult } from '../job-match/entities/job-match-result.entity';
+import { ReportJob } from '../report-job/entities/report-job.entity';
 
 config();
 
@@ -116,6 +117,7 @@ export const connectionSource = new DataSource({
     ListPost,
     ListItem,
     JobMatchResult,
+    ReportJob,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development

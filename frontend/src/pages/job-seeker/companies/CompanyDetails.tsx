@@ -68,6 +68,7 @@ const CompanyDetails = () => {
     const companyImages = company.image_urls?.filter(Boolean) || [];
     const bannerImage = companyImages[0] || null;
     const galleryImages = companyImages.slice(1, 4);
+    const jobsTabCount = Math.max(Number(company.job_count ?? 0), companyJobs.length);
 
     const handleToggleFollow = () => {
         if (!id || !profile?.id) return;
@@ -243,7 +244,7 @@ const CompanyDetails = () => {
                                         {tab}
                                         {tab === 'Jobs' && (
                                             <span className="ml-2 text-xs bg-[#ECFDF5] text-[#059669] px-2 py-0.5 rounded-full">
-                                                {company.job_count || 104}
+                                                {jobsTabCount}
                                             </span>
                                         )}
                                         {activeTab === tab && (

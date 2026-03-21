@@ -14,10 +14,10 @@ import { useAuth } from '@clerk/clerk-react';
 import type { AppDispatch } from '../../../store';
 import { createJobTracking, updateJobStatus, selectMyJobs } from '../../../store/slices/myJobsSlice';
 import { ConfirmationPopup } from '../../../pages/job-seeker/my-jobs/components/ConfirmationPopup';
-import { SuccessToast } from '../../../pages/job-seeker/my-jobs/components/SuccessToast';
 import type { Company } from "../../../store/slices/companiesSlice";
 import type { DashboardCompany } from "../../../pages/job-seeker/dashboard/types";
 import { normalizeLogoUrl } from '../../../lib/logoUrl';
+import { useToast } from '../../../context/ToastContext';
 
 // We can import the Job interface from the old component for now, or redefine it here 
 // to avoid circular dependency if we delete the old one.
@@ -47,10 +47,10 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | n
     const dispatch = useDispatch<AppDispatch>();
     const myJobs = useSelector(selectMyJobs);
     const { getToken } = useAuth();
+    const { showToast } = useToast();
     const navigate = useNavigate();
     const [showConfirmation, setShowConfirmation] = useState(false);
     const [isApplying, setIsApplying] = useState(false);
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
     const [logoFailed, setLogoFailed] = useState(false);
     const safeLogo = normalizeLogoUrl(logo);
 
@@ -81,7 +81,7 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | n
         setIsApplying(true);
         try {
             const token = await getToken();
-            if (!token) { setToast({ message: 'Authentication required', type: 'error' }); return; }
+            if (!token) { showToast('Authentication required', 'error'); return; }
             const trackedJob = myJobs.find(j => j.jobTitle === jobTitle && j.companyName === companyName);
             if (trackedJob) {
                 await dispatch(updateJobStatus({ jobId: trackedJob.id, status: 'applied', token })).unwrap();
@@ -89,9 +89,9 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | n
                 const newTracking = await dispatch(createJobTracking({ jobId: (jobData as any)._rawId || (jobData as any).id, token })).unwrap();
                 await dispatch(updateJobStatus({ jobId: newTracking.id, status: 'applied', token })).unwrap();
             }
-            setToast({ message: 'Application recorded!', type: 'success' });
+            showToast('Application recorded!', 'success');
         } catch (err: any) {
-            setToast({ message: err?.message || 'Failed to record application', type: 'error' });
+            showToast(err?.message || 'Failed to record application', 'error');
         } finally {
             setIsApplying(false);
             setShowConfirmation(false);
@@ -158,7 +158,6 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | n
                     />
                 </div>
             )}
-            {toast && <SuccessToast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
         </div>
     );
 }
@@ -184,6 +183,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
     const aboutCompany = companyData?.about_company || companyData?.aboutCompany;
     const jobCount = companyData?.job_count || companyData?.jobCount;
     const jobCategories = companyData?.job_categories || companyData?.jobCategories;
+    const companyId = companyData?.id ?? companyData?.company_id;
 
     // For subtitle: Job uses "Company Name • Design...", Company uses "Industry • Type"
 
@@ -193,7 +193,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
         if (featured) {
             return (
                 <div
-                    onClick={() => navigate(`/companies/${companyData.id}`)}
+                    onClick={() => companyId && navigate(`/companies/${companyId}`)}
                     className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-lg transition-all h-full flex flex-col cursor-pointer group"
                 >
                     {/* Header: Logo & Status */}
@@ -284,7 +284,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
         // Logo, Title, 3 lines of text (Plus Jakarta Sans, 14px, 18px line height), Website Link
         return (
             <div
-                onClick={() => navigate(`/companies/${companyData.id}`)}
+                onClick={() => companyId && navigate(`/companies/${companyId}`)}
                 className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all h-full flex flex-col items-start text-left cursor-pointer group"
             >
                 {/* Logo */}

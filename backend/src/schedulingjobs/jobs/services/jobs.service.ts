@@ -414,6 +414,8 @@ export class JobsService {
     return uniqueJobsResult.map(job => ({
       id: job.id,
       role: job.job_title,
+      job_title: job.job_title,
+      job_link: job.job_link,
       company: job.company?.company_name || 'Unknown Company',
       logo: job.company?.logo_url || '',
       location: [job.city, job.state, job.country].filter(Boolean).join(', ') || 'Remote',
@@ -422,6 +424,7 @@ export class JobsService {
         ? `$${job.salary_min.toLocaleString()} - $${job.salary_max.toLocaleString()}`
         : 'Salary not specified',
       experience: job.experience_years ? `${job.experience_years} Yrs Exp` : 'Exp. not specified',
+      job_description: job.job_description,
       posted: new Date(job.created_on).toLocaleDateString(),
       tags: job.skills || [],
       featured: false // Default

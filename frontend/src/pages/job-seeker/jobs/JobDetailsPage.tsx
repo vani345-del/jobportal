@@ -12,9 +12,9 @@ import SimilarJobsSection from '../../../components/job-seeker/jobs/SimilarJobsS
 import FreshCareerPicksWidget from '../../../components/job-seeker/jobs/FreshCareerPicksWidget';
 import JobDetailsLoadingSkeleton from '../../../components/job-seeker/jobs/JobDetailsLoadingSkeleton';
 import { ConfirmationPopup } from '../my-jobs/components/ConfirmationPopup';
-import { SuccessToast } from '../my-jobs/components/SuccessToast';
 import ReportJobModal from '../../../components/job-seeker/jobs/ReportJobModal';
 import { reportJobApi } from './api/reportJobApi';
+import { useToast } from '../../../context/ToastContext';
 import type { RootState, AppDispatch } from '../../../store';
 import {
     fetchJobById,
@@ -45,6 +45,7 @@ export default function JobDetailsPage() {
     const location = useLocation();
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
+    const { showToast } = useToast();
 
     const selectedJob = useSelector(selectSelectedJob);
     const similarJobs = useSelector(selectSimilarJobs);
@@ -58,7 +59,6 @@ export default function JobDetailsPage() {
     const [showApplicationConfirmation, setShowApplicationConfirmation] = useState(false);
     const [isApplying, setIsApplying] = useState(false);
     const [isBookmarked, setIsBookmarked] = useState(false);
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
     const [showReportModal, setShowReportModal] = useState(false);
     const [isReporting, setIsReporting] = useState(false);
 
@@ -188,7 +188,7 @@ export default function JobDetailsPage() {
         try {
             const token = await getToken();
             if (!token) {
-                setToast({ message: 'Authentication required', type: 'error' });
+                showToast('Authentication required', 'error');
                 return;
             }
 
@@ -207,22 +207,19 @@ export default function JobDetailsPage() {
                 if (trackedJob) {
                     await dispatch(deleteJobTracking({ jobId: trackedJob.id, token })).unwrap();
                     setIsBookmarked(false);
-                    setToast({ message: 'Job removed from saved list', type: 'success' });
+                    showToast('Job removed from saved list', 'success');
                     // Refresh myJobs to stay in sync
                     dispatch(fetchMyJobs({ token }));
                 }
             } else {
                 await dispatch(createJobTracking({ jobId: selectedJob.id, token })).unwrap();
                 setIsBookmarked(true);
-                setToast({ message: 'Job saved successfully', type: 'success' });
+                showToast('Job saved successfully', 'success');
                 // Refresh myJobs to stay in sync
                 dispatch(fetchMyJobs({ token }));
             }
         } catch (error: any) {
-            setToast({
-                message: error || 'Failed to update bookmark',
-                type: 'error'
-            });
+            showToast(error || 'Failed to update bookmark', 'error');
         }
     };
 
@@ -250,7 +247,7 @@ export default function JobDetailsPage() {
         try {
             const token = await getToken();
             if (!token) {
-                setToast({ message: 'Authentication required', type: 'error' });
+                showToast('Authentication required', 'error');
                 return;
             }
 
@@ -277,15 +274,9 @@ export default function JobDetailsPage() {
                 })).unwrap();
             }
 
-            setToast({
-                message: 'Your application has been submitted successfully. We wish you the best!',
-                type: 'success'
-            });
+            showToast('Your application has been submitted successfully. We wish you the best!', 'success');
         } catch (error: any) {
-            setToast({
-                message: error || 'Failed to submit application',
-                type: 'error'
-            });
+            showToast(error || 'Failed to submit application', 'error');
         } finally {
             setIsApplying(false);
         }
@@ -300,7 +291,7 @@ export default function JobDetailsPage() {
         try {
             const token = await getToken();
             if (!token) {
-                setToast({ message: 'Authentication required', type: 'error' });
+                showToast('Authentication required', 'error');
                 return;
             }
 
@@ -328,16 +319,10 @@ export default function JobDetailsPage() {
             }
 
             setShowApplicationConfirmation(false);
-            setToast({
-                message: 'Your application has been submitted successfully. We wish you the best!',
-                type: 'success'
-            });
+            showToast('Your application has been submitted successfully. We wish you the best!', 'success');
         } catch (error: any) {
             setShowApplicationConfirmation(false);
-            setToast({
-                message: error || 'Failed to update application status',
-                type: 'error'
-            });
+            showToast(error || 'Failed to update application status', 'error');
         } finally {
             setIsApplying(false);
         }
@@ -412,14 +397,20 @@ export default function JobDetailsPage() {
         try {
             const token = await getToken();
             if (!token) {
-                setToast({ message: 'Authentication required', type: 'error' });
+                setShowReportModal(false);
+                showToast('Authentication required', 'error');
                 return;
             }
             await reportJobApi.reportJob(selectedJob.id, reason, token);
             setShowReportModal(false);
-            setToast({ message: 'Your report has been submitted Successfully', type: 'success' });
-        } catch {
-            setToast({ message: 'Failed to submit report. Please try again.', type: 'error' });
+            showToast('Your report has been submitted Successfully', 'success');
+        } catch (error: any) {
+            const backendMessage =
+                error?.response?.data?.message ||
+                error?.response?.data?.error ||
+                'Failed to submit report. Please try again.';
+            setShowReportModal(false);
+            showToast(backendMessage, 'error');
         } finally {
             setIsReporting(false);
         }
@@ -570,7 +561,7 @@ export default function JobDetailsPage() {
                                     jobs={similarJobs}
                                     loading={similarJobsLoading}
                                     currentJobId={selectedJob.id}
-                                    onShowToast={(message, type) => setToast({ message, type })}
+                                    onShowToast={(message, type) => showToast(message, type)}
                                 />
                             </motion.div>
                         )}
@@ -611,15 +602,6 @@ export default function JobDetailsPage() {
                     onCancel={handleApplicationCancelled}
                     type="application"
                     isLoading={isApplying}
-                />
-            )}
-
-            {/* Success/Error Toast */}
-            {toast && (
-                <SuccessToast
-                    message={toast.message}
-                    type={toast.type}
-                    onClose={() => setToast(null)}
                 />
             )}
         </div>

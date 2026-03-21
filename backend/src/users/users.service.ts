@@ -245,6 +245,13 @@ export class UsersService {
         });
     }
 
+    async findBasicByClerkId(clerkId: string) {
+        return this.usersRepository.findOne({
+            where: { clerk_user_id: clerkId },
+            select: ['id', 'clerk_user_id', 'email'],
+        });
+    }
+
     async findById(id: number) {
         return this.usersRepository.findOne({ where: { id } });
     }

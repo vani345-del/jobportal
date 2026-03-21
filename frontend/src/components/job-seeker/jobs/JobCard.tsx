@@ -17,6 +17,7 @@ import type { AppDispatch } from "../../../store";
 import { saveJob, unsaveJob } from "../../../store/slices/jobsSlice";
 import { fetchMyJobs, selectMyJobs, createJobTracking, updateJobStatus } from "../../../store/slices/myJobsSlice";
 import { normalizeLogoUrl } from "../../../lib/logoUrl";
+import { useToast } from "../../../context/ToastContext";
 
 interface JobCardProps {
     job: any;
@@ -52,6 +53,7 @@ export default function JobCard({ job }: JobCardProps) {
     };
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
+    const { showToast } = useToast();
     const myJobs = useSelector(selectMyJobs);
 
     // Determine if job is already saved: check myJobs (cp.jobs) by apiJobId, jobLink, or title+company
@@ -181,7 +183,6 @@ export default function JobCard({ job }: JobCardProps) {
     };
 
     const [showApplicationConfirmation, setShowApplicationConfirmation] = useState(false);
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
     // Apply Now button logic matching JobDetailsPage
     const handleApply = (e: React.MouseEvent) => {
@@ -198,7 +199,7 @@ export default function JobCard({ job }: JobCardProps) {
         try {
             const token = await getToken();
             if (!token) {
-                setToast({ message: 'Authentication required', type: 'error' });
+                showToast('Authentication required', 'error');
                 setShowApplicationConfirmation(false);
                 return;
             }
@@ -223,9 +224,9 @@ export default function JobCard({ job }: JobCardProps) {
                     token
                 })).unwrap();
             }
-            setToast({ message: 'Your application has been submitted successfully. We wish you the best!', type: 'success' });
+            showToast('Your application has been submitted successfully. We wish you the best!', 'success');
         } catch (error: any) {
-            setToast({ message: error?.message || 'Failed to submit application', type: 'error' });
+            showToast(error?.message || 'Failed to submit application', 'error');
         } finally {
             setShowApplicationConfirmation(false);
         }
@@ -386,11 +387,6 @@ export default function JobCard({ job }: JobCardProps) {
                                         </button>
                                     </div>
                                 </div>
-                            </div>
-                        )}
-                        {toast && (
-                            <div className={`fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-xl font-bold text-sm shadow-lg ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-500 text-white'}`}>
-                                {toast.message}
                             </div>
                         )}
                     </div>

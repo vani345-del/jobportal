@@ -522,7 +522,11 @@ const companiesSlice = createSlice({
             // Don't set main status to loading - this is a secondary fetch
         });
         builder.addCase(fetchFeaturedCompanies.fulfilled, (state, action) => {
-            state.featuredCompanies = action.payload || [];
+            state.featuredCompanies = (action.payload || []).map((company: any) => ({
+                ...company,
+                id: Number(company?.id ?? company?.company_id),
+                job_count: Number(company?.job_count ?? company?.jobs_count ?? 0),
+            }));
         });
         builder.addCase(fetchFeaturedCompanies.rejected, (_state, action) => {
             // Only log error, don't override main status

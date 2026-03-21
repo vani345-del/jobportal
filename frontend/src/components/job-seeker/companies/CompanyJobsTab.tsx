@@ -12,8 +12,8 @@ import {
 } from '../../../store/slices/myJobsSlice';
 import { saveJob, unsaveJob } from '../../../store/slices/jobsSlice';
 import { ConfirmationPopup } from '../../../pages/job-seeker/my-jobs/components/ConfirmationPopup';
-import { SuccessToast } from '../../../pages/job-seeker/my-jobs/components/SuccessToast';
 import { normalizeLogoUrl } from '../../../lib/logoUrl';
+import { useToast } from '../../../context/ToastContext';
 
 interface CompanyJobsTabProps {
     jobs: any[];
@@ -31,12 +31,12 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
     const dispatch = useDispatch<AppDispatch>();
     const myJobs = useSelector(selectMyJobs);
     const { getToken } = useAuth();
+    const { showToast } = useToast();
     const navigate = useNavigate();
 
     const [isSaving, setIsSaving] = useState(false);
     const [showConfirmation, setShowConfirmation] = useState(false);
     const [isApplying, setIsApplying] = useState(false);
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
     const [logoFailed, setLogoFailed] = useState(false);
     const jobLink = job.job_link || job.jobLink || job.link || '';
     const safeCompanyLogo = normalizeLogoUrl(companyLogo);
@@ -91,7 +91,7 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
         setIsApplying(true);
         try {
             const token = await getToken();
-            if (!token) { setToast({ message: 'Authentication required', type: 'error' }); return; }
+            if (!token) { showToast('Authentication required', 'error'); return; }
             const trackedJob = myJobs.find(j =>
                 j.jobTitle === jobTitle && j.companyName === rawCompanyName
             );
@@ -101,9 +101,9 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
                 const newTracking = await dispatch(createJobTracking({ jobId: job._rawId || job.id, token })).unwrap();
                 await dispatch(updateJobStatus({ jobId: newTracking.id, status: 'applied', token })).unwrap();
             }
-            setToast({ message: 'Application recorded successfully!', type: 'success' });
+            showToast('Application recorded successfully!', 'success');
         } catch (err: any) {
-            setToast({ message: err?.message || 'Failed to record application', type: 'error' });
+            showToast(err?.message || 'Failed to record application', 'error');
         } finally {
             setIsApplying(false);
             setShowConfirmation(false);
@@ -246,7 +246,6 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
                     />
                 </div>
             )}
-            {toast && <SuccessToast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
         </motion.div>
     );
 };
