@@ -50,7 +50,7 @@ export class UserSubscription {
   })
   status: SubscriptionStatus;
 
-  @Column({ nullable: true })
+  @Column({ type: 'text', nullable: true })
   invoice_url: string;
 
   @Column({ name: 'referrer_id', type: 'varchar', nullable: true })

@@ -355,6 +355,17 @@ export class SubscriptionsService {
                 }
             }
 
+            // Production DB may still have invoice_url capped at varchar(100).
+            // Avoid hard-failing payment insertion on oversized provider receipt URLs.
+            const candidateInvoiceUrl = invoiceUrl || paymentDetails.invoiceUrl || null;
+            const safeInvoiceUrl = candidateInvoiceUrl && candidateInvoiceUrl.length > 100
+                ? null
+                : candidateInvoiceUrl;
+
+            if (candidateInvoiceUrl && !safeInvoiceUrl) {
+                console.warn('[Subscriptions] invoice_url exceeded legacy DB length; storing NULL to avoid payment failure.');
+            }
+
             const newSub = transactionalManager.create(UserSubscription, {
                 user_id: userId,
                 subscription_id: plan.id,
@@ -362,7 +373,7 @@ export class SubscriptionsService {
                 // Paid plans last 30 days
                 end_date: new Date(new Date().getTime() + plan.duration_days * 24 * 60 * 60 * 1000),
                 status: SubscriptionStatus.ACTIVE,
-                invoice_url: invoiceUrl || paymentDetails.invoiceUrl || null,
+                invoice_url: safeInvoiceUrl,
                 paid_amount: capturedAmount,
                 transaction_id: paymentId || null,
                 referrer_id: referrerId,
