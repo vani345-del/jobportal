@@ -32,7 +32,19 @@ export class CommissionService {
         console.log(`[CommissionService] Found referral: referrer_id=${referral.referrer_id}, referred_user_id=${referral.referred_user_id}, current_status=${referral.status}`);
 
         // Always use commission_percentage from cp.users for this referrer.
-        const percentage = Number(referral.referrer.commission_percentage ?? 0);
+        let percentage = Number(referral.referrer.commission_percentage ?? 0);
+        if (!Number.isFinite(percentage) || percentage <= 0) {
+            percentage = 10;
+            await this.userRepo
+                .createQueryBuilder()
+                .update(User)
+                .set({ commission_percentage: percentage as any })
+                .where('id = :id', { id: referral.referrer.id })
+                .andWhere('(commission_percentage IS NULL OR commission_percentage <= 0)')
+                .execute();
+            referral.referrer.commission_percentage = percentage;
+            console.warn(`[CommissionService] Referrer ${referral.referrer.id} had invalid commission_percentage; reset to default ${percentage}%`);
+        }
         const paidAmount = Number(subscriptionPrice) || 0;
         const commissionAmt = (paidAmount * percentage) / 100;
 

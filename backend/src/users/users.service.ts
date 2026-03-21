@@ -118,6 +118,9 @@ export class UsersService {
                 existingUser.first_name = firstName;
                 existingUser.last_name = lastName;
                 if (contactNumber) existingUser.contact_number = contactNumber;
+                if (!Number.isFinite(Number(existingUser.commission_percentage)) || Number(existingUser.commission_percentage) <= 0) {
+                    existingUser.commission_percentage = 10.00;
+                }
                 user = await this.usersRepository.save(existingUser);
                 linkedExistingUserDuringSync = true;
                 // Reload with relations
@@ -151,6 +154,7 @@ export class UsersService {
                         contact_number: contactNumber,
                         role_id: defaultRole.id,
                         onboarding_completed: false,
+                        commission_percentage: 10.00,
                     });
                     console.log('Attempting to save new user:', user);
                     user = await this.usersRepository.save(user);
@@ -206,6 +210,11 @@ export class UsersService {
             }
         } else {
             console.log('User already exists in database.');
+            if (!Number.isFinite(Number(user.commission_percentage)) || Number(user.commission_percentage) <= 0) {
+                user.commission_percentage = 10.00;
+                await this.usersRepository.save(user);
+                console.log('User commission percentage normalized to default 10.00.');
+            }
             if (contactNumber && !user.contact_number) {
                 // Update contact number if it was missing
                 user.contact_number = contactNumber;

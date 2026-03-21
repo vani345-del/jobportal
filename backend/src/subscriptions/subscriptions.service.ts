@@ -349,7 +349,18 @@ export class SubscriptionsService {
                 });
                 if (referrer) {
                     referrerId = referrer.id.toString();
-                    const commissionPercentage = Number(referrer.commission_percentage ?? 0);
+                    let commissionPercentage = Number(referrer.commission_percentage ?? 0);
+                    if (!Number.isFinite(commissionPercentage) || commissionPercentage <= 0) {
+                        commissionPercentage = 10;
+                        await transactionalManager
+                            .createQueryBuilder()
+                            .update(User)
+                            .set({ commission_percentage: commissionPercentage as any })
+                            .where('id = :id', { id: referrer.id })
+                            .andWhere('(commission_percentage IS NULL OR commission_percentage <= 0)')
+                            .execute();
+                        console.warn(`[Subscriptions] Referrer ${referrer.id} had invalid commission_percentage; reset to default ${commissionPercentage}%`);
+                    }
                     referralAmount = (capturedAmount * commissionPercentage) / 100;
                     console.log(`[Subscriptions] User ${userId} was referred by ${referrerId}, commission: ${commissionPercentage}%, amount: ${referralAmount}`);
                 }
