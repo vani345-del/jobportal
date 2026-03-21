@@ -283,7 +283,8 @@ export class SubscriptionsService {
         const invoiceUrl = verificationResult.invoiceUrl;
         const paymentId = verificationResult.paymentId;
 
-        return await this.userSubscriptionRepo.manager.transaction(async (transactionalManager) => {
+        const txResult = await this.userSubscriptionRepo.manager.transaction(async (transactionalManager) => {
+            let pendingCommission: { referralId: number; amount: number; paymentId: string; subscriptionId: number } | null = null;
             // DUPLICATE PREVENTION: Check if this payment has already been processed
             const existingTransaction = await transactionalManager.findOne(Transaction, {
                 where: { payment_id: paymentId }
@@ -297,9 +298,12 @@ export class SubscriptionsService {
                 });
                 if (existingSub) {
                     return {
-                        ...existingSub,
-                        planName: existingSub.subscription.name,
-                        amount: existingSub.paid_amount
+                        response: {
+                            ...existingSub,
+                            planName: existingSub.subscription.name,
+                            amount: existingSub.paid_amount
+                        },
+                        pendingCommission,
                     };
                 }
 
@@ -312,9 +316,12 @@ export class SubscriptionsService {
 
                 if (activeSub) {
                     return {
-                        ...activeSub,
-                        planName: activeSub.subscription.name,
-                        amount: activeSub.paid_amount,
+                        response: {
+                            ...activeSub,
+                            planName: activeSub.subscription.name,
+                            amount: activeSub.paid_amount,
+                        },
+                        pendingCommission,
                     };
                 }
 
@@ -462,26 +469,13 @@ export class SubscriptionsService {
 
             if (anyReferral) {
                 if (anyReferral.status === ReferralStatus.TRIAL) {
-                    console.log(`[Subscriptions] Found TRIAL referral ${anyReferral.id} for user ${userId} - calculating commission for plan ${plan.name}`);
-                    try {
-                        // Do not update referral row in this outer transaction before calling
-                        // CommissionService (which uses its own repository/transaction).
-                        // Updating here can lock the row and cause callback timeout.
-                        const commissionSuccess = await this.commissionService.calculateCommission(
-                            anyReferral.id,
-                            capturedAmount,
-                            paymentId,
-                            plan.id,
-                        );
-                        if (commissionSuccess) {
-                            console.log(`[Subscriptions] Commission calculated successfully for referral ${anyReferral.id}, status changed to ACTIVE`);
-                        } else {
-                            console.error(`[Subscriptions] Commission calculation returned false for referral ${anyReferral.id}`);
-                        }
-                    } catch (error) {
-                        console.error(`[Subscriptions] Error calculating commission:`, error);
-                        // Don't throw - allow payment to succeed even if commission fails.
-                    }
+                    // Run commission after transaction commit so payment callback returns quickly.
+                    pendingCommission = {
+                        referralId: anyReferral.id,
+                        amount: capturedAmount,
+                        paymentId,
+                        subscriptionId: plan.id,
+                    };
                 } else {
                     // Preserve first paid subscription linkage for referral records.
                     // Do not overwrite on later upgrades; only backfill missing values.
@@ -497,10 +491,32 @@ export class SubscriptionsService {
             }
 
             return {
-                ...result,
-                planName: plan.name,
-                amount: capturedAmount
+                response: {
+                    ...result,
+                    planName: plan.name,
+                    amount: capturedAmount
+                },
+                pendingCommission,
             };
         });
+
+        if (txResult.pendingCommission) {
+            const { referralId, amount, paymentId: commissionPaymentId, subscriptionId } = txResult.pendingCommission;
+            console.log(`[Subscriptions] Processing deferred commission for referral ${referralId}`);
+            void this.commissionService
+                .calculateCommission(referralId, amount, commissionPaymentId, subscriptionId)
+                .then((commissionSuccess) => {
+                    if (commissionSuccess) {
+                        console.log(`[Subscriptions] Deferred commission calculated successfully for referral ${referralId}`);
+                    } else {
+                        console.error(`[Subscriptions] Deferred commission calculation returned false for referral ${referralId}`);
+                    }
+                })
+                .catch((error) => {
+                    console.error(`[Subscriptions] Deferred commission calculation failed for referral ${referralId}:`, error);
+                });
+        }
+
+        return txResult.response;
     }
 }
