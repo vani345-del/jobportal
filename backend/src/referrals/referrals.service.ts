@@ -39,14 +39,21 @@ export class ReferralsService {
         if (!user) throw new NotFoundException('User not found');
         const referrals = await this.referralRepo.find({ where: { referrer_id: userId } });
 
-        const activeReferrals = referrals.filter(r => r.status === ReferralStatus.ACTIVE).length;
+        // UI "Active Referrals" should reflect referred users tracked in cp.referrals
+        // (both trialing and subscribed, excluding explicitly inactive entries).
+        const activeReferrals = referrals.filter(
+            (r) => r.status !== ReferralStatus.INACTIVE,
+        ).length;
+        const subscribedReferrals = referrals.filter(
+            (r) => r.status === ReferralStatus.ACTIVE,
+        ).length;
 
         // Use referral_click_count from users table instead of referral_clicks table
         const clicks = user.referral_click_count || 0;
 
         // Conversion Rate = (Active Referrals / Total Clicks) × 100
-        // Active referrals are those who actually subscribed (status = ACTIVE)
-        const conversionRate = clicks > 0 ? (activeReferrals / clicks) * 100 : 0;
+        // Conversion uses subscribed referrals only.
+        const conversionRate = clicks > 0 ? (subscribedReferrals / clicks) * 100 : 0;
 
         return {
             totalEarnings: Number(user.commission_balance) || 0,
@@ -67,7 +74,9 @@ export class ReferralsService {
         // Map status enum to string labels for frontend
         return referrals.map(ref => ({
             ...ref,
-            status: ReferralStatusLabel[ref.status] || 'unknown'
+            status: ReferralStatusLabel[ref.status] || 'unknown',
+            commission_amount: Number(ref.commission_amount) || 0,
+            subscription_id: ref.subscription_id ?? null,
         }));
     }
 

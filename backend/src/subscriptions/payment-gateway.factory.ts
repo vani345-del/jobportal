@@ -29,6 +29,27 @@ export class PaymentGatewayFactory {
         const config = await this.configKeyRepo.findOne({
             where: { key: 'ACTIVE_PAYMENT_PROVIDER' },
         });
+
+        if (config?.value) {
+            return this.getProviderByName(config.value);
+        }
+
+        // Fallback: some environments store config keys in public.config_keys.
+        const publicConfigRows: Array<{ value: string | null }> = await this.configKeyRepo.query(
+            `
+            SELECT value
+            FROM public.config_keys
+            WHERE key = $1
+            LIMIT 1
+            `,
+            ['ACTIVE_PAYMENT_PROVIDER'],
+        );
+
+        const publicValue = publicConfigRows?.[0]?.value;
+        if (publicValue) {
+            return this.getProviderByName(publicValue);
+        }
+
         if (!config || !config.value) {
             throw new Error('No active payment provider configured in config_keys');
         }

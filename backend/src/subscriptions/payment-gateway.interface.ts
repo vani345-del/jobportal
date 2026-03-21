@@ -17,6 +17,7 @@ export interface PaymentGatewayInterface {
         currency: string,
         planId: number,
         frontendUrl: string,
+        customerEmail?: string,
     ): Promise<CheckoutSessionResult>;
 
     verifyPayment(

@@ -34,14 +34,20 @@ import { ArrowLeft, RefreshCw, Plus, FileText, CheckCircle, Upload, X } from 'lu
  *   2. Job-card → redirected with ?jobId=...&jobTitle=...&jobDescription=..., fields auto-filled
  */
 
+const STEP_IMAGES = {
+    inputDetails: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1772104513/Adobe_Express_-_file_14_1_oxu4b3.png',
+    chooseTemplate: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1772104479/Adobe_Express_-_file_18_1_d50nxl.png',
+    aiAnalyze: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1772104479/Adobe_Express_-_file_18_1_d50nxl.png',
+};
+
 /* ── Stepper icons ── */
-const StepIcon: React.FC<{ step: number; active: boolean; done?: boolean; label: string; icon: string }> = ({ active, done, label, icon }) => (
+const StepIcon: React.FC<{ active: boolean; done?: boolean; label: string; imageSrc: string }> = ({ active, done, label, imageSrc }) => (
     <div className="flex flex-col items-center gap-1">
         <div
             className={`w-12 h-12 rounded-full flex items-center justify-center text-xl border-2 transition-all
                 ${done ? 'bg-green-100 border-green-500' : active ? 'bg-green-50 border-green-500' : 'bg-gray-100 border-gray-300'}`}
         >
-            {icon}
+            <img src={imageSrc} alt={label} className="w-7 h-7 object-contain" />
         </div>
         <span className={`text-xs font-semibold ${active || done ? 'text-green-600' : 'text-gray-400'}`}>{label}</span>
     </div>
@@ -49,11 +55,11 @@ const StepIcon: React.FC<{ step: number; active: boolean; done?: boolean; label:
 
 const Stepper: React.FC = () => (
     <div className="flex items-center justify-center gap-0 mb-8">
-        <StepIcon step={1} active label="Input Details" icon="🐼" />
+        <StepIcon active label="Input Details" imageSrc={STEP_IMAGES.inputDetails} />
         <div className="w-20 sm:w-32 h-0.5 bg-gray-300 mx-1 mt-[-18px]" />
-        <StepIcon step={2} active={false} label="Choose Template" icon="🐾" />
+        <StepIcon active={false} label="Choose Template" imageSrc={STEP_IMAGES.chooseTemplate} />
         <div className="w-20 sm:w-32 h-0.5 bg-gray-300 mx-1 mt-[-18px]" />
-        <StepIcon step={3} active={false} label="AI Analyze" icon="🐼" />
+        <StepIcon active={false} label="AI Analyze" imageSrc={STEP_IMAGES.aiAnalyze} />
     </div>
 );
 
@@ -74,6 +80,7 @@ const JobInputForm: React.FC = () => {
     const { getToken } = useAuth();
     const [searchParams] = useSearchParams();
     const location = useLocation();
+    const isFromJobCard = Boolean(searchParams.get('jobId'));
 
     // Redux
     const selectedJob = useSelector((state: RootState) => state.jobs?.selectedJob);
@@ -260,7 +267,7 @@ const JobInputForm: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen bg-[#F3F1E4]">
+        <div className="min-h-screen bg-[#FDFEFF]">
             <DashboardNavbar />
 
             <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
@@ -539,22 +546,24 @@ const JobInputForm: React.FC = () => {
                 </div>
 
                 {/* ── Try an Example ── */}
-                <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 sm:p-5 mb-8">
-                    <div className="flex items-start gap-3">
-                        <span className="text-xl mt-0.5">💡</span>
-                        <div className="flex-1 min-w-0">
-                            <h3 className="font-bold text-base text-gray-900 mb-1">Try an Example</h3>
-                            <p className="font-semibold text-sm text-gray-800">{EXAMPLE_JOB.title}</p>
-                            <p className="text-xs text-gray-500 mt-1 line-clamp-2">{EXAMPLE_JOB.description}</p>
+                {!isFromJobCard && (
+                    <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 sm:p-5 mb-8">
+                        <div className="flex items-start gap-3">
+                            <span className="text-xl mt-0.5">💡</span>
+                            <div className="flex-1 min-w-0">
+                                <h3 className="font-bold text-base text-gray-900 mb-1">Try an Example</h3>
+                                <p className="font-semibold text-sm text-gray-800">{EXAMPLE_JOB.title}</p>
+                                <p className="text-xs text-gray-500 mt-1 line-clamp-2">{EXAMPLE_JOB.description}</p>
+                            </div>
+                            <button
+                                onClick={handleTryExample}
+                                className="flex-shrink-0 bg-yellow-100 hover:bg-yellow-200 text-yellow-800 text-xs font-bold px-3 py-1.5 rounded-lg transition-colors"
+                            >
+                                Use This
+                            </button>
                         </div>
-                        <button
-                            onClick={handleTryExample}
-                            className="flex-shrink-0 bg-yellow-100 hover:bg-yellow-200 text-yellow-800 text-xs font-bold px-3 py-1.5 rounded-lg transition-colors"
-                        >
-                            Use This
-                        </button>
                     </div>
-                </div>
+                )}
 
                 {/* ── Footer (credits + buttons) ── */}
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-4">

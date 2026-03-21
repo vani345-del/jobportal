@@ -213,7 +213,7 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
                             onClick={handleCreateAI}
                             className="h-9 px-4 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-xs font-bold flex items-center gap-1.5 hover:bg-purple-50 transition-all"
                         >
-                            <Star size={14} className="fill-[#8B5CF6]" /> Create with AI
+                            <Star size={14} className="fill-[#8B5CF6]" /> Tailor Resume
                         </button>
                         {/* Cover Letter */}
                         <button

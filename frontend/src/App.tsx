@@ -82,6 +82,8 @@ import InterviewListPage from './pages/resources/public/InterviewListPage'
 import InterviewDetailPage from './pages/resources/public/InterviewDetailPage'
 import ReferralTracker from './components/ReferralTracker'
 
+const SHOW_SUCCESS_STORIES = false
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -144,7 +146,7 @@ export default function App() {
               <Route path="/author/resources/interviews/new" element={<ProtectedRoute><InterviewBuilder /></ProtectedRoute>} />
               <Route path="/author/resources/interviews/edit/:postId" element={<ProtectedRoute><InterviewBuilder /></ProtectedRoute>} />
               <Route path="/author/resources/profile" element={<ProtectedRoute><AuthorProfile /></ProtectedRoute>} />
-              <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />
+              {SHOW_SUCCESS_STORIES && <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />}
               <Route path="/resume-builder" element={<ProtectedRoute><ResumeBuilder /></ProtectedRoute>} />
               <Route path="/resume-builder/templates" element={<ProtectedRoute><TemplateSelection /></ProtectedRoute>} />
               <Route path="/resume-builder/editor/:id" element={<ProtectedRoute><ResumeEditor /></ProtectedRoute>} />

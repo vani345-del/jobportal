@@ -206,6 +206,11 @@ export class SubscriptionsService {
             throw new NotFoundException('Plan not found');
         }
 
+        const user = await this.userSubscriptionRepo.manager.findOne(User, {
+            where: { id: userId },
+            select: ['id', 'email'],
+        });
+
         const currentSub = await this.getActiveSubscription(userId);
         let amountToPay = Number(plan.price);
 
@@ -230,7 +235,13 @@ export class SubscriptionsService {
 
         try {
             const provider = await this.paymentGatewayFactory.getActiveProvider();
-            const result = await provider.createCheckoutSession(amountToPay, 'USD', planId, origin || '');
+            const result = await provider.createCheckoutSession(
+                amountToPay,
+                'USD',
+                planId,
+                origin || '',
+                user?.email || undefined,
+            );
 
             console.log(`[SubscriptionsService] ${provider.getProviderName()} order created: ${result.orderId}, Redirect URL: ${result.redirectUrl}`);
 
@@ -281,7 +292,7 @@ export class SubscriptionsService {
             if (existingTransaction) {
                 console.log(`[Subscriptions] Payment ${paymentId} already processed - returning existing subscription`);
                 const existingSub = await transactionalManager.findOne(UserSubscription, {
-                    where: { transaction_id: paymentId },
+                    where: { transaction_id: paymentId, user_id: userId },
                     relations: ['subscription']
                 });
                 if (existingSub) {
@@ -291,6 +302,23 @@ export class SubscriptionsService {
                         amount: existingSub.paid_amount
                     };
                 }
+
+                // Safety fallback for partially-processed payments: do not create duplicate transactions.
+                const activeSub = await transactionalManager.findOne(UserSubscription, {
+                    where: { user_id: userId, status: SubscriptionStatus.ACTIVE },
+                    relations: ['subscription'],
+                    order: { start_date: 'DESC' },
+                });
+
+                if (activeSub) {
+                    return {
+                        ...activeSub,
+                        planName: activeSub.subscription.name,
+                        amount: activeSub.paid_amount,
+                    };
+                }
+
+                throw new BadRequestException('Payment already processed but subscription record not found. Please contact support.');
             }
 
             const currentSub = await transactionalManager.findOne(UserSubscription, {
@@ -346,18 +374,30 @@ export class SubscriptionsService {
             console.log(`[Subscriptions] Subscription saved with ID: ${result.id}, invoice_url: ${result.invoice_url}`);
 
             // Create transaction record for the payment (USER pays subscription)
-            const userTransaction = transactionalManager.create(Transaction, {
-                user_id: userId,
-                payment_id: paymentId || undefined,
-                transaction_type: TransactionType.DEBIT,
-                service_type: 'subscription',
-                payment_mode: detectedProvider,
-                payment_amount: capturedAmount,
-                currency: 'USD',
-                time_zone: 'UTC',
+            const existingUserDebitTxn = await transactionalManager.findOne(Transaction, {
+                where: {
+                    payment_id: paymentId,
+                    user_id: userId,
+                    transaction_type: TransactionType.DEBIT,
+                },
             });
-            await transactionalManager.save(Transaction, userTransaction);
-            console.log(`[Subscriptions] Created USER DEBIT transaction for payment ${paymentId}`);
+
+            if (!existingUserDebitTxn) {
+                const userTransaction = transactionalManager.create(Transaction, {
+                    user_id: userId,
+                    payment_id: paymentId || undefined,
+                    transaction_type: TransactionType.DEBIT,
+                    service_type: 'subscription',
+                    payment_mode: detectedProvider,
+                    payment_amount: capturedAmount,
+                    currency: 'USD',
+                    time_zone: 'UTC',
+                });
+                await transactionalManager.save(Transaction, userTransaction);
+                console.log(`[Subscriptions] Created USER DEBIT transaction for payment ${paymentId}`);
+            } else {
+                console.log(`[Subscriptions] USER DEBIT transaction already exists for payment ${paymentId}, skipping duplicate`);
+            }
 
             // Create Admin CREDIT transaction (admin receives the payment)
             // Find admin user by role_id = 3
@@ -366,48 +406,71 @@ export class SubscriptionsService {
             });
 
             if (adminUser) {
-                const adminTransaction = transactionalManager.create(Transaction, {
-                    user_id: adminUser.id,
-                    payment_id: paymentId || undefined,
-                    transaction_type: TransactionType.CREDIT,
-                    service_type: 'subscription',
-                    payment_mode: detectedProvider,
-                    payment_amount: capturedAmount,
-                    currency: 'USD',
-                    time_zone: 'UTC',
+                const existingAdminCreditTxn = await transactionalManager.findOne(Transaction, {
+                    where: {
+                        payment_id: paymentId,
+                        user_id: adminUser.id,
+                        transaction_type: TransactionType.CREDIT,
+                    },
                 });
-                await transactionalManager.save(Transaction, adminTransaction);
-                console.log(`[Subscriptions] Created ADMIN CREDIT transaction for user ${adminUser.id} (payment ${paymentId})`);
+
+                if (!existingAdminCreditTxn) {
+                    const adminTransaction = transactionalManager.create(Transaction, {
+                        user_id: adminUser.id,
+                        payment_id: paymentId || undefined,
+                        transaction_type: TransactionType.CREDIT,
+                        service_type: 'subscription',
+                        payment_mode: detectedProvider,
+                        payment_amount: capturedAmount,
+                        currency: 'USD',
+                        time_zone: 'UTC',
+                    });
+                    await transactionalManager.save(Transaction, adminTransaction);
+                    console.log(`[Subscriptions] Created ADMIN CREDIT transaction for user ${adminUser.id} (payment ${paymentId})`);
+                } else {
+                    console.log(`[Subscriptions] ADMIN CREDIT transaction already exists for payment ${paymentId}, skipping duplicate`);
+                }
             } else {
                 console.error(`[Subscriptions] CRITICAL: No admin user found with role_id=3 - Admin CREDIT transaction NOT created`);
             }
-            // Check if user has a referral record with TRIAL status (first payment only)
-            const referral = await transactionalManager.findOne(Referral, {
-                where: { referred_user_id: userId, status: ReferralStatus.TRIAL }
+            // Pull referral regardless of status so we can keep subscription_id linkage up to date.
+            const anyReferral = await transactionalManager.findOne(Referral, {
+                where: { referred_user_id: userId },
             });
 
-            if (referral) {
-                console.log(`[Subscriptions] Found TRIAL referral for user ${userId} - this is FIRST payment, calculating commission`);
-                // Calculate commission ONLY for FIRST payment (status = TRIAL)
-                try {
-                    const commissionSuccess = await this.commissionService.calculateCommission(
-                        referral.id,
-                        capturedAmount,
-                        paymentId,
-                        result.id
-                    );
-                    if (commissionSuccess) {
-                        console.log(`[Subscriptions] Commission calculated successfully for referral ${referral.id}, status changed to ACTIVE`);
-                    } else {
-                        console.error(`[Subscriptions] Commission calculation returned false for referral ${referral.id}`);
+            if (anyReferral) {
+                if (anyReferral.status === ReferralStatus.TRIAL) {
+                    console.log(`[Subscriptions] Found TRIAL referral ${anyReferral.id} for user ${userId} - calculating commission for plan ${plan.name}`);
+                    try {
+                        // Do not update referral row in this outer transaction before calling
+                        // CommissionService (which uses its own repository/transaction).
+                        // Updating here can lock the row and cause callback timeout.
+                        const commissionSuccess = await this.commissionService.calculateCommission(
+                            anyReferral.id,
+                            capturedAmount,
+                            paymentId,
+                            plan.id,
+                        );
+                        if (commissionSuccess) {
+                            console.log(`[Subscriptions] Commission calculated successfully for referral ${anyReferral.id}, status changed to ACTIVE`);
+                        } else {
+                            console.error(`[Subscriptions] Commission calculation returned false for referral ${anyReferral.id}`);
+                        }
+                    } catch (error) {
+                        console.error(`[Subscriptions] Error calculating commission:`, error);
+                        // Don't throw - allow payment to succeed even if commission fails.
                     }
-                } catch (error) {
-                    console.error(`[Subscriptions] Error calculating commission:`, error);
-                    // Don't throw - allow payment to succeed even if commission fails
-                    // But log the error for manual intervention
+                } else {
+                    // Non-trial referrals should still keep latest subscribed plan linkage.
+                    if (anyReferral.subscription_id !== plan.id) {
+                        anyReferral.subscription_id = plan.id;
+                        await transactionalManager.save(Referral, anyReferral);
+                        console.log(`[Subscriptions] Updated referral ${anyReferral.id} with subscription_id=${plan.id}`);
+                    }
+                    console.log(`[Subscriptions] Referral ${anyReferral.id} already in status=${anyReferral.status}; skipping duplicate commission`);
                 }
             } else {
-                console.log(`[Subscriptions] No TRIAL referral found for user ${userId} - either not referred or already paid commission`);
+                console.log(`[Subscriptions] No referral record found for subscribed user ${userId}`);
             }
 
             return {

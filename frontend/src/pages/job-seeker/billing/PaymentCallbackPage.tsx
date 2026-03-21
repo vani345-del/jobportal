@@ -68,6 +68,14 @@ export default function PaymentCallbackPage() {
 
             try {
                 const authToken = await getToken();
+                if (!authToken) {
+                    throw new Error('Authentication required. Please sign in and try again.');
+                }
+
+                const slowMessageTimer = setTimeout(() => {
+                    setMessage('Payment confirmed. Finalizing subscription...');
+                }, 15000);
+
                 const response = await fetch(`${API_URL}/api/subscriptions/verify-payment`, {
                     method: 'POST',
                     headers: {
@@ -79,6 +87,7 @@ export default function PaymentCallbackPage() {
                         paymentDetails,
                     }),
                 });
+                clearTimeout(slowMessageTimer);
 
                 if (!response.ok) {
                     const errorData = await response.json().catch(() => ({}));
@@ -89,14 +98,12 @@ export default function PaymentCallbackPage() {
                 setStatus('success');
                 setMessage(`Payment successful! You are now subscribed to the ${result.planName} plan.`);
 
-                // Refresh billing data before redirecting (reuse authToken from above)
-                if (authToken) {
-                    await Promise.all([
-                        dispatch(fetchCurrentPlan(authToken) as any),
-                        dispatch(fetchInvoices(authToken) as any),
-                        dispatch(fetchUsage(authToken) as any),
-                    ]);
-                }
+                // Refresh billing data in background; don't block success UI.
+                Promise.allSettled([
+                    dispatch(fetchCurrentPlan(authToken) as any),
+                    dispatch(fetchInvoices(authToken) as any),
+                    dispatch(fetchUsage(authToken) as any),
+                ]).catch(() => undefined);
 
                 // Redirect to billing page after 3 seconds
                 setTimeout(() => {
@@ -104,8 +111,51 @@ export default function PaymentCallbackPage() {
                 }, 3000);
             } catch (error: any) {
                 console.error('Payment verification error:', error);
+                const isTimeout = error?.name === 'AbortError';
+
+                if (isTimeout) {
+                    try {
+                        const authToken = await getToken();
+                        if (authToken) {
+                            const currentPlanResponse = await fetch(`${API_URL}/api/billing/current-plan`, {
+                                headers: {
+                                    'Authorization': `Bearer ${authToken}`,
+                                },
+                            });
+
+                            if (currentPlanResponse.ok) {
+                                const currentPlan = await currentPlanResponse.json();
+                                const returnedPlanId = Number(currentPlan?.subscription_id || currentPlan?.id || 0);
+                                const callbackPlanId = Number(planId || 0);
+
+                                if (returnedPlanId > 0 && (callbackPlanId === 0 || returnedPlanId === callbackPlanId)) {
+                                    setStatus('success');
+                                    setMessage('Payment completed successfully. Finalizing your billing data...');
+
+                                    Promise.allSettled([
+                                        dispatch(fetchCurrentPlan(authToken) as any),
+                                        dispatch(fetchInvoices(authToken) as any),
+                                        dispatch(fetchUsage(authToken) as any),
+                                    ]).catch(() => undefined);
+
+                                    setTimeout(() => {
+                                        navigate('/billing', { state: { fromPayment: true } });
+                                    }, 2000);
+                                    return;
+                                }
+                            }
+                        }
+                    } catch (postTimeoutError) {
+                        console.error('[PaymentCallback] Timeout fallback check failed:', postTimeoutError);
+                    }
+                }
+
                 setStatus('error');
-                setMessage(error.message || 'Failed to verify payment. Please contact support.');
+                setMessage(
+                    isTimeout
+                        ? 'Payment verification took too long. Please open Billing and refresh once.'
+                        : (error.message || 'Failed to verify payment. Please contact support.'),
+                );
             }
         };
 

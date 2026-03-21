@@ -144,10 +144,11 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
             if (isLoaded && isSignedIn) {
                 try {
                     const token = await getToken();
+                    const referralCode = localStorage.getItem('careerpanda_ref');
 
                     await axios.patch(
                         `${API_BASE_URL}/api/auth/onboarding/complete`,
-                        {},
+                        { referralCode },
                         {
                             headers: {
                                 Authorization: `Bearer ${token}`,
@@ -176,9 +177,10 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
     const skipOnboarding = async () => {
         try {
             const token = await getToken();
+            const referralCode = localStorage.getItem('careerpanda_ref');
             await axios.patch(
                 `${API_BASE_URL}/api/auth/onboarding/complete`,
-                {},
+                { referralCode },
                 {
                     headers: { Authorization: `Bearer ${token}` },
                 }

@@ -146,7 +146,7 @@ export default function JobDetailsHeader({
                                 className="h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 hover:bg-purple-50 transition-all"
                             >
                                 <Star size={16} className="fill-[#8B5CF6]" />
-                                Create AI Resume
+                                Tailor Resume
                             </button>
                         )}
                         <button

@@ -44,6 +44,7 @@ export class StripeService implements PaymentGatewayInterface {
         currency: string,
         planId: number,
         frontendUrl: string,
+        customerEmail?: string,
     ): Promise<CheckoutSessionResult> {
         const secretKey = await this.getStripeSecretKey();
         const stripe = new Stripe(secretKey);
@@ -64,6 +65,7 @@ export class StripeService implements PaymentGatewayInterface {
             ],
             success_url: `${frontendUrl}/payment-callback?session_id={CHECKOUT_SESSION_ID}&planId=${planId}`,
             cancel_url: `${frontendUrl}/billing`,
+            customer_email: customerEmail || undefined,
         });
 
         return {

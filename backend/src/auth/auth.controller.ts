@@ -115,7 +115,7 @@ export class AuthController {
 
   @Patch('onboarding/complete')
   @UseGuards(ClerkAuthGuard)
-  async completeOnboarding(@Req() req: any) {
+  async completeOnboarding(@Req() req: any, @Body() body: any) {
     const clerkUser = req.user;
     console.log('Completing onboarding for user:', clerkUser.sub || clerkUser.id);
 
@@ -137,12 +137,19 @@ export class AuthController {
       || clerkUser.phone_numbers?.[0]?.phone_number // From JWT template (snake_case)
       || clerkUser.contactNumber;
 
+    // Retry referral attribution at onboarding completion in case initial /auth/sync missed it.
+    const referralCode = req.cookies?.careerpanda_ref || body?.referralCode || null;
+
     const user = await this.usersService.completeOnboarding(
       clerkUser.sub || clerkUser.id,
       email,
       name,
       contactNumber,
     );
+
+    if (referralCode) {
+      await this.usersService.createReferralAttributionForUser(user.id, referralCode);
+    }
 
     return {
       success: true,

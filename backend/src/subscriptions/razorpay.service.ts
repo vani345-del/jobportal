@@ -55,6 +55,7 @@ export class RazorpayService implements PaymentGatewayInterface {
         currency: string,
         planId: number,
         frontendUrl: string,
+        customerEmail?: string,
     ): Promise<CheckoutSessionResult> {
         const { instance, keyId } = await this.createRazorpayInstance();
 

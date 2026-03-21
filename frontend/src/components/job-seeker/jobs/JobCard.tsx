@@ -349,7 +349,7 @@ export default function JobCard({ job }: JobCardProps) {
                             className="h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 hover:bg-purple-50 transition-all"
                         >
                             <Star size={16} className="fill-[#8B5CF6]" />
-                            Create with AI
+                            Tailor Resume
                         </button>
                         <button className="h-9 px-3 sm:px-4 rounded-lg border border-[#059669] text-[#059669] text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 hover:bg-green-50 transition-all whitespace-nowrap shrink-0 shadow-sm">
                             <ChevronRight size={14} className="rotate-[-45deg]" />

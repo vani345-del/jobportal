@@ -40,6 +40,54 @@ export class UsersService {
         private referralRepository: Repository<Referral>,
     ) { }
 
+    async createReferralAttributionForUser(userId: number, referralCode?: string): Promise<void> {
+        const normalizedReferralCode = referralCode?.trim();
+        if (!normalizedReferralCode) return;
+
+        try {
+            const user = await this.usersRepository.findOne({ where: { id: userId } });
+            if (!user) return;
+
+            const referrer = await this.usersRepository
+                .createQueryBuilder('u')
+                .where('UPPER(u.referral_code) = UPPER(:referralCode)', { referralCode: normalizedReferralCode })
+                .getOne();
+
+            if (!referrer) {
+                console.warn(`[Referral] Referral code "${normalizedReferralCode}" not found - no attribution created`);
+                return;
+            }
+
+            if (referrer.id === user.id) {
+                console.warn(`[Referral] Self-referral blocked for user ${user.id}`);
+                return;
+            }
+
+            const existingReferral = await this.referralRepository.findOne({ where: { referred_user_id: user.id } });
+            if (existingReferral) {
+                console.log(`[Referral] Attribution already exists for user ${user.id}; skipping duplicate`);
+                return;
+            }
+
+            const referral = this.referralRepository.create({
+                referrer_id: referrer.id,
+                referred_user_id: user.id,
+                status: ReferralStatus.TRIAL,
+                commission_amount: 0,
+            });
+            await this.referralRepository.save(referral);
+
+            await this.usersRepository.increment({ id: referrer.id }, 'referral_click_count', 1);
+            console.log(`[Referral] Attribution created: referrer ${referrer.id} -> user ${user.id} (code: ${normalizedReferralCode})`);
+        } catch (refError: any) {
+            if (refError?.code === '23505') {
+                console.log(`[Referral] Duplicate attribution prevented for user ${userId}`);
+                return;
+            }
+            console.error('[Referral] Failed to create referral attribution:', refError);
+        }
+    }
+
     async findOrCreateByClerkId(clerkId: string, email: string, name: string, contactNumber?: string, referralCode?: string): Promise<{ user: User; isNewUser: boolean }> {
 
         let user = await this.usersRepository.findOne({
@@ -48,6 +96,7 @@ export class UsersService {
         });
 
         let isNewUser = false;
+        let linkedExistingUserDuringSync = false;
 
         // Split name into first and last name
         const nameParts = name.trim().split(' ');
@@ -70,6 +119,7 @@ export class UsersService {
                 existingUser.last_name = lastName;
                 if (contactNumber) existingUser.contact_number = contactNumber;
                 user = await this.usersRepository.save(existingUser);
+                linkedExistingUserDuringSync = true;
                 // Reload with relations
                 user = await this.usersRepository.findOne({
                     where: { id: user.id },
@@ -129,34 +179,6 @@ export class UsersService {
                     });
                     await this.resumeRepository.save(defaultResume);
                     console.log('Default resume created for new user:', user.id);
-
-                    // Create referral attribution if a referral code was provided
-                    if (referralCode) {
-                        try {
-                            const referrer = await this.usersRepository.findOne({ where: { referral_code: referralCode } });
-                            if (referrer && referrer.id !== user.id) {
-                                // Check no existing referral record for this user
-                                const existingReferral = await this.referralRepository.findOne({ where: { referred_user_id: user.id } });
-                                if (!existingReferral) {
-                                    const referral = this.referralRepository.create({
-                                        referrer_id: referrer.id,
-                                        referred_user_id: user.id,
-                                        status: ReferralStatus.TRIAL,
-                                        commission_amount: 0,
-                                    });
-                                    await this.referralRepository.save(referral);
-                                    // Increment referrer's click count
-                                    await this.usersRepository.increment({ id: referrer.id }, 'referral_click_count', 1);
-                                    console.log(`[Referral] Attribution created: referrer ${referrer.id} → new user ${user.id} (code: ${referralCode})`);
-                                }
-                            } else if (!referrer) {
-                                console.warn(`[Referral] Referral code "${referralCode}" not found — no attribution created`);
-                            }
-                        } catch (refError) {
-                            // Don't fail user creation if referral attribution fails
-                            console.error('[Referral] Failed to create referral attribution:', refError);
-                        }
-                    }
 
                     console.log('New user, subscription, and resume transaction complete.');
                 } catch (error) {
@@ -228,6 +250,12 @@ export class UsersService {
             }
         }
 
+        // Attribution should happen for first-time registrations in both paths:
+        // 1) fully new user row, 2) existing email row linked to Clerk for first sync.
+        if (referralCode && (isNewUser || linkedExistingUserDuringSync)) {
+            await this.createReferralAttributionForUser(user.id, referralCode);
+        }
+
         return { user, isNewUser };
     }
 
@@ -278,7 +306,6 @@ export class UsersService {
                 'is_actively_looking',
                 'is_exploring_opportunities',
                 'not_looking_right_now',
-                'currently_active_on',
                 'time_zone',
                 'timezone'
               )
@@ -299,12 +326,6 @@ export class UsersService {
             const derivedIsActivelyLooking = normalizedIntent === 'actively_applying';
             const derivedIsExploring = normalizedIntent === 'exploring';
             const derivedIsNotLooking = normalizedIntent === 'not_looking' || normalizedIntent === 'not_looking_right_now';
-            const validIntentForCurrentActiveOn = new Set([
-                'actively_applying',
-                'exploring',
-                'not_looking',
-                'not_looking_right_now',
-            ]);
 
             const isActivelyLooking = typeof payload?.isActivelyLooking === 'boolean'
                 ? payload.isActivelyLooking
@@ -324,9 +345,6 @@ export class UsersService {
             }
             if (availableColumns.has('not_looking_right_now')) {
                 addSet('not_looking_right_now', isNotLooking);
-            }
-            if (jobIntent && validIntentForCurrentActiveOn.has(normalizedIntent) && availableColumns.has('currently_active_on')) {
-                addSet('currently_active_on', jobIntent);
             }
         }
 

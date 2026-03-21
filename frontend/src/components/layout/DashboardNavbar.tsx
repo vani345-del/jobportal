@@ -10,10 +10,10 @@ import {
     FileCheck,
     FileSearch,
     MessageCircleQuestion,
+    Star,
     BookOpen,
     Trophy,
     Code2,
-    Star,
     Bell,
     User,
     Menu,
@@ -30,6 +30,7 @@ import { useAuth } from '@clerk/clerk-react';
 import logo from '../../assets/CareerPanda-final-logo.png';
 
 export default function DashboardNavbar() {
+    const SHOW_SUCCESS_STORIES = false;
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isCareerHubOpen, setIsCareerHubOpen] = useState(false);
     const [isResourcesOpen, setIsResourcesOpen] = useState(false);
@@ -84,7 +85,7 @@ export default function DashboardNavbar() {
 
     const navItemsAfter = [
         { label: 'Consultation', path: '/consultation', icon: MessageCircleQuestion },
-        { label: 'Success Stories', path: '/success-stories', icon: Star },
+        ...(SHOW_SUCCESS_STORIES ? [{ label: 'Success Stories', path: '/success-stories', icon: Star }] : []),
         ...(!isAuthor ? [{ label: 'Notification', path: '/notifications', icon: Bell }] : []),
     ];
 

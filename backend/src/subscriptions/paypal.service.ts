@@ -119,6 +119,7 @@ export class PaypalService implements PaymentGatewayInterface {
         currency: string,
         planId: number,
         frontendUrl: string,
+        customerEmail?: string,
     ): Promise<CheckoutSessionResult> {
         const order = await this.createOrder(amount, planId, frontendUrl);
         const approvalUrl = order.links?.find(

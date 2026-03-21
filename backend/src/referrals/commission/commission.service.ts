@@ -16,7 +16,7 @@ export class CommissionService {
         private transactionRepo: Repository<Transaction>,
     ) { }
 
-    async calculateCommission(referralId: number, subscriptionPrice: number, paymentId: string, _subscriptionId?: number) {
+    async calculateCommission(referralId: number, subscriptionPrice: number, paymentId: string, subscriptionId?: number) {
         console.log(`[CommissionService] Starting commission calculation for referral ${referralId}`);
 
         const referral = await this.referralRepo.findOne({
@@ -33,7 +33,8 @@ export class CommissionService {
 
         // Use commission_percentage from user or default to 10%
         const percentage = Number(referral.referrer.commission_percentage) || 10;
-        const commissionAmt = (subscriptionPrice * percentage) / 100;
+        const paidAmount = Number(subscriptionPrice) || 0;
+        const commissionAmt = (paidAmount * percentage) / 100;
 
         console.log(`[CommissionService] Calculated commission: ${commissionAmt} (${percentage}% of ${subscriptionPrice})`);
 
@@ -41,16 +42,18 @@ export class CommissionService {
         // Payout transactions (Admin DEBIT, Referrer CREDIT) will be created when user requests withdrawal
         console.log(`[CommissionService] Using deferred payout model - commission earned but not yet paid out`);
 
-        // Update referral - DON'T update subscription_id (already set during signup with correct plan ID)
+        // Update referral with the first eligible paid subscription linkage.
         const oldCommissionAmount = referral.commission_amount;
         const oldStatus = referral.status;
 
-        // referral.subscription_id is already set correctly during signup - don't overwrite it
-        referral.commission_amount = Number(referral.commission_amount) + commissionAmt;
+        if (subscriptionId) {
+            referral.subscription_id = subscriptionId;
+        }
+        referral.commission_amount = Number(referral.commission_amount || 0) + commissionAmt;
         referral.status = ReferralStatus.ACTIVE;
 
         console.log(`[CommissionService] Updating referral ${referralId}:`);
-        console.log(`  - subscription_id: ${referral.subscription_id} (unchanged - already set during signup)`);
+        console.log(`  - subscription_id: ${referral.subscription_id}`);
         console.log(`  - commission_amount: ${oldCommissionAmount} → ${referral.commission_amount}`);
         console.log(`  - status: ${oldStatus} → ${referral.status} (ACTIVE)`);
 
