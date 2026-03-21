@@ -1,22 +1,36 @@
+export interface WorkAuthorization {
+    id: number;
+    wa_type_id: number;
+    start_date?: string;
+    end_date?: string;
+    is_active: boolean;
+    type_name?: string;
+    created_on?: string;
+    updated_on?: string;
+}
+
 export interface User {
     id: number;
     email: string;
     name: string;
-    firstName: string;
-    lastName: string;
-    preferredName?: string;
+    first_name: string;
+    last_name: string;
+    preferred_name?: string;
     pronoun?: string;
-    currentPosition?: string;
-    currentCompany?: string;
-    currentCompanyStartDate?: string;
+    current_position?: string;
+    current_company?: string;
+    current_company_start_date?: string;
     university?: string;
     industry?: string;
+    city?: string;
+    state?: string;
+    country?: string;
     location?: string;
-    currentlyActiveOn?: string;
-    websiteUrl?: string;
-    websiteLabel?: string;
-    githubUrl?: string;
-    linkedinUrl?: string;
+    currently_active_on?: string;
+    website_url?: string;
+    website_label?: string;
+    github_url?: string;
+    linkedin_url?: string;
     about?: string;
     avatar?: string;
     role: string;
@@ -29,10 +43,9 @@ export interface User {
         features: Record<string, boolean>;
     };
     onboardingCompleted: boolean;
-    contactNumber?: string;
-    city?: string;
-    state?: string;
-    country?: string;
+    contact_number?: string;
+    resumes?: any[];
+    work_authorizations?: WorkAuthorization[];
 }
 
 // Partial update data interface

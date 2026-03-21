@@ -13,7 +13,13 @@ import {
     ChevronLeft,
     Home
 } from 'lucide-react';
-import { fetchCompanyDetails, fetchCompanyJobs, followCompany, unfollowCompany, checkIsFollowing } from '../../../store/slices/companiesSlice';
+import {
+    fetchCompanyDetails,
+    fetchCompanyJobs,
+    checkIsFollowing,
+    followCompany,
+    unfollowCompany,
+} from '../../../store/slices/companiesSlice';
 import type { AppDispatch, RootState } from '../../../store';
 
 
@@ -24,43 +30,8 @@ import CompanyReviewsTab from '../../../components/job-seeker/companies/CompanyR
 import CompanySalariesTab from '../../../components/job-seeker/companies/CompanySalariesTab';
 import CompanyBenefitsTab from '../../../components/job-seeker/companies/CompanyBenefitsTab';
 
-const SalaryCalculator = () => {
-    return (
-        <div className="bg-[#059669] rounded-3xl p-8 text-white shadow-xl shadow-green-100/50 relative overflow-hidden group hover:shadow-green-200 transition-all duration-300">
-            {/* Background Pattern/Gradient */}
-            <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
-
-            <div className="relative z-10">
-                <div className="mb-6">
-                    <h3 className="text-2xl font-bold mb-3 leading-snug">
-                        In Hand<br />Salary Calculator
-                    </h3>
-                    <p className="text-green-50 text-sm leading-relaxed opacity-90 font-medium">
-                        Know your exact take-home salary based on your CTC, deductions & tax regime choices.
-                    </p>
-                </div>
-
-                <div className="relative h-48 mb-8 flex items-center justify-center transform group-hover:scale-105 transition-transform duration-500">
-                    <img
-                        src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771337918/6d9927a8-5668-4566-8b05-04b0d749d583_1_iqq3ci.png"
-                        alt="Salary Calculator Illustration"
-                        className="w-full h-full object-contain drop-shadow-lg"
-                    />
-                </div>
-
-                <button className="w-full bg-white text-[#059669] font-bold py-4 px-6 rounded-xl hover:bg-green-50 transition-all flex items-center justify-between group/btn shadow-md">
-                    <span>Check Now</span>
-                    <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center text-[#059669] group-hover/btn:bg-green-200 transition-colors">
-                        <ChevronRight size={18} className="translate-x-0.5" />
-                    </div>
-                </button>
-            </div>
-        </div>
-    );
-};
-
 const CompanyDetails = () => {
-    const { publicId: id } = useParams<{ publicId: string }>();
+    const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     // Trigger HMR update
     const dispatch = useDispatch<AppDispatch>();
@@ -69,49 +40,23 @@ const CompanyDetails = () => {
     const { profile } = useSelector((state: RootState) => state.user);
 
     const [activeTab, setActiveTab] = useState('Overview');
-    const [followLoading, setFollowLoading] = useState(false);
-
-    const company = selectedCompany;
-
-    const companyImages = company?.image_urls || [];
 
     useEffect(() => {
         if (id) {
-            dispatch(fetchCompanyDetails({ companyId: id }));
+            const companyId = parseInt(id);
+            dispatch(fetchCompanyDetails({ companyId }));
+            dispatch(fetchCompanyJobs({ companyId }));
         }
-    }, [id, dispatch, profile?.id]);
+    }, [id, dispatch]);
 
-    // Fetch jobs once we have the company's internal numeric ID
     useEffect(() => {
-        if (selectedCompany?.id) {
-            dispatch(fetchCompanyJobs({ companyId: selectedCompany.id }));
-        }
-    }, [selectedCompany?.id, dispatch]);
+        if (!id || !profile?.id) return;
 
-    // Check follow status once we have company and user
-    useEffect(() => {
-        if (selectedCompany?.id && profile?.id) {
-            dispatch(checkIsFollowing({ companyId: selectedCompany.id, userId: profile.id }));
-        }
-    }, [selectedCompany?.id, profile?.id, dispatch]);
+        const companyId = parseInt(id);
+        dispatch(checkIsFollowing({ companyId, userId: profile.id }));
+    }, [id, profile?.id, dispatch]);
 
-    const handleFollowToggle = async () => {
-        if (!selectedCompany?.id || !profile?.id || followLoading) return;
-        setFollowLoading(true);
-        try {
-            if (isFollowingCompany) {
-                await dispatch(unfollowCompany({ companyId: selectedCompany.id, userId: profile.id })).unwrap();
-            } else {
-                await dispatch(followCompany({ companyId: selectedCompany.id, userId: profile.id })).unwrap();
-            }
-        } catch {
-            // error handled by redux
-        } finally {
-            setFollowLoading(false);
-        }
-    };
-
-    if (status === 'loading') {
+    if (status === 'loading' || !selectedCompany) {
         return (
             <div className="min-h-screen bg-panda-beige flex items-center justify-center font-sans">
                 <div className="w-10 h-10 border-4 border-[#059669] border-t-transparent rounded-full animate-spin"></div>
@@ -119,19 +64,22 @@ const CompanyDetails = () => {
         );
     }
 
-    if (status === 'failed' || !company) {
-        return (
-            <div className="min-h-screen bg-panda-beige flex flex-col items-center justify-center font-sans gap-4">
-                <p className="text-gray-500 text-lg">Company not found or failed to load.</p>
-                <button
-                    onClick={() => navigate('/companies')}
-                    className="px-6 py-2 bg-[#059669] text-white rounded-xl font-bold hover:bg-[#047857] transition-colors"
-                >
-                    Back to Companies
-                </button>
-            </div>
-        );
-    }
+    const company = selectedCompany;
+    const companyImages = company.image_urls?.filter(Boolean) || [];
+    const bannerImage = companyImages[0] || null;
+    const galleryImages = companyImages.slice(1, 4);
+
+    const handleToggleFollow = () => {
+        if (!id || !profile?.id) return;
+
+        const companyId = parseInt(id);
+        if (isFollowingCompany) {
+            dispatch(unfollowCompany({ companyId, userId: profile.id }));
+            return;
+        }
+
+        dispatch(followCompany({ companyId, userId: profile.id }));
+    };
 
     return (
         <div className="min-h-screen bg-panda-beige font-sans">
@@ -253,39 +201,28 @@ const CompanyDetails = () => {
                                     </a>
 
                                     <button
-                                        onClick={handleFollowToggle}
-                                        disabled={followLoading}
-                                        className={`w-full font-bold py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 text-xs ${isFollowingCompany
-                                            ? 'bg-[#059669] text-white hover:bg-[#047857]'
-                                            : 'bg-white border-2 border-gray-100 text-gray-600 hover:border-gray-200 hover:bg-gray-50'
+                                        onClick={handleToggleFollow}
+                                        disabled={!profile?.id}
+                                        className={`w-full border-2 font-bold py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 text-xs disabled:opacity-60 disabled:cursor-not-allowed ${isFollowingCompany
+                                            ? 'bg-green-50 border-green-200 text-green-700 hover:bg-green-100'
+                                            : 'bg-white border-gray-100 text-gray-600 hover:border-gray-200 hover:bg-gray-50'
                                             }`}
                                     >
-                                        {followLoading ? 'Loading...' : isFollowingCompany ? 'Following' : 'Follow Company'}
+                                        {isFollowingCompany ? 'Following' : 'Follow Company'}
                                     </button>
                                 </div>
                             </div>
                         </div>
-
-                        {/* Salary Calculator Widget */}
-                        {activeTab === 'Salaries' && (
-                            <motion.div
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.3 }}
-                            >
-                                <SalaryCalculator />
-                            </motion.div>
-                        )}
                     </div>
 
                     {/* Main Content */}
                     <div className="lg:col-span-9">
                         {/* Banner Image */}
-                        {companyImages.length > 0 && (
+                        {bannerImage && (
                             <div className="w-full h-64 md:h-80 rounded-3xl overflow-hidden mb-8 shadow-sm">
                                 <img
-                                    src={companyImages[0]}
-                                    alt="Company Office"
+                                    src={bannerImage}
+                                    alt={`${company.company_name} banner`}
                                     className="w-full h-full object-cover"
                                 />
                             </div>
@@ -306,7 +243,7 @@ const CompanyDetails = () => {
                                         {tab}
                                         {tab === 'Jobs' && (
                                             <span className="ml-2 text-xs bg-[#ECFDF5] text-[#059669] px-2 py-0.5 rounded-full">
-                                                {company.job_count || companyJobs?.length || 0}
+                                                {company.job_count || 104}
                                             </span>
                                         )}
                                         {activeTab === tab && (
@@ -344,33 +281,22 @@ const CompanyDetails = () => {
                                     </div>
 
                                     {/* Gallery */}
-                                    {companyImages.length > 1 && (
+                                    {galleryImages.length > 0 && (
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <div className="md:row-span-2 h-full min-h-[300px] rounded-2xl overflow-hidden shadow-sm">
-                                                <img
-                                                    src={companyImages[1]}
-                                                    alt="Office Life"
-                                                    className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-                                                />
-                                            </div>
-                                            {companyImages[2] && (
-                                                <div className="h-48 rounded-2xl overflow-hidden shadow-sm">
+                                            {galleryImages.map((image, index) => (
+                                                <div
+                                                    key={`${image}-${index}`}
+                                                    className={index === 0
+                                                        ? 'md:row-span-2 h-full min-h-[300px] rounded-2xl overflow-hidden shadow-sm'
+                                                        : 'h-48 rounded-2xl overflow-hidden shadow-sm'}
+                                                >
                                                     <img
-                                                        src={companyImages[2]}
-                                                        alt="Team Meeting"
+                                                        src={image}
+                                                        alt={`${company.company_name} image ${index + 1}`}
                                                         className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                                                     />
                                                 </div>
-                                            )}
-                                            {companyImages[3] && (
-                                                <div className="h-48 rounded-2xl overflow-hidden shadow-sm">
-                                                    <img
-                                                        src={companyImages[3]}
-                                                        alt="Workspace"
-                                                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-                                                    />
-                                                </div>
-                                            )}
+                                            ))}
                                         </div>
                                     )}
 

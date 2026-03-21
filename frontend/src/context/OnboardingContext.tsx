@@ -114,13 +114,16 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         try {
             const localStatus = localStorage.getItem('onboardingCompleted');
 
-            if (localStatus === 'true') {
+            // When authenticated, trust backend only to avoid stale localStorage flashes
+            // from previous users on the same browser.
+            if (isLoaded && isSignedIn) {
+                setIsOnboardingCompleted(false);
+                await syncWithBackend();
+            } else if (localStatus === 'true') {
+                // For signed-out state, local cache is enough for UX.
                 setIsOnboardingCompleted(true);
             }
 
-            // Always sync with backend to catch conflicts and stale localStorage
-            // (e.g. different user on same browser)
-            await syncWithBackend();
             setLoading(false);
         } catch (error) {
             console.error('Error checking onboarding status:', error);

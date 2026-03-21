@@ -6,7 +6,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
     const { isProcessingSSO } = useSSO();
     const { isLoaded } = useAuth();
 
-    // Block rendering while Clerk or SSO is processing
+    // Block rendering while Clerk or SSO is processing.
     if (!isLoaded || isProcessingSSO) {
         return (
             <div className="flex h-screen w-screen items-center justify-center bg-[#fcfbf7]">

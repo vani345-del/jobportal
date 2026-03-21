@@ -21,48 +21,56 @@ const ProfileProgressBar: React.FC<ProfileProgressBarProps> = ({
     const calculateCompletion = () => {
         let earnedPoints = 0;
 
-        // 1. Basic Info (20%) - First Name, Last Name, Location
-        if (userData?.first_name && userData?.last_name && userData?.location) {
+        // 1. Basic Info (20%) - First Name, Last Name, Location (all required)
+        // Use snake_case for API response (first_name, last_name, city/country)
+        const hasFirstName = userData?.first_name && String(userData.first_name).trim().length > 0;
+        const hasLastName = userData?.last_name && String(userData.last_name).trim().length > 0;
+        const hasLocation = (userData?.city && String(userData.city).trim().length > 0) || 
+                           (userData?.country && String(userData.country).trim().length > 0);
+        
+        if (hasFirstName && hasLastName && hasLocation) {
             earnedPoints += 20;
-        } else if (userData?.first_name || userData?.last_name) {
+        } else if (hasFirstName || hasLastName) {
             earnedPoints += 10;
         }
 
         // 2. About (10%) - Bio/Summary (any content)
-        if (userData?.about && userData.about.trim().length > 0) {
+        if (userData?.about && String(userData.about).trim().length > 0) {
             earnedPoints += 10;
         }
 
         // 3. Experience (15%) - At least one entry
-        if (experiences && experiences.length > 0) {
+        if (Array.isArray(experiences) && experiences.length > 0) {
             earnedPoints += 15;
         }
 
         // 4. Education (15%) - At least one entry
-        if (educations && educations.length > 0) {
+        if (Array.isArray(educations) && educations.length > 0) {
             earnedPoints += 15;
         }
 
         // 5. Skills (10%) - At least one skill
-        if (skills && skills.length > 0) {
+        if (Array.isArray(skills) && skills.length > 0) {
             earnedPoints += 10;
         }
 
         // 6. Projects (15%) - At least one project
-        if (projects && projects.length > 0) {
+        if (Array.isArray(projects) && projects.length > 0) {
             earnedPoints += 15;
         }
 
         // 7. Certifications (15%) - At least one certification
-        if (certifications && certifications.length > 0) {
+        if (Array.isArray(certifications) && certifications.length > 0) {
             earnedPoints += 15;
         }
 
+        // Note: Publications are intentionally excluded from progress calculation
+        
         return Math.min(earnedPoints, 100);
     };
 
     const percentage = calculateCompletion();
-    const firstName = userData?.preferred_name || userData?.first_name || userData?.firstName || 'Job Seeker';
+    const firstName = userData?.preferred_name || userData?.first_name || 'Job Seeker';
 
     return (
         <div className="w-full max-w-7xl mx-auto px-4 md:px-8 mt-4">

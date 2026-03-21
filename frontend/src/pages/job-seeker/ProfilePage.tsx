@@ -5,12 +5,13 @@ import axios from 'axios';
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
 import ProfileForm from '../../components/job-seeker/profile/ProfileForm';
 import ProfileProgressBar from '../../components/job-seeker/profile/ProfileProgressBar';
+import { generateResumePdf } from '../../services/resumePdfService';
 import logo from '../../assets/CareerPanda-final-logo.png';
 import { Plus, GraduationCap, User, X, MapPin, FileText, Download, ChevronRight, Sparkles, ExternalLink, UploadCloud } from 'lucide-react';
 import { FiEdit } from "react-icons/fi";
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
-import { fetchUserProfile, updateUserProfile } from '../../store/slices/profile/userSlice';
+import { fetchUserProfile } from '../../store/slices/profile/userSlice';
 import { fetchExperiences } from '../../store/slices/profile/experienceSlice';
 import { fetchEducations } from '../../store/slices/profile/educationSlice';
 import { fetchCertifications } from '../../store/slices/profile/certificationSlice';
@@ -80,32 +81,23 @@ function Modal({ isOpen, onClose, title, children }: ModalProps) {
 interface ProfileHeaderProps {
     profile: any; // User type ideally
     onEditProfile: () => void;
-    onAvatarClick: () => void;
-    onAvatarChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-    isAvatarUploading: boolean;
-    avatarInputRef: React.RefObject<HTMLInputElement>;
-    navigate: (path: string) => void;
 }
 
 function ProfileHeader({
     profile,
-    onEditProfile,
-    onAvatarClick,
-    onAvatarChange,
-    isAvatarUploading,
-    avatarInputRef,
-    navigate
+    onEditProfile
 }: ProfileHeaderProps) {
-    // Derived data
-    // Handle both camelCase (type) and snake_case (runtime api response)
-    const firstName = profile?.firstName || (profile as any)?.first_name;
-    const lastName = profile?.lastName || (profile as any)?.last_name;
-    const preferredName = profile?.preferredName || (profile as any)?.preferred_name;
+    const [companyLogo, setCompanyLogo] = useState<string | null>(null);
+
+    // Derived data - now using snake_case to match API response (User type)
+    const firstName = profile?.first_name || "";
+    const lastName = profile?.last_name || "";
+    const preferredName = profile?.preferred_name || "";
     const displayFirstName = preferredName || firstName;
     const fullName = (displayFirstName && lastName) ? `${displayFirstName} ${lastName}`.trim() : (displayFirstName || lastName || profile?.name || "");
 
-    const currentPosition = profile?.currentPosition || (profile as any)?.current_position;
-    const currentCompany = profile?.currentCompany || (profile as any)?.current_company;
+    const currentPosition = profile?.current_position || "";
+    const currentCompany = profile?.current_company || "";
 
     // Build tagline based on available data - matching Figma design
     let tagline = "";
@@ -137,6 +129,31 @@ function ProfileHeader({
 
     // University data
     const university = profile?.university;
+
+    // Fetch company logo when currentCompany changes
+    useEffect(() => {
+        if (!currentCompany) {
+            setCompanyLogo(null);
+            return;
+        }
+
+        const fetchCompanyLogo = async () => {
+            try {
+                const res = await axios.get(`${RESUME_API}/companies/suggest/names?q=${encodeURIComponent(currentCompany)}`);
+                const companies = res.data?.data || [];
+                const match = companies.find((c: any) => c.company_name === currentCompany);
+                if (match?.logo_url) {
+                    setCompanyLogo(match.logo_url);
+                } else {
+                    setCompanyLogo(null);
+                }
+            } catch {
+                setCompanyLogo(null);
+            }
+        };
+
+        fetchCompanyLogo();
+    }, [currentCompany]);
 
     // EMPTY STATE LOGIC
     // Header is considered "empty" if taglines/location are defaults and no avatar/job info is present
@@ -204,9 +221,9 @@ function ProfileHeader({
                 </div>
 
                 {/* Avatar — sits between banner and content, left aligned */}
-                <div className="relative h-16">
+                <div className="relative h-8">
                     <div className="absolute left-4 sm:left-8 md:left-12 -top-16 z-30">
-                        <div className="w-32 h-32 md:w-36 md:h-36 rounded-full border-[5px] border-white bg-white shadow-xl overflow-hidden relative group">
+                        <div className="w-32 h-32 md:w-36 md:h-36 rounded-full border-[5px] border-white bg-white shadow-xl overflow-hidden">
                             {profile?.avatar ? (
                                 <img src={profile.avatar} alt="Profile" className="w-full h-full object-cover" />
                             ) : (
@@ -214,41 +231,15 @@ function ProfileHeader({
                                     <User size={64} />
                                 </div>
                             )}
-                            <button
-                                type="button"
-                                onClick={onAvatarClick}
-                                disabled={isAvatarUploading}
-                                className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer disabled:cursor-not-allowed"
-                            >
-                                <div className="bg-white/20 p-2 rounded-full backdrop-blur-sm">
-                                    <div className="bg-white p-2 rounded-full text-gray-700">
-                                        <span className="sr-only">Upload Photo</span>
-                                        {isAvatarUploading ? (
-                                            <span className="text-xs font-semibold text-gray-700">Uploading...</span>
-                                        ) : (
-                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2-3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-                                        )}
-                                    </div>
-                                </div>
-                            </button>
                         </div>
-                        <input
-                            ref={avatarInputRef}
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={onAvatarChange}
-                        />
                     </div>
                 </div>
 
                 {/* Profile Info Section */}
-                <div className="px-4 pb-4 md:px-7 md:pb-6 relative">
+                <div className="px-4 pb-6 md:px-7 md:pb-8 relative">
 
-                    {/* Avatar is now handled in the banner above for proper overlap */}
-
-                    {/* Controls (Top Right of white area) */}
-                    <div className="flex justify-end pt-4 mb-2">
+                    {/* Controls (Top Right) */}
+                    <div className="flex justify-end pt-2 mb-2">
                         <button
                             onClick={onEditProfile}
                             className="p-2 hover:bg-gray-100 rounded-full text-[#059669] hover:text-[#047857] transition-colors border border-gray-200 bg-white shadow-sm"
@@ -306,7 +297,21 @@ function ProfileHeader({
                             {currentCompany && (
                                 <div className="flex items-start gap-3">
                                     <div className="w-10 h-10 rounded bg-white border border-gray-100 flex items-center justify-center p-1.5 shrink-0 shadow-sm">
-                                        <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/768px-Google_%22G%22_logo.svg.png" alt="Company" className="w-full h-full object-contain" />
+                                        {companyLogo ? (
+                                            <img
+                                                src={companyLogo}
+                                                alt={currentCompany}
+                                                className="w-full h-full object-contain"
+                                                onError={(e) => {
+                                                    (e.target as HTMLImageElement).style.display = 'none';
+                                                    setCompanyLogo(null);
+                                                }}
+                                            />
+                                        ) : (
+                                            <div className="w-full h-full bg-[#EA4335] rounded flex items-center justify-center text-white font-black text-lg">
+                                                {currentCompany[0]?.toUpperCase()}
+                                            </div>
+                                        )}
                                     </div>
                                     <div>
                                         <h4 className="font-bold text-gray-900 text-sm font-jakarta">{currentPosition || "Employee"}</h4>
@@ -526,12 +531,9 @@ export default function ProfilePage() {
             window.removeEventListener('resize', measureOverflow);
         };
     }, [experiences, projects]);
-    // 'navigate' is now passed as a prop from ProfilePage
     const isLoading = status === 'loading';
     const { getToken, isSignedIn } = useAuth();
     const [activeModal, setActiveModal] = useState<string | null>(null);
-    const [isAvatarUploading, setIsAvatarUploading] = useState(false);
-    const avatarInputRef = useRef<HTMLInputElement | null>(null);
     const [defaultResume, setDefaultResume] = useState<any>(null);
     const navigate = useNavigate();
     const [isCreatingResume, setIsCreatingResume] = useState(false);
@@ -540,10 +542,9 @@ export default function ProfilePage() {
     const [isUploadingResume, setIsUploadingResume] = useState(false);
     const [isDraggingResume, setIsDraggingResume] = useState(false);
     const [settingDefaultId, setSettingDefaultId] = useState<number | null>(null);
+    const [isDownloadingResume, setIsDownloadingResume] = useState(false);
+    const [workAuthorizations, setWorkAuthorizations] = useState<any[]>([]);
     const resumeUploadRef = useRef<HTMLInputElement | null>(null);
-
-    const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string | undefined;
-    const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string | undefined;
 
     const getAuthToken = async () => {
         const templateToken = await getToken();
@@ -551,61 +552,42 @@ export default function ProfilePage() {
         return getToken();
     };
 
-    const handleAvatarClick = () => {
-        if (isAvatarUploading) return;
-        avatarInputRef.current?.click();
+    const loadWorkAuthorizations = async (token: string) => {
+        try {
+            const response = await axios.get(`${RESUME_API}/profile/work-authorizations`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            const rows = Array.isArray(response.data) ? response.data : [];
+            setWorkAuthorizations(rows);
+        } catch {
+            setWorkAuthorizations([]);
+        }
     };
 
-    const handleAvatarChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0];
-        if (!file) return;
-
-        if (!file.type.startsWith('image/')) {
-            console.error('Invalid file type. Please upload an image.');
-            event.target.value = '';
-            return;
-        }
-
-        if (!cloudName || !uploadPreset) {
-            console.error('Missing Cloudinary configuration. Set VITE_CLOUDINARY_CLOUD_NAME and VITE_CLOUDINARY_UPLOAD_PRESET.');
-            event.target.value = '';
-            return;
-        }
-
+    // Download resume as PDF
+    const handleDownloadResume = async () => {
         try {
-            setIsAvatarUploading(true);
+            setIsDownloadingResume(true);
 
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('upload_preset', uploadPreset);
+            // Ensure all data is loaded
+            if (!profile || !experiences || !educations || !projects || !certifications) {
+                throw new Error('Profile data not fully loaded');
+            }
 
-            const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-                method: 'POST',
-                body: formData,
+            // Generate and download PDF
+            await generateResumePdf({
+                profile,
+                experiences: experiences || [],
+                educations: educations || [],
+                projects: projects || [],
+                certifications: certifications || [],
+                skills: profileSkills || [],
             });
-
-            if (!response.ok) {
-                throw new Error('Failed to upload avatar');
-            }
-
-            const payload = await response.json();
-            const uploadedUrl = payload?.secure_url || payload?.url;
-
-            if (!uploadedUrl) {
-                throw new Error('Upload succeeded but no URL was returned');
-            }
-
-            const token = await getAuthToken();
-            if (!token) {
-                throw new Error('No auth token available');
-            }
-
-            await dispatch(updateUserProfile({ token, data: { avatar: uploadedUrl } })).unwrap();
-        } catch (uploadError) {
-            console.error('Avatar upload failed:', uploadError);
+        } catch (error) {
+            console.error('Resume download failed:', error);
+            alert('Failed to download resume. Please try again.');
         } finally {
-            setIsAvatarUploading(false);
-            event.target.value = '';
+            setIsDownloadingResume(false);
         }
     };
 
@@ -627,6 +609,7 @@ export default function ProfilePage() {
                     dispatch(fetchEducations(token));
                     dispatch(fetchCertifications(token));
                     dispatch(fetchPublications(token));
+                    loadWorkAuthorizations(token);
                     const { fetchProjects } = await import('../../store/slices/profile/projectSlice');
                     dispatch(fetchProjects(token));
                 }
@@ -638,14 +621,27 @@ export default function ProfilePage() {
     // -- Completeness calculation (mirrors ProfileProgressBar logic) ----------
     const computeCompleteness = () => {
         let pts = 0;
-        if (profile?.firstName && profile?.lastName && profile?.location) pts += 20;
-        else if (profile?.firstName || profile?.lastName) pts += 10;
+        
+        // 1. Basic Info (20%) - Use snake_case (API response format)
+        const hasFirstName = profile?.first_name && String(profile.first_name).trim().length > 0;
+        const hasLastName = profile?.last_name && String(profile.last_name).trim().length > 0;
+        const hasLocation = (profile?.city && String(profile.city).trim().length > 0) || 
+                           (profile?.country && String(profile.country).trim().length > 0);
+        
+        if (hasFirstName && hasLastName && hasLocation) pts += 20;
+        else if (hasFirstName || hasLastName) pts += 10;
+        
+        // 2. About (10%)
         if (profile?.about && (profile.about as string).trim().length > 0) pts += 10;
-        if (experiences?.length > 0) pts += 15;
-        if (educations?.length > 0) pts += 15;
-        if (profileSkills?.length > 0) pts += 10;
-        if (projects?.length > 0) pts += 15;
-        if (certifications?.length > 0) pts += 15;
+        
+        // 3-7. Other sections (15% each)
+        if (Array.isArray(experiences) && experiences.length > 0) pts += 15;
+        if (Array.isArray(educations) && educations.length > 0) pts += 15;
+        if (Array.isArray(profileSkills) && profileSkills.length > 0) pts += 10;
+        if (Array.isArray(projects) && projects.length > 0) pts += 15;
+        if (Array.isArray(certifications) && certifications.length > 0) pts += 15;
+        
+        // Publications intentionally excluded
         return Math.min(pts, 100);
     };
     const completionPercent = computeCompleteness();
@@ -706,14 +702,14 @@ export default function ProfilePage() {
     useEffect(() => {
         if (completionPercent < 100) return;
         if (defaultResume || isCreatingResume || resumeAutoCreated) return;
-        if (!profile?.firstName) return;
+        if (!profile?.first_name) return;
         const autoCreate = async () => {
             setIsCreatingResume(true);
             try {
                 const token = await getAuthToken();
                 if (!token) return;
                 const res = await resumeBuilderApi.createResume(
-                    { headline: `${profile.firstName}${profile.lastName ? ' ' + profile.lastName : ''}'s Resume`, is_manual: false } as any,
+                    { headline: `${profile.first_name}${profile.last_name ? ' ' + profile.last_name : ''}'s Resume`, is_manual: false } as any,
                     token
                 );
                 setDefaultResume(res.data?.data || null);
@@ -741,6 +737,20 @@ export default function ProfilePage() {
         } else if (section === 'profile') {
             // Pass the current profile data from Redux to the form
             setEditingItem(profile);
+        } else if (section === 'social-links') {
+            // Pass social links data from profile
+            setEditingItem({
+                github_url: profile?.github_url || profile?.githubUrl || '',
+                linkedin_url: profile?.linkedin_url || profile?.linkedinUrl || '',
+                website_url: profile?.website_url || '',
+                website_label: profile?.website_label || 'Portfolio',
+            });
+        } else if (section === 'work-authorization' && item) {
+            setEditingItem({
+                ...item,
+                start_date: item.start_date,
+                end_date: item.end_date,
+            });
         } else if (section === 'experience' && item) {
             setEditingItem({
                 ...item,
@@ -781,6 +791,7 @@ export default function ProfilePage() {
                     dispatch(fetchUserProfile({ token }));
                     dispatch(fetchCertifications(token));
                     dispatch(fetchPublications(token));
+                    loadWorkAuthorizations(token);
                 }
             });
         }
@@ -828,11 +839,6 @@ export default function ProfilePage() {
                                 <ProfileHeader
                                     profile={profile}
                                     onEditProfile={() => handleOpenModal('profile')}
-                                    onAvatarClick={handleAvatarClick}
-                                    onAvatarChange={handleAvatarChange}
-                                    isAvatarUploading={isAvatarUploading}
-                                    avatarInputRef={avatarInputRef as React.RefObject<HTMLInputElement>}
-                                    navigate={navigate}
                                 />
 
                                 {/* About Section */}
@@ -890,6 +896,125 @@ export default function ProfilePage() {
                                             <p className="text-sm text-gray-500 max-w-xs mb-4">Add a summary to tell recruiters about yourself.</p>
                                             <button onClick={() => handleOpenModal('about')} className="text-[#059669] font-bold text-sm hover:underline">
                                                 Add About
+                                            </button>
+                                        </div>
+                                    )}
+                                </ProfileSection>
+
+                                {/* Portfolio & Social Links Section */}
+                                <ProfileSection
+                                    title="Portfolio & Social Link"
+                                    action={
+                                        <button
+                                            onClick={() => handleOpenModal('social-links')}
+                                            className="p-2 hover:bg-gray-100 rounded-full text-[#059669] hover:text-[#047857] transition-colors border border-transparent hover:border-gray-200"
+                                            aria-label="Edit social links"
+                                        >
+                                            <FiEdit size={18} />
+                                        </button>
+                                    }
+                                >
+                                    <div className="space-y-4">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div>
+                                                <p className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold mb-2">GitHub URL</p>
+                                                {(() => {
+                                                    const githubUrl = profile?.github_url || profile?.githubUrl || '';
+                                                    return (
+                                                <a
+                                                    href={githubUrl || '#'}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="w-full h-11 px-3 rounded-lg border border-gray-300 bg-gray-50 flex items-center gap-2 text-sm text-gray-700"
+                                                >
+                                                    <svg className="w-4 h-4 text-gray-800" fill="currentColor" viewBox="0 0 20 20">
+                                                        <path fillRule="evenodd" d="M10 0C4.477 0 0 4.484 0 10a10 10 0 0 0 6.824 9.482c.5.092.682-.217.682-.482 0-.237-.008-.868-.013-1.703-2.782.603-3.369-1.343-3.369-1.343-.454-1.156-1.11-1.463-1.11-1.463-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.544 2.914 1.19.092-.926.35-1.546.636-1.903-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0 1 10 4.817a9.569 9.569 0 0 1 2.5.337c1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C15.138 19.472 20 15.125 20 10c0-5.516-4.477-10-10-10z" />
+                                                    </svg>
+                                                    <span className="truncate">{githubUrl || 'github.com/your_username'}</span>
+                                                    {githubUrl && <ExternalLink size={12} className="ml-auto text-gray-400" />}
+                                                </a>
+                                                    );
+                                                })()}
+                                            </div>
+                                            <div>
+                                                <p className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold mb-2">LinkedIn URL</p>
+                                                {(() => {
+                                                    const linkedinUrl = profile?.linkedin_url || profile?.linkedinUrl || '';
+                                                    return (
+                                                <a
+                                                    href={linkedinUrl || '#'}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="w-full h-11 px-3 rounded-lg border border-gray-300 bg-gray-50 flex items-center gap-2 text-sm text-gray-700"
+                                                >
+                                                    <svg className="w-4 h-4 text-[#0A66C2]" fill="currentColor" viewBox="0 0 20 20">
+                                                        <path d="M16.447 16.447h-2.769v-4.339c0-1.036-.02-2.369-1.444-2.369-1.447 0-1.667 1.128-1.667 2.293v4.415h-2.769V7.5h2.659v1.222h.037c.371-.704 1.278-1.444 2.632-1.444 2.813 0 3.333 1.85 3.333 4.259v4.91zM3.89 6.213c-.889 0-1.607-.722-1.607-1.61 0-.889.718-1.61 1.607-1.61.888 0 1.607.722 1.607 1.61 0 .888-.719 1.61-1.607 1.61zm1.388 10.234H2.5V7.5h2.778v8.947zM17.773 0h-15.5C1.056 0 0 1.056 0 2.373v15.254C0 18.944 1.056 20 2.273 20h15.5c1.217 0 2.227-1.056 2.227-2.373V2.373C20 1.056 18.99 0 17.773 0z" />
+                                                    </svg>
+                                                    <span className="truncate">{linkedinUrl || 'linkedin.com/in/your_username'}</span>
+                                                    {linkedinUrl && <ExternalLink size={12} className="ml-auto text-gray-400" />}
+                                                </a>
+                                                    );
+                                                })()}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </ProfileSection>
+
+                                {/* Work Authorization Section */}
+                                <ProfileSection
+                                    title="Work Authorization"
+                                    action={
+                                        <button
+                                            onClick={() => handleOpenModal('work-authorization')}
+                                            className="p-2 hover:bg-gray-100 rounded-full text-[#059669] hover:text-[#047857] transition-colors border border-transparent hover:border-gray-200"
+                                            aria-label="Add work authorization"
+                                        >
+                                            <Plus strokeWidth={3} size={18} />
+                                        </button>
+                                    }
+                                >
+                                    {workAuthorizations.length > 0 ? (
+                                        <div className="space-y-3">
+                                            {workAuthorizations.map((auth: any, index: number) => (
+                                                <div key={auth.id || index} className="relative flex items-start gap-3 p-3 rounded-lg bg-gray-50 border border-gray-200">
+                                                    <button
+                                                        onClick={() => handleOpenModal('work-authorization', auth)}
+                                                        className="absolute top-2 right-2 p-1.5 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
+                                                        aria-label="Edit work authorization"
+                                                    >
+                                                        <FiEdit className="w-3.5 h-3.5" />
+                                                    </button>
+                                                    <div className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#059669]bg-opacity-10 flex-shrink-0 mt-0.5">
+                                                        <svg className="w-5 h-5 text-[#059669]" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" stroke="currentColor">
+                                                            <path d="M9 12l2 2 4-4M7 20H5a2 2 0 01-2-2V5a2 2 0 012-2h6.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                                        </svg>
+                                                    </div>
+                                                    <div className="flex-1">
+                                                        <h4 className="font-bold text-gray-900 text-sm">{auth.type_name || 'Work Authorization'}</h4>
+                                                        {auth.start_date && (
+                                                            <p className="text-xs text-gray-600 mt-1">
+                                                                <span className="font-semibold">Duration:</span> {new Date(auth.start_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short' })} 
+                                                                {auth.end_date ? ` - ${new Date(auth.end_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short' })}` : ' - Present'}
+                                                            </p>
+                                                        )}
+                                                        {auth.source && (
+                                                            <p className="text-xs text-gray-600 mt-1">
+                                                                <span className="font-semibold">Source:</span> {auth.source}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center py-6 text-center border-2 border-dashed border-gray-100 rounded-xl bg-gray-50">
+                                            <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-sm mb-2">
+                                                <MapPin size={18} className="text-gray-400" />
+                                            </div>
+                                            <h3 className="font-bold text-gray-900 mb-1 text-sm">No work authorization added yet</h3>
+                                            <p className="text-xs text-gray-500 mb-3">Add your work authorization status to help employers understand your eligibility.</p>
+                                            <button onClick={() => handleOpenModal('work-authorization')} className="text-[#059669] font-bold text-xs hover:underline">
+                                                Add Work Authorization
                                             </button>
                                         </div>
                                     )}
@@ -1419,12 +1544,24 @@ export default function ProfilePage() {
                                                         </p>
                                                     </div>
                                                 </div>
-                                                <div className="px-2.5 pb-2.5">
+                                                <div className="px-2.5 pb-2.5 space-y-1.5">
+                                                    <button
+                                                        onClick={handleDownloadResume}
+                                                        disabled={isDownloadingResume || completionPercent < 100}
+                                                        className={`w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-bold text-white transition-colors ${
+                                                            completionPercent === 100
+                                                                ? 'bg-[#059669] hover:bg-[#047857]'
+                                                                : 'bg-gray-300 cursor-not-allowed'
+                                                        }`}
+                                                        title={completionPercent < 100 ? 'Complete your profile to 100% to download' : 'Download resume'}
+                                                    >
+                                                        <Download size={11} /> {isDownloadingResume ? 'Downloading...' : 'Download'}
+                                                    </button>
                                                     <button
                                                         onClick={() => navigate(`/resume-builder/success/${defaultResume.id}`)}
-                                                        className="w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-bold text-white bg-[#059669] hover:bg-[#047857] transition-colors"
+                                                        className="w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-bold text-[#059669] bg-[#F0FDF4] hover:bg-[#D1FAE5] transition-colors border border-[#D1FAE5]"
                                                     >
-                                                        <Download size={11} /> Download
+                                                        Customize Resume
                                                     </button>
                                                 </div>
                                             </div>

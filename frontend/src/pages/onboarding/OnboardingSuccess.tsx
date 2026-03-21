@@ -5,14 +5,8 @@ import { useUser } from '@clerk/clerk-react';
 
 const OnboardingSuccess = () => {
     const navigate = useNavigate();
-    const { completeOnboarding, isOnboardingCompleted } = useOnboarding();
+    const { completeOnboarding } = useOnboarding();
     const { user } = useUser();
-
-    useEffect(() => {
-        if (isOnboardingCompleted) {
-            navigate('/dashboard', { replace: true });
-        }
-    }, [isOnboardingCompleted, navigate]);
 
     const handleSkip = async () => {
         await completeOnboarding();

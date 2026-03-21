@@ -1,6 +1,6 @@
-// Feature: uuid-public-ids-company-filters
-// Property 4: Listing responses include publicId
-// Property 5: Frontend links use publicId
+// Feature: company-id-routing
+// Property 4: Listing responses include numeric id
+// Property 5: Frontend links use numeric id
 // Property 9: Filter state updates on control change
 // Property 10: Clear filters resets all state
 // Property 11: Existing listing endpoint backward compatibility
@@ -18,20 +18,14 @@ import companiesReducer, {
     clearAllFilters,
 } from './companiesSlice';
 
-// UUID v4 regex
-const UUID_V4_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 // Helper: create a minimal test store
 function makeStore() {
     return configureStore({ reducer: { companies: companiesReducer } });
 }
 
 // Arbitraries
-const uuidV4Arb = fc.uuid().filter(u => UUID_V4_REGEX.test(u));
-
 const companyArb = fc.record({
     id: fc.integer({ min: 1, max: 99999 }),
-    publicId: uuidV4Arb,
     company_name: fc.string({ minLength: 1, maxLength: 50 }),
     logo_url: fc.constant(''),
     industry: fc.string({ minLength: 0, maxLength: 30 }),
@@ -51,11 +45,11 @@ const paginationArb = fc.record({
     pages: fc.integer({ min: 0, max: 1000 }),
 });
 
-// ── Property 4: Listing responses include publicId ────────────────────────────
-// Feature: uuid-public-ids-company-filters, Property 4: Listing responses include publicId
+// ── Property 4: Listing responses include numeric id ─────────────────────────
+// Feature: company-id-routing, Property 4: Listing responses include numeric id
 // Validates: Requirements 3.4
-describe('Property 4: Listing responses include publicId', () => {
-    it('every company in a listing response has a non-null UUID v4 publicId', () => {
+describe('Property 4: Listing responses include numeric id', () => {
+    it('every company in a listing response has a valid positive integer id', () => {
         fc.assert(
             fc.property(
                 fc.array(companyArb, { minLength: 1, maxLength: 20 }),
@@ -69,8 +63,7 @@ describe('Property 4: Listing responses include publicId', () => {
                     });
                     const state = store.getState().companies;
                     for (const company of state.companies) {
-                        expect(company.publicId).toBeTruthy();
-                        expect(UUID_V4_REGEX.test(company.publicId)).toBe(true);
+                        expect(company.id).toBeGreaterThan(0);
                     }
                 },
             ),
@@ -96,38 +89,36 @@ describe('Property 4: Listing responses include publicId', () => {
     });
 });
 
-// ── Property 5: Frontend links use publicId ───────────────────────────────────
-// Feature: uuid-public-ids-company-filters, Property 5: Frontend links use publicId
+// ── Property 5: Frontend links use numeric id ─────────────────────────────────
+// Feature: company-id-routing, Property 5: Frontend links use numeric id
 // Validates: Requirements 4.1, 4.2, 4.5
-describe('Property 5: Frontend links use publicId', () => {
-    it('company detail URL uses publicId, not integer id', () => {
+describe('Property 5: Frontend links use numeric id', () => {
+    it('company detail URL uses integer id path segment', () => {
         fc.assert(
             fc.property(
                 companyArb,
                 (company) => {
                     // The URL pattern for company detail pages
-                    const url = `/companies/${company.publicId}`;
-                    // Must contain publicId
-                    expect(url).toContain(company.publicId);
-                    // Must NOT contain the integer id as a path segment
+                    const url = `/companies/${company.id}`;
+                    // Must contain integer id
+                    expect(url).toContain(String(company.id));
+                    // Must use the integer id as a path segment
                     const segments = url.split('/').filter(Boolean);
-                    expect(segments).not.toContain(String(company.id));
+                    expect(segments).toContain(String(company.id));
                 },
             ),
             { numRuns: 100 },
         );
     });
 
-    it('company URL segment is a UUID v4, not an integer', () => {
+    it('company URL segment is numeric', () => {
         fc.assert(
             fc.property(
                 companyArb,
                 (company) => {
-                    const url = `/companies/${company.publicId}`;
+                    const url = `/companies/${company.id}`;
                     const idSegment = url.split('/').pop()!;
-                    expect(UUID_V4_REGEX.test(idSegment)).toBe(true);
-                    // Ensure it's not just a number
-                    expect(isNaN(Number(idSegment))).toBe(true);
+                    expect(Number.isNaN(Number(idSegment))).toBe(false);
                 },
             ),
             { numRuns: 100 },

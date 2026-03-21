@@ -25,7 +25,7 @@ export class Experience {
   @JoinColumn({ name: 'resume_id' })
   resume: Resume;
 
-  @Column({ name: 'job_role_id', type: 'int', nullable: true })
+  @Column({ name: 'job_role_id', type: 'int' })
   job_role_id: number;
 
   @ManyToOne(() => JobRole)
@@ -37,9 +37,6 @@ export class Experience {
 
   @Column({ name: 'company_id', type: 'bigint', nullable: true })
   company_id: number;
-
-  @Column({ name: 'location', nullable: true })
-  location: string;
 
   @Column({ name: 'start_date', type: 'date' })
   start_date: Date;

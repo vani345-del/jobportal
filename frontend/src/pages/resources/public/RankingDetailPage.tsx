@@ -14,7 +14,6 @@ import Footer from '../../../components/layout/Footer';
 interface RankingItem {
   position: number;
   companyId?: number;
-  publicId?: string;
   companyName?: string;
   companyLogoUrl?: string;
   note?: string;
@@ -48,7 +47,7 @@ interface RankingDetail {
 
 function CompanyRankingCard({ item }: { item: RankingItem }) {
   const navigate = useNavigate();
-  const companyUrl = item.publicId ? `/companies/${item.publicId}` : item.companyId ? `/companies/${item.companyId}` : '#';
+  const companyUrl = item.companyId ? `/companies/${item.companyId}` : '#';
 
   const category = item.category || 'Ecommerce • Cloud Service • Software • Digital Service';
   const locs = item.locationsCount || '12 Locations';
@@ -175,7 +174,6 @@ export default function RankingDetailPage() {
           items: (res.items ?? []).map((item) => ({
             position: item.position,
             companyId: item.companyId ?? undefined,
-            publicId: item.snapshot?.publicId ?? undefined,
             companyName: item.label ?? undefined,
             companyLogoUrl: item.snapshot?.logoUrl ?? undefined,
             note: item.subtitle ?? undefined,

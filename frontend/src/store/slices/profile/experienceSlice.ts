@@ -95,6 +95,8 @@ const experienceSlice = createSlice({
                 state.experiences = action.payload.map((exp: any) => ({
                     id: exp.id,
                     title: exp.title,
+                    job_role_id: exp.job_role_id,
+                    job_role: exp.job_role, // Include the job_role relation
                     companyName: exp.company_name,
                     location: exp.location,
                     startDate: exp.start_date,
@@ -116,6 +118,8 @@ const experienceSlice = createSlice({
                 state.experiences.push({
                     id: exp.id,
                     title: exp.title,
+                    job_role_id: exp.job_role_id,
+                    job_role: exp.job_role, // Include the job_role relation
                     companyName: exp.company_name,
                     location: exp.location,
                     startDate: exp.start_date,
@@ -135,6 +139,8 @@ const experienceSlice = createSlice({
                     state.experiences[index] = {
                         id: exp.id,
                         title: exp.title,
+                        job_role_id: exp.job_role_id,
+                        job_role: exp.job_role, // Include the job_role relation
                         companyName: exp.company_name,
                         location: exp.location,
                         startDate: exp.start_date,

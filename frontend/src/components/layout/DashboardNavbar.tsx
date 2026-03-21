@@ -24,6 +24,7 @@ import {
     Users2,
     DollarSign,
     PenSquare,
+    Settings,
 } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import logo from '../../assets/CareerPanda-final-logo.png';
@@ -90,6 +91,7 @@ export default function DashboardNavbar() {
 
     const profileMenuItems = [
         { label: 'Profile', path: '/profile', icon: User },
+        { label: 'Account Settings', path: '/account-settings', icon: Settings },
         { label: 'Billing', path: '/billing', icon: CreditCard },
         { label: 'Pricing', path: '/pricing', icon: DollarSign },
         { label: 'Referrals', path: '/referrals', icon: Users2 },
@@ -277,8 +279,7 @@ export default function DashboardNavbar() {
                         )}
 
                         {/* Profile Dropdown */}
-                        {!isAuthor && (
-                            <div ref={profileRef} className="relative flex items-center h-full ml-2">
+                        <div ref={profileRef} className="relative flex items-center h-full ml-2">
                                 <button
                                     onClick={() => setIsProfileOpen(!isProfileOpen)}
                                     className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
@@ -326,7 +327,6 @@ export default function DashboardNavbar() {
                                     </div>
                                 )}
                             </div>
-                        )}
                     </div>
 
                     {/* Mobile Menu Toggle */}
@@ -361,8 +361,7 @@ export default function DashboardNavbar() {
                         })}
 
                         {/* Mobile Profile Section */}
-                        {!isAuthor && (
-                            <div className="mt-2 border-t border-gray-100 pt-3">
+                        <div className="mt-2 border-t border-gray-100 pt-3">
                                 <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
                                     Account
                                 </div>
@@ -386,7 +385,6 @@ export default function DashboardNavbar() {
                                     Log Out
                                 </button>
                             </div>
-                        )}
                         {/* Author Portal — mobile, only for authors */}
                         {isAuthor && (
                             <div className="mt-2 border-t border-gray-100 pt-3">

@@ -19,10 +19,12 @@ interface CompanyEntry {
     name: string;
 }
 
+const normalizeName = (value: string) => value.trim().toLowerCase();
+
 const OnboardingFour = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
-    const { updateOnboardingData, completeOnboarding, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
+    const { onboardingData, updateOnboardingData, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
 
     useEffect(() => {
         if (isOnboardingCompleted) {
@@ -65,9 +67,20 @@ const OnboardingFour = () => {
                 { headers: { Authorization: `Bearer ${token}` } }
             );
             const results: Array<{ id: number; name: string }> = res.data.data ?? [];
-            // Store id→name mapping for later lookup
-            results.forEach((r) => roleIdMap.current.set(r.name, r.id));
-            setRoleSuggestions(results.map((r) => r.name));
+            const uniqueNames = new Map<string, string>();
+
+            // Store normalized name -> id and dedupe suggestion labels.
+            results.forEach((r) => {
+                const key = normalizeName(r.name);
+                if (!roleIdMap.current.has(key)) {
+                    roleIdMap.current.set(key, r.id);
+                }
+                if (!uniqueNames.has(key)) {
+                    uniqueNames.set(key, r.name);
+                }
+            });
+
+            setRoleSuggestions(Array.from(uniqueNames.values()));
         } catch {
             setRoleSuggestions([]);
         }
@@ -85,8 +98,19 @@ const OnboardingFour = () => {
                 { headers: { Authorization: `Bearer ${token}` } }
             );
             const results: Array<{ id: number; company_name: string }> = res.data.data ?? [];
-            results.forEach((c) => companyIdMap.current.set(c.company_name, c.id));
-            setCompanySuggestions(results.map((c) => c.company_name));
+            const uniqueNames = new Map<string, string>();
+
+            results.forEach((c) => {
+                const key = normalizeName(c.company_name);
+                if (!companyIdMap.current.has(key)) {
+                    companyIdMap.current.set(key, c.id);
+                }
+                if (!uniqueNames.has(key)) {
+                    uniqueNames.set(key, c.company_name);
+                }
+            });
+
+            setCompanySuggestions(Array.from(uniqueNames.values()));
         } catch {
             setCompanySuggestions([]);
         }
@@ -113,11 +137,18 @@ const OnboardingFour = () => {
             const token = await getToken();
             await axios.post(
                 `${API_BASE_URL}/api/auth/onboarding/preferences`,
-                { roles, companies },
+                {
+                    roles,
+                    companies,
+                    jobIntent: onboardingData.jobIntent,
+                    isActivelyLooking: onboardingData.jobIntent === 'actively_applying',
+                    isExploringOpportunities: onboardingData.jobIntent === 'exploring',
+                    notLookingRightNow: onboardingData.jobIntent === 'not_looking',
+                    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                },
                 { headers: { Authorization: `Bearer ${token}` } }
             );
             updateOnboardingData('preferences', { roles, companies });
-            await completeOnboarding();
             navigate('/onboarding/success');
         } catch {
             setApiError('Failed to save your preferences. Please try again.');
@@ -157,9 +188,9 @@ const OnboardingFour = () => {
                             chips={roles.map((r) => r.name)}
                             onAdd={(role) => {
                                 setRoles((prev) =>
-                                    prev.some((r) => r.name === role)
+                                    prev.some((r) => normalizeName(r.name) === normalizeName(role))
                                         ? prev
-                                        : [...prev, { id: roleIdMap.current.get(role) ?? null, name: role }]
+                                        : [...prev, { id: roleIdMap.current.get(normalizeName(role)) ?? null, name: role }]
                                 );
                             }}
                             onRemove={(role) => setRoles((prev) => prev.filter((r) => r.name !== role))}
@@ -175,9 +206,9 @@ const OnboardingFour = () => {
                             chips={companies.map((c) => c.name)}
                             onAdd={(company) => {
                                 setCompanies((prev) =>
-                                    prev.some((c) => c.name === company)
+                                    prev.some((c) => normalizeName(c.name) === normalizeName(company))
                                         ? prev
-                                        : [...prev, { id: companyIdMap.current.get(company) ?? null, name: company }]
+                                        : [...prev, { id: companyIdMap.current.get(normalizeName(company)) ?? null, name: company }]
                                 );
                             }}
                             onRemove={(company) => setCompanies((prev) => prev.filter((c) => c.name !== company))}

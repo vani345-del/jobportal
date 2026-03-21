@@ -31,10 +31,11 @@ export class UsersController {
             currentCompanyStartDate: user.current_company_start_date,
             university: user.university,
             industry: user.industry,
-            location: user.location,
             city: user.city,
             state: user.state,
             country: user.country,
+            // Computed location from city/state/country — no raw location column
+            location: [user.city, user.state, user.country].filter(Boolean).join(', ') || null,
             currentlyActiveOn: user.currently_active_on,
             websiteUrl: user.website_url,
             websiteLabel: user.website_label,

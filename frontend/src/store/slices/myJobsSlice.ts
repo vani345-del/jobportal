@@ -16,7 +16,6 @@ export interface JobWithDetails {
     offered: boolean;
     rejected: boolean;
     updatedOn: string;
-    rawJobPublicId: string | null;
     // Job details (directly on the entity)
     apiJobId: string | null;
     jobTitle: string;

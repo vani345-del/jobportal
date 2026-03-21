@@ -20,6 +20,128 @@ export interface JobFetchResult {
 export class JobsService {
   private readonly logger = new Logger(JobsService.name);
 
+  private normalizeCompanyName(name?: string | null): string {
+    return String(name || '').trim().toLowerCase();
+  }
+
+  private async getCompanyLogoMapByNames(names: string[]): Promise<Map<string, string>> {
+    const cleaned = Array.from(
+      new Set(
+        names
+          .map((n) => this.normalizeCompanyName(n))
+          .filter((n) => n.length > 0),
+      ),
+    );
+
+    if (cleaned.length === 0) return new Map();
+
+    const rows = await this.dataSource.query(
+      `
+        SELECT company_name, logo_url
+        FROM api.companies
+        WHERE company_name IS NOT NULL
+          AND logo_url IS NOT NULL
+          AND TRIM(logo_url) <> ''
+          AND LOWER(company_name) = ANY($1)
+      `,
+      [cleaned],
+    );
+
+    const map = new Map<string, string>();
+    for (const row of rows) {
+      const key = this.normalizeCompanyName(row.company_name);
+      if (key && row.logo_url && !map.has(key)) {
+        map.set(key, String(row.logo_url));
+      }
+    }
+
+    return map;
+  }
+
+  private async getCompanyLogoMapByIds(ids: number[]): Promise<Map<number, string>> {
+    const cleanedIds = Array.from(
+      new Set(ids.filter((id) => Number.isFinite(id) && id > 0)),
+    );
+
+    if (cleanedIds.length === 0) return new Map();
+
+    const rows = await this.dataSource.query(
+      `
+        SELECT id, logo_url
+        FROM api.companies
+        WHERE id = ANY($1)
+          AND logo_url IS NOT NULL
+          AND TRIM(logo_url) <> ''
+      `,
+      [cleanedIds],
+    );
+
+    const map = new Map<number, string>();
+    for (const row of rows) {
+      const id = Number(row.id);
+      if (id > 0 && row.logo_url && !map.has(id)) {
+        map.set(id, String(row.logo_url));
+      }
+    }
+
+    return map;
+  }
+
+  private async enrichMissingLogosInJobs(jobs: any[]): Promise<void> {
+    if (!jobs?.length) return;
+
+    const missingLogoCompanyNames: string[] = [];
+    const missingLogoCompanyIds: number[] = [];
+
+    for (const job of jobs) {
+      const companyName =
+        job?.company?.companyName ||
+        job?.company?.company_name ||
+        job?.company_name ||
+        '';
+      const companyId = Number(job?.company?.id || job?.company_id || 0);
+      const currentLogo =
+        job?.company?.logoUrl ||
+        job?.company?.logo_url ||
+        job?.companyLogoUrl ||
+        job?.company_logo_url ||
+        '';
+
+      if (companyName && !currentLogo) {
+        missingLogoCompanyNames.push(companyName);
+      }
+      if (companyId > 0 && !currentLogo) {
+        missingLogoCompanyIds.push(companyId);
+      }
+    }
+
+    if (missingLogoCompanyNames.length === 0 && missingLogoCompanyIds.length === 0) return;
+
+    const logoMapById = await this.getCompanyLogoMapByIds(missingLogoCompanyIds);
+    const logoMap = await this.getCompanyLogoMapByNames(missingLogoCompanyNames);
+    if (logoMapById.size === 0 && logoMap.size === 0) return;
+
+    for (const job of jobs) {
+      const companyName =
+        job?.company?.companyName ||
+        job?.company?.company_name ||
+        job?.company_name ||
+        '';
+      const companyId = Number(job?.company?.id || job?.company_id || 0);
+      const key = this.normalizeCompanyName(companyName);
+      const fallbackLogo =
+        (companyId > 0 ? logoMapById.get(companyId) : undefined) ||
+        (key ? logoMap.get(key) : undefined);
+      if (!fallbackLogo) continue;
+
+      if (!job.company) job.company = {};
+      if (!job.company.logoUrl) job.company.logoUrl = fallbackLogo;
+      if (!job.company.logo_url) job.company.logo_url = fallbackLogo;
+      if (!job.companyLogoUrl) job.companyLogoUrl = fallbackLogo;
+      if (!job.company_logo_url) job.company_logo_url = fallbackLogo;
+    }
+  }
+
   constructor(
     @InjectRepository(Company)
     private companyRepository: Repository<Company>,
@@ -337,35 +459,46 @@ export class JobsService {
         relations: ['company'],
       });
 
+      if (job && (!job.company?.logo_url || String(job.company.logo_url).trim() === '') && job.our_company_id) {
+        try {
+          const logoRow = await this.dataSource.query(
+            `SELECT logo_url FROM api.companies WHERE id = $1 LIMIT 1`,
+            [job.our_company_id],
+          );
+          const logo = logoRow?.[0]?.logo_url;
+          if (logo) {
+            if (!job.company) {
+              (job as any).company = { logo_url: logo };
+            } else {
+              job.company.logo_url = logo;
+            }
+          }
+        } catch {
+          // Ignore fallback failures and return job as-is
+        }
+      }
+
+      if (job) {
+        const wrapped = [{
+          company_name: job.company?.company_name,
+          company: {
+            companyName: job.company?.company_name,
+            logoUrl: job.company?.logo_url,
+            logo_url: job.company?.logo_url,
+          },
+        }];
+        await this.enrichMissingLogosInJobs(wrapped);
+        const enrichedLogo = wrapped[0]?.company?.logoUrl || wrapped[0]?.company?.logo_url;
+        if (enrichedLogo && job.company && !job.company.logo_url) {
+          job.company.logo_url = enrichedLogo;
+        }
+      }
+
       return job;
     } catch (error) {
       this.logger.error(`Error fetching job ${id}:`, error);
       throw error;
     }
-  }
-
-  /**
-   * Get a single job by public UUID with company information.
-   * Falls back to numeric ID lookup for backwards compatibility.
-   */
-  async getJobByPublicId(publicId: string): Promise<RawJob | null> {
-    // Try UUID lookup first
-    const byPublicId = await this.jobRepository.findOne({
-      where: { publicId, status: true },
-      relations: ['company'],
-    });
-    if (byPublicId) return byPublicId;
-
-    // Fallback: if the param looks like a numeric ID, try by primary key
-    const numericId = parseInt(publicId, 10);
-    if (!isNaN(numericId) && String(numericId) === publicId) {
-      return this.jobRepository.findOne({
-        where: { id: numericId, status: true },
-        relations: ['company'],
-      });
-    }
-
-    return null;
   }
 
   /**
@@ -638,11 +771,19 @@ export class JobsService {
     };
   } {
     // Transform each row to JobWithCompany format
-    const jobs = cursorRows.map((row) => ({
+    const jobs = cursorRows.map((row) => {
+      const resolvedLogoUrl =
+        row.logo_url ||
+        row.logoUrl ||
+        row.company_logo_url ||
+        row.companyLogoUrl ||
+        row.company_logo ||
+        null;
+
+      return ({
       // Job fields - map snake_case to camelCase
       // Prioritize raw_job_pk (serial ID) or id from the table
       id: row.raw_job_pk || row.id || row.job_id,
-      publicId: row.public_id || null,
       rawJobPk: row.raw_job_pk,
       apiJobId: row.api_job_id,
       jobLink: row.job_link,
@@ -707,18 +848,22 @@ export class JobsService {
       featured: row.featured,
       updatedOn: row.updated_on,
       createdOn: row.created_on,
+      companyLogoUrl: resolvedLogoUrl,
+      company_logo_url: resolvedLogoUrl,
 
       // Nested company object
       company: {
         id: row.company_id,
         companyName: row.company_name,
-        logoUrl: row.logo_url,
+        logoUrl: resolvedLogoUrl,
+        logo_url: resolvedLogoUrl,
         companySize: row.company_size?.toString() || '',
         companyIndustry: row.company_industry,
         website: row.website,
         description: row.about_company || '',
       },
-    }));
+    });
+    });
 
     // Calculate pagination metadata
     const totalPages = Math.ceil(totalCount / pageSize);
@@ -809,27 +954,7 @@ export class JobsService {
         pageSize,
       );
 
-      // Enrich jobs with publicId from api.raw_jobs (SP cursor may not include it)
-      const rawJobIds = response.jobs.map(j => j.id).filter(Boolean);
-      if (rawJobIds.length > 0) {
-        try {
-          const publicIdRows = await this.dataSource.query(
-            `SELECT id, public_id FROM api.raw_jobs WHERE id = ANY($1)`,
-            [rawJobIds],
-          );
-          const publicIdMap = new Map<number, string>();
-          for (const r of publicIdRows) {
-            if (r.public_id) publicIdMap.set(Number(r.id), r.public_id);
-          }
-          for (const job of response.jobs) {
-            if (!job.publicId && publicIdMap.has(Number(job.id))) {
-              job.publicId = publicIdMap.get(Number(job.id))!;
-            }
-          }
-        } catch {
-          // public_id column not yet migrated — skip enrichment silently
-        }
-      }
+      await this.enrichMissingLogosInJobs(response.jobs);
 
       return {
         success: true,

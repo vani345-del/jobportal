@@ -390,10 +390,10 @@ describe('JobsService - Sort Column Validation', () => {
     });
 });
 
-// ─── PublicId property tests ────────────────────────────────────────────────
+// ─── Id-based job lookup property tests ─────────────────────────────────────
 import * as fc from 'fast-check';
 
-describe('JobsService - PublicId property tests', () => {
+describe('JobsService - Id lookup property tests', () => {
     let service: JobsService;
     let mockJobRepository: any;
 
@@ -433,25 +433,25 @@ describe('JobsService - PublicId property tests', () => {
         service = module.get<JobsService>(JobsService);
     });
 
-    // Feature: uuid-public-ids-company-filters, Property 2: PublicId lookup round-trip
-    it('Property 2: getJobByPublicId returns the job whose publicId matches', async () => {
+    // Feature: job-id-routing, Property 2: ID lookup round-trip
+    it('Property 2: getJobById returns the job whose id matches', async () => {
         await fc.assert(
-            fc.asyncProperty(fc.uuid(), fc.integer({ min: 1, max: 9999 }), async (publicId, id) => {
-                const fakeJob = { id, publicId, status: true } as any;
+            fc.asyncProperty(fc.integer({ min: 1, max: 9999 }), async (id) => {
+                const fakeJob = { id, status: true } as any;
                 mockJobRepository.findOne.mockResolvedValue(fakeJob);
-                const result = await service.getJobByPublicId(publicId);
-                return result?.id === id && result?.publicId === publicId;
+                const result = await service.getJobById(id);
+                return result?.id === id;
             }),
             { numRuns: 100 },
         );
     });
 
-    // Feature: uuid-public-ids-company-filters, Property 3: 404 on unknown publicId
-    it('Property 3: getJobByPublicId returns null for unknown publicId', async () => {
+    // Feature: job-id-routing, Property 3: null on unknown id
+    it('Property 3: getJobById returns null for unknown id', async () => {
         await fc.assert(
-            fc.asyncProperty(fc.uuid(), async (unknownId) => {
+            fc.asyncProperty(fc.integer({ min: 1, max: 9999 }), async (unknownId) => {
                 mockJobRepository.findOne.mockResolvedValue(null);
-                const result = await service.getJobByPublicId(unknownId);
+                const result = await service.getJobById(unknownId);
                 return result === null;
             }),
             { numRuns: 100 },

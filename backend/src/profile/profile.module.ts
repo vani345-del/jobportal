@@ -6,6 +6,7 @@ import { ProjectService } from './services/project.service';
 import { EducationService } from './services/education.service';
 import { CertificationService } from './services/certification.service';
 import { PublicationService } from './services/publication.service';
+import { WorkAuthorizationService } from './services/work-authorization.service';
 import { Experience } from './entities/experience.entity';
 import { Project } from './entities/project.entity';
 import { Education } from './entities/education.entity';
@@ -36,7 +37,7 @@ import { UsersModule } from '../users/users.module';
         UsersModule,
     ],
     controllers: [ProfileController],
-    providers: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService, DegreeService, FieldOfStudyService, JobRoleService],
-    exports: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService, DegreeService, FieldOfStudyService, JobRoleService],
+    providers: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService, DegreeService, FieldOfStudyService, JobRoleService, WorkAuthorizationService],
+    exports: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService, DegreeService, FieldOfStudyService, JobRoleService, WorkAuthorizationService],
 })
 export class ProfileModule { }

@@ -8,15 +8,43 @@ import {
   ParseIntPipe,
   Body,
   Post,
+  Res,
 } from '@nestjs/common';
 import { CompaniesService } from '../services/companies.service';
 import { CreateReviewDto } from '../../schedulingjobs/jobs/dto/create-review.dto';
 import { CreateBenefitsSubmissionDto } from '../dto/create-benefits-submission.dto';
 import { CreateCompanySalaryDto } from '../dto/create-company-salary.dto';
+import type { Response } from 'express';
 
 @Controller('companies')
 export class CompaniesController {
   constructor(private readonly companiesService: CompaniesService) { }
+
+  @Get('logo-proxy')
+  async getLogoProxy(@Query('url') url: string, @Res() res: Response) {
+    try {
+      if (!url) {
+        throw new HttpException(
+          { success: false, message: 'Missing logo url' },
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      const { buffer, contentType } = await this.companiesService.fetchLogoBinary(url);
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.send(buffer);
+    } catch (error: any) {
+      throw new HttpException(
+        {
+          success: false,
+          message: 'Failed to fetch logo',
+          error: error?.message || 'Unknown error',
+        },
+        HttpStatus.BAD_GATEWAY,
+      );
+    }
+  }
 
   /**
    * Get all companies with pagination and filters
@@ -336,20 +364,12 @@ export class CompaniesController {
   }
 
   /**
-   * Get company details by publicId
+   * Get company details by numeric id
    */
-  @Get(':publicId')
-  async getCompanyByPublicId(@Param('publicId') publicId: string) {
+  @Get(':id')
+  async getCompanyById(@Param('id', ParseIntPipe) companyId: number) {
     try {
-      console.log(`[CompaniesController] getCompanyByPublicId called with publicId: ${publicId}`);
-      const internalId = await this.companiesService.getCompanyByPublicId(publicId);
-      if (!internalId) {
-        throw new HttpException(
-          { success: false, message: 'Company not found' },
-          HttpStatus.NOT_FOUND,
-        );
-      }
-      const result = await this.companiesService.getCompanyDetails(internalId);
+      const result = await this.companiesService.getCompanyDetails(companyId);
       return { success: true, data: result.company, jobCount: result.jobCount };
     } catch (error) {
       if (error instanceof HttpException) throw error;

@@ -6,5 +6,11 @@ export class WorkAuthorizationType {
     id: number;
 
     @Column()
+    code: string;
+
+    @Column()
     name: string;
+
+    @Column({ nullable: true })
+    country: string;
 }

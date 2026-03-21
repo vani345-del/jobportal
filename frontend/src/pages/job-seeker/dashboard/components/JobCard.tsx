@@ -13,7 +13,6 @@ function formatSalary(min?: number, max?: number): string | null {
 export default function JobCard(props: DashboardJob) {
     const {
         id,
-        publicId,
         title,
         company,
         companyLogo,
@@ -35,11 +34,11 @@ export default function JobCard(props: DashboardJob) {
         <div
             role="button"
             tabIndex={0}
-            onClick={() => navigate(`/jobs/${publicId || id}`)}
+            onClick={() => navigate(`/jobs/${id}`)}
             onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    navigate(`/jobs/${publicId || id}`);
+                    navigate(`/jobs/${id}`);
                 }
             }}
             className="bg-white rounded-2xl border border-gray-100 p-4 md:p-5 min-w-[260px] max-w-[300px] flex-shrink-0 snap-start cursor-pointer hover:shadow-md hover:-translate-y-1 transition-all group"

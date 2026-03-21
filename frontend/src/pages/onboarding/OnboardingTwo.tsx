@@ -5,7 +5,7 @@ import { useOnboarding } from '../../context/OnboardingContext';
 import { API_BASE_URL } from '../../config/api';
 import ProgressBar from '../../components/onboarding/ProgressBar';
 import OnboardingHeader from '../../components/onboarding/OnboardingHeader';
-import LocationInput from '../../components/job-seeker/common/LocationInput';
+import FullAddressInput from '../../components/job-seeker/common/FullAddressInput';
 import ChipInput from '../../components/ChipInput';
 import axios from 'axios';
 import logo from '../../assets/blacklogo1.png';
@@ -20,11 +20,18 @@ export function validateDateRange(startDate: string, expiryDate: string): string
 
 const VISA_OPTIONS = ['F-1', 'OPT', 'H-1B', 'Green Card', 'Citizen', 'TN', 'L-1', 'Other'];
 
+type WorkAuthorizationType = {
+    id: number;
+    code?: string;
+    name: string;
+    country?: string;
+};
+
 // Task 5.1: OnboardingTwo with all required local state
 const OnboardingTwo = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
-    const { updateOnboardingData, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
+    const { onboardingData, updateOnboardingData, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
 
     useEffect(() => {
         if (isOnboardingCompleted) {
@@ -52,9 +59,30 @@ const OnboardingTwo = () => {
     const [startDate, setStartDate] = useState('');
     const [expiryDate, setExpiryDate] = useState('');
     const [requiresH1b, setRequiresH1b] = useState(false);
+    const [workAuthTypes, setWorkAuthTypes] = useState<WorkAuthorizationType[]>([]);
     const [dateError, setDateError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [apiError, setApiError] = useState('');
+
+    useEffect(() => {
+        const loadWorkAuthTypes = async () => {
+            try {
+                const token = await getToken();
+                if (!token) return;
+
+                const response = await axios.get(`${API_BASE_URL}/api/profile/work-authorizations/types`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+
+                const rows = Array.isArray(response.data) ? response.data : [];
+                setWorkAuthTypes(rows);
+            } catch {
+                setWorkAuthTypes([]);
+            }
+        };
+
+        loadWorkAuthTypes();
+    }, [getToken]);
 
     // Task 3.7: handleNext — validate, call backend, update context, navigate
     const handleNext = async () => {
@@ -67,11 +95,22 @@ const OnboardingTwo = () => {
         setApiError('');
         try {
             const token = await getToken();
+
+            const selectedVisaTypeIds = visaStatuses
+                .map((selectedName) => workAuthTypes.find((type) => type.name === selectedName)?.id)
+                .filter((id): id is number => typeof id === 'number');
+
             await axios.post(
                 `${API_BASE_URL}/api/auth/onboarding/work-auth`,
                 {
+                    jobIntent: onboardingData.jobIntent,
+                    isActivelyLooking: onboardingData.jobIntent === 'actively_applying',
+                    isExploringOpportunities: onboardingData.jobIntent === 'exploring',
+                    notLookingRightNow: onboardingData.jobIntent === 'not_looking',
+                    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                     location: locationObj,
                     visaStatuses,
+                    visaTypeIds: selectedVisaTypeIds,
                     startDate,
                     expiryDate,
                     requiresH1bSponsorship: requiresH1b,
@@ -136,7 +175,7 @@ const OnboardingTwo = () => {
                         <label className="block text-sm font-medium text-gray-700 mb-1">
                             Where are you currently located
                         </label>
-                        <LocationInput
+                        <FullAddressInput
                             value={location}
                             onChange={(val, placeObj) => {
                                 setLocation(val);
@@ -147,10 +186,12 @@ const OnboardingTwo = () => {
                                         state: placeObj.state,
                                         country: placeObj.country,
                                     });
+                                } else {
+                                    // User typed manually — clear structured data until they pick a suggestion
+                                    setLocationObj(null);
                                 }
                             }}
                             placeholder="Eg: Austin, TX, United States"
-                            type="full"
                         />
                     </div>
 
@@ -166,7 +207,7 @@ const OnboardingTwo = () => {
                         onRemove={(val) =>
                             setVisaStatuses((prev) => prev.filter((s) => s !== val))
                         }
-                        predefinedOptions={VISA_OPTIONS}
+                        predefinedOptions={workAuthTypes.length > 0 ? workAuthTypes.map((type) => type.name) : VISA_OPTIONS}
                         placeholder="Select or type a visa status"
                     />
 

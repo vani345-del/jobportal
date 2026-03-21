@@ -13,13 +13,13 @@ export class Certification {
     @JoinColumn({ name: 'resume_id' })
     resume: Resume;
 
-    @Column({ name: 'name', type: 'varchar', nullable: true })
+    @Column({ name: 'name', type: 'varchar', nullable: false })
     name: string;
 
-    @Column({ name: 'issuer', type: 'varchar', nullable: true })
+    @Column({ name: 'issuer', type: 'varchar', nullable: false })
     issuer: string;
 
-    @Column({ name: 'issue_date', type: 'date', nullable: true })
+    @Column({ name: 'issue_date', type: 'date', nullable: false })
     issue_date: Date;
 
     @Column({ name: 'expiry_date', type: 'date', nullable: true })

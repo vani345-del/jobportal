@@ -28,7 +28,8 @@ export function useMyJobs(tab: TabType) {
             }
         };
         loadData();
-    }, [tab, dispatch, getToken]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tab, dispatch]);
 
     const filteredJobs = useMemo(() => {
         return filterJobsByTab(jobs, tab);

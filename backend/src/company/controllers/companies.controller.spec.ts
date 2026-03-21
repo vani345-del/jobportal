@@ -13,7 +13,6 @@ const mockCompaniesService = {
     suggestJobTitles: jest.fn().mockResolvedValue(['Software Engineer']),
     getJobFunctions: jest.fn().mockResolvedValue(['Engineering']),
     getIndustries: jest.fn().mockResolvedValue([{ id: 1, industry_name: 'Tech' }]),
-    getCompanyByPublicId: jest.fn().mockResolvedValue(42),
     getCompanyDetails: jest.fn().mockResolvedValue({ company: { id: 42 }, jobCount: 5 }),
     getAllCompanies: jest.fn().mockResolvedValue({ data: [], page: 1, limit: 12, total: 0, pages: 0 }),
     getFeaturedCompanies: jest.fn().mockResolvedValue([]),
@@ -51,14 +50,14 @@ describe('CompaniesController - route ordering', () => {
     });
 
     describe('GET /companies/suggest/names', () => {
-        it('routes to suggestCompanyNames, NOT getCompanyByPublicId', async () => {
+        it('routes to suggestCompanyNames, NOT getCompanyDetails', async () => {
             const response = await request(app.getHttpServer())
                 .get('/companies/suggest/names')
                 .query({ q: 'test' });
 
             expect(response.status).toBe(200);
             expect(mockCompaniesService.suggestCompanyNames).toHaveBeenCalledTimes(1);
-            expect(mockCompaniesService.getCompanyByPublicId).not.toHaveBeenCalled();
+            expect(mockCompaniesService.getCompanyDetails).not.toHaveBeenCalled();
         });
 
         it('calls suggestCompanyNames with q="test"', async () => {
@@ -79,54 +78,54 @@ describe('CompaniesController - route ordering', () => {
     });
 
     describe('GET /companies/suggest/locations', () => {
-        it('routes to suggestLocations, NOT getCompanyByPublicId', async () => {
+        it('routes to suggestLocations, NOT getCompanyDetails', async () => {
             await request(app.getHttpServer())
                 .get('/companies/suggest/locations')
                 .query({ q: 'new' });
 
             expect(mockCompaniesService.suggestLocations).toHaveBeenCalledTimes(1);
-            expect(mockCompaniesService.getCompanyByPublicId).not.toHaveBeenCalled();
+            expect(mockCompaniesService.getCompanyDetails).not.toHaveBeenCalled();
         });
     });
 
     describe('GET /companies/suggest/job-titles', () => {
-        it('routes to suggestJobTitles, NOT getCompanyByPublicId', async () => {
+        it('routes to suggestJobTitles, NOT getCompanyDetails', async () => {
             await request(app.getHttpServer())
                 .get('/companies/suggest/job-titles')
                 .query({ q: 'eng' });
 
             expect(mockCompaniesService.suggestJobTitles).toHaveBeenCalledTimes(1);
-            expect(mockCompaniesService.getCompanyByPublicId).not.toHaveBeenCalled();
+            expect(mockCompaniesService.getCompanyDetails).not.toHaveBeenCalled();
         });
     });
 
     describe('GET /companies/filter-options/job-functions', () => {
-        it('routes to getJobFunctions, NOT getCompanyByPublicId', async () => {
+        it('routes to getJobFunctions, NOT getCompanyDetails', async () => {
             await request(app.getHttpServer())
                 .get('/companies/filter-options/job-functions');
 
             expect(mockCompaniesService.getJobFunctions).toHaveBeenCalledTimes(1);
-            expect(mockCompaniesService.getCompanyByPublicId).not.toHaveBeenCalled();
+            expect(mockCompaniesService.getCompanyDetails).not.toHaveBeenCalled();
         });
     });
 
     describe('GET /companies/filter-options/industries', () => {
-        it('routes to getFilterIndustries (getIndustries), NOT getCompanyByPublicId', async () => {
+        it('routes to getFilterIndustries (getIndustries), NOT getCompanyDetails', async () => {
             await request(app.getHttpServer())
                 .get('/companies/filter-options/industries');
 
             expect(mockCompaniesService.getIndustries).toHaveBeenCalledTimes(1);
-            expect(mockCompaniesService.getCompanyByPublicId).not.toHaveBeenCalled();
+            expect(mockCompaniesService.getCompanyDetails).not.toHaveBeenCalled();
         });
     });
 
-    describe('GET /companies/:publicId', () => {
-        it('routes to getCompanyByPublicId for a UUID-like path segment', async () => {
-            const publicId = 'some-uuid-1234';
+    describe('GET /companies/:id', () => {
+        it('routes to getCompanyDetails for a numeric id path segment', async () => {
+            const id = 42;
             await request(app.getHttpServer())
-                .get(`/companies/${publicId}`);
+                .get(`/companies/${id}`);
 
-            expect(mockCompaniesService.getCompanyByPublicId).toHaveBeenCalledWith(publicId);
+            expect(mockCompaniesService.getCompanyDetails).toHaveBeenCalledWith(id);
             expect(mockCompaniesService.suggestCompanyNames).not.toHaveBeenCalled();
         });
     });

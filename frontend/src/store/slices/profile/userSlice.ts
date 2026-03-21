@@ -7,12 +7,14 @@ import { getApiUrl, API_ENDPOINTS } from '../../../config/api';
 interface UserState {
     profile: User | null;
     status: 'idle' | 'loading' | 'succeeded' | 'failed';
+    updateStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
     error: string | null;
 }
 
 const initialState: UserState = {
     profile: null,
     status: 'idle',
+    updateStatus: 'idle',
     error: null,
 };
 
@@ -96,18 +98,16 @@ const userSlice = createSlice({
             state.error = action.payload as string;
         });
 
-        // Update User Profile
+        // Update User Profile — use updateStatus, never touch status so page doesn't re-render loading
         builder.addCase(updateUserProfile.pending, (state) => {
-            state.status = 'loading';
+            state.updateStatus = 'loading';
         });
         builder.addCase(updateUserProfile.fulfilled, (state, action: PayloadAction<User>) => {
-            state.status = 'succeeded';
-            // Optimistically update or just replace specific fields if needed
-            // But since the backend returns the updated user, we just replace it.
+            state.updateStatus = 'succeeded';
             state.profile = action.payload;
         });
         builder.addCase(updateUserProfile.rejected, (state, action) => {
-            state.status = 'failed';
+            state.updateStatus = 'failed';
             state.error = action.payload as string;
         });
     }

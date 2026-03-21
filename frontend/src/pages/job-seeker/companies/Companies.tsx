@@ -361,7 +361,6 @@ const FeaturedCarousel: React.FC<FeaturedCarouselProps> = ({ companies }) => {
 
 const Companies = () => {
     const dispatch = useDispatch<AppDispatch>();
-    const { profile } = useSelector((state: RootState) => state.user);
     const {
         companies,
         featuredCompanies,
@@ -378,11 +377,10 @@ const Companies = () => {
 
     // Load featured companies and industries on mount
     useEffect(() => {
-        if (!profile?.id) return;
         dispatch(fetchFeaturedCompanies({ limit: 6 }));
         dispatch(fetchIndustries());
         dispatch(fetchCompanies({ page: 1, limit: 12, sortBy: 'recent' }));
-    }, [dispatch, profile?.id]);
+    }, [dispatch]);
 
     // Unified filter change handler
     const handleFilterChange = (params: {
@@ -529,7 +527,7 @@ const Companies = () => {
                         )}
 
                         {/* Empty State */}
-                        {status !== 'loading' && companies.length === 0 && (
+                        {status === 'succeeded' && companies.length === 0 && (
                             <div className="text-center py-12 bg-white rounded-2xl border border-gray-100">
                                 <p className="text-gray-500">No companies found matching your criteria.</p>
                             </div>

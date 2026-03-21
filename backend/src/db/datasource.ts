@@ -20,6 +20,11 @@ import { Degree } from '../profile/entities/degree.entity';
 import { FieldOfStudy } from '../profile/entities/field-of-study.entity';
 import { Industry } from '../profile/entities/industry.entity';
 import { JobRole } from '../profile/entities/job-role.entity';
+import { WorkAuthorizationType } from '../profile/entities/work-authorization-type.entity';
+import { UserWorkAuthorization } from '../profile/entities/user-work-authorization.entity';
+import { UserWorkAuthSummary } from '../profile/entities/user-work-auth-summary.entity';
+import { UserTargetRole } from '../profile/entities/user-target-role.entity';
+import { UserTargetCompany } from '../profile/entities/user-target-company.entity';
 import { Company } from '../schedulingjobs/jobs/entities/company.entity';
 import { RawJob } from '../schedulingjobs/jobs/entities/raw-job.entity';
 import { CompanyReview } from '../schedulingjobs/jobs/entities/company-review.entity';
@@ -39,15 +44,6 @@ import { Follower } from '../resources/entities/follower.entity';
 import { ListPost } from '../resources/entities/list-post.entity';
 import { ListItem } from '../resources/entities/list-item.entity';
 import { JobMatchResult } from '../job-match/entities/job-match-result.entity';
-import { WorkAuthorizationType } from '../profile/entities/work-authorization-type.entity';
-import { UserWorkAuthorization } from '../profile/entities/user-work-authorization.entity';
-import { UserWorkAuthSummary } from '../profile/entities/user-work-auth-summary.entity';
-import { UserTargetRole } from '../profile/entities/user-target-role.entity';
-import { UserTargetCompany } from '../profile/entities/user-target-company.entity';
-import { ReferralClick } from '../users/entities/referral-click.entity';
-import { Transaction } from '../billing/entities/transaction.entity';
-import { ReportJob } from '../report-job/entities/report-job.entity';
-import { ConfigKey } from '../config/entities/config-key.entity';
 
 config();
 
@@ -90,12 +86,17 @@ export const connectionSource = new DataSource({
     ProfileSkill,
     Degree,
     // Added SubscriptionConfiguration entity
-    SubscriptionConfiguration,
+      SubscriptionConfiguration,
     // Added Referral entity
     Referral,
     FieldOfStudy,
     Industry,
     JobRole,
+    WorkAuthorizationType,
+    UserWorkAuthorization,
+    UserWorkAuthSummary,
+    UserTargetRole,
+    UserTargetCompany,
     Company,
     RawJob,
     CompanyReview,
@@ -115,15 +116,6 @@ export const connectionSource = new DataSource({
     ListPost,
     ListItem,
     JobMatchResult,
-    WorkAuthorizationType,
-    UserWorkAuthorization,
-    UserWorkAuthSummary,
-    UserTargetRole,
-    UserTargetCompany,
-    ReferralClick,
-    Transaction,
-    ReportJob,
-    ConfigKey,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development

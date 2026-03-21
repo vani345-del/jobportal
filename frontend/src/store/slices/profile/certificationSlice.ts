@@ -18,11 +18,19 @@ export const fetchCertifications = createAsyncThunk('certification/fetchCertific
 
 export const createCertification = createAsyncThunk('certification/createCertification', async ({ token, data }: { token: string; data: Partial<Certification> }, { rejectWithValue }) => {
     try {
+        console.log('=== REDUX SLICE DEBUG ===');
+        console.log('Data received in slice:', data);
+        console.log('About to POST to:', API_URL);
+        console.log('========================');
+
         const response = await axios.post(API_URL, data, {
             headers: { Authorization: `Bearer ${token}` }
         });
         return response.data as Certification;
     } catch (error: any) {
+        console.error('=== REDUX SLICE ERROR ===');
+        console.error('Error response:', error.response?.data);
+        console.error('========================');
         return rejectWithValue(error.response?.data || 'Failed to create certification');
     }
 });

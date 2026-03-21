@@ -168,18 +168,19 @@ export const ResumeEditor: React.FC = () => {
 
                 // Transform API response to ResumeContent format
                 const user = (resume.user || {}) as any;
+                const r = resume as any;
                 const resumeContent: ResumeContent = {
                     personal_info: {
                         // Prefer resume-own columns; fall back to user profile only if resume column is empty
-                        first_name: resume.first_name || user.first_name || '',
-                        last_name: resume.last_name || user.last_name || '',
+                        first_name: r.first_name || user.first_name || '',
+                        last_name: r.last_name || user.last_name || '',
                         headline: resume.headline || user.current_position || '',
-                        phone: resume.mobile_no || user.contact_number || '',
-                        email: resume.email || user.email || '',
-                        linkedin: resume.linkedin_url || user.linkedin_url || '',
-                        github: resume.github_url || user.github_url || '',
-                        website: resume.website_url || user.website_url || '',
-                        address: resume.city || user.location || '',
+                        phone: r.mobile_no || user.contact_number || '',
+                        email: r.email || user.email || '',
+                        linkedin: r.linkedin_url || user.linkedin_url || '',
+                        github: r.github_url || user.github_url || '',
+                        website: r.website_url || user.website_url || '',
+                        address: r.city || [user.city, user.state, user.country].filter(Boolean).join(', ') || '',
                     },
                     summary: resume.about || '',
                     experiences: (resume.experiences || []).map((exp: any) => ({
@@ -364,18 +365,19 @@ export const ResumeEditor: React.FC = () => {
             const response = await resumeBuilderApi.fetchResume(resumeId, token);
             const resume = response.data.data;
             const user = (resume.user || {}) as any;
+            const r = resume as any;
             const dbContent: ResumeContent = {
                 personal_info: {
                     // Prefer resume-own columns; fall back to user profile only if resume column is empty
-                    first_name: resume.first_name || user.first_name || '',
-                    last_name: resume.last_name || user.last_name || '',
+                    first_name: r.first_name || user.first_name || '',
+                    last_name: r.last_name || user.last_name || '',
                     headline: resume.headline || user.current_position || '',
-                    phone: resume.mobile_no || user.contact_number || '',
-                    email: resume.email || user.email || '',
-                    linkedin: resume.linkedin_url || user.linkedin_url || '',
-                    github: resume.github_url || user.github_url || '',
-                    website: resume.website_url || user.website_url || '',
-                    address: resume.city || user.location || '',
+                    phone: r.mobile_no || user.contact_number || '',
+                    email: r.email || user.email || '',
+                    linkedin: r.linkedin_url || user.linkedin_url || '',
+                    github: r.github_url || user.github_url || '',
+                    website: r.website_url || user.website_url || '',
+                    address: r.city || user.location || '',
                 },
                 summary: resume.about || '',
                 experiences: (resume.experiences || []).map((exp: any) => ({

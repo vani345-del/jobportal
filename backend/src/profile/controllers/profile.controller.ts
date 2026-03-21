@@ -1,4 +1,6 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, Query, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ConfigService } from '@nestjs/config';
 import { ExperienceService } from '../services/experience.service';
 import { CreateExperienceDto } from '../dto/experience/create-experience.dto';
 import { UpdateExperienceDto } from '../dto/experience/update-experience.dto';
@@ -15,6 +17,7 @@ import { UpdateCertificationDto } from '../dto/certification/update-certificatio
 import { PublicationService } from '../services/publication.service';
 import { CreatePublicationDto } from '../dto/publication/create-publication.dto';
 import { UpdatePublicationDto } from '../dto/publication/update-publication.dto';
+import { WorkAuthorizationService } from '../services/work-authorization.service';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
 import { UsersService } from '../../users/users.service';
 import { Resume } from '../entities/resume.entity';
@@ -24,6 +27,8 @@ import { ProfileSkill } from '../entities/profile-skill.entity';
 import { IndustryService } from '../services/industry.service';
 import { DegreeService } from '../services/degree.service';
 import { FieldOfStudyService } from '../services/field-of-study.service';
+import type { Multer } from 'multer';
+import { v2 as cloudinary } from 'cloudinary';
 
 @Controller('profile')
 @UseGuards(ClerkAuthGuard)
@@ -35,13 +40,23 @@ export class ProfileController {
         private readonly certificationService: CertificationService,
         private readonly publicationService: PublicationService,
         private readonly skillsService: SkillsService,
+        private readonly workAuthorizationService: WorkAuthorizationService,
         private readonly usersService: UsersService,
+        private readonly configService: ConfigService,
         private readonly industryService: IndustryService,
         private readonly degreeService: DegreeService,
         private readonly fieldOfStudyService: FieldOfStudyService,
         @InjectRepository(Resume)
         private readonly resumeRepository: Repository<Resume>,
     ) {
+        const cloudName = this.configService.get<string>('CLOUDINARY_CLOUD_NAME');
+        const apiKey = this.configService.get<string>('CLOUDINARY_API_KEY');
+        const apiSecret = this.configService.get<string>('CLOUDINARY_API_SECRET');
+
+        if (cloudName && apiKey && apiSecret) {
+            cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret });
+        }
+
         console.log('ProfileController initialized');
     }
 
@@ -239,6 +254,12 @@ export class ProfileController {
 
     @Post('certifications')
     async createCertification(@Req() req: any, @Body() createCertificationDto: CreateCertificationDto) {
+        console.log('=== BACKEND CONTROLLER DEBUG ===');
+        console.log('Received DTO:', createCertificationDto);
+        console.log('DTO keys:', Object.keys(createCertificationDto));
+        console.log('DTO values:', Object.values(createCertificationDto));
+        console.log('===============================');
+
         const clerkId = req.user.sub;
         const user = await this.usersService.findByClerkId(clerkId);
         if (!user) throw new Error('User not found');
@@ -292,6 +313,13 @@ export class ProfileController {
 
     @Post('publications')
     async createPublication(@Req() req: any, @Body() createPublicationDto: CreatePublicationDto) {
+        console.log('=== CREATE PUBLICATION DEBUG ===');
+        console.log('Received DTO:', createPublicationDto);
+        console.log('DTO keys:', Object.keys(createPublicationDto));
+        console.log('DTO type:', typeof createPublicationDto);
+        console.log('DTO JSON:', JSON.stringify(createPublicationDto));
+        console.log('===============================');
+        
         const clerkId = req.user.sub;
         const user = await this.usersService.findByClerkId(clerkId);
         if (!user) throw new Error('User not found');
@@ -322,6 +350,12 @@ export class ProfileController {
 
     @Patch('publications/:id')
     async updatePublication(@Req() req: any, @Param('id') id: string, @Body() updatePublicationDto: UpdatePublicationDto) {
+        console.log('=== UPDATE PUBLICATION DEBUG ===');
+        console.log('Publication ID:', id);
+        console.log('Received DTO:', updatePublicationDto);
+        console.log('DTO JSON:', JSON.stringify(updatePublicationDto));
+        console.log('===============================');
+        
         const clerkId = req.user.sub;
         const user = await this.usersService.findByClerkId(clerkId);
         if (!user) throw new Error('User not found');
@@ -339,6 +373,70 @@ export class ProfileController {
 
         await this.publicationService.remove(+id, resume.id);
         return { message: 'Publication deleted successfully' };
+    }
+
+    // ===== WORK AUTHORIZATION ENDPOINTS =====
+
+    @Post('work-authorizations')
+    async createWorkAuthorization(@Req() req: any, @Body() body: any) {
+        const clerkId = req.user.sub;
+        const user = await this.usersService.findByClerkId(clerkId);
+        if (!user) throw new Error('User not found');
+
+        const workAuth = await this.workAuthorizationService.createWorkAuthorization(
+            user.id,
+            body.wa_type_id,
+            body.start_date ? new Date(body.start_date) : undefined,
+            body.end_date ? new Date(body.end_date) : undefined,
+            body.source,
+        );
+
+        return workAuth;
+    }
+
+    @Get('work-authorizations')
+    async getWorkAuthorizations(@Req() req: any) {
+        const clerkId = req.user.sub;
+        const user = await this.usersService.findByClerkId(clerkId);
+        if (!user) throw new Error('User not found');
+
+        const workAuths = await this.workAuthorizationService.getWorkAuthorizations(user.id);
+        return workAuths;
+    }
+
+    @Get('work-authorizations/types')
+    async getWorkAuthorizationTypes() {
+        const types = await this.workAuthorizationService.getWorkAuthorizationTypes();
+        return types;
+    }
+
+    @Patch('work-authorizations/:id')
+    async updateWorkAuthorization(@Req() req: any, @Param('id') id: string, @Body() body: any) {
+        const clerkId = req.user.sub;
+        const user = await this.usersService.findByClerkId(clerkId);
+        if (!user) throw new Error('User not found');
+
+        const workAuth = await this.workAuthorizationService.updateWorkAuthorization(
+            +id,
+            user.id,
+            body.wa_type_id,
+            body.start_date ? new Date(body.start_date) : undefined,
+            body.end_date ? new Date(body.end_date) : undefined,
+            body.source,
+            body.is_active,
+        );
+
+        return workAuth;
+    }
+
+    @Delete('work-authorizations/:id')
+    async deleteWorkAuthorization(@Req() req: any, @Param('id') id: string) {
+        const clerkId = req.user.sub;
+        const user = await this.usersService.findByClerkId(clerkId);
+        if (!user) throw new Error('User not found');
+
+        await this.workAuthorizationService.deleteWorkAuthorization(+id, user.id);
+        return { message: 'Work authorization deleted successfully' };
     }
 
     // ===== SKILLS ENDPOINTS =====
@@ -389,5 +487,46 @@ export class ProfileController {
     @Get('master/fields-of-study')
     async getMasterFieldsOfStudy() {
         return this.fieldOfStudyService.findAll();
+    }
+
+    @UseInterceptors(FileInterceptor('file'))
+    @Post('upload-avatar')
+    async uploadAvatar(@Req() req: any, @UploadedFile() file: Multer.File) {
+        if (!file) {
+            throw new BadRequestException('No file uploaded');
+        }
+
+        const clerkId = req.user.sub;
+        const user = await this.usersService.findByClerkId(clerkId);
+        if (!user) throw new Error('User not found');
+
+        const avatarUrl = await this.uploadToCloudinary(file);
+        await this.usersService.updateProfile(clerkId, { avatar: avatarUrl });
+
+        return { message: 'Avatar uploaded successfully', avatarUrl };
+    }
+
+    private async uploadToCloudinary(file: Multer.File): Promise<string> {
+        return new Promise((resolve, reject) => {
+            const uploadStream = cloudinary.uploader.upload_stream(
+                {
+                    folder: 'avatars',
+                    resource_type: 'image',
+                    public_id: `avatar_${Date.now()}_${file.originalname.replace(/\.[^/.]+$/, '')}`,
+                },
+                (error, result) => {
+                    if (error) {
+                        console.error(`Cloudinary upload error: ${error.message}`);
+                        reject(new Error('Failed to upload file to cloud storage'));
+                    } else if (result) {
+                        resolve(result.secure_url);
+                    } else {
+                        reject(new Error('Upload result is undefined'));
+                    }
+                }
+            );
+
+            uploadStream.end(file.buffer);
+        });
     }
 }

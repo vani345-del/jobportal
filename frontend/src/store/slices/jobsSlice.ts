@@ -206,9 +206,9 @@ export const fetchJobsByCompany = createAsyncThunk(
     },
 );
 
-export const fetchJobById = createAsyncThunk('jobs/fetchById', async (publicId: string, { rejectWithValue }) => {
+export const fetchJobById = createAsyncThunk('jobs/fetchById', async (id: string, { rejectWithValue }) => {
     try {
-        const response = await axios.get(`${API_URL}/jobs/${publicId}`);
+        const response = await axios.get(`${API_URL}/jobs/${id}`);
         return response.data;
     } catch (error: any) {
         return rejectWithValue(error.response?.data?.message || 'Failed to fetch job');

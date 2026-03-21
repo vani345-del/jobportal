@@ -14,9 +14,6 @@ export class Job {
     @Column({ name: 'api_job_id', type: 'varchar', length: 100, nullable: true })
     apiJobId: string;
 
-    @Column({ name: 'raw_job_public_id', type: 'varchar', length: 36, nullable: true })
-    rawJobPublicId: string | null;
-
     @Column({ name: 'user_id', type: 'bigint', nullable: true })
     userId: number;
 

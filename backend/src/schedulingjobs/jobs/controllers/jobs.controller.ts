@@ -512,11 +512,16 @@ export class JobsController {
   }
 
   /**
-   * Get a single job by public UUID
+   * Get a single job by numeric id
    */
-  @Get(':publicId')
-  async getJobByPublicId(@Param('publicId') publicId: string) {
-    const job = await this.jobsService.getJobByPublicId(publicId);
+  @Get(':id')
+  async getJobByIdRoute(@Param('id') id: string) {
+    const numericId = parseInt(id, 10);
+    if (isNaN(numericId) || numericId <= 0) {
+      throw new HttpException({ success: false, message: 'Invalid job ID format' }, HttpStatus.BAD_REQUEST);
+    }
+
+    const job = await this.jobsService.getJobById(numericId);
     if (!job) throw new HttpException({ success: false, message: 'Job not found' }, HttpStatus.NOT_FOUND);
     return { success: true, job };
   }

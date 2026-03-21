@@ -25,6 +25,7 @@ const ChipInput = ({
     placeholder,
     predefinedOptions,
 }: ChipInputProps) => {
+    const normalize = (value: string) => value.trim().toLowerCase();
     const [inputValue, setInputValue] = useState('');
     const [showDropdown, setShowDropdown] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -75,13 +76,23 @@ const ChipInput = ({
     };
 
     // For predefined options, filter by current input; for async, use suggestions as-is
-    const dropdownOptions = predefinedOptions
-        ? predefinedOptions.filter(
-            (opt) =>
-                !chips.includes(opt) &&
-                opt.toLowerCase().includes(inputValue.toLowerCase())
-        )
-        : suggestions.filter((s) => !chips.includes(s));
+    const usedChips = new Set(chips.map((c) => normalize(c)));
+
+    const dropdownOptions = (() => {
+        const source = predefinedOptions ?? suggestions;
+        const unique: string[] = [];
+        const seen = new Set<string>();
+
+        source.forEach((item) => {
+            const key = normalize(item);
+            if (!key || seen.has(key) || usedChips.has(key)) return;
+            if (predefinedOptions && !item.toLowerCase().includes(inputValue.toLowerCase())) return;
+            seen.add(key);
+            unique.push(item);
+        });
+
+        return unique;
+    })();
 
     const shouldShowDropdown =
         showDropdown &&
@@ -97,7 +108,7 @@ const ChipInput = ({
                 <div className="flex flex-wrap gap-2 mb-2">
                     {chips.map((chip) => (
                         <span
-                            key={chip}
+                            key={`chip-${normalize(chip)}`}
                             className="inline-flex items-center gap-1 px-3 py-1 bg-teal-100 text-teal-800 rounded-full text-sm"
                         >
                             {chip}
@@ -130,7 +141,7 @@ const ChipInput = ({
             {shouldShowDropdown && (
                 <ul className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
                     {dropdownOptions.map((option) => (
-                        <li key={option}>
+                        <li key={`option-${normalize(option)}`}>
                             <button
                                 type="button"
                                 onMouseDown={(e) => e.preventDefault()}

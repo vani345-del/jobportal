@@ -6,7 +6,7 @@ import {
     ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { Job } from '../entities/job.entity';
 import { RawJob } from '../../schedulingjobs/jobs/entities/raw-job.entity';
 import { Resume } from '../../profile/entities/resume.entity';
@@ -25,7 +25,94 @@ export class MyJobsService {
         private rawJobRepository: Repository<RawJob>,
         @InjectRepository(Resume)
         private resumeRepository: Repository<Resume>,
+        private dataSource: DataSource,
     ) { }
+
+    private normalizeCompanyName(name?: string | null): string {
+        return String(name || '').trim().toLowerCase();
+    }
+
+    private async getCompanyLogoMapByIds(ids: number[]): Promise<Map<number, string>> {
+        const cleanedIds = Array.from(new Set(ids.filter((id) => Number.isFinite(id) && id > 0)));
+        if (cleanedIds.length === 0) return new Map();
+
+        const rows = await this.dataSource.query(
+            `
+                SELECT id, logo_url
+                FROM api.companies
+                WHERE id = ANY($1)
+                  AND logo_url IS NOT NULL
+                  AND TRIM(logo_url) <> ''
+            `,
+            [cleanedIds],
+        );
+
+        const map = new Map<number, string>();
+        for (const row of rows) {
+            const id = Number(row.id);
+            if (id > 0 && row.logo_url && !map.has(id)) {
+                map.set(id, String(row.logo_url));
+            }
+        }
+        return map;
+    }
+
+    private async getCompanyLogoMapByNames(names: string[]): Promise<Map<string, string>> {
+        const cleaned = Array.from(
+            new Set(names.map((n) => this.normalizeCompanyName(n)).filter((n) => n.length > 0)),
+        );
+        if (cleaned.length === 0) return new Map();
+
+        const rows = await this.dataSource.query(
+            `
+                SELECT company_name, logo_url
+                FROM api.companies
+                WHERE company_name IS NOT NULL
+                  AND logo_url IS NOT NULL
+                  AND TRIM(logo_url) <> ''
+                  AND LOWER(company_name) = ANY($1)
+            `,
+            [cleaned],
+        );
+
+        const map = new Map<string, string>();
+        for (const row of rows) {
+            const key = this.normalizeCompanyName(row.company_name);
+            if (key && row.logo_url && !map.has(key)) {
+                map.set(key, String(row.logo_url));
+            }
+        }
+        return map;
+    }
+
+    private async enrichMissingCompanyLogos(jobs: Job[]): Promise<void> {
+        if (!jobs?.length) return;
+
+        const missingIds: number[] = [];
+        const missingNames: string[] = [];
+
+        for (const job of jobs) {
+            const hasLogo = !!job.companyLogoUrl;
+            if (hasLogo) continue;
+            if (job.companyId) missingIds.push(Number(job.companyId));
+            if (job.companyName) missingNames.push(job.companyName);
+        }
+
+        if (missingIds.length === 0 && missingNames.length === 0) return;
+
+        const byId = await this.getCompanyLogoMapByIds(missingIds);
+        const byName = await this.getCompanyLogoMapByNames(missingNames);
+
+        for (const job of jobs) {
+            if (job.companyLogoUrl) continue;
+            const id = Number(job.companyId || 0);
+            const nameKey = this.normalizeCompanyName(job.companyName);
+            const logo = (id > 0 ? byId.get(id) : undefined) || (nameKey ? byName.get(nameKey) : undefined);
+            if (logo) {
+                job.companyLogoUrl = logo;
+            }
+        }
+    }
 
     /**
      * Validate status transition according to lifecycle rules
@@ -208,7 +295,9 @@ export class MyJobsService {
 
         queryBuilder.orderBy('job.updatedOn', 'DESC');
 
-        return await queryBuilder.getMany();
+        const jobs = await queryBuilder.getMany();
+        await this.enrichMissingCompanyLogos(jobs);
+        return jobs;
     }
 
     /**
@@ -293,7 +382,6 @@ export class MyJobsService {
         // Create a new Job entry (cp.jobs) by copying data from RawJob with truncation for safety
         const newJob = this.jobRepository.create({
             apiJobId: originalJob.api_job_id ? String(originalJob.api_job_id).substring(0, 100) : undefined,
-            rawJobPublicId: originalJob.publicId || null,
             userId: userId,
             jobLink: originalJob.job_link,
             companyName: (originalJob.company?.company_name || originalJob.role || 'Unknown Company').substring(0, 200),
@@ -408,6 +496,7 @@ export class MyJobsService {
             });
         }
 
+        await this.enrichMissingCompanyLogos([job]);
         return job;
     }
 }

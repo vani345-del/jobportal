@@ -3,7 +3,6 @@
 
 export interface DashboardJob {
     id: number;
-    publicId?: string;
     title: string;
     company: string;
     companyLogo?: string;

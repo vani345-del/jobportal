@@ -5,7 +5,6 @@ import { API_ENDPOINTS, getApiUrl } from '../../config/api';
 
 export interface Company {
     id: number;
-    publicId: string;
     company_name: string;
     logo_url: string;
     industry: string;

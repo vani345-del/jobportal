@@ -11,12 +11,9 @@ import {
 import { RawJob } from './raw-job.entity';
 import { CompanyReview } from './company-review.entity';
 import { Industry } from '../../../profile/entities/industry.entity';
-import { PublicIdMixin } from '../../../common/mixins/public-id.mixin';
-
-const CompanyBase = PublicIdMixin(class { });
 
 @Entity('companies', { schema: 'api' })
-export class Company extends CompanyBase {
+export class Company {
   @PrimaryGeneratedColumn()
   id: number;
 

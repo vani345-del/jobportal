@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import type { AppDispatch } from "../../../store";
 import { saveJob, unsaveJob } from "../../../store/slices/jobsSlice";
 import { fetchMyJobs, selectMyJobs } from "../../../store/slices/myJobsSlice";
+import { normalizeLogoUrl } from "../../../lib/logoUrl";
 
 interface CompactJobCardProps {
     job: any;
@@ -44,7 +45,13 @@ export default function CompactJobCard({ job }: CompactJobCardProps) {
         ? (job.company?.companyName || job.company?.company_name || job.company?.name || 'Company')
         : (job.company || 'Company');
 
-    const companyLogo = job.logo || (typeof job.company === 'object' ? (job.company?.logoUrl || job.company?.logo_url) : '') || job.companyLogoUrl || '';
+    const companyLogo = normalizeLogoUrl(
+        job.logo ||
+        (typeof job.company === 'object' ? (job.company?.logoUrl || job.company?.logo_url) : '') ||
+        job.companyLogoUrl ||
+        job.company_logo_url ||
+        ''
+    ) || '';
     const companyInitial = companyName[0]?.toUpperCase() || 'C';
 
     const handleSaveToggle = async (e: React.MouseEvent) => {
@@ -77,7 +84,7 @@ export default function CompactJobCard({ job }: CompactJobCardProps) {
     const handleViewDetails = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        const jobId = job.publicId || job._rawId || job.id;
+        const jobId = job._rawId || job.id;
         if (jobId) {
             navigate(`/jobs/${jobId}`);
         }

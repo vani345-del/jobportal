@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { MapPin, ExternalLink, FileText, Bookmark, Star } from 'lucide-react';
+import { normalizeLogoUrl } from '../../../lib/logoUrl';
 
 interface JobDetailsHeaderProps {
     job: any;
@@ -19,6 +21,7 @@ export default function JobDetailsHeader({
     isBookmarked,
     jobStatus
 }: JobDetailsHeaderProps) {
+    const [logoFailed, setLogoFailed] = useState(false);
     // Calculate time ago
     const timeAgo = (dateStr?: string | Date | number) => {
         if (!dateStr) return '1d ago';
@@ -49,6 +52,7 @@ export default function JobDetailsHeader({
 
     // Company logo fallback
     const companyInitial = (job.company?.company_name || 'C')[0].toUpperCase();
+    const companyLogo = normalizeLogoUrl(job.company?.logo_url || job.company?.logoUrl || job.companyLogoUrl || job.company_logo_url);
 
     // Get status badge configuration
     const getStatusBadge = () => {
@@ -80,11 +84,12 @@ export default function JobDetailsHeader({
                     <div className="flex gap-4 items-start mb-4">
                         {/* Company Logo */}
                         <div className="w-20 h-20 bg-white flex items-center justify-center p-1 shrink-0 rounded-lg shadow-sm">
-                            {job.company?.logo_url ? (
+                            {companyLogo && !logoFailed ? (
                                 <img
-                                    src={job.company.logo_url}
+                                    src={companyLogo}
                                     alt={job.company.company_name}
                                     className="w-full h-full object-contain"
+                                    onError={() => setLogoFailed(true)}
                                 />
                             ) : (
                                 <div className="w-full h-full bg-[#3B82F6] rounded-lg flex items-center justify-center text-white font-black text-2xl shadow-inner">

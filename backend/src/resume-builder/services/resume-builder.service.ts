@@ -314,7 +314,6 @@ export class ResumeBuilderService {
                 const updateData: Partial<Experience> = {
                     company_name: exp.company || '',
                     job_role_id: roleId,
-                    location: '',
                     start_date: exp.start_date ? new Date(exp.start_date) : new Date(),
                     is_current: exp.is_current || false,
                     description: exp.description || '',
@@ -329,7 +328,6 @@ export class ResumeBuilderService {
                 newExp.resume_id = resumeId;
                 newExp.company_name = exp.company || '';
                 newExp.job_role_id = roleId;
-                newExp.location = '';
                 newExp.start_date = exp.start_date ? new Date(exp.start_date) : new Date();
                 if (exp.end_date) {
                     newExp.end_date = new Date(exp.end_date);
@@ -762,7 +760,7 @@ export class ResumeBuilderService {
                 linkedin: user.linkedin_url || '',
                 github: user.github_url || '',
                 website: user.website_url || '',
-                address: user.location || '',
+                address: [user.city, user.state, user.country].filter(Boolean).join(', ') || '',
             },
             summary: version.about || '',
             experiences: (version.experiences || []).map((exp: any) => ({
@@ -1000,7 +998,7 @@ export class ResumeBuilderService {
         const linkedin = resume.linkedin_url || user?.linkedin_url || '';
         const github = resume.github_url || user?.github_url || '';
         const website = resume.website_url || user?.website_url || '';
-        const address = resume.city || user?.location || '';
+        const address = resume.city || [user?.city, user?.state, user?.country].filter(Boolean).join(', ') || '';
 
         // ── Experiences ──
         const experiencesHtml = (resume.experiences || [])

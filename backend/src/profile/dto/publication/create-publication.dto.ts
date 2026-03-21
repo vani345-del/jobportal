@@ -1,11 +1,14 @@
-import { IsString, IsOptional, IsDateString, IsUrl, ValidateIf } from 'class-validator';
+import { IsString, IsOptional, IsDateString, IsUrl, ValidateIf, IsNotEmpty, Matches } from 'class-validator';
 
 export class CreatePublicationDto {
-    @IsOptional()
-    @IsString()
-    type?: string;
+    @IsString({ message: 'type must be a string' })
+    @IsNotEmpty({ message: 'type is required' })
+    @Matches(/^\S+/, { message: 'type cannot be empty or just whitespace' })
+    type: string;
 
-    @IsString()
+    @IsString({ message: 'title must be a string' })
+    @IsNotEmpty({ message: 'title is required' })
+    @Matches(/^\S+/, { message: 'title cannot be empty or just whitespace' })
     title: string;
 
     @IsOptional()

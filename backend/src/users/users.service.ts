@@ -249,6 +249,100 @@ export class UsersService {
         return this.usersRepository.findOne({ where: { id } });
     }
 
+    private async persistOnboardingIntentAndTimeZone(userId: number, payload: any): Promise<void> {
+        const jobIntent = typeof payload?.jobIntent === 'string' ? payload.jobIntent.trim() : '';
+        const timeZone = typeof payload?.timeZone === 'string' ? payload.timeZone.trim() : '';
+        const hasExplicitIntentBooleans =
+            typeof payload?.isActivelyLooking === 'boolean'
+            || typeof payload?.isExploringOpportunities === 'boolean'
+            || typeof payload?.notLookingRightNow === 'boolean';
+
+        if (!jobIntent && !timeZone && !hasExplicitIntentBooleans) {
+            return;
+        }
+
+        const rows: Array<{ column_name: string }> = await this.usersRepository.query(
+            `
+            SELECT column_name
+            FROM information_schema.columns
+            WHERE table_schema = 'cp'
+              AND table_name = 'users'
+              AND column_name IN (
+                'is_actively_looking',
+                'is_exploring_opportunities',
+                'not_looking_right_now',
+                'currently_active_on',
+                'time_zone',
+                'timezone'
+              )
+            `,
+        );
+
+        const availableColumns = new Set(rows.map((row) => row.column_name));
+        const updateFragments: string[] = [];
+        const params: any[] = [];
+
+        const addSet = (column: string, value: any) => {
+            params.push(value);
+            updateFragments.push(`${column} = $${params.length}`);
+        };
+
+        if (jobIntent || hasExplicitIntentBooleans) {
+            const normalizedIntent = jobIntent.toLowerCase();
+            const derivedIsActivelyLooking = normalizedIntent === 'actively_applying';
+            const derivedIsExploring = normalizedIntent === 'exploring';
+            const derivedIsNotLooking = normalizedIntent === 'not_looking' || normalizedIntent === 'not_looking_right_now';
+            const validIntentForCurrentActiveOn = new Set([
+                'actively_applying',
+                'exploring',
+                'not_looking',
+                'not_looking_right_now',
+            ]);
+
+            const isActivelyLooking = typeof payload?.isActivelyLooking === 'boolean'
+                ? payload.isActivelyLooking
+                : derivedIsActivelyLooking;
+            const isExploring = typeof payload?.isExploringOpportunities === 'boolean'
+                ? payload.isExploringOpportunities
+                : derivedIsExploring;
+            const isNotLooking = typeof payload?.notLookingRightNow === 'boolean'
+                ? payload.notLookingRightNow
+                : derivedIsNotLooking;
+
+            if (availableColumns.has('is_actively_looking')) {
+                addSet('is_actively_looking', isActivelyLooking);
+            }
+            if (availableColumns.has('is_exploring_opportunities')) {
+                addSet('is_exploring_opportunities', isExploring);
+            }
+            if (availableColumns.has('not_looking_right_now')) {
+                addSet('not_looking_right_now', isNotLooking);
+            }
+            if (jobIntent && validIntentForCurrentActiveOn.has(normalizedIntent) && availableColumns.has('currently_active_on')) {
+                addSet('currently_active_on', jobIntent);
+            }
+        }
+
+        if (timeZone) {
+            if (availableColumns.has('time_zone')) {
+                addSet('time_zone', timeZone);
+            }
+            if (availableColumns.has('timezone')) {
+                addSet('timezone', timeZone);
+            }
+        }
+
+        if (updateFragments.length === 0) {
+            return;
+        }
+
+        params.push(userId);
+        await this.usersRepository.query(
+            `UPDATE cp.users SET ${updateFragments.join(', ')} WHERE id = $${params.length}`,
+            params,
+        );
+    }
+
     async findByEmail(email: string) {
         return this.usersRepository.findOne({
             where: { email },
@@ -306,37 +400,90 @@ export class UsersService {
             throw new NotFoundException('User not found');
         }
 
-        // Update location fields on cp.users
+        await this.persistOnboardingIntentAndTimeZone(user.id, payload);
+
+        // Update location fields on cp.users — store city/state/country separately, no location column
         if (payload.location) {
-            user.location = payload.location.formatted ?? user.location;
-            user.city = payload.location.city ?? user.city;
-            user.state = payload.location.state ?? user.state;
-            user.country = payload.location.country ?? user.country;
+            const loc = payload.location;
+            // Geoapify provides city/state/country directly; if missing, try to parse from formatted string
+            let city = loc.city ?? null;
+            let state = loc.state ?? null;
+            let country = loc.country ?? null;
+
+            // Fallback: parse "City, State, Country" from formatted string
+            if (!city && !state && !country && loc.formatted) {
+                const parts = loc.formatted.split(',').map((p: string) => p.trim()).filter(Boolean);
+                if (parts.length >= 3) {
+                    city = parts[0];
+                    state = parts[1];
+                    country = parts[parts.length - 1];
+                } else if (parts.length === 2) {
+                    city = parts[0];
+                    country = parts[1];
+                } else if (parts.length === 1) {
+                    country = parts[0];
+                }
+            }
+
+            if (city !== null) user.city = city;
+            if (state !== null) user.state = state;
+            if (country !== null) user.country = country;
             await this.usersRepository.save(user);
         }
 
         // Delete existing work authorizations for the user
         await this.userWorkAuthRepository.delete({ user_id: user.id });
 
-        // Insert new work authorization rows for each matched visa status
-        const visaStatuses: string[] = payload.visaStatuses ?? [];
-        for (const visaStatus of visaStatuses) {
-            const waType = await this.workAuthTypeRepository
-                .createQueryBuilder('wat')
-                .where('LOWER(wat.name) = LOWER(:name)', { name: visaStatus })
-                .getOne();
+        const normalizeVisaToken = (value: string) =>
+            String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-            if (waType) {
-                const waRow = this.userWorkAuthRepository.create({
-                    user_id: user.id,
-                    wa_type_id: waType.id,
-                    start_date: payload.startDate ?? null,
-                    end_date: payload.expiryDate ?? null,
-                    is_active: true,
-                    source: 'onboarding',
+        const selectedStatuses: string[] = Array.isArray(payload.visaStatuses)
+            ? payload.visaStatuses.map((v: any) => String(v).trim()).filter(Boolean)
+            : [];
+
+        const selectedTypeIds = new Set<number>(
+            (Array.isArray(payload.visaTypeIds) ? payload.visaTypeIds : [])
+                .map((id: any) => Number(id))
+                .filter((id: number) => Number.isFinite(id) && id > 0)
+        );
+
+        // Backward-compatible matching for older onboarding payloads that only send string statuses.
+        if (selectedTypeIds.size === 0 && selectedStatuses.length > 0) {
+            const typeRows = await this.workAuthTypeRepository
+                .createQueryBuilder('wat')
+                .select('wat.id', 'id')
+                .addSelect('wat.name', 'name')
+                .addSelect('wat.code', 'code')
+                .getRawMany<{ id: string; name: string; code: string | null }>();
+
+            for (const status of selectedStatuses) {
+                const token = normalizeVisaToken(status);
+                const match = typeRows.find((row) => {
+                    const nameToken = normalizeVisaToken(row.name || '');
+                    const codeToken = normalizeVisaToken(row.code || '');
+                    if (!token) return false;
+                    return nameToken === token
+                        || codeToken === token
+                        || (nameToken && (nameToken.includes(token) || token.includes(nameToken)))
+                        || (codeToken && (codeToken.includes(token) || token.includes(codeToken)));
                 });
-                await this.userWorkAuthRepository.save(waRow);
+
+                if (match?.id) {
+                    selectedTypeIds.add(Number(match.id));
+                }
             }
+        }
+
+        for (const waTypeId of selectedTypeIds) {
+            const waRow = this.userWorkAuthRepository.create({
+                user_id: user.id,
+                wa_type_id: waTypeId,
+                start_date: payload.startDate ?? null,
+                end_date: payload.expiryDate ?? null,
+                is_active: true,
+                source: 'onboarding',
+            });
+            await this.userWorkAuthRepository.save(waRow);
         }
 
         // Upsert user_work_auth_summary
@@ -344,7 +491,8 @@ export class UsersService {
         if (existingSummary) {
             existingSummary.location_text = payload.location?.formatted ?? null;
             existingSummary.needs_sponsorship = payload.requiresH1bSponsorship ?? false;
-            existingSummary.has_valid_work_auth = (visaStatuses.length > 0);
+            existingSummary.sponsorship_timeline = payload.sponsorshipTimeline ?? existingSummary.sponsorship_timeline ?? null;
+            existingSummary.has_valid_work_auth = (selectedTypeIds.size > 0);
             existingSummary.earliest_expiry_date = payload.expiryDate ?? null;
             await this.userWorkAuthSummaryRepository.save(existingSummary);
         } else {
@@ -352,7 +500,8 @@ export class UsersService {
                 user_id: user.id,
                 location_text: payload.location?.formatted ?? null,
                 needs_sponsorship: payload.requiresH1bSponsorship ?? false,
-                has_valid_work_auth: (visaStatuses.length > 0),
+                sponsorship_timeline: payload.sponsorshipTimeline ?? null,
+                has_valid_work_auth: (selectedTypeIds.size > 0),
                 earliest_expiry_date: payload.expiryDate ?? null,
             });
             await this.userWorkAuthSummaryRepository.save(summary);
@@ -364,6 +513,8 @@ export class UsersService {
         if (!user) {
             throw new NotFoundException('User not found');
         }
+
+        await this.persistOnboardingIntentAndTimeZone(user.id, payload);
 
         // Delete and re-insert target roles
         await this.userTargetRoleRepository.delete({ user_id: user.id });

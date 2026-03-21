@@ -13,6 +13,7 @@ import {
 import { saveJob, unsaveJob } from '../../../store/slices/jobsSlice';
 import { ConfirmationPopup } from '../../../pages/job-seeker/my-jobs/components/ConfirmationPopup';
 import { SuccessToast } from '../../../pages/job-seeker/my-jobs/components/SuccessToast';
+import { normalizeLogoUrl } from '../../../lib/logoUrl';
 
 interface CompanyJobsTabProps {
     jobs: any[];
@@ -36,7 +37,9 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
     const [showConfirmation, setShowConfirmation] = useState(false);
     const [isApplying, setIsApplying] = useState(false);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const [logoFailed, setLogoFailed] = useState(false);
     const jobLink = job.job_link || job.jobLink || job.link || '';
+    const safeCompanyLogo = normalizeLogoUrl(companyLogo);
 
     // Bookmark state
     const jobApiId = job.api_job_id || job.apiJobId || '';
@@ -133,14 +136,14 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
         <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            onClick={() => { if (showConfirmation) return; window.scrollTo(0, 0); navigate(`/jobs/${job.publicId || job._rawId || job.id}`); }}
+            onClick={() => { if (showConfirmation) return; window.scrollTo(0, 0); navigate(`/jobs/${job._rawId || job.id}`); }}
             className="bg-white rounded-2xl border border-gray-100 p-6 flex flex-col md:flex-row gap-6 hover:shadow-lg transition-shadow relative cursor-pointer"
         >
             {/* Logo */}
             <div className="shrink-0">
                 <div className="w-16 h-16 bg-white border border-gray-100 rounded-xl flex items-center justify-center p-3 shadow-sm">
-                    {companyLogo ? (
-                        <img src={companyLogo} alt={companyName} className="w-full h-full object-contain" />
+                    {safeCompanyLogo && !logoFailed ? (
+                        <img src={safeCompanyLogo} alt={companyName} className="w-full h-full object-contain" onError={() => setLogoFailed(true)} />
                     ) : (
                         <Building2 className="w-8 h-8 text-gray-300" />
                     )}

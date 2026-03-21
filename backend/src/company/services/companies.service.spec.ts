@@ -8,7 +8,7 @@ import { CompanySalary } from '../entities/company-salary.entity';
 import { DataSource } from 'typeorm';
 import * as fc from 'fast-check';
 
-describe('CompaniesService - PublicId and Typeahead property tests', () => {
+describe('CompaniesService - Id and Typeahead property tests', () => {
     let service: CompaniesService;
     let mockDataSource: any;
 
@@ -39,7 +39,7 @@ describe('CompaniesService - PublicId and Typeahead property tests', () => {
         service = module.get<CompaniesService>(CompaniesService);
     });
 
-    // Feature: uuid-public-ids-company-filters, Property 7: Typeahead min-length gate
+    // Feature: company-id-routing, Property 7: Typeahead min-length gate
     describe('Property 7: Typeahead min-length gate', () => {
         it('suggestCompanyNames returns [] for any q with length < 2', async () => {
             await fc.assert(
@@ -103,7 +103,7 @@ describe('CompaniesService - PublicId and Typeahead property tests', () => {
         });
     });
 
-    // Feature: uuid-public-ids-company-filters, Property 8: Typeahead results match query
+    // Feature: company-id-routing, Property 8: Typeahead results match query
     describe('Property 8: Typeahead results match query', () => {
         it('suggestCompanyNames: every returned string contains q (case-insensitive)', async () => {
             await fc.assert(
@@ -173,7 +173,7 @@ describe('CompaniesService - PublicId and Typeahead property tests', () => {
         });
     });
 
-    // Feature: uuid-public-ids-company-filters, Property 12: InternalId fetch still works after mixin
+    // Feature: company-id-routing, Property 12: InternalId fetch still works
     describe('Property 12: InternalId fetch still works after mixin', () => {
         it('getCompanyDetails returns the correct entity for any valid integer internalId', async () => {
             await fc.assert(
@@ -210,8 +210,7 @@ describe('CompaniesService - PublicId and Typeahead property tests', () => {
                         };
                         mockDataSource.createQueryRunner.mockReturnValue(mockQueryRunner);
 
-                        // Mock the public_id lookup
-                        mockDataSource.query.mockResolvedValue([{ id: internalId, public_id: 'some-uuid' }]);
+                        mockDataSource.query.mockResolvedValue([]);
 
                         const result = await service.getCompanyDetails(internalId);
                         return result.company.id === internalId;
@@ -221,7 +220,7 @@ describe('CompaniesService - PublicId and Typeahead property tests', () => {
             );
         });
 
-        it('getCompanyDetails uses integer id for lookup, not publicId', async () => {
+        it('getCompanyDetails uses integer id for lookup', async () => {
             const internalId = 42;
             const mockRow = {
                 id: internalId,

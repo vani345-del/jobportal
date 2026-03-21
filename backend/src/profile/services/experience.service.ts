@@ -32,7 +32,19 @@ export class ExperienceService {
       });
     }
 
-    return this.experiencesRepository.save(experience);
+    const savedExperience = await this.experiencesRepository.save(experience);
+
+    // Reload with job_role relation
+    const reloadedExperience = await this.experiencesRepository.findOne({
+      where: { id: savedExperience.id },
+      relations: ['skills', 'job_role'],
+    });
+
+    if (!reloadedExperience) {
+      throw new Error('Failed to reload experience');
+    }
+
+    return reloadedExperience;
   }
 
   async findAllByResume(resumeId: number): Promise<Experience[]> {
@@ -76,7 +88,19 @@ export class ExperienceService {
       }
     }
 
-    return this.experiencesRepository.save(experience);
+    await this.experiencesRepository.save(experience);
+
+    // Reload with job_role relation
+    const reloadedExperience = await this.experiencesRepository.findOne({
+      where: { id },
+      relations: ['skills', 'job_role'],
+    });
+
+    if (!reloadedExperience) {
+      throw new Error('Failed to reload experience');
+    }
+
+    return reloadedExperience;
   }
 
   async remove(id: number, resumeId: number): Promise<void> {

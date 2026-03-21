@@ -54,7 +54,8 @@ const OnboardingOne = () => {
             alert('Please select an option to continue');
             return;
         }
-        updateOnboardingData('jobIntent', selectedOption);
+        // "Skip this Part" should move forward without persisting "skip" as intent.
+        updateOnboardingData('jobIntent', selectedOption === 'skip' ? null : selectedOption);
         navigate('/onboarding/step-2');
     };
 

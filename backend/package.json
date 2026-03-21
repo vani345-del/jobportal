@@ -33,7 +33,10 @@
     "fix:resume-templates": "ts-node -r tsconfig-paths/register src/db/fix-templates-with-placeholders.ts",
     "check:templates": "ts-node -r tsconfig-paths/register src/db/check-templates.ts",
     "check:template-content": "ts-node -r tsconfig-paths/register src/db/check-template-content.ts",
-    "update:better-templates": "ts-node -r tsconfig-paths/register src/db/update-templates-with-better-styling.ts"
+    "update:better-templates": "ts-node -r tsconfig-paths/register src/db/update-templates-with-better-styling.ts",
+    "logos:backfill": "ts-node -r tsconfig-paths/register backfill_company_logos.ts",
+    "logos:backfill:commit": "ts-node -r tsconfig-paths/register backfill_company_logos.ts --commit",
+    "logos:backfill:real": "ts-node -r tsconfig-paths/register backfill_company_logos.ts --commit --overwrite --strict-real"
   },
   "dependencies": {
     "@clerk/clerk-sdk-node": "^4.13.23",

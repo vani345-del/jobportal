@@ -35,6 +35,7 @@ import {
     Building2
 } from 'lucide-react';
 import FiltersForm from '../../../components/jobs/FiltersForm';
+import { normalizeLogoUrl } from '../../../lib/logoUrl';
 
 
 const CATEGORIES = [
@@ -65,21 +66,6 @@ function EditFiltersButton({ onFiltersApplied }: { onFiltersApplied: (f: JobFilt
         </>
     );
 }
-
-function timeAgo(dateStr?: string | Date) {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    if (isNaN(date.getTime())) return '';
-    const diff = Date.now() - date.getTime();
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    if (days <= 0) return 'Today';
-    if (days === 1) return '1d ago';
-    if (days < 7) return `${days}d ago`;
-    const weeks = Math.floor(days / 7);
-    if (weeks < 4) return `${weeks}w ago`;
-    return date.toLocaleDateString();
-}
-
 
 export default function JobPage() {
     const navigate = useNavigate();
@@ -169,14 +155,17 @@ export default function JobPage() {
                 _rawId: jobId,
                 role: raw.jobTitle || raw.job_title || raw.role || 'Role',
                 company: company.companyName || company.company_name || raw.companyName || raw.company_name || 'Company',
-                logo: company.logoUrl || company.logo_url || '',
+                logo: normalizeLogoUrl(
+                    company.logoUrl || company.logo_url || raw.companyLogoUrl || raw.company_logo_url || raw.logo || ''
+                ) || '',
                 location: locationParts.join(', '),
                 type: jobTypeParts.join(' • ') || '—',
                 salary,
                 experience: (raw.experienceYears ?? raw.experience_years)
                     ? `${raw.experienceYears ?? raw.experience_years} yrs`
                     : undefined,
-                posted: timeAgo(raw.postDate || raw.post_date || raw.createdOn || raw.created_on),
+                // Keep the raw value so JobCard can format consistently.
+                posted: raw.postDate || raw.post_date || raw.createdOn || raw.created_on,
                 tags: raw.skills || [],
                 featured: !!(company.featured),
                 // Real data from SP

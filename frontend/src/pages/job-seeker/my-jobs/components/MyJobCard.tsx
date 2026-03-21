@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { MapPin, Briefcase, Calendar, ChevronRight } from 'lucide-react';
 import type { JobWithDetails } from '../../../../store/slices/myJobsSlice';
 import { ConfirmationPopup } from './ConfirmationPopup';
+import { normalizeLogoUrl } from '../../../../lib/logoUrl';
 
 interface MyJobCardProps {
     job: JobWithDetails;
@@ -106,6 +107,9 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, onStatusChange }) => 
     const savedDate = job.savedDate
         ? new Date(job.savedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
         : '';
+    const safeLogo = normalizeLogoUrl(
+        job.companyLogoUrl || (job as any).company_logo_url || (job as any).logo || (job as any).company?.logo_url || (job as any).company?.logoUrl || ''
+    );
 
     return (
         <>
@@ -113,10 +117,10 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, onStatusChange }) => 
                 <div className="flex flex-col md:flex-row gap-5">
                     {/* Company Logo */}
                     <div className="flex-shrink-0">
-                        {job.companyLogoUrl ? (
+                        {safeLogo ? (
                             <div className="w-16 h-16 rounded-xl border border-gray-100 bg-white overflow-hidden flex items-center justify-center p-2">
                                 <img
-                                    src={job.companyLogoUrl}
+                                    src={safeLogo}
                                     alt={job.companyName}
                                     className="w-full h-full object-contain"
                                     onError={(e) => {
@@ -143,7 +147,7 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, onStatusChange }) => 
                             <div className="flex flex-col items-end gap-1 shrink-0">
                                 {getStatusBadge()}
                                 <button
-                                    onClick={() => navigate(`/jobs/${job.rawJobPublicId || (job as any).publicId || job.id}`, { state: { trackedJob: job } })}
+                                    onClick={() => navigate(`/jobs/${job.id}`, { state: { trackedJob: job } })}
                                     className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 font-medium mt-1"
                                 >
                                     View Details <ChevronRight size={14} />

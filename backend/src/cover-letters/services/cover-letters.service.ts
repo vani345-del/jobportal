@@ -112,7 +112,7 @@ export class CoverLettersService {
                 hiring_manager_last: '',
                 email: user?.email || '',
                 phone: user?.contact_number || '',
-                address: user?.location || '',
+                address: [user?.city, user?.state, user?.country].filter(Boolean).join(', ') || '',
                 linkedin: user?.linkedin_url || '',
                 website: user?.website_url || '',
                 company_address: '',

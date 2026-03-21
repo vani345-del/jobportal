@@ -19,6 +19,7 @@ import UserSync from './components/UserSync'
 import RequireOnboardingGuard from './components/guards/RequireOnboardingGuard'
 import OnboardingGuard from './components/guards/OnboardingGuard'
 import ProfilePage from './pages/job-seeker/ProfilePage'
+import AccountSettings from './pages/job-seeker/AccountSettings'
 import PricingPage from './pages/job-seeker/pricing/PricingPage'
 import BillingPage from './pages/job-seeker/billing/BillingPage'
 import ReferralsPage from './pages/job-seeker/referrals/ReferralsPage'
@@ -94,6 +95,7 @@ export default function App() {
               <Route path="/" element={<Home />} />
               <Route path="/dashboard" element={<ProtectedRoute><RequireOnboardingGuard><Dashboard /></RequireOnboardingGuard></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+              <Route path="/account-settings" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
 
               {/* Pricing, Billing, Referrals Routes */}
               <Route path="/pricing" element={<ProtectedRoute><PricingPage /></ProtectedRoute>} />
@@ -111,12 +113,12 @@ export default function App() {
 
               {/* Feature Pages - PROTECTED */}
               <Route path="/jobs" element={<ProtectedRoute><JobPage /></ProtectedRoute>} />
-              <Route path="/jobs/:publicId" element={<ProtectedRoute><JobDetailsPage /></ProtectedRoute>} />
+              <Route path="/jobs/:id" element={<ProtectedRoute><JobDetailsPage /></ProtectedRoute>} />
               <Route path="/my-jobs" element={<ProtectedRoute><MyJobs /></ProtectedRoute>} />
               <Route path="/companies" element={<ProtectedRoute><Companies /></ProtectedRoute>} />
-              <Route path="/companies/:publicId" element={<ProtectedRoute><CompanyDetails /></ProtectedRoute>} />
-              <Route path="/companies/:publicId/add-salary" element={<ProtectedRoute><AddSalary /></ProtectedRoute>} />
-              <Route path="/companies/:publicId/add-benefits" element={<ProtectedRoute><AddBenefits /></ProtectedRoute>} />
+              <Route path="/companies/:id" element={<ProtectedRoute><CompanyDetails /></ProtectedRoute>} />
+              <Route path="/companies/:id/add-salary" element={<ProtectedRoute><AddSalary /></ProtectedRoute>} />
+              <Route path="/companies/:id/add-benefits" element={<ProtectedRoute><AddBenefits /></ProtectedRoute>} />
               <Route path="/career-hub" element={<ProtectedRoute><CareerHub /></ProtectedRoute>} />
 
               {/* Resources — public (no auth required to browse, auth needed for like/comment) */}

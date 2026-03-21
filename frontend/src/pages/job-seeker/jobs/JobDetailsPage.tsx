@@ -40,7 +40,7 @@ import {
 } from '../../../store/slices/cover-letters/wizardSlice';
 
 export default function JobDetailsPage() {
-    const { publicId } = useParams<{ publicId: string }>();
+    const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const location = useLocation();
     const dispatch = useDispatch<AppDispatch>();
@@ -64,7 +64,7 @@ export default function JobDetailsPage() {
 
     // Validate job ID and fetch data
     useEffect(() => {
-        if (!publicId) {
+        if (!id) {
             navigate('/jobs', { replace: true });
             return;
         }
@@ -79,7 +79,7 @@ export default function JobDetailsPage() {
                 company_name: tracked.companyName,
                 company: {
                     company_name: tracked.companyName,
-                    logo_url: tracked.companyLogoUrl,
+                    logo_url: tracked.companyLogoUrl || tracked.logo || tracked.company?.logo_url || tracked.company?.logoUrl || null,
                 },
                 job_title: tracked.jobTitle,
                 job_description: tracked.jobDescription,
@@ -114,9 +114,11 @@ export default function JobDetailsPage() {
                 work_authorization: tracked.workAuthorization,
             };
             dispatch(setSelectedJob(mappedRawJob));
-        } else {
-            dispatch(fetchJobById(publicId));
         }
+
+        // Always fetch full job details to avoid stale/incomplete tracked-job payload
+        // (especially missing company logo fields in cached My Jobs entries).
+        dispatch(fetchJobById(id));
 
         dispatch(fetchRecommendedJobs(5));
 
@@ -127,7 +129,7 @@ export default function JobDetailsPage() {
                 dispatch(fetchMyJobs({ token }));
             }
         })();
-    }, [publicId, dispatch, navigate, getToken]);
+    }, [id, dispatch, navigate, getToken]);
 
     // Fetch similar jobs when selectedJob loads
     useEffect(() => {
@@ -399,8 +401,8 @@ export default function JobDetailsPage() {
     };
 
     // Handle recommended job click
-    const handleRecommendedJobClick = (publicId: string | number) => {
-        navigate(`/jobs/${publicId}`);
+    const handleRecommendedJobClick = (jobId: string | number) => {
+        navigate(`/jobs/${jobId}`);
     };
 
     // Handle Report Job
@@ -440,7 +442,7 @@ export default function JobDetailsPage() {
                             <p className="text-gray-600 mb-6">{jobsState.error || 'Job not found'}</p>
                             <div className="flex gap-3 justify-center">
                                 <button
-                                    onClick={() => dispatch(fetchJobById(publicId!))}
+                                    onClick={() => dispatch(fetchJobById(id!))}
                                     className="px-6 py-2 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-colors"
                                 >
                                     Try Again

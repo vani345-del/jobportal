@@ -91,7 +91,7 @@ export class AIOptimizerService {
                     last_name: sourceResume.user?.last_name || '',
                     email: sourceResume.user?.email || '',
                     phone: sourceResume.user?.contact_number || '',
-                    location: sourceResume.user?.location || '',
+                    location: [sourceResume.user?.city, sourceResume.user?.state, sourceResume.user?.country].filter(Boolean).join(', ') || '',
                     linkedin_url: sourceResume.user?.linkedin_url || '',
                     website_url: sourceResume.user?.website_url || '',
                 },

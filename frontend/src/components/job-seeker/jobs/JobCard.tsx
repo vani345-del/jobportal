@@ -16,6 +16,7 @@ import { useNavigate } from "react-router-dom";
 import type { AppDispatch } from "../../../store";
 import { saveJob, unsaveJob } from "../../../store/slices/jobsSlice";
 import { fetchMyJobs, selectMyJobs, createJobTracking, updateJobStatus } from "../../../store/slices/myJobsSlice";
+import { normalizeLogoUrl } from "../../../lib/logoUrl";
 
 interface JobCardProps {
     job: any;
@@ -98,14 +99,32 @@ export default function JobCard({ job, onCreateAIResume }: JobCardProps) {
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
 
-    const timeAgo = (dateStr?: string) => {
-        if (!dateStr) return '';
-        const date = new Date(dateStr);
-        const diff = Date.now() - date.getTime();
+    const timeAgo = (dateStr?: string | Date | number) => {
+        if (!dateStr) return 'Recently posted';
+
+        if (typeof dateStr === 'string' && /^(Today|Recently posted|\d+[dwmo]\sago)$/.test(dateStr)) {
+            return dateStr;
+        }
+
+        let date = new Date(dateStr);
+        if (typeof dateStr === 'string' && !isNaN(Number(dateStr))) {
+            date = new Date(Number(dateStr));
+        } else if (typeof dateStr === 'number') {
+            date = new Date(dateStr);
+        }
+
+        if (isNaN(date.getTime())) return 'Recently posted';
+
+        const diff = Math.max(0, Date.now() - date.getTime());
         const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        if (isNaN(days)) return 'Recently posted';
         if (days <= 0) return 'Today';
         if (days === 1) return '1d ago';
-        return `${days}d ago`;
+        if (days < 7) return `${days}d ago`;
+        const weeks = Math.floor(days / 7);
+        if (weeks < 4) return `${weeks}w ago`;
+        const months = Math.floor(days / 30);
+        return `${months}mo ago`;
     };
 
     // Safely extract company name and logo
@@ -113,7 +132,13 @@ export default function JobCard({ job, onCreateAIResume }: JobCardProps) {
         ? (job.company?.companyName || job.company?.company_name || job.company?.name || 'Company')
         : (job.company || 'Company');
 
-    const companyLogo = job.logo || (typeof job.company === 'object' ? (job.company?.logoUrl || job.company?.logo_url) : '') || job.companyLogoUrl || '';
+    const companyLogo = normalizeLogoUrl(
+        job.logo ||
+        (typeof job.company === 'object' ? (job.company?.logoUrl || job.company?.logo_url) : '') ||
+        job.companyLogoUrl ||
+        job.company_logo_url ||
+        ''
+    ) || '';
     const companyInitial = companyName[0]?.toUpperCase() || 'C';
 
     // Real data from SP

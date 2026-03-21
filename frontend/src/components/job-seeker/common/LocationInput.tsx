@@ -9,8 +9,7 @@ export interface LocationInputProps {
     placeholder?: string;
     className?: string;
     iconClassName?: string;
-    // allow consumers to request the full formatted address string (no type filter)
-    type?: 'city' | 'state' | 'country' | 'amenity' | 'building' | 'street' | 'suburb' | 'district' | 'postcode' | 'full';
+    type?: 'city' | 'state' | 'country' | 'amenity' | 'building' | 'street' | 'suburb' | 'district' | 'postcode';
 }
 
 const LocationInput: React.FC<LocationInputProps> = ({
@@ -55,7 +54,7 @@ const LocationInput: React.FC<LocationInputProps> = ({
                 <GeoapifyGeocoderAutocomplete
                     placeholder={placeholder}
                     value={value}
-                    {...(type && type !== 'full' && ['city', 'state', 'country', 'amenity', 'building', 'street', 'suburb', 'district', 'postcode'].includes(type) ? { type } : {})}
+                    {...(type && ['city','state','country','amenity','building','street','suburb','district','postcode'].includes(type) ? { type } : {})}
                     lang="en"
                     limit={5}
                     placeSelect={onPlaceSelect}

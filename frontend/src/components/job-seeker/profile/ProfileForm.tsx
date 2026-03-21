@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Search, Plus, Calendar, GraduationCap, User, X, BookOpen } from 'lucide-react';
 import SearchableSelect from '../../common/SearchableSelect';
 import LocationInput from '../common/LocationInput';
+import FullAddressInput from '../common/FullAddressInput';
 import { useAuth } from '@clerk/clerk-react';
 import { useDispatch } from 'react-redux';
 import type { AppDispatch } from '../../../store';
@@ -16,13 +17,31 @@ type SectionType = 'profile' | 'about' | 'experience' | 'education' | 'projects'
 interface ProfileFormProps {
     type: SectionType;
     initialData?: any;
-    onClose: () => void;
+    onClose: (shouldRefresh?: boolean) => void;
 }
 
 export default function ProfileForm({ type, initialData, onClose }: ProfileFormProps) {
     // Normalize camelCase profile keys to snake_case so form fields work correctly
     const normalizeInitialData = (data: any): Record<string, any> => {
         if (!data) return {};
+
+        const toDateInput = (value: any): string => {
+            if (!value) return '';
+            if (value instanceof Date && !isNaN(value.getTime())) {
+                return value.toISOString().slice(0, 10);
+            }
+
+            const text = String(value);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+
+            const parsed = new Date(text);
+            if (!Number.isNaN(parsed.getTime())) {
+                return parsed.toISOString().slice(0, 10);
+            }
+
+            return '';
+        };
+
         return {
             ...data,
             first_name: data.first_name ?? data.firstName ?? '',
@@ -31,9 +50,11 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
             pronoun: data.pronoun ?? '',
             current_position: data.current_position ?? data.currentPosition ?? '',
             current_company: data.current_company ?? data.currentCompany ?? '',
-            current_company_start_date: data.current_company_start_date ?? data.currentCompanyStartDate ?? '',
+            current_company_start_date: toDateInput(data.current_company_start_date ?? data.currentCompanyStartDate),
             website_url: data.website_url ?? data.websiteUrl ?? '',
             website_label: data.website_label ?? data.websiteLabel ?? '',
+            github_url: data.github_url ?? data.githubUrl ?? '',
+            linkedin_url: data.linkedin_url ?? data.linkedinUrl ?? '',
             currently_active_on: data.currently_active_on ?? data.currentlyActiveOn ?? '',
             phone_number: data.phone_number ?? data.phoneNumber ?? '',
             city: data.city ?? '',
@@ -45,11 +66,12 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
             field_of_study: data.field_of_study ?? data.fieldOfStudy ?? '',
             about: data.about ?? '',
             // experience/education/project fields
-            title: data.title ?? data.role ?? '',
+            title: data.title ?? data.role ?? data.job_role?.name ?? '',
+            job_role_id: data.job_role_id ?? data.job_role?.id ?? null,
             company_name: data.company_name ?? data.companyName ?? data.company ?? '',
             school_name: data.school_name ?? data.schoolName ?? '',
-            start_date: data.start_date ?? data.startDate ?? '',
-            end_date: data.end_date ?? data.endDate ?? '',
+            start_date: toDateInput(data.start_date ?? data.startDate),
+            end_date: toDateInput(data.end_date ?? data.endDate),
         };
     };
     const [formData, setFormData] = useState<Record<string, any>>(() => normalizeInitialData(initialData));
@@ -65,6 +87,8 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
     const [masterDegrees, setMasterDegrees] = useState<any[]>([]);
     const [masterFieldsOfStudy, setMasterFieldsOfStudy] = useState<any[]>([]);
     const [masterIndustries, setMasterIndustries] = useState<any[]>([]);
+    const [workAuthorizationTypes, setWorkAuthorizationTypes] = useState<any[]>([]);
+    const [selectedWaTypeIds, setSelectedWaTypeIds] = useState<number[]>([]);
     const searchRef = useRef<HTMLDivElement>(null);
 
     // Autocomplete for current_position (job roles from md.job_roles)
@@ -108,12 +132,32 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
             setSelectedSkills(initialSkills);
         } else if (type === 'experience' || type === 'projects') {
             setExpSelectedSkills(initialData?.skills || []);
+            // Populate role search field when editing experience
+            if (type === 'experience') {
+                const roleName = initialData?.job_role?.name || initialData?.title || initialData?.role || '';
+                if (roleName) {
+                    setExpRoleSearch(roleName);
+                    // Also update formData.title to sync with the input field
+                    setFormData(prev => ({ ...prev, title: roleName }));
+                }
+                // Populate company search field when editing experience
+                if (initialData?.company_name) {
+                    setExpCompanySearch(initialData.company_name);
+                }
+            }
+        } else if (type === 'work-authorization') {
+            const existingTypeId = Number(initialData?.wa_type_id);
+            if (Number.isFinite(existingTypeId) && existingTypeId > 0) {
+                setSelectedWaTypeIds([existingTypeId]);
+            } else {
+                setSelectedWaTypeIds([]);
+            }
         }
 
         const fetchDegrees = async () => {
             try {
                 const token = await getToken();
-                const [degreesRes, fieldsRes, industriesRes] = await Promise.all([
+                const [degreesRes, fieldsRes, industriesRes, workAuthRes] = await Promise.all([
                     fetch(getApiUrl(API_ENDPOINTS.profile.masterDegrees), {
                         headers: { 'Authorization': `Bearer ${token}` }
                     }),
@@ -121,6 +165,9 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         headers: { 'Authorization': `Bearer ${token}` }
                     }),
                     fetch(getApiUrl(API_ENDPOINTS.profile.masterIndustries), {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    }),
+                    fetch(`${getApiUrl(API_ENDPOINTS.profile.base)}/work-authorizations/types`, {
                         headers: { 'Authorization': `Bearer ${token}` }
                     })
                 ]);
@@ -136,6 +183,10 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                 if (industriesRes.ok) {
                     const data = await industriesRes.json();
                     setMasterIndustries(data);
+                }
+                if (workAuthRes.ok) {
+                    const data = await workAuthRes.json();
+                    setWorkAuthorizationTypes(Array.isArray(data) ? data : []);
                 }
             } catch (error) {
                 console.error('Error fetching master data:', error);
@@ -196,6 +247,13 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
+    // Reset submitting state on unmount to prevent loading state persisting
+    useEffect(() => {
+        return () => {
+            setIsSubmitting(false);
+        };
+    }, []);
+
     // Debounced job role search for current_position
     useEffect(() => {
         if (positionSearch.length < 2) { setPositionResults([]); return; }
@@ -228,7 +286,11 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                 );
                 if (res.ok) {
                     const json = await res.json();
-                    setCompanyResults(json.data || []);
+                    // Deduplicate by company_name
+                    const uniqueCompanies = (json.data || []).filter((company: any, index: number, self: any[]) =>
+                        index === self.findIndex((c) => c.company_name === company.company_name)
+                    );
+                    setCompanyResults(uniqueCompanies);
                     setShowCompanyResults(true);
                 }
             } catch { /* silent */ }
@@ -268,7 +330,11 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                 );
                 if (res.ok) {
                     const json = await res.json();
-                    setExpCompanyResults(json.data || []);
+                    // Deduplicate by company_name
+                    const uniqueCompanies = (json.data || []).filter((company: any, index: number, self: any[]) =>
+                        index === self.findIndex((c) => c.company_name === company.company_name)
+                    );
+                    setExpCompanyResults(uniqueCompanies);
                     setShowExpCompanyResults(true);
                 }
             } catch { /* silent */ }
@@ -411,9 +477,8 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
             // Handle experience form submission
             if (type === 'experience') {
                 const experienceData = {
-                    title: formData.title || formData.role || '',
+                    job_role_id: formData.job_role_id,
                     company_name: formData.company_name || formData.company || '',
-                    location: formData.location || '',
                     start_date: normalizeDate(formData.start_date || formData.startDate) || new Date().toISOString().split('T')[0],
                     end_date: formData.is_current ? null : normalizeDate(formData.end_date || formData.endDate),
                     is_current: formData.is_current !== undefined ? !!formData.is_current : (!!formData.isCurrent || false),
@@ -429,7 +494,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                     await dispatch(createExperience({ token, data: experienceData })).unwrap();
                     showToast('Experience added successfully');
                 }
-                onClose();
+                onClose(true);
                 return;
             }
 
@@ -456,7 +521,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                     await dispatch(createEducation({ token, data: educationData })).unwrap();
                     showToast('Education added successfully');
                 }
-                onClose();
+                onClose(true);
                 return;
             }
 
@@ -481,64 +546,224 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                     await dispatch(createProject({ token, data: projectData })).unwrap();
                     showToast('Project added successfully');
                 }
-                onClose();
+                onClose(true);
                 return;
             }
 
             // Handle certifications form submission
             if (type === 'certifications') {
+                // Validate required fields
+                if (!formData.name || !formData.name.trim()) {
+                    showToast('Certification name is required');
+                    setIsSubmitting(false);
+                    return;
+                }
+                if (!formData.issuer || !formData.issuer.trim()) {
+                    showToast('Issuing organization is required');
+                    setIsSubmitting(false);
+                    return;
+                }
+
                 const certificationData = {
-                    name: formData.name,
-                    issuer: formData.issuer,
+                    name: formData.name?.trim() || undefined,
+                    issuer: formData.issuer?.trim() || undefined,
                     issue_date: normalizeDate(formData.issue_date),
-                    expiry_date: normalizeDate(formData.expiry_date),
-                    credential_id: formData.credential_id,
-                    credential_url: formData.credential_url,
+                    expiry_date: normalizeDate(formData.expiry_date) || undefined,
+                    credential_id: formData.credential_id?.trim() || undefined,
+                    credential_url: formData.credential_url?.trim() || undefined,
                 };
+
+                // Filter out undefined values
+                const filteredData = Object.fromEntries(
+                    Object.entries(certificationData).filter(([_, v]) => v !== undefined)
+                );
+
+                console.log('=== CERTIFICATION DEBUG ===');
+                console.log('formData:', formData);
+                console.log('certificationData being sent:', filteredData);
+                console.log('=========================');
 
                 const { createCertification, updateCertification } = await import('../../../store/slices/profile/certificationSlice');
 
                 if (formData.id) {
-                    await dispatch(updateCertification({ token, id: formData.id, data: certificationData })).unwrap();
+                    await dispatch(updateCertification({ token, id: formData.id, data: filteredData })).unwrap();
                     showToast('Certification updated successfully');
                 } else {
-                    await dispatch(createCertification({ token, data: certificationData })).unwrap();
+                    await dispatch(createCertification({ token, data: filteredData })).unwrap();
                     showToast('Certification added successfully');
                 }
-                onClose();
+                onClose(true);
                 return;
             }
 
             // Handle publications form submission
             if (type === 'publications') {
-                const publicationData = {
-                    type: formData.type,
-                    title: formData.title,
-                    authors: formData.authors,
-                    journal: formData.journal,
-                    volume: formData.volume,
-                    issue: formData.issue,
-                    issue_date: normalizeDate(formData.issue_date),
-                    url: formData.url,
-                    abstract: formData.abstract,
-                };
-
-                const { createPublication, updatePublication } = await import('../../../store/slices/profile/publicationSlice');
-
-                if (!formData.type || !formData.title) {
-                    alert('Please fill in both Type and Title fields for the publication.');
+                // Validate required fields
+                const typeValue = formData.type?.trim() || '';
+                const titleValue = formData.title?.trim() || '';
+                
+                if (!typeValue) {
+                    showToast('Publication type is required');
+                    setIsSubmitting(false);
+                    return;
+                }
+                if (!titleValue) {
+                    showToast('Publication title is required');
                     setIsSubmitting(false);
                     return;
                 }
 
-                if (formData.id) {
-                    await dispatch(updatePublication({ token, id: formData.id, data: publicationData })).unwrap();
-                    showToast('Publication updated successfully');
-                } else {
-                    await dispatch(createPublication({ token, data: publicationData })).unwrap();
-                    showToast('Publication added successfully');
+                const publicationData = {
+                    type: typeValue,
+                    title: titleValue,
+                    authors: formData.authors?.trim() || undefined,
+                    journal: formData.journal?.trim() || undefined,
+                    volume: formData.volume?.trim() || undefined,
+                    issue: formData.issue?.trim() || undefined,
+                    issue_date: normalizeDate(formData.issue_date) || undefined,
+                    url: formData.url?.trim() || undefined,
+                    abstract: formData.abstract?.trim() || undefined,
+                };
+
+                // Filter out undefined values and empty strings
+                const filteredData = Object.fromEntries(
+                    Object.entries(publicationData).filter(([_, v]) => v !== undefined && v !== '')
+                );
+                
+                console.log('Publication submission data:', filteredData);
+
+                const { createPublication, updatePublication } = await import('../../../store/slices/profile/publicationSlice');
+
+                try {
+                    if (formData.id) {
+                        await dispatch(updatePublication({ token, id: formData.id, data: filteredData })).unwrap();
+                        showToast('Publication updated successfully');
+                    } else {
+                        await dispatch(createPublication({ token, data: filteredData })).unwrap();
+                        showToast('Publication added successfully');
+                    }
+                    onClose(true);
+                } catch (pubError: any) {
+                    console.error('Publication API error:', {
+                        status: pubError.response?.status,
+                        data: pubError.response?.data,
+                        filteredData: filteredData
+                    });
+                    showToast(pubError.response?.data?.message?.[0] || 'Failed to save publication');
                 }
-                onClose();
+                return;
+            }
+
+            // Handle social-links form submission
+            if (type === 'social-links') {
+                const payload = {
+                    github_url: formData.github_url?.trim() || undefined,
+                    linkedin_url: formData.linkedin_url?.trim() || undefined,
+                };
+
+                // Filter out undefined values
+                const filteredData = Object.fromEntries(
+                    Object.entries(payload).filter(([_, v]) => v !== undefined)
+                );
+
+                await dispatch(updateUserProfile({ token, data: filteredData })).unwrap();
+                await dispatch(fetchUserProfile({ token })).unwrap();
+                showToast('Social links updated successfully');
+                onClose(true);
+                return;
+            }
+
+            // Handle work-authorization form submission
+            if (type === 'work-authorization') {
+                const validWaTypeIds = new Set(
+                    workAuthorizationTypes
+                        .map((authType: any) => Number(authType.id))
+                        .filter((id: number) => Number.isFinite(id) && id > 0)
+                );
+
+                if (validWaTypeIds.size === 0) {
+                    showToast('Work authorization types are not loaded. Please refresh and try again.');
+                    setIsSubmitting(false);
+                    return;
+                }
+
+                const sharedWorkAuthData = {
+                    start_date: normalizeDate(formData.start_date) || undefined,
+                    end_date: normalizeDate(formData.end_date) || undefined,
+                    source: formData.source?.trim() || undefined,
+                };
+
+                // Edit existing row (single item)
+                if (formData.id) {
+                    if (!formData.wa_type_id) {
+                        showToast('Authorization type is required');
+                        setIsSubmitting(false);
+                        return;
+                    }
+
+                    const selectedId = Number(formData.wa_type_id);
+                    if (!validWaTypeIds.has(selectedId)) {
+                        showToast('Please select a valid authorization type from the list.');
+                        setIsSubmitting(false);
+                        return;
+                    }
+
+                    const workAuthData = {
+                        wa_type_id: selectedId,
+                        ...sharedWorkAuthData,
+                    };
+
+                    const endpoint = `${getApiUrl(API_ENDPOINTS.profile.base)}/work-authorizations/${formData.id}`;
+
+                    const response = await fetch(endpoint, {
+                        method: 'PATCH',
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(workAuthData)
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        throw new Error(errorData.message || 'Failed to save work authorization');
+                    }
+
+                    showToast('Work authorization updated successfully');
+                    onClose(true);
+                    return;
+                }
+
+                // Create new rows (multi select)
+                const filteredTypeIds = selectedWaTypeIds.filter((id) => validWaTypeIds.has(id));
+
+                if (filteredTypeIds.length === 0) {
+                    showToast('Authorization type is required');
+                    setIsSubmitting(false);
+                    return;
+                }
+
+                const endpoint = `${getApiUrl(API_ENDPOINTS.profile.base)}/work-authorizations`;
+                await Promise.all(
+                    filteredTypeIds.map(async (waTypeId) => {
+                        const response = await fetch(endpoint, {
+                            method: 'POST',
+                            headers: {
+                                'Authorization': `Bearer ${token}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ wa_type_id: waTypeId, ...sharedWorkAuthData })
+                        });
+
+                        if (!response.ok) {
+                            const errorData = await response.json();
+                            throw new Error(errorData.message || 'Failed to save work authorization');
+                        }
+                    })
+                );
+
+                showToast('Work authorizations added successfully');
+                onClose(true);
                 return;
             }
 
@@ -563,7 +788,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                 if (!response.ok) throw new Error('Failed to update about section');
                 showToast('About section updated successfully');
-                onClose();
+                onClose(true);
                 dispatch(fetchUserProfile({ token }));
                 return;
             }
@@ -592,7 +817,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
             await dispatch(updateUserProfile({ token, data: payload })).unwrap();
 
             showToast('Profile updated successfully');
-            onClose();
+            onClose(true);
         } catch (error: any) {
             console.error('Error updating profile:', error);
             // Detailed error logging for publications to help debug 500 errors
@@ -752,7 +977,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             {expRoleResults.map((r) => (
                                                 <button key={r.id} type="button"
                                                     onClick={() => {
-                                                        setFormData(prev => ({ ...prev, title: r.name }));
+                                                        setFormData(prev => ({ ...prev, title: r.name, job_role_id: r.id }));
                                                         setExpRoleSearch(r.name);
                                                         setShowExpRoleResults(false);
                                                         setValidationErrors(prev => ({ ...prev, title: '' }));
@@ -825,7 +1050,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             handleChange(e);
                                             setValidationErrors(prev => ({ ...prev, start_date: '', end_date: '' }));
                                         }}
-                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none ${validationErrors.start_date ? 'border-red-400' : 'border-gray-200'}`}
+                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0 ${validationErrors.start_date ? 'border-red-400' : 'border-gray-200'}`}
                                     />
                                     {validationErrors.start_date && <p className="text-red-500 text-xs mt-1">{validationErrors.start_date}</p>}
                                 </div>
@@ -842,7 +1067,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             setValidationErrors(prev => ({ ...prev, end_date: '' }));
                                         }}
                                         disabled={formData.is_current}
-                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed ${validationErrors.end_date ? 'border-red-400' : 'border-gray-200'}`}
+                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed [&::-webkit-calendar-picker-indicator]:opacity-0 ${validationErrors.end_date ? 'border-red-400' : 'border-gray-200'}`}
                                     />
                                     {validationErrors.end_date && <p className="text-red-500 text-xs mt-1">{validationErrors.end_date}</p>}
                                 </div>
@@ -864,17 +1089,6 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 <label htmlFor="is_current" className="text-xs md:text-sm 2xl:text-xl font-medium text-gray-700">
                                     I currently work here
                                 </label>
-                            </div>
-
-                            {/* Location */}
-                            <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Location</label>
-                                <LocationInput
-                                    type="city"
-                                    value={formData.location || ''}
-                                    onChange={(val) => setFormData(prev => ({ ...prev, location: val }))}
-                                    placeholder="City, State"
-                                />
                             </div>
 
                             {/* Description */}
@@ -994,7 +1208,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     type="date"
                                     onChange={handleChange}
                                     value={formData.start_date || (initialData as any)?.start_date || (initialData as any)?.startDate || ''}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
                                     placeholder="Enter the date"
                                 />
                             </div>
@@ -1005,7 +1219,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     type="date"
                                     onChange={handleChange}
                                     value={formData.end_date || (initialData as any)?.end_date || (initialData as any)?.endDate || ''}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
                                     placeholder="Enter the end date"
                                 />
                             </div>
@@ -1014,8 +1228,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         {/* Location */}
                         <div>
                             <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Location *</label>
-                            <LocationInput
-                                type="full"
+                            <FullAddressInput
                                 value={formData.location || ''}
                                 onChange={(val) => setFormData(prev => ({ ...prev, location: val }))}
                                 placeholder="Chennai, TamilNadu"
@@ -1154,7 +1367,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         type="date"
                                         value={formData.start_date || formData.startDate || (initialData as any)?.start_date || (initialData as any)?.startDate || ''}
                                         onChange={handleChange}
-                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
                                         placeholder="Enter start date"
                                     />
                                     <Calendar className="absolute right-2 md:right-3 2xl:right-5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
@@ -1168,7 +1381,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         type="date"
                                         value={formData.end_date || formData.endDate || (initialData as any)?.end_date || (initialData as any)?.endDate || ''}
                                         onChange={handleChange}
-                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
                                         placeholder="Enter End Date"
                                     />
                                     <Calendar className="absolute right-2 md:right-3 2xl:right-5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
@@ -1199,19 +1412,29 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 <span>{isMediaUploading ? 'Uploading...' : 'Add Media file'}</span>
                             </button>
 
-                            {/* Media Preview if URL exists and is an image */}
-                            {formData.project_url && (formData.project_url.match(/\.(jpeg|jpg|gif|png|webp)$/i) || formData.project_url.includes('cloudinary.com')) && (
-                                <div className="mt-3 relative group rounded-lg overflow-hidden border border-gray-100 shadow-sm inline-block">
-                                    <img src={formData.project_url} alt="Preview" className="h-20 md:h-24 2xl:h-32 w-auto object-cover" />
-                                    <button
-                                        type="button"
-                                        onClick={() => setFormData(prev => ({ ...prev, project_url: '' }))}
-                                        className="absolute top-1 right-1 bg-black/50 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                                    >
-                                        <X size={12} />
-                                    </button>
-                                </div>
-                            )}
+                            {/* Media Preview - Only show if project_url exists AND it's actually an image URL */}
+                            {(formData.project_url || formData.projectUrl) &&
+                                ((formData.project_url || formData.projectUrl).includes('cloudinary.com') ||
+                                    (formData.project_url || formData.projectUrl).match(/\.(jpeg|jpg|gif|png|webp)$/i)) && (
+                                    <div className="mt-3 relative group rounded-lg overflow-hidden border border-gray-100 shadow-sm inline-block">
+                                        <img
+                                            src={formData.project_url || formData.projectUrl}
+                                            alt="Preview"
+                                            className="h-20 md:h-24 2xl:h-32 w-auto object-cover"
+                                            onError={(e) => {
+                                                // Hide image if it fails to load
+                                                (e.target as HTMLImageElement).style.display = 'none';
+                                            }}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setFormData(prev => ({ ...prev, project_url: '', projectUrl: '' }))}
+                                            className="absolute top-1 right-1 bg-black/50 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                                        >
+                                            <X size={12} />
+                                        </button>
+                                    </div>
+                                )}
                         </div>
 
                         <SubmitButton />
@@ -1259,7 +1482,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         type="date"
                                         onChange={handleChange}
                                         value={formData.issue_date || ''}
-                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
                                         placeholder="DD - MM - YYYY"
                                     />
                                     <Calendar className="absolute right-2 md:right-3 2xl:right-5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
@@ -1273,7 +1496,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         type="date"
                                         onChange={handleChange}
                                         value={formData.expiry_date || ''}
-                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
                                         placeholder="DD - MM - YYYY"
                                     />
                                     <Calendar className="absolute right-2 md:right-3 2xl:right-5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
@@ -1739,7 +1962,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         <div className="flex justify-end gap-3 pt-4 sm:pt-6 2xl:pt-8 border-t border-gray-50 mt-4">
                             <button
-                                onClick={onClose}
+                                onClick={() => onClose()}
                                 className="px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-medium text-gray-500 hover:text-gray-700 transition-all border border-gray-200 text-sm 2xl:text-xl"
                             >
                                 Cancel
@@ -1753,6 +1976,180 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
                                 )}
                                 {isSubmitting ? 'Saving...' : 'Save Profile'}
+                            </button>
+                        </div>
+                    </div>
+                );
+
+            case 'social-links':
+                return (
+                    <div className="space-y-4 md:space-y-6 2xl:space-y-10">
+                        <div className="space-y-4 md:space-y-6">
+                            {/* GitHub URL */}
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">GitHub URL</label>
+                                <input
+                                    name="github_url"
+                                    onChange={handleChange}
+                                    value={formData.github_url || ''}
+                                    type="url"
+                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    placeholder="https://github.com/username"
+                                />
+                            </div>
+
+                            {/* LinkedIn URL */}
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">LinkedIn URL</label>
+                                <input
+                                    name="linkedin_url"
+                                    onChange={handleChange}
+                                    value={formData.linkedin_url || ''}
+                                    type="url"
+                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    placeholder="https://linkedin.com/in/username"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end gap-3 pt-4 md:pt-6 2xl:pt-8 border-t border-gray-200">
+                            <button
+                                onClick={() => onClose()}
+                                className="px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-medium text-gray-500 hover:text-gray-700 transition-all border border-gray-200 text-sm 2xl:text-xl"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleSubmit}
+                                disabled={isSubmitting}
+                                className="flex items-center gap-2 bg-[#059669] text-white px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-sm 2xl:text-xl hover:bg-[#047857] transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
+                            >
+                                {isSubmitting && (
+                                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
+                                )}
+                                {isSubmitting ? 'Saving...' : 'Save Links'}
+                            </button>
+                        </div>
+                    </div>
+                );
+
+            case 'work-authorization':
+                return (
+                    <div className="space-y-4 md:space-y-6 2xl:space-y-10">
+                        <div className="space-y-4 md:space-y-6">
+                            {/* Work Auth Type */}
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Authorization Type *</label>
+                                {formData.id ? (
+                                    workAuthorizationTypes.length > 0 ? (
+                                        <select
+                                            name="wa_type_id"
+                                            onChange={handleChange}
+                                            value={formData.wa_type_id || ''}
+                                            className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        >
+                                            <option value="">Select Authorization Type</option>
+                                            {workAuthorizationTypes.map((authType: any) => (
+                                                <option key={authType.id} value={authType.id}>
+                                                    {authType.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    ) : (
+                                        <div className="w-full border border-gray-200 rounded-lg md:rounded-xl py-3 px-3 text-xs md:text-sm 2xl:text-xl text-amber-700 bg-amber-50">
+                                            Authorization types are unavailable. Refresh the page and try again.
+                                        </div>
+                                    )
+                                ) : (
+                                    workAuthorizationTypes.length > 0 ? (
+                                        <div className="border border-gray-200 rounded-lg md:rounded-xl p-3 md:p-4 2xl:p-5 bg-white max-h-52 overflow-y-auto space-y-2">
+                                        {workAuthorizationTypes.map((authType: any) => {
+                                            const authTypeId = Number(authType.id);
+                                            const checked = selectedWaTypeIds.includes(authTypeId);
+
+                                            return (
+                                                <label key={authTypeId} className="flex items-center gap-2 text-xs md:text-sm 2xl:text-xl text-gray-800 cursor-pointer">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={checked}
+                                                        onChange={(e) => {
+                                                            setSelectedWaTypeIds((prev) => {
+                                                                if (e.target.checked) {
+                                                                    if (prev.includes(authTypeId)) return prev;
+                                                                    return [...prev, authTypeId];
+                                                                }
+                                                                return prev.filter((id) => id !== authTypeId);
+                                                            });
+                                                        }}
+                                                        className="w-4 h-4 rounded border-gray-300"
+                                                    />
+                                                    <span>{authType.name}</span>
+                                                </label>
+                                            );
+                                        })}
+                                        </div>
+                                    ) : (
+                                        <div className="w-full border border-gray-200 rounded-lg md:rounded-xl py-3 px-3 text-xs md:text-sm 2xl:text-xl text-amber-700 bg-amber-50">
+                                            Authorization types are unavailable. Refresh the page and try again.
+                                        </div>
+                                    )
+                                )}
+                            </div>
+
+                            {/* Start Date */}
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date</label>
+                                <input
+                                    name="start_date"
+                                    onChange={handleChange}
+                                    value={formData.start_date || ''}
+                                    type="date"
+                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                />
+                            </div>
+
+                            {/* End Date */}
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
+                                <input
+                                    name="end_date"
+                                    onChange={handleChange}
+                                    value={formData.end_date || ''}
+                                    type="date"
+                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                />
+                            </div>
+
+                            {/* Source */}
+                            <div>
+                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Source/Notes</label>
+                                <input
+                                    name="source"
+                                    onChange={handleChange}
+                                    value={formData.source || ''}
+                                    type="text"
+                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    placeholder="e.g., Applied, Approved, Pending"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end gap-3 pt-4 md:pt-6 2xl:pt-8 border-t border-gray-200">
+                            <button
+                                onClick={() => onClose()}
+                                className="px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-medium text-gray-500 hover:text-gray-700 transition-all border border-gray-200 text-sm 2xl:text-xl"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleSubmit}
+                                disabled={isSubmitting}
+                                className="flex items-center gap-2 bg-[#059669] text-white px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-sm 2xl:text-xl hover:bg-[#047857] transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
+                            >
+                                {isSubmitting && (
+                                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
+                                )}
+                                {isSubmitting ? 'Saving...' : 'Save Authorization'}
                             </button>
                         </div>
                     </div>

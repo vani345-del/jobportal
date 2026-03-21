@@ -17,6 +17,7 @@ import { ConfirmationPopup } from '../../../pages/job-seeker/my-jobs/components/
 import { SuccessToast } from '../../../pages/job-seeker/my-jobs/components/SuccessToast';
 import type { Company } from "../../../store/slices/companiesSlice";
 import type { DashboardCompany } from "../../../pages/job-seeker/dashboard/types";
+import { normalizeLogoUrl } from '../../../lib/logoUrl';
 
 // We can import the Job interface from the old component for now, or redefine it here 
 // to avoid circular dependency if we delete the old one.
@@ -42,7 +43,7 @@ type EntityCardProps =
     | { type: 'job'; data: Job; layout?: 'row' | 'column' };
 
 // Standalone functional job column card with apply logic
-function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | undefined; name: string | undefined }) {
+function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | null | undefined; name: string | undefined }) {
     const dispatch = useDispatch<AppDispatch>();
     const myJobs = useSelector(selectMyJobs);
     const { getToken } = useAuth();
@@ -50,6 +51,8 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | u
     const [showConfirmation, setShowConfirmation] = useState(false);
     const [isApplying, setIsApplying] = useState(false);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const [logoFailed, setLogoFailed] = useState(false);
+    const safeLogo = normalizeLogoUrl(logo);
 
     const jobLink = (jobData as any).jobLink || (jobData as any).job_link || '';
     const jobTitle = jobData.role || '';
@@ -57,7 +60,7 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | u
 
     const handleCardClick = () => {
         if (showConfirmation) return;
-        const id = (jobData as any).publicId || (jobData as any)._rawId || (jobData as any).id;
+        const id = (jobData as any)._rawId || (jobData as any).id;
         if (id) {
             window.scrollTo(0, 0);
             navigate(`/jobs/${id}`);
@@ -101,8 +104,8 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | u
             className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-lg transition-all h-full flex flex-col group cursor-pointer"
         >            <div className="flex justify-between items-start mb-4">
                 <div className="w-12 h-12 bg-white border border-gray-100 rounded-xl flex items-center justify-center p-2 shadow-sm">
-                    {logo ? (
-                        <img src={logo} alt={name} className="w-full h-full object-contain" />
+                    {safeLogo && !logoFailed ? (
+                        <img src={safeLogo} alt={name} className="w-full h-full object-contain" onError={() => setLogoFailed(true)} />
                     ) : (
                         <Briefcase className="w-6 h-6 text-gray-400" />
                     )}
@@ -162,6 +165,7 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | u
 
 export default function EntityCard({ type, data, layout = 'row' }: EntityCardProps) {
     const navigate = useNavigate();
+    const [logoFailed, setLogoFailed] = useState(false);
     // Helper to get common fields safely
     const isCompany = type === 'company';
     const isJob = type === 'job';
@@ -171,7 +175,9 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
     const jobData = isJob ? (data as Job) : null;
 
     const featured = isCompany ? companyData?.featured : jobData?.featured;
-    const logo = isCompany ? (companyData?.logo_url || companyData?.logoUrl) : jobData?.logo;
+    const logo = isCompany
+        ? normalizeLogoUrl(companyData?.logo_url || companyData?.logoUrl)
+        : normalizeLogoUrl((jobData as any)?.logo || (jobData as any)?.companyLogoUrl || (jobData as any)?.company_logo_url);
     const name = isCompany ? (companyData?.company_name || companyData?.name) : jobData?.role;
 
     // Additional fields for Company
@@ -187,14 +193,14 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
         if (featured) {
             return (
                 <div
-                    onClick={() => navigate(`/companies/${companyData.publicId || companyData.id}`)}
+                    onClick={() => navigate(`/companies/${companyData.id}`)}
                     className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-lg transition-all h-full flex flex-col cursor-pointer group"
                 >
                     {/* Header: Logo & Status */}
                     <div className="flex justify-between items-start mb-3">
                         <div className="h-12 w-12 border border-gray-100 rounded-xl flex items-center justify-center p-2">
-                            {logo ? (
-                                <img src={logo} alt={name} className="h-full w-full object-contain" />
+                            {logo && !logoFailed ? (
+                                <img src={logo} alt={name} className="h-full w-full object-contain" onError={() => setLogoFailed(true)} />
                             ) : (
                                 <Briefcase className="w-6 h-6 text-gray-400" />
                             )}
@@ -278,13 +284,13 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
         // Logo, Title, 3 lines of text (Plus Jakarta Sans, 14px, 18px line height), Website Link
         return (
             <div
-                onClick={() => navigate(`/companies/${companyData.publicId || companyData.id}`)}
+                onClick={() => navigate(`/companies/${companyData.id}`)}
                 className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all h-full flex flex-col items-start text-left cursor-pointer group"
             >
                 {/* Logo */}
                 <div className="h-14 w-14 border border-gray-100 rounded-xl flex items-center justify-center p-2 mb-4 bg-white shadow-sm">
-                    {logo ? (
-                        <img src={logo} alt={name} className="h-full w-full object-contain" />
+                    {logo && !logoFailed ? (
+                        <img src={logo} alt={name} className="h-full w-full object-contain" onError={() => setLogoFailed(true)} />
                     ) : (
                         <Briefcase className="w-8 h-8 text-gray-400" />
                     )}
@@ -377,8 +383,8 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
             <div className="flex justify-between items-start mb-6">
                 <div className="flex gap-4 sm:gap-6">
                     <div className="w-14 h-14 bg-white border border-gray-100 rounded-xl flex items-center justify-center p-2.5 shadow-sm">
-                        {logo ? (
-                            <img src={logo} alt={name} className="w-full h-full object-contain" />
+                        {logo && !logoFailed ? (
+                            <img src={logo} alt={name} className="w-full h-full object-contain" onError={() => setLogoFailed(true)} />
                         ) : (
                             <Briefcase className="w-8 h-8 text-gray-400" />
                         )}

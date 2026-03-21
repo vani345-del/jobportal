@@ -29,11 +29,20 @@ export const createPublication = createAsyncThunk('publication/createPublication
             url: data.url,
             abstract: data.abstract,
         };
-        const response = await axios.post(API_URL, payload, {
+        
+        // Remove any undefined or empty string values from payload
+        const cleanPayload = Object.fromEntries(
+            Object.entries(payload).filter(([_, v]) => v !== undefined && v !== '')
+        );
+        
+        console.log('Publication creation payload:', cleanPayload);
+        
+        const response = await axios.post(API_URL, cleanPayload, {
             headers: { Authorization: `Bearer ${token}` }
         });
         return response.data as Publication;
     } catch (error: any) {
+        console.error('Publication creation error:', error.response?.data);
         return rejectWithValue(error.response?.data || 'Failed to create publication');
     }
 });
@@ -51,11 +60,20 @@ export const updatePublication = createAsyncThunk('publication/updatePublication
             url: data.url,
             abstract: data.abstract,
         };
-        const response = await axios.patch(`${API_URL}/${id}`, payload, {
+        
+        // Remove any undefined or empty string values from payload
+        const cleanPayload = Object.fromEntries(
+            Object.entries(payload).filter(([_, v]) => v !== undefined && v !== '')
+        );
+        
+        console.log('Publication update payload:', cleanPayload);
+        
+        const response = await axios.patch(`${API_URL}/${id}`, cleanPayload, {
             headers: { Authorization: `Bearer ${token}` }
         });
         return response.data as Publication;
     } catch (error: any) {
+        console.error('Publication update error:', error.response?.data);
         return rejectWithValue(error.response?.data || 'Failed to update publication');
     }
 });

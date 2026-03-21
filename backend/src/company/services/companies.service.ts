@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
+import axios from 'axios';
 import { Company } from '../../schedulingjobs/jobs/entities/company.entity';
 import { RawJob } from '../../schedulingjobs/jobs/entities/raw-job.entity';
 import { CompanyReview } from '../../schedulingjobs/jobs/entities/company-review.entity';
@@ -12,7 +13,6 @@ import { CreateCompanySalaryDto } from '../dto/create-company-salary.dto';
 
 export interface CompanyResponse {
   id: number;
-  publicId: string;
   company_name: string;
   logo_url: string;
   industry: string;
@@ -31,6 +31,31 @@ export interface CompanyResponse {
 @Injectable()
 export class CompaniesService {
   private readonly logger = new Logger(CompaniesService.name);
+
+  async fetchLogoBinary(url: string): Promise<{ buffer: Buffer; contentType: string }> {
+    const parsed = new URL(url);
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      throw new Error('Invalid logo URL protocol');
+    }
+
+    const response = await axios.get<ArrayBuffer>(url, {
+      responseType: 'arraybuffer',
+      timeout: 10000,
+      // Some providers (e.g. LinkedIn CDN) can be strict without browser-like headers.
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+        Referer: 'https://www.linkedin.com/',
+        Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+      },
+      validateStatus: (status) => status >= 200 && status < 400,
+    });
+
+    const contentType = String(response.headers['content-type'] || 'image/png');
+    return {
+      buffer: Buffer.from(response.data),
+      contentType,
+    };
+  }
 
   constructor(
     @InjectRepository(Company)
@@ -215,7 +240,6 @@ export class CompaniesService {
 
     return {
       id: row.id ?? row.company_id,
-      publicId: row.public_id || '',
       company_name: row.company_name,
       logo_url: row.logo_url,
       industry: industryName,
@@ -229,37 +253,6 @@ export class CompaniesService {
       created_on: row.created_on,
       image_urls: row.image_urls || [],
     };
-  }
-
-  /**
-   * Fetch a map of company integer id → public_id from api.companies
-   */
-  private async getPublicIdMap(companyIds: number[]): Promise<Map<number, string>> {
-    if (companyIds.length === 0) return new Map();
-    try {
-      const rows = await this.dataSource.query(
-        `SELECT id, public_id FROM api.companies WHERE id = ANY($1)`,
-        [companyIds],
-      );
-      const map = new Map<number, string>();
-      for (const r of rows) {
-        map.set(Number(r.id), r.public_id ?? '');
-      }
-      return map;
-    } catch {
-      // public_id column not yet migrated — return empty map so existing data still loads
-      return new Map();
-    }
-  }
-
-  /**
-   * Merge public_ids into an array of CompanyResponse objects
-   */
-  private mergePublicIds(companies: CompanyResponse[], publicIdMap: Map<number, string>): CompanyResponse[] {
-    return companies.map(c => ({
-      ...c,
-      publicId: publicIdMap.get(c.id) ?? c.publicId,
-    }));
   }
 
   /**
@@ -305,11 +298,9 @@ export class CompaniesService {
 
       const industryMap = await this.getIndustryMap();
       const data = rows.map(r => this.mapSpRowToCompanyResponse(r, industryMap));
-      const publicIdMap = await this.getPublicIdMap(data.map(c => c.id));
-      const mergedData = this.mergePublicIds(data, publicIdMap);
       const pages = Math.ceil(total / limit);
 
-      return { data: mergedData, total, page, limit, pages };
+      return { data, total, page, limit, pages };
     } catch (error) {
       this.logger.error('Error fetching all companies via SP:', error);
       throw error;
@@ -334,8 +325,7 @@ export class CompaniesService {
 
       const industryMap = await this.getIndustryMap();
       const companies = rows.map(r => this.mapSpRowToCompanyResponse(r, industryMap));
-      const publicIdMap = await this.getPublicIdMap(companies.map(c => c.id));
-      return this.mergePublicIds(companies, publicIdMap);
+      return companies;
     } catch (error) {
       this.logger.error('Error fetching featured companies via SP:', error);
       throw error;
@@ -369,9 +359,8 @@ export class CompaniesService {
 
       const industryMap = await this.getIndustryMap();
       const companies = rows.map(r => this.mapSpRowToCompanyResponse(r, industryMap));
-      const publicIdMap = await this.getPublicIdMap(companies.map(c => c.id));
       return {
-        data: this.mergePublicIds(companies, publicIdMap),
+        data: companies,
         total,
         industry,
       };
@@ -392,7 +381,7 @@ export class CompaniesService {
     try {
       // 1. Direct query to api.companies for basic details
       const directRows = await this.dataSource.query(
-        `SELECT id, public_id, company_name, logo_url, industry_id, company_type, about_company, website, career_page, company_size, featured, created_on, image_urls FROM api.companies WHERE id = $1`,
+        `SELECT id, company_name, logo_url, industry_id, company_type, about_company, website, career_page, company_size, featured, created_on, image_urls FROM api.companies WHERE id = $1`,
         [companyId],
       );
 
@@ -403,7 +392,6 @@ export class CompaniesService {
       const directRow = directRows[0];
       const industryMap = await this.getIndustryMap();
       const company = this.mapSpRowToCompanyResponse(directRow, industryMap);
-      company.publicId = directRow.public_id || '';
 
       // 2. Get job count separately
       const jobCountRows = await this.dataSource.query(
@@ -424,28 +412,12 @@ export class CompaniesService {
   }
 
   /**
-   * Resolve a publicId (UUID) to the internal integer company id
-   */
-  async getCompanyByPublicId(publicId: string): Promise<number | null> {
-    try {
-      const rows = await this.dataSource.query(
-        `SELECT id FROM api.companies WHERE public_id = $1`,
-        [publicId],
-      );
-      return rows[0]?.id ?? null;
-    } catch (error) {
-      this.logger.error(`Error resolving publicId ${publicId}:`, error);
-      return null;
-    }
-  }
-
-  /**
    * Typeahead: suggest company names matching q (ILIKE)
    */
-  async suggestCompanyNames(q: string): Promise<{ id: number; company_name: string }[]> {
+  async suggestCompanyNames(q: string): Promise<{ id: number; company_name: string; logo_url?: string }[]> {
     if (q.length < 2) return [];
     const rows = await this.dataSource.query(
-      `SELECT id, company_name FROM api.companies WHERE company_name ILIKE $1 ORDER BY company_name LIMIT 10`,
+      `SELECT id, company_name, logo_url FROM api.companies WHERE company_name ILIKE $1 ORDER BY company_name LIMIT 10`,
       [`%${q}%`],
     );
     return rows;

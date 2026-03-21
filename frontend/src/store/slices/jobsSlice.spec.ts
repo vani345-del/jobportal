@@ -1,5 +1,5 @@
-// Feature: uuid-public-ids-company-filters
-// Property 6: Frontend passes publicId to API
+// Feature: job-id-routing
+// Property 6: Frontend passes numeric id to API
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fc from 'fast-check';
@@ -10,17 +10,14 @@ import jobsReducer, { fetchJobById } from './jobsSlice';
 vi.mock('axios');
 const mockedAxios = vi.mocked(axios, true);
 
-// UUID v4 regex
-const UUID_V4_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 function makeStore() {
     return configureStore({ reducer: { jobs: jobsReducer } });
 }
 
-// ── Property 6: Frontend passes publicId to API ───────────────────────────────
-// Feature: uuid-public-ids-company-filters, Property 6: Frontend passes publicId to API
+// ── Property 6: Frontend passes numeric id to API ─────────────────────────────
+// Feature: job-id-routing, Property 6: Frontend passes numeric id to API
 // Validates: Requirements 4.3, 4.4
-describe('Property 6: Frontend passes publicId to API', () => {
+describe('Property 6: Frontend passes numeric id to API', () => {
     beforeEach(() => {
         vi.clearAllMocks();
     });
@@ -29,65 +26,60 @@ describe('Property 6: Frontend passes publicId to API', () => {
         vi.restoreAllMocks();
     });
 
-    it('fetchJobById dispatches GET request with exact publicId string (no parseInt)', async () => {
+    it('fetchJobById dispatches GET request with exact id string path segment', async () => {
         await fc.assert(
             fc.asyncProperty(
-                fc.uuid().filter(u => UUID_V4_REGEX.test(u)),
-                async (publicId) => {
+                fc.integer({ min: 1, max: 999999 }).map(String),
+                async (id) => {
                     const store = makeStore();
-                    const mockJob = { id: 1, publicId, job_title: 'Engineer' };
+                    const mockJob = { id: Number(id), job_title: 'Engineer' };
                     mockedAxios.get = vi.fn().mockResolvedValue({ data: { job: mockJob } });
 
-                    await store.dispatch(fetchJobById(publicId) as any);
+                    await store.dispatch(fetchJobById(id) as any);
 
                     expect(mockedAxios.get).toHaveBeenCalledTimes(1);
                     const calledUrl: string = (mockedAxios.get as any).mock.calls[0][0];
-                    // URL must contain the exact publicId string
-                    expect(calledUrl).toContain(publicId);
-                    // URL must NOT contain parseInt result (which would be NaN for UUID)
-                    // The key check: the path segment is the UUID, not a number
+                    expect(calledUrl).toContain(id);
                     const urlSegments = calledUrl.split('/');
                     const lastSegment = urlSegments[urlSegments.length - 1];
-                    expect(lastSegment).toBe(publicId);
+                    expect(lastSegment).toBe(id);
                 },
             ),
             { numRuns: 50 },
         );
     });
 
-    it('fetchJobById uses publicId as string path segment without numeric conversion', async () => {
+    it('fetchJobById uses id as string path segment', async () => {
         await fc.assert(
             fc.asyncProperty(
-                fc.uuid().filter(u => UUID_V4_REGEX.test(u)),
-                async (publicId) => {
+                fc.integer({ min: 1, max: 999999 }).map(String),
+                async (id) => {
                     const store = makeStore();
-                    mockedAxios.get = vi.fn().mockResolvedValue({ data: { job: { id: 1, publicId } } });
+                    mockedAxios.get = vi.fn().mockResolvedValue({ data: { job: { id: Number(id) } } });
 
-                    await store.dispatch(fetchJobById(publicId) as any);
+                    await store.dispatch(fetchJobById(id) as any);
 
                     const calledUrl: string = (mockedAxios.get as any).mock.calls[0][0];
-                    // The URL segment must be the UUID string, not NaN or a number
                     expect(calledUrl).not.toContain('NaN');
-                    expect(calledUrl).not.toMatch(/\/\d+$/);
-                    expect(calledUrl).toContain(publicId);
+                    expect(calledUrl).toContain(id);
                 },
             ),
             { numRuns: 50 },
         );
     });
 
-    it('fetchJobById with arbitrary string publicId passes it through unchanged', async () => {
+    it('fetchJobById with arbitrary numeric string id passes it through unchanged', async () => {
         await fc.assert(
             fc.asyncProperty(
-                fc.string({ minLength: 1, maxLength: 50 }).filter(s => !s.includes('/')),
-                async (publicId) => {
+                fc.integer({ min: 1, max: 999999 }).map(String),
+                async (id) => {
                     const store = makeStore();
-                    mockedAxios.get = vi.fn().mockResolvedValue({ data: { job: { id: 1, publicId } } });
+                    mockedAxios.get = vi.fn().mockResolvedValue({ data: { job: { id: Number(id) } } });
 
-                    await store.dispatch(fetchJobById(publicId) as any);
+                    await store.dispatch(fetchJobById(id) as any);
 
                     const calledUrl: string = (mockedAxios.get as any).mock.calls[0][0];
-                    expect(calledUrl).toContain(publicId);
+                    expect(calledUrl).toContain(id);
                 },
             ),
             { numRuns: 100 },

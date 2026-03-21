@@ -19,6 +19,7 @@ export const API_ENDPOINTS = {
         me: '/api/users/me',
     },
     profile: {
+        base: '/api/profile',
         experiences: '/api/profile/experiences',
         educations: '/api/profile/educations',
         certifications: '/api/profile/certifications',
