@@ -80,18 +80,42 @@ export class StripeService implements PaymentGatewayInterface {
         const secretKey = await this.getStripeSecretKey();
         const stripe = new Stripe(secretKey);
 
-        const session = await stripe.checkout.sessions.retrieve(paymentDetails.sessionId);
+        const session = await stripe.checkout.sessions.retrieve(paymentDetails.sessionId, {
+            expand: ['payment_intent.latest_charge', 'invoice'],
+        });
 
         if (session.payment_status !== 'paid') {
             throw new Error(`Stripe payment not completed (status: ${session.payment_status})`);
+        }
+
+        const paymentIntent = session.payment_intent as Stripe.PaymentIntent | string | null;
+        const paymentIntentId = typeof paymentIntent === 'string' ? paymentIntent : paymentIntent?.id;
+
+        let invoiceUrl: string | null = null;
+
+        const invoiceObj = session.invoice as Stripe.Invoice | string | null;
+        if (invoiceObj && typeof invoiceObj !== 'string') {
+            invoiceUrl = invoiceObj.hosted_invoice_url || invoiceObj.invoice_pdf || null;
+        }
+
+        if (!invoiceUrl && paymentIntent && typeof paymentIntent !== 'string') {
+            const latestCharge = paymentIntent.latest_charge as Stripe.Charge | string | null;
+            if (latestCharge && typeof latestCharge !== 'string') {
+                invoiceUrl = latestCharge.receipt_url || null;
+            }
+        }
+
+        if (!invoiceUrl && paymentIntentId) {
+            const charges = await stripe.charges.list({ payment_intent: paymentIntentId, limit: 1 });
+            invoiceUrl = charges.data?.[0]?.receipt_url || null;
         }
 
         return {
             capturedAmount: (session.amount_total ?? 0) / 100,
             currency: session.currency ?? '',
             status: session.payment_status,
-            invoiceUrl: null,
-            paymentId: session.payment_intent as string,
+            invoiceUrl,
+            paymentId: paymentIntentId || '',
         };
     }
 }

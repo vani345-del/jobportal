@@ -349,7 +349,7 @@ export class SubscriptionsService {
                 });
                 if (referrer) {
                     referrerId = referrer.id.toString();
-                    const commissionPercentage = referrer.commission_percentage || 10;
+                    const commissionPercentage = Number(referrer.commission_percentage ?? 0);
                     referralAmount = (capturedAmount * commissionPercentage) / 100;
                     console.log(`[Subscriptions] User ${userId} was referred by ${referrerId}, commission: ${commissionPercentage}%, amount: ${referralAmount}`);
                 }
@@ -461,11 +461,12 @@ export class SubscriptionsService {
                         // Don't throw - allow payment to succeed even if commission fails.
                     }
                 } else {
-                    // Non-trial referrals should still keep latest subscribed plan linkage.
-                    if (anyReferral.subscription_id !== plan.id) {
+                    // Preserve first paid subscription linkage for referral records.
+                    // Do not overwrite on later upgrades; only backfill missing values.
+                    if (!anyReferral.subscription_id) {
                         anyReferral.subscription_id = plan.id;
                         await transactionalManager.save(Referral, anyReferral);
-                        console.log(`[Subscriptions] Updated referral ${anyReferral.id} with subscription_id=${plan.id}`);
+                        console.log(`[Subscriptions] Backfilled referral ${anyReferral.id} with subscription_id=${plan.id}`);
                     }
                     console.log(`[Subscriptions] Referral ${anyReferral.id} already in status=${anyReferral.status}; skipping duplicate commission`);
                 }

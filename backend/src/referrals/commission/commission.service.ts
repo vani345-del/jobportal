@@ -31,8 +31,8 @@ export class CommissionService {
 
         console.log(`[CommissionService] Found referral: referrer_id=${referral.referrer_id}, referred_user_id=${referral.referred_user_id}, current_status=${referral.status}`);
 
-        // Use commission_percentage from user or default to 10%
-        const percentage = Number(referral.referrer.commission_percentage) || 10;
+        // Always use commission_percentage from cp.users for this referrer.
+        const percentage = Number(referral.referrer.commission_percentage ?? 0);
         const paidAmount = Number(subscriptionPrice) || 0;
         const commissionAmt = (paidAmount * percentage) / 100;
 
@@ -45,6 +45,7 @@ export class CommissionService {
         // Update referral with the first eligible paid subscription linkage.
         const oldCommissionAmount = referral.commission_amount;
         const oldStatus = referral.status;
+        const wasActiveBefore = oldStatus === ReferralStatus.ACTIVE;
 
         if (subscriptionId) {
             referral.subscription_id = subscriptionId;
@@ -62,14 +63,18 @@ export class CommissionService {
         referral.referrer.commission_balance = Number(referral.referrer.commission_balance) + commissionAmt;
         console.log(`[CommissionService] Updating referrer ${referral.referrer.id} balance: ${oldBalance} → ${referral.referrer.commission_balance}`);
 
-        // Optional: Bonus logic (e.g. 50 active referrals unlocked an extra 5% forever)
-        const activeReferrals = await this.referralRepo.count({
+        // Bonus tier: every 50 active referrals grants +5% commission for future payouts.
+        const activeReferralsBefore = await this.referralRepo.count({
             where: { referrer_id: referral.referrer.id, status: ReferralStatus.ACTIVE }
         });
+        const activeReferralsAfter = wasActiveBefore ? activeReferralsBefore : activeReferralsBefore + 1;
+        const previousMilestone = Math.floor(activeReferralsBefore / 50);
+        const currentMilestone = Math.floor(activeReferralsAfter / 50);
 
-        if (activeReferrals >= 50 && Number(referral.referrer.commission_percentage) < 15) {
-            referral.referrer.commission_percentage = 15; // Bump percentage
-            console.log(`[CommissionService] Bonus unlocked! Referrer ${referral.referrer.id} now has 15% commission`);
+        if (currentMilestone > previousMilestone && activeReferralsAfter >= 50) {
+            const oldPercentage = Number(referral.referrer.commission_percentage ?? 0);
+            referral.referrer.commission_percentage = oldPercentage + 5;
+            console.log(`[CommissionService] Bonus tier reached (${activeReferralsAfter} active referrals): commission_percentage ${oldPercentage}% -> ${referral.referrer.commission_percentage}%`);
         }
 
         await this.userRepo.save(referral.referrer);

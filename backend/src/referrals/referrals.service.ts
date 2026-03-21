@@ -54,12 +54,15 @@ export class ReferralsService {
         // Conversion Rate = (Active Referrals / Total Clicks) × 100
         // Conversion uses subscribed referrals only.
         const conversionRate = clicks > 0 ? (subscribedReferrals / clicks) * 100 : 0;
+        const bonusTierProgress = activeReferrals % 50;
+        const nextBonusAt = 50 - bonusTierProgress;
 
         return {
             totalEarnings: Number(user.commission_balance) || 0,
             activeReferrals,
             conversionRate: Number(conversionRate.toFixed(1)),
-            bonusTierProgress: activeReferrals,
+            bonusTierProgress,
+            nextBonusAt,
             totalClicks: clicks
         };
     }
