@@ -41,14 +41,13 @@ export default function DashboardNavbar() {
     const { signOut } = useAuth();
     const [isProfileOpen, setIsProfileOpen] = useState(false);
 
-    const isActive = (path: string) => location.pathname === path;
+    const isActive = (path: string) =>
+        location.pathname === path || location.pathname.startsWith(`${path}/`);
     const isAuthor = localStorage.getItem('userRole') === 'author';
     const isAuthorRoute = location.pathname.startsWith('/author/resources');
-    const isCareerHubActive = ['/job-match', '/ats-check', '/cover-letters'].some((p) =>
-        location.pathname.startsWith(p)
-    );
-    const isResourcesActive = ['/resources'].some((p) =>
-        location.pathname.startsWith(p) && !location.pathname.startsWith('/author/resources')
+    const isCareerHubActive = ['/job-match', '/ats-check', '/cover-letters'].some(isActive);
+    const isResourcesActive = ['/resources'].some(
+        (p) => isActive(p) && !location.pathname.startsWith('/author/resources')
     );
 
     // Close Career Hub dropdown when clicking outside
@@ -96,6 +95,7 @@ export default function DashboardNavbar() {
         { label: 'Pricing', path: '/pricing', icon: DollarSign },
         { label: 'Referrals', path: '/referrals', icon: Users2 },
     ];
+    const isProfileSectionActive = profileMenuItems.some((item) => isActive(item.path));
 
     const handleLogOut = async () => {
         setIsProfileOpen(false);
@@ -283,17 +283,17 @@ export default function DashboardNavbar() {
                                 <button
                                     onClick={() => setIsProfileOpen(!isProfileOpen)}
                                     className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
-                                    ${isActive('/profile') || isProfileOpen ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
+                                        ${isProfileSectionActive || isProfileOpen ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
                                 >
                                     <div className="flex items-center gap-0.5 mb-1">
-                                        <User size={18} strokeWidth={isActive('/profile') ? 2.5 : 2}
-                                            className={`transition-transform group-hover:scale-110 ${isActive('/profile') ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                            <User size={18} strokeWidth={isProfileSectionActive ? 2.5 : 2}
+                                                className={`transition-transform group-hover:scale-110 ${isProfileSectionActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
                                         />
                                         <ChevronDown size={12}
-                                            className={`transition-transform ${isProfileOpen ? 'rotate-180' : ''} ${isActive('/profile') ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                                className={`transition-transform ${isProfileOpen ? 'rotate-180' : ''} ${isProfileSectionActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
                                         />
                                     </div>
-                                    <span className={`text-[10px] font-medium whitespace-nowrap ${isActive('/profile') ? 'font-bold' : ''}`}>
+                                        <span className={`text-[10px] font-medium whitespace-nowrap ${isProfileSectionActive ? 'font-bold' : ''}`}>
                                         Profile
                                     </span>
                                 </button>
@@ -404,7 +404,7 @@ export default function DashboardNavbar() {
                                         to={item.path}
                                         onClick={() => setIsMenuOpen(false)}
                                         className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
-                                        ${location.pathname === item.path ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                                        ${isActive(item.path) ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
                                     >
                                         {item.label}
                                     </Link>
@@ -428,7 +428,7 @@ export default function DashboardNavbar() {
                                     to={item.path}
                                     onClick={() => setIsMenuOpen(false)}
                                     className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
-                                    ${location.pathname === item.path ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                                    ${isActive(item.path) ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
                                 >
                                     {item.label}
                                 </Link>
