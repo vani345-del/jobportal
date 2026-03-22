@@ -6,6 +6,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '../../../store';
 import { fetchCompanyReviews } from '../../../store/slices/companiesSlice';
 import { useParams } from 'react-router-dom';
+import { decodeId } from '../../../utils/idEncoder';
 
 interface CompanyReviewsTabProps {
     companyName: string;
@@ -139,7 +140,8 @@ const ReviewCard: React.FC<{ review: ReviewCardProps }> = ({ review }) => {
 
 const CompanyReviewsTab: React.FC<CompanyReviewsTabProps> = ({ companyName, logoUrl }) => {
     const { id } = useParams<{ id: string }>();
-    const companyId = parseInt(id || '0', 10);
+    const decodedCompanyId = decodeId(id);
+    const companyId = parseInt(decodedCompanyId || '0', 10);
     const dispatch = useDispatch<AppDispatch>();
     const { companyReviews, status } = useSelector((state: RootState) => state.companies);
     const [isFormOpen, setIsFormOpen] = useState(false);

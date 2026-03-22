@@ -12,12 +12,14 @@ import {
     Wallet,
     Star
 } from "lucide-react";
+import { createPortal } from 'react-dom';
 import { useNavigate } from "react-router-dom";
 import type { AppDispatch } from "../../../store";
 import { saveJob, unsaveJob } from "../../../store/slices/jobsSlice";
 import { fetchMyJobs, selectMyJobs, createJobTracking, updateJobStatus } from "../../../store/slices/myJobsSlice";
 import { normalizeLogoUrl } from "../../../lib/logoUrl";
 import { useToast } from "../../../context/ToastContext";
+import { encodeId } from '../../../utils/idEncoder';
 
 interface JobCardProps {
     job: any;
@@ -45,7 +47,7 @@ export default function JobCard({ job }: JobCardProps) {
         e.stopPropagation();
         if (!job) return;
         const params = new URLSearchParams({
-            jobId: job._rawId?.toString() || job.id?.toString() || '',
+            jobId: encodeId(job._rawId || job.id),
             jobTitle: job.role || job.job_title || '',
             jobDescription: job.jobDescription || job.job_description || ''
         });
@@ -56,7 +58,7 @@ export default function JobCard({ job }: JobCardProps) {
     const { showToast } = useToast();
     const myJobs = useSelector(selectMyJobs);
 
-    // Determine if job is already saved: check myJobs (cp.jobs) by apiJobId, jobLink, or title+company
+    // Determine if job is already saved: only explicit saved entries should mark bookmark active
     const rawCompanyName = typeof job.company === 'object'
         ? (job.company?.companyName || job.company?.company_name || job.company?.name || '')
         : (job.company || '');
@@ -65,6 +67,7 @@ export default function JobCard({ job }: JobCardProps) {
     const jobTitle = job.role || job.job_title || job.jobTitle || '';
 
     const isAlreadySaved = !!job.saved || myJobs.some(j => {
+        if (!j.saved) return false;
         // Match by apiJobId (most reliable)
         if (jobApiId && j.apiJobId && j.apiJobId === jobApiId) return true;
         // Match by jobLink
@@ -76,11 +79,13 @@ export default function JobCard({ job }: JobCardProps) {
 
     const [isSaved, setIsSaved] = useState<boolean>(isAlreadySaved);
     const [isSaving, setIsSaving] = useState(false);
+    const [isApplying, setIsApplying] = useState(false);
 
     // Keep isSaved in sync when myJobs loads/changes (e.g. after page refresh)
     useEffect(() => {
+        if (isApplying) return;
         setIsSaved(isAlreadySaved);
-    }, [isAlreadySaved]);
+    }, [isAlreadySaved, isApplying]);
 
     // Real ATS score from SP matchScore (0-100); fallback to 0 if not available
     const score = typeof job.matchScore === 'number' ? Math.round(job.matchScore) : 0;
@@ -195,7 +200,10 @@ export default function JobCard({ job }: JobCardProps) {
 
     // Confirm application logic (tracks as applied)
     const handleApplicationConfirmed = async (e?: React.MouseEvent) => {
+        e?.preventDefault();
         e?.stopPropagation();
+        if (isApplying) return;
+        setIsApplying(true);
         try {
             const token = await getToken();
             if (!token) {
@@ -225,19 +233,71 @@ export default function JobCard({ job }: JobCardProps) {
                 })).unwrap();
             }
             showToast('Your application has been submitted successfully. We wish you the best!', 'success');
+            setShowApplicationConfirmation(false);
         } catch (error: any) {
             showToast(error?.message || 'Failed to submit application', 'error');
-        } finally {
             setShowApplicationConfirmation(false);
+        } finally {
+            setIsApplying(false);
         }
     };
 
     const handleApplicationCancelled = (e?: React.MouseEvent) => {
+        e?.preventDefault();
         e?.stopPropagation();
+        if (isApplying) return;
         setShowApplicationConfirmation(false);
     };
 
+    const applicationConfirmationModal = showApplicationConfirmation && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+                className="fixed inset-0 z-10000 flex items-center justify-center bg-black/55"
+                onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (isApplying) return;
+                    setShowApplicationConfirmation(false);
+                }}
+            >
+                <div
+                    className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6 relative"
+                    onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }}
+                >
+                    <div className="flex flex-col items-center text-center mb-6">
+                        <div className="w-20 h-20 rounded-3xl flex items-center justify-center mb-4 bg-emerald-50 text-emerald-600">
+                            <ExternalLink size={40} />
+                        </div>
+                        <h3 className="text-2xl font-black text-[#111827] tracking-tight mb-2">Confirm Application</h3>
+                        <p className="text-gray-500 font-medium mt-2 leading-relaxed">Please confirm that you have submitted your application on the company's website.</p>
+                    </div>
+                    <div className="flex flex-col gap-3">
+                        <button
+                            onClick={handleApplicationConfirmed}
+                            disabled={isApplying}
+                            className={`w-full py-4 px-6 rounded-2xl font-bold text-sm transition-all shadow-lg active:scale-[0.98] bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-200/50 ${isApplying ? 'opacity-70 cursor-wait' : ''}`}
+                        >
+                            {isApplying ? 'Processing...' : 'Yes, I applied!'}
+                        </button>
+                        <button
+                            onClick={handleApplicationCancelled}
+                            disabled={isApplying}
+                            className={`w-full py-4 px-6 rounded-2xl font-bold text-sm border border-gray-100 text-gray-600 hover:bg-gray-50 transition-all active:scale-[0.98] ${isApplying ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+            </div>,
+            document.body
+        )
+        : null;
+
     return (
+        <>
         <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6 sm:p-7 flex flex-col md:flex-row gap-8 hover:shadow-lg transition-all duration-300 group">
 
             {/* --- LEFT SECTION: JOB DETAILS --- */}
@@ -362,33 +422,6 @@ export default function JobCard({ job }: JobCardProps) {
                             Apply Now
                             <ExternalLink size={14} />
                         </button>
-                        {showApplicationConfirmation && (
-                            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-                                <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6 relative" onClick={(e) => e.stopPropagation()}>
-                                    <div className="flex flex-col items-center text-center mb-6">
-                                        <div className="w-20 h-20 rounded-[1.5rem] flex items-center justify-center mb-4 bg-emerald-50 text-emerald-600">
-                                            <ExternalLink size={40} />
-                                        </div>
-                                        <h3 className="text-2xl font-black text-[#111827] tracking-tight mb-2">Confirm Application</h3>
-                                        <p className="text-gray-500 font-medium mt-2 leading-relaxed">Please confirm that you have submitted your application on the company's website.</p>
-                                    </div>
-                                    <div className="flex flex-col gap-3">
-                                        <button
-                                            onClick={handleApplicationConfirmed}
-                                            className="w-full py-4 px-6 rounded-2xl font-bold text-sm transition-all shadow-lg active:scale-[0.98] bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-200/50"
-                                        >
-                                            Yes, I applied!
-                                        </button>
-                                        <button
-                                            onClick={handleApplicationCancelled}
-                                            className="w-full py-4 px-6 rounded-2xl font-bold text-sm border border-gray-100 text-gray-600 hover:bg-gray-50 transition-all active:scale-[0.98]"
-                                        >
-                                            Cancel
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
                     </div>
                 </div>
             </div>
@@ -439,6 +472,9 @@ export default function JobCard({ job }: JobCardProps) {
                 )}
             </div>
         </div>
+
+        {applicationConfirmationModal}
+        </>
     );
 }
 

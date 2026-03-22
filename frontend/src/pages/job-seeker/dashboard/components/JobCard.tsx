@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { MapPin, Briefcase, Star, Users } from 'lucide-react';
 import type { DashboardJob } from '../types';
+import { encodeId } from '../../../../utils/idEncoder';
 
 function formatSalary(min?: number, max?: number): string | null {
     if (min == null && max == null) return null;
@@ -34,11 +35,11 @@ export default function JobCard(props: DashboardJob) {
         <div
             role="button"
             tabIndex={0}
-            onClick={() => navigate(`/jobs/${id}`)}
+            onClick={() => navigate(`/jobs/${encodeId(id)}`)}
             onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    navigate(`/jobs/${id}`);
+                    navigate(`/jobs/${encodeId(id)}`);
                 }
             }}
             className="bg-white rounded-2xl border border-gray-100 p-4 md:p-5 min-w-[260px] max-w-[300px] flex-shrink-0 snap-start cursor-pointer hover:shadow-md hover:-translate-y-1 transition-all group"

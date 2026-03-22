@@ -38,9 +38,11 @@ import {
     setAutoPopulatedJobDetails,
     setEntryPointSource,
 } from '../../../store/slices/cover-letters/wizardSlice';
+import { decodeId, encodeId } from '../../../utils/idEncoder';
 
 export default function JobDetailsPage() {
     const { id } = useParams<{ id: string }>();
+    const decodedJobId = decodeId(id);
     const navigate = useNavigate();
     const location = useLocation();
     const dispatch = useDispatch<AppDispatch>();
@@ -62,9 +64,14 @@ export default function JobDetailsPage() {
     const [showReportModal, setShowReportModal] = useState(false);
     const [isReporting, setIsReporting] = useState(false);
 
+    // Always start details view from top on route change.
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, [id]);
+
     // Validate job ID and fetch data
     useEffect(() => {
-        if (!id) {
+        if (!decodedJobId) {
             navigate('/jobs', { replace: true });
             return;
         }
@@ -118,7 +125,7 @@ export default function JobDetailsPage() {
 
         // Always fetch full job details to avoid stale/incomplete tracked-job payload
         // (especially missing company logo fields in cached My Jobs entries).
-        dispatch(fetchJobById(id));
+        dispatch(fetchJobById(decodedJobId));
 
         dispatch(fetchRecommendedJobs(5));
 
@@ -129,7 +136,7 @@ export default function JobDetailsPage() {
                 dispatch(fetchMyJobs({ token }));
             }
         })();
-    }, [id, dispatch, navigate, getToken]);
+    }, [id, decodedJobId, dispatch, navigate, getToken]);
 
     // Fetch similar jobs when selectedJob loads
     useEffect(() => {
@@ -377,7 +384,7 @@ export default function JobDetailsPage() {
 
         // Navigate to Job Optimizer input page with job data via URL params
         const params = new URLSearchParams({
-            jobId: selectedJob.id.toString(),
+            jobId: encodeId(selectedJob.id),
             jobTitle: selectedJob.job_title || '',
             jobDescription: selectedJob.job_description || ''
         });
@@ -387,7 +394,7 @@ export default function JobDetailsPage() {
 
     // Handle recommended job click
     const handleRecommendedJobClick = (jobId: string | number) => {
-        navigate(`/jobs/${jobId}`);
+        navigate(`/jobs/${encodeId(jobId)}`);
     };
 
     // Handle Report Job
@@ -433,7 +440,12 @@ export default function JobDetailsPage() {
                             <p className="text-gray-600 mb-6">{jobsState.error || 'Job not found'}</p>
                             <div className="flex gap-3 justify-center">
                                 <button
-                                    onClick={() => dispatch(fetchJobById(id!))}
+                                    onClick={() => {
+                                        if (!decodedJobId) {
+                                            return;
+                                        }
+                                        dispatch(fetchJobById(decodedJobId));
+                                    }}
                                     className="px-6 py-2 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-colors"
                                 >
                                     Try Again

@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import type { DashboardCompany } from '../types';
+import { encodeId } from '../../../../utils/idEncoder';
 
 export default function CompanyCard(props: DashboardCompany) {
     const navigate = useNavigate();
@@ -36,7 +37,7 @@ export default function CompanyCard(props: DashboardCompany) {
                 </div>
             )}
             <button
-                onClick={() => navigate(`/companies/${id}`)}
+                onClick={() => navigate(`/companies/${encodeId(id)}`)}
                 className="mt-auto text-sm font-medium text-green-600 hover:text-green-700"
             >
                 View Openings

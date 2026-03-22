@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import Footer from '../../../components/layout/Footer';
+import { encodeId } from '../../../utils/idEncoder';
 
 interface RankingItem {
   position: number;
@@ -47,7 +48,7 @@ interface RankingDetail {
 
 function CompanyRankingCard({ item }: { item: RankingItem }) {
   const navigate = useNavigate();
-  const companyUrl = item.companyId ? `/companies/${item.companyId}` : '#';
+  const companyUrl = item.companyId ? `/companies/${encodeId(item.companyId)}` : '#';
 
   const category = item.category || 'Ecommerce • Cloud Service • Software • Digital Service';
   const locs = item.locationsCount || '12 Locations';

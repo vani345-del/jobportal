@@ -8,6 +8,7 @@ import type { SalaryFormData } from '../../../components/job-seeker/companies/Sa
 import SalaryStep1RoleDetails from '../../../components/job-seeker/companies/SalaryForm/SalaryStep1RoleDetails';
 import SalaryStep2Compensation from '../../../components/job-seeker/companies/SalaryForm/SalaryStep2Compensation';
 import SalaryStep3Confirm from '../../../components/job-seeker/companies/SalaryForm/SalaryStep3Confirm';
+import { decodeId, encodeId } from '../../../utils/idEncoder';
 
 const STEPS = [
     { number: 1, label: 'Roles Details' },
@@ -17,6 +18,8 @@ const STEPS = [
 
 const AddSalary: React.FC = () => {
     const { id } = useParams<{ id: string }>();
+    const decodedCompanyId = decodeId(id);
+    const numericCompanyId = decodedCompanyId ? parseInt(decodedCompanyId, 10) : NaN;
     const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
     const { selectedCompany } = useSelector((state: RootState) => state.companies);
@@ -50,13 +53,22 @@ const AddSalary: React.FC = () => {
     });
 
     useEffect(() => {
-        if (id && !selectedCompany) {
-            dispatch(fetchCompanyDetails({ companyId: id }));
+        if (!Number.isFinite(numericCompanyId) || numericCompanyId <= 0) {
+            navigate('/companies', { replace: true });
+            return;
         }
-    }, [id, selectedCompany, dispatch]);
+
+    }, [numericCompanyId, navigate]);
+
+    useEffect(() => {
+        if (Number.isFinite(numericCompanyId) && numericCompanyId > 0 && !selectedCompany) {
+            dispatch(fetchCompanyDetails({ companyId: numericCompanyId }));
+        }
+    }, [numericCompanyId, selectedCompany, dispatch]);
 
     const companyName = selectedCompany?.company_name || '';
     const companyId = selectedCompany?.id || 0;
+    const resolvedCompanyId = companyId || (Number.isFinite(numericCompanyId) ? numericCompanyId : 0);
 
     const handleNext = () => {
         if (step < 3) setStep(step + 1);
@@ -67,7 +79,11 @@ const AddSalary: React.FC = () => {
     };
 
     const handleCancel = () => {
-        navigate(`/companies/${id}`);
+        if (!resolvedCompanyId) {
+            navigate('/companies');
+            return;
+        }
+        navigate(`/companies/${encodeId(resolvedCompanyId)}`);
     };
 
     const handleSubmit = async () => {
@@ -103,7 +119,11 @@ const AddSalary: React.FC = () => {
             };
 
             await dispatch(submitCompanySalary({ companyId, salaryData: payload })).unwrap();
-            navigate(`/companies/${id}`);
+            if (!resolvedCompanyId) {
+                navigate('/companies');
+                return;
+            }
+            navigate(`/companies/${encodeId(resolvedCompanyId)}`);
         } catch (error) {
             console.error('Failed to submit salary:', error);
         } finally {

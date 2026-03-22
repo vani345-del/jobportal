@@ -29,9 +29,12 @@ import CompanyJobsTab from '../../../components/job-seeker/companies/CompanyJobs
 import CompanyReviewsTab from '../../../components/job-seeker/companies/CompanyReviewsTab';
 import CompanySalariesTab from '../../../components/job-seeker/companies/CompanySalariesTab';
 import CompanyBenefitsTab from '../../../components/job-seeker/companies/CompanyBenefitsTab';
+import { decodeId } from '../../../utils/idEncoder';
 
 const CompanyDetails = () => {
     const { id } = useParams<{ id: string }>();
+    const decodedCompanyId = decodeId(id);
+    const companyId = decodedCompanyId ? parseInt(decodedCompanyId, 10) : NaN;
     const navigate = useNavigate();
     // Trigger HMR update
     const dispatch = useDispatch<AppDispatch>();
@@ -42,19 +45,24 @@ const CompanyDetails = () => {
     const [activeTab, setActiveTab] = useState('Overview');
 
     useEffect(() => {
-        if (id) {
-            const companyId = parseInt(id);
+        if (!Number.isFinite(companyId) || companyId <= 0) {
+            navigate('/companies', { replace: true });
+            return;
+        }
+
+    }, [companyId, navigate]);
+
+    useEffect(() => {
+        if (Number.isFinite(companyId) && companyId > 0) {
             dispatch(fetchCompanyDetails({ companyId }));
             dispatch(fetchCompanyJobs({ companyId }));
         }
-    }, [id, dispatch]);
+    }, [companyId, dispatch]);
 
     useEffect(() => {
-        if (!id || !profile?.id) return;
-
-        const companyId = parseInt(id);
+        if (!Number.isFinite(companyId) || companyId <= 0 || !profile?.id) return;
         dispatch(checkIsFollowing({ companyId, userId: profile.id }));
-    }, [id, profile?.id, dispatch]);
+    }, [companyId, profile?.id, dispatch]);
 
     if (status === 'loading' || !selectedCompany) {
         return (
@@ -71,9 +79,7 @@ const CompanyDetails = () => {
     const jobsTabCount = Math.max(Number(company.job_count ?? 0), companyJobs.length);
 
     const handleToggleFollow = () => {
-        if (!id || !profile?.id) return;
-
-        const companyId = parseInt(id);
+        if (!Number.isFinite(companyId) || companyId <= 0 || !profile?.id) return;
         if (isFollowingCompany) {
             dispatch(unfollowCompany({ companyId, userId: profile.id }));
             return;

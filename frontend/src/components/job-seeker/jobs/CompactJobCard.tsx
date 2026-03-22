@@ -7,6 +7,7 @@ import type { AppDispatch } from "../../../store";
 import { saveJob, unsaveJob } from "../../../store/slices/jobsSlice";
 import { fetchMyJobs, selectMyJobs } from "../../../store/slices/myJobsSlice";
 import { normalizeLogoUrl } from "../../../lib/logoUrl";
+import { encodeId } from '../../../utils/idEncoder';
 
 interface CompactJobCardProps {
     job: any;
@@ -86,7 +87,7 @@ export default function CompactJobCard({ job }: CompactJobCardProps) {
         e.stopPropagation();
         const jobId = job._rawId || job.id;
         if (jobId) {
-            navigate(`/jobs/${jobId}`);
+            navigate(`/jobs/${encodeId(jobId)}`);
         }
     };
 

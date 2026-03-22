@@ -6,6 +6,7 @@ import { SiTicktick } from 'react-icons/si';
 import { RxCrossCircled } from 'react-icons/rx';
 import { fetchCompanyBenefits } from '../../../store/slices/companiesSlice';
 import type { AppDispatch, RootState } from '../../../store';
+import { decodeId, encodeId } from '../../../utils/idEncoder';
 import { BENEFITS_LIST } from './BenefitsForm/types';
 
 interface CompanyBenefitsTabProps {
@@ -195,6 +196,8 @@ const BenefitReviewCard: React.FC<BenefitReviewCardProps> = ({ submission }) => 
 
 const CompanyBenefitsTab: React.FC<CompanyBenefitsTabProps> = ({ companyName: _companyName }) => {
     const { id } = useParams<{ id: string }>();
+    const decodedCompanyId = decodeId(id);
+    const numericCompanyId = decodedCompanyId ? parseInt(decodedCompanyId, 10) : NaN;
     const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
     const { companyBenefits } = useSelector((state: RootState) => state.companies);
@@ -202,10 +205,10 @@ const CompanyBenefitsTab: React.FC<CompanyBenefitsTabProps> = ({ companyName: _c
     const [currentPage, setCurrentPage] = useState(1);
 
     useEffect(() => {
-        if (id) {
-            dispatch(fetchCompanyBenefits(parseInt(id)));
+        if (Number.isFinite(numericCompanyId) && numericCompanyId > 0) {
+            dispatch(fetchCompanyBenefits(numericCompanyId));
         }
-    }, [dispatch, id]);
+    }, [dispatch, numericCompanyId]);
 
     const { submissions = [] } = companyBenefits || { submissions: [], summary: null };
 
@@ -235,7 +238,13 @@ const CompanyBenefitsTab: React.FC<CompanyBenefitsTabProps> = ({ companyName: _c
                         </div>
 
                         <button
-                            onClick={() => navigate(`/companies/${id}/add-benefits`)}
+                            onClick={() => {
+                                if (!Number.isFinite(numericCompanyId) || numericCompanyId <= 0) {
+                                    navigate('/companies');
+                                    return;
+                                }
+                                navigate(`/companies/${encodeId(numericCompanyId)}/add-benefits`);
+                            }}
                             className="bg-[#F59E0B] hover:bg-[#D97706] text-white font-bold py-2 px-6 rounded-xl transition-colors shadow-lg shadow-orange-100 flex items-center gap-2"
                         >
                             Write your Own <Plus size={18} />

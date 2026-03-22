@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, Globe, X, Search, ChevronDown } from 'lucide-react';
+import { ChevronLeft, X, Search } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch } from '../../store';
 import {
@@ -44,10 +44,12 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
     // Form state - initialize from Redux filters
     const [jobMode, setJobMode] = useState<string>('');
-    const [locations, setLocations] = useState<string[]>([]);
-    const [locationInput, setLocationInput] = useState('');
+    const [cityInput, setCityInput] = useState('');
+    const [stateInput, setStateInput] = useState('');
+    const [countyInput, setCountyInput] = useState('');
     const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
     const [showLocationSuggestions, setShowLocationSuggestions] = useState(false);
+    const [activeLocationField, setActiveLocationField] = useState<'city' | 'state' | 'county' | null>(null);
     const [salaryMin, setSalaryMin] = useState<string>('');
     const [salaryMax, setSalaryMax] = useState<string>('');
     const [salaryCurrency, setSalaryCurrency] = useState<string>('All currencies');
@@ -82,7 +84,11 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
     const [experienceRangeError, setExperienceRangeError] = useState<string>('');
     const [companySizeRangeError, setCompanySizeRangeError] = useState<string>('');
     const [mounted, setMounted] = useState(false);
-    const debounceTimerRef = useRef<any>(null);
+    const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const skillsInputRef = useRef<HTMLInputElement>(null);
+    const industriesInputRef = useRef<HTMLInputElement>(null);
+    const companiesInputRef = useRef<HTMLInputElement>(null);
+    const jobRolesInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         setMounted(true);
@@ -110,7 +116,21 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
     useEffect(() => {
         if (open) {
             setJobMode(currentFilters.jobMode?.[0] || '');
-            setLocations(currentFilters.locations || []);
+            const firstLocation = currentFilters.locations?.[0] || '';
+            const parts = firstLocation
+                .split(',')
+                .map((part) => part.trim())
+                .filter(Boolean);
+
+            if (parts.length >= 3) {
+                setCityInput(parts[0]);
+                setStateInput(parts[1]);
+                setCountyInput(parts.slice(2).join(', '));
+            } else {
+                setCityInput(currentFilters.locations?.[0] || '');
+                setStateInput(currentFilters.locations?.[1] || '');
+                setCountyInput(currentFilters.locations?.[2] || '');
+            }
             setSalaryMin(currentFilters.salaryMin != null ? String(currentFilters.salaryMin) : '');
             setSalaryMax(currentFilters.salaryMax != null ? String(currentFilters.salaryMax) : '');
             setSalaryCurrency(currentFilters.salaryCurrency || 'All currencies');
@@ -139,101 +159,113 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
             } else {
                 setPostedWithin('Anytime');
             }
+
+            // Reset dropdown search inputs each time modal opens for clean UX.
+            setSkillSearch('');
+            setIndustrySearch('');
+            setCompanySearch('');
+            setRoleSearch('');
+            setShowSkillDropdown(false);
+            setShowIndustryDropdown(false);
+            setShowCompanyDropdown(false);
+            setShowRoleDropdown(false);
         }
     }, [open, currentFilters]);
 
-    // Fetch filtered data when selectedIndustries changes (after form loads)
-    useEffect(() => {
-        if (open && selectedIndustries.length > 0) {
-            console.log('🔍 Fetching filtered data for industries:', selectedIndustries);
-            dispatch(fetchFilteredJobRoles({ industryIds: selectedIndustries }));
-            dispatch(fetchFilteredCompanies(selectedIndustries));
-        }
-    }, [selectedIndustries, open, dispatch]);
+    const formatLocationSuggestionLabel = (suggestion: LocationSuggestion): string => {
+        const parts = [suggestion.city, suggestion.state, suggestion.county]
+            .map((part) => (part || '').trim())
+            .filter(Boolean);
 
-    // Location normalization utility
-    const normalizeLocation = (location: string): string => {
-        return location.trim().toLowerCase();
+        const uniqueParts = parts.filter((part, index) =>
+            parts.findIndex((candidate) => candidate.toLowerCase() === part.toLowerCase()) === index,
+        );
+
+        return uniqueParts.join(', ') || suggestion.formatted;
     };
 
-    // Fuzzy location matching - checks if two locations are similar
-    const locationsMatch = (loc1: string, loc2: string): boolean => {
-        const norm1 = normalizeLocation(loc1);
-        const norm2 = normalizeLocation(loc2);
+    const mergeUniqueSuggestions = (lists: LocationSuggestion[][]): LocationSuggestion[] => {
+        const merged: LocationSuggestion[] = [];
+        const seen = new Set<string>();
 
-        // Handle empty strings - they should only match each other
-        if (norm1.length === 0 || norm2.length === 0) {
-            return norm1 === norm2;
-        }
-
-        // Exact match after normalization
-        if (norm1 === norm2) return true;
-
-        // Check if one location is contained in the other (handles "New York" vs "New York, NY")
-        if (norm1.includes(norm2) || norm2.includes(norm1)) return true;
-
-        // Extract city name (first part before comma) and compare
-        const city1 = norm1.split(',')[0].trim();
-        const city2 = norm2.split(',')[0].trim();
-        if (city1 === city2 && city1.length > 0) return true;
-
-        // Handle common abbreviations (e.g., "NYC" vs "New York")
-        const abbreviations: Record<string, string[]> = {
-            'nyc': ['new york', 'new york city'],
-            'sf': ['san francisco'],
-            'la': ['los angeles'],
-            'dc': ['washington', 'washington dc'],
-        };
-
-        for (const [abbr, fullNames] of Object.entries(abbreviations)) {
-            if ((norm1 === abbr && fullNames.some(fn => norm2.includes(fn))) ||
-                (norm2 === abbr && fullNames.some(fn => norm1.includes(fn)))) {
-                return true;
+        for (const list of lists) {
+            for (const suggestion of list) {
+                const key = (suggestion.formatted || formatLocationSuggestionLabel(suggestion)).toLowerCase();
+                if (seen.has(key)) continue;
+                seen.add(key);
+                merged.push(suggestion);
             }
         }
 
-        return false;
+        return merged;
     };
 
-    // Debounced location autocomplete
-    const handleLocationInputChange = useCallback((text: string) => {
-        setLocationInput(text);
+    const handleLocationInputChange = (field: 'city' | 'state' | 'county', value: string) => {
+        if (field === 'city') setCityInput(value);
+        if (field === 'state') setStateInput(value);
+        if (field === 'county') setCountyInput(value);
 
-        // Clear previous timer
+        setActiveLocationField(field);
+
         if (debounceTimerRef.current) {
             clearTimeout(debounceTimerRef.current);
         }
 
-        // Debounce for 300ms
         debounceTimerRef.current = setTimeout(async () => {
-            if (text.trim().length >= 2) {
-                const suggestions = await geolocationService.getSuggestions(text);
-                setLocationSuggestions(suggestions);
-                setShowLocationSuggestions(suggestions.length > 0);
-            } else {
+            if (value.trim().length < 2) {
                 setLocationSuggestions([]);
                 setShowLocationSuggestions(false);
+                return;
             }
-        }, 300);
-    }, []);
 
-    // Handle location selection from suggestions
-    const handleLocationSelect = (suggestion: LocationSuggestion) => {
-        // Use fuzzy matching to check if location already exists
-        const alreadyExists = locations.some(loc => locationsMatch(loc, suggestion.formatted));
+            const baseSuggestionsPromise = geolocationService.getSuggestions(value);
+            const countySuggestionsPromise = geolocationService.getSuggestions(`${value} county`);
 
-        if (!alreadyExists) {
-            setLocations([...locations, suggestion.formatted]);
+            const [baseSuggestions, countySuggestions] = await Promise.all([
+                baseSuggestionsPromise,
+                countySuggestionsPromise,
+            ]);
+
+            const merged = mergeUniqueSuggestions([baseSuggestions, countySuggestions]);
+
+            const filtered = merged.filter((suggestion) => {
+                if (field === 'city') return !!suggestion.city;
+                if (field === 'state') return !!suggestion.state;
+                return !!suggestion.county;
+            });
+
+            setLocationSuggestions(filtered);
+            setShowLocationSuggestions(filtered.length > 0);
+        }, 250);
+    };
+
+    const handleLocationSuggestionSelect = (suggestion: LocationSuggestion) => {
+        const city = (suggestion.city || '').trim();
+        const state = (suggestion.state || '').trim();
+        const county = (suggestion.county || '').trim();
+
+        if (city) setCityInput(city);
+        if (state) setStateInput(state);
+
+        // Avoid bad autofill values like county repeating city/state.
+        const invalidCountyValues = new Set(
+            [city, state].map((value) => value.toLowerCase()).filter(Boolean),
+        );
+        if (county && !invalidCountyValues.has(county.toLowerCase())) {
+            setCountyInput(county);
         }
-        setLocationInput('');
-        setLocationSuggestions([]);
+
         setShowLocationSuggestions(false);
+        setLocationSuggestions([]);
     };
 
-    // Remove location
-    const removeLocation = (location: string) => {
-        setLocations(locations.filter(l => l !== location));
-    };
+    useEffect(() => {
+        return () => {
+            if (debounceTimerRef.current) {
+                clearTimeout(debounceTimerRef.current);
+            }
+        };
+    }, []);
 
     // Toggle array helper
     function toggleArray<T>(arr: T[], v: T) {
@@ -404,7 +436,10 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
         const filters: JobFilters = {};
         if (jobMode) filters.jobMode = [jobMode];
-        if (locations.length) filters.locations = locations;
+        const locationParts = [cityInput.trim(), stateInput.trim(), countyInput.trim()].filter(Boolean);
+        if (locationParts.length) {
+            filters.locations = [locationParts.join(', ')];
+        }
         if (salaryMin) filters.salaryMin = parseFloat(salaryMin);
         if (salaryMax) filters.salaryMax = parseFloat(salaryMax);
         if (salaryCurrency && salaryCurrency !== 'All currencies') filters.salaryCurrency = salaryCurrency;
@@ -413,6 +448,11 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
         if (selectedIndustries.length) filters.industries = selectedIndustries;
         if (selectedCompanies.length) filters.companies = selectedCompanies;
         if (selectedJobRoles.length) filters.jobRoles = selectedJobRoles;
+        if (selectedJobRoles.length) {
+            filters.jobRoleLabels = selectedJobRoles
+                .map((id) => jobRolesData.find((r) => r.id === id)?.role_name)
+                .filter((name): name is string => !!name);
+        }
         if (jobLevels.length) filters.jobLevels = jobLevels;
         if (experienceMin > 0) filters.experienceMin = experienceMin;
         if (experienceMax < 50) filters.experienceMax = experienceMax;
@@ -436,8 +476,12 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
     const handleClearAll = () => {
         // Reset all form state
         setJobMode('');
-        setLocations([]);
-        setLocationInput('');
+        setCityInput('');
+        setStateInput('');
+        setCountyInput('');
+        setLocationSuggestions([]);
+        setShowLocationSuggestions(false);
+        setActiveLocationField(null);
         setSalaryMin('');
         setSalaryMax('');
         setSalaryCurrency('All currencies');
@@ -456,6 +500,10 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
         setSalaryRangeError('');
         setExperienceRangeError('');
         setCompanySizeRangeError('');
+        setSkillSearch('');
+        setIndustrySearch('');
+        setCompanySearch('');
+        setRoleSearch('');
 
         // Save empty filters and close
         onSave({});
@@ -505,11 +553,9 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                         className="w-full border rounded-md h-10 px-3 text-sm focus:border-[#059669] outline-none"
                                     >
                                         <option value="">Select Job Mode</option>
-                                        <option value="Full Time">Full Time</option>
                                         <option value="Remote">Remote</option>
-                                        <option value="Work From Office">Work From Office</option>
                                         <option value="Hybrid">Hybrid</option>
-                                        <option value="Contract">Contract</option>
+                                        <option value="Onsite">Onsite</option>
                                     </select>
                                 </div>
                             </div>
@@ -517,46 +563,61 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                             <div className="border rounded-lg p-4 bg-white">
                                 <label className="text-xs font-semibold text-gray-600">Location</label>
                                 <div className="mt-2 relative">
-                                    <div className="flex items-center gap-2 border rounded-md px-3 py-2">
-                                        <Globe className="text-gray-400 w-4 h-4" />
+                                    <div className="grid grid-cols-3 gap-2">
                                         <input
-                                            value={locationInput}
-                                            onChange={(e) => handleLocationInputChange(e.target.value)}
-                                            onFocus={() => locationSuggestions.length > 0 && setShowLocationSuggestions(true)}
-                                            placeholder="New york, United State"
-                                            className="flex-1 outline-none text-sm"
+                                            value={cityInput}
+                                            onChange={(e) => handleLocationInputChange('city', e.target.value)}
+                                            onFocus={() => {
+                                                setActiveLocationField('city');
+                                                if (locationSuggestions.length > 0) setShowLocationSuggestions(true);
+                                            }}
+                                            onBlur={() => setTimeout(() => setShowLocationSuggestions(false), 150)}
+                                            placeholder="City"
+                                            className="border rounded-md h-10 px-3 text-sm focus:border-[#059669] outline-none"
                                         />
-                                        <div className="flex items-center gap-1 text-[11px] text-gray-400 border-l pl-2">
-                                            <Globe size={12} className="text-green-500" />
-                                            <span>U.S</span>
-                                            <ChevronDown size={12} />
-                                        </div>
+                                        <input
+                                            value={stateInput}
+                                            onChange={(e) => handleLocationInputChange('state', e.target.value)}
+                                            onFocus={() => {
+                                                setActiveLocationField('state');
+                                                if (locationSuggestions.length > 0) setShowLocationSuggestions(true);
+                                            }}
+                                            onBlur={() => setTimeout(() => setShowLocationSuggestions(false), 150)}
+                                            placeholder="State"
+                                            className="border rounded-md h-10 px-3 text-sm focus:border-[#059669] outline-none"
+                                        />
+                                        <input
+                                            value={countyInput}
+                                            onChange={(e) => handleLocationInputChange('county', e.target.value)}
+                                            onFocus={() => {
+                                                setActiveLocationField('county');
+                                                if (locationSuggestions.length > 0) setShowLocationSuggestions(true);
+                                            }}
+                                            onBlur={() => setTimeout(() => setShowLocationSuggestions(false), 150)}
+                                            placeholder="County"
+                                            className="border rounded-md h-10 px-3 text-sm focus:border-[#059669] outline-none"
+                                        />
                                     </div>
+
                                     {showLocationSuggestions && locationSuggestions.length > 0 && (
-                                        <div className="absolute z-10 w-full mt-1 bg-white border rounded-md shadow-lg max-h-48 overflow-y-auto">
+                                        <div className="absolute z-20 w-full mt-1 bg-white border rounded-md shadow-lg max-h-56 overflow-y-auto">
                                             {locationSuggestions.map((suggestion, idx) => (
                                                 <button
-                                                    key={idx}
-                                                    onClick={() => handleLocationSelect(suggestion)}
+                                                    key={`${suggestion.formatted}-${idx}`}
+                                                    onMouseDown={(e) => {
+                                                        e.preventDefault();
+                                                        handleLocationSuggestionSelect(suggestion);
+                                                    }}
                                                     className="w-full text-left px-3 py-2 hover:bg-gray-100 text-sm"
                                                 >
-                                                    {suggestion.formatted}
+                                                    {formatLocationSuggestionLabel(suggestion)}
                                                 </button>
                                             ))}
                                         </div>
                                     )}
 
-                                    {locations.length > 0 && (
-                                        <div className="flex flex-wrap gap-2 mt-3">
-                                            {locations.map((loc, idx) => (
-                                                <span key={idx} className="px-3 py-1 rounded-md bg-gray-100 text-sm flex items-center gap-2">
-                                                    {loc}
-                                                    <button onClick={() => removeLocation(loc)} className="text-gray-500 hover:text-gray-700">
-                                                        <X size={12} />
-                                                    </button>
-                                                </span>
-                                            ))}
-                                        </div>
+                                    {activeLocationField && (
+                                        <p className="mt-1 text-[11px] text-gray-400">Suggestions: city/state/county-style results from Geoapify</p>
                                     )}
                                 </div>
                             </div>
@@ -631,6 +692,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                 <div className="mt-2 relative">
                                     <div className="flex items-center gap-2 border rounded-md px-3 py-2">
                                         <input
+                                            ref={skillsInputRef}
                                             value={skillSearch}
                                             onChange={(e) => setSkillSearch(e.target.value)}
                                             onFocus={() => setShowSkillDropdown(true)}
@@ -652,6 +714,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                                             toggleSkill(skill.id);
                                                             setSkillSearch('');
                                                             setShowSkillDropdown(false);
+                                                            skillsInputRef.current?.blur();
                                                         }}
                                                         className={`w-full text-left px-3 py-2 hover:bg-gray-100 text-sm flex items-center justify-between ${isSelected ? 'bg-blue-50 text-blue-600' : ''}`}
                                                     >
@@ -684,6 +747,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                 <div className="mt-2 relative">
                                     <div className="flex items-center gap-2 border rounded-md px-3 py-2">
                                         <input
+                                            ref={industriesInputRef}
                                             value={industrySearch}
                                             onChange={(e) => setIndustrySearch(e.target.value)}
                                             onFocus={() => setShowIndustryDropdown(true)}
@@ -706,6 +770,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                                                 toggleIndustry(industry.id);
                                                                 setIndustrySearch('');
                                                                 setShowIndustryDropdown(false);
+                                                                industriesInputRef.current?.blur();
                                                             }}
                                                             className={`w-full text-left px-3 py-2 hover:bg-gray-100 text-sm flex items-center justify-between ${isSelected ? 'bg-blue-50 text-blue-600' : ''}`}
                                                         >
@@ -742,6 +807,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                 <div className="mt-2 relative">
                                     <div className="flex items-center gap-2 border rounded-md px-3 py-2">
                                         <input
+                                            ref={companiesInputRef}
                                             value={companySearch}
                                             onChange={(e) => setCompanySearch(e.target.value)}
                                             onFocus={() => selectedIndustries.length > 0 && setShowCompanyDropdown(true)}
@@ -764,6 +830,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                                             toggleCompany(company.id);
                                                             setCompanySearch('');
                                                             setShowCompanyDropdown(false);
+                                                            companiesInputRef.current?.blur();
                                                         }}
                                                         className={`w-full text-left px-3 py-2 hover:bg-gray-100 text-sm flex items-center justify-between ${isSelected ? 'bg-blue-50 text-blue-600' : ''}`}
                                                     >
@@ -798,6 +865,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                 <div className="mt-2 relative">
                                     <div className="flex items-center gap-2 border rounded-md px-3 py-2">
                                         <input
+                                            ref={jobRolesInputRef}
                                             value={roleSearch}
                                             onChange={(e) => setRoleSearch(e.target.value)}
                                             onFocus={() => selectedIndustries.length > 0 && setShowRoleDropdown(true)}
@@ -820,6 +888,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                                             toggleJobRole(role.id);
                                                             setRoleSearch('');
                                                             setShowRoleDropdown(false);
+                                                            jobRolesInputRef.current?.blur();
                                                         }}
                                                         className={`w-full text-left px-3 py-2 hover:bg-gray-100 text-sm flex items-center justify-between ${isSelected ? 'bg-blue-50 text-blue-600' : ''}`}
                                                     >

@@ -75,13 +75,16 @@ export class MasterDataService {
                 }));
             }
 
-            // Otherwise, use the existing logic (filter by industry from master data)
-            this.logger.log('Querying job roles from master data');
+            // Otherwise, return roles that actually exist on current jobs (optionally filtered by industries).
+            this.logger.log('Querying job roles from raw jobs data');
 
-            let query = this.jobRoleRepository
-                .createQueryBuilder('jr')
-                .select('jr.id', 'id')
-                .addSelect('jr.name', 'role_name');
+            let query = `
+                SELECT DISTINCT jr.id, jr.name as role_name
+                FROM api.raw_jobs rj
+                INNER JOIN md.job_roles jr ON rj.job_role_id = jr.id
+                WHERE rj.status = true
+                  AND rj.job_role_id IS NOT NULL
+            `;
 
             if (industryIds) {
                 const ids = industryIds.split(',').map(id => {
@@ -92,11 +95,13 @@ export class MasterDataService {
                     return parsed;
                 });
                 this.logger.log(`Filtering by industry IDs: ${ids.join(',')}`);
-                query = query.where('jr.industry_id IN (:...ids)', { ids });
+                query += ` AND rj.industry_id IN (${ids.join(',')})`;
             }
 
-            const results = await query.orderBy('jr.name', 'ASC').getRawMany();
-            this.logger.log(`Found ${results.length} job roles from master data`);
+            query += ' ORDER BY jr.name ASC';
+
+            const results = await this.jobRoleRepository.query(query);
+            this.logger.log(`Found ${results.length} job roles from raw jobs`);
             if (results.length > 0) {
                 this.logger.log(`Sample result: ${JSON.stringify(results[0])}`);
             }
@@ -116,9 +121,15 @@ export class MasterDataService {
      */
     async getCompanies(industryIds?: string): Promise<Array<{ id: number; company_name: string }>> {
         try {
-            const qb = this.companyRepository
-                .createQueryBuilder('c')
-                .select(['c.id', 'c.company_name']);
+            const schema = this.companyRepository.metadata.schema || 'public';
+            const table = this.companyRepository.metadata.tableName;
+
+            let query = `
+                SELECT DISTINCT c.id, c.company_name
+                FROM ${schema}.${table} c
+                INNER JOIN api.raw_jobs rj ON rj.our_company_id = c.id
+                WHERE rj.status = true
+            `;
 
             if (industryIds) {
                 const ids = industryIds.split(',').map(id => {
@@ -128,14 +139,15 @@ export class MasterDataService {
                     }
                     return parsed;
                 });
-                qb.where('c.industry_id IN (:...ids)', { ids });
+                query += ` AND c.industry_id IN (${ids.join(',')})`;
             }
 
-            const results = await qb.orderBy('c.company_name', 'ASC').getRawMany();
+            query += ' ORDER BY c.company_name ASC';
+            const results = await this.companyRepository.query(query);
 
-            return results.map(row => ({
-                id: row.c_id,
-                company_name: row.c_company_name,
+            return results.map((row: any) => ({
+                id: row.id,
+                company_name: row.company_name,
             }));
         } catch (error) {
             this.logger.error('Error fetching companies:', error);

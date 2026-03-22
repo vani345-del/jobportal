@@ -7,7 +7,7 @@
  */
 
 import type { Middleware } from 'redux';
-import type { JobFilters, SortOptions } from '../slices/jobsSlice';
+import type { JobFilters } from '../slices/jobsSlice';
 
 // Storage key for persisted state
 const STORAGE_KEY = 'jobFilterState';
@@ -15,10 +15,9 @@ const STORAGE_KEY = 'jobFilterState';
 // Interface for persisted state
 interface PersistedState {
     filters: JobFilters;
-    sortOptions: SortOptions;
     pagination: {
         page: number;
-        pageSize: number;
+        limit: number;
     };
 }
 
@@ -68,7 +67,7 @@ export const statePersistenceMiddleware: Middleware = (store) => (next) => (acti
     const result = next(action);
 
     // Clear sessionStorage when clearing all filters
-    if (action.type === 'jobs/clearAllFilters') {
+    if (action.type === 'jobs/clearFilters') {
         clearPersistedState();
         return result;
     }
@@ -76,9 +75,9 @@ export const statePersistenceMiddleware: Middleware = (store) => (next) => (acti
     // Only persist on specific actions that modify filter state
     const persistActions = [
         'jobs/setFilters',
-        'jobs/setSortOptions',
         'jobs/setPage',
-        'jobs/clearFilterCategory'
+        'jobs/searchWithFilters/fulfilled',
+        'jobs/fetchRecent/fulfilled',
     ];
 
     if (persistActions.includes(action.type)) {
@@ -88,10 +87,9 @@ export const statePersistenceMiddleware: Middleware = (store) => (next) => (acti
         // Extract only the data we want to persist
         const stateToPersist: PersistedState = {
             filters: jobsState.filters,
-            sortOptions: jobsState.sortOptions,
             pagination: {
                 page: jobsState.pagination.page,
-                pageSize: jobsState.pagination.pageSize
+                limit: jobsState.pagination.limit,
             }
         };
 

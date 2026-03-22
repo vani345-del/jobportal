@@ -4,6 +4,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Search, Plus, ChevronLeft, ChevronRight, MapPin, Calendar } from 'lucide-react';
 import { fetchCompanySalaries } from '../../../store/slices/companiesSlice';
 import type { AppDispatch, RootState } from '../../../store';
+import { decodeId, encodeId } from '../../../utils/idEncoder';
 
 interface CompanySalariesTabProps {
     companyName: string;
@@ -173,6 +174,8 @@ const SalaryRoleCard: React.FC<SalaryRoleCardProps> = ({ role, submittedAt }) =>
 
 const CompanySalariesTab: React.FC<CompanySalariesTabProps> = ({ companyName }) => {
     const { id } = useParams<{ id: string }>();
+    const decodedCompanyId = decodeId(id);
+    const numericCompanyId = decodedCompanyId ? parseInt(decodedCompanyId, 10) : NaN;
     const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
     const { companySalaries } = useSelector((state: RootState) => state.companies);
@@ -180,10 +183,10 @@ const CompanySalariesTab: React.FC<CompanySalariesTabProps> = ({ companyName }) 
     const [currentPage, setCurrentPage] = useState(1);
 
     useEffect(() => {
-        if (id) {
-            dispatch(fetchCompanySalaries(parseInt(id)));
+        if (Number.isFinite(numericCompanyId) && numericCompanyId > 0) {
+            dispatch(fetchCompanySalaries(numericCompanyId));
         }
-    }, [dispatch, id]);
+    }, [dispatch, numericCompanyId]);
 
     const { topPayingRoles, allRoles, userSubmitted } = companySalaries || { topPayingRoles: [], allRoles: [], userSubmitted: [] };
 
@@ -251,7 +254,13 @@ const CompanySalariesTab: React.FC<CompanySalariesTabProps> = ({ companyName }) 
                             <p className="text-gray-500 text-sm">Compare salaries between highest paying companies</p>
                         </div>
                         <button
-                            onClick={() => navigate(`/companies/${id}/add-salary`)}
+                            onClick={() => {
+                                if (!Number.isFinite(numericCompanyId) || numericCompanyId <= 0) {
+                                    navigate('/companies');
+                                    return;
+                                }
+                                navigate(`/companies/${encodeId(numericCompanyId)}/add-salary`);
+                            }}
                             className="bg-[#F59E0B] hover:bg-[#D97706] text-white font-bold py-2.5 px-6 rounded-xl transition-colors shadow-lg shadow-orange-100 flex items-center gap-2 text-sm"
                         >
                             Write your Own <Plus size={16} />

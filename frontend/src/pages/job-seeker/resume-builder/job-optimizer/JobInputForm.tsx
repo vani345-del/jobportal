@@ -19,6 +19,7 @@ import {
 import type { AppDispatch, RootState } from '../../../../store';
 import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { ArrowLeft, RefreshCw, Plus, FileText, CheckCircle, Upload, X } from 'lucide-react';
+import { decodeId } from '../../../../utils/idEncoder';
 
 /**
  * JobInputForm - Combined Step 1: Input Details
@@ -101,6 +102,8 @@ const JobInputForm: React.FC = () => {
     const [isDragging, setIsDragging] = useState(false);
     const [fileError, setFileError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const decodedJobId = decodeId(searchParams.get('jobId'));
+    const parsedJobId = decodedJobId ? parseInt(decodedJobId, 10) : undefined;
 
     // Allowed file types
     const ALLOWED_TYPES = [
@@ -195,7 +198,7 @@ const JobInputForm: React.FC = () => {
             jobTitle: jobTitle.trim(),
             jobDescription: jobDescription.trim(),
             source: searchParams.get('jobId') ? 'job-listing' : 'manual',
-            jobId: searchParams.get('jobId') ? parseInt(searchParams.get('jobId')!) : undefined,
+            jobId: Number.isFinite(parsedJobId) ? parsedJobId : undefined,
         };
         dispatch(setJobContext(ctx));
         dispatch(setSelectedResumeId(localSelectedResumeId));

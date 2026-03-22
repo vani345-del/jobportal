@@ -665,26 +665,26 @@ export class JobsService {
       params.searchString || '',        // $6  - p_search_string
       params.sortColumn || 'post_date', // $7  - p_sort_column
       params.sortOrder || 'DESC',       // $8  - p_sort_order
-      params.pageNo || 1,               // $9  - p_page_no
-      params.pageSize || 20,            // $10 - p_page_size
-      params.jobMode || null,           // $11 - p_work_modes
-      params.locations || null,         // $12 - p_locations
-      params.salaryMin || null,         // $13 - p_salary_min
-      params.salaryMax || null,         // $14 - p_salary_max
-      params.workAuth as string[] || null,          // $15 - p_work_auth
-      params.skills as number[] || null,            // $16 - p_skills
-      params.industries as number[] || null,        // $17 - p_industries
-      params.experienceMin || null,     // $18 - p_experience_min
-      params.experienceMax || null,     // $19 - p_experience_max
-      params.companySizeMin || null,    // $20 - p_company_size_min
-      params.companySizeMax || null,    // $21 - p_company_size_max
-      params.jobRoles as number[] || null,          // $22 - p_job_roles
-      params.jobLevels as string[] || null,         // $23 - p_job_levels
-      params.companies as number[] || null,         // $24 - p_companies
-      params.postedWithinDays || null,  // $25 - p_posted_within_days
-      params.investmentStage as string[] || null,   // $26 - p_investment_stage
-      params.remoteCulture || null,  // $27 - p_job_mode
-      params.responsive || null,  // $28 - p_responsive
+      params.pageNo ?? 1,               // $9  - p_page_no
+      params.pageSize ?? 20,            // $10 - p_page_size
+      params.jobMode ?? null,           // $11 - p_work_modes
+      params.locations ?? null,         // $12 - p_locations
+      params.salaryMin ?? null,         // $13 - p_salary_min
+      params.salaryMax ?? null,         // $14 - p_salary_max
+      (params.workAuth as string[] | undefined) ?? null,          // $15 - p_work_auth
+      (params.skills as number[] | undefined) ?? null,            // $16 - p_skills
+      (params.industries as number[] | undefined) ?? null,        // $17 - p_industries
+      params.experienceMin ?? null,     // $18 - p_experience_min
+      params.experienceMax ?? null,     // $19 - p_experience_max
+      params.companySizeMin ?? null,    // $20 - p_company_size_min
+      params.companySizeMax ?? null,    // $21 - p_company_size_max
+      (params.jobRoles as number[] | undefined) ?? null,          // $22 - p_job_roles
+      (params.jobLevels as string[] | undefined) ?? null,         // $23 - p_job_levels
+      (params.companies as number[] | undefined) ?? null,         // $24 - p_companies
+      params.postedWithinDays ?? null,  // $25 - p_posted_within_days
+      (params.investmentStage as string[] | undefined) ?? null,   // $26 - p_investment_stage
+      params.remoteCulture ?? null,  // $27 - p_job_mode
+      params.responsive ?? null,  // $28 - p_responsive
       null,                             // $29 - p_job_category
       'p_result_io'                     // $30 - p_result_io
     ];

@@ -18,6 +18,7 @@ import type { Company } from "../../../store/slices/companiesSlice";
 import type { DashboardCompany } from "../../../pages/job-seeker/dashboard/types";
 import { normalizeLogoUrl } from '../../../lib/logoUrl';
 import { useToast } from '../../../context/ToastContext';
+import { encodeId } from '../../../utils/idEncoder';
 
 // We can import the Job interface from the old component for now, or redefine it here 
 // to avoid circular dependency if we delete the old one.
@@ -63,7 +64,7 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | n
         const id = (jobData as any)._rawId || (jobData as any).id;
         if (id) {
             window.scrollTo(0, 0);
-            navigate(`/jobs/${id}`);
+            navigate(`/jobs/${encodeId(id)}`);
         }
     };
 
@@ -193,7 +194,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
         if (featured) {
             return (
                 <div
-                    onClick={() => companyId && navigate(`/companies/${companyId}`)}
+                    onClick={() => companyId && navigate(`/companies/${encodeId(companyId)}`)}
                     className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-lg transition-all h-full flex flex-col cursor-pointer group"
                 >
                     {/* Header: Logo & Status */}
@@ -284,7 +285,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
         // Logo, Title, 3 lines of text (Plus Jakarta Sans, 14px, 18px line height), Website Link
         return (
             <div
-                onClick={() => companyId && navigate(`/companies/${companyId}`)}
+                onClick={() => companyId && navigate(`/companies/${encodeId(companyId)}`)}
                 className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all h-full flex flex-col items-start text-left cursor-pointer group"
             >
                 {/* Logo */}

@@ -9,15 +9,19 @@ export interface LocationSuggestion {
     formatted: string;
     city?: string;
     state?: string;
+    county?: string;
     country?: string;
 }
 
 interface GeoapifyFeature {
     properties: {
         formatted: string;
+        name?: string;
         city?: string;
         state?: string;
+        county?: string;
         country?: string;
+        result_type?: string;
     };
 }
 
@@ -35,6 +39,25 @@ export class GeolocationService {
         if (!this.apiKey) {
             console.warn('VITE_GEOAPIFY_API_KEY is not configured. Location suggestions will not work.');
         }
+    }
+
+    private inferCounty(
+        formatted: string,
+        resultType?: string,
+        name?: string,
+        city?: string,
+    ): string | undefined {
+        const normalizedType = (resultType || '').toLowerCase();
+        const parts = (formatted || '').split(',').map((part) => part.trim()).filter(Boolean);
+
+        if (normalizedType === 'county') {
+            return (name || city || parts[0] || '').trim() || undefined;
+        }
+
+        const countyPart = parts.find((part) => /\b(county|parish|district|region)\b/i.test(part));
+        if (countyPart) return countyPart;
+
+        return undefined;
     }
 
     /**
@@ -58,7 +81,7 @@ export class GeolocationService {
         }
 
         try {
-            const url = `${this.baseUrl}?text=${encodeURIComponent(text)}&apiKey=${this.apiKey}&limit=5`;
+            const url = `${this.baseUrl}?text=${encodeURIComponent(text)}&apiKey=${this.apiKey}&limit=8`;
 
             const response = await fetch(url);
 
@@ -70,13 +93,27 @@ export class GeolocationService {
 
             const data: GeoapifyResponse = await response.json();
 
-            // Transform API response to our interface
-            return data.features.map((feature) => ({
-                formatted: feature.properties.formatted,
-                city: feature.properties.city,
-                state: feature.properties.state,
-                country: feature.properties.country,
-            }));
+            // Keep only location-level suggestions (city/state/country) and normalize output.
+            return data.features
+                .filter((feature) => {
+                    const props = feature.properties;
+                    const resultType = (props.result_type || '').toLowerCase();
+                    const hasAllowedType = ['city', 'state', 'county'].includes(resultType);
+                    const hasLocationParts = !!(props.city || props.state || props.county);
+                    return hasAllowedType || hasLocationParts;
+                })
+                .map((feature) => ({
+                    formatted: feature.properties.formatted,
+                    city: feature.properties.city,
+                    state: feature.properties.state,
+                    county: feature.properties.county || this.inferCounty(
+                        feature.properties.formatted,
+                        feature.properties.result_type,
+                        feature.properties.name,
+                        feature.properties.city,
+                    ),
+                    country: feature.properties.country,
+                }));
         } catch (error) {
             // Log error but don't throw - allow manual entry
             console.error('Geolocation API error:', error);

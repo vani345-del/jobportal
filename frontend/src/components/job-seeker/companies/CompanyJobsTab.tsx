@@ -14,6 +14,7 @@ import { saveJob, unsaveJob } from '../../../store/slices/jobsSlice';
 import { ConfirmationPopup } from '../../../pages/job-seeker/my-jobs/components/ConfirmationPopup';
 import { normalizeLogoUrl } from '../../../lib/logoUrl';
 import { useToast } from '../../../context/ToastContext';
+import { encodeId } from '../../../utils/idEncoder';
 
 interface CompanyJobsTabProps {
     jobs: any[];
@@ -123,7 +124,7 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
     const handleCreateAI = (e: React.MouseEvent) => {
         e.stopPropagation();
         const params = new URLSearchParams({
-            jobId: (job._rawId || job.id)?.toString() || '',
+            jobId: encodeId(job._rawId || job.id),
             jobTitle: jobTitle,
             jobDescription: job.jobDescription || job.job_description || job.description || '',
         });
@@ -136,7 +137,7 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
         <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            onClick={() => { if (showConfirmation) return; window.scrollTo(0, 0); navigate(`/jobs/${job._rawId || job.id}`); }}
+            onClick={() => { if (showConfirmation) return; window.scrollTo(0, 0); navigate(`/jobs/${encodeId(job._rawId || job.id)}`); }}
             className="bg-white rounded-2xl border border-gray-100 p-6 flex flex-col md:flex-row gap-6 hover:shadow-lg transition-shadow relative cursor-pointer"
         >
             {/* Logo */}

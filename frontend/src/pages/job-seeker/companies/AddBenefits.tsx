@@ -10,6 +10,7 @@ import Step1RoleDetails from '../../../components/job-seeker/companies/BenefitsF
 import Step2BenefitsRating from '../../../components/job-seeker/companies/BenefitsForm/Step2BenefitsRating';
 import Step3BenefitsOffered from '../../../components/job-seeker/companies/BenefitsForm/Step3BenefitsOffered';
 import Step4Confirm from '../../../components/job-seeker/companies/BenefitsForm/Step4Confirm';
+import { decodeId, encodeId } from '../../../utils/idEncoder';
 
 const STEPS = [
     { number: 1, label: 'Roles Details' },
@@ -20,6 +21,8 @@ const STEPS = [
 
 const AddBenefits: React.FC = () => {
     const { id } = useParams<{ id: string }>();
+    const decodedCompanyId = decodeId(id);
+    const numericCompanyId = decodedCompanyId ? parseInt(decodedCompanyId, 10) : NaN;
     const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
     const { showToast } = useToast();
@@ -67,13 +70,22 @@ const AddBenefits: React.FC = () => {
     });
 
     useEffect(() => {
-        if (id && !selectedCompany) {
-            dispatch(fetchCompanyDetails({ companyId: id }));
+        if (!Number.isFinite(numericCompanyId) || numericCompanyId <= 0) {
+            navigate('/companies', { replace: true });
+            return;
         }
-    }, [id, selectedCompany, dispatch]);
+
+    }, [numericCompanyId, navigate]);
+
+    useEffect(() => {
+        if (Number.isFinite(numericCompanyId) && numericCompanyId > 0 && !selectedCompany) {
+            dispatch(fetchCompanyDetails({ companyId: numericCompanyId }));
+        }
+    }, [numericCompanyId, selectedCompany, dispatch]);
 
     const companyName = selectedCompany?.company_name || '';
     const companyId = selectedCompany?.id || 0;
+    const resolvedCompanyId = companyId || (Number.isFinite(numericCompanyId) ? numericCompanyId : 0);
 
     const handleNext = () => {
         if (step < 4) setStep(step + 1);
@@ -84,7 +96,11 @@ const AddBenefits: React.FC = () => {
     };
 
     const handleCancel = () => {
-        navigate(`/companies/${id}`);
+        if (!resolvedCompanyId) {
+            navigate('/companies');
+            return;
+        }
+        navigate(`/companies/${encodeId(resolvedCompanyId)}`);
     };
 
     const handleSubmit = async () => {
@@ -127,7 +143,11 @@ const AddBenefits: React.FC = () => {
             await dispatch(submitCompanyBenefits({ companyId, benefitsData: payload })).unwrap();
             dispatch(fetchCompanyBenefits(companyId));
             showToast('Benefits review submitted successfully!', 'success');
-            navigate(`/companies/${id}`);
+            if (!resolvedCompanyId) {
+                navigate('/companies');
+                return;
+            }
+            navigate(`/companies/${encodeId(resolvedCompanyId)}`);
         } catch (error) {
             console.error('Failed to submit benefits review:', error);
             showToast('Failed to submit benefits review. Please try again.', 'error');

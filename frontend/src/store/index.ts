@@ -23,6 +23,8 @@ import wizardReducer from './slices/cover-letters/wizardSlice';
 import jobMatchReducer from './slices/jobMatchSlice';
 import referralReducer from './slices/referralSlice';
 import billingReducer from './slices/billingSlice';
+import { statePersistenceMiddleware, loadState } from './middleware/statePersistenceMiddleware';
+import { setFilters, setPage } from './slices/jobsSlice';
 
 const store = configureStore({
     reducer: {
@@ -49,7 +51,17 @@ const store = configureStore({
         referrals: referralReducer,
         billing: billingReducer,
     },
+    middleware: (getDefaultMiddleware) =>
+        getDefaultMiddleware().concat(statePersistenceMiddleware),
 });
+
+const persistedState = loadState();
+if (persistedState?.filters) {
+    store.dispatch(setFilters(persistedState.filters));
+}
+if (persistedState?.pagination?.page) {
+    store.dispatch(setPage(persistedState.pagination.page));
+}
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

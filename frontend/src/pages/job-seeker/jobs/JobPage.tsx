@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import JobCard from '../../../components/job-seeker/jobs/JobCard';
@@ -10,9 +9,12 @@ import {
     fetchRecentJobs,
     searchJobsWithFilters,
     setFilters,
+    clearFilters,
     selectJobsPagination,
     selectJobsStatus,
     selectFilters,
+    fetchFilteredJobRoles,
+    selectFilteredJobRoles,
     type JobFilters,
 } from '../../../store/slices/jobsSlice';
 import { fetchMyJobs } from '../../../store/slices/myJobsSlice';
@@ -36,6 +38,7 @@ import {
 } from 'lucide-react';
 import FiltersForm from '../../../components/jobs/FiltersForm';
 import { normalizeLogoUrl } from '../../../lib/logoUrl';
+import { encodeId } from '../../../utils/idEncoder';
 
 
 const CATEGORIES = [
@@ -43,6 +46,12 @@ const CATEGORIES = [
     { label: "Startup Jobs", icon: <Rocket size={18} />, color: "bg-teal-50 text-teal-600" },
     { label: "Contract jobs", icon: <Briefcase size={18} />, color: "bg-orange-50 text-orange-600" },
     { label: "Design Jobs", icon: <Building2 size={18} />, color: "bg-purple-50 text-purple-600" },
+];
+
+const JOB_MODE_OPTIONS = [
+    { label: 'Remote', value: 'Remote' },
+    { label: 'Hybrid', value: 'Hybrid' },
+    { label: 'Onsite', value: 'Onsite' },
 ];
 
 // We'll map raw backend rows into the `EntityJob` shape used by `JobCard`.
@@ -74,7 +83,7 @@ export default function JobPage() {
     const handleCreateAIResume = (job: any) => {
         if (!job) return;
         const params = new URLSearchParams({
-            jobId: job._rawId?.toString() || job.id?.toString() || '',
+            jobId: encodeId(job._rawId || job.id),
             jobTitle: job.role || job.job_title || '',
             jobDescription: job.jobDescription || job.job_description || ''
         });
@@ -86,10 +95,27 @@ export default function JobPage() {
     const pagination = useSelector(selectJobsPagination);
     const status = useSelector(selectJobsStatus);
     const currentFilters = useSelector(selectFilters);
+    const availableJobRoles = useSelector(selectFilteredJobRoles);
     const [searchInput, setSearchInput] = useState(currentFilters.searchString || '');
     const [sortColumn, setSortColumn] = useState(currentFilters.sortColumn || 'post_date');
     const [sortOrder, setSortOrder] = useState(currentFilters.sortOrder || 'DESC');
     const hasActiveFilters = Object.keys(currentFilters).length > 0;
+
+    const roleNameById = useMemo(() => {
+        const map = new Map<number, string>();
+        for (const role of availableJobRoles || []) {
+            map.set(role.id, role.role_name);
+        }
+        return map;
+    }, [availableJobRoles]);
+
+    const selectedRoleLabels = useMemo(() => {
+        const labelsFromFilters = currentFilters.jobRoleLabels || [];
+        if (labelsFromFilters.length > 0) {
+            return labelsFromFilters;
+        }
+        return (currentFilters.jobRoles || []).map((roleId) => roleNameById.get(roleId) || `Role ${roleId}`);
+    }, [currentFilters.jobRoleLabels, currentFilters.jobRoles, roleNameById]);
 
     // Fetch user's saved jobs so JobCard can show correct bookmark state
     const [authToken, setAuthToken] = useState<string | null>(null);
@@ -103,6 +129,15 @@ export default function JobPage() {
         })();
     }, [dispatch, getToken]);
 
+    useEffect(() => {
+        if (currentFilters.jobRoles?.length) {
+            dispatch(fetchFilteredJobRoles({
+                industryIds: currentFilters.industries,
+                companyIds: currentFilters.companies,
+            }));
+        }
+    }, [dispatch, currentFilters.jobRoles, currentFilters.industries, currentFilters.companies]);
+
     // Initial load
     useEffect(() => {
         if (hasActiveFilters) {
@@ -113,15 +148,54 @@ export default function JobPage() {
     }, [dispatch, pagination.page, authToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleFiltersApplied = useCallback((filters: JobFilters) => {
-        dispatch(setFilters(filters));
-        dispatch(searchJobsWithFilters({ filters: { ...filters, sortColumn, sortOrder }, page: 1, pageSize: pagination.limit, token: authToken }));
-    }, [dispatch, sortColumn, sortOrder, pagination.limit, authToken]);
+        if (Object.keys(filters).length === 0) {
+            setSearchInput('');
+            setSortColumn('post_date');
+            setSortOrder('DESC');
+            dispatch(clearFilters());
+            dispatch(fetchRecentJobs({ limit: pagination.limit, offset: 0, token: authToken }));
+            return;
+        }
+
+        const finalFilters: JobFilters = {
+            ...filters,
+            sortColumn,
+            sortOrder,
+            searchString: searchInput || undefined,
+        };
+
+        dispatch(setFilters(finalFilters));
+        dispatch(searchJobsWithFilters({ filters: finalFilters, page: 1, pageSize: pagination.limit, token: authToken }));
+    }, [dispatch, sortColumn, sortOrder, searchInput, pagination.limit, authToken]);
 
     const handleSearch = useCallback(() => {
         const filters: JobFilters = { ...currentFilters, searchString: searchInput || undefined, sortColumn, sortOrder };
         dispatch(setFilters(filters));
         dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
     }, [dispatch, searchInput, currentFilters, sortColumn, sortOrder, pagination.limit, authToken]);
+
+    const handleJobModeClick = useCallback((mode: string) => {
+        const isAlreadySelected = currentFilters.jobMode?.includes(mode);
+        const nextJobMode = isAlreadySelected ? undefined : [mode];
+        const filters: JobFilters = {
+            ...currentFilters,
+            jobMode: nextJobMode,
+            searchString: searchInput || undefined,
+            sortColumn,
+            sortOrder,
+        };
+
+        dispatch(setFilters(filters));
+        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
+    }, [dispatch, currentFilters, searchInput, sortColumn, sortOrder, pagination.limit, authToken]);
+
+    const handleClearAllFilters = useCallback(() => {
+        setSearchInput('');
+        setSortColumn('post_date');
+        setSortOrder('DESC');
+        dispatch(clearFilters());
+        dispatch(fetchRecentJobs({ limit: pagination.limit, offset: 0, token: authToken }));
+    }, [dispatch, pagination.limit, authToken]);
 
     const handlePageChange = useCallback((newPage: number) => {
         if (newPage < 1 || newPage > pagination.totalPages) return;
@@ -214,12 +288,12 @@ export default function JobPage() {
             <div className="max-w-[1400px] xl:max-w-[1800px] mx-auto px-4 lg:px-8 py-8">
 
                 {/* --- 1. Top Category Carousel --- */}
-                <div className="flex items-center gap-4 mb-10 overflow-hidden">
-                    <div className="flex gap-4 overflow-x-auto no-scrollbar flex-1 pb-2">
+                <div className="flex items-center justify-center gap-4 mb-5 overflow-hidden">
+                    <div className="flex gap-4 overflow-x-auto no-scrollbar justify-center pb-1">
                         {CATEGORIES.map((cat, idx) => (
-                            <button key={idx} className={`flex items-center gap-3 px-6 py-4 rounded-[1.2rem] border border-transparent transition-all shadow-sm group ${idx === 0 ? 'bg-white ring-2 ring-blue-400/20 shadow-blue-100/30' : 'bg-white hover:bg-gray-50'}`}>
-                                <span className={`p-2.5 rounded-xl ${cat.color} group-hover:scale-110 transition-transform`}>{cat.icon}</span>
-                                <span className="font-black text-[#111827] whitespace-nowrap text-base md:text-xl tracking-tight">{cat.label}</span>
+                            <button key={idx} className={`flex items-center gap-3 px-6 py-3 rounded-none border border-transparent transition-all shadow-sm group ${idx === 0 ? 'bg-white ring-2 ring-blue-400/20 shadow-blue-100/30' : 'bg-white hover:bg-gray-50'}`}>
+                                <span className={`p-2 rounded-none ${cat.color} group-hover:scale-110 transition-transform`}>{cat.icon}</span>
+                                <span className="font-black text-[#111827] whitespace-nowrap text-base md:text-lg tracking-tight">{cat.label}</span>
                             </button>
                         ))}
                     </div>
@@ -238,13 +312,52 @@ export default function JobPage() {
                                 <div className="flex flex-col gap-6">
                                     <div className="flex items-center justify-between">
                                         <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em]">JOB FILTERS</p>
-                                        <EditFiltersButton onFiltersApplied={handleFiltersApplied} />
+                                        <div className="flex items-center gap-2">
+                                            {hasActiveFilters && (
+                                                <button
+                                                    onClick={handleClearAllFilters}
+                                                    className="text-[11px] font-extrabold text-red-600 border border-red-300 px-4 py-2 rounded-xl hover:bg-red-50 transition-all"
+                                                >
+                                                    Clear Filters
+                                                </button>
+                                            )}
+                                            <EditFiltersButton onFiltersApplied={handleFiltersApplied} />
+                                        </div>
                                     </div>
+
+                                    {selectedRoleLabels.length > 0 && (
+                                        <div>
+                                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em] mb-2">JOB ROLES</p>
+                                            <div className="flex flex-wrap gap-2">
+                                                {selectedRoleLabels.map((label) => (
+                                                    <span key={label} className="px-4 py-2 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">
+                                                        {label}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <div className="flex flex-wrap gap-2">
+                                        {JOB_MODE_OPTIONS.map((option) => {
+                                            const active = currentFilters.jobMode?.includes(option.value);
+                                            return (
+                                                <button
+                                                    key={option.value}
+                                                    onClick={() => handleJobModeClick(option.value)}
+                                                    className={`px-4 py-2 rounded-full text-xs font-extrabold border transition-all ${active
+                                                        ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
+                                                        : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                                                        }`}
+                                                >
+                                                    {option.label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+
                                     {hasActiveFilters && (
                                         <div className="flex flex-wrap gap-2">
-                                            {currentFilters.jobMode?.map((m) => (
-                                                <span key={m} className="px-4 py-2 rounded-full text-xs font-extrabold bg-[#ecfdf5] text-[#059669] border border-[#059669]">{m}</span>
-                                            ))}
                                             {currentFilters.locations?.map((l) => (
                                                 <span key={l} className="px-4 py-2 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">{l}</span>
                                             ))}
@@ -282,6 +395,7 @@ export default function JobPage() {
                                                 setSortColumn(col);
                                                 setSortOrder(ord);
                                                 const filters = { ...currentFilters, searchString: searchInput || undefined, sortColumn: col, sortOrder: ord };
+                                                dispatch(setFilters(filters));
                                                 dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
                                             }}
                                             className="h-16 px-6 pr-10 bg-white border border-gray-200 rounded-2xl text-[13px] font-extrabold text-gray-800 appearance-none hover:bg-gray-50 transition-all shadow-sm"
@@ -324,9 +438,25 @@ export default function JobPage() {
                                 )}
 
                                 {mappedJobs.slice(0, 6).map((job) => (
-                                    <Link key={job.id} to={`/jobs/${job._rawId || job.id}`} className="block hover:opacity-95 transition-opacity">
+                                    <div
+                                        key={job.id}
+                                        role="button"
+                                        tabIndex={0}
+                                        onClick={() => {
+                                            window.scrollTo(0, 0);
+                                            navigate(`/jobs/${encodeId(job._rawId || job.id)}`);
+                                        }}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter' || e.key === ' ') {
+                                                e.preventDefault();
+                                                window.scrollTo(0, 0);
+                                                navigate(`/jobs/${encodeId(job._rawId || job.id)}`);
+                                            }
+                                        }}
+                                        className="block hover:opacity-95 transition-opacity cursor-pointer"
+                                    >
                                         <JobCard job={job} onCreateAIResume={handleCreateAIResume} />
-                                    </Link>
+                                    </div>
                                 ))}
 
                                 {/* Mid-list Banner */}
@@ -341,9 +471,25 @@ export default function JobPage() {
                                 )}
 
                                 {mappedJobs.slice(6).map((job) => (
-                                    <Link key={job.id} to={`/jobs/${job._rawId || job.id}`} className="block hover:opacity-95 transition-opacity">
+                                    <div
+                                        key={job.id}
+                                        role="button"
+                                        tabIndex={0}
+                                        onClick={() => {
+                                            window.scrollTo(0, 0);
+                                            navigate(`/jobs/${encodeId(job._rawId || job.id)}`);
+                                        }}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter' || e.key === ' ') {
+                                                e.preventDefault();
+                                                window.scrollTo(0, 0);
+                                                navigate(`/jobs/${encodeId(job._rawId || job.id)}`);
+                                            }
+                                        }}
+                                        className="block hover:opacity-95 transition-opacity cursor-pointer"
+                                    >
                                         <JobCard job={job} onCreateAIResume={handleCreateAIResume} />
-                                    </Link>
+                                    </div>
                                 ))}
                             </div>
 

@@ -4,6 +4,7 @@ import { MapPin, Briefcase, Calendar, ChevronRight } from 'lucide-react';
 import type { JobWithDetails } from '../../../../store/slices/myJobsSlice';
 import { ConfirmationPopup } from './ConfirmationPopup';
 import { normalizeLogoUrl } from '../../../../lib/logoUrl';
+import { encodeId } from '../../../../utils/idEncoder';
 
 interface MyJobCardProps {
     job: JobWithDetails;
@@ -147,7 +148,7 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, onStatusChange }) => 
                             <div className="flex flex-col items-end gap-1 shrink-0">
                                 {getStatusBadge()}
                                 <button
-                                    onClick={() => navigate(`/jobs/${job.id}`, { state: { trackedJob: job } })}
+                                    onClick={() => navigate(`/jobs/${encodeId(job.id)}`, { state: { trackedJob: job } })}
                                     className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 font-medium mt-1"
                                 >
                                     View Details <ChevronRight size={14} />

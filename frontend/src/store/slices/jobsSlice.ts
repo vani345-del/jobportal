@@ -18,6 +18,7 @@ export interface JobFilters {
     industries?: number[];
     companies?: number[];
     jobRoles?: number[];
+    jobRoleLabels?: string[];
     jobLevels?: string[];
     experienceMin?: number;
     experienceMax?: number;
@@ -342,7 +343,7 @@ const jobsSlice = createSlice({
     initialState,
     reducers: {
         setFilters: (state, action: PayloadAction<Partial<JobFilters>>) => {
-            state.filters = { ...state.filters, ...action.payload };
+            state.filters = { ...action.payload };
         },
         clearFilters: (state) => {
             state.filters = {};
