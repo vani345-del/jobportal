@@ -132,9 +132,10 @@ export const createJobTracking = createAsyncThunk(
             });
             return response.data.data;
         } catch (error: any) {
-            return rejectWithValue(
-                error.response?.data?.message || 'Failed to save job'
-            );
+            return rejectWithValue({
+                statusCode: error.response?.status,
+                message: error.response?.data?.message || 'Failed to save job',
+            });
         }
     }
 );

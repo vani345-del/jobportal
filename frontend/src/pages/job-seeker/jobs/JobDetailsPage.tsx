@@ -188,6 +188,11 @@ export default function JobDetailsPage() {
         return null;
     };
 
+    const getErrorMessage = (error: any, fallback: string) => {
+        if (typeof error === 'string') return error;
+        return error?.message || fallback;
+    };
+
     // Handle bookmark toggle
     const handleBookmark = async () => {
         if (!selectedJob) return;
@@ -226,7 +231,7 @@ export default function JobDetailsPage() {
                 dispatch(fetchMyJobs({ token }));
             }
         } catch (error: any) {
-            showToast(error || 'Failed to update bookmark', 'error');
+            showToast(getErrorMessage(error, 'Failed to update bookmark'), 'error');
         }
     };
 
@@ -258,32 +263,60 @@ export default function JobDetailsPage() {
                 return;
             }
 
-            // Check if job is already tracked
-            const trackedJob = myJobs.find(j =>
-                j.jobTitle === selectedJob.job_title &&
-                j.companyName === (selectedJob.company?.company_name || selectedJob.company_name)
-            );
+            const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
+            const link = selectedJob.job_link || selectedJob.jobLink || '';
+            const title = selectedJob.job_title || selectedJob.jobTitle || '';
+            const company = selectedJob.company?.company_name || selectedJob.company_name || '';
+            const findTrackedJob = (jobsList = myJobs) => jobsList.find(j => {
+                if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
+                if (link && j.jobLink && j.jobLink === link) return true;
+                if (j.jobTitle === title && j.companyName === company) return true;
+                return false;
+            });
 
+            let trackedJob = findTrackedJob();
             if (trackedJob) {
-                // Update existing tracking to applied
-                await dispatch(updateJobStatus({
-                    jobId: trackedJob.id,
-                    status: 'applied',
-                    token
-                })).unwrap();
+                if (!trackedJob.applied) {
+                    await dispatch(updateJobStatus({
+                        jobId: trackedJob.id,
+                        status: 'applied',
+                        token
+                    })).unwrap();
+                }
             } else {
-                // Create new tracking entry and mark as applied
-                const newTracking = await dispatch(createJobTracking({ jobId: selectedJob.id, token })).unwrap();
-                await dispatch(updateJobStatus({
-                    jobId: newTracking.id,
-                    status: 'applied',
-                    token
-                })).unwrap();
+                try {
+                    const newTracking = await dispatch(createJobTracking({ jobId: selectedJob.id, token })).unwrap();
+                    await dispatch(updateJobStatus({
+                        jobId: newTracking.id,
+                        status: 'applied',
+                        token
+                    })).unwrap();
+                } catch (createErr: any) {
+                    if (createErr?.statusCode === 409 || createErr?.status === 409 || createErr?.response?.status === 409) {
+                        const refreshedJobs = await dispatch(fetchMyJobs({ token })).unwrap();
+                        trackedJob = findTrackedJob(refreshedJobs);
+                        if (trackedJob) {
+                            if (!trackedJob.applied) {
+                                await dispatch(updateJobStatus({
+                                    jobId: trackedJob.id,
+                                    status: 'applied',
+                                    token
+                                })).unwrap();
+                            }
+                        } else {
+                            throw createErr;
+                        }
+                    } else {
+                        throw createErr;
+                    }
+                }
             }
+
+            dispatch(fetchMyJobs({ token }));
 
             showToast('Your application has been submitted successfully. We wish you the best!', 'success');
         } catch (error: any) {
-            showToast(error || 'Failed to submit application', 'error');
+            showToast(getErrorMessage(error, 'Failed to submit application'), 'error');
         } finally {
             setIsApplying(false);
         }
@@ -302,34 +335,61 @@ export default function JobDetailsPage() {
                 return;
             }
 
-            // Check if job is already tracked
-            const trackedJob = myJobs.find(j =>
-                j.jobTitle === selectedJob.job_title &&
-                j.companyName === (selectedJob.company?.company_name || selectedJob.company_name)
-            );
+            const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
+            const link = selectedJob.job_link || selectedJob.jobLink || '';
+            const title = selectedJob.job_title || selectedJob.jobTitle || '';
+            const company = selectedJob.company?.company_name || selectedJob.company_name || '';
+            const findTrackedJob = (jobsList = myJobs) => jobsList.find(j => {
+                if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
+                if (link && j.jobLink && j.jobLink === link) return true;
+                if (j.jobTitle === title && j.companyName === company) return true;
+                return false;
+            });
 
+            let trackedJob = findTrackedJob();
             if (trackedJob) {
-                // Update existing tracking to applied
-                await dispatch(updateJobStatus({
-                    jobId: trackedJob.id,
-                    status: 'applied',
-                    token
-                })).unwrap();
+                if (!trackedJob.applied) {
+                    await dispatch(updateJobStatus({
+                        jobId: trackedJob.id,
+                        status: 'applied',
+                        token
+                    })).unwrap();
+                }
             } else {
-                // Create new tracking entry and mark as applied
-                const newTracking = await dispatch(createJobTracking({ jobId: selectedJob.id, token })).unwrap();
-                await dispatch(updateJobStatus({
-                    jobId: newTracking.id,
-                    status: 'applied',
-                    token
-                })).unwrap();
+                try {
+                    const newTracking = await dispatch(createJobTracking({ jobId: selectedJob.id, token })).unwrap();
+                    await dispatch(updateJobStatus({
+                        jobId: newTracking.id,
+                        status: 'applied',
+                        token
+                    })).unwrap();
+                } catch (createErr: any) {
+                    if (createErr?.statusCode === 409 || createErr?.status === 409 || createErr?.response?.status === 409) {
+                        const refreshedJobs = await dispatch(fetchMyJobs({ token })).unwrap();
+                        trackedJob = findTrackedJob(refreshedJobs);
+                        if (trackedJob) {
+                            if (!trackedJob.applied) {
+                                await dispatch(updateJobStatus({
+                                    jobId: trackedJob.id,
+                                    status: 'applied',
+                                    token
+                                })).unwrap();
+                            }
+                        } else {
+                            throw createErr;
+                        }
+                    } else {
+                        throw createErr;
+                    }
+                }
             }
 
             setShowApplicationConfirmation(false);
+            dispatch(fetchMyJobs({ token }));
             showToast('Your application has been submitted successfully. We wish you the best!', 'success');
         } catch (error: any) {
             setShowApplicationConfirmation(false);
-            showToast(error || 'Failed to update application status', 'error');
+            showToast(getErrorMessage(error, 'Failed to update application status'), 'error');
         } finally {
             setIsApplying(false);
         }

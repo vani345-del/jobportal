@@ -16,7 +16,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from "react-router-dom";
 import type { AppDispatch } from "../../../store";
 import { saveJob, unsaveJob } from "../../../store/slices/jobsSlice";
-import { fetchMyJobs, selectMyJobs, createJobTracking, updateJobStatus } from "../../../store/slices/myJobsSlice";
+import { fetchMyJobs, selectMyJobs, selectMyJobsStatus, createJobTracking, updateJobStatus } from "../../../store/slices/myJobsSlice";
 import { normalizeLogoUrl } from "../../../lib/logoUrl";
 import { useToast } from "../../../context/ToastContext";
 import { encodeId } from '../../../utils/idEncoder';
@@ -57,6 +57,7 @@ export default function JobCard({ job }: JobCardProps) {
     const { getToken } = useAuth();
     const { showToast } = useToast();
     const myJobs = useSelector(selectMyJobs);
+    const myJobsStatus = useSelector(selectMyJobsStatus);
 
     // Determine if job is already saved: only explicit saved entries should mark bookmark active
     const rawCompanyName = typeof job.company === 'object'
@@ -66,16 +67,16 @@ export default function JobCard({ job }: JobCardProps) {
     const jobLink = job.job_link || job.jobLink || '';
     const jobTitle = job.role || job.job_title || job.jobTitle || '';
 
-    const isAlreadySaved = !!job.saved || myJobs.some(j => {
-        if (!j.saved) return false;
-        // Match by apiJobId (most reliable)
+    const getTrackedJob = (jobsList = myJobs) => jobsList.find(j => {
         if (jobApiId && j.apiJobId && j.apiJobId === jobApiId) return true;
-        // Match by jobLink
         if (jobLink && j.jobLink && j.jobLink === jobLink) return true;
-        // Fallback: match by title + company
         if (j.jobTitle === jobTitle && j.companyName === rawCompanyName) return true;
         return false;
     });
+
+    // After myJobs has loaded, treat it as the single source of truth for bookmark state.
+    const trackedJob = getTrackedJob();
+    const isAlreadySaved = myJobsStatus === 'idle' ? !!job.saved : !!trackedJob?.saved;
 
     const [isSaved, setIsSaved] = useState<boolean>(isAlreadySaved);
     const [isSaving, setIsSaving] = useState(false);
@@ -211,27 +212,49 @@ export default function JobCard({ job }: JobCardProps) {
                 setShowApplicationConfirmation(false);
                 return;
             }
-            // Try to find tracked job by title+company
-            const trackedJob = myJobs.find(j =>
-                j.jobTitle === (job.role || job.job_title || job.jobTitle || '') &&
-                j.companyName === (typeof job.company === 'object'
-                    ? (job.company?.companyName || job.company?.company_name || job.company?.name || '')
-                    : (job.company || ''))
-            );
+            // Try to find tracked job by api id/job link/title+company.
+            let trackedJob = getTrackedJob();
             if (trackedJob) {
-                await dispatch(updateJobStatus({
-                    jobId: trackedJob.id,
-                    status: 'applied',
-                    token
-                })).unwrap();
+                if (!trackedJob.applied) {
+                    await dispatch(updateJobStatus({
+                        jobId: trackedJob.id,
+                        status: 'applied',
+                        token
+                    })).unwrap();
+                }
             } else {
-                const newTracking = await dispatch(createJobTracking({ jobId: job._rawId || job.id, token })).unwrap();
-                await dispatch(updateJobStatus({
-                    jobId: newTracking.id,
-                    status: 'applied',
-                    token
-                })).unwrap();
+                try {
+                    const newTracking = await dispatch(createJobTracking({ jobId: job._rawId || job.id, token })).unwrap();
+                    await dispatch(updateJobStatus({
+                        jobId: newTracking.id,
+                        status: 'applied',
+                        token
+                    })).unwrap();
+                } catch (createErr: any) {
+                    // If tracking already exists (409), refresh and update that existing row.
+                    if (createErr?.statusCode === 409 || createErr?.status === 409 || createErr?.response?.status === 409) {
+                        const refreshedJobs = await dispatch(fetchMyJobs({ token })).unwrap();
+                        trackedJob = getTrackedJob(refreshedJobs);
+                        if (trackedJob) {
+                            if (!trackedJob.applied) {
+                                await dispatch(updateJobStatus({
+                                    jobId: trackedJob.id,
+                                    status: 'applied',
+                                    token
+                                })).unwrap();
+                            }
+                        } else {
+                            throw createErr;
+                        }
+                    } else {
+                        throw createErr;
+                    }
+                }
             }
+            // Applied status should clear saved UI immediately on the jobs card.
+            setIsSaved(false);
+            // Refresh tracked jobs so status chips/bookmark state stay in sync.
+            dispatch(fetchMyJobs({ token }));
             showToast('Your application has been submitted successfully. We wish you the best!', 'success');
             setShowApplicationConfirmation(false);
         } catch (error: any) {
