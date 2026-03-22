@@ -23,6 +23,38 @@ import { UpdateCoverLetterDto } from '../dto/update-cover-letter.dto';
 import { SwitchTemplateDto } from '../dto/switch-template.dto';
 import { CoverLetterTemplate } from '../entities/cover-letter-template.entity';
 
+function normalizePreviewText(value?: string | null, maxLength = 280): string {
+    const cleaned = (value || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    if (!cleaned) return '';
+    return cleaned.length > maxLength ? `${cleaned.slice(0, maxLength - 1)}...` : cleaned;
+}
+
+function extractCoverLetterPreviewText(bodyJson?: Record<string, any> | null): string {
+    if (!bodyJson || typeof bodyJson !== 'object') return '';
+
+    const priorityKeys = [
+        'opening_paragraph',
+        'body_paragraph_1',
+        'body_paragraph_2',
+        'closing_paragraph',
+        'body',
+        'content',
+    ];
+
+    const prioritized = priorityKeys
+        .map((key) => bodyJson[key])
+        .filter((value) => typeof value === 'string' && value.trim().length > 0) as string[];
+
+    if (prioritized.length > 0) {
+        return normalizePreviewText(prioritized.join(' '));
+    }
+
+    const firstString = Object.values(bodyJson).find((value) => typeof value === 'string' && value.trim().length > 0) as string | undefined;
+    return normalizePreviewText(firstString);
+}
+
 @Controller('cover-letters')
 @UseGuards(ClerkAuthGuard)
 export class CoverLettersController {
@@ -157,6 +189,7 @@ export class CoverLettersController {
                     resume_id: cl.resumeId,
                     job_title: cl.title,
                     company_name: cl.companyName,
+                    preview_text: extractCoverLetterPreviewText(cl.bodyJson),
                     created_at: cl.createdOn,
                     updated_at: cl.updatedOn,
                 })),

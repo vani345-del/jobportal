@@ -4,8 +4,10 @@ import SectionForm from './SectionForm';
 import MultiEntrySection from './MultiEntrySection';
 import {
     selectHiddenSections,
+    selectSectionOrder,
     hideSection,
     showSection,
+    setSectionOrder,
 } from '../../../../store/slices/resume-builder/editorSlice';
 
 /**
@@ -144,14 +146,104 @@ const SectionDeleteButton: React.FC<{
 const EditorPanel: React.FC = () => {
     const dispatch = useDispatch();
     const hiddenSections = useSelector(selectHiddenSections);
+    const sectionOrder = useSelector(selectSectionOrder);
+    const [draggingKey, setDraggingKey] = useState<string | null>(null);
 
     const handleHide = (key: string) => dispatch(hideSection(key));
     const handleShow = (key: string) => dispatch(showSection(key));
+    const handleReorder = (sourceKey: string, targetKey: string) => {
+        if (!sourceKey || !targetKey || sourceKey === targetKey) return;
+
+        const nextOrder = [...sectionOrder];
+        const sourceIndex = nextOrder.indexOf(sourceKey);
+        const targetIndex = nextOrder.indexOf(targetKey);
+        if (sourceIndex === -1 || targetIndex === -1) return;
+
+        nextOrder.splice(sourceIndex, 1);
+        nextOrder.splice(targetIndex, 0, sourceKey);
+        dispatch(setSectionOrder(nextOrder));
+    };
 
     const isHidden = (key: string) => hiddenSections.includes(key);
 
     // Sections that are currently hidden (for the restore UI)
     const currentlyHidden = DELETABLE_SECTIONS.filter(s => isHidden(s.key));
+
+    const renderSection = (key: string) => {
+        if (isHidden(key)) return null;
+
+        const labelMap: Record<string, string> = {
+            summary: 'Summary',
+            skills: 'Skills',
+            experiences: 'Work Experience',
+            educations: 'Education',
+            projects: 'Projects',
+            certifications: 'Certifications',
+            publications: 'Publications',
+        };
+
+        const renderMap: Record<string, React.ReactNode> = {
+            summary: <SectionForm sectionType="summary" defaultOpen={true} />,
+            skills: <MultiEntrySection sectionType="skills" defaultOpen={true} />,
+            experiences: <MultiEntrySection sectionType="experience" defaultOpen={true} />,
+            educations: <MultiEntrySection sectionType="education" defaultOpen={true} />,
+            projects: <MultiEntrySection sectionType="projects" defaultOpen={false} />,
+            certifications: <MultiEntrySection sectionType="certifications" defaultOpen={false} />,
+            publications: <MultiEntrySection sectionType="publications" defaultOpen={false} />,
+        };
+
+        return (
+            <div
+                key={key}
+                draggable
+                onDragStart={() => setDraggingKey(key)}
+                onDragEnd={() => setDraggingKey(null)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                    e.preventDefault();
+                    if (draggingKey) {
+                        handleReorder(draggingKey, key);
+                    }
+                    setDraggingKey(null);
+                }}
+                style={{
+                    border: draggingKey === key ? '1px dashed #10B981' : '1px dashed transparent',
+                    borderRadius: '10px',
+                    padding: '4px 6px 0',
+                    marginBottom: '8px',
+                    transition: 'border-color 0.15s ease',
+                }}
+            >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2px' }}>
+                    <div
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            color: '#6b7280',
+                            fontSize: '12px',
+                            cursor: 'grab',
+                            userSelect: 'none',
+                        }}
+                    >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <circle cx="9" cy="5" r="1"></circle>
+                            <circle cx="9" cy="12" r="1"></circle>
+                            <circle cx="9" cy="19" r="1"></circle>
+                            <circle cx="15" cy="5" r="1"></circle>
+                            <circle cx="15" cy="12" r="1"></circle>
+                            <circle cx="15" cy="19" r="1"></circle>
+                        </svg>
+                        <span>Drag {labelMap[key]}</span>
+                    </div>
+
+                    <SectionDeleteButton sectionKey={key} sectionLabel={labelMap[key]} onHide={handleHide} />
+                </div>
+
+                {renderMap[key]}
+            </div>
+        );
+    };
 
     return (
         <div
@@ -176,61 +268,7 @@ const EditorPanel: React.FC = () => {
             {/* Personal Information Section (always shown) */}
             <SectionForm sectionType="personalInfo" defaultOpen={true} />
 
-            {/* Summary Section */}
-            {!isHidden('summary') && (
-                <div>
-                    <SectionDeleteButton sectionKey="summary" sectionLabel="Summary" onHide={handleHide} />
-                    <SectionForm sectionType="summary" defaultOpen={true} />
-                </div>
-            )}
-
-            {/* Skills Section */}
-            {!isHidden('skills') && (
-                <div>
-                    <SectionDeleteButton sectionKey="skills" sectionLabel="Skills" onHide={handleHide} />
-                    <MultiEntrySection sectionType="skills" defaultOpen={true} />
-                </div>
-            )}
-
-            {/* Work Experience Section */}
-            {!isHidden('experiences') && (
-                <div>
-                    <SectionDeleteButton sectionKey="experiences" sectionLabel="Work Experience" onHide={handleHide} />
-                    <MultiEntrySection sectionType="experience" defaultOpen={true} />
-                </div>
-            )}
-
-            {/* Education Section */}
-            {!isHidden('educations') && (
-                <div>
-                    <SectionDeleteButton sectionKey="educations" sectionLabel="Education" onHide={handleHide} />
-                    <MultiEntrySection sectionType="education" defaultOpen={true} />
-                </div>
-            )}
-
-            {/* Projects Section */}
-            {!isHidden('projects') && (
-                <div>
-                    <SectionDeleteButton sectionKey="projects" sectionLabel="Projects" onHide={handleHide} />
-                    <MultiEntrySection sectionType="projects" defaultOpen={false} />
-                </div>
-            )}
-
-            {/* Certifications Section */}
-            {!isHidden('certifications') && (
-                <div>
-                    <SectionDeleteButton sectionKey="certifications" sectionLabel="Certifications" onHide={handleHide} />
-                    <MultiEntrySection sectionType="certifications" defaultOpen={false} />
-                </div>
-            )}
-
-            {/* Publications Section */}
-            {!isHidden('publications') && (
-                <div>
-                    <SectionDeleteButton sectionKey="publications" sectionLabel="Publications" onHide={handleHide} />
-                    <MultiEntrySection sectionType="publications" defaultOpen={false} />
-                </div>
-            )}
+            {sectionOrder.map((key) => renderSection(key))}
 
             {/* Restore Deleted Sections */}
             {currentlyHidden.length > 0 && (

@@ -80,9 +80,19 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
     const [deleteState, setDeleteState] = useState<DeleteState | null>(null);
     const [restoringId, setRestoringId] = useState<number | null>(null);
 
+    const getFreshToken = async (): Promise<string | null> => {
+        try {
+            const fresh = await getToken({ skipCache: true } as any);
+            if (fresh) return fresh;
+        } catch {
+            // Fall through to default token retrieval.
+        }
+        return getToken();
+    };
+
     useEffect(() => {
         if (isOpen) {
-            getToken().then((token) => {
+            getFreshToken().then((token) => {
                 if (token) dispatch(fetchVersions({ resumeId, token }));
             });
             setEditState(null);
@@ -94,7 +104,7 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
     const handleRestore = async (versionId: number) => {
         setRestoringId(versionId);
         try {
-            const token = await getToken();
+            const token = await getFreshToken();
             if (!token) throw new Error('No auth token');
             const result = await dispatch(fetchVersionContent({ resumeId, versionId, token }));
             if (fetchVersionContent.fulfilled.match(result)) {
@@ -170,7 +180,7 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
         }
         setEditState({ ...editState, isSubmitting: true, error: '' });
         try {
-            const token = await getToken();
+            const token = await getFreshToken();
             if (!token) throw new Error('No auth token');
             const result = await dispatch(
                 updateVersion({
@@ -202,7 +212,7 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
         if (!deleteState) return;
         setDeleteState({ ...deleteState, isSubmitting: true });
         try {
-            const token = await getToken();
+            const token = await getFreshToken();
             if (!token) throw new Error('No auth token');
             await dispatch(deleteVersion({ resumeId, versionId: deleteState.versionId, token }));
             setDeleteState(null);
@@ -222,7 +232,7 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
                     position: 'fixed',
                     inset: 0,
                     background: 'rgba(0,0,0,0.3)',
-                    zIndex: 999,
+                    zIndex: 10999,
                 }}
             />
 
@@ -237,7 +247,7 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
                     maxWidth: '95vw',
                     background: '#fff',
                     boxShadow: '-4px 0 24px rgba(0,0,0,0.15)',
-                    zIndex: 1000,
+                    zIndex: 11000,
                     display: 'flex',
                     flexDirection: 'column',
                     overflow: 'hidden',
@@ -282,7 +292,7 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
 
                     {status === 'failed' && (
                         <p style={{ color: '#6b7280', fontSize: '14px', textAlign: 'center', marginTop: '32px' }}>
-                            No saved versions yet.
+                            Could not load version history. Please close and try again.
                         </p>
                     )}
 
@@ -311,6 +321,11 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
                                     <p style={{ margin: '0 0 2px', fontSize: '14px', fontWeight: 600, color: '#111827' }}>
                                         {version.version_name}
                                     </p>
+                                    {version.version_description && (
+                                        <p style={{ margin: '0 0 4px', fontSize: '13px', color: '#4b5563', lineHeight: 1.4, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                                            {version.version_description}
+                                        </p>
+                                    )}
                                     <p style={{ margin: 0, fontSize: '12px', color: '#9ca3af' }}>
                                         {formatDate(version.created_on)}
                                     </p>

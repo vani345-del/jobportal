@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import type { AppDispatch } from '../../../../store';
@@ -15,7 +15,6 @@ interface LoadExampleModalProps {
     resumeId: number;
     templateId: number;
     triggerSave?: () => Promise<void>;
-    onRefreshPreview?: () => Promise<void>;
     onSuccess?: () => void;
     onError?: (warning?: boolean) => void;
 }
@@ -30,13 +29,34 @@ const buttonStyle: React.CSSProperties = {
     cursor: 'pointer',
 };
 
+const normalizeSampleContentForEditor = (content: any) => {
+    const normalizedEducations = (content.educations || []).map((edu: any) => {
+        const rawGpa = (edu?.gpa || '').toString().trim();
+        const rawDescription = (edu?.description || '').toString().trim();
+
+        // Backward compatibility for older sample data where GPA was stored in description.
+        const inferredGpa = rawGpa || (/^gpa\s*[:\-]/i.test(rawDescription) ? rawDescription : '');
+        const cleanedDescription = inferredGpa && /^gpa\s*[:\-]/i.test(rawDescription) ? '' : rawDescription;
+
+        return {
+            ...edu,
+            gpa: inferredGpa,
+            description: cleanedDescription,
+        };
+    });
+
+    return {
+        ...content,
+        educations: normalizedEducations,
+    };
+};
+
 const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
     isOpen,
     onClose,
     resumeId,
     templateId,
     triggerSave,
-    onRefreshPreview,
     onSuccess,
     onError,
 }) => {
@@ -45,8 +65,16 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
     const currentPersonalInfo = useSelector(selectPersonalInfo);
     const { getToken } = useAuth();
     const [isLoading, setIsLoading] = useState(false);
+    const lastConfirmClickRef = useRef(0);
 
     const handleConfirm = async () => {
+        // Guard against accidental rapid double-clicks/taps.
+        const now = Date.now();
+        if (isLoading || now - lastConfirmClickRef.current < 1500) {
+            return;
+        }
+        lastConfirmClickRef.current = now;
+
         // Capture values before closing
         const capturedPersonalInfo = currentPersonalInfo;
         const capturedTemplateIndex = templates.findIndex(t => t.id === templateId);
@@ -81,7 +109,7 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
                 : 0;
 
             // Load the selected example but preserve the current resume's personal info
-            const sampleContent = sampleResumeContents[targetIndex];
+            const sampleContent = normalizeSampleContentForEditor(sampleResumeContents[targetIndex]);
             dispatch(
                 loadResume({
                     resumeId,
@@ -96,12 +124,12 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
                 })
             );
 
-            // Mark as dirty so auto-save persists the sample data to DB
+            // Mark as dirty so save can persist the sample data to DB
             dispatch(markDirty());
 
-            // Refresh preview — this triggers the preview loading overlay
-            if (onRefreshPreview) {
-                try { await onRefreshPreview(); } catch { /* proceed anyway */ }
+            // Save once in-place. Preview is already updated through Redux loadResume.
+            if (triggerSave) {
+                try { await triggerSave(); } catch { /* best effort */ }
             }
 
             onSuccess?.();

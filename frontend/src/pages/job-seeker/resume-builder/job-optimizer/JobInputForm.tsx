@@ -38,7 +38,7 @@ import { decodeId } from '../../../../utils/idEncoder';
 const STEP_IMAGES = {
     inputDetails: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1772104513/Adobe_Express_-_file_14_1_oxu4b3.png',
     chooseTemplate: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1772104479/Adobe_Express_-_file_18_1_d50nxl.png',
-    aiAnalyze: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1772104479/Adobe_Express_-_file_18_1_d50nxl.png',
+    aiAnalyze: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1774077069/Adobe_Express_-_file_15_1_r7bibn.png',
 };
 
 /* ── Stepper icons ── */
@@ -99,6 +99,7 @@ const JobInputForm: React.FC = () => {
     const [showWarning, setShowWarning] = useState(false);
     const [touched, setTouched] = useState({ jobTitle: false, jobDescription: false });
     const [localSelectedResumeId, setLocalSelectedResumeId] = useState<number | null>(reduxSelectedResumeId);
+    const [activeResumeTab, setActiveResumeTab] = useState<'uploaded' | 'saved'>('saved');
     const [isDragging, setIsDragging] = useState(false);
     const [fileError, setFileError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -112,6 +113,13 @@ const JobInputForm: React.FC = () => {
         'application/msword',
     ];
     const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+
+    const normalizeName = useCallback((value: string): string => {
+        return value
+            .toLowerCase()
+            .replace(/\.(pdf|docx|doc)$/i, '')
+            .replace(/[^a-z0-9]/g, '');
+    }, []);
 
     /* ── Fetch resumes on mount ── */
     useEffect(() => {
@@ -150,20 +158,32 @@ const JobInputForm: React.FC = () => {
         if (reduxSelectedResumeId) setLocalSelectedResumeId(reduxSelectedResumeId);
     }, [reduxSelectedResumeId]);
 
-    // Show only completed/downloaded resumes and manually uploaded ones — exclude drafts and versions
-    const eligibleResumes = resumes.filter((r: any) =>
-        r.is_manual === true ||
-        r.status === 'completed' ||
-        r.status === 'downloaded'
+    // Uploaded resumes (manual file uploads)
+    const uploadedResumes = resumes.filter((r: any) => r.is_manual === true);
+
+    // Saved resumes (created in resume builder and finished/downloaded)
+    const savedResumes = resumes.filter((r: any) =>
+        r.is_manual !== true &&
+        (r.status === 'completed' || r.status === 'downloaded')
     );
 
-    /* ── Auto-select first resume if none selected ── */
+    const visibleResumes = activeResumeTab === 'uploaded' ? uploadedResumes : savedResumes;
+
+    /* ── Auto-select a sensible tab when data loads ── */
     useEffect(() => {
-        if (!localSelectedResumeId && eligibleResumes.length > 0) {
-            const defaultResume = eligibleResumes.find((r: any) => r.is_default) || eligibleResumes[0];
+        if (savedResumes.length === 0 && uploadedResumes.length > 0) {
+            setActiveResumeTab('uploaded');
+        }
+    }, [savedResumes.length, uploadedResumes.length]);
+
+    /* ── Auto-select first visible resume if none selected in current tab ── */
+    useEffect(() => {
+        const selectedIsVisible = visibleResumes.some((r: any) => r.id === localSelectedResumeId);
+        if ((!localSelectedResumeId || !selectedIsVisible) && visibleResumes.length > 0) {
+            const defaultResume = visibleResumes.find((r: any) => r.is_default) || visibleResumes[0];
             setLocalSelectedResumeId(defaultResume.id);
         }
-    }, [eligibleResumes, localSelectedResumeId]);
+    }, [visibleResumes, localSelectedResumeId]);
 
     /* ── Validation ── */
     const validate = (): boolean => {
@@ -228,13 +248,26 @@ const JobInputForm: React.FC = () => {
             setFileError(validationError);
             return;
         }
+
+        const incomingName = normalizeName(file.name);
+        const duplicateResume = resumes.find((resume: any) => {
+            const fileName = normalizeName(resume.file_name || '');
+            const headlineName = normalizeName(resume.headline || '');
+            return incomingName.length > 0 && (incomingName === fileName || incomingName === headlineName);
+        });
+
+        if (duplicateResume) {
+            setFileError('This resume is already uploaded. Please use a different resume.');
+            return;
+        }
+
         setFileError(null);
         dispatch(clearUploadError());
         const token = await getToken();
         if (token) {
             dispatch(uploadOptimizerResume({ file, token }));
         }
-    }, [dispatch, getToken, validateFile]);
+    }, [dispatch, getToken, normalizeName, resumes, validateFile]);
 
     const handleDragOver = useCallback((e: React.DragEvent) => {
         e.preventDefault();
@@ -316,22 +349,71 @@ const JobInputForm: React.FC = () => {
                             <div className="text-sm text-red-600 bg-red-50 rounded-lg p-3 mb-3">{resumesError}</div>
                         )}
 
-                        {!isLoadingResumes && eligibleResumes.length === 0 && !resumesError && (
-                            <div className="text-center py-10 text-gray-500 text-sm">
-                                <p className="mb-3">No completed resumes found. Finish building a resume first!</p>
+                        {!isLoadingResumes && !resumesError && (
+                            <div className="flex gap-2 mb-4 bg-gray-50 rounded-xl p-1.5 border border-gray-100">
                                 <button
-                                    onClick={() => navigate('/resume-builder/templates')}
-                                    className="inline-flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700 transition-colors"
+                                    onClick={() => setActiveResumeTab('uploaded')}
+                                    className={`flex-1 text-xs sm:text-sm font-semibold py-2 rounded-lg transition-all ${
+                                        activeResumeTab === 'uploaded'
+                                            ? 'bg-white text-emerald-700 shadow-sm border border-gray-200'
+                                            : 'text-gray-500 hover:text-gray-700'
+                                    }`}
                                 >
-                                    <Plus size={14} /> Create Resume
+                                    <span className="sm:hidden">Uploaded</span>
+                                    <span className="hidden sm:inline">Uploaded Resumes</span>
+                                </button>
+                                <button
+                                    onClick={() => setActiveResumeTab('saved')}
+                                    className={`flex-1 text-xs sm:text-sm font-semibold py-2 rounded-lg transition-all ${
+                                        activeResumeTab === 'saved'
+                                            ? 'bg-white text-emerald-700 shadow-sm border border-gray-200'
+                                            : 'text-gray-500 hover:text-gray-700'
+                                    }`}
+                                >
+                                    <span className="sm:hidden">Saved</span>
+                                    <span className="hidden sm:inline">Saved Resumes</span>
                                 </button>
                             </div>
                         )}
 
+                        {!isLoadingResumes && visibleResumes.length === 0 && !resumesError && activeResumeTab === 'saved' && (
+                            <div className="py-6 px-1 text-sm">
+                                <p className="text-gray-600 leading-relaxed mb-3">
+                                    Upload Resume or Create a New Resume with our Resume Builder, to Create a Job Optimized Resume, We required a Base Resume for this.
+                                </p>
+                                <p className="font-bold text-gray-900 leading-relaxed mb-4">
+                                    No resume available.
+                                    <br />
+                                    Upload a resume or create one using our Resume Builder to optimize it for this job.
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                    <button
+                                        onClick={() => setActiveResumeTab('uploaded')}
+                                        className="inline-flex items-center gap-2 border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
+                                    >
+                                        <Upload size={14} /> Upload Resume
+                                    </button>
+                                    <button
+                                        onClick={() => navigate('/resume-builder/templates')}
+                                        className="inline-flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700 transition-colors"
+                                    >
+                                        <Plus size={14} /> Create Resume
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {!isLoadingResumes && visibleResumes.length === 0 && !resumesError && activeResumeTab === 'uploaded' && (
+                            <div className="py-6 px-1 text-sm">
+                                <p className="font-semibold text-gray-900 mb-2">No uploaded resumes found.</p>
+                                <p className="text-gray-600 leading-relaxed">Upload a PDF or DOCX resume to use it as your base resume for optimization.</p>
+                            </div>
+                        )}
+
                         {/* Resume cards */}
-                        {!isLoadingResumes && eligibleResumes.length > 0 && (
+                        {!isLoadingResumes && visibleResumes.length > 0 && (
                             <div className="space-y-2 flex-1 overflow-y-auto max-h-[320px] pr-1">
-                                {eligibleResumes.map((resume: any) => {
+                                {visibleResumes.map((resume: any) => {
                                     const isSelected = localSelectedResumeId === resume.id;
                                     const isDefault = resume.is_default;
                                     return (
@@ -382,7 +464,7 @@ const JobInputForm: React.FC = () => {
                         )}
 
                         {/* Create new resume button */}
-                        {!isLoadingResumes && eligibleResumes.length > 0 && (
+                        {!isLoadingResumes && activeResumeTab === 'saved' && visibleResumes.length > 0 && (
                             <button
                                 onClick={() => navigate('/resume-builder/templates')}
                                 className="mt-3 w-full flex items-center gap-3 p-3 rounded-xl border-2 border-dashed border-gray-300 hover:border-green-400 hover:bg-green-50/40 transition-all text-left"
@@ -398,7 +480,7 @@ const JobInputForm: React.FC = () => {
                         )}
 
                         {/* ── Upload Resume Zone ── */}
-                        {!isLoadingResumes && (
+                        {!isLoadingResumes && activeResumeTab === 'uploaded' && (
                             <div className="mt-4">
                                 <div className="flex items-center gap-2 mb-2">
                                     <div className="flex-1 h-px bg-gray-200" />

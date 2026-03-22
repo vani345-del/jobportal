@@ -14,7 +14,7 @@ import {
 } from '../../../store/slices/resume-builder/templatesSlice';
 import { resetJobOptimizer } from '../../../store/slices/resume-builder/jobOptimizerSlice';
 import { selectSelectedFont } from '../../../store/slices/resume-builder/editorSlice';
-import { resumeBuilderApi } from './api/resumeBuilderApi';
+import { resumeBuilderApi, RESUME_AUTH_EXPIRED_EVENT } from './api/resumeBuilderApi';
 import type { AppDispatch, RootState } from '../../../store';
 
 export const ResumeSuccess: React.FC = () => {
@@ -69,6 +69,17 @@ export const ResumeSuccess: React.FC = () => {
         };
         loadTemplates();
     }, [dispatch, templates.length, getToken]);
+
+    useEffect(() => {
+        const handleAuthExpired = () => {
+            navigate('/login');
+        };
+
+        window.addEventListener(RESUME_AUTH_EXPIRED_EVENT, handleAuthExpired as EventListener);
+        return () => {
+            window.removeEventListener(RESUME_AUTH_EXPIRED_EVENT, handleAuthExpired as EventListener);
+        };
+    }, [navigate]);
 
     const handleDownloadPDF = async () => {
         if (!id) return;
@@ -332,7 +343,7 @@ export const ResumeSuccess: React.FC = () => {
                 {/* Error Banner (shown when modal is dismissed but error persists) */}
                 {downloadError && !showErrorModal && (
                     <div className="mb-6 rounded-xl bg-red-50 border border-red-200 p-4 flex items-center gap-3">
-                        <svg className="w-5 h-5 text-red-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                        <svg className="w-5 h-5 text-red-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
                             <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
                         </svg>
                         <p className="text-sm text-red-700 flex-1">{downloadError}</p>

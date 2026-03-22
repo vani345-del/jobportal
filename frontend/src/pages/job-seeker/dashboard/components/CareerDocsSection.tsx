@@ -7,20 +7,21 @@ import CareerDocCard, { CareerDocPlaceholderCard } from './CareerDocCard';
 export default function CareerDocsSection() {
     const { data, loading, error, retry } = useCareerDocs();
 
-    // Pick the default (or first) resume and cover letter
-    const resume = data?.find((d) => d.type === 'resume' && d.isDefault)
-        ?? data?.find((d) => d.type === 'resume')
-        ?? null;
-    const coverLetter = data?.find((d) => d.type === 'cover-letter' && d.isDefault)
-        ?? data?.find((d) => d.type === 'cover-letter')
-        ?? null;
+    const resumes = (data ?? [])
+        .filter((d) => d.type === 'resume')
+        .sort((a, b) => Number(Boolean(b.isDefault)) - Number(Boolean(a.isDefault)))
+        .slice(0, 3);
+    const coverLetters = (data ?? [])
+        .filter((d) => d.type === 'cover-letter')
+        .sort((a, b) => Number(Boolean(b.isDefault)) - Number(Boolean(a.isDefault)))
+        .slice(0, 3);
 
-    const hasResume = resume !== null;
-    const hasCoverLetter = coverLetter !== null;
+    const hasResume = resumes.length > 0;
+    const hasCoverLetter = coverLetters.length > 0;
 
     return (
         <section>
-            <SectionHeader title="My Career Docs" viewAllHref="/resume-builder/directory" />
+            <SectionHeader title="My Career Docs" viewAllHref="/my-vault" />
             <p className="text-sm text-gray-500 -mt-2 mb-5">
                 Build, generate, and fine-tune your resumes and cover letters so you're ready for every opportunity.
             </p>
@@ -30,18 +31,24 @@ export default function CareerDocsSection() {
             {error && <SectionError onRetry={retry} />}
 
             {!loading && !error && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl">
-                    {/* Resume card or placeholder */}
-                    {hasResume
-                        ? <CareerDocCard key={`resume-${resume!.id}`} {...resume!} />
-                        : <CareerDocPlaceholderCard type="resume" />
-                    }
+                <div className="space-y-6">
+                    <div>
+                        <h4 className="text-sm font-bold text-gray-800 mb-3">Resumes</h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                            {hasResume
+                                ? resumes.map((doc) => <CareerDocCard key={`resume-${doc.id}`} {...doc} />)
+                                : <CareerDocPlaceholderCard type="resume" />}
+                        </div>
+                    </div>
 
-                    {/* Cover letter card or placeholder */}
-                    {hasCoverLetter
-                        ? <CareerDocCard key={`cl-${coverLetter!.id}`} {...coverLetter!} />
-                        : <CareerDocPlaceholderCard type="cover-letter" />
-                    }
+                    <div>
+                        <h4 className="text-sm font-bold text-gray-800 mb-3">Cover Letters</h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                            {hasCoverLetter
+                                ? coverLetters.map((doc) => <CareerDocCard key={`cl-${doc.id}`} {...doc} />)
+                                : <CareerDocPlaceholderCard type="cover-letter" />}
+                        </div>
+                    </div>
                 </div>
             )}
         </section>

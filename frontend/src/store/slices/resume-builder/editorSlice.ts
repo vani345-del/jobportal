@@ -88,6 +88,7 @@ interface EditorState {
     previewContent: ResumeContent | null;
     isPreviewLoading: boolean;
     hiddenSections: string[];
+    sectionOrder: string[];
     isSaving: boolean;
     lastSaved: number | null;
     hasUnsavedChanges: boolean;
@@ -125,6 +126,7 @@ const initialState: EditorState = {
     previewContent: null,
     isPreviewLoading: false,
     hiddenSections: [],
+    sectionOrder: ['summary', 'skills', 'experiences', 'educations', 'projects', 'certifications', 'publications'],
     isSaving: false,
     lastSaved: null,
     hasUnsavedChanges: false,
@@ -336,6 +338,11 @@ const editorSlice = createSlice({
             state.hasUnsavedChanges = true;
             state.downloadBlocked = true;
         },
+        setSectionOrder: (state, action: PayloadAction<string[]>) => {
+            state.sectionOrder = action.payload;
+            state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
+        },
         setTemplateId: (state, action: PayloadAction<number>) => {
             state.templateId = action.payload;
             state.hasUnsavedChanges = true;
@@ -361,6 +368,10 @@ const editorSlice = createSlice({
         setSaveError: (state, action: PayloadAction<string>) => {
             state.isSaving = false;
             state.saveError = action.payload;
+        },
+        clearSaveError: (state) => {
+            state.isSaving = false;
+            state.saveError = null;
         },
         resetEditor: () => initialState,
         setPreviewContent: (state, action: PayloadAction<ResumeContent | null>) => {
@@ -408,12 +419,14 @@ export const {
     removePublication,
     hideSection,
     showSection,
+    setSectionOrder,
     setTemplateId,
     setSelectedFont,
     setCompleteness,
     setSaving,
     setSaved,
     setSaveError,
+    clearSaveError,
     resetEditor,
     setPreviewContent,
     setPreviewLoading,
@@ -433,6 +446,7 @@ export const selectProjects = (state: { resumeEditor: EditorState }) => state.re
 export const selectCertifications = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.certifications;
 export const selectPublications = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.publications;
 export const selectHiddenSections = (state: { resumeEditor: EditorState }) => state.resumeEditor.hiddenSections;
+export const selectSectionOrder = (state: { resumeEditor: EditorState }) => state.resumeEditor.sectionOrder;
 export const selectIsSaving = (state: { resumeEditor: EditorState }) => state.resumeEditor.isSaving;
 export const selectLastSaved = (state: { resumeEditor: EditorState }) => state.resumeEditor.lastSaved;
 export const selectHasUnsavedChanges = (state: { resumeEditor: EditorState }) => state.resumeEditor.hasUnsavedChanges;

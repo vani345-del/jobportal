@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import TemplateCard from './components/TemplateCard';
 import { useTemplateRenderer } from './hooks/useTemplateRenderer';
+import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 
 import {
     fetchResumeTemplates,
@@ -147,6 +148,7 @@ export const TemplateSelection: React.FC = () => {
 
     return (
         <div className="bg-white min-h-screen">
+            <DashboardNavbar />
 
 
             {/* Top Header */}

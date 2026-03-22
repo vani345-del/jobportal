@@ -7,9 +7,19 @@ import { sampleResumesData, defaultSampleResumeData } from '../utils/sampleData'
  * Escapes HTML special characters to prevent XSS attacks.
  * This is applied to user input before inserting into the template.
  */
-const escapeHtml = (text: string): string => {
-    if (!text) return '';
-    return text
+const toSafeText = (value: unknown): string => {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number' || typeof value === 'boolean' || value instanceof Date) {
+        return String(value);
+    }
+    return '';
+};
+
+const escapeHtml = (text: unknown): string => {
+    const safe = toSafeText(text);
+    if (!safe) return '';
+    return safe
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -21,11 +31,12 @@ const escapeHtml = (text: string): string => {
  * Sanitizes user input to prevent XSS vulnerabilities.
  * Removes script tags, event handlers, and other dangerous content.
  */
-const sanitizeUserInput = (input: string): string => {
-    if (!input) return '';
+const sanitizeUserInput = (input: unknown): string => {
+    const raw = toSafeText(input);
+    if (!raw) return '';
 
     // First escape HTML entities
-    let sanitized = escapeHtml(input);
+    let sanitized = escapeHtml(raw);
 
     // Remove any remaining script-like patterns (extra safety)
     sanitized = sanitized.replace(/javascript:/gi, '');
@@ -38,10 +49,11 @@ const sanitizeUserInput = (input: string): string => {
  * Converts sanitized text which may contain bullet points (lines starting with '•', '-', or '*')
  * into proper HTML unordered lists (<ul><li>...</li></ul>). Regular lines are separated by <br/>.
  */
-export const formatDescriptionToHtml = (text: string): string => {
-    if (!text) return '';
+export const formatDescriptionToHtml = (text: unknown): string => {
+    const raw = toSafeText(text);
+    if (!raw) return '';
 
-    const sanitized = sanitizeUserInput(text);
+    const sanitized = sanitizeUserInput(raw);
     const lines = sanitized.split('\n');
     let html = '';
     let inList = false;
@@ -86,13 +98,14 @@ export const formatDescriptionToHtml = (text: string): string => {
 /**
  * Formats a date string for display.
  */
-const formatDate = (dateStr: string | undefined): string => {
-    if (!dateStr) return '';
+const formatDate = (dateStr: unknown): string => {
+    const raw = toSafeText(dateStr);
+    if (!raw) return '';
     try {
-        const date = new Date(dateStr);
+        const date = new Date(raw);
         return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
     } catch {
-        return dateStr;
+        return raw;
     }
 };
 
@@ -153,6 +166,14 @@ const renderEducations = (educations: Education[]): string => {
 const renderSkills = (skills: StructuredSkill[]): string => {
     if (!skills || skills.length === 0) return '';
 
+    const ratingToLevel = (rating?: number): string | null => {
+        if (rating === null || rating === undefined) return null;
+        if (rating <= 35) return 'Beginner';
+        if (rating <= 60) return 'Intermediate';
+        if (rating <= 80) return 'Advanced';
+        return 'Expert';
+    };
+
     // Group skills by category
     const categoryMap = new Map<string, StructuredSkill[]>();
     skills.forEach(skill => {
@@ -168,52 +189,23 @@ const renderSkills = (skills: StructuredSkill[]): string => {
     const htmlFragments: string[] = [];
 
     for (const [category, groupedSkills] of categoryMap.entries()) {
-        const hasRatings = groupedSkills.some(s => s.rating != null);
+        // Beginner-friendly compact format: "Category: React (Advanced), HTML"
+        const skillNames = groupedSkills
+            .map((s) => {
+                const name = s.name || '';
+                if (!name) return '';
+                const level = ratingToLevel(s.rating);
+                return level ? `${escapeHtml(name)} (${level})` : escapeHtml(name);
+            })
+            .filter(Boolean)
+            .join(', ');
 
-        if (hasRatings) {
-            // Block format with progress bars for rated skills
-            const ratedSkills = groupedSkills.filter(s => s.rating !== null && s.rating !== undefined && s.name);
-            const unratedSkills = groupedSkills.filter(s => (s.rating === null || s.rating === undefined) && s.name);
-
-            const ratedItemsHtml = ratedSkills.map(s => {
-                return `
-                    <div class="skill-item">
-                        <span class="skill-name">${escapeHtml(s.name)}</span>
-                        <div class="skill-bar-container">
-                            <div class="skill-bar-fill" style="width: ${s.rating}%"></div>
-                        </div>
-                    </div>`;
-            }).join('');
-
-            // Unrated skills in the same category rendered as inline comma-separated text
-            const unratedInlineHtml = unratedSkills.length > 0
-                ? `<span class="skill-category-inline">${unratedSkills.map(s => escapeHtml(s.name)).join(', ')}</span>`
-                : '';
-
-            if (ratedItemsHtml || unratedInlineHtml) {
-                htmlFragments.push(`
-                    <div class="skill-category-group">
-                        <div class="skill-category-title"><strong>${escapeHtml(category)}</strong></div>
-                        ${ratedItemsHtml ? `<div class="skill-list has-bars">${ratedItemsHtml}</div>` : ''}
-                        ${unratedInlineHtml}
-                    </div>
-                `);
-            }
-        } else {
-            // Compact inline format: "Category: skill1, skill2, skill3"
-            const skillNames = groupedSkills
-                .map(s => s.name || '')
-                .filter(Boolean)
-                .map(n => escapeHtml(n))
-                .join(', ');
-
-            if (skillNames) {
-                htmlFragments.push(`
-                    <div class="skill-category-group">
-                        <span class="skill-category-inline"><strong>${escapeHtml(category)}:</strong> ${skillNames}</span>
-                    </div>
-                `);
-            }
+        if (skillNames) {
+            htmlFragments.push(`
+                <div class="skill-category-group">
+                    <span class="skill-category-inline"><strong>${escapeHtml(category)}:</strong> ${skillNames}</span>
+                </div>
+            `);
         }
     }
 
@@ -295,11 +287,34 @@ const renderPublications = (publications: Publication[]): string => {
 /**
  * Generates preview styles for iframe rendering.
  */
+const PREVIEW_FONT_MAP: Record<string, { family: string; importUrl?: string }> = {
+    'Liberation Sans': { family: '"Liberation Sans", Arial, sans-serif' },
+    'Noto Sans': {
+        family: '"Noto Sans", sans-serif',
+        importUrl: 'https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&display=swap',
+    },
+    'DejaVu Sans': { family: '"DejaVu Sans", Helvetica, Arial, sans-serif' },
+    'Roboto': {
+        family: '"Roboto", sans-serif',
+        importUrl: 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap',
+    },
+    'Liberation Serif': { family: '"Liberation Serif", "Times New Roman", serif' },
+    'Noto Serif': {
+        family: '"Noto Serif", serif',
+        importUrl: 'https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;700&display=swap',
+    },
+    'DejaVu Serif': { family: '"DejaVu Serif", "Times New Roman", serif' },
+    'Latin Modern Roman': { family: '"Latin Modern Roman", "Times New Roman", serif' },
+};
+
 const getPreviewStyles = (selectedFont?: string): string => {
-    const fontFamily = selectedFont || 'Arial, sans-serif';
+    const fontConfig = selectedFont ? PREVIEW_FONT_MAP[selectedFont] : undefined;
+    const fontFamily = fontConfig?.family || selectedFont || 'Arial, sans-serif';
+    const fontImport = fontConfig?.importUrl ? `@import url('${fontConfig.importUrl}');` : '';
 
     return `
         <style>
+            ${fontImport}
             * {
                 box-sizing: border-box;
             }
@@ -527,6 +542,60 @@ const HEADING_TO_SECTION_KEY: Record<string, string> = {
     'publications': 'publications',
 };
 
+const inferSectionKey = (sectionEl: HTMLElement): string | null => {
+    const explicit = sectionEl.getAttribute('data-section');
+    if (explicit) return explicit;
+
+    const headingEl = sectionEl.querySelector('h2, h3');
+    if (!headingEl) return null;
+
+    const headingText = (headingEl.textContent || '').trim().toLowerCase();
+    return HEADING_TO_SECTION_KEY[headingText] || null;
+};
+
+const reorderSectionsInHtml = (html: string, sectionOrder: string[]): string => {
+    if (!sectionOrder || sectionOrder.length === 0) return html;
+
+    try {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+        const sections = Array.from(doc.querySelectorAll('section')) as HTMLElement[];
+        if (sections.length < 2) return html;
+
+        const keyedSections = sections
+            .map((el) => ({ el, key: inferSectionKey(el) }))
+            .filter((item) => item.key) as Array<{ el: HTMLElement; key: string }>;
+
+        if (keyedSections.length < 2) return html;
+
+        const parentSet = new Set(keyedSections.map((item) => item.el.parentElement));
+        if (parentSet.size !== 1) {
+            // Avoid breaking complex templates with multi-column section containers.
+            return html;
+        }
+
+        const parent = keyedSections[0].el.parentElement;
+        if (!parent) return html;
+
+        const orderedSections = sectionOrder
+            .map((key) => keyedSections.find((item) => item.key === key)?.el)
+            .filter(Boolean) as HTMLElement[];
+
+        if (orderedSections.length < 2) return html;
+
+        const leftoverSections = keyedSections
+            .filter((item) => !sectionOrder.includes(item.key))
+            .map((item) => item.el);
+
+        [...orderedSections, ...leftoverSections].forEach((el) => parent.appendChild(el));
+
+        const hasHtmlTag = /<html[\s>]/i.test(html);
+        return hasHtmlTag ? doc.documentElement.outerHTML : doc.body.innerHTML;
+    } catch {
+        return html;
+    }
+};
+
 const removeEmptySections = (html: string, hiddenSections: string[]): string => {
     if (!hiddenSections || hiddenSections.length === 0) {
         // Still remove truly empty sections even when nothing is hidden
@@ -609,6 +678,7 @@ export const useTemplateRenderer = (
     selectedFont?: string,
     templateType?: string,
     hiddenSections: string[] = [],
+    sectionOrder: string[] = [],
 ): { renderedHtml: string } => {
     const renderedHtml = useMemo(() => {
         console.log('useTemplateRenderer - Rendering:', {
@@ -737,6 +807,9 @@ export const useTemplateRenderer = (
         // This ensures no empty headings are visible
         rendered = removeEmptySections(rendered, hiddenSections);
 
+        // Keep section order in preview aligned with draggable order in editor.
+        rendered = reorderSectionsInHtml(rendered, sectionOrder);
+
         // Inject preview styles
         const previewStyles = getPreviewStyles(selectedFont);
 
@@ -837,7 +910,7 @@ export const useTemplateRenderer = (
         });
 
         return sanitized;
-    }, [templateHtml, content, selectedFont, hiddenSections]);
+    }, [templateHtml, content, selectedFont, hiddenSections, sectionOrder]);
 
     return { renderedHtml };
 };

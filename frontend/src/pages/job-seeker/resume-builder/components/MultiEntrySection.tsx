@@ -1,30 +1,20 @@
 import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
-    addExperience,
-    updateExperience,
-    removeExperience,
+    setExperiences,
     selectExperiences,
-    addEducation,
-    updateEducation,
-    removeEducation,
+    setEducations,
     selectEducations,
-    addSkill,
-    updateSkill,
-    removeSkill,
+    setSkills,
     selectSkills,
-    addProject,
-    updateProject,
-    removeProject,
+    setProjects,
     selectProjects,
-    addCertification,
-    updateCertification,
-    removeCertification,
+    setCertifications,
     selectCertifications,
-    addPublication,
-    updatePublication,
-    removePublication,
+    setPublications,
     selectPublications,
+    selectResumeContent,
+    setPreviewContent,
     type Experience,
     type Education,
     type StructuredSkill,
@@ -35,6 +25,7 @@ import {
 import { useAuth } from '@clerk/clerk-react';
 import { getApiUrl, API_ENDPOINTS } from '../../../../config/api';
 import { Search } from 'lucide-react';
+import AiInstructionModal from './AiInstructionModal';
 
 declare global {
     interface Window {
@@ -93,6 +84,44 @@ const FieldLabel: React.FC<{ label: string; required?: boolean }> = ({ label, re
         {label}{required && <span style={{ color: '#ef4444' }}>*</span>}
     </label>
 );
+
+const parseBulletItems = (text: string): string[] => {
+    if (!text) return [];
+    return text
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => line.replace(/^[\u2022\-*]\s*/, '').trim());
+};
+
+const serializeBulletItems = (items: string[]): string => {
+    const cleaned = items.map((item) => item.trim()).filter(Boolean);
+    return cleaned.map((item) => `• ${item}`).join('\n');
+};
+
+const normalizeAiDescriptionToBullets = (text: string): string => {
+    const raw = (text || '').trim();
+    if (!raw) return '';
+
+    const normalized = raw
+        .replace(/\r\n/g, '\n')
+        .replace(/\s+\d+[\).:-]\s+/g, '\n• ')
+        .replace(/(?:^|\n)\s*\d+[\).:-]\s+/g, '\n• ')
+        .trim();
+
+    let items = parseBulletItems(normalized);
+    if (items.length <= 1 && !normalized.includes('\n')) {
+        const sentenceItems = normalized
+            .split(/(?<=[.!?])\s+/)
+            .map((item) => item.trim())
+            .filter(Boolean);
+        if (sentenceItems.length > 1) {
+            items = sentenceItems;
+        }
+    }
+
+    return serializeBulletItems(items);
+};
 
 const ExperienceIcon = () => (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10B981" strokeWidth="2">
@@ -234,10 +263,11 @@ interface CollapsibleSectionProps {
     children: React.ReactNode;
     onAdd?: () => void;
     addButtonText?: string;
+    helperText?: string;
 }
 
 const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
-    title, icon, defaultOpen = true, children, onAdd, addButtonText = 'Add',
+    title, icon, defaultOpen = true, children, onAdd, addButtonText = 'Add', helperText,
 }) => {
     const [isOpen, setIsOpen] = useState(defaultOpen);
     return (
@@ -257,7 +287,24 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
                     </button>
                 )}
             </div>
-            {isOpen && <div style={{ padding: '16px 20px' }}>{children}</div>}
+            {isOpen && (
+                <div style={{ padding: '16px 20px' }}>
+                    {helperText && (
+                        <div style={{
+                            marginBottom: '12px',
+                            fontSize: '12px',
+                            color: '#6b7280',
+                            background: '#f9fafb',
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '8px',
+                            padding: '8px 10px',
+                        }}>
+                            {helperText}
+                        </div>
+                    )}
+                    {children}
+                </div>
+            )}
         </div>
     );
 };
@@ -268,23 +315,117 @@ interface EntryItemProps {
     defaultExpanded?: boolean;
     onRemove: () => void;
     children: React.ReactNode;
+    isDragging?: boolean;
+    onDragStart?: () => void;
+    onDragEnd?: () => void;
+    onDrop?: () => void;
+    onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
+    canMoveUp?: boolean;
+    canMoveDown?: boolean;
+    onMoveUp?: () => void;
+    onMoveDown?: () => void;
 }
 
-const EntryItem: React.FC<EntryItemProps> = ({ title, index, defaultExpanded = true, onRemove, children }) => {
+const EntryItem: React.FC<EntryItemProps> = ({
+    title,
+    index,
+    defaultExpanded = true,
+    onRemove,
+    children,
+    isDragging = false,
+    onDragStart,
+    onDragEnd,
+    onDrop,
+    onDragOver,
+    canMoveUp = false,
+    canMoveDown = false,
+    onMoveUp,
+    onMoveDown,
+}) => {
     const [isExpanded, setIsExpanded] = useState(defaultExpanded);
     return (
-        <div style={{ border: '1px solid #e5e7eb', borderRadius: '8px', marginBottom: '12px', overflow: 'hidden', background: '#fafafa' }}>
+        <div
+            draggable
+            onDragStart={onDragStart}
+            onDragEnd={onDragEnd}
+            onDrop={onDrop}
+            onDragOver={onDragOver}
+            style={{
+                border: isDragging ? '1px dashed #10B981' : '1px solid #e5e7eb',
+                borderRadius: '8px',
+                marginBottom: '12px',
+                overflow: 'hidden',
+                background: '#fafafa',
+                transition: 'border-color 0.15s ease',
+            }}
+        >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: '#f9fafb', borderBottom: isExpanded ? '1px solid #e5e7eb' : 'none' }}>
                 <button onClick={() => setIsExpanded(!isExpanded)} type="button" style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: 500, color: '#374151', padding: 0 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', color: '#9ca3af', cursor: 'grab' }} title="Drag to reorder">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <circle cx="9" cy="5" r="1"></circle>
+                            <circle cx="9" cy="12" r="1"></circle>
+                            <circle cx="9" cy="19" r="1"></circle>
+                            <circle cx="15" cy="5" r="1"></circle>
+                            <circle cx="15" cy="12" r="1"></circle>
+                            <circle cx="15" cy="19" r="1"></circle>
+                        </svg>
+                    </span>
                     <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '24px', height: '24px', background: '#10B981', color: '#fff', borderRadius: '50%', fontSize: '12px', fontWeight: 600 }}>{index + 1}</span>
                     {title}
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2" style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                     </svg>
                 </button>
-                <button onClick={onRemove} type="button" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', background: 'transparent', border: '1px solid #e5e7eb', borderRadius: '6px', cursor: 'pointer', color: '#6b7280' }} onMouseOver={(e) => { e.currentTarget.style.background = '#fef2f2'; e.currentTarget.style.borderColor = '#fecaca'; e.currentTarget.style.color = '#ef4444'; }} onMouseOut={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.borderColor = '#e5e7eb'; e.currentTarget.style.color = '#6b7280'; }} title="Remove entry">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <button
+                        onClick={onMoveUp}
+                        type="button"
+                        disabled={!canMoveUp}
+                        title="Move up"
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: '28px',
+                            height: '28px',
+                            background: 'transparent',
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '6px',
+                            cursor: canMoveUp ? 'pointer' : 'not-allowed',
+                            color: canMoveUp ? '#6b7280' : '#d1d5db',
+                        }}
+                    >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M18 15l-6-6-6 6" />
+                        </svg>
+                    </button>
+                    <button
+                        onClick={onMoveDown}
+                        type="button"
+                        disabled={!canMoveDown}
+                        title="Move down"
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: '28px',
+                            height: '28px',
+                            background: 'transparent',
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '6px',
+                            cursor: canMoveDown ? 'pointer' : 'not-allowed',
+                            color: canMoveDown ? '#6b7280' : '#d1d5db',
+                        }}
+                    >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
+                        </svg>
+                    </button>
+                    <button onClick={onRemove} type="button" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', background: 'transparent', border: '1px solid #e5e7eb', borderRadius: '6px', cursor: 'pointer', color: '#6b7280' }} onMouseOver={(e) => { e.currentTarget.style.background = '#fef2f2'; e.currentTarget.style.borderColor = '#fecaca'; e.currentTarget.style.color = '#ef4444'; }} onMouseOut={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.borderColor = '#e5e7eb'; e.currentTarget.style.color = '#6b7280'; }} title="Remove entry">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    </button>
+                </div>
             </div>
             {isExpanded && <div style={{ padding: '12px 16px' }}>{children}</div>}
         </div>
@@ -301,6 +442,7 @@ interface DynamicFieldProps {
 }
 
 const DynamicField: React.FC<DynamicFieldProps> = ({ field, value, entry, onChange, onAiMagic, isGenerating }) => {
+    const [draggingBulletIndex, setDraggingBulletIndex] = useState<number | null>(null);
     const handleFocus = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => { e.target.style.borderColor = '#10B981'; };
     const handleBlur = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => { e.target.style.borderColor = '#e5e7eb'; };
 
@@ -314,6 +456,126 @@ const DynamicField: React.FC<DynamicFieldProps> = ({ field, value, entry, onChan
     }
 
     if (field.type === 'textarea') {
+        const isDescriptionField = field.name === 'description';
+        const rawItems = parseBulletItems((value as string) || '');
+        const bulletItems = rawItems.length > 0 ? rawItems : [''];
+
+        const commitBullets = (items: string[]) => {
+            onChange(serializeBulletItems(items));
+        };
+
+        const updateBullet = (index: number, text: string) => {
+            const next = [...bulletItems];
+            next[index] = text;
+            commitBullets(next);
+        };
+
+        const addBullet = () => {
+            commitBullets([...bulletItems, '']);
+        };
+
+        const removeBullet = (index: number) => {
+            const next = bulletItems.filter((_, i) => i !== index);
+            if (next.length === 0) {
+                onChange('');
+                return;
+            }
+            commitBullets(next);
+        };
+
+        const reorderBullets = (from: number, to: number) => {
+            if (from === to || from < 0 || to < 0 || from >= bulletItems.length || to >= bulletItems.length) return;
+            const next = [...bulletItems];
+            const [moved] = next.splice(from, 1);
+            next.splice(to, 0, moved);
+            commitBullets(next);
+        };
+
+        if (isDescriptionField) {
+            return (
+                <div style={{ position: 'relative' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <FieldLabel label={`${field.label} (Bullet points)`} required={field.required} />
+                        {onAiMagic && (
+                            <button type="button" onClick={() => onAiMagic(field.name)} disabled={isGenerating} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 14px', fontSize: '12px', fontWeight: 600, color: 'white', background: isGenerating ? '#d1d5db' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', border: 'none', borderRadius: '8px', cursor: isGenerating ? 'not-allowed' : 'pointer', marginBottom: '4px', boxShadow: isGenerating ? 'none' : '0 2px 8px rgba(102,126,234,0.3)' }}>
+                                {isGenerating ? <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg><span>Improving...</span></> : <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg><span>✨ AI Magic</span></>}
+                            </button>
+                        )}
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
+                        {bulletItems.map((item, index) => (
+                            <div
+                                key={`bullet-${index}`}
+                                draggable
+                                onDragStart={() => setDraggingBulletIndex(index)}
+                                onDragEnd={() => setDraggingBulletIndex(null)}
+                                onDragOver={(e) => e.preventDefault()}
+                                onDrop={() => {
+                                    if (draggingBulletIndex !== null) {
+                                        reorderBullets(draggingBulletIndex, index);
+                                    }
+                                    setDraggingBulletIndex(null);
+                                }}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    border: draggingBulletIndex === index ? '1px dashed #10B981' : '1px solid #e5e7eb',
+                                    borderRadius: '8px',
+                                    padding: '6px 8px',
+                                    background: '#fff',
+                                }}
+                            >
+                                <span title="Drag bullet" style={{ color: '#9ca3af', cursor: 'grab', userSelect: 'none' }}>⋮⋮</span>
+                                <span style={{ color: '#10B981', fontWeight: 700 }}>•</span>
+                                <input
+                                    type="text"
+                                    value={item}
+                                    onChange={(e) => updateBullet(index, e.target.value)}
+                                    placeholder="Add a bullet point"
+                                    style={{ ...inputStyle, background: '#fff', height: '34px', padding: '6px 10px' }}
+                                    onFocus={handleFocus}
+                                    onBlur={handleBlur}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            const next = [...bulletItems];
+                                            next.splice(index + 1, 0, '');
+                                            commitBullets(next);
+                                        }
+                                    }}
+                                    disabled={isGenerating}
+                                />
+                                <button type="button" title="Move up" disabled={index === 0} onClick={() => reorderBullets(index, index - 1)} style={{ border: '1px solid #d1d5db', borderRadius: '6px', background: '#fff', color: index === 0 ? '#d1d5db' : '#6b7280', cursor: index === 0 ? 'not-allowed' : 'pointer', padding: '2px 6px' }}>↑</button>
+                                <button type="button" title="Move down" disabled={index === bulletItems.length - 1} onClick={() => reorderBullets(index, index + 1)} style={{ border: '1px solid #d1d5db', borderRadius: '6px', background: '#fff', color: index === bulletItems.length - 1 ? '#d1d5db' : '#6b7280', cursor: index === bulletItems.length - 1 ? 'not-allowed' : 'pointer', padding: '2px 6px' }}>↓</button>
+                                <button type="button" title="Remove bullet" onClick={() => removeBullet(index)} style={{ border: '1px solid #fecaca', borderRadius: '6px', background: '#fff', color: '#ef4444', cursor: 'pointer', padding: '2px 6px' }}>✕</button>
+                            </div>
+                        ))}
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={addBullet}
+                        disabled={isGenerating}
+                        style={{
+                            marginTop: '8px',
+                            padding: '6px 10px',
+                            border: '1px solid #10B981',
+                            borderRadius: '6px',
+                            background: '#ecfdf5',
+                            color: '#047857',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: isGenerating ? 'not-allowed' : 'pointer',
+                        }}
+                    >
+                        + Add Bullet Point
+                    </button>
+                </div>
+            );
+        }
+
         return (
             <div style={{ position: 'relative' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -384,9 +646,36 @@ interface EntryFormProps {
     getEntryTitle: (entry: Record<string, unknown>, index: number) => string;
     onAiMagic?: (index: number, fieldName: string) => void;
     generatingFields?: Record<string, boolean>;
+    isDragging?: boolean;
+    onDragStart?: () => void;
+    onDragEnd?: () => void;
+    onDrop?: () => void;
+    onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
+    canMoveUp?: boolean;
+    canMoveDown?: boolean;
+    onMoveUp?: () => void;
+    onMoveDown?: () => void;
 }
 
-const EntryForm: React.FC<EntryFormProps> = ({ fields, entry, index, onUpdate, onRemove, getEntryTitle, onAiMagic, generatingFields = {} }) => {
+const EntryForm: React.FC<EntryFormProps> = ({
+    fields,
+    entry,
+    index,
+    onUpdate,
+    onRemove,
+    getEntryTitle,
+    onAiMagic,
+    generatingFields = {},
+    isDragging = false,
+    onDragStart,
+    onDragEnd,
+    onDrop,
+    onDragOver,
+    canMoveUp = false,
+    canMoveDown = false,
+    onMoveUp,
+    onMoveDown,
+}) => {
     const renderFields = () => {
         const result: React.ReactNode[] = [];
         let halfWidthBuffer: FieldConfig[] = [];
@@ -443,7 +732,21 @@ const EntryForm: React.FC<EntryFormProps> = ({ fields, entry, index, onUpdate, o
     };
 
     return (
-        <EntryItem title={getEntryTitle(entry, index)} index={index} defaultExpanded={index === 0} onRemove={() => onRemove(index)}>
+        <EntryItem
+            title={getEntryTitle(entry, index)}
+            index={index}
+            defaultExpanded={index === 0}
+            onRemove={() => onRemove(index)}
+            isDragging={isDragging}
+            onDragStart={onDragStart}
+            onDragEnd={onDragEnd}
+            onDrop={onDrop}
+            onDragOver={onDragOver}
+            canMoveUp={canMoveUp}
+            canMoveDown={canMoveDown}
+            onMoveUp={onMoveUp}
+            onMoveDown={onMoveDown}
+        >
             {renderFields()}
         </EntryItem>
     );
@@ -453,28 +756,31 @@ const EntryForm: React.FC<EntryFormProps> = ({ fields, entry, index, onUpdate, o
 const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true }) => {
     const dispatch = useDispatch();
     const skills = useSelector(selectSkills);
+    const resumeContent = useSelector(selectResumeContent);
     const { getToken } = useAuth();
     const DEFAULT_CATEGORY = 'Skills';
+    const LEVEL_OPTIONS = ['Beginner', 'Intermediate', 'Advanced', 'Expert'] as const;
 
     const [addCategory, setAddCategory] = useState('');
-    const [skillSearch, setSkillSearch] = useState('');
+    const [skillInput, setSkillInput] = useState('');
+    const [selectedLevel, setSelectedLevel] = useState('');
     const [searchResults, setSearchResults] = useState<any[]>([]);
     const [showResults, setShowResults] = useState(false);
-    const [expandedRating, setExpandedRating] = useState<number | null>(null);
     const searchRef = React.useRef<HTMLDivElement>(null);
 
     React.useEffect(() => {
         const run = async () => {
-            if (skillSearch.length < 1) { setSearchResults([]); return; }
+            if (skillInput.length < 1) { setSearchResults([]); return; }
             try {
                 const token = await getToken();
-                const res = await fetch(`${getApiUrl(API_ENDPOINTS.profile.skillsSearch)}?q=${skillSearch}`, { headers: { 'Authorization': `Bearer ${token}` } });
+                const query = encodeURIComponent(skillInput.trim());
+                const res = await fetch(`${getApiUrl(API_ENDPOINTS.profile.skillsSearch)}?q=${query}`, { headers: { 'Authorization': `Bearer ${token}` } });
                 if (res.ok) { const d = await res.json(); setSearchResults(d); setShowResults(true); }
             } catch { /* ignore */ }
         };
         const t = setTimeout(run, 250);
         return () => clearTimeout(t);
-    }, [skillSearch, getToken]);
+    }, [skillInput, getToken]);
 
     React.useEffect(() => {
         const handler = (e: MouseEvent) => { if (searchRef.current && !searchRef.current.contains(e.target as Node)) setShowResults(false); };
@@ -484,24 +790,67 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
 
     const resolvedCategory = () => addCategory.trim() || DEFAULT_CATEGORY;
 
-    const addSkillByName = (name: string) => {
-        const trimmed = name.trim();
-        if (!trimmed) return;
+    const normalizeSkill = (value: string) => value.trim().replace(/\s+/g, ' ');
+    const levelToRating = (level: string): number | undefined => {
+        switch (level) {
+            case 'Beginner': return 30;
+            case 'Intermediate': return 55;
+            case 'Advanced': return 75;
+            case 'Expert': return 90;
+            default: return undefined;
+        }
+    };
+    const ratingToLevel = (rating?: number): string => {
+        if (rating === null || rating === undefined) return '';
+        if (rating <= 35) return 'Beginner';
+        if (rating <= 60) return 'Intermediate';
+        if (rating <= 80) return 'Advanced';
+        return 'Expert';
+    };
+
+    const addSkillsFromInput = (input: string) => {
+        const items = input
+            .split(/[\n,;]+/)
+            .map(normalizeSkill)
+            .filter(Boolean);
+        if (items.length === 0) return;
+
         const cat = resolvedCategory();
-        const exists = skills.some(s => s.name?.toLowerCase() === trimmed.toLowerCase() && (s.category || DEFAULT_CATEGORY).toLowerCase() === cat.toLowerCase());
-        if (!exists) dispatch(addSkill({ name: trimmed, category: cat }));
-        setSkillSearch('');
+        const rating = levelToRating(selectedLevel);
+        const existingSet = new Set(
+            skills
+                .filter((s) => (s.category || DEFAULT_CATEGORY).toLowerCase() === cat.toLowerCase())
+                .map((s) => (s.name || '').toLowerCase())
+        );
+
+        const nextSkills = [...skills];
+
+        items.forEach((skillName) => {
+            if (!existingSet.has(skillName.toLowerCase())) {
+                nextSkills.push({ name: skillName, category: cat, rating });
+                existingSet.add(skillName.toLowerCase());
+            }
+        });
+
+        dispatch(setSkills(nextSkills));
+        dispatch(setPreviewContent({ ...resumeContent, skills: nextSkills }));
+
+        setSkillInput('');
         setShowResults(false);
     };
 
-    const handleUpdateRating = (index: number, val: string) => {
-        const rating = parseInt(val, 10);
-        if (!isNaN(rating)) dispatch(updateSkill({ index, data: { rating } }));
+    const handleSkillLevelChange = (index: number, level: string) => {
+        const nextSkills = [...skills];
+        if (!nextSkills[index]) return;
+        nextSkills[index] = { ...nextSkills[index], rating: levelToRating(level) };
+        dispatch(setSkills(nextSkills));
+        dispatch(setPreviewContent({ ...resumeContent, skills: nextSkills }));
     };
 
-    const handleRemoveRating = (index: number) => {
-        dispatch(updateSkill({ index, data: { rating: undefined } }));
-        setExpandedRating(null);
+    const handleRemoveSkill = (index: number) => {
+        const nextSkills = skills.filter((_, i) => i !== index);
+        dispatch(setSkills(nextSkills));
+        dispatch(setPreviewContent({ ...resumeContent, skills: nextSkills }));
     };
 
     const groupedSkills = skills.reduce((acc, skill, index) => {
@@ -511,33 +860,82 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
         return acc;
     }, {} as Record<string, Array<{ skill: StructuredSkill; index: number }>>);
 
+    const existingCategories = Array.from(new Set(skills.map((s) => (s.category || DEFAULT_CATEGORY)).filter(Boolean)));
+
     const chipStyle: React.CSSProperties = {
-        display: 'inline-flex', alignItems: 'center', gap: '6px',
-        padding: '4px 10px', background: '#f0fdf4', border: '1px solid #bbf7d0',
-        borderRadius: '20px', fontSize: '13px', color: '#065f46', fontWeight: 500,
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px',
+        padding: '8px 10px', background: '#ffffff', border: '1px solid #e5e7eb',
+        borderRadius: '10px', fontSize: '13px', color: '#111827', fontWeight: 500,
     };
 
     return (
         <CollapsibleSection title="Skills & Expertise" icon={<SkillsIcon />} defaultOpen={defaultOpen}>
             {/* Add skill row */}
             <div style={{ marginBottom: '20px', padding: '14px', background: '#f9fafb', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-                <div style={{ fontSize: '13px', color: '#6b7280', marginBottom: '10px', fontWeight: 500 }}>
-                    Add a skill — optionally group it under a category (e.g. Frontend, Design Tools)
+                <div style={{ fontSize: '13px', color: '#374151', marginBottom: '10px', fontWeight: 600 }}>
+                    Beginner-friendly skill entry
                 </div>
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                    <div style={{ flex: '1 1 160px' }}>
-                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 500, color: '#6b7280', marginBottom: '4px' }}>Category (optional)</label>
-                        <input type="text" value={addCategory} onChange={(e) => setAddCategory(e.target.value)} placeholder="e.g. Frontend, Design Tools" style={{ ...inputStyle, height: '38px', fontSize: '13px' }} onFocus={(e) => (e.target.style.borderColor = '#10B981')} onBlur={(e) => (e.target.style.borderColor = '#e5e7eb')} />
+                <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '12px', lineHeight: 1.5 }}>
+                    Add one or multiple skills (comma/new line). Category and level are optional.
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px', gap: '10px', marginBottom: '10px' }}>
+                    <div>
+                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#6b7280', marginBottom: '4px' }}>Category (optional)</label>
+                        <input type="text" value={addCategory} onChange={(e) => setAddCategory(e.target.value)} placeholder="Leave empty for General Skills" style={{ ...inputStyle, height: '38px', fontSize: '13px', background: '#fff' }} onFocus={(e) => (e.target.style.borderColor = '#10B981')} onBlur={(e) => (e.target.style.borderColor = '#e5e7eb')} />
                     </div>
-                    <div style={{ flex: '2 1 220px', position: 'relative' }} ref={searchRef}>
-                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 500, color: '#6b7280', marginBottom: '4px' }}>Skill</label>
+                    <div>
+                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#6b7280', marginBottom: '4px' }}>Level (optional)</label>
+                        <select
+                            value={selectedLevel}
+                            onChange={(e) => setSelectedLevel(e.target.value)}
+                            style={{ ...inputStyle, height: '38px', fontSize: '13px', background: '#fff' }}
+                        >
+                            <option value="">No level</option>
+                            {LEVEL_OPTIONS.map((level) => (
+                                <option key={level} value={level}>{level}</option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
+
+                <div style={{ marginBottom: '12px' }}>
+                    <div style={{ marginTop: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        {existingCategories.slice(0, 6).map((cat) => (
+                            <button
+                                key={cat}
+                                type="button"
+                                onClick={() => setAddCategory(cat === DEFAULT_CATEGORY ? '' : cat)}
+                                style={{
+                                    fontSize: '11px',
+                                    fontWeight: 600,
+                                    color: '#374151',
+                                    background: '#fff',
+                                    border: '1px solid #d1d5db',
+                                    borderRadius: '999px',
+                                    padding: '4px 8px',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {cat === DEFAULT_CATEGORY ? 'General Skills' : cat}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px' }}>
+                    <div style={{ position: 'relative' }} ref={searchRef}>
+                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#6b7280', marginBottom: '4px' }}>Skills</label>
                         <div style={{ position: 'relative' }}>
                             <Search style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', width: '15px', height: '15px' }} />
-                            <input type="text" value={skillSearch} onChange={(e) => { setSkillSearch(e.target.value); setShowResults(true); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSkillByName(skillSearch); } }} onFocus={() => setShowResults(true)} placeholder="Search or type a skill..." style={{ ...inputStyle, paddingLeft: '32px', height: '38px', fontSize: '13px' }} onBlur={(e) => (e.target.style.borderColor = '#e5e7eb')} />
+                            <input type="text" value={skillInput} onChange={(e) => { setSkillInput(e.target.value); setShowResults(true); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSkillsFromInput(skillInput); } }} onFocus={() => setShowResults(true)} placeholder="Type one or many skills. Example: React, HTML, CSS" style={{ ...inputStyle, paddingLeft: '32px', height: '38px', fontSize: '13px', background: '#fff', paddingRight: '110px' }} onBlur={(e) => (e.target.style.borderColor = '#e5e7eb')} />
+                            <button type="button" onClick={() => addSkillsFromInput(skillInput)} disabled={!skillInput.trim()} style={{ position: 'absolute', right: '5px', top: '5px', height: '28px', padding: '0 12px', background: skillInput.trim() ? '#10B981' : '#d1d5db', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: skillInput.trim() ? 'pointer' : 'not-allowed' }}>
+                                Add
+                            </button>
                             {showResults && searchResults.length > 0 && (
                                 <div style={{ position: 'absolute', zIndex: 20, width: '100%', top: '100%', marginTop: '4px', background: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', maxHeight: '200px', overflowY: 'auto' }}>
                                     {searchResults.map((s) => (
-                                        <button key={s.id} type="button" onMouseDown={(e) => { e.preventDefault(); addSkillByName(s.name); }} style={{ width: '100%', textAlign: 'left', padding: '8px 14px', background: 'transparent', border: 'none', borderBottom: '1px solid #f3f4f6', cursor: 'pointer', fontSize: '13px', color: '#374151' }} onMouseOver={(e) => (e.currentTarget.style.background = '#f9fafb')} onMouseOut={(e) => (e.currentTarget.style.background = 'transparent')}>
+                                        <button key={s.id} type="button" onMouseDown={(e) => { e.preventDefault(); addSkillsFromInput(s.name); }} style={{ width: '100%', textAlign: 'left', padding: '8px 14px', background: 'transparent', border: 'none', borderBottom: '1px solid #f3f4f6', cursor: 'pointer', fontSize: '13px', color: '#374151' }} onMouseOver={(e) => (e.currentTarget.style.background = '#f9fafb')} onMouseOut={(e) => (e.currentTarget.style.background = 'transparent')}>
                                             {s.name}
                                         </button>
                                     ))}
@@ -545,10 +943,10 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
                             )}
                         </div>
                     </div>
-                    <button type="button" onClick={() => addSkillByName(skillSearch)} disabled={!skillSearch.trim()} style={{ height: '38px', padding: '0 18px', alignSelf: 'flex-end', background: skillSearch.trim() ? '#10B981' : '#d1d5db', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: skillSearch.trim() ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" /></svg>
-                        Add Skill
-                    </button>
+                </div>
+
+                <div style={{ marginTop: '8px', fontSize: '11px', color: '#6b7280' }}>
+                    Adding to category: <strong>{resolvedCategory() === DEFAULT_CATEGORY ? 'General Skills' : resolvedCategory()}</strong>
                 </div>
             </div>
 
@@ -562,29 +960,43 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
                     {Object.entries(groupedSkills).map(([category, categorySkills]) => (
                         <div key={category}>
                             <div style={{ fontSize: '12px', fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>
-                                {category}
+                                {category === DEFAULT_CATEGORY ? 'General Skills' : category}
                             </div>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                                 {categorySkills.map(({ skill, index }) => (
-                                    <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                    <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '260px', flex: '1 1 260px' }}>
                                         <div style={chipStyle}>
-                                            <span>{skill.name}</span>
-                                            <button type="button" title={skill.rating !== undefined ? `${skill.rating}%` : 'Add rating'} onClick={() => setExpandedRating(expandedRating === index ? null : index)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: skill.rating !== undefined ? '#10B981' : '#9ca3af', fontSize: '11px', padding: '0', lineHeight: 1, display: 'flex', alignItems: 'center' }}>
-                                                {skill.rating !== undefined ? `${skill.rating}%` : '★'}
-                                            </button>
-                                            <button type="button" onClick={() => dispatch(removeSkill(index))} title="Remove" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: '0', lineHeight: 1, display: 'flex', alignItems: 'center' }} onMouseOver={(e) => (e.currentTarget.style.color = '#ef4444')} onMouseOut={(e) => (e.currentTarget.style.color = '#6b7280')}>
-                                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-                                            </button>
-                                        </div>
-                                        {expandedRating === index && (
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 10px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px' }}>
-                                                <input type="range" min="0" max="100" value={skill.rating ?? 80} onChange={(e) => handleUpdateRating(index, e.target.value)} style={{ width: '100px', accentColor: '#10B981', cursor: 'pointer' }} />
-                                                <span style={{ fontSize: '12px', color: '#10B981', fontWeight: 600, minWidth: '32px' }}>{skill.rating ?? 80}%</span>
-                                                {skill.rating !== undefined && (
-                                                    <button type="button" onClick={() => handleRemoveRating(index)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', fontSize: '11px', textDecoration: 'underline' }}>Clear</button>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                                <span>{skill.name}</span>
+                                                {ratingToLevel(skill.rating) && (
+                                                    <span style={{ fontSize: '11px', color: '#0f766e', fontWeight: 600 }}>
+                                                        {ratingToLevel(skill.rating)}
+                                                    </span>
                                                 )}
                                             </div>
-                                        )}
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                <select
+                                                    value={ratingToLevel(skill.rating)}
+                                                    onChange={(e) => handleSkillLevelChange(index, e.target.value)}
+                                                    style={{
+                                                        fontSize: '11px',
+                                                        border: '1px solid #d1d5db',
+                                                        borderRadius: '6px',
+                                                        padding: '3px 6px',
+                                                        background: '#fff',
+                                                        color: '#374151',
+                                                    }}
+                                                >
+                                                    <option value="">No level</option>
+                                                    {LEVEL_OPTIONS.map((level) => (
+                                                        <option key={level} value={level}>{level}</option>
+                                                    ))}
+                                                </select>
+                                                <button type="button" onClick={() => handleRemoveSkill(index)} title="Remove" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: '0', lineHeight: 1, display: 'flex', alignItems: 'center' }} onMouseOver={(e) => (e.currentTarget.style.color = '#ef4444')} onMouseOut={(e) => (e.currentTarget.style.color = '#6b7280')}>
+                                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                                                </button>
+                                            </div>
+                                        </div>
                                     </div>
                                 ))}
                             </div>
@@ -604,12 +1016,19 @@ interface GenericMultiEntrySectionProps {
 const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sectionType, defaultOpen = true }) => {
     const dispatch = useDispatch();
     const config = sectionConfig[sectionType];
+    const resumeContent = useSelector(selectResumeContent);
     const experiences = useSelector(selectExperiences);
     const educations = useSelector(selectEducations);
     const projects = useSelector(selectProjects);
     const certifications = useSelector(selectCertifications);
     const publications = useSelector(selectPublications);
     const [generatingFields, setGeneratingFields] = useState<Record<string, boolean>>({});
+    const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+    const [aiModalState, setAiModalState] = useState<{ isOpen: boolean; index: number | null; fieldName: string | null }>({
+        isOpen: false,
+        index: null,
+        fieldName: null,
+    });
 
     const entries = (() => {
         switch (sectionType) {
@@ -622,7 +1041,7 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
         }
     })();
 
-    const handleAiMagic = async (index: number, fieldName: string) => {
+    const handleAiMagic = async (index: number, fieldName: string, userInstruction?: string) => {
         if (fieldName !== 'description') return;
         if (sectionType !== 'experience' && sectionType !== 'projects' && sectionType !== 'education') return;
         const entry = entries[index] as Record<string, any>;
@@ -638,19 +1057,25 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
             let response: Response;
             if (sectionType === 'experience') {
                 const expEntry = entry as Experience;
-                response = await fetch(`${API_URL}/resume-builder/ai/improve-experience`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: trimmedDescription, role: expEntry.role, company: expEntry.company }) });
+                response = await fetch(`${API_URL}/resume-builder/ai/improve-experience`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: trimmedDescription, role: expEntry.role, company: expEntry.company, user_instruction: userInstruction || undefined }) });
             } else if (sectionType === 'education') {
                 const eduEntry = entry as Education;
-                response = await fetch(`${API_URL}/resume-builder/ai/improve-education`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: trimmedDescription, degree: eduEntry.degree, institution: eduEntry.institution }) });
+                response = await fetch(`${API_URL}/resume-builder/ai/improve-education`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: trimmedDescription, degree: eduEntry.degree, institution: eduEntry.institution, user_instruction: userInstruction || undefined }) });
             } else {
                 const projEntry = entry as Project;
-                response = await fetch(`${API_URL}/resume-builder/ai/improve-project`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: trimmedDescription, project_name: projEntry.name }) });
+                response = await fetch(`${API_URL}/resume-builder/ai/improve-project`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: trimmedDescription, project_name: projEntry.name, user_instruction: userInstruction || undefined }) });
             }
             if (!response.ok) { const err = await response.json(); throw new Error(err.message || 'Failed'); }
             const data = await response.json();
-            if (sectionType === 'experience' && data.success && data.data?.improved_experience) handleUpdate(index, fieldName, data.data.improved_experience);
-            else if (sectionType === 'education' && data.success && data.data?.improved_education) handleUpdate(index, fieldName, data.data.improved_education);
-            else if (sectionType === 'projects' && data.success && data.data?.improved_project) handleUpdate(index, fieldName, data.data.improved_project);
+            if (sectionType === 'experience' && data.success && data.data?.improved_experience) {
+                handleUpdate(index, fieldName, normalizeAiDescriptionToBullets(data.data.improved_experience));
+            }
+            else if (sectionType === 'education' && data.success && data.data?.improved_education) {
+                handleUpdate(index, fieldName, normalizeAiDescriptionToBullets(data.data.improved_education));
+            }
+            else if (sectionType === 'projects' && data.success && data.data?.improved_project) {
+                handleUpdate(index, fieldName, normalizeAiDescriptionToBullets(data.data.improved_project));
+            }
             else throw new Error('Invalid response from server');
         } catch (err: any) {
             alert(err.message || 'Failed to improve description');
@@ -659,62 +1084,246 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
         }
     };
 
+    const openAiInstructionModal = (index: number, fieldName: string) => {
+        setAiModalState({ isOpen: true, index, fieldName });
+    };
+
     const handleAdd = () => {
         const newEntry = { ...config.emptyEntry };
+        let updatedPreviewContent = resumeContent;
+
         switch (sectionType) {
-            case 'experience': dispatch(addExperience(newEntry as unknown as Experience)); break;
-            case 'education': dispatch(addEducation(newEntry as unknown as Education)); break;
-            case 'projects': dispatch(addProject(newEntry as unknown as Project)); break;
-            case 'certifications': dispatch(addCertification(newEntry as unknown as Certification)); break;
-            case 'publications': dispatch(addPublication(newEntry as unknown as Publication)); break;
+            case 'experience': {
+                const next = [...experiences, newEntry as unknown as Experience];
+                dispatch(setExperiences(next));
+                updatedPreviewContent = { ...resumeContent, experiences: next };
+                break;
+            }
+            case 'education': {
+                const next = [...educations, newEntry as unknown as Education];
+                dispatch(setEducations(next));
+                updatedPreviewContent = { ...resumeContent, educations: next };
+                break;
+            }
+            case 'projects': {
+                const next = [...projects, newEntry as unknown as Project];
+                dispatch(setProjects(next));
+                updatedPreviewContent = { ...resumeContent, projects: next };
+                break;
+            }
+            case 'certifications': {
+                const next = [...certifications, newEntry as unknown as Certification];
+                dispatch(setCertifications(next));
+                updatedPreviewContent = { ...resumeContent, certifications: next };
+                break;
+            }
+            case 'publications': {
+                const next = [...publications, newEntry as unknown as Publication];
+                dispatch(setPublications(next));
+                updatedPreviewContent = { ...resumeContent, publications: next };
+                break;
+            }
         }
+
+        dispatch(setPreviewContent(updatedPreviewContent));
     };
 
     const handleUpdate = (index: number, field: string, value: unknown) => {
         const data = { [field]: value };
+        let updatedPreviewContent = resumeContent;
+
         switch (sectionType) {
-            case 'experience': dispatch(updateExperience({ index, data: data as Partial<Experience> })); break;
-            case 'education': dispatch(updateEducation({ index, data: data as Partial<Education> })); break;
-            case 'projects': dispatch(updateProject({ index, data: data as Partial<Project> })); break;
-            case 'certifications': dispatch(updateCertification({ index, data: data as Partial<Certification> })); break;
-            case 'publications': dispatch(updatePublication({ index, data: data as Partial<Publication> })); break;
+            case 'experience': {
+                const next = [...experiences];
+                if (!next[index]) break;
+                next[index] = { ...next[index], ...(data as Partial<Experience>) };
+                dispatch(setExperiences(next));
+                updatedPreviewContent = { ...resumeContent, experiences: next };
+                break;
+            }
+            case 'education': {
+                const next = [...educations];
+                if (!next[index]) break;
+                next[index] = { ...next[index], ...(data as Partial<Education>) };
+                dispatch(setEducations(next));
+                updatedPreviewContent = { ...resumeContent, educations: next };
+                break;
+            }
+            case 'projects': {
+                const next = [...projects];
+                if (!next[index]) break;
+                next[index] = { ...next[index], ...(data as Partial<Project>) };
+                dispatch(setProjects(next));
+                updatedPreviewContent = { ...resumeContent, projects: next };
+                break;
+            }
+            case 'certifications': {
+                const next = [...certifications];
+                if (!next[index]) break;
+                next[index] = { ...next[index], ...(data as Partial<Certification>) };
+                dispatch(setCertifications(next));
+                updatedPreviewContent = { ...resumeContent, certifications: next };
+                break;
+            }
+            case 'publications': {
+                const next = [...publications];
+                if (!next[index]) break;
+                next[index] = { ...next[index], ...(data as Partial<Publication>) };
+                dispatch(setPublications(next));
+                updatedPreviewContent = { ...resumeContent, publications: next };
+                break;
+            }
         }
+
+        dispatch(setPreviewContent(updatedPreviewContent));
     };
 
     const handleRemove = (index: number) => {
+        let updatedPreviewContent = resumeContent;
+
         switch (sectionType) {
-            case 'experience': dispatch(removeExperience(index)); break;
-            case 'education': dispatch(removeEducation(index)); break;
-            case 'projects': dispatch(removeProject(index)); break;
-            case 'certifications': dispatch(removeCertification(index)); break;
-            case 'publications': dispatch(removePublication(index)); break;
+            case 'experience': {
+                const next = experiences.filter((_, i) => i !== index);
+                dispatch(setExperiences(next));
+                updatedPreviewContent = { ...resumeContent, experiences: next };
+                break;
+            }
+            case 'education': {
+                const next = educations.filter((_, i) => i !== index);
+                dispatch(setEducations(next));
+                updatedPreviewContent = { ...resumeContent, educations: next };
+                break;
+            }
+            case 'projects': {
+                const next = projects.filter((_, i) => i !== index);
+                dispatch(setProjects(next));
+                updatedPreviewContent = { ...resumeContent, projects: next };
+                break;
+            }
+            case 'certifications': {
+                const next = certifications.filter((_, i) => i !== index);
+                dispatch(setCertifications(next));
+                updatedPreviewContent = { ...resumeContent, certifications: next };
+                break;
+            }
+            case 'publications': {
+                const next = publications.filter((_, i) => i !== index);
+                dispatch(setPublications(next));
+                updatedPreviewContent = { ...resumeContent, publications: next };
+                break;
+            }
         }
+
+        dispatch(setPreviewContent(updatedPreviewContent));
+    };
+
+    const handleReorder = (sourceIndex: number, targetIndex: number) => {
+        if (sourceIndex === targetIndex || sourceIndex < 0 || targetIndex < 0) return;
+
+        const reordered = [...entries];
+        const [moved] = reordered.splice(sourceIndex, 1);
+        reordered.splice(targetIndex, 0, moved);
+
+        let updatedPreviewContent = resumeContent;
+
+        switch (sectionType) {
+            case 'experience':
+                dispatch(setExperiences(reordered as Experience[]));
+                updatedPreviewContent = { ...resumeContent, experiences: reordered as Experience[] };
+                break;
+            case 'education':
+                dispatch(setEducations(reordered as Education[]));
+                updatedPreviewContent = { ...resumeContent, educations: reordered as Education[] };
+                break;
+            case 'projects':
+                dispatch(setProjects(reordered as Project[]));
+                updatedPreviewContent = { ...resumeContent, projects: reordered as Project[] };
+                break;
+            case 'certifications':
+                dispatch(setCertifications(reordered as Certification[]));
+                updatedPreviewContent = { ...resumeContent, certifications: reordered as Certification[] };
+                break;
+            case 'publications':
+                dispatch(setPublications(reordered as Publication[]));
+                updatedPreviewContent = { ...resumeContent, publications: reordered as Publication[] };
+                break;
+        }
+
+        dispatch(setPreviewContent(updatedPreviewContent));
     };
 
     const addButtonText = { experience: 'Add Experience', education: 'Add Education', projects: 'Add Project', certifications: 'Add Certification', publications: 'Add Publication' }[sectionType] || 'Add';
 
     return (
-        <CollapsibleSection title={config.title} icon={config.icon} defaultOpen={defaultOpen} onAdd={handleAdd} addButtonText={addButtonText}>
-            {entries.length === 0 ? (
-                <p style={{ color: '#9ca3af', fontSize: '14px', textAlign: 'center', padding: '20px', background: '#f9fafb', borderRadius: '8px', margin: 0 }}>
-                    No {config.title.toLowerCase()} added yet. Click the button above to add one.
-                </p>
-            ) : (
-                entries.map((entry, index) => (
-                    <EntryForm
-                        key={entry.id || index}
-                        fields={config.fields}
-                        entry={entry as Record<string, unknown>}
-                        index={index}
-                        onUpdate={handleUpdate}
-                        onRemove={handleRemove}
-                        getEntryTitle={config.getEntryTitle}
-                        onAiMagic={(sectionType === 'experience' || sectionType === 'projects' || sectionType === 'education') ? handleAiMagic : undefined}
-                        generatingFields={generatingFields}
-                    />
-                ))
-            )}
-        </CollapsibleSection>
+        <>
+            <CollapsibleSection
+                title={config.title}
+                icon={config.icon}
+                defaultOpen={defaultOpen}
+                onAdd={handleAdd}
+                addButtonText={addButtonText}
+                helperText="Reorder items by dragging the handle or using the up/down arrows on each card."
+            >
+                {entries.length === 0 ? (
+                    <p style={{ color: '#9ca3af', fontSize: '14px', textAlign: 'center', padding: '20px', background: '#f9fafb', borderRadius: '8px', margin: 0 }}>
+                        No {config.title.toLowerCase()} added yet. Click the button above to add one.
+                    </p>
+                ) : (
+                    entries.map((entry, index) => (
+                        <EntryForm
+                            key={entry.id || index}
+                            fields={config.fields}
+                            entry={entry as Record<string, unknown>}
+                            index={index}
+                            onUpdate={handleUpdate}
+                            onRemove={handleRemove}
+                            getEntryTitle={config.getEntryTitle}
+                            onAiMagic={(sectionType === 'experience' || sectionType === 'projects' || sectionType === 'education') ? openAiInstructionModal : undefined}
+                            generatingFields={generatingFields}
+                            isDragging={draggingIndex === index}
+                            onDragStart={() => setDraggingIndex(index)}
+                            onDragEnd={() => setDraggingIndex(null)}
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={() => {
+                                if (draggingIndex !== null) {
+                                    handleReorder(draggingIndex, index);
+                                }
+                                setDraggingIndex(null);
+                            }}
+                            canMoveUp={index > 0}
+                            canMoveDown={index < entries.length - 1}
+                            onMoveUp={() => handleReorder(index, index - 1)}
+                            onMoveDown={() => handleReorder(index, index + 1)}
+                        />
+                    ))
+                )}
+            </CollapsibleSection>
+
+            <AiInstructionModal
+                isOpen={aiModalState.isOpen}
+                title="AI Magic"
+                isSubmitting={
+                    aiModalState.index !== null && aiModalState.fieldName !== null
+                        ? Boolean(generatingFields[`${aiModalState.index}-${aiModalState.fieldName}`])
+                        : false
+                }
+                onClose={() => setAiModalState({ isOpen: false, index: null, fieldName: null })}
+                onUseDefault={async () => {
+                    if (aiModalState.index === null || !aiModalState.fieldName) return;
+                    const idx = aiModalState.index;
+                    const fieldName = aiModalState.fieldName;
+                    setAiModalState({ isOpen: false, index: null, fieldName: null });
+                    await handleAiMagic(idx, fieldName);
+                }}
+                onAskAi={async (instruction) => {
+                    if (aiModalState.index === null || !aiModalState.fieldName) return;
+                    const idx = aiModalState.index;
+                    const fieldName = aiModalState.fieldName;
+                    setAiModalState({ isOpen: false, index: null, fieldName: null });
+                    await handleAiMagic(idx, fieldName, instruction);
+                }}
+            />
+        </>
     );
 };
 

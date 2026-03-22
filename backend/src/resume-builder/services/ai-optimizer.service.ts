@@ -84,16 +84,17 @@ export class AIOptimizerService {
 
         // Step 3: Call AI service for optimization
         // Validates: Requirements 6.4, 6.5, 6.6, 6.7, 6.8, 6.9
+        const sourceUser = sourceResume.user;
         const optimizedContent = await this.callAIService({
             resumeContent: {
                 personal_info: {
-                    first_name: sourceResume.user?.first_name || '',
-                    last_name: sourceResume.user?.last_name || '',
-                    email: sourceResume.user?.email || '',
-                    phone: sourceResume.user?.contact_number || '',
-                    location: [sourceResume.user?.city, sourceResume.user?.state, sourceResume.user?.country].filter(Boolean).join(', ') || '',
-                    linkedin_url: sourceResume.user?.linkedin_url || '',
-                    website_url: sourceResume.user?.website_url || '',
+                    first_name: sourceResume.first_name || sourceUser?.first_name || '',
+                    last_name: sourceResume.last_name || sourceUser?.last_name || '',
+                    email: sourceResume.email || sourceUser?.email || '',
+                    phone: sourceResume.mobile_no || sourceUser?.contact_number || '',
+                    location: sourceResume.city || [sourceUser?.city, sourceUser?.state, sourceUser?.country].filter(Boolean).join(', ') || '',
+                    linkedin_url: sourceResume.linkedin_url || sourceUser?.linkedin_url || '',
+                    website_url: sourceResume.website_url || sourceUser?.website_url || '',
                 },
                 headline: sourceResume.headline || '',
                 about: sourceResume.about || '',

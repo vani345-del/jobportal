@@ -88,6 +88,10 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         if (!isLoaded || !isSignedIn) return;
         try {
             const token = await getToken();
+            if (!token) {
+                console.warn('No auth token available during onboarding sync. Keeping current onboarding state.');
+                return;
+            }
             const response = await axios.post(
                 `${API_BASE_URL}/api/auth/sync`,
                 {},
@@ -102,6 +106,9 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
             setIsOnboardingCompleted(backendCompleted);
         } catch (error) {
             console.error('Failed to sync onboarding status with backend:', error);
+            // Keep local fallback if backend sync fails (network/auth transient issue).
+            const localCompleted = localStorage.getItem('onboardingCompleted') === 'true';
+            setIsOnboardingCompleted(localCompleted);
         }
     };
 
@@ -113,13 +120,15 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
     const checkOnboardingStatus = async () => {
         try {
             const localStatus = localStorage.getItem('onboardingCompleted');
+            const localCompleted = localStatus === 'true';
 
             // When authenticated, trust backend only to avoid stale localStorage flashes
             // from previous users on the same browser.
             if (isLoaded && isSignedIn) {
-                setIsOnboardingCompleted(false);
+                // Start from local value, then reconcile with backend when available.
+                setIsOnboardingCompleted(localCompleted);
                 await syncWithBackend();
-            } else if (localStatus === 'true') {
+            } else if (localCompleted) {
                 // For signed-out state, local cache is enough for UX.
                 setIsOnboardingCompleted(true);
             }

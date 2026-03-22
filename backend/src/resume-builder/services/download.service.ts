@@ -9,15 +9,36 @@ const htmlDocx = require('html-docx-js');
 export class DownloadService {
     private readonly logger = new Logger(DownloadService.name);
 
+    private readonly fontMap: Record<string, { family: string; importUrl?: string }> = {
+        'Liberation Sans': { family: '"Liberation Sans", Arial, sans-serif' },
+        'Noto Sans': {
+            family: '"Noto Sans", sans-serif',
+            importUrl: 'https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&display=swap',
+        },
+        'DejaVu Sans': { family: '"DejaVu Sans", Helvetica, Arial, sans-serif' },
+        'Roboto': {
+            family: '"Roboto", sans-serif',
+            importUrl: 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap',
+        },
+        'Liberation Serif': { family: '"Liberation Serif", "Times New Roman", serif' },
+        'Noto Serif': {
+            family: '"Noto Serif", serif',
+            importUrl: 'https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;700&display=swap',
+        },
+        'DejaVu Serif': { family: '"DejaVu Serif", "Times New Roman", serif' },
+        'Latin Modern Roman': { family: '"Latin Modern Roman", "Times New Roman", serif' },
+    };
+
     /**
      * Wrap the rendered HTML in a page-optimized container for download.
      */
     private wrapForDownload(html: string, format: 'pdf' | 'docx', font?: string): string {
         const hasFullDoc = /<html/i.test(html) && /<body/i.test(html);
 
-        const fontFamily = font ? `'${font}', sans-serif` : `'Segoe UI', Arial, sans-serif`;
-        const fontImport = font === 'Roboto'
-            ? `@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');`
+        const fontConfig = font ? this.fontMap[font] : undefined;
+        const fontFamily = fontConfig?.family || (font ? `'${font}', sans-serif` : '"Segoe UI", Arial, sans-serif');
+        const fontImport = fontConfig?.importUrl
+            ? `@import url('${fontConfig.importUrl}');`
             : '';
 
         const pageCSS = `
@@ -38,7 +59,8 @@ export class DownloadService {
                 color: #1f2937;
             }
             body {
-                padding: 20px;
+                padding: 0;
+                width: 100%;
             }
             h1, h2, h3, h4 {
                 margin-top: 8px;
@@ -72,6 +94,63 @@ export class DownloadService {
             }
             li {
                 margin-bottom: 2px;
+            }
+
+            /* Keep content aligned and reduce awkward page breaks in downloads */
+            section,
+            .experience-item,
+            .education-item,
+            .project-item,
+            .certification-item,
+            .publication-item,
+            .skill-category-group,
+            .description-list,
+            ul,
+            ol,
+            table,
+            tr,
+            td,
+            th {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+
+            h1, h2, h3, h4 {
+                break-after: avoid-page;
+                page-break-after: avoid;
+            }
+
+            p, li {
+                orphans: 3;
+                widows: 3;
+            }
+
+            @media print {
+                html, body {
+                    margin: 0 !important;
+                    padding: 0 !important;
+                }
+
+                .force-page-break-before {
+                    break-before: page;
+                    page-break-before: always;
+                }
+
+                /* Improve consistency between PDF pages and DOCX print previews */
+                .experience-item,
+                .education-item,
+                .project-item,
+                .certification-item,
+                .publication-item,
+                .skill-category-group {
+                    break-inside: avoid-page;
+                    page-break-inside: avoid;
+                }
+
+                h1, h2, h3, h4 {
+                    break-after: avoid-page;
+                    page-break-after: avoid;
+                }
             }
 
             /* Resume section styles matching frontend preview */
@@ -257,10 +336,42 @@ export class DownloadService {
             const page = await browser.newPage();
             page.setDefaultNavigationTimeout(30000);
             page.setDefaultTimeout(30000);
+            await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 1 });
 
             await page.setContent(wrappedHTML, {
                 waitUntil: 'domcontentloaded',
                 timeout: 20000,
+            });
+
+            // Improve pagination by forcing a new page for sections that would start too close to the bottom.
+            await page.evaluate(() => {
+                const printablePageHeightPx = 1123 - Math.round((20 / 25.4) * 96); // A4 height minus top+bottom 10mm margins
+                const minRemainingSpacePx = 140;
+
+                const blocks = Array.from(
+                    document.querySelectorAll(
+                        'section, .experience-item, .education-item, .project-item, .certification-item, .publication-item, .skill-category-group'
+                    )
+                ) as HTMLElement[];
+
+                blocks.forEach((block) => {
+                    const rect = block.getBoundingClientRect();
+                    const blockTop = rect.top + window.scrollY;
+                    const blockHeight = rect.height;
+
+                    if (blockTop <= 0 || blockHeight <= 0) return;
+
+                    const yInPage = blockTop % printablePageHeightPx;
+                    const remaining = printablePageHeightPx - yInPage;
+
+                    // Only force-break if the block can reasonably fit on one page and would otherwise start at page bottom.
+                    const canFitOnPage = blockHeight < printablePageHeightPx * 0.9;
+                    const shouldBreak = remaining < minRemainingSpacePx && yInPage > 120;
+
+                    if (canFitOnPage && shouldBreak) {
+                        block.classList.add('force-page-break-before');
+                    }
+                });
             });
 
             await new Promise(resolve => setTimeout(resolve, 500));

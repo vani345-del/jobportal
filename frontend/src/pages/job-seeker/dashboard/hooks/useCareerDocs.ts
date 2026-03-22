@@ -8,6 +8,7 @@ interface ResumeApiItem {
     id: number;
     headline?: string;
     file_name?: string;
+    preview_text?: string;
     is_default: boolean;
     version: number;
     ats_score?: number;
@@ -27,6 +28,7 @@ interface CoverLetterApiItem {
     title?: string;
     job_title?: string;
     company_name?: string;
+    preview_text?: string;
     is_default?: boolean;
     updated_on?: string;
     updated_at?: string;
@@ -43,6 +45,7 @@ export function transformResumes(resumes: ResumeApiItem[]): DashboardCareerDoc[]
         id: r.id,
         name: r.headline || r.file_name || 'Untitled Resume',
         type: 'resume' as const,
+        previewText: r.preview_text,
         updatedAt: r.updated_on || r.updated_at,
         isDefault: r.is_default,
         atsScore: r.ats_score ?? r.completeness_percent,
@@ -54,6 +57,7 @@ export function transformCoverLetters(letters: CoverLetterApiItem[]): DashboardC
         id: cl.id,
         name: cl.title || cl.job_title || 'Untitled Cover Letter',
         type: 'cover-letter' as const,
+        previewText: cl.preview_text,
         updatedAt: cl.updated_on || cl.updated_at,
         isDefault: cl.is_default ?? false,
     }));

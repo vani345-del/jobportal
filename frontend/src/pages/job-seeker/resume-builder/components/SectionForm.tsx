@@ -4,10 +4,15 @@ import {
     updatePersonalInfo,
     updateSummary,
     selectPersonalInfo,
+    selectResumeContent,
     selectSummary,
+    setPreviewContent,
     type PersonalInfo,
 } from '../../../../store/slices/resume-builder/editorSlice';
 import { useAuth } from '@clerk/clerk-react';
+import PhoneInput from 'react-phone-input-2';
+import 'react-phone-input-2/lib/style.css';
+import AiInstructionModal from './AiInstructionModal';
 
 export type SectionType = 'personalInfo' | 'summary';
 
@@ -132,9 +137,19 @@ const SummaryIcon = () => (
 const PersonalInfoForm: React.FC = () => {
     const dispatch = useDispatch();
     const personalInfo = useSelector(selectPersonalInfo);
+    const resumeContent = useSelector(selectResumeContent);
 
     const handleChange = (field: keyof PersonalInfo, value: string) => {
         dispatch(updatePersonalInfo({ [field]: value }));
+        dispatch(
+            setPreviewContent({
+                ...resumeContent,
+                personal_info: {
+                    ...resumeContent.personal_info,
+                    [field]: value,
+                },
+            })
+        );
     };
 
     const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -191,18 +206,21 @@ const PersonalInfoForm: React.FC = () => {
             </div>
 
             <FieldLabel label="Phone Number" />
-            <div style={{ position: 'relative' }}>
-                <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', display: 'flex', alignItems: 'center' }}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21L8.5 10.5s1.5 3 5 5l1.113-1.724a1 1 0 011.21-.502l4.493 1.498A1 1 0 0121 15.72V19a2 2 0 01-2 2C8.716 21 3 15.284 3 8V5z" /></svg>
-                </span>
-                <input
-                    type="text"
-                    value={personalInfo.phone}
-                    onChange={(e) => handleChange('phone', e.target.value)}
-                    placeholder="Enter phone number"
-                    style={{ ...inputStyle, paddingLeft: '34px' }}
-                    onFocus={handleFocus}
-                    onBlur={handleBlur}
+            <div className="phone-input-redesign" style={{ marginTop: '2px' }}>
+                <PhoneInput
+                    country={'us'}
+                    value={(personalInfo.phone || '').replace(/^\+/, '')}
+                    onChange={(phone) => handleChange('phone', phone ? `+${phone}` : '')}
+                    containerClass="!w-full"
+                    inputClass="!w-full !rounded-xl !border !border-gray-200 !bg-white !py-3 !text-[14px] !font-medium !placeholder-gray-400 focus:!border-[#10B981] focus:!outline-none !h-auto !pl-12"
+                    buttonClass="!rounded-l-xl !border-gray-200 !bg-transparent hover:!bg-transparent"
+                    dropdownClass="!shadow-lg !rounded-xl !border-gray-200"
+                    enableSearch={true}
+                    inputProps={{
+                        name: 'phone',
+                        required: false,
+                        autoComplete: 'tel',
+                    }}
                 />
             </div>
 
@@ -214,10 +232,11 @@ const PersonalInfoForm: React.FC = () => {
                 <input
                     type="email"
                     value={personalInfo.email}
-                    readOnly
+                    onChange={(e) => handleChange('email', e.target.value)}
                     placeholder="your@email.com"
-                    style={{ ...inputStyle, paddingLeft: '34px', background: '#f3f4f6', cursor: 'not-allowed', color: '#6b7280' }}
-                    title="Email is set from your registration and cannot be changed here"
+                    style={{ ...inputStyle, paddingLeft: '34px' }}
+                    onFocus={handleFocus}
+                    onBlur={handleBlur}
                 />
             </div>
 
@@ -305,8 +324,10 @@ const PersonalInfoForm: React.FC = () => {
 const SummaryForm: React.FC = () => {
     const dispatch = useDispatch();
     const summary = useSelector(selectSummary);
+    const resumeContent = useSelector(selectResumeContent);
     const [isGenerating, setIsGenerating] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [isAiModalOpen, setIsAiModalOpen] = useState(false);
     const { getToken } = useAuth();
 
     console.log('SummaryForm - Current summary from Redux:', {
@@ -318,6 +339,7 @@ const SummaryForm: React.FC = () => {
     const handleChange = (value: string) => {
         console.log('SummaryForm - handleChange called with:', value);
         dispatch(updateSummary(value));
+        dispatch(setPreviewContent({ ...resumeContent, summary: value }));
     };
 
     const handleFocus = (e: React.FocusEvent<HTMLTextAreaElement>) => {
@@ -328,7 +350,7 @@ const SummaryForm: React.FC = () => {
         e.target.style.borderColor = '#e5e7eb';
     };
 
-    const handleAIMagic = async () => {
+    const handleAIMagic = async (userInstruction?: string) => {
         console.log('=== AI Magic Button Clicked ===');
         console.log('Summary value:', summary);
         console.log('Summary type:', typeof summary);
@@ -370,7 +392,7 @@ const SummaryForm: React.FC = () => {
             const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\/$/, '')}/api`;
 
             console.log('Calling API:', `${API_URL}/resume-builder/ai/improve-summary`);
-            console.log('Request body:', { summary });
+            console.log('Request body:', { summary, user_instruction: userInstruction || undefined });
 
             const response = await fetch(`${API_URL}/resume-builder/ai/improve-summary`, {
                 method: 'POST',
@@ -378,7 +400,7 @@ const SummaryForm: React.FC = () => {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${clerkToken}`,
                 },
-                body: JSON.stringify({ summary }),
+                body: JSON.stringify({ summary, user_instruction: userInstruction || undefined }),
             });
 
             console.log('Response status:', response.status);
@@ -394,6 +416,7 @@ const SummaryForm: React.FC = () => {
 
             if (data.success && data.data?.improved_summary) {
                 dispatch(updateSummary(data.data.improved_summary));
+                dispatch(setPreviewContent({ ...resumeContent, summary: data.data.improved_summary }));
             } else {
                 throw new Error('Invalid response from server');
             }
@@ -412,7 +435,7 @@ const SummaryForm: React.FC = () => {
             <div style={{ marginBottom: '12px', display: 'flex', justifyContent: 'flex-end' }}>
                 <button
                     type="button"
-                    onClick={handleAIMagic}
+                    onClick={() => setIsAiModalOpen(true)}
                     disabled={isGenerating}
                     style={{
                         display: 'flex',
@@ -499,6 +522,21 @@ const SummaryForm: React.FC = () => {
                     }
                 `}
             </style>
+
+            <AiInstructionModal
+                isOpen={isAiModalOpen}
+                title="AI Magic"
+                isSubmitting={isGenerating}
+                onClose={() => setIsAiModalOpen(false)}
+                onUseDefault={async () => {
+                    setIsAiModalOpen(false);
+                    await handleAIMagic();
+                }}
+                onAskAi={async (instruction) => {
+                    setIsAiModalOpen(false);
+                    await handleAIMagic(instruction);
+                }}
+            />
         </div>
     );
 };

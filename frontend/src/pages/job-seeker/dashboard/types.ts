@@ -45,6 +45,7 @@ export interface DashboardCareerDoc {
     updatedAt?: string;
     isDefault?: boolean;
     atsScore?: number;
+    previewText?: string;
 }
 
 export type FetchStatus = 'idle' | 'loading' | 'succeeded' | 'failed';

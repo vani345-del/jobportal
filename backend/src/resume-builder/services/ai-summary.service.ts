@@ -24,11 +24,11 @@ export class AiSummaryService {
     /**
      * Improve a resume summary using AI
      */
-    async improveSummary(summary: string): Promise<string> {
+    async improveSummary(summary: string, userInstruction?: string): Promise<string> {
         try {
             this.logger.log('Improving resume summary with AI');
 
-            const prompt = this.buildPrompt(summary);
+            const prompt = this.buildPrompt(summary, userInstruction);
 
             // Build API parameters based on model capabilities
             const apiParams: any = {
@@ -78,7 +78,11 @@ export class AiSummaryService {
         }
     }
 
-    private buildPrompt(summary: string): string {
+    private buildPrompt(summary: string, userInstruction?: string): string {
+        const instructionBlock = userInstruction && userInstruction.trim().length > 0
+            ? `\nAdditional user instruction (must follow this):\n${userInstruction.trim()}\n`
+            : '';
+
         return `Improve this resume professional summary to make it more compelling, concise, and impactful. 
 
 Current summary:
@@ -92,6 +96,7 @@ Requirements:
 - Maintain the original tone and career level
 - Remove any clichés or generic phrases
 - Make it ATS-friendly
+${instructionBlock}
 
 Return ONLY the improved summary text, nothing else.`;
     }
@@ -99,11 +104,11 @@ Return ONLY the improved summary text, nothing else.`;
     /**
      * Improve a resume experience description into bullet points using AI
      */
-    async improveExperience(description: string, role?: string, company?: string): Promise<string> {
+    async improveExperience(description: string, role?: string, company?: string, userInstruction?: string): Promise<string> {
         try {
             this.logger.log('Improving resume experience with AI');
 
-            const prompt = this.buildExperiencePrompt(description, role, company);
+            const prompt = this.buildExperiencePrompt(description, role, company, userInstruction);
 
             // Build API parameters based on model capabilities
             const apiParams: any = {
@@ -154,11 +159,14 @@ Return ONLY the improved summary text, nothing else.`;
         }
     }
 
-    private buildExperiencePrompt(description: string, role?: string, company?: string): string {
+    private buildExperiencePrompt(description: string, role?: string, company?: string, userInstruction?: string): string {
         const context: string[] = [];
         if (role) context.push(`Role: ${role}`);
         if (company) context.push(`Company: ${company}`);
         const contextString = context.length > 0 ? `\nContext:\n${context.join('\n')}\n` : '';
+        const instructionBlock = userInstruction && userInstruction.trim().length > 0
+            ? `\nAdditional user instruction (must follow this):\n${userInstruction.trim()}\n`
+            : '';
 
         return `Improve this work experience description to make it more compelling, concise, and impactful for ATS software. 
 ${contextString}
@@ -174,6 +182,7 @@ Requirements:
 - Include quantifiable achievements and metrics where possible.
 - Remove any clichés or generic phrases.
 - Try to output 3 to 6 distinct, well-crafted bullet points.
+${instructionBlock}
 
 Return ONLY the improved bullet points separated by newlines, nothing else.`;
     }
@@ -181,11 +190,11 @@ Return ONLY the improved bullet points separated by newlines, nothing else.`;
     /**
      * Improve a project description into bullet points using AI
      */
-    async improveProject(description: string, projectName?: string): Promise<string> {
+    async improveProject(description: string, projectName?: string, userInstruction?: string): Promise<string> {
         try {
             this.logger.log('Improving project description with AI');
 
-            const prompt = this.buildProjectPrompt(description, projectName);
+            const prompt = this.buildProjectPrompt(description, projectName, userInstruction);
 
             const apiParams: any = {
                 model: this.model,
@@ -232,8 +241,11 @@ Return ONLY the improved bullet points separated by newlines, nothing else.`;
         }
     }
 
-    private buildProjectPrompt(description: string, projectName?: string): string {
+    private buildProjectPrompt(description: string, projectName?: string, userInstruction?: string): string {
         const context = projectName ? `\nProject Name: ${projectName}\n` : '';
+        const instructionBlock = userInstruction && userInstruction.trim().length > 0
+            ? `\nAdditional user instruction (must follow this):\n${userInstruction.trim()}\n`
+            : '';
 
         return `Improve this project description to make it more compelling, concise, and impactful for a resume.
 ${context}
@@ -248,6 +260,7 @@ Requirements:
 - Use strong action verbs at the start of each bullet.
 - Include quantifiable results and metrics where possible.
 - Try to output 3 to 5 distinct, well-crafted bullet points.
+${instructionBlock}
 
 Return ONLY the improved bullet points separated by newlines, nothing else.`;
     }
@@ -255,11 +268,11 @@ Return ONLY the improved bullet points separated by newlines, nothing else.`;
     /**
      * Improve an education description using AI
      */
-    async improveEducation(description: string, degree?: string, institution?: string): Promise<string> {
+    async improveEducation(description: string, degree?: string, institution?: string, userInstruction?: string): Promise<string> {
         try {
             this.logger.log('Improving education description with AI');
 
-            const prompt = this.buildEducationPrompt(description, degree, institution);
+            const prompt = this.buildEducationPrompt(description, degree, institution, userInstruction);
 
             const apiParams: any = {
                 model: this.model,
@@ -303,11 +316,14 @@ Return ONLY the improved bullet points separated by newlines, nothing else.`;
         }
     }
 
-    private buildEducationPrompt(description: string, degree?: string, institution?: string): string {
+    private buildEducationPrompt(description: string, degree?: string, institution?: string, userInstruction?: string): string {
         const context: string[] = [];
         if (degree) context.push(`Degree: ${degree}`);
         if (institution) context.push(`Institution: ${institution}`);
         const contextString = context.length > 0 ? `\nContext:\n${context.join('\n')}\n` : '';
+        const instructionBlock = userInstruction && userInstruction.trim().length > 0
+            ? `\nAdditional user instruction (must follow this):\n${userInstruction.trim()}\n`
+            : '';
 
         return `Improve this education description to make it more compelling and impactful for a resume.
 ${contextString}
@@ -321,6 +337,7 @@ Requirements:
 - Highlight academic achievements, honors, relevant coursework, or activities.
 - Use strong, professional language.
 - Try to output 2 to 4 distinct, well-crafted bullet points.
+${instructionBlock}
 
 Return ONLY the improved bullet points separated by newlines, nothing else.`;
     }

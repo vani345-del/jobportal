@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import type { RootState, AppDispatch } from '../../../store';
+import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 
 import { SuccessToast } from '../my-jobs/components/SuccessToast';
 import {
@@ -13,7 +14,7 @@ import {
     selectHasUnsavedChanges,
     selectSaveError,
     setCompleteness,
-    setSaved,
+    clearSaveError,
     setPreviewContent,
     setPreviewLoading,
     type ResumeContent,
@@ -23,7 +24,7 @@ import {
     selectResumeTemplates,
     selectResumeTemplatesStatus,
 } from '../../../store/slices/resume-builder/templatesSlice';
-import { resumeBuilderApi } from './api/resumeBuilderApi';
+import { resumeBuilderApi, RESUME_AUTH_EXPIRED_EVENT } from './api/resumeBuilderApi';
 import { useAutoSave } from './hooks/useAutoSave';
 import { useEditHistory } from './hooks/useEditHistory';
 import { useCompletenessCalculator } from './hooks/useCompletenessCalculator';
@@ -58,6 +59,54 @@ const initialContent: ResumeContent = {
     publications: [],
 };
 
+const resolveHeadline = (resumeHeadline?: string | null, currentPosition?: string | null): string => {
+    const headline = (resumeHeadline || '').trim();
+    if (!headline || /^new resume$/i.test(headline) || /^untitled resume$/i.test(headline)) {
+        return (currentPosition || '').trim();
+    }
+    return headline;
+};
+
+const withCountryCode = (phone?: string | null): string => {
+    const raw = (phone || '').trim();
+    if (!raw) return '';
+    if (raw.startsWith('+')) return raw;
+
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return raw;
+
+    // Register phone input usually stores international digits without '+'
+    if (/^00\d+$/.test(raw)) {
+        return `+${raw.slice(2)}`;
+    }
+
+    // If a reasonably complete number is present, show it in international form
+    if (digits.length >= 8) {
+        return `+${digits}`;
+    }
+
+    return raw;
+};
+
+const normalizeEducationFromApi = (edu: any) => {
+    const rawDescription = (edu?.description || '').toString().trim();
+    const rawGpa = (edu?.gpa ?? '').toString().trim();
+    const inferredGpa = rawGpa || (/^gpa\s*[:\-]/i.test(rawDescription) ? rawDescription.replace(/^gpa\s*[:\-]?\s*/i, '') : '');
+    const cleanedDescription = /^gpa\s*[:\-]/i.test(rawDescription) ? '' : rawDescription;
+
+    return {
+        id: edu.id,
+        institution: edu.school_name || '',
+        degree: edu.degree || '',
+        field_of_study: edu.field_of_study?.name || edu.field_of_study || '',
+        start_date: edu.start_date || '',
+        end_date: edu.end_date || '',
+        gpa: inferredGpa,
+        location: edu.location || '',
+        description: cleanedDescription,
+    };
+};
+
 /**
  * ResumeEditor Page Component
  *
@@ -79,6 +128,8 @@ export const ResumeEditor: React.FC = () => {
     const [showLoadExampleModal, setShowLoadExampleModal] = useState(false);
     const [showVersionHistoryPanel, setShowVersionHistoryPanel] = useState(false);
     const [showMobileMenu, setShowMobileMenu] = useState(false);
+    const [isPreparingDownload, setIsPreparingDownload] = useState(false);
+    const [isSavingDraftManual, setIsSavingDraftManual] = useState(false);
     const mobileMenuRef = useRef<HTMLDivElement>(null);
 
 
@@ -112,6 +163,21 @@ export const ResumeEditor: React.FC = () => {
         }
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [showMobileMenu]);
+
+    // Redirect to login when repeated 401 responses indicate an expired session.
+    useEffect(() => {
+        const handleAuthExpired = () => {
+            setToast({ message: 'Session expired. Redirecting to login...', type: 'error' });
+            setTimeout(() => {
+                navigate('/login');
+            }, 900);
+        };
+
+        window.addEventListener(RESUME_AUTH_EXPIRED_EVENT, handleAuthExpired as EventListener);
+        return () => {
+            window.removeEventListener(RESUME_AUTH_EXPIRED_EVENT, handleAuthExpired as EventListener);
+        };
+    }, [navigate]);
 
 
 
@@ -174,8 +240,8 @@ export const ResumeEditor: React.FC = () => {
                         // Prefer resume-own columns; fall back to user profile only if resume column is empty
                         first_name: r.first_name || user.first_name || '',
                         last_name: r.last_name || user.last_name || '',
-                        headline: resume.headline || user.current_position || '',
-                        phone: r.mobile_no || user.contact_number || '',
+                        headline: resolveHeadline(resume.headline, user.current_position),
+                        phone: withCountryCode(r.mobile_no || user.contact_number || ''),
                         email: r.email || user.email || '',
                         linkedin: r.linkedin_url || user.linkedin_url || '',
                         github: r.github_url || user.github_url || '',
@@ -192,15 +258,7 @@ export const ResumeEditor: React.FC = () => {
                         is_current: exp.is_current || false,
                         description: exp.description || '',
                     })),
-                    educations: (resume.educations || []).map((edu: any) => ({
-                        id: edu.id,
-                        institution: edu.school_name || '',
-                        degree: edu.degree || '',
-                        field_of_study: edu.field_of_study?.name || edu.field_of_study || '',
-                        start_date: edu.start_date || '',
-                        end_date: edu.end_date || '',
-                        description: edu.description || '',
-                    })),
+                    educations: (resume.educations || []).map((edu: any) => normalizeEducationFromApi(edu)),
                     skills: resume.profile_skills?.map((s: any) => {
                         if (typeof s === 'string') {
                             return { name: s, category: 'Skills' };
@@ -371,8 +429,8 @@ export const ResumeEditor: React.FC = () => {
                     // Prefer resume-own columns; fall back to user profile only if resume column is empty
                     first_name: r.first_name || user.first_name || '',
                     last_name: r.last_name || user.last_name || '',
-                    headline: resume.headline || user.current_position || '',
-                    phone: r.mobile_no || user.contact_number || '',
+                    headline: resolveHeadline(resume.headline, user.current_position),
+                    phone: withCountryCode(r.mobile_no || user.contact_number || ''),
                     email: r.email || user.email || '',
                     linkedin: r.linkedin_url || user.linkedin_url || '',
                     github: r.github_url || user.github_url || '',
@@ -389,15 +447,7 @@ export const ResumeEditor: React.FC = () => {
                     is_current: exp.is_current || false,
                     description: exp.description || '',
                 })),
-                educations: (resume.educations || []).map((edu: any) => ({
-                    id: edu.id,
-                    institution: edu.school_name || '',
-                    degree: edu.degree || '',
-                    field_of_study: edu.field_of_study?.name || edu.field_of_study || '',
-                    start_date: edu.start_date || '',
-                    end_date: edu.end_date || '',
-                    description: edu.description || '',
-                })),
+                educations: (resume.educations || []).map((edu: any) => normalizeEducationFromApi(edu)),
                 skills: resume.profile_skills?.map((s: any) => {
                     if (typeof s === 'string') {
                         return { name: s, category: 'Skills' };
@@ -450,6 +500,19 @@ export const ResumeEditor: React.FC = () => {
         navigate('/resume-builder/templates');
     };
 
+    const handleSaveDraft = async () => {
+        if (isSavingDraftManual) return;
+        setIsSavingDraftManual(true);
+        try {
+            await triggerSave();
+            setToast({ message: 'Draft saved successfully', type: 'success' });
+        } catch {
+            setToast({ message: 'Failed to save draft. Please try again.', type: 'error' });
+        } finally {
+            setIsSavingDraftManual(false);
+        }
+    };
+
     // Loading state
     if (isLoading) {
         return (
@@ -484,6 +547,8 @@ export const ResumeEditor: React.FC = () => {
 
     return (
         <div className="resume-editor min-h-screen bg-white">
+            <DashboardNavbar />
+
             {/* Header Bar - Matching Cover Letter Editor */}
             <div style={{
                 background: 'white',
@@ -533,15 +598,8 @@ export const ResumeEditor: React.FC = () => {
                             <div className="desktop-header-buttons" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                 {/* Save Draft Button */}
                                 <button
-                                    onClick={async () => {
-                                        try {
-                                            await triggerSave();
-                                            setToast({ message: 'Draft saved successfully', type: 'success' });
-                                        } catch {
-                                            setToast({ message: 'Failed to save draft. Please try again.', type: 'error' });
-                                        }
-                                    }}
-                                    disabled={saveStatus === 'Saving...'}
+                                    onClick={handleSaveDraft}
+                                    disabled={saveStatus === 'Saving...' || isSavingDraftManual}
                                     style={{
                                         background: 'white',
                                         border: '1px solid #e5e7eb',
@@ -549,11 +607,11 @@ export const ResumeEditor: React.FC = () => {
                                         padding: '6px 16px',
                                         fontSize: '14px',
                                         fontWeight: 500,
-                                        cursor: saveStatus === 'Saving...' ? 'not-allowed' : 'pointer',
-                                        color: saveStatus === 'Saving...' ? '#9ca3af' : '#374151',
+                                        cursor: (saveStatus === 'Saving...' || isSavingDraftManual) ? 'not-allowed' : 'pointer',
+                                        color: (saveStatus === 'Saving...' || isSavingDraftManual) ? '#9ca3af' : '#374151',
                                     }}
                                 >
-                                    Save Draft
+                                    {isSavingDraftManual ? 'Saving Draft...' : 'Save Draft'}
                                 </button>
 
                                 {/* Save Version Button */}
@@ -643,7 +701,7 @@ export const ResumeEditor: React.FC = () => {
                                         overflow: 'hidden',
                                     }}>
                                         {[
-                                            { label: 'Save Draft', action: async () => { try { await triggerSave(); setToast({ message: 'Draft saved successfully', type: 'success' }); } catch { setToast({ message: 'Failed to save draft.', type: 'error' }); } } },
+                                            { label: 'Save Draft', action: handleSaveDraft },
                                             { label: 'Save Version', action: () => setShowSaveVersionModal(true) },
                                             { label: 'Load Examples', action: () => setShowLoadExampleModal(true) },
                                             { label: 'History', action: () => setShowVersionHistoryPanel(true) },
@@ -674,26 +732,29 @@ export const ResumeEditor: React.FC = () => {
                             {/* Download Button → navigates to styled download page */}
                             <button
                                 onClick={async () => {
-                                    if (hasUnsavedChanges) {
-                                        setToast({ message: 'Please refresh preview to save changes before download', type: 'error' });
+                                    if (isPreparingDownload) {
                                         return;
                                     }
+                                    setIsPreparingDownload(true);
                                     try {
                                         await triggerSave();
+                                        navigate(`/resume-builder/success/${id}`);
                                     } catch {
-                                        // proceed even if save fails
+                                        setToast({ message: 'Unable to save latest changes. Please try again before download.', type: 'error' });
+                                    } finally {
+                                        setIsPreparingDownload(false);
                                     }
-                                    navigate(`/resume-builder/success/${id}`);
                                 }}
+                                disabled={isPreparingDownload}
                                 style={{
-                                    background: '#10B981',
+                                    background: isPreparingDownload ? '#6ee7b7' : '#10B981',
                                     color: 'white',
                                     border: 'none',
                                     borderRadius: '6px',
                                     padding: '6px 16px',
                                     fontSize: '14px',
                                     fontWeight: 500,
-                                    cursor: 'pointer',
+                                    cursor: isPreparingDownload ? 'not-allowed' : 'pointer',
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: '6px',
@@ -701,10 +762,18 @@ export const ResumeEditor: React.FC = () => {
                                     whiteSpace: 'nowrap',
                                     flexShrink: 0,
                                 }}
-                                onMouseEnter={(e) => (e.currentTarget as HTMLElement).style.background = '#059669'}
-                                onMouseLeave={(e) => (e.currentTarget as HTMLElement).style.background = '#10B981'}
+                                onMouseEnter={(e) => {
+                                    if (!isPreparingDownload) {
+                                        (e.currentTarget as HTMLElement).style.background = '#059669';
+                                    }
+                                }}
+                                onMouseLeave={(e) => {
+                                    if (!isPreparingDownload) {
+                                        (e.currentTarget as HTMLElement).style.background = '#10B981';
+                                    }
+                                }}
                             >
-                                Download
+                                {isPreparingDownload ? 'Preparing...' : 'Download'}
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                                 </svg>
@@ -729,16 +798,20 @@ export const ResumeEditor: React.FC = () => {
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <button
-                            onClick={() => {
-                                dispatch(setSaved());
-                                triggerSave();
+                            onClick={async () => {
+                                dispatch(clearSaveError());
+                                try {
+                                    await triggerSave();
+                                } catch {
+                                    // Keep existing UX: errors are surfaced by save state and toast paths
+                                }
                             }}
                             className="rounded-md bg-red-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-600"
                         >
                             Retry
                         </button>
                         <button
-                            onClick={() => dispatch(setSaved())}
+                            onClick={() => dispatch(clearSaveError())}
                             style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', fontSize: '18px', lineHeight: 1, padding: '0 4px' }}
                             aria-label="Dismiss"
                         >
@@ -797,6 +870,27 @@ export const ResumeEditor: React.FC = () => {
                 />
             )}
 
+            {/* Full-page loading feedback for manual Save Draft */}
+            {isSavingDraftManual && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(255,255,255,0.7)',
+                        zIndex: 12000,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                    }}
+                    aria-live="polite"
+                >
+                    <div style={{ textAlign: 'center', color: '#111827' }}>
+                        <div className="mx-auto mb-3 h-10 w-10 animate-spin rounded-full border-4 border-gray-200 border-t-emerald-600" />
+                        <p style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>Saving your draft...</p>
+                    </div>
+                </div>
+            )}
+
             {/* Save Version Modal */}
             <SaveVersionModal
                 isOpen={showSaveVersionModal}
@@ -817,7 +911,6 @@ export const ResumeEditor: React.FC = () => {
                 resumeId={parseInt(id ?? '0', 10)}
                 templateId={templateId ?? 1}
                 triggerSave={triggerSave}
-                onRefreshPreview={handleRefreshPreview}
                 onSuccess={() => setToast({ message: 'Example loaded successfully', type: 'success' })}
                 onError={(warning) =>
                     setToast(

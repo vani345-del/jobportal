@@ -98,8 +98,11 @@ export default function UserSync() {
 
                     // Check if we should redirect to onboarding
                     const isOnboardingRoute = location.pathname.startsWith('/onboarding');
+                    const needsOnboarding = userData
+                        ? userData.onboardingCompleted !== true
+                        : Boolean(isNewUser);
 
-                    if ((isNewUser || (userData && !userData.onboardingCompleted)) && !isOnboardingRoute) {
+                    if (needsOnboarding && !isOnboardingRoute) {
                         console.log('[UserSync] Redirecting to onboarding step 1');
                         navigate('/onboarding/step-1', { replace: true });
                     }

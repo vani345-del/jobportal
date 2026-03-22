@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import type { AppDispatch, RootState } from '../../../../store';
@@ -45,7 +45,19 @@ const SaveVersionModal: React.FC<SaveVersionModalProps> = ({
     const [versionName, setVersionName] = useState('');
     const [versionDescription, setVersionDescription] = useState('');
     const [nameError, setNameError] = useState('');
+    const [submitError, setSubmitError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const lastSubmitClickRef = useRef(0);
+
+    const getFreshToken = async (): Promise<string | null> => {
+        try {
+            const fresh = await getToken({ skipCache: true } as any);
+            if (fresh) return fresh;
+        } catch {
+            // Fall through to default token retrieval.
+        }
+        return getToken();
+    };
 
     // Reset form when modal opens
     useEffect(() => {
@@ -53,6 +65,7 @@ const SaveVersionModal: React.FC<SaveVersionModalProps> = ({
             setVersionName('');
             setVersionDescription('');
             setNameError('');
+            setSubmitError('');
             setIsSubmitting(false);
         }
     }, [isOpen]);
@@ -60,28 +73,33 @@ const SaveVersionModal: React.FC<SaveVersionModalProps> = ({
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
+        // Guard against accidental rapid double-submit.
+        const now = Date.now();
+        if (isSubmitting || now - lastSubmitClickRef.current < 1500) {
+            return;
+        }
+        lastSubmitClickRef.current = now;
+
         if (!versionName.trim()) {
             setNameError('Version name is required');
             return;
         }
 
         setNameError('');
+        setSubmitError('');
+        setIsSubmitting(true);
 
         // Capture form values before closing
         const name = versionName.trim();
         const description = versionDescription.trim() || undefined;
 
-        // Close modal immediately — saving happens in the background
-        onClose();
-
-        // Run the save in the background (preview loading overlay will show via isSaving)
         try {
-            const token = await getToken();
+            const token = await getFreshToken();
             if (!token) throw new Error('No auth token');
 
-            // Flush any pending editor saves so the backend has the latest data
+            // Ensure backend has the latest working content before creating snapshot
             if (triggerSave) {
-                try { await triggerSave(); } catch { /* proceed anyway */ }
+                await triggerSave();
             }
 
             const result = await dispatch(
@@ -96,12 +114,22 @@ const SaveVersionModal: React.FC<SaveVersionModalProps> = ({
             );
 
             if (createVersion.fulfilled.match(result)) {
+                onClose();
                 onSuccess?.();
             } else {
+                setSubmitError('Could not save this version. Please try again.');
                 onError?.();
             }
-        } catch {
+        } catch (err: any) {
+            const message = String(err?.message || '').toLowerCase();
+            if (message.includes('expired') || message.includes('unauthorized') || message.includes('401')) {
+                setSubmitError('Your session expired. Please refresh the page and sign in again, then save version.');
+            } else {
+                setSubmitError('Could not save this version. Please check your connection and retry.');
+            }
             onError?.();
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -198,9 +226,9 @@ const SaveVersionModal: React.FC<SaveVersionModalProps> = ({
                         />
                     </div>
 
-                    {versionError && !nameError && (
+                    {(submitError || versionError) && !nameError && (
                         <p style={{ margin: '-12px 0 16px', fontSize: '13px', color: '#ef4444' }}>
-                            {versionError}
+                            {submitError || versionError}
                         </p>
                     )}
 

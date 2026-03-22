@@ -267,7 +267,8 @@ export const sampleResumeContents: ResumeContent[] = [
                 field_of_study: 'Information Technology',
                 start_date: '',
                 end_date: '',
-                description: 'GPA - 4.0',
+                gpa: '4.0',
+                description: '',
             },
         ],
         skills: [
@@ -368,7 +369,8 @@ export const sampleResumeContents: ResumeContent[] = [
                 field_of_study: 'Computer Science',
                 start_date: '',
                 end_date: '2023-05',
-                description: 'GPA: 3.70/4.0',
+                gpa: '3.70/4.0',
+                description: '',
             },
             {
                 institution: 'Sri Krishna College of Engineering and Technology',
@@ -376,7 +378,8 @@ export const sampleResumeContents: ResumeContent[] = [
                 field_of_study: 'Electronics and Communication',
                 start_date: '',
                 end_date: '2020-06',
-                description: 'GPA: 8.00/10.0',
+                gpa: '8.00/10.0',
+                description: '',
             },
         ],
         skills: [

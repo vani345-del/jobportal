@@ -3,6 +3,33 @@ import axios from 'axios';
 const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\/$/, '')}/api`;
 
+export const RESUME_AUTH_EXPIRED_EVENT = 'resume-builder:auth-expired';
+
+const resumeApi = axios.create();
+let recent401Timestamps: number[] = [];
+
+resumeApi.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (axios.isAxiosError(error) && error.response?.status === 401) {
+            const now = Date.now();
+            recent401Timestamps = recent401Timestamps.filter((ts) => now - ts < 30000);
+            recent401Timestamps.push(now);
+
+            // Emit only after repeated 401s to avoid redirecting on one-off failures.
+            if (recent401Timestamps.length >= 2 && typeof window !== 'undefined') {
+                window.dispatchEvent(
+                    new CustomEvent(RESUME_AUTH_EXPIRED_EVENT, {
+                        detail: { count: recent401Timestamps.length },
+                    })
+                );
+                recent401Timestamps = [];
+            }
+        }
+        return Promise.reject(error);
+    }
+);
+
 export interface CreateResumeDto {
     template_id: number;
     headline?: string;
@@ -91,8 +118,10 @@ export interface ResumeTemplate {
 export interface Resume {
     id: number;
     user_id: number;
+    template_id?: number;
     headline: string;
     about: string;
+    preview_text?: string;
     completeness_percent: number;
     is_default: boolean;
     is_manual: boolean;
@@ -181,8 +210,17 @@ export interface VersionListItem {
 export const resumeBuilderApi = {
     // Templates
     fetchTemplates: async (token: string) => {
-        return await axios.get<{ success: boolean; data: ResumeTemplate[] }>(
+        return await resumeApi.get<{ success: boolean; data: ResumeTemplate[] }>(
             `${API_URL}/resume-builder/templates`,
+            {
+                headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
+    fetchTemplateById: async (id: number, token: string) => {
+        return await resumeApi.get<{ success: boolean; data: ResumeTemplate }>(
+            `${API_URL}/resume-builder/templates/${id}`,
             {
                 headers: { Authorization: `Bearer ${token}` }
             }
@@ -191,7 +229,7 @@ export const resumeBuilderApi = {
 
     // Resumes CRUD
     createResume: async (dto: CreateResumeDto, token: string) => {
-        return await axios.post<{ success: boolean; data: Resume; message: string }>(
+        return await resumeApi.post<{ success: boolean; data: Resume; message: string }>(
             `${API_URL}/resume-builder/resumes`,
             dto,
             {
@@ -201,7 +239,7 @@ export const resumeBuilderApi = {
     },
 
     fetchUserResumes: async (token: string) => {
-        return await axios.get<{ success: boolean; data: Resume[] }>(
+        return await resumeApi.get<{ success: boolean; data: Resume[] }>(
             `${API_URL}/resume-builder/resumes`,
             {
                 headers: { Authorization: `Bearer ${token}` }
@@ -210,7 +248,7 @@ export const resumeBuilderApi = {
     },
 
     fetchResume: async (id: number, token: string) => {
-        return await axios.get<{ success: boolean; data: Resume }>(
+        return await resumeApi.get<{ success: boolean; data: Resume }>(
             `${API_URL}/resume-builder/resumes/${id}`,
             {
                 headers: { Authorization: `Bearer ${token}` }
@@ -219,7 +257,7 @@ export const resumeBuilderApi = {
     },
 
     updateResume: async (id: number, dto: UpdateResumeDto, token: string) => {
-        return await axios.put<{ success: boolean; data: Resume; message: string }>(
+        return await resumeApi.put<{ success: boolean; data: Resume; message: string }>(
             `${API_URL}/resume-builder/resumes/${id}`,
             dto,
             {
@@ -229,7 +267,7 @@ export const resumeBuilderApi = {
     },
 
     deleteResume: async (id: number, token: string) => {
-        return await axios.delete<{ success: boolean; message: string }>(
+        return await resumeApi.delete<{ success: boolean; message: string }>(
             `${API_URL}/resume-builder/resumes/${id}`,
             {
                 headers: { Authorization: `Bearer ${token}` }
@@ -239,7 +277,7 @@ export const resumeBuilderApi = {
 
     // Template switching
     switchTemplate: async (id: number, dto: SwitchTemplateDto, token: string) => {
-        return await axios.put<{ success: boolean; data: Resume; message: string }>(
+        return await resumeApi.put<{ success: boolean; data: Resume; message: string }>(
             `${API_URL}/resume-builder/resumes/${id}/template`,
             dto,
             {
@@ -250,7 +288,7 @@ export const resumeBuilderApi = {
 
     // Finish and download
     finishResume: async (id: number, token: string) => {
-        return await axios.post<{ success: boolean; data: Resume; message: string }>(
+        return await resumeApi.post<{ success: boolean; data: Resume; message: string }>(
             `${API_URL}/resume-builder/resumes/${id}/finish`,
             {},
             {
@@ -260,7 +298,7 @@ export const resumeBuilderApi = {
     },
 
     downloadPDF: async (id: number, token: string, font?: string) => {
-        return await axios.post(
+        return await resumeApi.post(
             `${API_URL}/resume-builder/resumes/${id}/download/pdf`,
             { font },
             {
@@ -271,7 +309,7 @@ export const resumeBuilderApi = {
     },
 
     downloadDOCX: async (id: number, token: string, font?: string) => {
-        return await axios.post(
+        return await resumeApi.post(
             `${API_URL}/resume-builder/resumes/${id}/download/docx`,
             { font },
             {
@@ -283,7 +321,7 @@ export const resumeBuilderApi = {
 
     // Job Optimizer endpoints
     optimizeResume: async (dto: OptimizeResumeDto, token: string) => {
-        return await axios.post<{ success: boolean; data: Resume; message: string }>(
+        return await resumeApi.post<{ success: boolean; data: Resume; message: string }>(
             `${API_URL}/resume-builder/optimize`,
             dto,
             {
@@ -293,7 +331,7 @@ export const resumeBuilderApi = {
     },
 
     fetchUserResumesForSelection: async (token: string) => {
-        return await axios.get<{ success: boolean; data: ResumeListItem[] }>(
+        return await resumeApi.get<{ success: boolean; data: ResumeListItem[] }>(
             `${API_URL}/resume-builder/resumes/list`,
             {
                 headers: { Authorization: `Bearer ${token}` }
@@ -309,7 +347,7 @@ export const resumeBuilderApi = {
     uploadResumeForOptimizer: async (file: File, token: string) => {
         const formData = new FormData();
         formData.append('file', file);
-        return await axios.post<{ success: boolean; data: any; message: string }>(
+        return await resumeApi.post<{ success: boolean; data: any; message: string }>(
             `${API_URL}/cover-letters/resumes/upload`,
             formData,
             {
@@ -323,7 +361,7 @@ export const resumeBuilderApi = {
 
     // Version control
     createVersion: async (resumeId: number, dto: CreateVersionApiDto, token: string) => {
-        return await axios.post<{ success: boolean; data: { id: number; version_name: string; created_on: string } }>(
+        return await resumeApi.post<{ success: boolean; data: { id: number; version_name: string; created_on: string } }>(
             `${API_URL}/resume-builder/resumes/${resumeId}/versions`,
             dto,
             { headers: { Authorization: `Bearer ${token}` } }
@@ -331,21 +369,21 @@ export const resumeBuilderApi = {
     },
 
     fetchVersions: async (resumeId: number, token: string) => {
-        return await axios.get<{ success: boolean; data: VersionListItem[] }>(
+        return await resumeApi.get<{ success: boolean; data: VersionListItem[] }>(
             `${API_URL}/resume-builder/resumes/${resumeId}/versions`,
             { headers: { Authorization: `Bearer ${token}` } }
         );
     },
 
     fetchVersionById: async (resumeId: number, versionId: number, token: string) => {
-        return await axios.get<{ success: boolean; data: any }>(
+        return await resumeApi.get<{ success: boolean; data: any }>(
             `${API_URL}/resume-builder/resumes/${resumeId}/versions/${versionId}`,
             { headers: { Authorization: `Bearer ${token}` } }
         );
     },
 
     updateVersion: async (resumeId: number, versionId: number, dto: UpdateVersionApiDto, token: string) => {
-        return await axios.put<{ success: boolean; data: { id: number; version_name: string; version_description: string | null } }>(
+        return await resumeApi.put<{ success: boolean; data: { id: number; version_name: string; version_description: string | null } }>(
             `${API_URL}/resume-builder/resumes/${resumeId}/versions/${versionId}`,
             dto,
             { headers: { Authorization: `Bearer ${token}` } }
@@ -353,7 +391,7 @@ export const resumeBuilderApi = {
     },
 
     deleteVersion: async (resumeId: number, versionId: number, token: string) => {
-        return await axios.delete<{ success: boolean; message: string }>(
+        return await resumeApi.delete<{ success: boolean; message: string }>(
             `${API_URL}/resume-builder/resumes/${resumeId}/versions/${versionId}`,
             { headers: { Authorization: `Bearer ${token}` } }
         );

@@ -91,6 +91,7 @@ export default function DashboardNavbar() {
 
     const profileMenuItems = [
         { label: 'Profile', path: '/profile', icon: User },
+        { label: 'My Vault', path: '/my-vault', icon: FileText },
         { label: 'Account Settings', path: '/account-settings', icon: Settings },
         { label: 'Billing', path: '/billing', icon: CreditCard },
         { label: 'Pricing', path: '/pricing', icon: DollarSign },

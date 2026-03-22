@@ -13,9 +13,10 @@ import {
     selectPreviewContent,
     selectIsPreviewLoading,
     selectSelectedFont,
+    selectTemplateId,
     selectHiddenSections,
+    selectSectionOrder,
     selectResumeId,
-    selectIsSaving,
     selectCompleteness,
     setSelectedFont,
     setTemplateId,
@@ -31,6 +32,106 @@ import { resumeBuilderApi } from '../api/resumeBuilderApi';
  */
 const A4_WIDTH = 794;
 const A4_HEIGHT = 1123;
+
+interface FontOption {
+    value: string;
+    name: string;
+    description: string;
+    atsLabel: 'Excellent ATS' | 'Good ATS';
+    familyType: 'Sans-serif' | 'Serif';
+    previewFamily: string;
+    importUrl?: string;
+}
+
+const FONT_OPTIONS: FontOption[] = [
+    {
+        value: 'Liberation Sans',
+        name: 'Liberation Sans',
+        description: 'Top ATS choice, Arial equivalent',
+        atsLabel: 'Excellent ATS',
+        familyType: 'Sans-serif',
+        previewFamily: '"Liberation Sans", Arial, sans-serif',
+    },
+    {
+        value: 'Noto Sans',
+        name: 'Noto Sans',
+        description: 'Default font, excellent for all ATS systems',
+        atsLabel: 'Excellent ATS',
+        familyType: 'Sans-serif',
+        previewFamily: '"Noto Sans", sans-serif',
+        importUrl: 'https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&display=swap',
+    },
+    {
+        value: 'DejaVu Sans',
+        name: 'DejaVu Sans',
+        description: 'Helvetica equivalent, clean and professional',
+        atsLabel: 'Excellent ATS',
+        familyType: 'Sans-serif',
+        previewFamily: '"DejaVu Sans", Helvetica, Arial, sans-serif',
+    },
+    {
+        value: 'Roboto',
+        name: 'Roboto',
+        description: 'Modern professional look, great readability',
+        atsLabel: 'Excellent ATS',
+        familyType: 'Sans-serif',
+        previewFamily: '"Roboto", sans-serif',
+        importUrl: 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap',
+    },
+    {
+        value: 'Liberation Serif',
+        name: 'Liberation Serif (Times New Roman equivalent)',
+        description: 'Times New Roman equivalent, traditional style',
+        atsLabel: 'Good ATS',
+        familyType: 'Serif',
+        previewFamily: '"Liberation Serif", "Times New Roman", serif',
+    },
+    {
+        value: 'Noto Serif',
+        name: 'Noto Serif',
+        description: 'Professional serif, conservative industries',
+        atsLabel: 'Good ATS',
+        familyType: 'Serif',
+        previewFamily: '"Noto Serif", serif',
+        importUrl: 'https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;700&display=swap',
+    },
+    {
+        value: 'DejaVu Serif',
+        name: 'DejaVu Serif',
+        description: 'Classic serif, traditional look',
+        atsLabel: 'Good ATS',
+        familyType: 'Serif',
+        previewFamily: '"DejaVu Serif", "Times New Roman", serif',
+    },
+    {
+        value: 'Latin Modern Roman',
+        name: 'Latin Modern Roman',
+        description: 'Classic LaTeX font, academic and professional',
+        atsLabel: 'Good ATS',
+        familyType: 'Serif',
+        previewFamily: '"Latin Modern Roman", "Times New Roman", serif',
+    },
+];
+
+const getFontOption = (font?: string): FontOption | undefined => {
+    return FONT_OPTIONS.find((item) => item.value === font);
+};
+
+const getFontImportCss = (font?: string): string => {
+    const option = getFontOption(font);
+    if (!option?.importUrl) return '';
+    return `@import url('${option.importUrl}');`;
+};
+
+const getFontFamilyCss = (font?: string): string => {
+    return getFontOption(font)?.previewFamily || 'Arial, sans-serif';
+};
+
+const FONT_IMPORTS_CSS = Array.from(
+    new Set(FONT_OPTIONS.map((font) => font.importUrl).filter(Boolean) as string[])
+)
+    .map((url) => `@import url('${url}');`)
+    .join('\n');
 
 interface PreviewPanelProps {
     /** Template HTML with {{placeholder}} syntax. If not provided, reads from Redux. */
@@ -83,35 +184,27 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     const [isAtsCardVisible, setIsAtsCardVisible] = useState(true);
     const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
     const [isSwitchingTemplate, setIsSwitchingTemplate] = useState(false);
+    const [isFontPickerOpen, setIsFontPickerOpen] = useState(false);
     const [atsWarning, setAtsWarning] = useState(false);
-
-    // Available fonts
-    const fonts = [
-        { name: 'Roboto', value: 'Roboto' },
-        { name: 'Arial', value: 'Arial' },
-        { name: 'Helvetica', value: 'Helvetica' },
-        { name: 'Times New Roman', value: 'Times New Roman' },
-        { name: 'Georgia', value: 'Georgia' },
-        { name: 'Open Sans', value: 'Open Sans' },
-        { name: 'Lato', value: 'Lato' },
-        { name: 'Montserrat', value: 'Montserrat' },
-    ];
+    const lastTemplateSwitchClickRef = useRef(0);
 
     // Read from Redux if props not provided
     const reduxContent = useSelector((state: RootState) => selectPreviewContent(state));
     const reduxSelectedFont = useSelector((state: RootState) => selectSelectedFont(state));
     const hiddenSections = useSelector((state: RootState) => selectHiddenSections(state));
+    const sectionOrder = useSelector((state: RootState) => selectSectionOrder(state));
     const templates = useSelector((state: RootState) => selectResumeTemplates(state));
     const templatesStatus = useSelector((state: RootState) => selectResumeTemplatesStatus(state));
     const isPreviewLoading = useSelector((state: RootState) => selectIsPreviewLoading(state));
+    const templateId = useSelector((state: RootState) => selectTemplateId(state));
     const resumeId = useSelector((state: RootState) => selectResumeId(state));
-    const isSaving = useSelector((state: RootState) => selectIsSaving(state));
     const completenessPercent = useSelector((state: RootState) => selectCompleteness(state));
 
     // Use props if provided, otherwise fall back to Redux
     const content = contentProp ?? reduxContent;
     const selectedFont = selectedFontProp ?? reduxSelectedFont;
     const templateHtml = templateHtmlProp ?? null;
+    const selectedFontOption = getFontOption(selectedFont) || FONT_OPTIONS[0];
 
     // Debug: Log content changes
     console.log('PreviewPanel - Content updated:', {
@@ -122,7 +215,14 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     });
 
     // Use the template renderer hook to get sanitized HTML with placeholders replaced
-    const { renderedHtml } = useTemplateRenderer(templateHtml, content, selectedFont, undefined, hiddenSections);
+    const { renderedHtml } = useTemplateRenderer(
+        templateHtml,
+        content,
+        selectedFont,
+        undefined,
+        hiddenSections,
+        sectionOrder,
+    );
 
     // Debug: Log rendered HTML
     console.log('PreviewPanel - Rendered HTML:', {
@@ -177,6 +277,13 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     }, [isTemplateModalOpen, templatesStatus, dispatch, getToken]);
 
     const handleTemplateSelect = async (templateId: number) => {
+        // Guard against accidental rapid double-clicks on template cards.
+        const now = Date.now();
+        if (isSwitchingTemplate || now - lastTemplateSwitchClickRef.current < 1500) {
+            return;
+        }
+        lastTemplateSwitchClickRef.current = now;
+
         try {
             console.log('Template selected:', templateId);
             setIsSwitchingTemplate(true);
@@ -243,17 +350,8 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         let result = renderedHtml;
 
         // Only import Roboto from Google Fonts if selected
-        const fontImport = selectedFont === 'Roboto'
-            ? '@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap");'
-            : '';
-
-        const fontFamilyMapping: Record<string, string> = {
-            'Roboto': '"Roboto", sans-serif',
-            'Arial': 'Arial, sans-serif',
-            'Times New Roman': '"Times New Roman", Times, serif',
-            'Helvetica': 'Helvetica, sans-serif',
-        };
-        const fontFamily = fontFamilyMapping[selectedFont] || `${selectedFont}, Arial, sans-serif`;
+        const fontImport = getFontImportCss(selectedFont);
+        const fontFamily = getFontFamilyCss(selectedFont);
 
         // Additional font override to ensure consistency
         const fontOverrideStyles = `
@@ -349,37 +447,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 position: 'relative',
             }}
         >
-            {/* Loading Spinner Overlay — covers the full visible area of the preview panel */}
-            {(isPreviewLoading || isSaving) && (
-                <div style={{
-                    position: 'sticky',
-                    top: 0,
-                    left: 0,
-                    width: '100%',
-                    height: 0,
-                    zIndex: 20,
-                    overflow: 'visible',
-                }}>
-                    <div style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: '100%',
-                        height: 'calc(100vh - 65px)',
-                        backgroundColor: 'rgba(243, 241, 228, 0.85)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '12px',
-                    }}>
-                        <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
-                        <span style={{ fontSize: '14px', color: '#6b7280', fontWeight: 500 }}>
-                            {isPreviewLoading ? 'Refreshing preview...' : 'Saving & updating preview...'}
-                        </span>
-                    </div>
-                </div>
-            )}
+            <style>{FONT_IMPORTS_CSS}</style>
 
             {/* ATS Score Card */}
             {isAtsCardVisible && (
@@ -492,31 +560,48 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
             }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, flexWrap: 'wrap' }}>
                     {/* Font Selection Dropdown */}
-                    <div className="relative" style={{ display: 'flex', alignItems: 'center', background: '#f9fafb', borderRadius: '6px', padding: '6px 12px', border: '1px solid #e5e7eb' }}>
-                        <span style={{ fontSize: '14px', fontWeight: 600, color: '#6b7280', marginRight: '8px' }}>Aa</span>
-                        <select
-                            value={selectedFont}
-                            onChange={(e) => dispatch(setSelectedFont(e.target.value))}
+                    <div style={{ position: 'relative' }}>
+                        <button
+                            type="button"
+                            onClick={() => setIsFontPickerOpen((prev) => !prev)}
                             style={{
-                                background: 'transparent',
-                                border: 'none',
-                                outline: 'none',
-                                fontSize: '13px',
-                                color: '#374151',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                background: '#f9fafb',
+                                borderRadius: '6px',
+                                padding: '6px 12px',
+                                border: '1px solid #e5e7eb',
                                 cursor: 'pointer',
-                                paddingRight: '8px',
-                                appearance: 'none', // hide default arrow to use custom styling or just rely on native
+                                maxWidth: '380px',
                             }}
+                            title="Choose resume font"
                         >
-                            {fonts.map(font => (
-                                <option key={font.value} value={font.value} style={{ fontFamily: font.value }}>
-                                    {font.name}
-                                </option>
-                            ))}
-                        </select>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2" style={{ pointerEvents: 'none' }}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                        </svg>
+                            <span style={{ fontSize: '14px', fontWeight: 600, color: '#6b7280' }}>Aa</span>
+                            <span style={{
+                                fontSize: '13px',
+                                color: '#111827',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                maxWidth: '280px',
+                            }}>
+                                {selectedFontOption.name}
+                            </span>
+                            <span style={{
+                                fontSize: '11px',
+                                color: selectedFontOption.atsLabel === 'Excellent ATS' ? '#166534' : '#1e40af',
+                                background: selectedFontOption.atsLabel === 'Excellent ATS' ? '#dcfce7' : '#dbeafe',
+                                padding: '2px 8px',
+                                borderRadius: '999px',
+                                fontWeight: 600,
+                            }}>
+                                {selectedFontOption.atsLabel}
+                            </span>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2" style={{ marginLeft: 'auto' }}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
                     </div>
 
                     {/* Change Template Button */}
@@ -615,6 +700,144 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 </div>
             </div>
 
+            {/* Centered Font Selection Modal */}
+            {isFontPickerOpen && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: 'rgba(15, 23, 42, 0.45)',
+                        zIndex: 10050,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '20px',
+                    }}
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) {
+                            setIsFontPickerOpen(false);
+                        }
+                    }}
+                >
+                    <div style={{
+                        width: 'min(920px, 95vw)',
+                        maxHeight: '84vh',
+                        background: '#fff',
+                        borderRadius: '14px',
+                        border: '1px solid #e5e7eb',
+                        boxShadow: '0 18px 40px rgba(0, 0, 0, 0.22)',
+                        overflow: 'hidden',
+                        display: 'flex',
+                        flexDirection: 'column',
+                    }}>
+                        <div style={{
+                            padding: '16px 18px',
+                            borderBottom: '1px solid #e5e7eb',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '10px',
+                            background: '#f8fafc',
+                        }}>
+                            <div>
+                                <div style={{ fontSize: '18px', fontWeight: 700, color: '#0f172a' }}>Choose Font Family</div>
+                                <div style={{ fontSize: '12px', color: '#64748b' }}>ATS-friendly fonts with live preview for resume and download.</div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setIsFontPickerOpen(false)}
+                                style={{
+                                    border: '1px solid #e2e8f0',
+                                    background: '#fff',
+                                    borderRadius: '8px',
+                                    padding: '6px 10px',
+                                    cursor: 'pointer',
+                                    color: '#475569',
+                                    fontWeight: 600,
+                                }}
+                            >
+                                Close
+                            </button>
+                        </div>
+
+                        <div style={{ padding: '14px 16px', overflowY: 'auto' }}>
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: '#111827', marginBottom: '8px' }}>Sans-serif Fonts (Best for ATS)</div>
+                            {FONT_OPTIONS.filter((font) => font.familyType === 'Sans-serif').map((font) => {
+                                const isSelected = selectedFont === font.value;
+                                return (
+                                    <button
+                                        key={font.value}
+                                        type="button"
+                                        onClick={() => {
+                                            dispatch(setSelectedFont(font.value));
+                                            setIsFontPickerOpen(false);
+                                        }}
+                                        style={{
+                                            width: '100%',
+                                            textAlign: 'left',
+                                            border: isSelected ? '2px solid #2563eb' : '1px solid #e5e7eb',
+                                            borderRadius: '10px',
+                                            padding: '10px 12px',
+                                            marginBottom: '8px',
+                                            background: isSelected ? '#eff6ff' : '#ffffff',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                                            <div style={{ fontSize: '14px', fontWeight: 700, color: '#111827' }}>{font.name}</div>
+                                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                <span style={{ fontSize: '11px', color: '#166534', background: '#dcfce7', padding: '2px 8px', borderRadius: '999px', fontWeight: 600 }}>{font.atsLabel}</span>
+                                                <span style={{ fontSize: '11px', color: '#6b7280' }}>{font.familyType}</span>
+                                            </div>
+                                        </div>
+                                        <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>{font.description}</div>
+                                        <div style={{ fontSize: '22px', lineHeight: 1.2, color: '#111827', marginTop: '6px', fontFamily: font.previewFamily }}>The quick brown fox jumps over the lazy dog</div>
+                                    </button>
+                                );
+                            })}
+
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: '#111827', margin: '12px 0 8px' }}>Serif Fonts (Traditional)</div>
+                            {FONT_OPTIONS.filter((font) => font.familyType === 'Serif').map((font) => {
+                                const isSelected = selectedFont === font.value;
+                                return (
+                                    <button
+                                        key={font.value}
+                                        type="button"
+                                        onClick={() => {
+                                            dispatch(setSelectedFont(font.value));
+                                            setIsFontPickerOpen(false);
+                                        }}
+                                        style={{
+                                            width: '100%',
+                                            textAlign: 'left',
+                                            border: isSelected ? '2px solid #2563eb' : '1px solid #e5e7eb',
+                                            borderRadius: '10px',
+                                            padding: '10px 12px',
+                                            marginBottom: '8px',
+                                            background: isSelected ? '#eff6ff' : '#ffffff',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                                            <div style={{ fontSize: '14px', fontWeight: 700, color: '#111827' }}>{font.name}</div>
+                                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                <span style={{ fontSize: '11px', color: '#1e40af', background: '#dbeafe', padding: '2px 8px', borderRadius: '999px', fontWeight: 600 }}>{font.atsLabel}</span>
+                                                <span style={{ fontSize: '11px', color: '#6b7280' }}>{font.familyType}</span>
+                                            </div>
+                                        </div>
+                                        <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>{font.description}</div>
+                                        <div style={{ fontSize: '22px', lineHeight: 1.2, color: '#111827', marginTop: '6px', fontFamily: font.previewFamily }}>The quick brown fox jumps over the lazy dog</div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Document Container with A4 Scaling */}
             <div style={{
                 display: 'flex',
@@ -622,6 +845,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 alignItems: 'flex-start',
                 padding: '32px',
                 backgroundColor: '#F3F1E4',
+                position: 'relative',
             }}>
                 <div style={{
                     width: A4_WIDTH,
@@ -634,7 +858,31 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     borderRadius: '4px',
                     overflow: 'hidden',
                     flexShrink: 0,
+                    position: 'relative',
                 }}>
+                    {/* Loading Spinner Overlay — covers only the resume card */}
+                    {isPreviewLoading && (
+                        <div style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            backgroundColor: 'rgba(255, 255, 255, 0.82)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '12px',
+                            zIndex: 10,
+                        }}>
+                            <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
+                            <span style={{ fontSize: '14px', color: '#6b7280', fontWeight: 500 }}>
+                                Refreshing preview...
+                            </span>
+                        </div>
+                    )}
+
                     <iframe
                         srcDoc={getIframeContent()}
                         title="Resume Preview"
@@ -739,21 +987,24 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                                     <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
                                 </div>
                             ) : templates.length > 0 ? (
-                                templates.map(template => (
+                                templates.map(template => {
+                                    const isActiveTemplate = Number(template.id) === Number(templateId);
+                                    return (
                                     <div key={template.id} style={{
-                                        border: '1px solid #e5e7eb',
+                                        border: isActiveTemplate ? '2px solid #10B981' : '1px solid #e5e7eb',
                                         borderRadius: '8px',
                                         overflow: 'hidden',
                                         opacity: isSwitchingTemplate ? 0.5 : 1,
-                                        pointerEvents: isSwitchingTemplate ? 'none' : 'auto'
+                                        pointerEvents: isSwitchingTemplate ? 'none' : 'auto',
+                                        boxShadow: isActiveTemplate ? '0 0 0 2px rgba(16, 185, 129, 0.15)' : 'none',
                                     }}>
                                         <TemplateCard
                                             template={template}
-                                            isSelected={false}
+                                            isSelected={isActiveTemplate}
                                             onClick={handleTemplateSelect}
                                         />
                                     </div>
-                                ))
+                                )})
                             ) : (
                                 <p style={{ gridColumn: '1 / -1', textAlign: 'center', color: '#6b7280', padding: '40px 0' }}>
                                     No templates found.

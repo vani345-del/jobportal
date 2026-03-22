@@ -11,12 +11,17 @@ import {
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
 import { AiSummaryService } from '../services/ai-summary.service';
 
-import { IsString, IsNotEmpty } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, MaxLength } from 'class-validator';
 
 class ImproveSummaryDto {
     @IsString()
     @IsNotEmpty()
     summary: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(1000)
+    user_instruction?: string;
 }
 
 class ImproveExperienceDto {
@@ -29,6 +34,11 @@ class ImproveExperienceDto {
 
     @IsString()
     company?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(1000)
+    user_instruction?: string;
 }
 
 class ImproveProjectDto {
@@ -38,6 +48,11 @@ class ImproveProjectDto {
 
     @IsString()
     project_name?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(1000)
+    user_instruction?: string;
 }
 
 class ImproveEducationDto {
@@ -50,6 +65,11 @@ class ImproveEducationDto {
 
     @IsString()
     institution?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(1000)
+    user_instruction?: string;
 }
 
 @Controller('resume-builder/ai')
@@ -79,7 +99,7 @@ export class AiResumeController {
                 throw new BadRequestException('Summary text is too long (max 2000 characters)');
             }
 
-            const improvedSummary = await this.aiSummaryService.improveSummary(dto.summary);
+            const improvedSummary = await this.aiSummaryService.improveSummary(dto.summary, dto.user_instruction);
 
             return {
                 success: true,
@@ -121,7 +141,12 @@ export class AiResumeController {
                 throw new BadRequestException('Description text is too long (max 5000 characters)');
             }
 
-            const improvedExperience = await this.aiSummaryService.improveExperience(dto.description, dto.role, dto.company);
+            const improvedExperience = await this.aiSummaryService.improveExperience(
+                dto.description,
+                dto.role,
+                dto.company,
+                dto.user_instruction,
+            );
 
             return {
                 success: true,
@@ -163,7 +188,11 @@ export class AiResumeController {
                 throw new BadRequestException('Description text is too long (max 5000 characters)');
             }
 
-            const improvedProject = await this.aiSummaryService.improveProject(dto.description, dto.project_name);
+            const improvedProject = await this.aiSummaryService.improveProject(
+                dto.description,
+                dto.project_name,
+                dto.user_instruction,
+            );
 
             return {
                 success: true,
@@ -205,7 +234,12 @@ export class AiResumeController {
                 throw new BadRequestException('Description text is too long (max 5000 characters)');
             }
 
-            const improvedEducation = await this.aiSummaryService.improveEducation(dto.description, dto.degree, dto.institution);
+            const improvedEducation = await this.aiSummaryService.improveEducation(
+                dto.description,
+                dto.degree,
+                dto.institution,
+                dto.user_instruction,
+            );
 
             return {
                 success: true,

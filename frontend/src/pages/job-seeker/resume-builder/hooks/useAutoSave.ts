@@ -249,13 +249,13 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
         if (!enabled || !resumeId) return;
 
         const intervalId = setInterval(() => {
-            if (contentRef.current && !isSavingRef.current) {
+            if (hasUnsavedChanges && contentRef.current && !isSavingRef.current) {
                 performSave();
             }
         }, 120000); // 2 minutes
 
         return () => clearInterval(intervalId);
-    }, [enabled, resumeId, performSave]);
+    }, [enabled, resumeId, performSave, hasUnsavedChanges]);
 
     // Cleanup retry timeout on unmount
     useEffect(() => {

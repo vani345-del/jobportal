@@ -19,6 +19,7 @@ import UserSync from './components/UserSync'
 import RequireOnboardingGuard from './components/guards/RequireOnboardingGuard'
 import OnboardingGuard from './components/guards/OnboardingGuard'
 import ProfilePage from './pages/job-seeker/ProfilePage'
+import MyVaultPage from './pages/job-seeker/MyVaultPage'
 import AccountSettings from './pages/job-seeker/AccountSettings'
 import PricingPage from './pages/job-seeker/pricing/PricingPage'
 import BillingPage from './pages/job-seeker/billing/BillingPage'
@@ -97,6 +98,7 @@ export default function App() {
               <Route path="/" element={<Home />} />
               <Route path="/dashboard" element={<ProtectedRoute><RequireOnboardingGuard><Dashboard /></RequireOnboardingGuard></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+              <Route path="/my-vault" element={<ProtectedRoute><MyVaultPage /></ProtectedRoute>} />
               <Route path="/account-settings" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
 
               {/* Pricing, Billing, Referrals Routes */}

@@ -29,6 +29,22 @@ import { ResumeListItemDto } from '../dto/resume-list-item.dto';
 import { CreateVersionDto } from '../dto/create-version.dto';
 import { UpdateVersionDto } from '../dto/update-version.dto';
 
+function normalizePreviewText(value?: string | null, maxLength = 280): string {
+    const cleaned = (value || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    if (!cleaned) return '';
+    return cleaned.length > maxLength ? `${cleaned.slice(0, maxLength - 1)}...` : cleaned;
+}
+
+function buildResumePreviewText(resume: {
+    headline?: string | null;
+    about?: string | null;
+    parsed_text?: string | null;
+}): string {
+    return normalizePreviewText(resume.about) || normalizePreviewText(resume.parsed_text) || normalizePreviewText(resume.headline) || '';
+}
+
 @Controller('resume-builder/resumes')
 @UseGuards(ClerkAuthGuard)
 export class ResumeBuilderController {
@@ -101,6 +117,7 @@ export class ResumeBuilderController {
                     id: resume.id,
                     headline: resume.headline,
                     file_name: resume.file_name,
+                    preview_text: buildResumePreviewText(resume),
                     completeness_percent: resume.completeness_percent,
                     is_default: resume.is_default,
                     is_manual: resume.is_manual,
@@ -237,11 +254,35 @@ export class ResumeBuilderController {
                 message: 'Resume updated successfully',
                 data: {
                     id: resume.id,
+                    user_id: resume.user_id,
                     headline: resume.headline,
                     about: resume.about,
                     template_id: resume.template_id,
                     completeness_percent: resume.completeness_percent,
+                    is_default: resume.is_default,
+                    is_manual: resume.is_manual,
+                    is_version: resume.is_version,
                     version: resume.version,
+                    status: resume.status || 'draft',
+                    pdf_path: resume.pdf_path,
+                    file_name: resume.file_name,
+                    parsed_text: resume.parsed_text,
+                    first_name: resume.first_name,
+                    last_name: resume.last_name,
+                    mobile_no: resume.mobile_no,
+                    email: resume.email,
+                    linkedin_url: resume.linkedin_url,
+                    github_url: resume.github_url,
+                    website_url: resume.website_url,
+                    city: resume.city,
+                    experiences: resume.experiences,
+                    educations: resume.educations,
+                    projects: resume.projects,
+                    certifications: resume.certifications,
+                    publications: resume.publications,
+                    profile_skills: resume.profile_skills,
+                    user: resume.user,
+                    created_at: resume.created_on,
                     updated_at: resume.updated_on,
                 },
             };

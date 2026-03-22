@@ -1,0 +1,201 @@
+import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ChevronLeft, FileUp, FileText, FileType2, Search } from 'lucide-react';
+import DashboardNavbar from '../../components/layout/DashboardNavbar';
+import { useCareerDocs } from './dashboard/hooks/useCareerDocs';
+import type { DashboardCareerDoc } from './dashboard/types';
+
+type FilterKey = 'all' | 'resume' | 'cover-letter';
+
+const formatDate = (value?: string) => {
+    if (!value) return '-';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '-';
+    return d.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
+};
+
+const routeForDoc = (doc: DashboardCareerDoc) => {
+    if (doc.type === 'resume') return `/resume-builder/editor/${doc.id}`;
+    return `/cover-letters/editor/${doc.id}`;
+};
+
+const badgeClassForType = (type: DashboardCareerDoc['type']) => {
+    if (type === 'resume') return 'bg-emerald-100 text-emerald-700 border-emerald-200';
+    return 'bg-sky-100 text-sky-700 border-sky-200';
+};
+
+const labelForType = (type: DashboardCareerDoc['type']) => {
+    if (type === 'resume') return 'Resume';
+    return 'Cover Letter';
+};
+
+const MyVaultPage: React.FC = () => {
+    const navigate = useNavigate();
+    const { data, loading, error, retry } = useCareerDocs();
+
+    const [filter, setFilter] = useState<FilterKey>('all');
+    const [query, setQuery] = useState('');
+
+    const allDocs = data ?? [];
+    const resumeCount = allDocs.filter((d) => d.type === 'resume').length;
+    const coverLetterCount = allDocs.filter((d) => d.type === 'cover-letter').length;
+
+    const filteredDocs = useMemo(() => {
+        const normalizedQuery = query.trim().toLowerCase();
+        return allDocs
+            .filter((d) => (filter === 'all' ? true : d.type === filter))
+            .filter((d) => !normalizedQuery || d.name.toLowerCase().includes(normalizedQuery))
+            .sort((a, b) => {
+                const aTs = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+                const bTs = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+                return bTs - aTs;
+            });
+    }, [allDocs, filter, query]);
+
+    const folders = [
+        { key: 'all' as const, label: 'All Documents', count: allDocs.length },
+        { key: 'resume' as const, label: 'Resumes', count: resumeCount },
+        { key: 'cover-letter' as const, label: 'Cover Letters', count: coverLetterCount },
+    ];
+
+    return (
+        <div className="min-h-screen bg-[#F3F1E4]">
+            <DashboardNavbar />
+
+            <main className="max-w-[1400px] xl:max-w-[1680px] mx-auto px-4 lg:px-8 py-8">
+                <button
+                    onClick={() => navigate('/dashboard')}
+                    className="flex items-center gap-1 text-sm font-semibold text-gray-700 hover:text-gray-900"
+                >
+                    <ChevronLeft size={18} /> Back to Dashboard
+                </button>
+
+                <div className="mt-4 mb-6">
+                    <h1 className="text-4xl font-extrabold text-gray-900">My Vault</h1>
+                    <p className="text-sm text-gray-500 mt-1">Manage your resumes and cover letters in one place.</p>
+                </div>
+
+                <section className="bg-white/75 border border-gray-200 rounded-2xl p-4 md:p-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-5">
+                        <aside className="bg-white border border-gray-200 rounded-xl p-3">
+                            <p className="text-lg font-bold text-gray-800 mb-3">Our folder</p>
+                            <div className="space-y-2">
+                                {folders.map((item) => {
+                                    const active = filter === item.key;
+                                    return (
+                                        <button
+                                            key={item.key}
+                                            type="button"
+                                            onClick={() => setFilter(item.key)}
+                                            className={`w-full flex items-center justify-between rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors ${
+                                                active
+                                                    ? 'bg-[#059669] text-white border-[#059669]'
+                                                    : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                                            }`}
+                                        >
+                                            <span>{item.label}</span>
+                                            <span className={`rounded-full px-2 py-0.5 text-xs ${active ? 'bg-white/25' : 'bg-gray-100 text-gray-700'}`}>
+                                                {item.count}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </aside>
+
+                        <div className="space-y-4">
+                            <div className="rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/30 p-7 text-center">
+                                <div className="mx-auto w-10 h-10 rounded-full bg-white border border-emerald-200 flex items-center justify-center mb-2">
+                                    <FileUp size={20} className="text-emerald-600" />
+                                </div>
+                                <p className="text-sm text-emerald-700 font-medium">Drag and drop your resume here, or click to create one</p>
+                                <div className="mt-3 flex items-center justify-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate('/resume-builder/templates')}
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 border border-emerald-300 bg-white rounded-full px-3 py-1"
+                                    >
+                                        <FileText size={13} /> PDF/Resume
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate('/cover-letters')}
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 border border-emerald-300 bg-white rounded-full px-3 py-1"
+                                    >
+                                        <FileType2 size={13} /> Cover Letter
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="relative max-w-sm">
+                                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                                <input
+                                    value={query}
+                                    onChange={(e) => setQuery(e.target.value)}
+                                    placeholder="Search documents"
+                                    className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300"
+                                />
+                            </div>
+
+                            <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
+                                <div className="grid grid-cols-[minmax(220px,1.6fr)_130px_130px_130px] gap-2 px-4 py-3 bg-gray-50 border-b border-gray-200 text-xs font-bold uppercase tracking-wide text-gray-500">
+                                    <span>Name</span>
+                                    <span>Type</span>
+                                    <span>Date Added</span>
+                                    <span className="text-right">Action</span>
+                                </div>
+
+                                {loading && (
+                                    <div className="p-6 text-sm text-gray-500">Loading documents...</div>
+                                )}
+
+                                {error && !loading && (
+                                    <div className="p-6 text-sm text-red-600">
+                                        <p>{error}</p>
+                                        <button type="button" onClick={retry} className="mt-2 text-xs font-semibold text-emerald-700 underline">
+                                            Retry
+                                        </button>
+                                    </div>
+                                )}
+
+                                {!loading && !error && filteredDocs.length === 0 && (
+                                    <div className="p-6 text-sm text-gray-500">No documents found.</div>
+                                )}
+
+                                {!loading && !error && filteredDocs.length > 0 && (
+                                    <div className="divide-y divide-gray-100">
+                                        {filteredDocs.map((doc) => (
+                                            <div key={`${doc.type}-${doc.id}`} className="grid grid-cols-[minmax(220px,1.6fr)_130px_130px_130px] gap-2 px-4 py-3 items-center">
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-semibold text-gray-900 truncate">{doc.name}</p>
+                                                    {doc.isDefault && <span className="text-[11px] text-emerald-600 font-semibold">Default</span>}
+                                                </div>
+                                                <div>
+                                                    <span className={`inline-block border rounded-full px-2.5 py-1 text-[11px] font-semibold ${badgeClassForType(doc.type)}`}>
+                                                        {labelForType(doc.type)}
+                                                    </span>
+                                                </div>
+                                                <div className="text-sm text-gray-600">{formatDate(doc.updatedAt)}</div>
+                                                <div className="text-right">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => navigate(routeForDoc(doc))}
+                                                        className="text-xs font-semibold px-3 py-1.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                                    >
+                                                        Open
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    );
+};
+
+export default MyVaultPage;
