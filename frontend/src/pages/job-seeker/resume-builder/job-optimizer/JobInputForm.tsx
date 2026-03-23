@@ -34,7 +34,7 @@ import { resumeBuilderApi } from '../api/resumeBuilderApi';
  *
  * Two entry points:
  *   1. Manual  → user navigates from Resume Builder landing, fills in everything
- *   2. Job-card → redirected with ?jobId=...&jobTitle=...&jobDescription=...&trackedJobId=..., fields auto-filled
+ *   2. Job-card → redirected with lightweight ids (?jobId=...&trackedJobId=...), fields are hydrated from tracked cp.jobs data
  */
 
 const STEP_IMAGES = {
@@ -146,21 +146,19 @@ const JobInputForm: React.FC = () => {
         })();
     }, [dispatch, getToken]);
 
-    /* ── Auto-fill from URL / location.state / Redux / tracked cp.jobs row ── */
+    /* ── Auto-fill from location.state / Redux / tracked cp.jobs row ── */
     useEffect(() => {
         let isMounted = true;
 
         const hydrate = async () => {
-            const urlTitle = searchParams.get('jobTitle') || '';
-            const urlDesc = searchParams.get('jobDescription') || '';
             const jobId = searchParams.get('jobId');
             const stateData = location.state as { jobTitle?: string; jobDescription?: string; resumeId?: number } | null;
             const stateTitle = stateData?.jobTitle || '';
             const stateDesc = stateData?.jobDescription || '';
             const stateResumeId = stateData?.resumeId;
 
-            const initialTitle = urlTitle || stateTitle || (jobId && selectedJob ? (selectedJob.job_title || '') : '');
-            const initialDescription = urlDesc || stateDesc || (jobId && selectedJob ? (selectedJob.job_description || '') : '');
+            const initialTitle = stateTitle || (jobId && selectedJob ? (selectedJob.job_title || '') : '');
+            const initialDescription = stateDesc || (jobId && selectedJob ? (selectedJob.job_description || '') : '');
 
             if (initialTitle) {
                 setJobTitle((prev) => prev || initialTitle);

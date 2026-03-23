@@ -91,9 +91,7 @@ export default function JobCard({ job }: JobCardProps) {
         const trackedJobId = tracked?.id ? Number(tracked.id) : null;
 
         const params = new URLSearchParams({
-            jobId: encodeId(numericId),
-            jobTitle: job.role || job.job_title || '',
-            jobDescription: job.jobDescription || job.job_description || ''
+            jobId: encodeId(numericId)
         });
         if (trackedJobId) {
             params.set('trackedJobId', String(trackedJobId));

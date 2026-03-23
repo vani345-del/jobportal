@@ -85,9 +85,7 @@ export default function JobPage() {
         const rawJobId = Number(job._rawId || job.id);
 
         const params = new URLSearchParams({
-            jobId: encodeId(rawJobId),
-            jobTitle: job.role || job.job_title || '',
-            jobDescription: job.jobDescription || job.job_description || ''
+            jobId: encodeId(rawJobId)
         });
         navigate(`/resume-builder/job-optimizer/input?${params.toString()}`);
     };

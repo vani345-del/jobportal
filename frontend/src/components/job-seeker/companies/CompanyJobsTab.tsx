@@ -191,8 +191,6 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
 
         const params = new URLSearchParams({
             jobId: encodeId(numericId),
-            jobTitle: jobTitle,
-            jobDescription: job.jobDescription || job.job_description || job.description || '',
         });
         if (trackedJobId) {
             params.set('trackedJobId', String(trackedJobId));

@@ -585,9 +585,7 @@ export default function JobDetailsPage() {
 
         // Navigate to Job Optimizer input page with job data via URL params
         const params = new URLSearchParams({
-            jobId: encodeId(selectedJob.id),
-            jobTitle: selectedJob.job_title || '',
-            jobDescription: selectedJob.job_description || ''
+            jobId: encodeId(selectedJob.id)
         });
 
         if (trackedJobId) {
