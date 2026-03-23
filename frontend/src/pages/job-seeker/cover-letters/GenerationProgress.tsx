@@ -113,7 +113,9 @@ export const GenerationProgress: React.FC = () => {
                     const existing = existingResponse?.data?.data;
                     if (existing?.exists && existing.cover_letter?.id) {
                         dispatch(resetWizard());
-                        navigate(`/cover-letters/editor/${existing.cover_letter.id}`);
+                        navigate(`/cover-letters/editor/${existing.cover_letter.id}`, {
+                            state: { fromExistingCoverLetterByJob: true },
+                        });
                         return;
                     }
                 }

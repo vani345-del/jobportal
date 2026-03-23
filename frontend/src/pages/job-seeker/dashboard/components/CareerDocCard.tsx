@@ -135,15 +135,16 @@ export function CareerDocPlaceholderCard({
     const actionLabel = isResume ? 'Create Resume' : 'Generate Cover Letter';
 
     return (
-        <div className="bg-white rounded-2xl border border-dashed border-gray-300 shadow-sm overflow-hidden flex flex-col">
-            {/* Preview area */}
-            <div className="relative bg-gray-50 flex-1 min-h-[200px] flex flex-col items-center justify-center gap-3 border-b border-gray-100 px-6 py-8">
-                <div className="w-16 h-20 bg-white border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center">
-                    <FilePlus size={24} className="text-gray-300" />
+        <div className="bg-white rounded-xl border border-dashed border-gray-300 shadow-sm overflow-hidden flex flex-col">
+            <div className="p-3 border-b border-gray-100">
+                <div className="relative mx-auto w-full max-w-62.5 aspect-3/4 bg-gray-50 border border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center gap-3">
+                    <div className="w-16 h-20 bg-white border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center">
+                        <FilePlus size={24} className="text-gray-300" />
+                    </div>
+                    <p className="text-[12px] text-gray-400 font-medium text-center">
+                        No {label} yet
+                    </p>
                 </div>
-                <p className="text-[12px] text-gray-400 font-medium text-center">
-                    No {label} yet
-                </p>
             </div>
 
             {/* Info */}
@@ -158,7 +159,7 @@ export function CareerDocPlaceholderCard({
                 </div>
                 <button
                     onClick={() => navigate(route)}
-                    className="shrink-0 ml-3 bg-[#059669] text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg hover:bg-[#047857] transition-colors"
+                    className="shrink-0 ml-3 bg-panda-green text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg hover:bg-[#047857] transition-colors"
                 >
                     {actionLabel}
                 </button>
@@ -289,10 +290,10 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                         navigate(route);
                     }
                 }}
-                className="bg-white rounded-md border border-gray-200 p-4 hover:shadow-md transition-all cursor-pointer"
+                className="bg-white rounded-xl border border-gray-200 p-3 hover:shadow-md transition-all cursor-pointer"
             >
                 <div className="flex items-center gap-3 mb-2">
-                    <h4 className="text-[18px] font-bold text-gray-900 truncate flex-1">
+                    <h4 className="text-[15px] font-bold text-gray-900 truncate flex-1">
                         {name}
                     </h4>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#e0fbf1] text-[#10b981]">
@@ -300,11 +301,11 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                     </span>
                 </div>
 
-                <p className="text-[14px] leading-relaxed text-gray-500">
+                <p className="text-[12px] leading-relaxed text-gray-500">
                     {formattedDate || 'Updated recently'}
                 </p>
 
-                <div ref={previewContainerRef} className="relative mt-4 w-full aspect-[793/1122] bg-white rounded-md border border-gray-200 overflow-hidden">
+                <div ref={previewContainerRef} className="relative mt-3 mx-auto w-full max-w-62.5 aspect-3/4 bg-white rounded-lg border border-gray-200 overflow-hidden">
                     {renderedHtml ? (
                         <iframe
                             srcDoc={renderedHtml}
@@ -327,7 +328,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                     )}
 
                     {isDefault && (
-                        <span className="absolute top-2 right-2 bg-[#059669] text-white text-[10px] font-bold px-2 py-0.5 rounded-md z-10">
+                        <span className="absolute top-2 right-2 bg-panda-green text-white text-[10px] font-bold px-2 py-0.5 rounded-md z-10">
                             Default
                         </span>
                     )}
@@ -335,7 +336,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
 
                 {atsScore != null && (
                     <div className="mt-3">
-                        <span className="bg-[#ECFDF5] text-[#059669] text-[10px] font-bold px-2.5 py-1 rounded-full border border-[#D1FAE5]">
+                        <span className="bg-[#ECFDF5] text-panda-green text-[10px] font-bold px-2.5 py-1 rounded-full border border-[#D1FAE5]">
                             Resume Score: {atsScore}%
                         </span>
                     </div>
@@ -356,12 +357,10 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                     navigate(route);
                 }
             }}
-            className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer group overflow-hidden flex flex-col"
+            className="bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer group overflow-hidden flex flex-col"
         >
-            {/* Document preview */}
-            <div className="relative bg-[#F8F9FA] flex-1 min-h-[200px] flex items-center justify-center border-b border-gray-100 px-8 py-6">
-                {/* Paper mock — fills more of the card */}
-                <div className="w-full max-w-[176px] bg-white border border-gray-200 rounded-lg shadow-md p-3.5 flex flex-col gap-2">
+            <div className="p-3 border-b border-gray-100">
+                <div className="relative mx-auto w-full max-w-62.5 aspect-3/4 bg-[#F8F9FA] border border-gray-200 rounded-lg shadow-sm p-3.5 flex flex-col gap-2 overflow-hidden">
                     {/* Header */}
                     <div className="flex flex-col gap-1 border-b border-gray-100 pb-2 mb-1">
                         <p className="text-[8px] font-bold tracking-wide text-gray-700 uppercase truncate">
@@ -401,7 +400,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
 
                 {/* Default badge */}
                 {isDefault && (
-                    <span className="absolute top-3 right-3 bg-[#059669] text-white text-[10px] font-bold px-2.5 py-1 rounded-md">
+                    <span className="absolute top-3 right-3 bg-panda-green text-white text-[10px] font-bold px-2.5 py-1 rounded-md">
                         Default
                     </span>
                 )}
@@ -410,7 +409,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
             {/* Info */}
             <div className="p-4">
                 <div className="flex items-start justify-between mb-1">
-                    <h4 className="font-bold text-sm text-gray-900 truncate flex-1 uppercase tracking-wide group-hover:text-[#059669] transition-colors">
+                    <h4 className="font-bold text-sm text-gray-900 truncate flex-1 uppercase tracking-wide group-hover:text-panda-green transition-colors">
                         {name}
                     </h4>
                     <button
@@ -424,11 +423,11 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                     <p className="text-[11px] text-gray-400 mb-2">{formattedDate}</p>
                 )}
                 {atsScore != null ? (
-                    <span className="bg-[#ECFDF5] text-[#059669] text-[10px] font-bold px-2.5 py-1 rounded-full border border-[#D1FAE5]">
+                    <span className="bg-[#ECFDF5] text-panda-green text-[10px] font-bold px-2.5 py-1 rounded-full border border-[#D1FAE5]">
                         Resume Score: {atsScore}%
                     </span>
                 ) : (
-                    <span className="bg-[#ECFDF5] text-[#059669] text-[10px] font-bold px-2.5 py-1 rounded-full border border-[#D1FAE5]">
+                    <span className="bg-[#ECFDF5] text-panda-green text-[10px] font-bold px-2.5 py-1 rounded-full border border-[#D1FAE5]">
                         {typeLabel}
                     </span>
                 )}

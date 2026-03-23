@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import {
@@ -30,6 +30,7 @@ import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 export const CoverLetterEditor: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const location = useLocation();
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
 
@@ -49,6 +50,9 @@ export const CoverLetterEditor: React.FC = () => {
     const [showDownloadMenu, setShowDownloadMenu] = useState(false);
     const [selectedFont, setSelectedFont] = useState('Noto Sans');
     const downloadMenuRef = useRef<HTMLDivElement>(null);
+    const [showExistingMessage, setShowExistingMessage] = useState(
+        Boolean((location.state as { fromExistingCoverLetterByJob?: boolean } | null)?.fromExistingCoverLetterByJob)
+    );
 
     // Undo/Redo history
     const historyRef = useRef<Record<string, string>[]>([]);
@@ -596,6 +600,23 @@ export const CoverLetterEditor: React.FC = () => {
                     </div>
                 </div>
             </div>
+
+            {showExistingMessage && (
+                <div className="border-b border-emerald-200 bg-emerald-50 px-4 py-3">
+                    <div className="mx-auto flex w-full max-w-[1920px] items-center justify-between gap-4">
+                        <p className="text-sm font-semibold text-emerald-900">
+                            You already created this cover letter for this job. We opened your existing one.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => setShowExistingMessage(false)}
+                            className="rounded-md border border-emerald-300 bg-white px-3 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                        >
+                            Dismiss
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {/* Editor Layout — Two Column */}
             <div style={{ width: '100%', height: 'calc(100vh - 145px)', overflow: 'hidden' }}>

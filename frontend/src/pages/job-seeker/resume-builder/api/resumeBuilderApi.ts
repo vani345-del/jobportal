@@ -191,6 +191,10 @@ export interface ExistingOptimizationResponse {
     } | null;
 }
 
+export interface OptimizedResumeResponse extends Resume {
+    reused_existing?: boolean;
+}
+
 export interface DefaultResumeTemplateResponse {
     default_resume_template_id: number | null;
 }
@@ -370,7 +374,7 @@ export const resumeBuilderApi = {
 
     // Job Optimizer endpoints
     optimizeResume: async (dto: OptimizeResumeDto, token: string) => {
-        return await resumeApi.post<{ success: boolean; data: Resume; message: string }>(
+        return await resumeApi.post<{ success: boolean; data: OptimizedResumeResponse; message: string }>(
             `${API_URL}/resume-builder/optimize`,
             dto,
             {

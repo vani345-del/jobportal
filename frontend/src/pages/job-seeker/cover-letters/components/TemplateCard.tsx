@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { CoverLetterTemplate } from '../../../../store/slices/cover-letters/templatesSlice';
 
 interface TemplateCardProps {
@@ -116,6 +116,8 @@ const fillTemplateWithSampleData = (htmlCode: string, templateType: string, isMo
 
 export const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = false, onUse }) => {
     const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+    const previewContainerRef = useRef<HTMLDivElement | null>(null);
+    const [previewScale, setPreviewScale] = useState(0.3);
 
     useEffect(() => {
         const handleResize = () => setIsMobile(window.innerWidth < 768);
@@ -123,18 +125,38 @@ export const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected
         return () => window.removeEventListener('resize', handleResize);
     }, []);
 
+    useEffect(() => {
+        const el = previewContainerRef.current;
+        if (!el) return;
+
+        const baseWidth = 793;
+        const resize = () => {
+            const availableWidth = el.clientWidth - 20;
+            const scale = availableWidth / baseWidth;
+            if (Number.isFinite(scale) && scale > 0) {
+                setPreviewScale(scale);
+            }
+        };
+
+        resize();
+        const observer = new ResizeObserver(resize);
+        observer.observe(el);
+
+        return () => observer.disconnect();
+    }, []);
+
     return (
         <div style={{ display: 'flex', flexDirection: 'column' }}>
             {/* Card — same flat style as dashboard */}
             <div style={{
-                aspectRatio: '1 / 1.35',
+                aspectRatio: '3 / 4',
                 background: '#fff',
                 overflow: 'hidden',
                 position: 'relative',
                 boxShadow: isSelected
                     ? '0 0 0 3px #10B981, 0 1px 4px rgba(0,0,0,0.06)'
                     : '0 1px 4px rgba(0,0,0,0.06)',
-                borderRadius: '2px',
+                borderRadius: '12px',
                 transition: 'box-shadow 0.2s',
                 cursor: 'pointer',
             }} onClick={() => onUse(template.id)}>
@@ -147,24 +169,39 @@ export const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected
                     />
                 ) : (
                     <>
-                        <iframe
-                            srcDoc={fillTemplateWithSampleData(template.html_code, template.template_type, isMobile)}
-                            title={template.name}
-                            sandbox="allow-same-origin"
+                        <div
+                            ref={previewContainerRef}
                             style={{
                                 position: 'absolute',
-                                top: 0,
-                                left: 0,
-                                width: '263%',
-                                height: '263%',
-                                border: 'none',
-                                pointerEvents: 'none',
-                                background: 'white',
-                                transform: 'scale(0.38)',
-                                transformOrigin: 'top left',
+                                top: '10px',
+                                left: '10px',
+                                right: '14px',
+                                bottom: '64px',
                                 overflow: 'hidden',
+                                borderRadius: '8px',
+                                border: '1px solid #EEF2F7',
+                                background: '#fff',
                             }}
-                        />
+                        >
+                            <iframe
+                                srcDoc={fillTemplateWithSampleData(template.html_code, template.template_type, isMobile)}
+                                title={template.name}
+                                sandbox="allow-same-origin"
+                                style={{
+                                    position: 'absolute',
+                                    top: 0,
+                                    left: 0,
+                                    width: '793px',
+                                    height: '1122px',
+                                    border: 'none',
+                                    pointerEvents: 'none',
+                                    background: 'white',
+                                    transform: `scale(${previewScale})`,
+                                    transformOrigin: 'top left',
+                                    overflow: 'hidden',
+                                }}
+                            />
+                        </div>
                         <div style={{ position: 'absolute', inset: 0, background: 'transparent' }} />
                     </>
                 )}

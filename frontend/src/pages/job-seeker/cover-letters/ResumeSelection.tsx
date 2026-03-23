@@ -1,8 +1,11 @@
-﻿import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import { resumeBuilderApi, type Resume as BuilderResume } from '../resume-builder/api/resumeBuilderApi';
+import { useTemplateRenderer } from '../resume-builder/hooks/useTemplateRenderer';
+import type { ResumeContent } from '../resume-builder/types';
 import {
     fetchResumes,
     uploadResume,
@@ -21,6 +24,184 @@ import {
 import { WizardNavigation } from './components/WizardNavigation';
 import { useWizardNavigation } from './hooks/useWizardNavigation';
 import type { AppDispatch } from '../../../store';
+
+const mapResumeToContent = (resume: BuilderResume | null, fallbackName: string): ResumeContent | null => {
+    if (!resume) return null;
+
+    const user = (resume.user || {}) as any;
+    const r = resume as any;
+    const safeHeadline = resume.headline || fallbackName || '';
+
+    return {
+        personal_info: {
+            first_name: r.first_name || user.first_name || '',
+            last_name: r.last_name || user.last_name || '',
+            headline: safeHeadline,
+            phone: r.mobile_no || user.contact_number || '',
+            email: r.email || user.email || '',
+            linkedin: r.linkedin_url || user.linkedin_url || '',
+            github: r.github_url || user.github_url || '',
+            website: r.website_url || user.website_url || '',
+            address: r.city || [user.city, user.state, user.country].filter(Boolean).join(', ') || '',
+        },
+        summary: resume.about || '',
+        experiences: (resume.experiences || []).map((exp: any) => ({
+            id: exp.id,
+            company: exp.company_name || exp.company || '',
+            role: exp.job_role?.name || exp.role || exp.job_title || '',
+            start_date: exp.start_date || '',
+            end_date: exp.end_date || '',
+            is_current: Boolean(exp.is_current),
+            description: exp.description || '',
+        })),
+        educations: (resume.educations || []).map((edu: any) => ({
+            id: edu.id,
+            institution: edu.institution_name || edu.institution || '',
+            degree: edu.degree || '',
+            field_of_study: edu.field_of_study || '',
+            start_date: edu.start_date || '',
+            end_date: edu.end_date || '',
+            gpa: edu.gpa || '',
+            location: edu.location || '',
+            description: edu.description || '',
+        })),
+        skills: (resume.profile_skills || []).map((s: any) => ({
+            name: s.skill?.name || s.skill_name || s.name || '',
+            category: s.resume_category || s.category || 'Skills',
+            rating: s.proficiency || s.rating || undefined,
+        })),
+        projects: (resume.projects || []).map((proj: any) => ({
+            id: proj.id,
+            name: proj.title || proj.name || '',
+            description: proj.description || '',
+            url: proj.project_url || proj.url || '',
+            start_date: proj.start_date || '',
+            end_date: proj.end_date || '',
+        })),
+        certifications: (resume.certifications || []).map((cert: any) => ({
+            id: cert.id,
+            name: cert.name || '',
+            issuer: cert.issuer || '',
+            issue_date: cert.issue_date || '',
+            expiry_date: cert.expiry_date || '',
+            credential_id: cert.credential_id || '',
+            credential_url: cert.credential_url || '',
+        })),
+        publications: (resume.publications || []).map((pub: any) => ({
+            id: pub.id,
+            title: pub.title || '',
+            publisher: pub.publisher || pub.journal || '',
+            publication_date: pub.publication_date || pub.issue_date || '',
+            url: pub.url || '',
+            description: pub.description || pub.abstract || '',
+        })),
+    };
+};
+
+const ResumeTemplatePreviewCard: React.FC<{
+    resumeId: number;
+    fallbackName: string;
+    templateId: number;
+    getToken: () => Promise<string | null>;
+}> = ({ resumeId, fallbackName, templateId, getToken }) => {
+    const [resumeDetail, setResumeDetail] = useState<BuilderResume | null>(null);
+    const [templateHtml, setTemplateHtml] = useState<string | null>(null);
+    const [templateType, setTemplateType] = useState<string>('resume');
+    const [previewScale, setPreviewScale] = useState(0.38);
+    const previewContainerRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+        let mounted = true;
+
+        const loadResumeAndTemplate = async () => {
+            try {
+                const token = await getToken();
+                if (!token) return;
+
+                const resumeResponse = await resumeBuilderApi.fetchResume(resumeId, token);
+                const fullResume = resumeResponse.data?.data;
+                if (!mounted || !fullResume) return;
+
+                setResumeDetail(fullResume);
+
+                const resolvedTemplateId = fullResume.template_id || templateId;
+                if (!resolvedTemplateId) {
+                    setTemplateHtml(null);
+                    return;
+                }
+
+                const templateResponse = await resumeBuilderApi.fetchTemplateById(resolvedTemplateId, token);
+                const tmpl = templateResponse.data?.data;
+                if (mounted && tmpl?.html_code) {
+                    setTemplateHtml(tmpl.html_code);
+                    setTemplateType(tmpl.template_type || 'resume');
+                }
+            } catch {
+                if (mounted) {
+                    setResumeDetail(null);
+                    setTemplateHtml(null);
+                }
+            }
+        };
+
+        void loadResumeAndTemplate();
+
+        return () => {
+            mounted = false;
+        };
+    }, [getToken, resumeId, templateId]);
+
+    useEffect(() => {
+        const el = previewContainerRef.current;
+        if (!el) return;
+
+        const baseWidth = 793;
+        const resize = () => {
+            const w = el.clientWidth - 22;
+            const s = w / baseWidth;
+            if (Number.isFinite(s) && s > 0) setPreviewScale(s);
+        };
+
+        resize();
+        const observer = new ResizeObserver(resize);
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, []);
+
+    const content = useMemo(
+        () => mapResumeToContent(resumeDetail, fallbackName),
+        [fallbackName, resumeDetail],
+    );
+
+    const { renderedHtml } = useTemplateRenderer(templateHtml, content, undefined, templateType);
+
+    if (!renderedHtml) {
+        return (
+            <div style={{ position: 'absolute', top: '10px', left: '10px', right: '14px', bottom: '64px', display: 'flex', flexDirection: 'column', gap: '8px', padding: '16px', background: '#ffffff', border: '1px solid #EEF2F7', borderRadius: '8px' }}>
+                {[100, 75, 92, 86, 66, 84, 74, 95].map((width, idx) => (
+                    <div key={idx} style={{ height: '8px', width: `${width}%`, background: '#E5E7EB', borderRadius: '999px' }} />
+                ))}
+            </div>
+        );
+    }
+
+    return (
+        <div ref={previewContainerRef} style={{ position: 'absolute', top: '10px', left: '10px', right: '14px', bottom: '64px', overflow: 'hidden', background: 'white', border: '1px solid #EEF2F7', borderRadius: '8px' }}>
+            <iframe
+                srcDoc={renderedHtml}
+                title={`Resume ${resumeId} Preview`}
+                sandbox="allow-same-origin allow-scripts"
+                className="absolute top-0 left-0 border-none bg-white pointer-events-none"
+                style={{
+                    width: '793px',
+                    height: '1122px',
+                    transform: `scale(${previewScale})`,
+                    transformOrigin: 'top left',
+                }}
+            />
+        </div>
+    );
+};
 
 export const ResumeSelection: React.FC = () => {
     const dispatch = useDispatch<AppDispatch>();
@@ -165,6 +346,22 @@ export const ResumeSelection: React.FC = () => {
                             <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                                 {resumes.map((resume) => (
                                     <div key={resume.id} style={{ display: 'flex', flexDirection: 'column' }}>
+                                        <div style={{ marginBottom: '8px', paddingLeft: '2px', paddingRight: '2px' }}>
+                                            <p
+                                                style={{
+                                                    margin: 0,
+                                                    fontSize: '14px',
+                                                    fontWeight: 700,
+                                                    color: '#1F2937',
+                                                    whiteSpace: 'nowrap',
+                                                    overflow: 'hidden',
+                                                    textOverflow: 'ellipsis',
+                                                }}
+                                                title={resume.headline || resume.file_name || 'Resume'}
+                                            >
+                                                {resume.headline || resume.file_name?.replace(/\.[^/.]+$/, '') || 'Resume'}
+                                            </p>
+                                        </div>
                                         {/* Card – same flat style as template cards */}
                                         <div
                                             style={{
@@ -197,38 +394,63 @@ export const ResumeSelection: React.FC = () => {
                                                 </button>
                                             )}
 
-                                            {/* Resume content – scaled to fill card */}
-                                            {resume.parsed_text && !resume.parsing_failed ? (
+                                            {/* Resume content – render real template for builder resumes */}
+                                            {!resume.is_manual && resume.template_id ? (
+                                                <ResumeTemplatePreviewCard
+                                                    resumeId={resume.id}
+                                                    fallbackName={resume.headline || resume.file_name?.replace(/\.[^/.]+$/, '') || 'Resume'}
+                                                    templateId={resume.template_id}
+                                                    getToken={getToken}
+                                                />
+                                            ) : resume.parsed_text && !resume.parsing_failed ? (
                                                 <div style={{
-                                                    position: 'absolute', top: 0, left: 0,
-                                                    width: '263%', height: '263%',
-                                                    transform: 'scale(0.38)', transformOrigin: 'top left',
-                                                    background: 'white', padding: '32px',
-                                                    overflow: 'hidden', fontFamily: 'Georgia, serif',
+                                                    position: 'absolute',
+                                                    top: '10px',
+                                                    left: '10px',
+                                                    right: '14px',
+                                                    bottom: '64px',
+                                                    overflow: 'hidden',
+                                                    border: '1px solid #EEF2F7',
+                                                    borderRadius: '8px',
+                                                    background: 'white',
                                                 }}>
-                                                    <div style={{ fontSize: '28px', fontWeight: 700, color: '#111827', marginBottom: '6px', borderBottom: '2px solid #111827', paddingBottom: '8px' }}>
-                                                        {resume.headline || resume.file_name?.replace(/\.[^/.]+$/, '') || 'Resume'}
-                                                    </div>
-                                                    <div style={{ fontSize: '14px', color: resume.is_manual ? '#059669' : '#3B82F6', marginBottom: '16px', fontFamily: 'inter, sans-serif' }}>
-                                                        {resume.is_manual
-                                                            ? 'Uploaded Resume (Saved)'
-                                                            : resume.template_id
-                                                                ? 'Resume Template (Saved/Completed)'
-                                                                : 'Resume Builder Resume (Saved/Completed)'}
-                                                    </div>
-                                                    <div style={{ fontSize: '18px', lineHeight: 1.5, color: '#374151', wordBreak: 'break-word' }}>
-                                                        {resume.parsed_text
-                                                            .split('\n')
-                                                            .map(l => l.trimEnd())
-                                                            .reduce<string[]>((acc, line) => {
-                                                                if (line === '' && acc.length > 0 && acc[acc.length - 1] === '') return acc;
-                                                                acc.push(line); return acc;
-                                                            }, [])
-                                                            .map((line, i) => line === ''
-                                                                ? <div key={i} style={{ height: '10px' }} />
-                                                                : <p key={i} style={{ margin: '0 0 4px 0' }}>{line}</p>
-                                                            )
-                                                        }
+                                                    <div style={{
+                                                        position: 'absolute',
+                                                        top: 0,
+                                                        left: 0,
+                                                        width: '245%',
+                                                        height: '245%',
+                                                        transform: 'scale(0.36)',
+                                                        transformOrigin: 'top left',
+                                                        background: 'white',
+                                                        padding: '30px',
+                                                        overflow: 'hidden',
+                                                        fontFamily: 'Georgia, serif',
+                                                    }}>
+                                                        <div style={{ fontSize: '28px', fontWeight: 700, color: '#111827', marginBottom: '6px', borderBottom: '2px solid #111827', paddingBottom: '8px' }}>
+                                                            {resume.headline || resume.file_name?.replace(/\.[^/.]+$/, '') || 'Resume'}
+                                                        </div>
+                                                        <div style={{ fontSize: '14px', color: resume.is_manual ? '#059669' : '#3B82F6', marginBottom: '16px', fontFamily: 'inter, sans-serif' }}>
+                                                            {resume.is_manual
+                                                                ? 'Uploaded Resume (Saved)'
+                                                                : resume.template_id
+                                                                    ? 'Resume Template (Saved/Completed)'
+                                                                    : 'Resume Builder Resume (Saved/Completed)'}
+                                                        </div>
+                                                        <div style={{ fontSize: '18px', lineHeight: 1.5, color: '#374151', wordBreak: 'break-word' }}>
+                                                            {resume.parsed_text
+                                                                .split('\n')
+                                                                .map(l => l.trimEnd())
+                                                                .reduce<string[]>((acc, line) => {
+                                                                    if (line === '' && acc.length > 0 && acc[acc.length - 1] === '') return acc;
+                                                                    acc.push(line); return acc;
+                                                                }, [])
+                                                                .map((line, i) => line === ''
+                                                                    ? <div key={i} style={{ height: '10px' }} />
+                                                                    : <p key={i} style={{ margin: '0 0 4px 0' }}>{line}</p>
+                                                                )
+                                                            }
+                                                        </div>
                                                     </div>
                                                 </div>
                                             ) : (

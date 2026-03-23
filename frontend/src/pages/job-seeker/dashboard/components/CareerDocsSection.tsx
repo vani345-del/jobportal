@@ -34,7 +34,10 @@ export default function CareerDocsSection() {
                 <div className="space-y-6">
                     <div>
                         <h4 className="text-sm font-bold text-gray-800 mb-3">Resumes</h4>
-                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                        <div
+                            className="grid gap-4"
+                            style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 280px))' }}
+                        >
                             {hasResume
                                 ? resumes.map((doc) => <CareerDocCard key={`resume-${doc.id}`} {...doc} />)
                                 : <CareerDocPlaceholderCard type="resume" />}
@@ -43,7 +46,10 @@ export default function CareerDocsSection() {
 
                     <div>
                         <h4 className="text-sm font-bold text-gray-800 mb-3">Cover Letters</h4>
-                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                        <div
+                            className="grid gap-4"
+                            style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 280px))' }}
+                        >
                             {hasCoverLetter
                                 ? coverLetters.map((doc) => <CareerDocCard key={`cl-${doc.id}`} {...doc} />)
                                 : <CareerDocPlaceholderCard type="cover-letter" />}
