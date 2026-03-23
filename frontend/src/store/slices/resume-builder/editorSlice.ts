@@ -84,6 +84,7 @@ export interface ResumeContent {
 interface EditorState {
     resumeId: number | null;
     templateId: number | null;
+    fileName: string;
     content: ResumeContent;
     previewContent: ResumeContent | null;
     isPreviewLoading: boolean;
@@ -122,6 +123,7 @@ const initialContent: ResumeContent = {
 const initialState: EditorState = {
     resumeId: null,
     templateId: null,
+    fileName: '',
     content: initialContent,
     previewContent: null,
     isPreviewLoading: false,
@@ -143,10 +145,11 @@ const editorSlice = createSlice({
     reducers: {
         loadResume: (
             state,
-            action: PayloadAction<{ resumeId: number; templateId: number; content: ResumeContent }>
+            action: PayloadAction<{ resumeId: number; templateId: number; content: ResumeContent; fileName?: string }>
         ) => {
             state.resumeId = action.payload.resumeId;
             state.templateId = action.payload.templateId;
+            state.fileName = action.payload.fileName || '';
             state.content = action.payload.content;
             state.previewContent = action.payload.content;
             state.hasUnsavedChanges = false;
@@ -156,10 +159,11 @@ const editorSlice = createSlice({
         },
         restoreVersion: (
             state,
-            action: PayloadAction<{ resumeId: number; templateId: number; content: ResumeContent }>
+            action: PayloadAction<{ resumeId: number; templateId: number; content: ResumeContent; fileName?: string }>
         ) => {
             state.resumeId = action.payload.resumeId;
             state.templateId = action.payload.templateId;
+            state.fileName = action.payload.fileName ?? state.fileName;
             state.content = action.payload.content;
             state.previewContent = action.payload.content;
             state.hasUnsavedChanges = true;
@@ -348,6 +352,11 @@ const editorSlice = createSlice({
             state.hasUnsavedChanges = true;
             state.downloadBlocked = true;
         },
+        setFileName: (state, action: PayloadAction<string>) => {
+            state.fileName = action.payload;
+            state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
+        },
         setSelectedFont: (state, action: PayloadAction<string>) => {
             state.selectedFont = action.payload;
         },
@@ -421,6 +430,7 @@ export const {
     showSection,
     setSectionOrder,
     setTemplateId,
+    setFileName,
     setSelectedFont,
     setCompleteness,
     setSaving,
@@ -436,6 +446,7 @@ export const {
 // Selectors
 export const selectResumeId = (state: { resumeEditor: EditorState }) => state.resumeEditor.resumeId;
 export const selectTemplateId = (state: { resumeEditor: EditorState }) => state.resumeEditor.templateId;
+export const selectResumeFileName = (state: { resumeEditor: EditorState }) => state.resumeEditor.fileName;
 export const selectResumeContent = (state: { resumeEditor: EditorState }) => state.resumeEditor.content;
 export const selectPersonalInfo = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.personal_info;
 export const selectSummary = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.summary;

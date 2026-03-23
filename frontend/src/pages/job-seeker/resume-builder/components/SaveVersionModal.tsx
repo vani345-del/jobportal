@@ -36,7 +36,7 @@ const SaveVersionModal: React.FC<SaveVersionModalProps> = ({
     triggerSave,
     onSuccess,
     onError,
-    onRefreshPreview: _onRefreshPreview,
+    onRefreshPreview,
 }) => {
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
@@ -114,6 +114,13 @@ const SaveVersionModal: React.FC<SaveVersionModalProps> = ({
             );
 
             if (createVersion.fulfilled.match(result)) {
+                if (onRefreshPreview) {
+                    try {
+                        await onRefreshPreview();
+                    } catch {
+                        // Non-blocking: version save should still succeed even if preview refresh fails.
+                    }
+                }
                 onClose();
                 onSuccess?.();
             } else {
@@ -147,7 +154,10 @@ const SaveVersionModal: React.FC<SaveVersionModalProps> = ({
                 justifyContent: 'center',
                 zIndex: 1000,
             }}
-            onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+            onClick={(e) => {
+                if (isSubmitting) return;
+                if (e.target === e.currentTarget) onClose();
+            }}
         >
             <div
                 style={{

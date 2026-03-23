@@ -5,6 +5,7 @@ import axios from 'axios';
 import type { RootState, AppDispatch } from '../../../../store';
 import {
     selectResumeId,
+    selectResumeFileName,
     selectResumeContent,
     selectHasUnsavedChanges,
     setSaving,
@@ -118,6 +119,7 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
     const { getToken } = useAuth();
 
     const resumeId = useSelector((state: RootState) => selectResumeId(state));
+    const resumeFileName = useSelector((state: RootState) => selectResumeFileName(state));
     const content = useSelector((state: RootState) => selectResumeContent(state));
     const hasUnsavedChanges = useSelector((state: RootState) => selectHasUnsavedChanges(state));
     const isSaving = useSelector(selectIsSaving);
@@ -128,83 +130,108 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
     const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const retryCountRef = useRef(0);
     const contentRef = useRef(content);
+    const fileNameRef = useRef(resumeFileName);
     const isSavingRef = useRef(false);
+    const inFlightSavePromiseRef = useRef<Promise<void> | null>(null);
 
     // Keep content ref updated
     useEffect(() => {
         contentRef.current = content;
     }, [content]);
 
+    useEffect(() => {
+        fileNameRef.current = resumeFileName;
+    }, [resumeFileName]);
+
     /**
      * Performs the actual save operation with retry logic.
      */
     const performSave = useCallback(async (): Promise<void> => {
-        if (!resumeId || isSavingRef.current) {
+        if (!resumeId) {
             return Promise.resolve();
         }
 
-        isSavingRef.current = true;
-        dispatch(setSaving());
+        // If a save is already running (auto-save or manual save), wait for it.
+        // This prevents races where download starts before the latest content is persisted.
+        if (inFlightSavePromiseRef.current) {
+            return inFlightSavePromiseRef.current;
+        }
 
-        try {
-            const token = await getToken();
-            if (!token) {
-                throw new Error('Not authenticated');
+        const saveOperation = (async () => {
+            isSavingRef.current = true;
+            dispatch(setSaving());
+
+            let attempt = 0;
+            while (attempt <= maxRetries) {
+                try {
+                    const token = await getToken();
+                    if (!token) {
+                        throw new Error('Not authenticated');
+                    }
+
+                    const dto = contentToDto(contentRef.current);
+                    dto.file_name = (fileNameRef.current || '').trim() || undefined;
+                    await resumeBuilderApi.updateResume(resumeId, dto, token);
+
+                    // Success - reset retry count and update state
+                    retryCountRef.current = 0;
+                    dispatch(setSaved());
+                    // Auto-refresh preview with the content that was just saved
+                    dispatch(setPreviewContent(contentRef.current));
+                    return;
+                } catch (error: unknown) {
+                    console.error('=== Auto-save Error ===');
+                    console.error('Error object:', error);
+                    console.error('Error type:', typeof error);
+
+                    if (error instanceof Error) {
+                        console.error('Error message:', error.message);
+                        console.error('Error stack:', error.stack);
+                    }
+
+                    if (axios.isAxiosError(error)) {
+                        console.error('Axios error response:', error.response?.data);
+                        console.error('Axios error status:', error.response?.status);
+                        console.error('Axios error headers:', error.response?.headers);
+                    }
+
+                    console.error('Content being saved:', contentRef.current);
+                    console.error('Resume ID:', resumeId);
+
+                    const errorMessage = error instanceof Error ? error.message : 'Failed to save changes';
+
+                    if (attempt < maxRetries) {
+                        const delay = getBackoffDelay(attempt);
+                        attempt += 1;
+                        retryCountRef.current = attempt;
+
+                        // Keep saving state during retry
+                        dispatch(setSaveError(`Retrying... (attempt ${retryCountRef.current}/${maxRetries})`));
+
+                        await new Promise<void>((resolve) => {
+                            retryTimeoutRef.current = setTimeout(() => {
+                                resolve();
+                            }, delay);
+                        });
+                        continue;
+                    }
+
+                    // Max retries exceeded - report final error
+                    retryCountRef.current = 0;
+                    dispatch(setSaveError(errorMessage));
+                    throw error;
+                }
             }
+        })();
 
-            const dto = contentToDto(contentRef.current);
-            await resumeBuilderApi.updateResume(resumeId, dto, token);
-
-            // Success - reset retry count and update state
-            retryCountRef.current = 0;
-            dispatch(setSaved());
-            // Auto-refresh preview with the content that was just saved
-            dispatch(setPreviewContent(contentRef.current));
-        } catch (error: unknown) {
-            console.error('=== Auto-save Error ===');
-            console.error('Error object:', error);
-            console.error('Error type:', typeof error);
-
-            if (error instanceof Error) {
-                console.error('Error message:', error.message);
-                console.error('Error stack:', error.stack);
-            }
-
-            if (axios.isAxiosError(error)) {
-                console.error('Axios error response:', error.response?.data);
-                console.error('Axios error status:', error.response?.status);
-                console.error('Axios error headers:', error.response?.headers);
-            }
-
-            console.error('Content being saved:', contentRef.current);
-            console.error('Resume ID:', resumeId);
-
-            const errorMessage = error instanceof Error ? error.message : 'Failed to save changes';
-
-            if (retryCountRef.current < maxRetries) {
-                const delay = getBackoffDelay(retryCountRef.current);
-                retryCountRef.current += 1;
-
-                // Keep saving state during retry
-                dispatch(setSaveError(`Retrying... (attempt ${retryCountRef.current}/${maxRetries})`));
-
-                return new Promise<void>((resolve, reject) => {
-                    retryTimeoutRef.current = setTimeout(() => {
-                        isSavingRef.current = false;
-                        performSave().then(resolve).catch(reject);
-                    }, delay);
-                });
-            } else {
-                // Max retries exceeded - report final error
-                retryCountRef.current = 0;
-                dispatch(setSaveError(errorMessage));
-                throw error;
-            }
-        } finally {
+        inFlightSavePromiseRef.current = saveOperation.finally(() => {
+            inFlightSavePromiseRef.current = null;
             if (retryCountRef.current === 0) {
                 isSavingRef.current = false;
             }
-        }
+        });
+
+        return inFlightSavePromiseRef.current;
     }, [resumeId, dispatch, getToken, maxRetries]);
 
     /**

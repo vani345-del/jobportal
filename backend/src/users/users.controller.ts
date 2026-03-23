@@ -45,6 +45,8 @@ export class UsersController {
             avatar: user.avatar,
             contactNumber: user.contact_number,
             onboardingCompleted: user.onboarding_completed,
+            default_resume_template_id: user.default_resume_template_id ?? null,
+            defaultResumeTemplateId: user.default_resume_template_id ?? null,
 
             role: user.role?.name || 'job seeker',
             subscription: subscriptionName,

@@ -19,6 +19,7 @@ interface VersionHistoryPanelProps {
     onSuccess?: () => void;
     onError?: () => void;
     onRefreshPreview?: () => Promise<void>;
+    triggerSave?: () => Promise<void>;
 }
 
 const buttonStyle: React.CSSProperties = {
@@ -33,8 +34,21 @@ const buttonStyle: React.CSSProperties = {
 
 function formatDate(iso: string): string {
     try {
-        const date = new Date(iso);
-        // Use the user's local timezone automatically via toLocaleString
+        const raw = (iso || '').trim();
+        const hasExplicitTimezone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(raw);
+        const normalizedIso = hasExplicitTimezone
+            ? raw
+            : raw.includes('T') || raw.includes(' ')
+                ? `${raw.replace(' ', 'T')}Z`
+                : `${raw}T00:00:00Z`;
+
+        // For DB timestamps without timezone, treat them as UTC and then
+        // convert to the user's local timezone for display.
+        const date = new Date(normalizedIso);
+        if (Number.isNaN(date.getTime())) {
+            return iso;
+        }
+
         return date.toLocaleDateString(undefined, {
             year: 'numeric',
             month: 'short',
@@ -70,7 +84,8 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
     templateId,
     onSuccess,
     onError,
-    onRefreshPreview: _onRefreshPreview,
+    onRefreshPreview,
+    triggerSave,
 }) => {
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
@@ -79,6 +94,11 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
     const [editState, setEditState] = useState<EditState | null>(null);
     const [deleteState, setDeleteState] = useState<DeleteState | null>(null);
     const [restoringId, setRestoringId] = useState<number | null>(null);
+
+    const handleClosePanel = () => {
+        if (restoringId !== null) return;
+        onClose();
+    };
 
     const getFreshToken = async (): Promise<string | null> => {
         try {
@@ -127,7 +147,7 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
 
                 // 1. Close panel immediately and show loading on preview
                 setRestoringId(null);
-                onClose();
+                    onClose();
                 dispatch(setPreviewLoading(true));
 
                 // 2. Update Redux with restored content so the editor reflects it
@@ -148,10 +168,38 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
                     }, token);
                     // Mark as saved so auto-save doesn't trigger
                     dispatch(setSaved());
+
+                    if (onRefreshPreview) {
+                        try {
+                            await onRefreshPreview();
+                        } catch {
+                            // Non-blocking: restored content is already persisted and reflected in Redux.
+                        }
+                    }
                     onSuccess?.();
                 } catch (persistError) {
-                    console.error('Failed to persist restored version to DB:', persistError);
-                    onError?.();
+                    console.error('Failed to persist restored version to DB:', (persistError as any)?.response?.data || persistError);
+
+                    // Fallback to shared save pipeline (with retry behavior) if direct persist fails.
+                    try {
+                        if (triggerSave) {
+                            await triggerSave();
+                            dispatch(setSaved());
+
+                            if (onRefreshPreview) {
+                                try {
+                                    await onRefreshPreview();
+                                } catch {
+                                    // Non-blocking: fallback save already completed.
+                                }
+                            }
+                            onSuccess?.();
+                        } else {
+                            onError?.();
+                        }
+                    } catch {
+                        onError?.();
+                    }
                 } finally {
                     dispatch(setPreviewLoading(false));
                 }
@@ -227,7 +275,7 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
         <>
             {/* Backdrop */}
             <div
-                onClick={onClose}
+                onClick={handleClosePanel}
                 style={{
                     position: 'fixed',
                     inset: 0,
@@ -266,13 +314,14 @@ const VersionHistoryPanel: React.FC<VersionHistoryPanelProps> = ({
                 >
                     <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>Version History</h2>
                     <button
-                        onClick={onClose}
+                        onClick={handleClosePanel}
+                        disabled={restoringId !== null}
                         style={{
                             background: 'none',
                             border: 'none',
-                            cursor: 'pointer',
+                            cursor: restoringId !== null ? 'not-allowed' : 'pointer',
                             fontSize: '20px',
-                            color: '#6b7280',
+                            color: restoringId !== null ? '#9ca3af' : '#6b7280',
                             lineHeight: 1,
                             padding: '2px 6px',
                         }}

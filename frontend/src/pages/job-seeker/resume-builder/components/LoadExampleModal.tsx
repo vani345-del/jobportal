@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import type { AppDispatch } from '../../../../store';
 import { createVersion } from '../../../../store/slices/resume-builder/versionsSlice';
-import { loadResume, markDirty, selectPersonalInfo } from '../../../../store/slices/resume-builder/editorSlice';
+import { loadResume, markDirty, selectPersonalInfo, setPreviewLoading } from '../../../../store/slices/resume-builder/editorSlice';
 import { selectResumeTemplates } from '../../../../store/slices/resume-builder/templatesSlice';
 import { sampleResumeContents } from '../data/sampleResumes';
 
@@ -81,9 +81,12 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
 
         // Close modal immediately — work happens in the background
         setIsLoading(true);
+        dispatch(setPreviewLoading(true));
         onClose();
 
         try {
+            let saveFailedAfterLoad = false;
+
             // Try to create a version snapshot before overwriting content
             try {
                 const token = await getToken();
@@ -129,13 +132,22 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
 
             // Save once in-place. Preview is already updated through Redux loadResume.
             if (triggerSave) {
-                try { await triggerSave(); } catch { /* best effort */ }
+                try {
+                    await triggerSave();
+                } catch {
+                    saveFailedAfterLoad = true;
+                }
             }
 
-            onSuccess?.();
+            if (saveFailedAfterLoad) {
+                onError?.(true);
+            } else {
+                onSuccess?.();
+            }
         } catch {
             onError?.();
         } finally {
+            dispatch(setPreviewLoading(false));
             setIsLoading(false);
         }
     };
@@ -153,7 +165,10 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
                 justifyContent: 'center',
                 zIndex: 1000,
             }}
-            onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+            onClick={(e) => {
+                if (isLoading) return;
+                if (e.target === e.currentTarget) onClose();
+            }}
         >
             <div
                 style={{
@@ -189,6 +204,7 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
                     <button
                         type="button"
                         onClick={onClose}
+                        disabled={isLoading}
                         style={buttonStyle}
                     >
                         Cancel

@@ -20,6 +20,7 @@ import {
 import type { Resume } from './resume-builder/api/resumeBuilderApi';
 import type { AppDispatch } from '../../store';
 import TemplatePreviewCard from './resume-builder/components/TemplatePreviewCard';
+import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
 
 // Helper function to determine resume status
 const getResumeStatus = (resume: Resume): 'Active' | 'Tailored' | 'Completed' | 'Draft' => {
@@ -157,6 +158,7 @@ export default function ResumeBuilder() {
     const [searchQuery, setSearchQuery] = useState('');
     const [templateFilterExp, setTemplateFilterExp] = useState('All');
     const [templateSortType, setTemplateSortType] = useState('Trending');
+    const [defaultTemplateId, setDefaultTemplateId] = useState<number | null>(null);
 
     // Fetch resumes and templates on mount
     useEffect(() => {
@@ -165,10 +167,18 @@ export default function ResumeBuilder() {
             if (token) {
                 dispatch(fetchUserResumes(token));
                 dispatch(fetchResumeTemplates(token));
+                try {
+                    const response = await resumeBuilderApi.fetchDefaultTemplate(token);
+                    setDefaultTemplateId(response.data.data.default_resume_template_id ?? null);
+                } catch (error) {
+                    console.warn('Failed to fetch default template id:', error);
+                }
             }
         };
         loadInitialData();
     }, [dispatch, getToken]);
+
+    const defaultTemplateName = templates.find((template) => template.id === defaultTemplateId)?.template_name || null;
 
     const handleDelete = async () => {
         if (!deleteConfirm) return;
@@ -202,9 +212,8 @@ export default function ResumeBuilder() {
         if (resume.is_manual) return false;
         if (resume.is_version) return false;
         const searchLower = searchQuery.toLowerCase();
-        const headline = resume.headline?.toLowerCase() || '';
         const fileName = resume.file_name?.toLowerCase() || '';
-        return headline.includes(searchLower) || fileName.includes(searchLower);
+        return fileName.includes(searchLower);
     });
 
     // Apply template filters and sorting
@@ -318,17 +327,20 @@ export default function ResumeBuilder() {
                                 <div className="w-16 h-16 shrink-0 bg-white rounded-lg flex items-center justify-center p-2 border border-[#A7F3D0]">
                                     <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770355305/Adobe_Express_-_file_10_1_x6jwy8.png" alt="Settings" className="w-full h-full object-contain" />
                                 </div>
-                                <h3 className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-full text-[10px] md:text-xs font-semibold text-gray-600 border border-[#A7F3D0]">
-                                    Clarity Classic <span className="w-1.5 h-1.5 rounded-full bg-[#00A36C]"></span> <span className="text-[#00A36C]">Classic</span>
-                                </h3>
+                                <span className={`px-2.5 py-1 rounded-md text-[10px] md:text-xs font-semibold border ${defaultTemplateName ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                                    {defaultTemplateName ? 'Default Set' : 'Not Set'}
+                                </span>
                             </div>
                             <div>
                                 <h3 className="font-bold text-lg md:text-xl text-gray-900 leading-tight mb-2">Ready-to-Use Resume Template</h3>
                                 <p className="text-xs md:text-sm text-gray-500">Pick a template, fill in your info, and your professional resume is ready in minutes.</p>
+                                <p className="text-xs md:text-sm font-medium text-gray-700 mt-2">
+                                    {defaultTemplateName ? `Current default: ${defaultTemplateName}` : 'Set your default template to enable one-click tailored resume generation.'}
+                                </p>
                             </div>
                         </div>
-                        <button onClick={() => navigate('/resume-builder/templates')} className="w-full bg-[#00A36C] text-white py-2.5 rounded-lg text-xs md:text-sm font-bold tracking-wide hover:bg-[#008f5d] transition-colors flex items-center justify-center gap-2">
-                            Change Template <ArrowRight size={14} className="md:w-4 md:h-4" />
+                        <button onClick={() => navigate('/resume-builder/templates?mode=default')} className="w-full bg-[#00A36C] text-white py-2.5 rounded-lg text-xs md:text-sm font-bold tracking-wide hover:bg-[#008f5d] transition-colors flex items-center justify-center gap-2">
+                            Set Template <ArrowRight size={14} className="md:w-4 md:h-4" />
                         </button>
                     </motion.div>
 
@@ -524,7 +536,7 @@ export default function ResumeBuilder() {
                                         const displayScore = hasAtsScore ? (resume.ats_score as number) : (resume.completeness_percent || 0);
                                         const scoreKind = hasAtsScore ? 'ATS Score' : 'Completed';
                                         const atsLabel = getAtsLabel(displayScore);
-                                        const displayName = resume.headline || resume.file_name || 'Untitled Resume';
+                                        const displayName = resume.file_name || 'Untitled Resume';
 
                                         return (
                                             <tr key={resume.id} className="group hover:bg-gray-50 transition-colors">
@@ -614,7 +626,7 @@ export default function ResumeBuilder() {
             {/* Delete Confirmation Modal */}
             {deleteConfirm && (
                 <DeleteConfirmModal
-                    resumeName={deleteConfirm.headline || deleteConfirm.file_name || 'Untitled Resume'}
+                    resumeName={deleteConfirm.file_name || 'Untitled Resume'}
                     onConfirm={handleDelete}
                     onCancel={() => setDeleteConfirm(null)}
                     isDeleting={isDeleting}

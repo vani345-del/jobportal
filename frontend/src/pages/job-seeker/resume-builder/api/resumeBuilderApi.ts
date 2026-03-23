@@ -38,6 +38,7 @@ export interface CreateResumeDto {
 export interface UpdateResumeDto {
     headline?: string;
     about?: string;
+    file_name?: string;
     personal_info?: {
         first_name?: string;
         last_name?: string;
@@ -168,11 +169,17 @@ export interface Resume {
     };
 }
 
+export type ResumeStatus = 'draft' | 'downloaded' | 'completed';
+
 export interface OptimizeResumeDto {
     resume_id: number;
     template_id: number;
     job_title: string;
     job_description: string;
+}
+
+export interface DefaultResumeTemplateResponse {
+    default_resume_template_id: number | null;
 }
 
 export interface ResumeListItem {
@@ -227,6 +234,25 @@ export const resumeBuilderApi = {
         );
     },
 
+    fetchDefaultTemplate: async (token: string) => {
+        return await resumeApi.get<{ success: boolean; data: DefaultResumeTemplateResponse }>(
+            `${API_URL}/resume-builder/templates/default`,
+            {
+                headers: { Authorization: `Bearer ${token}` },
+            }
+        );
+    },
+
+    setDefaultTemplate: async (templateId: number | null, token: string) => {
+        return await resumeApi.put<{ success: boolean; data: DefaultResumeTemplateResponse; message: string }>(
+            `${API_URL}/resume-builder/templates/default`,
+            templateId ? { template_id: templateId } : {},
+            {
+                headers: { Authorization: `Bearer ${token}` },
+            }
+        );
+    },
+
     // Resumes CRUD
     createResume: async (dto: CreateResumeDto, token: string) => {
         return await resumeApi.post<{ success: boolean; data: Resume; message: string }>(
@@ -262,6 +288,16 @@ export const resumeBuilderApi = {
             dto,
             {
                 headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
+    updateResumeStatus: async (id: number, status: ResumeStatus, token: string) => {
+        return await resumeApi.put<{ success: boolean; data: { id: number; status: ResumeStatus }; message: string }>(
+            `${API_URL}/resume-builder/resumes/${id}/status`,
+            { status },
+            {
+                headers: { Authorization: `Bearer ${token}` },
             }
         );
     },

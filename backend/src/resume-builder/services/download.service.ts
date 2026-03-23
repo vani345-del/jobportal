@@ -63,13 +63,40 @@ export class DownloadService {
                 width: 100%;
             }
             h1, h2, h3, h4 {
-                margin-top: 8px;
-                margin-bottom: 4px;
+                margin-top: 6px;
+                margin-bottom: 3px;
             }
             p {
                 margin-top: 4px;
-                margin-bottom: 6px;
-                line-height: 1.45;
+                margin-bottom: 4px;
+                line-height: 1.4;
+            }
+            /* Keep personal/contact lines compact so header does not consume extra page height. */
+            .contact,
+            .contact-info,
+            .contact-details,
+            .personal-info,
+            .personal_info,
+            .header-left,
+            .header-right,
+            [class*="contact"],
+            [class*="personal-info"],
+            [class*="personal_info"] {
+                line-height: 1.2 !important;
+            }
+            .contact p,
+            .contact-info p,
+            .contact-details p,
+            .personal-info p,
+            .personal_info p,
+            .header-left p,
+            .header-right p,
+            [class*="contact"] p,
+            [class*="personal-info"] p,
+            [class*="personal_info"] p {
+                margin-top: 0 !important;
+                margin-bottom: 1px !important;
+                line-height: 1.2 !important;
             }
             table {
                 border-collapse: collapse;
@@ -89,15 +116,14 @@ export class DownloadService {
                 padding: 8px 0 !important;
             }
             ul, ol {
-                margin: 4px 0;
+                margin: 3px 0;
                 padding-left: 20px;
             }
             li {
-                margin-bottom: 2px;
+                margin-bottom: 1px;
             }
 
             /* Keep content aligned and reduce awkward page breaks in downloads */
-            section,
             .experience-item,
             .education-item,
             .project-item,
@@ -105,8 +131,6 @@ export class DownloadService {
             .publication-item,
             .skill-category-group,
             .description-list,
-            ul,
-            ol,
             table,
             tr,
             td,
@@ -120,9 +144,32 @@ export class DownloadService {
                 page-break-after: avoid;
             }
 
-            p, li {
+            h1 + *,
+            h2 + *,
+            h3 + *,
+            h4 + * {
+                break-before: avoid-page;
+                page-break-before: avoid;
+            }
+
+            p {
                 orphans: 3;
                 widows: 3;
+            }
+
+            /* Let long lists flow naturally while keeping each bullet item intact. */
+            ul,
+            ol,
+            .description-list {
+                break-inside: auto;
+                page-break-inside: auto;
+            }
+
+            li {
+                break-inside: avoid-page;
+                page-break-inside: avoid;
+                orphans: 1;
+                widows: 1;
             }
 
             @media print {
@@ -155,7 +202,7 @@ export class DownloadService {
 
             /* Resume section styles matching frontend preview */
             .experience-item, .education-item, .project-item, .certification-item {
-                margin-bottom: 16px;
+                margin-bottom: 10px;
             }
             .experience-header, .education-header, .project-header, .certification-header {
                 display: flex;
@@ -179,7 +226,7 @@ export class DownloadService {
                 font-size: 0.9em;
             }
             .skill-category-group {
-                margin-bottom: 6px;
+                margin-bottom: 4px;
             }
             .skill-category-inline {
                 display: block;
@@ -239,7 +286,7 @@ export class DownloadService {
                 color: #666;
             }
             .publication-item {
-                margin-bottom: 16px;
+                margin-bottom: 10px;
             }
             .publication-header {
                 display: flex;
@@ -264,11 +311,11 @@ export class DownloadService {
                 margin-top: 4px;
             }
             .description-list {
-                margin: 4px 0;
+                margin: 2px 0;
                 padding-left: 20px;
             }
             .description-list li {
-                margin-bottom: 2px;
+                margin-bottom: 1px;
             }
         `;
 
@@ -341,37 +388,6 @@ export class DownloadService {
             await page.setContent(wrappedHTML, {
                 waitUntil: 'domcontentloaded',
                 timeout: 20000,
-            });
-
-            // Improve pagination by forcing a new page for sections that would start too close to the bottom.
-            await page.evaluate(() => {
-                const printablePageHeightPx = 1123 - Math.round((20 / 25.4) * 96); // A4 height minus top+bottom 10mm margins
-                const minRemainingSpacePx = 140;
-
-                const blocks = Array.from(
-                    document.querySelectorAll(
-                        'section, .experience-item, .education-item, .project-item, .certification-item, .publication-item, .skill-category-group'
-                    )
-                ) as HTMLElement[];
-
-                blocks.forEach((block) => {
-                    const rect = block.getBoundingClientRect();
-                    const blockTop = rect.top + window.scrollY;
-                    const blockHeight = rect.height;
-
-                    if (blockTop <= 0 || blockHeight <= 0) return;
-
-                    const yInPage = blockTop % printablePageHeightPx;
-                    const remaining = printablePageHeightPx - yInPage;
-
-                    // Only force-break if the block can reasonably fit on one page and would otherwise start at page bottom.
-                    const canFitOnPage = blockHeight < printablePageHeightPx * 0.9;
-                    const shouldBreak = remaining < minRemainingSpacePx && yInPage > 120;
-
-                    if (canFitOnPage && shouldBreak) {
-                        block.classList.add('force-page-break-before');
-                    }
-                });
             });
 
             await new Promise(resolve => setTimeout(resolve, 500));

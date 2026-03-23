@@ -162,8 +162,8 @@ const ResumeTemplatePreview: React.FC<{
     }, []);
 
     const content = useMemo(
-        () => mapResumeToContent(resumeDetail, resume.headline || resume.file_name || 'Resume'),
-        [resumeDetail, resume.headline, resume.file_name],
+        () => mapResumeToContent(resumeDetail, resume.file_name || 'Untitled Resume'),
+        [resumeDetail, resume.file_name],
     );
 
     const { renderedHtml } = useTemplateRenderer(templateHtml, content, undefined, templateType);
@@ -280,7 +280,7 @@ export const ResumeDirectory: React.FC = () => {
         .filter(r => !r.is_manual)
         .filter(r => {
             const q = search.toLowerCase();
-            return !q || (r.headline || '').toLowerCase().includes(q) || (r.file_name || '').toLowerCase().includes(q);
+            return !q || (r.file_name || '').toLowerCase().includes(q);
         })
         .sort((a, b) => {
             if (sortBy === 'Highest Score') return (b.completeness_percent || 0) - (a.completeness_percent || 0);
@@ -403,7 +403,7 @@ export const ResumeDirectory: React.FC = () => {
                 {!loading && filtered.length > 0 && (
                     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
                         {filtered.map(resume => {
-                            const name = resume.headline || resume.file_name || 'Untitled Resume';
+                            const name = resume.file_name || 'Untitled Resume';
                             const atsScore = (resume as any).ats_score;
                             const score = atsScore != null ? atsScore : (resume.completeness_percent || 0);
                             const resumeStatus = (resume as any).status || 'draft';
@@ -477,7 +477,7 @@ export const ResumeDirectory: React.FC = () => {
             {/* Delete confirmation modal */}
             {deleteConfirm && (
                 <DeleteModal
-                    resumeName={deleteConfirm.headline || deleteConfirm.file_name || 'Untitled Resume'}
+                    resumeName={deleteConfirm.file_name || 'Untitled Resume'}
                     onConfirm={handleDelete}
                     onCancel={() => setDeleteConfirm(null)}
                     isDeleting={isDeleting}

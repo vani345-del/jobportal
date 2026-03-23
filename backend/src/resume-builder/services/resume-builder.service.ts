@@ -74,6 +74,7 @@ export class ResumeBuilderService {
         const resume = this.resumeRepo.create({
             user_id: userId,
             headline: dto.headline || 'New Resume',
+            file_name: dto.file_name || null,
             about: '',
             is_default: false,
             is_manual: false,
@@ -205,6 +206,7 @@ export class ResumeBuilderService {
         if (dto.headline !== undefined) resume.headline = dto.headline;
         if (dto.about !== undefined) resume.about = dto.about;
         if (dto.template_id !== undefined) resume.template_id = dto.template_id;
+        if (dto.file_name !== undefined) resume.file_name = dto.file_name;
 
         // Handle personal_info - update headline on resume and persist contact fields on User entity
         if (dto.personal_info?.headline !== undefined) {
@@ -702,6 +704,7 @@ export class ResumeBuilderService {
             .leftJoin('Resume', 'parent', 'parent.id = v.parent_resume_id')
             .where('v.user_id = :userId', { userId })
             .andWhere('v.is_version = true')
+            .andWhere('v.parent_resume_id = :resumeId', { resumeId })
             .orderBy('v.created_on', 'DESC')
             .select([
                 'v.id AS id',

@@ -45,6 +45,21 @@ function buildResumePreviewText(resume: {
     return normalizePreviewText(resume.about) || normalizePreviewText(resume.parsed_text) || normalizePreviewText(resume.headline) || '';
 }
 
+function sanitizeFilenameBase(name?: string | null): string {
+    const fallback = 'resume';
+    const raw = (name || '').trim();
+    if (!raw) return fallback;
+
+    const sanitized = raw
+        .replace(/[\\/:*?"<>|]/g, '_')
+        .replace(/[\x00-\x1f]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/[.\s]+$/g, '');
+
+    return sanitized || fallback;
+}
+
 @Controller('resume-builder/resumes')
 @UseGuards(ClerkAuthGuard)
 export class ResumeBuilderController {
@@ -79,6 +94,7 @@ export class ResumeBuilderController {
                     id: resume.id,
                     user_id: resume.user_id,
                     headline: resume.headline,
+                    file_name: resume.file_name,
                     template_id: dto.template_id,
                     created_at: resume.created_on,
                 },
@@ -295,6 +311,48 @@ export class ResumeBuilderController {
     }
 
     /**
+     * Update resume status
+     * PUT /api/resume-builder/resumes/:id/status
+     */
+    @Put(':id/status')
+    async updateResumeStatus(
+        @Param('id', ParseIntPipe) id: number,
+        @Body('status') status: string,
+        @Req() req: any,
+    ) {
+        try {
+            const clerkUserId = req.user?.sub;
+            if (!clerkUserId) {
+                throw new UnauthorizedException('User not authenticated');
+            }
+
+            const user = await this.usersService.findByClerkId(clerkUserId);
+            if (!user) {
+                throw new NotFoundException('User not found');
+            }
+
+            const normalized = (status || '').trim().toLowerCase();
+            const allowed = new Set(['draft', 'downloaded', 'completed']);
+            if (!allowed.has(normalized)) {
+                throw new BadRequestException('Invalid status value');
+            }
+
+            await this.resumeBuilderService.updateResumeStatus(user.id, id, normalized);
+
+            return {
+                success: true,
+                message: 'Resume status updated successfully',
+                data: { id, status: normalized },
+            };
+        } catch (error) {
+            if (error instanceof HttpException) {
+                throw error;
+            }
+            throw new InternalServerErrorException('Failed to update resume status');
+        }
+    }
+
+    /**
      * Delete a resume
      * DELETE /api/resume-builder/resumes/:id
      */
@@ -434,10 +492,11 @@ export class ResumeBuilderController {
             const pdf = await this.resumeBuilderService.downloadPDF(user.id, id, undefined, req.body?.font);
             const resume = await this.resumeBuilderService.getResumeById(user.id, id);
 
-            // Mark resume as downloaded
-            await this.resumeBuilderService.updateResumeStatus(user.id, id, 'downloaded');
+            // Mark resume as completed once a download succeeds.
+            await this.resumeBuilderService.updateResumeStatus(user.id, id, 'completed');
 
-            const filename = `${resume.file_name || resume.headline || 'Resume'}_${id}.pdf`;
+            const filenameBase = sanitizeFilenameBase(resume.file_name || 'resume');
+            const filename = `${filenameBase}_${id}.pdf`;
 
             res.set({
                 'Content-Type': 'application/pdf',
@@ -478,10 +537,11 @@ export class ResumeBuilderController {
             const docx = await this.resumeBuilderService.downloadDOCX(user.id, id, undefined, req.body?.font);
             const resume = await this.resumeBuilderService.getResumeById(user.id, id);
 
-            // Mark resume as downloaded
-            await this.resumeBuilderService.updateResumeStatus(user.id, id, 'downloaded');
+            // Mark resume as completed once a download succeeds.
+            await this.resumeBuilderService.updateResumeStatus(user.id, id, 'completed');
 
-            const filename = `${resume.file_name || resume.headline || 'Resume'}_${id}.docx`;
+            const filenameBase = sanitizeFilenameBase(resume.file_name || 'resume');
+            const filename = `${filenameBase}_${id}.docx`;
 
             res.set({
                 'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

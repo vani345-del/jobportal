@@ -4,6 +4,7 @@ import type { ResumeTemplate } from '../api/resumeBuilderApi';
 interface TemplateCardProps {
     template: ResumeTemplate;
     isSelected?: boolean;
+    isDefault?: boolean;
     onClick: (templateId: number) => void;
     previewHtml?: string;
 }
@@ -25,7 +26,7 @@ const getTemplateTypeBadge = (templateType: string): { label: string; bgColor: s
     return { label: templateType?.toUpperCase() || 'STANDARD', bgColor: '#F3F4F6', textColor: '#374151' };
 };
 
-const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = false, onClick, previewHtml }) => {
+const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = false, isDefault = false, onClick, previewHtml }) => {
     const badge = getTemplateTypeBadge(template.template_type);
 
     return (
@@ -46,6 +47,11 @@ const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = fals
                 >
                     {badge.label}
                 </span>
+                {isDefault && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-emerald-100 text-emerald-700">
+                        DEFAULT
+                    </span>
+                )}
             </div>
 
             <p className={`text-[14px] leading-relaxed ${isSelected ? 'text-[#10B981] mb-0' : 'text-gray-500 mb-3'}`}>

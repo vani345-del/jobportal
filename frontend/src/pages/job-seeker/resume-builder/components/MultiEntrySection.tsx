@@ -89,14 +89,20 @@ const parseBulletItems = (text: string): string[] => {
     if (!text) return [];
     return text
         .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((line) => line.replace(/^[\u2022\-*]\s*/, '').trim());
+        .map((line) => {
+            const trimmed = line.trim();
+            const hadBulletMarker = /^[\u2022\-*]\s*$/.test(trimmed);
+            return {
+                cleaned: trimmed.replace(/^[\u2022\-*]\s*/, '').trim(),
+                hadBulletMarker,
+            };
+        })
+        .filter((line) => line.cleaned.length > 0 || line.hadBulletMarker)
+        .map((line) => line.cleaned);
 };
 
 const serializeBulletItems = (items: string[]): string => {
-    const cleaned = items.map((item) => item.trim()).filter(Boolean);
-    return cleaned.map((item) => `• ${item}`).join('\n');
+    return items.map((item) => `• ${(item || '').trim()}`).join('\n');
 };
 
 const normalizeAiDescriptionToBullets = (text: string): string => {
@@ -498,7 +504,7 @@ const DynamicField: React.FC<DynamicFieldProps> = ({ field, value, entry, onChan
                         <FieldLabel label={`${field.label} (Bullet points)`} required={field.required} />
                         {onAiMagic && (
                             <button type="button" onClick={() => onAiMagic(field.name)} disabled={isGenerating} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 14px', fontSize: '12px', fontWeight: 600, color: 'white', background: isGenerating ? '#d1d5db' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', border: 'none', borderRadius: '8px', cursor: isGenerating ? 'not-allowed' : 'pointer', marginBottom: '4px', boxShadow: isGenerating ? 'none' : '0 2px 8px rgba(102,126,234,0.3)' }}>
-                                {isGenerating ? <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg><span>Improving...</span></> : <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg><span>✨ AI Magic</span></>}
+                                {isGenerating ? <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg><span>Improving...</span></> : <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg><span>AI Magic</span></>}
                             </button>
                         )}
                     </div>
@@ -582,7 +588,7 @@ const DynamicField: React.FC<DynamicFieldProps> = ({ field, value, entry, onChan
                     <FieldLabel label={field.label} required={field.required} />
                     {onAiMagic && field.name === 'description' && (
                         <button type="button" onClick={() => onAiMagic(field.name)} disabled={isGenerating} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 14px', fontSize: '12px', fontWeight: 600, color: 'white', background: isGenerating ? '#d1d5db' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', border: 'none', borderRadius: '8px', cursor: isGenerating ? 'not-allowed' : 'pointer', marginBottom: '4px', boxShadow: isGenerating ? 'none' : '0 2px 8px rgba(102,126,234,0.3)' }}>
-                            {isGenerating ? <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg><span>Improving...</span></> : <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg><span>✨ AI Magic</span></>}
+                            {isGenerating ? <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg><span>Improving...</span></> : <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg><span>AI Magic</span></>}
                         </button>
                     )}
                 </div>
@@ -763,7 +769,6 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
 
     const [addCategory, setAddCategory] = useState('');
     const [skillInput, setSkillInput] = useState('');
-    const [selectedLevel, setSelectedLevel] = useState('');
     const [searchResults, setSearchResults] = useState<any[]>([]);
     const [showResults, setShowResults] = useState(false);
     const searchRef = React.useRef<HTMLDivElement>(null);
@@ -816,7 +821,6 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
         if (items.length === 0) return;
 
         const cat = resolvedCategory();
-        const rating = levelToRating(selectedLevel);
         const existingSet = new Set(
             skills
                 .filter((s) => (s.category || DEFAULT_CATEGORY).toLowerCase() === cat.toLowerCase())
@@ -827,7 +831,7 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
 
         items.forEach((skillName) => {
             if (!existingSet.has(skillName.toLowerCase())) {
-                nextSkills.push({ name: skillName, category: cat, rating });
+                nextSkills.push({ name: skillName, category: cat });
                 existingSet.add(skillName.toLowerCase());
             }
         });
@@ -879,23 +883,10 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
                     Add one or multiple skills (comma/new line). Category and level are optional.
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px', gap: '10px', marginBottom: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px', marginBottom: '10px' }}>
                     <div>
                         <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#6b7280', marginBottom: '4px' }}>Category (optional)</label>
                         <input type="text" value={addCategory} onChange={(e) => setAddCategory(e.target.value)} placeholder="Leave empty for General Skills" style={{ ...inputStyle, height: '38px', fontSize: '13px', background: '#fff' }} onFocus={(e) => (e.target.style.borderColor = '#10B981')} onBlur={(e) => (e.target.style.borderColor = '#e5e7eb')} />
-                    </div>
-                    <div>
-                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#6b7280', marginBottom: '4px' }}>Level (optional)</label>
-                        <select
-                            value={selectedLevel}
-                            onChange={(e) => setSelectedLevel(e.target.value)}
-                            style={{ ...inputStyle, height: '38px', fontSize: '13px', background: '#fff' }}
-                        >
-                            <option value="">No level</option>
-                            {LEVEL_OPTIONS.map((level) => (
-                                <option key={level} value={level}>{level}</option>
-                            ))}
-                        </select>
                     </div>
                 </div>
 

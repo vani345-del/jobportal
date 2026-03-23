@@ -198,7 +198,7 @@ const PersonalInfoForm: React.FC = () => {
                     type="text"
                     value={personalInfo.headline}
                     onChange={(e) => handleChange('headline', e.target.value)}
-                    placeholder="e.g. Senior Software Engineer"
+                    placeholder="e.g. Software Engineer"
                     style={{ ...inputStyle, paddingLeft: '34px' }}
                     onFocus={handleFocus}
                     onBlur={handleBlur}
@@ -477,7 +477,7 @@ const SummaryForm: React.FC = () => {
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
                             </svg>
-                            <span>✨ AI Magic</span>
+                            <span>AI Magic</span>
                         </>
                     )}
                 </button>

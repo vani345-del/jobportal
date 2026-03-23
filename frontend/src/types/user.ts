@@ -55,6 +55,8 @@ export interface User {
     };
     onboardingCompleted: boolean;
     contact_number?: string;
+    default_resume_template_id?: number | null;
+    defaultResumeTemplateId?: number | null;
     resumes?: any[];
     work_authorizations?: WorkAuthorization[];
 }
@@ -78,4 +80,5 @@ export interface UpdateProfileData {
     linkedin_url?: string;
     about?: string;
     avatar?: string;
+    default_resume_template_id?: number | null;
 }

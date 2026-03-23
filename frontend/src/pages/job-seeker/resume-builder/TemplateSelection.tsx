@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import TemplateCard from './components/TemplateCard';
 import { useTemplateRenderer } from './hooks/useTemplateRenderer';
@@ -16,11 +16,17 @@ import {
 } from '../../../store/slices/resume-builder/templatesSlice';
 import { createResume, fetchUserResumes, selectResumes } from '../../../store/slices/resume-builder/resumesSlice';
 import type { AppDispatch } from '../../../store';
+import { resumeBuilderApi } from './api/resumeBuilderApi';
 
 export const TemplateSelection: React.FC = () => {
     const dispatch = useDispatch<AppDispatch>();
     const navigate = useNavigate();
+    const location = useLocation();
     const { getToken } = useAuth();
+
+    const searchParams = new URLSearchParams(location.search);
+    const isDefaultPickerMode = searchParams.get('mode') === 'default';
+    const isPopupLayout = true;
 
     const templates = useSelector(selectResumeTemplates);
     const status = useSelector(selectResumeTemplatesStatus);
@@ -31,8 +37,18 @@ export const TemplateSelection: React.FC = () => {
     const resumes = useSelector(selectResumes);
 
     const [isCreating, setIsCreating] = useState(false);
+    const [isSavingDefault, setIsSavingDefault] = useState(false);
+    const [defaultTemplateId, setDefaultTemplateId] = useState<number | null>(null);
+    const [showDefaultChoiceModal, setShowDefaultChoiceModal] = useState(false);
+    const [hasDismissedDefaultPrompt, setHasDismissedDefaultPrompt] = useState(false);
+    const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
     const [filterExp, setFilterExp] = useState('All');
     const [sortType, setSortType] = useState('Trending');
+
+    const showToast = (type: 'success' | 'error', message: string) => {
+        setToast({ type, message });
+        window.setTimeout(() => setToast(null), 2600);
+    };
 
     // Fetch templates and resumes on mount
     useEffect(() => {
@@ -42,17 +58,46 @@ export const TemplateSelection: React.FC = () => {
             if (token) {
                 dispatch(fetchResumeTemplates(token));
                 dispatch(fetchUserResumes(token));
+
+                try {
+                    const defaultTemplateResponse = await resumeBuilderApi.fetchDefaultTemplate(token);
+                    setDefaultTemplateId(defaultTemplateResponse.data.data.default_resume_template_id ?? null);
+                } catch (error) {
+                    console.warn('Failed to load default resume template id:', error);
+                }
             }
         };
         loadData();
     }, [dispatch, getToken]);
 
-    // Auto-select first template when templates are loaded
+    // Auto-select default template when available, otherwise first template.
     useEffect(() => {
-        if (templates.length > 0 && !selectedTemplateId) {
-            dispatch(setSelectedTemplate(templates[0].id));
+        if (templates.length === 0 || selectedTemplateId) {
+            return;
         }
-    }, [templates, selectedTemplateId, dispatch]);
+
+        const hasDefaultTemplate = defaultTemplateId && templates.some((template) => template.id === defaultTemplateId);
+        if (hasDefaultTemplate) {
+            dispatch(setSelectedTemplate(defaultTemplateId as number));
+            return;
+        }
+
+        dispatch(setSelectedTemplate(templates[0].id));
+    }, [templates, selectedTemplateId, defaultTemplateId, dispatch]);
+
+    // Show popup prompt on landing when a valid default template exists.
+    useEffect(() => {
+        if (isDefaultPickerMode || hasDismissedDefaultPrompt || showDefaultChoiceModal || templates.length === 0 || !defaultTemplateId) {
+            return;
+        }
+
+        const hasDefaultTemplate = templates.some((template) => template.id === defaultTemplateId);
+        if (!hasDefaultTemplate) {
+            return;
+        }
+
+        setShowDefaultChoiceModal(true);
+    }, [templates, defaultTemplateId, hasDismissedDefaultPrompt, showDefaultChoiceModal, isDefaultPickerMode]);
 
     // Fetch full data for the best resume to use in preview (Currently disabled to show the newly added Persona templates)
     useEffect(() => {
@@ -117,25 +162,89 @@ export const TemplateSelection: React.FC = () => {
         selectedTemplate?.template_type
     );
 
+    const persistDefaultTemplate = async (templateId: number): Promise<boolean> => {
+        if (!templateId || isSavingDefault) return false;
+
+        setIsSavingDefault(true);
+        try {
+            const token = await getToken();
+            if (!token) {
+                showToast('error', 'Authentication required. Please sign in again.');
+                return false;
+            }
+
+            const response = await resumeBuilderApi.setDefaultTemplate(templateId, token);
+            setDefaultTemplateId(response.data.data.default_resume_template_id ?? templateId);
+            showToast('success', 'Default template updated successfully.');
+            return true;
+        } catch (error) {
+            console.error('Failed to set default template:', error);
+            showToast('error', 'Failed to set default template. Please try again.');
+            return false;
+        } finally {
+            setIsSavingDefault(false);
+        }
+    };
+
     const handleTemplateSelect = (templateId: number) => {
         dispatch(setSelectedTemplate(templateId));
     };
 
-    const handleContinue = async () => {
-        if (!selectedTemplateId || isCreating) return;
+    const createResumeWithTemplate = async (templateId: number) => {
+        if (!templateId || isCreating) return;
 
         setIsCreating(true);
         try {
             const token = await getToken();
             if (token) {
                 const result = await dispatch(
-                    createResume({ dto: { template_id: selectedTemplateId }, token })
+                    createResume({ dto: { template_id: templateId }, token })
                 ).unwrap();
                 navigate(`/resume-builder/editor/${result.id}`);
             }
         } catch (err) {
             console.error('Failed to create resume:', err);
             setIsCreating(false);
+        }
+    };
+
+    const handleContinue = async () => {
+        if (!selectedTemplateId) return;
+        await createResumeWithTemplate(selectedTemplateId);
+    };
+
+    const handleUseDefaultAndContinue = async () => {
+        if (!defaultTemplateId) return;
+        dispatch(setSelectedTemplate(defaultTemplateId));
+        setShowDefaultChoiceModal(false);
+        setHasDismissedDefaultPrompt(true);
+        await createResumeWithTemplate(defaultTemplateId);
+    };
+
+    const handleUseDefaultTemplateForResume = async () => {
+        if (!defaultTemplateId || isCreating) return;
+        dispatch(setSelectedTemplate(defaultTemplateId));
+        await createResumeWithTemplate(defaultTemplateId);
+    };
+
+    const handleChooseAnotherTemplate = () => {
+        setShowDefaultChoiceModal(false);
+        setHasDismissedDefaultPrompt(true);
+    };
+
+    const handleSetDefaultTemplate = async () => {
+        if (!selectedTemplateId) return;
+
+        if (selectedTemplateId === defaultTemplateId) {
+            showToast('success', 'This template is already your default.');
+            return;
+        }
+
+        const updated = await persistDefaultTemplate(selectedTemplateId);
+        if (updated && isDefaultPickerMode) {
+            window.setTimeout(() => {
+                navigate('/resume-builder');
+            }, 1200);
         }
     };
 
@@ -147,8 +256,9 @@ export const TemplateSelection: React.FC = () => {
     };
 
     return (
-        <div className="bg-white min-h-screen">
-            <DashboardNavbar />
+        <div className={isPopupLayout ? 'min-h-screen bg-black/45 flex items-center justify-center p-4' : 'bg-white min-h-screen'}>
+            <div className={isPopupLayout ? 'w-full max-w-[1600px] max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-gray-200' : ''}>
+            {!isPopupLayout && <DashboardNavbar />}
 
 
             {/* Top Header */}
@@ -161,10 +271,12 @@ export const TemplateSelection: React.FC = () => {
                         </div>
                         <div>
                             <h1 className="text-2xl md:text-3xl font-bold text-gray-900 m-0">
-                                Pick a Default Resume Template
+                                {isDefaultPickerMode ? 'Set Default Resume Template' : 'Pick a Resume Template'}
                             </h1>
                             <p className="text-sm text-gray-500 mt-1">
-                                Your tailored resumes will be automatically generated using this template.
+                                {isDefaultPickerMode
+                                    ? 'Choose a template and we will save it as your default immediately.'
+                                    : 'Choose a template to create your next resume. You can still set any template as default.'}
                             </p>
                         </div>
                     </div>
@@ -178,6 +290,21 @@ export const TemplateSelection: React.FC = () => {
             </div>
 
             <main className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+                {!isDefaultPickerMode && defaultTemplateId && (
+                    <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <p className="text-sm font-medium text-emerald-800">
+                            Prefer your saved default template? Use it instantly.
+                        </p>
+                        <button
+                            onClick={handleUseDefaultTemplateForResume}
+                            disabled={isCreating}
+                            className={`rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors ${isCreating ? 'cursor-not-allowed bg-gray-300' : 'bg-[#10B981] hover:bg-[#059669]'}`}
+                        >
+                            {isCreating ? 'Starting...' : 'Use Default Template and Continue'}
+                        </button>
+                    </div>
+                )}
 
                 {/* Filters */}
                 {status === 'succeeded' && templates.length > 0 && (
@@ -250,6 +377,7 @@ export const TemplateSelection: React.FC = () => {
                                         key={template.id}
                                         template={template}
                                         isSelected={template.id === selectedTemplateId}
+                                        isDefault={template.id === defaultTemplateId}
                                         onClick={handleTemplateSelect}
                                         previewHtml={template.id === selectedTemplateId ? previewHtml : undefined}
                                     />
@@ -278,6 +406,11 @@ export const TemplateSelection: React.FC = () => {
                                             <h3 className="text-2xl font-semibold text-gray-900 m-0">
                                                 {selectedTemplate.template_name}:
                                             </h3>
+                                            {selectedTemplate.id === defaultTemplateId && (
+                                                <p className="text-sm font-semibold text-emerald-700 mt-1 mb-0">
+                                                    This is your current default template.
+                                                </p>
+                                            )}
                                             <p className="text-[15px] text-gray-500 mt-1">
                                                 {selectedTemplate.description}
                                             </p>
@@ -330,24 +463,71 @@ export const TemplateSelection: React.FC = () => {
                             onClick={() => navigate('/resume-builder')}
                             className="rounded-xl border-2 border-gray-300 bg-white px-8 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
                         >
-                            Back
+                            {isDefaultPickerMode ? 'Close' : 'Back'}
                         </button>
-                        <button
-                            onClick={handleContinue}
-                            disabled={!selectedTemplateId || isCreating}
-                            className={`rounded-xl px-8 py-3 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating
-                                ? 'bg-[#10B981] hover:bg-[#059669]'
-                                : 'cursor-not-allowed bg-gray-300'
-                                }`}
-                        >
-                            {isCreating && (
-                                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
-                            )}
-                            Continue
-                        </button>
+                        {isDefaultPickerMode ? (
+                            <button
+                                onClick={handleSetDefaultTemplate}
+                                disabled={!selectedTemplateId || isSavingDefault}
+                                className={`rounded-xl border-2 px-8 py-3 text-sm font-semibold transition-colors ${selectedTemplateId && !isSavingDefault && selectedTemplateId !== defaultTemplateId
+                                    ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
+                                    : selectedTemplateId && !isSavingDefault
+                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                        : 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
+                                    }`}
+                            >
+                                {selectedTemplateId === defaultTemplateId ? 'Default Template' : (isSavingDefault ? 'Setting Default...' : 'Set as Default')}
+                            </button>
+                        ) : (
+                            <button
+                                onClick={handleContinue}
+                                disabled={!selectedTemplateId || isCreating}
+                                className={`rounded-xl px-8 py-3 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating
+                                    ? 'bg-[#10B981] hover:bg-[#059669]'
+                                    : 'cursor-not-allowed bg-gray-300'
+                                    }`}
+                            >
+                                {isCreating && (
+                                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+                                )}
+                                Continue
+                            </button>
+                        )}
                     </div>
                 )}
             </main>
+
+            {showDefaultChoiceModal && defaultTemplateId && !isDefaultPickerMode && (
+                <div className="fixed inset-0 z-[1200] bg-black/40 backdrop-blur-[2px] flex items-center justify-center px-4">
+                    <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-gray-200 p-6">
+                        <h2 className="text-2xl font-bold text-gray-900 mb-2">Use your default template?</h2>
+                        <p className="text-sm text-gray-600 mb-6">
+                            You already set a default resume template. You can continue instantly with it, or choose another template for this resume.
+                        </p>
+                        <div className="flex flex-col sm:flex-row gap-3">
+                            <button
+                                onClick={handleUseDefaultAndContinue}
+                                disabled={isCreating}
+                                className={`flex-1 rounded-xl px-5 py-3 text-sm font-semibold text-white transition-colors ${isCreating ? 'cursor-not-allowed bg-gray-300' : 'bg-[#10B981] hover:bg-[#059669]'}`}
+                            >
+                                {isCreating ? 'Starting...' : 'Use Default and Continue'}
+                            </button>
+                            <button
+                                onClick={handleChooseAnotherTemplate}
+                                className="flex-1 rounded-xl border-2 border-gray-300 bg-white px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                            >
+                                Choose Another Template
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {toast && (
+                <div className={`fixed right-6 top-6 z-[1300] rounded-lg px-4 py-3 text-sm font-semibold shadow-lg ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
+                    {toast.message}
+                </div>
+            )}
 
             {/* Responsive Styles */}
             <style>{`
@@ -454,6 +634,7 @@ export const TemplateSelection: React.FC = () => {
                 background: transparent;
             }
 `}</style>
+            </div>
         </div>
     );
 };

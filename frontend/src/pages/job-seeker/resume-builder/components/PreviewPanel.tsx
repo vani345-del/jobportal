@@ -12,6 +12,7 @@ import {
 import {
     selectPreviewContent,
     selectIsPreviewLoading,
+    selectIsSaving,
     selectSelectedFont,
     selectTemplateId,
     selectHiddenSections,
@@ -20,6 +21,7 @@ import {
     selectCompleteness,
     setSelectedFont,
     setTemplateId,
+    setPreviewLoading,
 } from '../../../../store/slices/resume-builder/editorSlice';
 import type { ResumeContent } from '../types';
 import { useAuth } from '@clerk/clerk-react';
@@ -183,9 +185,9 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     const [scale, setScale] = useState(1);
     const [isAtsCardVisible, setIsAtsCardVisible] = useState(true);
     const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
-    const [isSwitchingTemplate, setIsSwitchingTemplate] = useState(false);
     const [isFontPickerOpen, setIsFontPickerOpen] = useState(false);
     const [atsWarning, setAtsWarning] = useState(false);
+    const [defaultTemplateId, setDefaultTemplateId] = useState<number | null>(null);
     const lastTemplateSwitchClickRef = useRef(0);
 
     // Read from Redux if props not provided
@@ -196,9 +198,11 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     const templates = useSelector((state: RootState) => selectResumeTemplates(state));
     const templatesStatus = useSelector((state: RootState) => selectResumeTemplatesStatus(state));
     const isPreviewLoading = useSelector((state: RootState) => selectIsPreviewLoading(state));
+    const isSaving = useSelector((state: RootState) => selectIsSaving(state));
     const templateId = useSelector((state: RootState) => selectTemplateId(state));
     const resumeId = useSelector((state: RootState) => selectResumeId(state));
     const completenessPercent = useSelector((state: RootState) => selectCompleteness(state));
+    const isPreviewBusy = isPreviewLoading || isSaving;
 
     // Use props if provided, otherwise fall back to Redux
     const content = contentProp ?? reduxContent;
@@ -263,34 +267,44 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         return () => window.removeEventListener('resize', handleResize);
     }, [calculateScale]);
 
-    // Load templates if needed when modal opens
+    // Load templates and default template id when modal opens.
     useEffect(() => {
-        if (isTemplateModalOpen && templatesStatus === 'idle') {
-            const loadTemplates = async () => {
-                const token = await getToken();
-                if (token) {
-                    dispatch(fetchResumeTemplates(token));
-                }
-            };
-            loadTemplates();
-        }
+        if (!isTemplateModalOpen) return;
+
+        const loadTemplateModalData = async () => {
+            const token = await getToken();
+            if (!token) return;
+
+            if (templatesStatus === 'idle') {
+                dispatch(fetchResumeTemplates(token));
+            }
+
+            try {
+                const defaultTemplateResponse = await resumeBuilderApi.fetchDefaultTemplate(token);
+                setDefaultTemplateId(defaultTemplateResponse.data.data.default_resume_template_id ?? null);
+            } catch (error) {
+                console.warn('Failed to fetch default template id for template modal:', error);
+            }
+        };
+
+        loadTemplateModalData();
     }, [isTemplateModalOpen, templatesStatus, dispatch, getToken]);
 
     const handleTemplateSelect = async (templateId: number) => {
         // Guard against accidental rapid double-clicks on template cards.
         const now = Date.now();
-        if (isSwitchingTemplate || now - lastTemplateSwitchClickRef.current < 1500) {
+        if (isPreviewBusy || now - lastTemplateSwitchClickRef.current < 1500) {
             return;
         }
         lastTemplateSwitchClickRef.current = now;
 
         try {
             console.log('Template selected:', templateId);
-            setIsSwitchingTemplate(true);
+            setIsTemplateModalOpen(false);
+            dispatch(setPreviewLoading(true));
 
             if (!resumeId) {
                 console.error('No resume ID in Redux');
-                setIsSwitchingTemplate(false);
                 setIsTemplateModalOpen(false);
                 return;
             }
@@ -298,7 +312,6 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
             const token = await getToken();
             if (!token) {
                 console.error('No auth token');
-                setIsSwitchingTemplate(false);
                 setIsTemplateModalOpen(false);
                 return;
             }
@@ -308,19 +321,11 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
 
             // Update Redux state with new template ID
             dispatch(setTemplateId(templateId));
-
-            // Refresh preview from DB with new template
-            if (onRefreshPreview) {
-                try { await onRefreshPreview(); } catch { /* best effort */ }
-            }
-
-            // Close modal and stop loading
-            setIsTemplateModalOpen(false);
-            setIsSwitchingTemplate(false);
         } catch (error) {
             console.error('Error switching template:', error);
-            setIsSwitchingTemplate(false);
             setIsTemplateModalOpen(false);
+        } finally {
+            dispatch(setPreviewLoading(false));
         }
     };
 
@@ -607,17 +612,19 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     {/* Change Template Button */}
                     <button
                         onClick={() => setIsTemplateModalOpen(true)}
+                        disabled={isPreviewBusy}
                         style={{
                             background: '#f9fafb',
                             border: '1px solid #e5e7eb',
                             borderRadius: '6px',
                             padding: '6px 12px',
-                            cursor: 'pointer',
+                            cursor: isPreviewBusy ? 'not-allowed' : 'pointer',
                             display: 'flex',
                             alignItems: 'center',
                             gap: '6px',
                             fontSize: '13px',
                             color: '#374151',
+                            opacity: isPreviewBusy ? 0.6 : 1,
                         }}
                     >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -675,27 +682,27 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                     <button
                         onClick={onRefreshPreview}
-                        disabled={isPreviewLoading}
+                        disabled={isPreviewBusy}
                         style={{
                             background: '#10B981',
                             color: 'white',
                             border: 'none',
                             borderRadius: '6px',
                             padding: '6px 12px',
-                            cursor: isPreviewLoading ? 'not-allowed' : 'pointer',
+                            cursor: isPreviewBusy ? 'not-allowed' : 'pointer',
                             display: 'flex',
                             alignItems: 'center',
                             gap: '6px',
                             fontSize: '13px',
                             fontWeight: 500,
-                            opacity: isPreviewLoading ? 0.6 : 1,
+                            opacity: isPreviewBusy ? 0.6 : 1,
                         }}
                     >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-                            style={{ animation: isPreviewLoading ? 'spin 1s linear infinite' : 'none' }}>
+                            style={{ animation: isPreviewBusy ? 'spin 1s linear infinite' : 'none' }}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                         </svg>
-                        {isPreviewLoading ? 'Refreshing...' : 'Refresh Preview'}
+                        {isPreviewBusy ? (isSaving ? 'Saving...' : 'Refreshing...') : 'Refresh Preview'}
                     </button>
                 </div>
             </div>
@@ -861,7 +868,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     position: 'relative',
                 }}>
                     {/* Loading Spinner Overlay — covers only the resume card */}
-                    {isPreviewLoading && (
+                    {isPreviewBusy && (
                         <div style={{
                             position: 'absolute',
                             top: 0,
@@ -878,7 +885,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                         }}>
                             <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
                             <span style={{ fontSize: '14px', color: '#6b7280', fontWeight: 500 }}>
-                                Refreshing preview...
+                                {isSaving ? 'Saving changes...' : 'Refreshing preview...'}
                             </span>
                         </div>
                     )}
@@ -925,27 +932,6 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                         boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
                         position: 'relative'
                     }}>
-                        {/* Loading Overlay */}
-                        {isSwitchingTemplate && (
-                            <div style={{
-                                position: 'absolute',
-                                top: 0,
-                                left: 0,
-                                right: 0,
-                                bottom: 0,
-                                backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                                zIndex: 10,
-                                display: 'flex',
-                                flexDirection: 'column',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '16px'
-                            }}>
-                                <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
-                                <p style={{ fontSize: '14px', color: '#6b7280', fontWeight: 500 }}>Switching template...</p>
-                            </div>
-                        )}
-
                         <div style={{
                             padding: '20px 24px',
                             borderBottom: '1px solid #e5e7eb',
@@ -959,14 +945,13 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                             </div>
                             <button
                                 onClick={() => setIsTemplateModalOpen(false)}
-                                disabled={isSwitchingTemplate}
                                 style={{
                                     background: 'none',
                                     border: 'none',
-                                    cursor: isSwitchingTemplate ? 'not-allowed' : 'pointer',
+                                    cursor: 'pointer',
                                     color: '#6b7280',
                                     padding: '8px',
-                                    opacity: isSwitchingTemplate ? 0.5 : 1
+                                    opacity: 1,
                                 }}
                             >
                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -989,18 +974,20 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                             ) : templates.length > 0 ? (
                                 templates.map(template => {
                                     const isActiveTemplate = Number(template.id) === Number(templateId);
+                                    const isDefaultTemplate = Number(template.id) === Number(defaultTemplateId);
                                     return (
                                     <div key={template.id} style={{
                                         border: isActiveTemplate ? '2px solid #10B981' : '1px solid #e5e7eb',
                                         borderRadius: '8px',
                                         overflow: 'hidden',
-                                        opacity: isSwitchingTemplate ? 0.5 : 1,
-                                        pointerEvents: isSwitchingTemplate ? 'none' : 'auto',
+                                        opacity: isPreviewBusy ? 0.5 : 1,
+                                        pointerEvents: isPreviewBusy ? 'none' : 'auto',
                                         boxShadow: isActiveTemplate ? '0 0 0 2px rgba(16, 185, 129, 0.15)' : 'none',
                                     }}>
                                         <TemplateCard
                                             template={template}
                                             isSelected={isActiveTemplate}
+                                            isDefault={isDefaultTemplate}
                                             onClick={handleTemplateSelect}
                                         />
                                     </div>

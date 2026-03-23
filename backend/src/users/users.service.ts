@@ -293,6 +293,18 @@ export class UsersService {
         return this.usersRepository.findOne({ where: { id } });
     }
 
+    async updateDefaultResumeTemplate(userId: number, templateId: number | null): Promise<User> {
+        const user = await this.usersRepository.findOne({ where: { id: userId } });
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+
+        user.default_resume_template_id = templateId;
+        await this.usersRepository.save(user);
+
+        return user;
+    }
+
     private async persistOnboardingIntentAndTimeZone(userId: number, payload: any): Promise<void> {
         const jobIntent = typeof payload?.jobIntent === 'string' ? payload.jobIntent.trim() : '';
         const timeZone = typeof payload?.timeZone === 'string' ? payload.timeZone.trim() : '';

@@ -9,4 +9,9 @@ export class CreateResumeDto {
     @IsOptional()
     @MaxLength(200)
     headline?: string;
+
+    @IsString()
+    @IsOptional()
+    @MaxLength(255)
+    file_name?: string;
 }

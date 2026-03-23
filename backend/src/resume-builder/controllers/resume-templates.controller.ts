@@ -1,18 +1,25 @@
 import {
     Controller,
     Get,
+    Put,
     Param,
+    Body,
+    Req,
     UseGuards,
     HttpException,
     HttpStatus,
     NotFoundException,
     InternalServerErrorException,
     ParseIntPipe,
+    UnauthorizedException,
+    BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ResumeTemplate } from '../entities/resume-template.entity';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
+import { UsersService } from '../../users/users.service';
+import { SetDefaultTemplateDto } from '../dto/set-default-template.dto';
 
 @Controller('resume-builder/templates')
 @UseGuards(ClerkAuthGuard)
@@ -20,7 +27,71 @@ export class ResumeTemplatesController {
     constructor(
         @InjectRepository(ResumeTemplate)
         private templateRepo: Repository<ResumeTemplate>,
+        private readonly usersService: UsersService,
     ) { }
+
+    /**
+     * Get the current user's default resume template id.
+     * GET /api/resume-builder/templates/default
+     */
+    @Get('default')
+    async getDefaultTemplate(@Req() req: any) {
+        const clerkUserId = req.user?.sub;
+        if (!clerkUserId) {
+            throw new UnauthorizedException('User not authenticated');
+        }
+
+        const user = await this.usersService.findByClerkId(clerkUserId);
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+
+        return {
+            success: true,
+            data: {
+                default_resume_template_id: user.default_resume_template_id ?? null,
+            },
+        };
+    }
+
+    /**
+     * Set or clear the current user's default resume template.
+     * PUT /api/resume-builder/templates/default
+     */
+    @Put('default')
+    async setDefaultTemplate(@Req() req: any, @Body() dto: SetDefaultTemplateDto) {
+        const clerkUserId = req.user?.sub;
+        if (!clerkUserId) {
+            throw new UnauthorizedException('User not authenticated');
+        }
+
+        const user = await this.usersService.findByClerkId(clerkUserId);
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+
+        const templateId = dto.template_id ?? null;
+
+        if (templateId !== null) {
+            const template = await this.templateRepo.findOne({
+                where: { id: templateId, templateTypeId: 1 },
+                select: ['id'],
+            });
+            if (!template) {
+                throw new BadRequestException('Invalid resume template id');
+            }
+        }
+
+        const updatedUser = await this.usersService.updateDefaultResumeTemplate(user.id, templateId);
+
+        return {
+            success: true,
+            message: templateId ? 'Default resume template updated' : 'Default resume template cleared',
+            data: {
+                default_resume_template_id: updatedUser.default_resume_template_id ?? null,
+            },
+        };
+    }
 
     /**
      * Get all resume templates

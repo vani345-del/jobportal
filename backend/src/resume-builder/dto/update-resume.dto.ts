@@ -265,6 +265,11 @@ export class UpdateResumeDto {
     @MaxLength(5000)
     about?: string;
 
+    @IsString()
+    @IsOptional()
+    @MaxLength(255)
+    file_name?: string;
+
     @ValidateNested()
     @Type(() => PersonalInfoDto)
     @IsOptional()

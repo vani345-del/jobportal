@@ -52,7 +52,17 @@ const store = configureStore({
         billing: billingReducer,
     },
     middleware: (getDefaultMiddleware) =>
-        getDefaultMiddleware().concat(statePersistenceMiddleware),
+        getDefaultMiddleware({
+            serializableCheck: {
+                warnAfter: 128,
+                ignoredPaths: ['resumeTemplates.templates'],
+                ignoredActions: ['resumeTemplates/fetchTemplates/fulfilled'],
+            },
+            immutableCheck: {
+                warnAfter: 128,
+                ignoredPaths: ['resumeTemplates.templates'],
+            },
+        }).concat(statePersistenceMiddleware),
 });
 
 const persistedState = loadState();

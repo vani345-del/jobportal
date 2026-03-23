@@ -76,6 +76,9 @@ export class User {
     @Column({ nullable: true })
     contact_number: string;
 
+    @Column({ name: 'default_resume_template_id', type: 'integer', nullable: true })
+    default_resume_template_id: number | null;
+
     @Column({ default: false })
     onboarding_completed: boolean;
 
