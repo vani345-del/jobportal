@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTemplateRenderer } from '../hooks/useTemplateRenderer';
 
 interface PreviewPanelProps {
@@ -18,13 +18,79 @@ interface PreviewPanelProps {
 }
 
 const FONT_OPTIONS = [
-    { label: 'Inter', value: 'Inter, sans-serif' },
-    { label: 'Georgia', value: 'Georgia, serif' },
-    { label: 'Times New Roman', value: '"Times New Roman", serif' },
-    { label: 'Arial', value: 'Arial, sans-serif' },
-    { label: 'Roboto', value: 'Roboto, sans-serif' },
-    { label: 'Merriweather', value: 'Merriweather, serif' },
+    {
+        value: 'Liberation Sans',
+        name: 'Liberation Sans',
+        description: 'Top ATS choice, Arial equivalent',
+        atsLabel: 'Excellent ATS',
+        familyType: 'Sans-serif',
+        previewFamily: '"Liberation Sans", Arial, sans-serif',
+    },
+    {
+        value: 'Noto Sans',
+        name: 'Noto Sans',
+        description: 'Default font, excellent for all ATS systems',
+        atsLabel: 'Excellent ATS',
+        familyType: 'Sans-serif',
+        previewFamily: '"Noto Sans", sans-serif',
+    },
+    {
+        value: 'DejaVu Sans',
+        name: 'DejaVu Sans',
+        description: 'Helvetica equivalent, clean and professional',
+        atsLabel: 'Excellent ATS',
+        familyType: 'Sans-serif',
+        previewFamily: '"DejaVu Sans", Helvetica, Arial, sans-serif',
+    },
+    {
+        value: 'Roboto',
+        name: 'Roboto',
+        description: 'Modern professional look, great readability',
+        atsLabel: 'Excellent ATS',
+        familyType: 'Sans-serif',
+        previewFamily: '"Roboto", sans-serif',
+    },
+    {
+        value: 'Liberation Serif',
+        name: 'Liberation Serif (Times New Roman equivalent)',
+        description: 'Times New Roman equivalent, traditional style',
+        atsLabel: 'Good ATS',
+        familyType: 'Serif',
+        previewFamily: '"Liberation Serif", "Times New Roman", serif',
+    },
+    {
+        value: 'Noto Serif',
+        name: 'Noto Serif',
+        description: 'Professional serif, conservative industries',
+        atsLabel: 'Good ATS',
+        familyType: 'Serif',
+        previewFamily: '"Noto Serif", serif',
+    },
+    {
+        value: 'DejaVu Serif',
+        name: 'DejaVu Serif',
+        description: 'Classic serif, traditional look',
+        atsLabel: 'Good ATS',
+        familyType: 'Serif',
+        previewFamily: '"DejaVu Serif", "Times New Roman", serif',
+    },
+    {
+        value: 'Latin Modern Roman',
+        name: 'Latin Modern Roman',
+        description: 'Classic LaTeX font, academic and professional',
+        atsLabel: 'Good ATS',
+        familyType: 'Serif',
+        previewFamily: '"Latin Modern Roman", "Times New Roman", serif',
+    },
 ];
+
+const A4_WIDTH = 794;
+const A4_HEIGHT = 1123;
+
+const getFontFamilyCss = (font?: string, fallback?: string): string => {
+    const option = FONT_OPTIONS.find((item) => item.value === font);
+    return option?.previewFamily || fallback || 'Arial, sans-serif';
+};
 
 export const PreviewPanel: React.FC<PreviewPanelProps> = ({
     htmlTemplate,
@@ -41,9 +107,38 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
     canUndo = false,
     canRedo = false,
 }) => {
-    const [showFontDropdown, setShowFontDropdown] = useState(false);
-    const [showTemplateDropdown, setShowTemplateDropdown] = useState(false);
+    const containerRef = useRef<HTMLDivElement>(null);
+    const [scale, setScale] = useState(1);
+    const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
+    const [isFontPickerOpen, setIsFontPickerOpen] = useState(false);
     const renderedHTML = useTemplateRenderer(htmlTemplate, content);
+    const selectedFontOption = FONT_OPTIONS.find((item) => item.value === selectedFont) || FONT_OPTIONS[1];
+    const effectiveFontFamily = getFontFamilyCss(selectedFont, fontFamily);
+
+    const calculateScale = useCallback(() => {
+        if (!containerRef.current) return;
+        const containerWidth = containerRef.current.clientWidth;
+        const horizontalPadding = 64;
+        const availableWidth = containerWidth - horizontalPadding;
+        const scaleByWidth = availableWidth / A4_WIDTH;
+        const newScale = Math.min(scaleByWidth, 0.95);
+        setScale(Math.max(newScale, 0.2));
+    }, []);
+
+    useEffect(() => {
+        calculateScale();
+        const handleResize = () => calculateScale();
+        window.addEventListener('resize', handleResize);
+        return () => window.removeEventListener('resize', handleResize);
+    }, [calculateScale]);
+
+    useEffect(() => {
+        const resizeObserver = new ResizeObserver(() => calculateScale());
+        if (containerRef.current) {
+            resizeObserver.observe(containerRef.current);
+        }
+        return () => resizeObserver.disconnect();
+    }, [calculateScale]);
 
     // Debug template changes
     React.useEffect(() => {
@@ -70,11 +165,11 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
         const companyAddress = content.company_address || '';
 
         return (
-            <div style={{ fontFamily, color: '#1f2937', lineHeight: 1.7, fontSize: '13px' }}>
+            <div style={{ fontFamily: effectiveFontFamily, color: '#1f2937', lineHeight: 1.7, fontSize: '13px' }}>
                 {/* Header */}
                 <div style={{
-                    background: 'linear-gradient(135deg, #065f46, #10B981)',
-                    color: 'white',
+                    background: '#f8fafc',
+                    color: '#111827',
                     padding: '24px 28px',
                     borderRadius: '8px 8px 0 0',
                     marginBottom: '24px',
@@ -93,7 +188,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 {/* Date */}
                 <div style={{ padding: '0 28px' }}>
                     <p style={{ color: '#9ca3af', fontSize: '12px', marginBottom: '16px' }}>
-                        {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                        {content.date || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
                     </p>
 
                     {/* Recipient */}
@@ -139,13 +234,13 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
             <style>
                 body { 
                     background: #fff !important;
-                    font-family: ${fontFamily} !important;
+                    font-family: ${effectiveFontFamily} !important;
                     margin: 0 !important;
                     padding: 40px !important;
                     box-sizing: border-box !important;
                 }
                 * { max-width: 100% !important; box-sizing: border-box !important; }
-                p, h1, h2, h3, h4, h5, h6, span, div, li, a { font-family: ${fontFamily} !important; }
+                p, h1, h2, h3, h4, h5, h6, span, div, li, a { font-family: ${effectiveFontFamily} !important; }
             </style>
         `;
 
@@ -159,281 +254,400 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
     };
 
     return (
-        <div style={{
-            padding: '32px 48px',
-            background: '#F3F1E4',
-            display: 'flex',
-            flexDirection: 'column',
-        }}>
-            {/* Toolbar */}
+        <div
+            ref={containerRef}
+            style={{
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                backgroundColor: '#F3F1E4',
+                overflowY: 'auto',
+                overflowX: 'hidden',
+                minHeight: 0,
+                height: '100%',
+                position: 'relative',
+            }}
+        >
             <div style={{
+                padding: '16px 24px',
+                borderBottom: '1px solid #e5e7eb',
+                background: 'white',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'flex-end',
-                gap: '12px',
-                marginBottom: '24px',
+                justifyContent: 'space-between',
                 flexWrap: 'wrap',
+                gap: '8px',
             }}>
-                {/* Font Selection */}
-                <div style={{ position: 'relative' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, flexWrap: 'wrap' }}>
                     <button
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            setShowFontDropdown(!showFontDropdown);
-                            setShowTemplateDropdown(false);
-                        }}
+                        type="button"
+                        onClick={() => setIsFontPickerOpen(true)}
                         style={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: '6px',
+                            gap: '8px',
+                            background: '#f9fafb',
+                            borderRadius: '6px',
                             padding: '6px 12px',
                             border: '1px solid #e5e7eb',
-                            borderRadius: '8px',
-                            background: 'white',
-                            fontSize: '13px',
-                            color: '#374151',
                             cursor: 'pointer',
-                            fontWeight: 500,
+                            maxWidth: '380px',
                         }}
                     >
-                        <span style={{ fontSize: '14px', fontWeight: 700 }}>Aa</span>
-                        Font
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                        </svg>
+                        <span style={{ fontSize: '14px', fontWeight: 600, color: '#6b7280' }}>Aa</span>
+                        <span style={{ fontSize: '13px', color: '#111827', maxWidth: '250px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {selectedFontOption.name}
+                        </span>
+                        <span style={{
+                            fontSize: '11px',
+                            color: selectedFontOption.atsLabel === 'Excellent ATS' ? '#166534' : '#1e40af',
+                            background: selectedFontOption.atsLabel === 'Excellent ATS' ? '#dcfce7' : '#dbeafe',
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            fontWeight: 600,
+                        }}>
+                            {selectedFontOption.atsLabel}
+                        </span>
                     </button>
-                    {showFontDropdown && (
-                        <div
-                            onClick={(e) => e.stopPropagation()}
-                            style={{
-                                position: 'absolute',
-                                top: '100%',
-                                left: 0,
-                                marginTop: '4px',
-                                background: 'white',
-                                border: '1px solid #e5e7eb',
-                                borderRadius: '10px',
-                                boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-                                width: '200px',
-                                zIndex: 100,
-                                overflow: 'hidden',
-                            }}
-                        >
-                            {FONT_OPTIONS.map((font) => (
-                                <button
-                                    key={font.value}
-                                    onClick={() => {
-                                        onFontChange?.(font.value);
-                                        setShowFontDropdown(false);
-                                    }}
-                                    style={{
-                                        display: 'block',
-                                        width: '100%',
-                                        padding: '10px 16px',
-                                        border: 'none',
-                                        background: selectedFont === font.value ? '#ecfdf5' : 'white',
-                                        fontSize: '13px',
-                                        color: selectedFont === font.value ? '#059669' : '#374151',
-                                        fontFamily: font.value,
-                                        cursor: 'pointer',
-                                        textAlign: 'left',
-                                        fontWeight: selectedFont === font.value ? 600 : 400,
-                                    }}
-                                >
-                                    {font.label}
-                                    {selectedFont === font.value && ' ✓'}
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                </div>
 
-                {/* Change Template */}
-                <div style={{ position: 'relative' }}>
                     <button
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            setShowTemplateDropdown(!showTemplateDropdown);
-                            setShowFontDropdown(false);
-                        }}
+                        onClick={() => setIsTemplateModalOpen(true)}
                         disabled={isSwitchingTemplate}
                         style={{
+                            background: '#f9fafb',
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '6px',
+                            padding: '6px 12px',
+                            cursor: isSwitchingTemplate ? 'not-allowed' : 'pointer',
                             display: 'flex',
                             alignItems: 'center',
                             gap: '6px',
-                            padding: '6px 12px',
-                            border: '1px solid #e5e7eb',
-                            borderRadius: '8px',
-                            background: 'white',
                             fontSize: '13px',
                             color: '#374151',
-                            cursor: isSwitchingTemplate ? 'wait' : 'pointer',
-                            fontWeight: 500,
                             opacity: isSwitchingTemplate ? 0.6 : 1,
                         }}
                     >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        {isSwitchingTemplate ? 'Switching...' : 'Template'}
+                        Change Template
                     </button>
-                    {showTemplateDropdown && templates.length > 0 && (
-                        <div
-                            onClick={(e) => e.stopPropagation()}
+
+                    <div style={{ width: '1px', height: '24px', background: '#e5e7eb', margin: '0 4px' }} />
+
+                    <button
+                        onClick={onUndo}
+                        disabled={!canUndo}
+                        style={{
+                            background: canUndo ? '#f3f4f6' : '#f9fafb',
+                            border: 'none',
+                            borderRadius: '6px',
+                            padding: '8px',
+                            cursor: canUndo ? 'pointer' : 'not-allowed',
+                            display: 'flex',
+                            alignItems: 'center',
+                            opacity: canUndo ? 1 : 0.4,
+                            flexShrink: 0,
+                        }}
+                        title="Undo"
+                    >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 14l-4-4m0 0l4-4m-4 4h12.5a2.5 2.5 0 010 5H13" />
+                        </svg>
+                    </button>
+                    <button
+                        onClick={onRedo}
+                        disabled={!canRedo}
+                        style={{
+                            background: canRedo ? '#f3f4f6' : '#f9fafb',
+                            border: 'none',
+                            borderRadius: '6px',
+                            padding: '8px',
+                            cursor: canRedo ? 'pointer' : 'not-allowed',
+                            display: 'flex',
+                            alignItems: 'center',
+                            opacity: canRedo ? 1 : 0.4,
+                            flexShrink: 0,
+                        }}
+                        title="Redo"
+                    >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 14l4-4m0 0l-4-4m4 4H7a2.5 2.5 0 000 5h6.5" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div style={{
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'flex-start',
+                padding: '32px',
+                backgroundColor: '#F3F1E4',
+                position: 'relative',
+            }}>
+                <div style={{
+                    width: A4_WIDTH,
+                    minHeight: A4_HEIGHT,
+                    transform: `scale(${scale})`,
+                    transformOrigin: 'top center',
+                    backgroundColor: 'white',
+                    boxShadow: '0 4px 24px rgba(0, 0, 0, 0.12)',
+                    borderRadius: '4px',
+                    overflow: 'hidden',
+                    flexShrink: 0,
+                    position: 'relative',
+                }}>
+                    {renderedHTML && renderedHTML !== '<p>Loading preview...</p>' ? (
+                        <iframe
+                            srcDoc={getIframeContent()}
+                            title="Cover Letter Preview"
+                            sandbox="allow-same-origin allow-scripts"
                             style={{
-                                position: 'absolute',
-                                top: '100%',
-                                left: 0,
-                                marginTop: '4px',
-                                background: 'white',
-                                border: '1px solid #e5e7eb',
-                                borderRadius: '10px',
-                                boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-                                width: '220px',
-                                zIndex: 100,
-                                overflow: 'hidden',
+                                width: '100%',
+                                height: '100%',
+                                minHeight: A4_HEIGHT + 'px',
+                                border: 'none',
+                                display: 'block',
                             }}
-                        >
-                            {templates.map((template) => (
-                                <button
-                                    key={template.id}
-                                    onClick={() => {
-                                        console.log('🎨 Template button clicked:', {
-                                            templateId: template.id,
-                                            templateName: template.name,
-                                            isCurrentTemplate: currentTemplateId === template.id
-                                        });
-                                        if (currentTemplateId !== template.id) {
-                                            onTemplateSwitch?.(template.id);
-                                        }
-                                        setShowTemplateDropdown(false);
-                                    }}
-                                    style={{
-                                        display: 'block',
-                                        width: '100%',
-                                        padding: '10px 16px',
-                                        border: 'none',
-                                        background: currentTemplateId === template.id ? '#ecfdf5' : 'white',
-                                        fontSize: '13px',
-                                        color: currentTemplateId === template.id ? '#059669' : '#374151',
-                                        cursor: 'pointer',
-                                        textAlign: 'left',
-                                        fontWeight: currentTemplateId === template.id ? 600 : 400,
-                                    }}
-                                >
-                                    {template.name}
-                                    {currentTemplateId === template.id && ' ✓'}
-                                </button>
-                            ))}
+                        />
+                    ) : (
+                        <div style={{ padding: '40px', minHeight: A4_HEIGHT }}>
+                            {renderFallbackPreview()}
                         </div>
                     )}
                 </div>
-
-                {/* Separator */}
-                <div style={{ width: '1px', height: '20px', background: '#e5e7eb', margin: '0 4px' }} />
-
-                {/* Undo */}
-                <button
-                    onClick={onUndo}
-                    disabled={!canUndo}
-                    title="Undo"
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        padding: '6px 10px',
-                        border: '1px solid #e5e7eb',
-                        borderRadius: '8px',
-                        background: 'white',
-                        fontSize: '13px',
-                        color: !canUndo ? '#d1d5db' : '#374151',
-                        cursor: !canUndo ? 'not-allowed' : 'pointer',
-                        fontWeight: 500,
-                    }}
-                >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l4-4M3 10l4 4" />
-                    </svg>
-                </button>
-
-                {/* Redo */}
-                <button
-                    onClick={onRedo}
-                    disabled={!canRedo}
-                    title="Redo"
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        padding: '6px 10px',
-                        border: '1px solid #e5e7eb',
-                        borderRadius: '8px',
-                        background: 'white',
-                        fontSize: '13px',
-                        color: !canRedo ? '#d1d5db' : '#374151',
-                        cursor: !canRedo ? 'not-allowed' : 'pointer',
-                        fontWeight: 500,
-                    }}
-                >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 10H11a5 5 0 00-5 5v2M21 10l-4-4M21 10l-4 4" />
-                    </svg>
-                </button>
             </div>
 
-            {/* Live indicator */}
-            <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                marginBottom: '12px',
-            }}>
-                <div style={{
-                    width: '8px',
-                    height: '8px',
-                    borderRadius: '50%',
-                    background: '#10B981',
-                    animation: 'pulse 2s infinite',
-                }} />
-                <span style={{ fontSize: '12px', color: '#6b7280', fontWeight: 500 }}>Live Preview</span>
-            </div>
+            {isFontPickerOpen && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: 'rgba(15, 23, 42, 0.45)',
+                        zIndex: 10050,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '20px',
+                    }}
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) {
+                            setIsFontPickerOpen(false);
+                        }
+                    }}
+                >
+                    <div style={{
+                        width: 'min(920px, 95vw)',
+                        maxHeight: '84vh',
+                        background: '#fff',
+                        borderRadius: '14px',
+                        border: '1px solid #e5e7eb',
+                        boxShadow: '0 18px 40px rgba(0, 0, 0, 0.22)',
+                        overflow: 'hidden',
+                        display: 'flex',
+                        flexDirection: 'column',
+                    }}>
+                        <div style={{
+                            padding: '16px 18px',
+                            borderBottom: '1px solid #e5e7eb',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '10px',
+                            background: '#f8fafc',
+                        }}>
+                            <div>
+                                <div style={{ fontSize: '18px', fontWeight: 700, color: '#0f172a' }}>Choose Font Family</div>
+                                <div style={{ fontSize: '12px', color: '#64748b' }}>ATS-friendly fonts with live preview.</div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setIsFontPickerOpen(false)}
+                                style={{
+                                    border: '1px solid #e2e8f0',
+                                    background: '#fff',
+                                    borderRadius: '8px',
+                                    padding: '6px 10px',
+                                    cursor: 'pointer',
+                                    color: '#475569',
+                                    fontWeight: 600,
+                                }}
+                            >
+                                Close
+                            </button>
+                        </div>
 
-            {/* Preview Content */}
-            <div style={{
-                background: 'white',
-                borderRadius: '12px',
-                overflow: 'hidden',
-                boxShadow: '0 4px 24px rgba(0,0,0,0.08)',
-                fontFamily,
-                display: 'flex',
-                flexDirection: 'column',
-            }}>
-                {renderedHTML && renderedHTML !== '<p>Loading preview...</p>' ? (
-                    <div style={{ width: '100%', display: 'flex', justifyContent: 'center', backgroundColor: '#e5e7eb', padding: '24px' }}>
-                        <div style={{ width: '100%', maxWidth: '850px', backgroundColor: 'white', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)' }}>
-                            <iframe
-                                key={`iframe-${currentTemplateId}`}
-                                srcDoc={getIframeContent()}
-                                title="Cover Letter Preview"
-                                sandbox="allow-same-origin allow-scripts"
-                                style={{ width: '100%', height: '800px', border: 'none', display: 'block' }}
-                            />
+                        <div style={{ padding: '14px 16px', overflowY: 'auto' }}>
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: '#111827', marginBottom: '8px' }}>Sans-serif Fonts (Best for ATS)</div>
+                            {FONT_OPTIONS.filter((font) => font.familyType === 'Sans-serif').map((font) => {
+                                const isSelected = selectedFont === font.value;
+                                return (
+                                    <button
+                                        key={font.value}
+                                        type="button"
+                                        onClick={() => {
+                                            onFontChange?.(font.value);
+                                            setIsFontPickerOpen(false);
+                                        }}
+                                        style={{
+                                            width: '100%',
+                                            textAlign: 'left',
+                                            border: isSelected ? '2px solid #2563eb' : '1px solid #e5e7eb',
+                                            borderRadius: '10px',
+                                            padding: '10px 12px',
+                                            marginBottom: '8px',
+                                            background: isSelected ? '#eff6ff' : '#ffffff',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                                            <div style={{ fontSize: '14px', fontWeight: 700, color: '#111827' }}>{font.name}</div>
+                                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                <span style={{ fontSize: '11px', color: '#166534', background: '#dcfce7', padding: '2px 8px', borderRadius: '999px', fontWeight: 600 }}>{font.atsLabel}</span>
+                                                <span style={{ fontSize: '11px', color: '#6b7280' }}>{font.familyType}</span>
+                                            </div>
+                                        </div>
+                                        <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>{font.description}</div>
+                                        <div style={{ fontSize: '22px', lineHeight: 1.2, color: '#111827', marginTop: '6px', fontFamily: font.previewFamily }}>The quick brown fox jumps over the lazy dog</div>
+                                    </button>
+                                );
+                            })}
+
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: '#111827', margin: '12px 0 8px' }}>Serif Fonts (Traditional)</div>
+                            {FONT_OPTIONS.filter((font) => font.familyType === 'Serif').map((font) => {
+                                const isSelected = selectedFont === font.value;
+                                return (
+                                    <button
+                                        key={font.value}
+                                        type="button"
+                                        onClick={() => {
+                                            onFontChange?.(font.value);
+                                            setIsFontPickerOpen(false);
+                                        }}
+                                        style={{
+                                            width: '100%',
+                                            textAlign: 'left',
+                                            border: isSelected ? '2px solid #2563eb' : '1px solid #e5e7eb',
+                                            borderRadius: '10px',
+                                            padding: '10px 12px',
+                                            marginBottom: '8px',
+                                            background: isSelected ? '#eff6ff' : '#ffffff',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                                            <div style={{ fontSize: '14px', fontWeight: 700, color: '#111827' }}>{font.name}</div>
+                                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                <span style={{ fontSize: '11px', color: '#1e40af', background: '#dbeafe', padding: '2px 8px', borderRadius: '999px', fontWeight: 600 }}>{font.atsLabel}</span>
+                                                <span style={{ fontSize: '11px', color: '#6b7280' }}>{font.familyType}</span>
+                                            </div>
+                                        </div>
+                                        <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>{font.description}</div>
+                                        <div style={{ fontSize: '22px', lineHeight: 1.2, color: '#111827', marginTop: '6px', fontFamily: font.previewFamily }}>The quick brown fox jumps over the lazy dog</div>
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
-                ) : (
-                    <div style={{ padding: '40px' }}>
-                        {renderFallbackPreview()}
-                    </div>
-                )}
-            </div>
+                </div>
+            )}
 
-            <style>{`
-                @keyframes pulse {
-                    0%, 100% { opacity: 1; }
-                    50% { opacity: 0.4; }
-                }
-            `}</style>
+            {isTemplateModalOpen && (
+                <div style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    backgroundColor: 'rgba(0,0,0,0.5)',
+                    zIndex: 100,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '24px',
+                }}>
+                    <div style={{
+                        backgroundColor: 'white',
+                        borderRadius: '12px',
+                        width: '100%',
+                        maxWidth: '800px',
+                        maxHeight: '90vh',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        overflow: 'hidden',
+                        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
+                    }}>
+                        <div style={{
+                            padding: '20px 24px',
+                            borderBottom: '1px solid #e5e7eb',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                        }}>
+                            <div>
+                                <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 600, color: '#111827' }}>Change Template</h2>
+                                <p style={{ margin: '4px 0 0 0', fontSize: '14px', color: '#6b7280' }}>Your content will be preserved when switching templates.</p>
+                            </div>
+                            <button
+                                onClick={() => setIsTemplateModalOpen(false)}
+                                style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    cursor: 'pointer',
+                                    color: '#6b7280',
+                                    padding: '8px',
+                                }}
+                            >
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div style={{
+                            padding: '24px',
+                            overflowY: 'auto',
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+                            gap: '16px',
+                        }}>
+                            {templates.map((template) => {
+                                const isCurrent = Number(template.id) === Number(currentTemplateId);
+                                return (
+                                    <button
+                                        key={template.id}
+                                        onClick={async () => {
+                                            if (isCurrent || isSwitchingTemplate) {
+                                                setIsTemplateModalOpen(false);
+                                                return;
+                                            }
+                                            await onTemplateSwitch?.(template.id);
+                                            setIsTemplateModalOpen(false);
+                                        }}
+                                        style={{
+                                            border: isCurrent ? '2px solid #2563eb' : '1px solid #e5e7eb',
+                                            borderRadius: '10px',
+                                            background: isCurrent ? '#eff6ff' : '#ffffff',
+                                            padding: '12px',
+                                            textAlign: 'left',
+                                            cursor: isSwitchingTemplate ? 'not-allowed' : 'pointer',
+                                            opacity: isSwitchingTemplate ? 0.7 : 1,
+                                        }}
+                                    >
+                                        <div style={{ fontWeight: 700, color: '#111827', fontSize: '14px', marginBottom: '4px' }}>
+                                            {template.name}
+                                        </div>
+                                        <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                                            {isCurrent ? 'Current Template' : 'Click to apply'}
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

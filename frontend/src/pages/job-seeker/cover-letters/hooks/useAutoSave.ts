@@ -49,7 +49,7 @@ export const useAutoSave = () => {
                     await (dispatch as any)(
                         updateCoverLetter({
                             id: coverLetterId,
-                            dto: { content: contentRef.current } as any, // body_json replaced by content?
+                            dto: { generated_content: contentRef.current } as any,
                             token,
                         })
                     ).unwrap();

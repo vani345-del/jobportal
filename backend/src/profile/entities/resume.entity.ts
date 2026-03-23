@@ -71,6 +71,9 @@ export class Resume {
     @Column({ name: 'template_id', type: 'bigint', nullable: true })
     template_id: number;
 
+    @Column({ name: 'job_id', type: 'bigint', nullable: true })
+    job_id: number | null;
+
     @Column({ name: 'file_name', nullable: true })
     file_name: string;
 

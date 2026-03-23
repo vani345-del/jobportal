@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
@@ -15,6 +15,7 @@ import {
 } from '../../../store/slices/cover-letters/wizardSlice';
 import type { AppDispatch } from '../../../store';
 import { GeneratingAnimation } from './components/GeneratingAnimation';
+import { coverLettersApi } from './api/coverLettersApi';
 
 const GENERATION_STEPS = [
     {
@@ -52,6 +53,7 @@ export const GenerationProgress: React.FC = () => {
     const [completedSteps, setCompletedSteps] = useState<number[]>([]);
     const [progress, setProgress] = useState(0);
     const [generatedCoverLetterId, setGeneratedCoverLetterId] = useState<number | null>(null);
+    const hasTriggeredGenerationRef = useRef(false);
 
     // Progress through steps
     useEffect(() => {
@@ -103,12 +105,26 @@ export const GenerationProgress: React.FC = () => {
                     return;
                 }
 
+                if (wizardState.contextTrackedJobId) {
+                    const existingResponse = await coverLettersApi.fetchExistingByJob(
+                        wizardState.contextTrackedJobId,
+                        token,
+                    );
+                    const existing = existingResponse?.data?.data;
+                    if (existing?.exists && existing.cover_letter?.id) {
+                        dispatch(resetWizard());
+                        navigate(`/cover-letters/editor/${existing.cover_letter.id}`);
+                        return;
+                    }
+                }
+
                 const dto: GenerateCoverLetterDto = {
                     template_id: selectedTemplateId,
                     resume_id: selectedResumeId,
                     job_title: jobDetails.job_title,
                     company_name: jobDetails.company_name,
                     job_description: jobDetails.job_description,
+                    job_id: wizardState.contextTrackedJobId || undefined,
                 };
 
                 const result = await dispatch(generateCoverLetter({ dto, token })).unwrap();
@@ -119,10 +135,11 @@ export const GenerationProgress: React.FC = () => {
             }
         };
 
-        if (generateStatus === 'idle') {
+        if (generateStatus === 'idle' && !hasTriggeredGenerationRef.current) {
+            hasTriggeredGenerationRef.current = true;
             triggerGeneration();
         }
-    }, []);
+    }, [dispatch, generateStatus, getToken, navigate, wizardState]);
 
     // Navigate to editor on success
     useEffect(() => {
@@ -165,6 +182,7 @@ export const GenerationProgress: React.FC = () => {
                 job_title: jobDetails.job_title,
                 company_name: jobDetails.company_name,
                 job_description: jobDetails.job_description,
+                job_id: wizardState.contextTrackedJobId || undefined,
             };
 
             const result = await dispatch(generateCoverLetter({ dto, token })).unwrap();

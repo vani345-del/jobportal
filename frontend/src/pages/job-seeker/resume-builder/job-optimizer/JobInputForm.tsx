@@ -16,10 +16,12 @@ import {
     clearUploadError,
     type JobContext,
 } from '../../../../store/slices/resume-builder/jobOptimizerSlice';
+import { ensureJobTracking, fetchMyJobById } from '../../../../store/slices/myJobsSlice';
 import type { AppDispatch, RootState } from '../../../../store';
 import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { ArrowLeft, RefreshCw, Plus, FileText, CheckCircle, Upload, X } from 'lucide-react';
 import { decodeId } from '../../../../utils/idEncoder';
+import { resumeBuilderApi } from '../api/resumeBuilderApi';
 
 /**
  * JobInputForm - Combined Step 1: Input Details
@@ -32,7 +34,7 @@ import { decodeId } from '../../../../utils/idEncoder';
  *
  * Two entry points:
  *   1. Manual  → user navigates from Resume Builder landing, fills in everything
- *   2. Job-card → redirected with ?jobId=...&jobTitle=...&jobDescription=..., fields auto-filled
+ *   2. Job-card → redirected with ?jobId=...&jobTitle=...&jobDescription=...&trackedJobId=..., fields auto-filled
  */
 
 const STEP_IMAGES = {
@@ -75,13 +77,23 @@ interface FormErrors {
     jobDescription?: string;
 }
 
+const MAX_JOB_DESCRIPTION_LENGTH = 5000;
+
+interface ExistingOptimizationInfo {
+    id: number;
+    headline: string;
+    status: string;
+}
+
 const JobInputForm: React.FC = () => {
     const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
     const [searchParams] = useSearchParams();
     const location = useLocation();
-    const isFromJobCard = Boolean(searchParams.get('jobId'));
+    const trackedJobIdFromQuery = Number(searchParams.get('trackedJobId') || 0);
+    const hasTrackedJobId = Number.isFinite(trackedJobIdFromQuery) && trackedJobIdFromQuery > 0;
+    const isFromJobCard = Boolean(searchParams.get('jobId') || hasTrackedJobId);
 
     // Redux
     const selectedJob = useSelector((state: RootState) => state.jobs?.selectedJob);
@@ -102,6 +114,11 @@ const JobInputForm: React.FC = () => {
     const [activeResumeTab, setActiveResumeTab] = useState<'uploaded' | 'saved'>('saved');
     const [isDragging, setIsDragging] = useState(false);
     const [fileError, setFileError] = useState<string | null>(null);
+    const [isHydratingJobContext, setIsHydratingJobContext] = useState(false);
+    const [resolvedTrackedJobId, setResolvedTrackedJobId] = useState<number | null>(
+        hasTrackedJobId ? trackedJobIdFromQuery : null
+    );
+    const [existingOptimization, setExistingOptimization] = useState<ExistingOptimizationInfo | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const decodedJobId = decodeId(searchParams.get('jobId'));
     const parsedJobId = decodedJobId ? parseInt(decodedJobId, 10) : undefined;
@@ -129,29 +146,86 @@ const JobInputForm: React.FC = () => {
         })();
     }, [dispatch, getToken]);
 
-    /* ── Auto-fill from URL / location.state / Redux ── */
+    /* ── Auto-fill from URL / location.state / Redux / tracked cp.jobs row ── */
     useEffect(() => {
-        const urlTitle = searchParams.get('jobTitle');
-        const urlDesc = searchParams.get('jobDescription');
-        const jobId = searchParams.get('jobId');
-        const stateData = location.state as { jobTitle?: string; jobDescription?: string; resumeId?: number } | null;
-        const stateTitle = stateData?.jobTitle;
-        const stateDesc = stateData?.jobDescription;
-        const stateResumeId = stateData?.resumeId;
+        let isMounted = true;
 
-        if (urlTitle) setJobTitle(urlTitle);
-        else if (stateTitle) setJobTitle(stateTitle);
+        const hydrate = async () => {
+            const urlTitle = searchParams.get('jobTitle') || '';
+            const urlDesc = searchParams.get('jobDescription') || '';
+            const jobId = searchParams.get('jobId');
+            const stateData = location.state as { jobTitle?: string; jobDescription?: string; resumeId?: number } | null;
+            const stateTitle = stateData?.jobTitle || '';
+            const stateDesc = stateData?.jobDescription || '';
+            const stateResumeId = stateData?.resumeId;
 
-        if (urlDesc) setJobDescription(urlDesc);
-        else if (stateDesc) setJobDescription(stateDesc);
+            const initialTitle = urlTitle || stateTitle || (jobId && selectedJob ? (selectedJob.job_title || '') : '');
+            const initialDescription = urlDesc || stateDesc || (jobId && selectedJob ? (selectedJob.job_description || '') : '');
 
-        if (jobId && selectedJob) {
-            if (!urlTitle && !stateTitle) setJobTitle(selectedJob.job_title || '');
-            if (!urlDesc && !stateDesc) setJobDescription(selectedJob.job_description || '');
-        }
+            if (initialTitle) {
+                setJobTitle((prev) => prev || initialTitle);
+            }
 
-        if (stateResumeId) setLocalSelectedResumeId(stateResumeId);
-    }, [searchParams, selectedJob, location.state]);
+            if (initialDescription) {
+                setJobDescription((prev) => prev || initialDescription);
+            }
+
+            if (stateResumeId) {
+                setLocalSelectedResumeId(stateResumeId);
+            }
+
+            // For job-card entry: resolve cp.jobs tracking id, then hydrate missing fields from cp.jobs.
+            const needsTrackingResolution = isFromJobCard && (!resolvedTrackedJobId || !initialDescription.trim());
+            if (!needsTrackingResolution) return;
+
+            setIsHydratingJobContext(true);
+
+            try {
+                const token = await getToken();
+                if (!token || !isMounted) return;
+
+                let trackedId = resolvedTrackedJobId;
+                if (!trackedId && Number.isFinite(parsedJobId)) {
+                    const tracked = await dispatch(
+                        ensureJobTracking({ jobId: parsedJobId as number, token })
+                    ).unwrap();
+                    trackedId = Number(tracked?.id) || null;
+                }
+
+                if (!trackedId) return;
+
+                if (isMounted) {
+                    setResolvedTrackedJobId(trackedId);
+                }
+
+                const trackedJob = await dispatch(
+                    fetchMyJobById({ jobId: trackedId, token })
+                ).unwrap();
+
+                if (!isMounted) return;
+
+                if (trackedJob?.jobTitle) {
+                    setJobTitle((prev) => prev || trackedJob.jobTitle);
+                }
+
+                if (trackedJob?.jobDescription) {
+                    setJobDescription((prev) => prev || trackedJob.jobDescription);
+                }
+            } catch (error) {
+                console.warn('Failed to auto-fill optimizer job details from tracked job:', error);
+            } finally {
+                if (isMounted) {
+                    setIsHydratingJobContext(false);
+                }
+            }
+        };
+
+        hydrate();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [searchParams, selectedJob, location.state, isFromJobCard, resolvedTrackedJobId, parsedJobId, dispatch, getToken]);
 
     /* ── Sync redux resume selection ── */
     useEffect(() => {
@@ -196,6 +270,9 @@ const JobInputForm: React.FC = () => {
         } else if (jobDescription.trim().length < 50) {
             errs.jobDescription = `Job description must be at least 50 characters (${jobDescription.trim().length}/50)`;
             valid = false;
+        } else if (jobDescription.trim().length > MAX_JOB_DESCRIPTION_LENGTH) {
+            errs.jobDescription = `Job description must be 5000 characters or less (${jobDescription.trim().length}/${MAX_JOB_DESCRIPTION_LENGTH})`;
+            valid = false;
         }
         setShowWarning(false);
         setErrors(errs);
@@ -207,7 +284,11 @@ const JobInputForm: React.FC = () => {
         validate();
     };
 
-    const isFormValid = jobTitle.trim() !== '' && jobDescription.trim().length >= 50 && localSelectedResumeId !== null;
+    const isFormValid =
+        jobTitle.trim() !== '' &&
+        jobDescription.trim().length >= 50 &&
+        jobDescription.trim().length <= MAX_JOB_DESCRIPTION_LENGTH &&
+        localSelectedResumeId !== null;
 
     /* ── Submit → go to Choose Template ── */
     const handleNext = () => {
@@ -217,13 +298,52 @@ const JobInputForm: React.FC = () => {
         const ctx: JobContext = {
             jobTitle: jobTitle.trim(),
             jobDescription: jobDescription.trim(),
-            source: searchParams.get('jobId') ? 'job-listing' : 'manual',
-            jobId: Number.isFinite(parsedJobId) ? parsedJobId : undefined,
+            source: isFromJobCard ? 'job-listing' : 'manual',
+            jobId: resolvedTrackedJobId || undefined,
         };
         dispatch(setJobContext(ctx));
         dispatch(setSelectedResumeId(localSelectedResumeId));
         navigate('/resume-builder/job-optimizer/select-template');
     };
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const checkExistingOptimization = async () => {
+            if (!resolvedTrackedJobId) {
+                if (isMounted) setExistingOptimization(null);
+                return;
+            }
+
+            try {
+                const token = await getToken();
+                if (!token) return;
+
+                const response = await resumeBuilderApi.fetchExistingOptimizationByJob(resolvedTrackedJobId, token);
+                if (!isMounted) return;
+
+                const result = response.data?.data;
+                if (result?.exists && result.resume) {
+                    setExistingOptimization({
+                        id: result.resume.id,
+                        headline: result.resume.headline,
+                        status: result.resume.status,
+                    });
+                } else {
+                    setExistingOptimization(null);
+                }
+            } catch (error) {
+                if (isMounted) setExistingOptimization(null);
+                console.warn('Failed to check existing optimized resume by job id:', error);
+            }
+        };
+
+        checkExistingOptimization();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [resolvedTrackedJobId, getToken]);
 
     /* ── Try an Example ── */
     const handleTryExample = () => {
@@ -297,6 +417,8 @@ const JobInputForm: React.FC = () => {
     }, [handleFileUpload]);
 
     const selectedResume = resumes.find((r: any) => r.id === localSelectedResumeId);
+    const shouldShowBlockingHydrationLoader = isFromJobCard && isHydratingJobContext && !jobDescription.trim();
+    const shouldShowMissingDescriptionError = isFromJobCard && !isHydratingJobContext && !jobDescription.trim();
     const formatDate = (d: string) => {
         const dt = new Date(d);
         return dt.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -323,6 +445,46 @@ const JobInputForm: React.FC = () => {
                     <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">Job-Optimized Resume Builder</h1>
                     <p className="text-gray-500 mt-1 text-sm sm:text-base">Job-optimized resumes that make your experience shine.</p>
                 </div>
+
+                {isHydratingJobContext && !shouldShowBlockingHydrationLoader && (
+                    <div className="mb-6 rounded-xl border border-green-200 bg-green-50 px-4 py-3 flex items-center gap-3">
+                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-green-600 border-t-transparent" />
+                        <p className="text-sm font-medium text-green-800">Preparing your tracked job details from cp.jobs...</p>
+                    </div>
+                )}
+
+                {existingOptimization && (
+                    <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <p className="text-sm font-semibold text-emerald-800">You already created a tailored resume for this job.</p>
+                            <p className="text-xs text-emerald-700 mt-1">Resume: {existingOptimization.headline || `Resume #${existingOptimization.id}`} ({existingOptimization.status})</p>
+                        </div>
+                        <button
+                            onClick={() => navigate(`/resume-builder/editor/${existingOptimization.id}`)}
+                            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors"
+                        >
+                            Open Existing Resume
+                        </button>
+                    </div>
+                )}
+
+                {shouldShowMissingDescriptionError && (
+                    <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 flex items-start gap-3">
+                        <div className="mt-0.5 h-5 w-5 rounded-full border-2 border-red-500 text-red-600 flex items-center justify-center text-xs font-bold">!</div>
+                        <p className="text-sm font-medium text-red-800">
+                            Job description is missing for this job. Please paste the full description to continue.
+                        </p>
+                    </div>
+                )}
+
+                {shouldShowBlockingHydrationLoader ? (
+                    <div className="mb-8 rounded-xl border border-green-200 bg-white p-10 sm:p-14 flex flex-col items-center justify-center text-center shadow-sm">
+                        <div className="h-10 w-10 animate-spin rounded-full border-4 border-green-600 border-t-transparent mb-4" />
+                        <h2 className="text-lg sm:text-xl font-bold text-gray-900">Loading job details</h2>
+                        <p className="text-sm text-gray-600 mt-1">Please wait while we fetch the full job description from cp.jobs.</p>
+                    </div>
+                ) : (
+                <>
 
                 {/* ── Two-column layout ── */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
@@ -620,12 +782,15 @@ const JobInputForm: React.FC = () => {
                             {touched.jobDescription && errors.jobDescription && (
                                 <p className="mt-1 text-xs text-red-500">{errors.jobDescription}</p>
                             )}
+                            {shouldShowMissingDescriptionError && (
+                                <p className="mt-1 text-xs text-red-500">Job description is required to proceed.</p>
+                            )}
                             {showWarning && !errors.jobDescription && (
                                 <p className="mt-1 text-xs text-yellow-600">
                                     ⚠ The job description is quite short. For better results, add more details.
                                 </p>
                             )}
-                            <p className="mt-1 text-xs text-gray-400">{jobDescription.length} characters</p>
+                            <p className="mt-1 text-xs text-gray-400">{jobDescription.length}/{MAX_JOB_DESCRIPTION_LENGTH} characters</p>
                         </div>
                     </div>
                 </div>
@@ -671,9 +836,9 @@ const JobInputForm: React.FC = () => {
                         </button>
                         <button
                             onClick={handleNext}
-                            disabled={!isFormValid}
+                            disabled={!isFormValid || isHydratingJobContext}
                             className={`px-8 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2
-                                ${isFormValid
+                                ${isFormValid && !isHydratingJobContext
                                     ? 'bg-green-600 text-white hover:bg-green-700 shadow-md hover:shadow-lg'
                                     : 'bg-gray-300 text-gray-500 cursor-not-allowed'}`}
                         >
@@ -681,6 +846,8 @@ const JobInputForm: React.FC = () => {
                         </button>
                     </div>
                 </div>
+                </>
+                )}
             </main>
         </div>
     );

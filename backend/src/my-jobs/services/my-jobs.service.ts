@@ -114,6 +114,77 @@ export class MyJobsService {
         }
     }
 
+    private async findExistingTrackingForRawJob(userId: number, rawJob: RawJob): Promise<Job | null> {
+        if (rawJob.api_job_id) {
+            const byApiId = await this.jobRepository.findOne({
+                where: { apiJobId: rawJob.api_job_id, userId },
+            });
+            if (byApiId) return byApiId;
+        }
+
+        if (rawJob.job_link) {
+            const byLink = await this.jobRepository.findOne({
+                where: { jobLink: rawJob.job_link, userId },
+            });
+            if (byLink) return byLink;
+        }
+
+        return null;
+    }
+
+    private buildTrackedJobFromRaw(userId: number, rawJob: RawJob, markSaved: boolean): Partial<Job> {
+        return {
+            apiJobId: rawJob.api_job_id ? String(rawJob.api_job_id).substring(0, 100) : undefined,
+            userId,
+            jobLink: rawJob.job_link,
+            companyName: (rawJob.company?.company_name || rawJob.role || 'Unknown Company').substring(0, 200),
+            companyId: rawJob.company?.id,
+            ourCompanyId: rawJob.our_company_id,
+            jobTitle: (rawJob.job_title || 'Untitled Job').substring(0, 200),
+            jobDescription: rawJob.job_description ?? undefined,
+            easyApply: rawJob.easy_apply ?? undefined,
+            jobApplyGrad: rawJob.job_apply_grad ? String(rawJob.job_apply_grad).substring(0, 50) : undefined,
+            jobBenefits: rawJob.job_benefits ?? undefined,
+            jobDomain: rawJob.job_domain ? String(rawJob.job_domain).substring(0, 100) : undefined,
+            jobSubDomain: rawJob.job_sub_domain ? String(rawJob.job_sub_domain).substring(0, 100) : undefined,
+            educationQualification: rawJob.education_qualification ?? undefined,
+            experienceYears: rawJob.experience_years ?? undefined,
+            industryId: rawJob.industry_id ? Number(rawJob.industry_id) : undefined,
+            postDate: rawJob.post_date ?? undefined,
+            lastDate: rawJob.last_date ?? undefined,
+            role: rawJob.role ? String(rawJob.role).substring(0, 100) : undefined,
+            jobLevel: rawJob.job_level ? String(rawJob.job_level).substring(0, 50) : undefined,
+            city: rawJob.city ? String(rawJob.city).substring(0, 50) : undefined,
+            state: rawJob.state ? String(rawJob.state).substring(0, 50) : undefined,
+            country: rawJob.country ? String(rawJob.country).substring(0, 50) : undefined,
+            salaryMax: rawJob.salary_max ? Number(rawJob.salary_max) : undefined,
+            salaryMin: rawJob.salary_min ? Number(rawJob.salary_min) : undefined,
+            salaryType: rawJob.salary_type ? String(rawJob.salary_type).substring(0, 20) : undefined,
+            securityClearance: rawJob.security_clearance ?? undefined,
+            shiftSchedule: rawJob.shift_schedule ?? undefined,
+            sponsorship: rawJob.sponsorship ?? undefined,
+            requirements: rawJob.requirements ?? undefined,
+            responsibilities: rawJob.responsibilities ?? undefined,
+            skills: rawJob.skills ?? undefined,
+            travelRequirement: rawJob.travel_requirement ? String(rawJob.travel_requirement).substring(0, 50) : undefined,
+            jobMode: rawJob.job_work_mode ? String(rawJob.job_work_mode).substring(0, 50) : undefined,
+            companyLogoUrl: rawJob.company?.logo_url ?? undefined,
+            status: rawJob.status ?? undefined,
+            technical: rawJob.technical ?? undefined,
+            jobCategoryId: rawJob.job_category_id ?? undefined,
+            salaryCurrency: rawJob.salary_currency ? String(rawJob.salary_currency).substring(0, 10) : undefined,
+            workAuthorization: rawJob.work_authorization ? String(rawJob.work_authorization).substring(0, 100) : undefined,
+            saved: markSaved,
+            savedDate: markSaved ? new Date() : null,
+            applied: false,
+            interviewed: false,
+            offered: false,
+            rejected: false,
+            viewed: false,
+            updatedOn: new Date(),
+        };
+    }
+
     /**
      * Validate status transition according to lifecycle rules
      */
@@ -195,7 +266,8 @@ export class MyJobsService {
                 return {
                     applied: true,
                     appliedDate: now,
-                    saved: false, // Transition from saved to applied
+                    saved: false,
+                    savedDate: null,
                 };
 
             case JobStatus.INTERVIEWED:
@@ -203,6 +275,8 @@ export class MyJobsService {
                     interviewed: true,
                     applied: true, // Ensure prerequisite
                     appliedDate: job.appliedDate || now,
+                    saved: false,
+                    savedDate: null,
                 };
 
             case JobStatus.OFFERED:
@@ -211,10 +285,19 @@ export class MyJobsService {
                     interviewed: true, // Ensure prerequisites
                     applied: true,
                     appliedDate: job.appliedDate || now,
+                    saved: false,
+                    savedDate: null,
                 };
 
             case JobStatus.REJECTED:
-                return { rejected: true };
+                return {
+                    rejected: true,
+                    interviewed: true,
+                    applied: true,
+                    appliedDate: job.appliedDate || now,
+                    saved: false,
+                    savedDate: null,
+                };
 
             default:
                 throw new UnprocessableEntityException('Invalid status');
@@ -265,13 +348,19 @@ export class MyJobsService {
         // Apply tab filters
         switch (tab) {
             case TabFilter.SAVED:
-                queryBuilder.andWhere('job.saved = :saved', { saved: true });
+                queryBuilder
+                    .andWhere('job.saved = :saved', { saved: true })
+                    .andWhere('job.applied = :applied', { applied: false })
+                    .andWhere('job.interviewed = :interviewed', { interviewed: false })
+                    .andWhere('job.offered = :offered', { offered: false })
+                    .andWhere('job.rejected = :rejected', { rejected: false });
                 break;
 
             case TabFilter.APPLIED:
                 queryBuilder
                     .andWhere('job.applied = :applied', { applied: true })
                     .andWhere('job.interviewed = :interviewed', { interviewed: false })
+                    .andWhere('job.offered = :offered', { offered: false })
                     .andWhere('job.rejected = :rejected', { rejected: false });
                 break;
 
@@ -360,16 +449,7 @@ export class MyJobsService {
         }
 
         // Check if user already has this job tracked based on standard identifiers
-        let existing: Job | null = null;
-        if (originalJob.api_job_id) {
-            existing = await this.jobRepository.findOne({
-                where: { apiJobId: originalJob.api_job_id, userId },
-            });
-        } else if (originalJob.job_link) {
-            existing = await this.jobRepository.findOne({
-                where: { jobLink: originalJob.job_link, userId },
-            });
-        }
+        const existing = await this.findExistingTrackingForRawJob(userId, originalJob);
 
         if (existing) {
             throw new ConflictException({
@@ -379,57 +459,36 @@ export class MyJobsService {
             });
         }
 
-        // Create a new Job entry (cp.jobs) by copying data from RawJob with truncation for safety
-        const newJob = this.jobRepository.create({
-            apiJobId: originalJob.api_job_id ? String(originalJob.api_job_id).substring(0, 100) : undefined,
-            userId: userId,
-            jobLink: originalJob.job_link,
-            companyName: (originalJob.company?.company_name || originalJob.role || 'Unknown Company').substring(0, 200),
-            companyId: originalJob.company?.id,
-            ourCompanyId: originalJob.our_company_id,
-            jobTitle: (originalJob.job_title || 'Untitled Job').substring(0, 200),
-            jobDescription: originalJob.job_description ?? undefined,
-            easyApply: originalJob.easy_apply ?? undefined,
-            jobApplyGrad: originalJob.job_apply_grad ? String(originalJob.job_apply_grad).substring(0, 50) : undefined,
-            jobBenefits: originalJob.job_benefits ?? undefined,
-            jobDomain: originalJob.job_domain ? String(originalJob.job_domain).substring(0, 100) : undefined,
-            jobSubDomain: originalJob.job_sub_domain ? String(originalJob.job_sub_domain).substring(0, 100) : undefined,
-            educationQualification: originalJob.education_qualification ?? undefined,
-            experienceYears: originalJob.experience_years ?? undefined,
-            industryId: originalJob.industry_id ? Number(originalJob.industry_id) : undefined,
-            postDate: originalJob.post_date ?? undefined,
-            lastDate: originalJob.last_date ?? undefined,
-            role: originalJob.role ? String(originalJob.role).substring(0, 100) : undefined,
-            jobLevel: originalJob.job_level ? String(originalJob.job_level).substring(0, 50) : undefined,
-            city: originalJob.city ? String(originalJob.city).substring(0, 50) : undefined,
-            state: originalJob.state ? String(originalJob.state).substring(0, 50) : undefined,
-            country: originalJob.country ? String(originalJob.country).substring(0, 50) : undefined,
-            salaryMax: originalJob.salary_max ? Number(originalJob.salary_max) : undefined,
-            salaryMin: originalJob.salary_min ? Number(originalJob.salary_min) : undefined,
-            salaryType: originalJob.salary_type ? String(originalJob.salary_type).substring(0, 20) : undefined,
-            securityClearance: originalJob.security_clearance ?? undefined,
-            shiftSchedule: originalJob.shift_schedule ?? undefined,
-            sponsorship: originalJob.sponsorship ?? undefined,
-            requirements: originalJob.requirements ?? undefined,
-            responsibilities: originalJob.responsibilities ?? undefined,
-            skills: originalJob.skills ?? undefined,
-            travelRequirement: originalJob.travel_requirement ? String(originalJob.travel_requirement).substring(0, 50) : undefined,
-            jobMode: originalJob.job_work_mode ? String(originalJob.job_work_mode).substring(0, 50) : undefined,
-            companyLogoUrl: originalJob.company?.logo_url ?? undefined,
-            status: originalJob.status ?? undefined,
-            technical: originalJob.technical ?? undefined,
-            jobCategoryId: originalJob.job_category_id ?? undefined,
-            salaryCurrency: originalJob.salary_currency ? String(originalJob.salary_currency).substring(0, 10) : undefined,
-            workAuthorization: originalJob.work_authorization ? String(originalJob.work_authorization).substring(0, 100) : undefined,
-            saved: true,
-            savedDate: new Date(),
-            applied: false,
-            interviewed: false,
-            offered: false,
-            rejected: false,
-            viewed: false,
-            updatedOn: new Date(),
-        } as Partial<Job>);
+        // Create a new Job entry (cp.jobs) by copying data from RawJob
+        const newJob = this.jobRepository.create(this.buildTrackedJobFromRaw(userId, originalJob, true));
+
+        return await this.jobRepository.save(newJob);
+    }
+
+    /**
+     * Ensure a job has a tracking row in cp.jobs for context flows
+     * (cover letters / tailored resume entry points) without applying status updates.
+     */
+    async ensureTracking(userId: number, jobId: number): Promise<Job> {
+        const originalJob = await this.rawJobRepository.findOne({
+            where: { id: jobId },
+            relations: ['company'],
+        });
+
+        if (!originalJob) {
+            throw new NotFoundException({
+                success: false,
+                statusCode: 404,
+                message: 'Job not found',
+            });
+        }
+
+        const existing = await this.findExistingTrackingForRawJob(userId, originalJob);
+        if (existing) {
+            return existing;
+        }
+
+        const newJob = this.jobRepository.create(this.buildTrackedJobFromRaw(userId, originalJob, false));
 
         return await this.jobRepository.save(newJob);
     }
@@ -438,6 +497,25 @@ export class MyJobsService {
      * Delete job tracking entry (unsave)
      */
     async deleteTracking(userId: number, jobId: number): Promise<void> {
+        const now = new Date();
+
+        // Fast path: treat input as cp.jobs tracking id and update directly.
+        const directUpdate = await this.jobRepository
+            .createQueryBuilder()
+            .update(Job)
+            .set({
+                saved: false,
+                savedDate: null,
+                updatedOn: now,
+            })
+            .where('id = :jobId', { jobId })
+            .andWhere('userId = :userId', { userId })
+            .execute();
+
+        if (directUpdate.affected && directUpdate.affected > 0) {
+            return;
+        }
+
         let job = await this.jobRepository.findOne({
             where: { id: jobId, userId },
         });
@@ -463,8 +541,11 @@ export class MyJobsService {
             });
         }
 
-        // Delete the user's copy of the job
-        await this.jobRepository.remove(job);
+        // Unsave only. Keep the tracking row and lifecycle history in cp.jobs.
+        job.saved = false;
+        job.savedDate = null;
+        job.updatedOn = now;
+        await this.jobRepository.save(job);
     }
 
     /**

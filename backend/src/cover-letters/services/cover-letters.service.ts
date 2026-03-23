@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { CoverLetter } from '../entities/cover-letter.entity';
 import { CoverLetterTemplate } from '../entities/cover-letter-template.entity';
 import { Resume } from '../../profile/entities/resume.entity';
@@ -45,12 +45,32 @@ export class CoverLettersService {
         private downloadService: DownloadService,
     ) { }
 
+    async findExistingCoverLetterForJob(userId: number, jobId: number): Promise<CoverLetter | null> {
+        return this.coverLetterRepo.findOne({
+            where: {
+                userId,
+                jobId,
+                status: In(['draft', 'saved', 'completed', 'downloaded']),
+            },
+            relations: ['template'],
+            order: { updatedOn: 'DESC' },
+        });
+    }
+
     async generateCoverLetter(
         userId: number,
         dto: GenerateCoverLetterDto,
     ): Promise<CoverLetter> {
         try {
             this.logger.log(`Generating cover letter for user ${userId}`);
+
+            if (dto.job_id) {
+                const existingCoverLetter = await this.findExistingCoverLetterForJob(userId, dto.job_id);
+                if (existingCoverLetter) {
+                    this.logger.log(`Reusing existing cover letter ${existingCoverLetter.id} for user ${userId} and job ${dto.job_id}`);
+                    return existingCoverLetter;
+                }
+            }
 
             // 1. Validate template exists
             const template = await this.templateRepo.findOne({
@@ -120,6 +140,15 @@ export class CoverLettersService {
                 date: '',
             };
 
+            // Re-check after AI generation to avoid duplicate rows if two requests race.
+            if (dto.job_id) {
+                const existingAfterGeneration = await this.findExistingCoverLetterForJob(userId, dto.job_id);
+                if (existingAfterGeneration) {
+                    this.logger.log(`Reusing existing cover letter ${existingAfterGeneration.id} after generation for user ${userId} and job ${dto.job_id}`);
+                    return existingAfterGeneration;
+                }
+            }
+
             // 6. Create cover letter record
             const coverLetter = this.coverLetterRepo.create({
                 userId,
@@ -127,9 +156,10 @@ export class CoverLettersService {
                 resumeId: dto.resume_id,
                 title: dto.job_title,
                 companyName: dto.company_name,
+                jobId: dto.job_id ?? undefined,
                 jobDescription: dto.job_description,
                 bodyJson: fullContent,
-                status: 'completed',
+                status: 'draft',
             });
 
             await this.coverLetterRepo.save(coverLetter);
@@ -188,8 +218,20 @@ export class CoverLettersService {
         try {
             const coverLetter = await this.getCoverLetterById(userId, id);
 
-            // Update content
-            coverLetter.bodyJson = dto.body_json;
+            const nextBodyJson = dto.body_json || dto.generated_content;
+
+            if (nextBodyJson) {
+                coverLetter.bodyJson = nextBodyJson;
+            }
+
+            if (typeof dto.title === 'string' && dto.title.trim().length > 0) {
+                coverLetter.title = dto.title.trim();
+            }
+
+            if (dto.status) {
+                coverLetter.status = dto.status;
+            }
+
             coverLetter.updatedOn = new Date();
 
             await this.coverLetterRepo.save(coverLetter);
@@ -200,6 +242,80 @@ export class CoverLettersService {
             this.logger.error(`Error updating cover letter: ${error.message}`);
             throw error;
         }
+    }
+
+    async markStatus(userId: number, id: number, status: 'draft' | 'saved' | 'completed' | 'downloaded'): Promise<CoverLetter> {
+        const coverLetter = await this.getCoverLetterById(userId, id);
+        coverLetter.status = status;
+        coverLetter.updatedOn = new Date();
+        await this.coverLetterRepo.save(coverLetter);
+        return coverLetter;
+    }
+
+    async regenerateCoverLetterWithAI(userId: number, id: number): Promise<CoverLetter> {
+        const coverLetter = await this.getCoverLetterById(userId, id);
+
+        const resume = await this.resumeRepo.findOne({
+            where: { id: coverLetter.resumeId, user_id: userId },
+            relations: ['user', 'experiences', 'projects', 'educations', 'profile_skills'],
+        });
+
+        if (!resume) {
+            throw new NotFoundException('Source resume not found for this cover letter');
+        }
+
+        const resumeData = {
+            headline: resume.headline,
+            about: resume.about,
+            experiences: resume.experiences,
+            projects: resume.projects,
+            educations: resume.educations,
+            skills: resume.profile_skills,
+            parsed_text: resume.parsed_text,
+        };
+
+        const generatedContent = await this.aiOrchestratorService.generateContent(
+            resumeData,
+            coverLetter.title || resume.headline || 'Position',
+            coverLetter.companyName || 'Company',
+            coverLetter.jobDescription || 'Role details provided by the user.',
+            [],
+        );
+
+        const user = resume.user;
+        const cleanedContent: Record<string, string> = {};
+        for (const [k, v] of Object.entries(generatedContent)) {
+            cleanedContent[k] = stripDates(v);
+        }
+
+        const fullContent = {
+            ...cleanedContent,
+            full_name: user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : '',
+            first_name: user?.first_name || '',
+            last_name: user?.last_name || '',
+            job_title: coverLetter.title || '',
+            company_name: coverLetter.companyName || '',
+            hiring_manager: 'Hiring Manager',
+            hiring_manager_first: '',
+            hiring_manager_last: '',
+            email: user?.email || '',
+            phone: user?.contact_number || '',
+            address: [user?.city, user?.state, user?.country].filter(Boolean).join(', ') || '',
+            linkedin: user?.linkedin_url || '',
+            website: user?.website_url || '',
+            company_address: '',
+            date: new Date().toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+            }),
+        };
+
+        coverLetter.bodyJson = fullContent;
+        coverLetter.updatedOn = new Date();
+
+        await this.coverLetterRepo.save(coverLetter);
+        return coverLetter;
     }
 
     async switchTemplate(

@@ -1,4 +1,4 @@
-import { IsNumber, IsString, IsNotEmpty, MaxLength, MinLength } from 'class-validator';
+import { IsNumber, IsString, IsNotEmpty, MaxLength, MinLength, IsOptional } from 'class-validator';
 
 export class OptimizeResumeDto {
     @IsNumber()
@@ -20,4 +20,8 @@ export class OptimizeResumeDto {
     @MaxLength(5000)
     @MinLength(50)
     job_description: string;
+
+    @IsOptional()
+    @IsNumber()
+    job_id?: number;
 }

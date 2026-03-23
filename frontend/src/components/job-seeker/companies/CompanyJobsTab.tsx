@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Search, MapPin, Bookmark, Building2, Clock, Star, ExternalLink, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useDispatch, useSelector } from 'react-redux';
@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import type { AppDispatch } from '../../../store';
 import {
     createJobTracking,
+    ensureJobTracking,
     updateJobStatus,
     selectMyJobs,
 } from '../../../store/slices/myJobsSlice';
@@ -15,6 +16,7 @@ import { ConfirmationPopup } from '../../../pages/job-seeker/my-jobs/components/
 import { normalizeLogoUrl } from '../../../lib/logoUrl';
 import { useToast } from '../../../context/ToastContext';
 import { encodeId } from '../../../utils/idEncoder';
+import { setAutoPopulatedJobDetails, setContextTrackedJobId, setEntryPointSource } from '../../../store/slices/cover-letters/wizardSlice';
 
 interface CompanyJobsTabProps {
     jobs: any[];
@@ -38,6 +40,7 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
     const [isSaving, setIsSaving] = useState(false);
     const [showConfirmation, setShowConfirmation] = useState(false);
     const [isApplying, setIsApplying] = useState(false);
+    const [isOpeningCoverLetter, setIsOpeningCoverLetter] = useState(false);
     const [logoFailed, setLogoFailed] = useState(false);
     const jobLink = job.job_link || job.jobLink || job.link || '';
     const safeCompanyLogo = normalizeLogoUrl(companyLogo);
@@ -46,6 +49,13 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
     const jobApiId = job.api_job_id || job.apiJobId || '';
     const jobTitle = job.role || job.job_title || job.jobTitle || '';
     const rawCompanyName = companyName || '';
+
+    const getTrackedJob = (jobsList = myJobs) => jobsList.find(j => {
+        if (jobApiId && j.apiJobId && j.apiJobId === jobApiId) return true;
+        if (jobLink && j.jobLink && j.jobLink === jobLink) return true;
+        if (j.jobTitle === jobTitle && j.companyName === rawCompanyName) return true;
+        return false;
+    });
 
     const isAlreadySaved = !!job.saved || myJobs.some(j => {
         if (!j.saved) return false;
@@ -56,6 +66,11 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
     });
     const [isSaved, setIsSaved] = useState(isAlreadySaved);
 
+    useEffect(() => {
+        if (isApplying) return;
+        setIsSaved(isAlreadySaved);
+    }, [isAlreadySaved, isApplying]);
+
     const handleSaveToggle = async (e: React.MouseEvent) => {
         e.stopPropagation();
         const numericId = Number(job._rawId || job.id);
@@ -65,14 +80,23 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
         setIsSaved(!isSaved);
         try {
             const token = await getToken();
-            if (!token) { setIsSaved(prev); return; }
+            if (!token) { setIsSaved(prev); showToast('Authentication required', 'error'); return; }
+            const tracked = getTrackedJob();
             if (prev) {
-                await dispatch(unsaveJob({ jobId: numericId, token })).unwrap();
+                await dispatch(unsaveJob({ jobId: tracked?.id || numericId, token })).unwrap();
+                showToast('Job removed from saved list', 'success');
             } else {
-                await dispatch(saveJob({ jobId: numericId, token })).unwrap();
+                if (tracked && !tracked.saved) {
+                    await dispatch(updateJobStatus({ jobId: tracked.id, status: 'saved', token })).unwrap();
+                    showToast('Job saved successfully', 'success');
+                } else {
+                    await dispatch(saveJob({ jobId: numericId, token })).unwrap();
+                    showToast('Job saved successfully', 'success');
+                }
             }
         } catch {
             setIsSaved(prev);
+            showToast('Failed to update saved status', 'error');
         } finally {
             setIsSaving(false);
         }
@@ -93,11 +117,9 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
         try {
             const token = await getToken();
             if (!token) { showToast('Authentication required', 'error'); return; }
-            const trackedJob = myJobs.find(j =>
-                j.jobTitle === jobTitle && j.companyName === rawCompanyName
-            );
-            if (trackedJob) {
-                await dispatch(updateJobStatus({ jobId: trackedJob.id, status: 'applied', token })).unwrap();
+            let tracked = getTrackedJob();
+            if (tracked) {
+                await dispatch(updateJobStatus({ jobId: tracked.id, status: 'applied', token })).unwrap();
             } else {
                 const newTracking = await dispatch(createJobTracking({ jobId: job._rawId || job.id, token })).unwrap();
                 await dispatch(updateJobStatus({ jobId: newTracking.id, status: 'applied', token })).unwrap();
@@ -111,23 +133,70 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
         }
     };
 
-    const handleCoverLetter = (e: React.MouseEvent) => {
+    const handleCoverLetter = async (e: React.MouseEvent) => {
         e.stopPropagation();
+        if (isOpeningCoverLetter) return;
+
+        setIsOpeningCoverLetter(true);
+
+        const numericId = Number(job._rawId || job.id);
+        const tracked = getTrackedJob();
+        const trackedJobId = tracked?.id ? Number(tracked.id) : null;
+
+        if (trackedJobId) {
+            dispatch(setContextTrackedJobId(trackedJobId));
+        }
+
+        dispatch(setEntryPointSource('context'));
+        dispatch(setAutoPopulatedJobDetails({
+            job_title: jobTitle,
+            company_name: rawCompanyName,
+            job_description: job.jobDescription || job.job_description || job.description || '',
+        }));
+
         const params = new URLSearchParams({
             jobTitle: jobTitle,
             companyName: rawCompanyName,
             jobDescription: job.jobDescription || job.job_description || job.description || '',
         });
+        if (trackedJobId) {
+            params.set('trackedJobId', String(trackedJobId));
+        }
         navigate(`/cover-letters/templates?${params.toString()}`);
+
+        // Keep tracking in sync without delaying route transition.
+        void (async () => {
+            try {
+                const token = await getToken();
+                if (!token || !numericId || trackedJobId) {
+                    return;
+                }
+
+                const ensured = await dispatch(ensureJobTracking({ jobId: numericId, token })).unwrap();
+                const ensuredId = Number(ensured?.id) || null;
+                if (ensuredId) {
+                    dispatch(setContextTrackedJobId(ensuredId));
+                }
+            } catch {
+                // non-blocking background sync
+            }
+        })();
     };
 
     const handleCreateAI = (e: React.MouseEvent) => {
         e.stopPropagation();
+        const numericId = Number(job._rawId || job.id);
+        const tracked = getTrackedJob();
+        const trackedJobId = tracked?.id ? Number(tracked.id) : null;
+
         const params = new URLSearchParams({
-            jobId: encodeId(job._rawId || job.id),
+            jobId: encodeId(numericId),
             jobTitle: jobTitle,
             jobDescription: job.jobDescription || job.job_description || job.description || '',
         });
+        if (trackedJobId) {
+            params.set('trackedJobId', String(trackedJobId));
+        }
         navigate(`/resume-builder/job-optimizer/input?${params.toString()}`);
     };
 
@@ -219,10 +288,11 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
                         {/* Cover Letter */}
                         <button
                             onClick={handleCoverLetter}
-                            className="h-9 px-3 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all"
+                            disabled={isOpeningCoverLetter}
+                            className={`h-9 px-3 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all ${isOpeningCoverLetter ? 'opacity-70 cursor-wait' : ''}`}
                             style={{ background: '#FCE7F3', color: '#000000' }}
                         >
-                            <ChevronRight size={14} className="rotate-[-45deg]" /> Cover Letter
+                            <ChevronRight size={14} className="rotate-[-45deg]" /> {isOpeningCoverLetter ? 'Opening...' : 'Cover Letter'}
                         </button>
                         {/* Apply Now */}
                         <button

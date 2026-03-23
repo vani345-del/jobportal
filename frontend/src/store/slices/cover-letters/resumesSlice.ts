@@ -10,6 +10,8 @@ export interface Resume {
     user_id: number;
     headline: string;
     is_manual: boolean;
+    template_id: number | null;
+    status: 'draft' | 'saved' | 'completed' | string;
     file_name: string | null;
     parsing_failed: boolean;
     parsed_text: string | null;
@@ -40,7 +42,8 @@ export const fetchResumes = createAsyncThunk(
             const response = await axios.get(`${API_URL}/cover-letters/resumes`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
-            return response.data.data;
+            const resumes: Resume[] = response.data.data || [];
+            return resumes.filter((resume) => ['saved', 'completed'].includes(String(resume.status || '').toLowerCase()));
         } catch (error: any) {
             return rejectWithValue(
                 error.response?.data?.message || 'Failed to fetch resumes'

@@ -16,10 +16,11 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from "react-router-dom";
 import type { AppDispatch } from "../../../store";
 import { saveJob, unsaveJob } from "../../../store/slices/jobsSlice";
-import { fetchMyJobs, selectMyJobs, selectMyJobsStatus, createJobTracking, updateJobStatus } from "../../../store/slices/myJobsSlice";
+import { fetchMyJobs, selectMyJobs, selectMyJobsStatus, createJobTracking, ensureJobTracking, updateJobStatus } from "../../../store/slices/myJobsSlice";
 import { normalizeLogoUrl } from "../../../lib/logoUrl";
 import { useToast } from "../../../context/ToastContext";
 import { encodeId } from '../../../utils/idEncoder';
+import { setAutoPopulatedJobDetails, setContextTrackedJobId, setEntryPointSource } from '../../../store/slices/cover-letters/wizardSlice';
 
 interface JobCardProps {
     job: any;
@@ -28,16 +29,55 @@ interface JobCardProps {
 
 export default function JobCard({ job }: JobCardProps) {
     // Handler for Cover Letter button (match JobDetailsPage flow)
-    const handleCoverLetter = (e: React.MouseEvent) => {
+    const handleCoverLetter = async (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        if (!job) return;
+        if (!job || isOpeningCoverLetter) return;
+
+        setIsOpeningCoverLetter(true);
+
+        const numericId = Number(job._rawId || job.id);
+        const tracked = getTrackedJob();
+        const trackedJobId = tracked?.id ? Number(tracked.id) : null;
+
+        if (trackedJobId) {
+            dispatch(setContextTrackedJobId(trackedJobId));
+        }
+
+        dispatch(setEntryPointSource('context'));
+        dispatch(setAutoPopulatedJobDetails({
+            job_title: job.role || job.job_title || '',
+            company_name: typeof job.company === 'object' ? (job.company?.companyName || job.company?.company_name || job.company?.name || '') : (job.company || ''),
+            job_description: job.jobDescription || job.job_description || '',
+        }));
+
         const params = new URLSearchParams({
             jobTitle: job.role || job.job_title || '',
             companyName: typeof job.company === 'object' ? (job.company?.companyName || job.company?.company_name || job.company?.name || '') : (job.company || ''),
             jobDescription: job.jobDescription || job.job_description || ''
         });
+        if (trackedJobId) {
+            params.set('trackedJobId', String(trackedJobId));
+        }
         navigate(`/cover-letters/templates?${params.toString()}`);
+
+        // Keep tracking in sync without blocking the route transition.
+        void (async () => {
+            try {
+                const token = await getToken();
+                if (!token || !numericId || trackedJobId) {
+                    return;
+                }
+
+                const ensured = await dispatch(ensureJobTracking({ jobId: numericId, token })).unwrap();
+                const ensuredId = Number(ensured?.id) || null;
+                if (ensuredId) {
+                    dispatch(setContextTrackedJobId(ensuredId));
+                }
+            } catch {
+                // non-blocking background sync
+            }
+        })();
     };
     const navigate = useNavigate();
 
@@ -46,11 +86,18 @@ export default function JobCard({ job }: JobCardProps) {
         e.preventDefault();
         e.stopPropagation();
         if (!job) return;
+        const numericId = Number(job._rawId || job.id);
+        const tracked = getTrackedJob();
+        const trackedJobId = tracked?.id ? Number(tracked.id) : null;
+
         const params = new URLSearchParams({
-            jobId: encodeId(job._rawId || job.id),
+            jobId: encodeId(numericId),
             jobTitle: job.role || job.job_title || '',
             jobDescription: job.jobDescription || job.job_description || ''
         });
+        if (trackedJobId) {
+            params.set('trackedJobId', String(trackedJobId));
+        }
         navigate(`/resume-builder/job-optimizer/input?${params.toString()}`);
     };
     const dispatch = useDispatch<AppDispatch>();
@@ -81,6 +128,7 @@ export default function JobCard({ job }: JobCardProps) {
     const [isSaved, setIsSaved] = useState<boolean>(isAlreadySaved);
     const [isSaving, setIsSaving] = useState(false);
     const [isApplying, setIsApplying] = useState(false);
+    const [isOpeningCoverLetter, setIsOpeningCoverLetter] = useState(false);
 
     // Keep isSaved in sync when myJobs loads/changes (e.g. after page refresh)
     useEffect(() => {
@@ -171,18 +219,32 @@ export default function JobCard({ job }: JobCardProps) {
             const token = await getToken();
             if (!token) {
                 setIsSaved(previousState);
+                showToast('Authentication required', 'error');
                 return;
             }
+            const tracked = getTrackedJob();
             if (previousState) {
-                await dispatch(unsaveJob({ jobId: numericId, token })).unwrap();
+                await dispatch(unsaveJob({ jobId: tracked?.id || numericId, token })).unwrap();
+                showToast('Job removed from saved list', 'success');
             } else {
-                await dispatch(saveJob({ jobId: numericId, token })).unwrap();
+                if (tracked && !tracked.saved) {
+                    await dispatch(updateJobStatus({
+                        jobId: tracked.id,
+                        status: 'saved',
+                        token,
+                    })).unwrap();
+                    showToast('Job saved successfully', 'success');
+                } else {
+                    await dispatch(saveJob({ jobId: numericId, token })).unwrap();
+                    showToast('Job saved successfully', 'success');
+                }
             }
             // Fire-and-forget refresh for My Jobs page sync
             dispatch(fetchMyJobs({ token }));
         } catch (_err) {
             // Revert on failure
             setIsSaved(previousState);
+            showToast('Failed to update saved status', 'error');
         } finally {
             setIsSaving(false);
         }
@@ -251,8 +313,6 @@ export default function JobCard({ job }: JobCardProps) {
                     }
                 }
             }
-            // Applied status should clear saved UI immediately on the jobs card.
-            setIsSaved(false);
             // Refresh tracked jobs so status chips/bookmark state stay in sync.
             dispatch(fetchMyJobs({ token }));
             showToast('Your application has been submitted successfully. We wish you the best!', 'success');
@@ -434,9 +494,13 @@ export default function JobCard({ job }: JobCardProps) {
                             <Star size={16} className="fill-[#8B5CF6]" />
                             Tailor Resume
                         </button>
-                        <button className="h-9 px-3 sm:px-4 rounded-lg border border-[#059669] text-[#059669] text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 hover:bg-green-50 transition-all whitespace-nowrap shrink-0 shadow-sm">
+                        <button
+                            onClick={handleCoverLetter}
+                            disabled={isOpeningCoverLetter}
+                            className={`h-9 px-3 sm:px-4 rounded-lg border border-[#059669] text-[#059669] text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 shadow-sm ${isOpeningCoverLetter ? 'cursor-wait opacity-70' : 'hover:bg-green-50'}`}
+                        >
                             <ChevronRight size={14} className="rotate-[-45deg]" />
-                            <span onClick={handleCoverLetter}>Cover Letter</span>
+                            <span>{isOpeningCoverLetter ? 'Opening...' : 'Cover Letter'}</span>
                         </button>
                         <button
                             onClick={handleApply}

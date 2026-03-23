@@ -45,10 +45,20 @@ export const useTemplateRenderer = (
                     enrichedContent.company_address = content.company_address;
                 }
 
+                    const effectiveDate = (content.date || '').trim() || new Date().toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                    });
+                    enrichedContent.date = effectiveDate;
+
                 Object.entries(enrichedContent).forEach(([key, value]) => {
                     const regex = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
                     rendered = rendered.replace(regex, value || '');
                 });
+
+                    // Some templates contain a legacy static sample date.
+                    rendered = rendered.replace(/February\s+28,\s+2026/g, enrichedContent.date || '');
 
                 // Clean up any remaining unresolved placeholders
                 rendered = rendered.replace(/\{\{\w+\}\}/g, '');

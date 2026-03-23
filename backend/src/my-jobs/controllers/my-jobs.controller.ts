@@ -217,6 +217,57 @@ export class MyJobsController {
     }
 
     /**
+     * Ensure a job tracking entry exists for context flows
+     * POST /api/my-jobs/ensure
+     */
+    @Post('ensure')
+    async ensureTracking(@Body('jobId') jobId: number, @Req() req?: any) {
+        try {
+            const clerkUserId = req.user?.sub;
+            if (!clerkUserId) {
+                throw new HttpException(
+                    {
+                        success: false,
+                        message: 'User not authenticated',
+                    },
+                    HttpStatus.UNAUTHORIZED,
+                );
+            }
+
+            const user = await this.usersService.findByClerkId(clerkUserId);
+            if (!user) {
+                throw new HttpException(
+                    {
+                        success: false,
+                        message: 'User not found',
+                    },
+                    HttpStatus.NOT_FOUND,
+                );
+            }
+
+            const job = await this.myJobsService.ensureTracking(user.id, jobId);
+
+            return {
+                success: true,
+                message: 'Job tracked successfully',
+                data: job,
+            };
+        } catch (error) {
+            if (error instanceof HttpException) {
+                throw error;
+            }
+            throw new HttpException(
+                {
+                    success: false,
+                    message: 'Failed to ensure job tracking',
+                    error: error.message,
+                },
+                HttpStatus.INTERNAL_SERVER_ERROR,
+            );
+        }
+    }
+
+    /**
      * Create a new job tracking entry (save a job)
      * POST /api/my-jobs
      */

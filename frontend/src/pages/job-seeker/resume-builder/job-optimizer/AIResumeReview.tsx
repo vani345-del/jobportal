@@ -6,6 +6,7 @@ import {
     selectJobContext,
     selectSelectedResumeId,
     selectOptimizedResumeId,
+    selectReusedExistingOptimization,
 } from '../../../../store/slices/resume-builder/jobOptimizerSlice';
 import type { RootState } from '../../../../store';
 import { resumeBuilderApi, type Resume } from '../api/resumeBuilderApi';
@@ -164,6 +165,42 @@ function resumeToText(resume: Resume): string {
     }
 
     return parts.join(' ');
+}
+
+function getSectionText(resume: Resume, section: 'summary' | 'experience' | 'skills' | 'education' | 'projects'): string {
+    if (section === 'summary') {
+        return [resume.headline || '', resume.about || ''].join(' ');
+    }
+
+    if (section === 'experience') {
+        return (resume.experiences || [])
+            .map((exp: any) => [exp.role || '', exp.company || '', exp.description || ''].join(' '))
+            .join(' ');
+    }
+
+    if (section === 'skills') {
+        return (resume.profile_skills || [])
+            .map((s: any) => s.skill?.name || s.name || '')
+            .join(' ');
+    }
+
+    if (section === 'education') {
+        return (resume.educations || [])
+            .map((edu: any) => [edu.degree || '', edu.field_of_study || '', edu.institution || '', edu.description || ''].join(' '))
+            .join(' ');
+    }
+
+    return (resume.projects || [])
+        .map((p: any) => [p.name || '', p.description || ''].join(' '))
+        .join(' ');
+}
+
+function computeSectionScore(resume: Resume, keywords: string[], section: 'summary' | 'experience' | 'skills' | 'education' | 'projects'): number {
+    if (!keywords.length) return 0;
+    const sectionText = getSectionText(resume, section);
+    if (!sectionText.trim()) return 0;
+    const { found } = matchKeywords(keywords, sectionText);
+    return Math.round((found.length / keywords.length) * 100);
 }
 
 /* ────────────────────── Diff helpers ────────────────────── */
@@ -385,13 +422,13 @@ export const AIResumeReview: React.FC = () => {
     const jobContext = useSelector((state: RootState) => selectJobContext(state));
     const selectedResumeId = useSelector((state: RootState) => selectSelectedResumeId(state));
     const optimizedResumeId = useSelector((state: RootState) => selectOptimizedResumeId(state));
+    const reusedExistingOptimization = useSelector((state: RootState) => selectReusedExistingOptimization(state));
 
     // Local state
     const [sourceResume, setSourceResume] = useState<Resume | null>(null);
     const [optimizedResume, setOptimizedResume] = useState<Resume | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [viewMode, setViewMode] = useState<'diff' | 'clean'>('diff');
 
     // Navigation guard
     useEffect(() => {
@@ -452,6 +489,29 @@ export const AIResumeReview: React.FC = () => {
         return Math.round((found.length / keywords.length) * 100);
     }, [found, keywords]);
 
+    const sectionScores = useMemo(() => {
+        if (!sourceResume || !optimizedResume || keywords.length === 0) return [] as Array<{ label: string; before: number; after: number; delta: number }>;
+
+        const sections: Array<{ key: 'summary' | 'experience' | 'skills' | 'education' | 'projects'; label: string }> = [
+            { key: 'summary', label: 'Summary' },
+            { key: 'experience', label: 'Experience' },
+            { key: 'skills', label: 'Skills' },
+            { key: 'education', label: 'Education' },
+            { key: 'projects', label: 'Projects' },
+        ];
+
+        return sections.map((section) => {
+            const before = computeSectionScore(sourceResume, keywords, section.key);
+            const after = computeSectionScore(optimizedResume, keywords, section.key);
+            return {
+                label: section.label,
+                before,
+                after,
+                delta: after - before,
+            };
+        });
+    }, [sourceResume, optimizedResume, keywords]);
+
     // Section improvements
     const improvements = useMemo(() => {
         if (!sourceResume || !optimizedResume) return [];
@@ -466,10 +526,7 @@ export const AIResumeReview: React.FC = () => {
     }, [missing]);
 
     const handleFinalize = useCallback(() => {
-        // Don't reset state here — the success page handles cleanup.
-        // Resetting before navigate clears optimizedResumeId, which
-        // triggers the navigation guard and redirects back to input.
-        navigate(`/resume-builder/success/${optimizedResumeId}`);
+        navigate(`/resume-builder/editor/${optimizedResumeId}`);
     }, [navigate, optimizedResumeId]);
 
     const handleBack = useCallback(() => {
@@ -538,30 +595,11 @@ export const AIResumeReview: React.FC = () => {
                     <span className="text-emerald-600 font-medium">green indication of addition</span>,{' '}
                     <span className="text-red-500 font-medium">red indication of removal</span>
                 </p>
-            </div>
-
-            {/* ── Diff / Clean tabs ── */}
-            <div className="flex justify-center gap-2 mb-6">
-                <button
-                    onClick={() => setViewMode('diff')}
-                    className={`px-5 py-2 rounded-lg text-sm font-semibold border-2 transition-all ${
-                        viewMode === 'diff'
-                            ? 'border-gray-900 bg-white text-gray-900 shadow-sm'
-                            : 'border-transparent bg-transparent text-gray-500 hover:text-gray-700'
-                    }`}
-                >
-                    Different View
-                </button>
-                <button
-                    onClick={() => setViewMode('clean')}
-                    className={`px-5 py-2 rounded-lg text-sm font-semibold border-2 transition-all ${
-                        viewMode === 'clean'
-                            ? 'border-gray-900 bg-white text-gray-900 shadow-sm'
-                            : 'border-transparent bg-transparent text-gray-500 hover:text-gray-700'
-                    }`}
-                >
-                    Clean View
-                </button>
+                {reusedExistingOptimization && (
+                    <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                        Reused existing optimized resume for this tracked job
+                    </div>
+                )}
             </div>
 
             {/* ── Main Layout: score panel + improvements ── */}
@@ -600,6 +638,22 @@ export const AIResumeReview: React.FC = () => {
                                 <p className="text-[10px] text-emerald-600 uppercase font-semibold mb-1">After Score</p>
                                 <p className="text-2xl font-bold text-emerald-600">{afterScore}%</p>
                                 <p className="text-[10px] text-emerald-600">{scoreLabel}</p>
+                            </div>
+                        </div>
+
+                        <div className="mb-4">
+                            <p className="text-sm font-semibold text-gray-800 mb-2">Section Match Improvement</p>
+                            <div className="space-y-2">
+                                {sectionScores.map((section) => (
+                                    <div key={section.label} className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">
+                                        <div className="flex items-center justify-between text-xs font-semibold text-gray-700">
+                                            <span>{section.label}</span>
+                                            <span className={section.delta >= 0 ? 'text-emerald-600' : 'text-red-500'}>
+                                                {section.before}%{' -> '}{section.after}% ({section.delta >= 0 ? '+' : ''}{section.delta}%)
+                                            </span>
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         </div>
 
@@ -691,32 +745,19 @@ export const AIResumeReview: React.FC = () => {
                                         );
                                     }
 
-                                    if (viewMode === 'clean' && item.type === 'removed') {
+                                    if (item.type !== 'added') {
                                         return null;
                                     }
 
                                     return (
                                         <div
                                             key={idx}
-                                            className={`px-3 py-1.5 rounded-lg ${
-                                                item.type === 'added'
-                                                    ? 'bg-green-50 border-l-4 border-green-400'
-                                                    : item.type === 'removed'
-                                                      ? 'bg-red-50 border-l-4 border-red-400 line-through opacity-70'
-                                                      : ''
-                                            }`}
+                                            className="px-3 py-1.5 rounded-lg bg-green-50 border-l-4 border-green-400"
                                         >
-                                            {item.type === 'added' && (
-                                                <span className="text-[10px] font-bold text-green-600 uppercase mr-1">
-                                                    Improvement:
-                                                </span>
-                                            )}
-                                            {item.type === 'removed' && (
-                                                <span className="text-[10px] font-bold text-red-500 uppercase mr-1">
-                                                    Removed:
-                                                </span>
-                                            )}
-                                            <span className={item.type === 'removed' ? 'text-red-700' : item.type === 'added' ? 'text-green-800' : ''}>
+                                            <span className="text-[10px] font-bold text-green-600 uppercase mr-1">
+                                                Improvement:
+                                            </span>
+                                            <span className="text-green-800">
                                                 {cleanText}
                                             </span>
                                         </div>
@@ -764,7 +805,7 @@ export const AIResumeReview: React.FC = () => {
                             onClick={handleFinalize}
                             className="px-6 py-2.5 rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700 transition-all flex items-center gap-2 shadow-md"
                         >
-                            Finalize Your Resume !
+                            Open Resume Editor
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
                             </svg>

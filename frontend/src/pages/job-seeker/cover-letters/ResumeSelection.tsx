@@ -210,7 +210,11 @@ export const ResumeSelection: React.FC = () => {
                                                         {resume.headline || resume.file_name?.replace(/\.[^/.]+$/, '') || 'Resume'}
                                                     </div>
                                                     <div style={{ fontSize: '14px', color: resume.is_manual ? '#059669' : '#3B82F6', marginBottom: '16px', fontFamily: 'inter, sans-serif' }}>
-                                                        {resume.is_manual ? '📎 Uploaded Resume' : '🗂️ From Resume Builder'}
+                                                        {resume.is_manual
+                                                            ? 'Uploaded Resume (Saved)'
+                                                            : resume.template_id
+                                                                ? 'Resume Template (Saved/Completed)'
+                                                                : 'Resume Builder Resume (Saved/Completed)'}
                                                     </div>
                                                     <div style={{ fontSize: '18px', lineHeight: 1.5, color: '#374151', wordBreak: 'break-word' }}>
                                                         {resume.parsed_text
@@ -233,7 +237,13 @@ export const ResumeSelection: React.FC = () => {
                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                                     </svg>
                                                     <div style={{ fontWeight: 600, color: '#374151', fontSize: '14px', marginBottom: '4px' }}>{resume.headline || resume.file_name || 'Resume'}</div>
-                                                    <div style={{ color: '#9ca3af', fontSize: '12px' }}>{resume.is_manual ? 'Uploaded Resume' : 'Resume Builder'}</div>
+                                                    <div style={{ color: '#9ca3af', fontSize: '12px' }}>
+                                                        {resume.is_manual
+                                                            ? 'Uploaded Resume (Saved)'
+                                                            : resume.template_id
+                                                                ? 'Resume Template (Saved/Completed)'
+                                                                : 'Resume Builder Resume (Saved/Completed)'}
+                                                    </div>
                                                     {resume.parsing_failed && (
                                                         <div style={{ marginTop: '8px', fontSize: '11px', color: '#d97706', background: '#fffbeb', padding: '4px 10px', borderRadius: '999px' }}>⚠️ Parsing failed</div>
                                                     )}
@@ -263,6 +273,12 @@ export const ResumeSelection: React.FC = () => {
                                         </div>
                                     </div>
                                 ))}
+                            </div>
+                        )}
+
+                        {status === 'succeeded' && resumes.length === 0 && (
+                            <div className="mb-8 rounded-lg border border-amber-200 bg-amber-50 p-4 text-center text-amber-900">
+                                No saved or completed resumes found. Only saved/completed resumes are shown here.
                             </div>
                         )}
                     </div>

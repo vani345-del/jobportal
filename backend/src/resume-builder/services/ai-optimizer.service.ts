@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { ResumeBuilderService } from './resume-builder.service';
 import { TemplateRendererService } from './template-renderer.service';
 import { OptimizeResumeDto } from '../dto/optimize-resume.dto';
@@ -56,6 +56,19 @@ export class AIOptimizerService {
         this.logger.log(`AI Optimizer Service configured with model: ${this.model}`);
     }
 
+    async findExistingOptimizedResumeForJob(userId: number, jobId: number): Promise<Resume | null> {
+        return this.resumeRepository.findOne({
+            where: {
+                user_id: userId,
+                job_id: jobId,
+                status: In(['saved', 'completed']),
+                is_version: false,
+                is_manual: false,
+            },
+            order: { updated_on: 'DESC' },
+        });
+    }
+
     /**
      * Optimize a resume for a specific job using AI
      * 
@@ -68,9 +81,19 @@ export class AIOptimizerService {
     async optimizeResume(
         userId: number,
         dto: OptimizeResumeDto,
-    ): Promise<Resume> {
+    ): Promise<{ resume: Resume; reusedExisting: boolean }> {
         this.logger.log(`Starting resume optimization for user ${userId}`);
         this.logger.log(`Resume ID: ${dto.resume_id}, Template ID: ${dto.template_id}`);
+
+        if (dto.job_id) {
+            const existingOptimized = await this.findExistingOptimizedResumeForJob(userId, dto.job_id);
+
+            if (existingOptimized) {
+                this.logger.log(`Reusing existing optimized resume ${existingOptimized.id} for user ${userId} and job ${dto.job_id}`);
+                const reusedResume = await this.resumeBuilderService.getResumeById(userId, existingOptimized.id);
+                return { resume: reusedResume, reusedExisting: true };
+            }
+        }
 
         // Step 1: Fetch source resume content
         // Validates: Requirements 6.2, 3.4
@@ -120,12 +143,13 @@ export class AIOptimizerService {
         const newResume = await this.createOptimizedResume(
             userId,
             dto.template_id,
+            dto.job_id,
             optimizedContent,
         );
 
         this.logger.log(`Successfully created optimized resume ${newResume.id} for user ${userId}`);
 
-        return newResume;
+        return { resume: newResume, reusedExisting: false };
     }
 
     /**
@@ -407,6 +431,7 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
     private async createOptimizedResume(
         userId: number,
         templateId: number,
+        jobId: number | undefined,
         optimizedContent: OptimizedContent,
     ): Promise<Resume> {
         this.logger.log(`Creating new optimized resume for user ${userId} with template ${templateId}`);
@@ -419,10 +444,12 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             headline: optimizedContent.headline || '',
             about: optimizedContent.about || '',
             template_id: templateId, // Store template_id (Requirement 9.3)
+            job_id: jobId || null,
             is_default: false,
             is_manual: false, // Mark as AI-generated (Requirement 9.4)
             version: 1,
             completeness_percent: 0,
+            status: 'completed',
         } as any);
 
         const savedResume = await this.resumeRepository.save(resume);

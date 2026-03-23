@@ -134,6 +134,7 @@ export const MyJobsPage: React.FC = () => {
                                         <MyJobCard
                                             key={job.id}
                                             job={job}
+                                            activeTab={activeTab}
                                             onStatusChange={handleStatusChange}
                                         />
                                     ))}

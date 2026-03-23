@@ -17,6 +17,12 @@ import {
 import { createResume, fetchUserResumes, selectResumes } from '../../../store/slices/resume-builder/resumesSlice';
 import type { AppDispatch } from '../../../store';
 import { resumeBuilderApi } from './api/resumeBuilderApi';
+import {
+    selectJobContext,
+    selectJobOptimizerTemplateId,
+    selectSelectedResumeId as selectOptimizerSelectedResumeId,
+    setSelectedTemplateId as setOptimizerSelectedTemplateId,
+} from '../../../store/slices/resume-builder/jobOptimizerSlice';
 
 export const TemplateSelection: React.FC = () => {
     const dispatch = useDispatch<AppDispatch>();
@@ -25,13 +31,17 @@ export const TemplateSelection: React.FC = () => {
     const { getToken } = useAuth();
 
     const searchParams = new URLSearchParams(location.search);
-    const isDefaultPickerMode = searchParams.get('mode') === 'default';
+    const isOptimizerMode = location.pathname === '/resume-builder/job-optimizer/select-template';
+    const isDefaultPickerMode = !isOptimizerMode && searchParams.get('mode') === 'default';
     const isPopupLayout = true;
 
     const templates = useSelector(selectResumeTemplates);
     const status = useSelector(selectResumeTemplatesStatus);
     const error = useSelector(selectResumeTemplatesError);
     const selectedTemplateId = useSelector(selectSelectedTemplateId);
+    const optimizerResumeId = useSelector(selectOptimizerSelectedResumeId);
+    const optimizerJobContext = useSelector(selectJobContext);
+    const optimizerTemplateId = useSelector(selectJobOptimizerTemplateId);
 
     // Fetch resumes to check for existing data to use in preview
     const resumes = useSelector(selectResumes);
@@ -39,11 +49,18 @@ export const TemplateSelection: React.FC = () => {
     const [isCreating, setIsCreating] = useState(false);
     const [isSavingDefault, setIsSavingDefault] = useState(false);
     const [defaultTemplateId, setDefaultTemplateId] = useState<number | null>(null);
+    const [isDefaultTemplateLoading, setIsDefaultTemplateLoading] = useState(false);
     const [showDefaultChoiceModal, setShowDefaultChoiceModal] = useState(false);
     const [hasDismissedDefaultPrompt, setHasDismissedDefaultPrompt] = useState(false);
     const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
     const [filterExp, setFilterExp] = useState('All');
     const [sortType, setSortType] = useState('Trending');
+
+    useEffect(() => {
+        if (isOptimizerMode && (!optimizerResumeId || !optimizerJobContext)) {
+            navigate('/resume-builder/job-optimizer/input');
+        }
+    }, [isOptimizerMode, optimizerResumeId, optimizerJobContext, navigate]);
 
     const showToast = (type: 'success' | 'error', message: string) => {
         setToast({ type, message });
@@ -57,22 +74,38 @@ export const TemplateSelection: React.FC = () => {
             const token = await getToken();
             if (token) {
                 dispatch(fetchResumeTemplates(token));
-                dispatch(fetchUserResumes(token));
+                if (!isOptimizerMode) {
+                    dispatch(fetchUserResumes(token));
+                }
 
                 try {
+                    setIsDefaultTemplateLoading(true);
                     const defaultTemplateResponse = await resumeBuilderApi.fetchDefaultTemplate(token);
                     setDefaultTemplateId(defaultTemplateResponse.data.data.default_resume_template_id ?? null);
                 } catch (error) {
                     console.warn('Failed to load default resume template id:', error);
+                } finally {
+                    setIsDefaultTemplateLoading(false);
                 }
             }
         };
         loadData();
-    }, [dispatch, getToken]);
+    }, [dispatch, getToken, isOptimizerMode]);
 
-    // Auto-select default template when available, otherwise first template.
+    // Auto-select template for both regular and optimizer flows.
     useEffect(() => {
-        if (templates.length === 0 || selectedTemplateId) {
+        if (templates.length === 0) {
+            return;
+        }
+
+        if (isOptimizerMode && optimizerTemplateId && templates.some((template) => template.id === optimizerTemplateId)) {
+            if (selectedTemplateId !== optimizerTemplateId) {
+                dispatch(setSelectedTemplate(optimizerTemplateId));
+            }
+            return;
+        }
+
+        if (selectedTemplateId) {
             return;
         }
 
@@ -83,7 +116,7 @@ export const TemplateSelection: React.FC = () => {
         }
 
         dispatch(setSelectedTemplate(templates[0].id));
-    }, [templates, selectedTemplateId, defaultTemplateId, dispatch]);
+    }, [templates, selectedTemplateId, defaultTemplateId, dispatch, isOptimizerMode, optimizerTemplateId]);
 
     // Show popup prompt on landing when a valid default template exists.
     useEffect(() => {
@@ -98,6 +131,8 @@ export const TemplateSelection: React.FC = () => {
 
         setShowDefaultChoiceModal(true);
     }, [templates, defaultTemplateId, hasDismissedDefaultPrompt, showDefaultChoiceModal, isDefaultPickerMode]);
+
+    const isInitialPageLoading = status === 'loading' || isDefaultTemplateLoading;
 
     // Fetch full data for the best resume to use in preview (Currently disabled to show the newly added Persona templates)
     useEffect(() => {
@@ -210,6 +245,13 @@ export const TemplateSelection: React.FC = () => {
 
     const handleContinue = async () => {
         if (!selectedTemplateId) return;
+
+        if (isOptimizerMode) {
+            dispatch(setOptimizerSelectedTemplateId(selectedTemplateId));
+            navigate('/resume-builder/job-optimizer/progress');
+            return;
+        }
+
         await createResumeWithTemplate(selectedTemplateId);
     };
 
@@ -218,12 +260,22 @@ export const TemplateSelection: React.FC = () => {
         dispatch(setSelectedTemplate(defaultTemplateId));
         setShowDefaultChoiceModal(false);
         setHasDismissedDefaultPrompt(true);
+        if (isOptimizerMode) {
+            dispatch(setOptimizerSelectedTemplateId(defaultTemplateId));
+            navigate('/resume-builder/job-optimizer/progress');
+            return;
+        }
         await createResumeWithTemplate(defaultTemplateId);
     };
 
     const handleUseDefaultTemplateForResume = async () => {
         if (!defaultTemplateId || isCreating) return;
         dispatch(setSelectedTemplate(defaultTemplateId));
+        if (isOptimizerMode) {
+            dispatch(setOptimizerSelectedTemplateId(defaultTemplateId));
+            navigate('/resume-builder/job-optimizer/progress');
+            return;
+        }
         await createResumeWithTemplate(defaultTemplateId);
     };
 
@@ -271,17 +323,21 @@ export const TemplateSelection: React.FC = () => {
                         </div>
                         <div>
                             <h1 className="text-2xl md:text-3xl font-bold text-gray-900 m-0">
-                                {isDefaultPickerMode ? 'Set Default Resume Template' : 'Pick a Resume Template'}
+                                {isOptimizerMode
+                                    ? 'Choose a Template for Your Tailored Resume'
+                                    : (isDefaultPickerMode ? 'Set Default Resume Template' : 'Pick a Resume Template')}
                             </h1>
                             <p className="text-sm text-gray-500 mt-1">
-                                {isDefaultPickerMode
+                                {isOptimizerMode
+                                    ? 'Our AI will generate your optimized resume using the template you pick below.'
+                                    : (isDefaultPickerMode
                                     ? 'Choose a template and we will save it as your default immediately.'
-                                    : 'Choose a template to create your next resume. You can still set any template as default.'}
+                                    : 'Choose a template to create your next resume. You can still set any template as default.')}
                             </p>
                         </div>
                     </div>
 
-                    <button onClick={() => navigate('/resume-builder')} className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors">
+                    <button onClick={() => navigate(isOptimizerMode ? '/resume-builder/job-optimizer/input' : '/resume-builder')} className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors">
                         <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                         </svg>
@@ -346,7 +402,7 @@ export const TemplateSelection: React.FC = () => {
                 )}
 
                 {/* Loading State */}
-                {status === 'loading' && (
+                {isInitialPageLoading && (
                     <div className="flex items-center justify-center py-12">
                         <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
                     </div>
@@ -366,7 +422,7 @@ export const TemplateSelection: React.FC = () => {
                 )}
 
                 {/* Main Content - Two Panel Layout */}
-                {status === 'succeeded' && templates.length > 0 && (
+                {!isInitialPageLoading && status === 'succeeded' && templates.length > 0 && (
                     <div className="template-selection-layout">
                         {/* Left Panel - Template List */}
                         <div className="template-list-panel pr-4">
@@ -450,17 +506,17 @@ export const TemplateSelection: React.FC = () => {
                     </div>
                 )}
                 {/* Empty State */}
-                {status === 'succeeded' && templates.length === 0 && (
+                {!isInitialPageLoading && status === 'succeeded' && templates.length === 0 && (
                     <div className="rounded-lg bg-gray-100 p-12 text-center">
                         <p className="text-gray-600">No templates available</p>
                     </div>
                 )}
 
                 {/* Navigation Buttons */}
-                {status === 'succeeded' && templates.length > 0 && (
+                {!isInitialPageLoading && status === 'succeeded' && templates.length > 0 && (
                     <div className="flex justify-center gap-4 mt-8">
                         <button
-                            onClick={() => navigate('/resume-builder')}
+                            onClick={() => navigate(isOptimizerMode ? '/resume-builder/job-optimizer/input' : '/resume-builder')}
                             className="rounded-xl border-2 border-gray-300 bg-white px-8 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
                         >
                             {isDefaultPickerMode ? 'Close' : 'Back'}
@@ -490,7 +546,7 @@ export const TemplateSelection: React.FC = () => {
                                 {isCreating && (
                                     <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
                                 )}
-                                Continue
+                                {isOptimizerMode ? 'Analyze & Tailor' : 'Continue'}
                             </button>
                         )}
                     </div>

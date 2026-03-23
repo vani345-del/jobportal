@@ -1,10 +1,13 @@
 import {
     Controller,
     Post,
+    Get,
+    Param,
     Body,
     UseGuards,
     Req,
     HttpException,
+    HttpStatus,
     UnauthorizedException,
     NotFoundException,
     InternalServerErrorException,
@@ -79,10 +82,11 @@ export class JobOptimizerController {
             // - ForbiddenException: Unauthorized access (Requirement 11.2, 11.4)
             // - InternalServerErrorException: AI service failure (Requirement 12.2)
             // - GatewayTimeoutException: AI service timeout (Requirement 12.6)
-            const optimizedResume = await this.aiOptimizerService.optimizeResume(
+            const optimizationResult = await this.aiOptimizerService.optimizeResume(
                 user.id,
                 dto,
             );
+            const optimizedResume = optimizationResult.resume;
 
             // Return success response with optimized resume data
             return {
@@ -98,6 +102,7 @@ export class JobOptimizerController {
                     version: optimizedResume.version,
                     created_at: optimizedResume.created_on,
                     updated_at: optimizedResume.updated_on,
+                    reused_existing: optimizationResult.reusedExisting,
                 },
             };
         } catch (error) {
@@ -140,5 +145,43 @@ export class JobOptimizerController {
             // Log and throw internal server error for unexpected errors
             throw new InternalServerErrorException('Failed to optimize resume');
         }
+    }
+
+    @Get('optimize/existing/:jobId')
+    async findExistingOptimization(@Param('jobId') jobIdParam: string, @Req() req: any) {
+        const clerkUserId = req.user?.sub;
+        if (!clerkUserId) {
+            throw new UnauthorizedException('User not authenticated');
+        }
+
+        const user = await this.usersService.findByClerkId(clerkUserId);
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+
+        const jobId = Number(jobIdParam);
+        if (!Number.isFinite(jobId) || jobId <= 0) {
+            throw new HttpException('Invalid job id', HttpStatus.BAD_REQUEST);
+        }
+
+        const existingResume = await this.aiOptimizerService.findExistingOptimizedResumeForJob(user.id, jobId);
+
+        return {
+            success: true,
+            data: existingResume
+                ? {
+                    exists: true,
+                    resume: {
+                        id: existingResume.id,
+                        headline: existingResume.headline,
+                        status: existingResume.status,
+                        updated_at: existingResume.updated_on,
+                    },
+                }
+                : {
+                    exists: false,
+                    resume: null,
+                },
+        };
     }
 }

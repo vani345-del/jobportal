@@ -20,70 +20,112 @@ export class DownloadService {
         const pageCSS = `
             @page {
                 size: A4;
-                margin: 15mm;
+                margin: ${format === 'pdf' ? '12mm' : '10mm'};
             }
             * {
-                box-sizing: border-box;
+                box-sizing: border-box !important;
             }
             html, body {
-                margin: 0;
-                padding: 0;
-                font-family: 'Segoe UI', Arial, sans-serif;
-                font-size: 11pt;
-                line-height: 1.4;
-                color: #1f2937;
+                margin: 0 !important;
+                padding: 0 !important;
+                font-family: 'Segoe UI', Arial, sans-serif !important;
+                font-size: 11pt !important;
+                line-height: 1.45 !important;
+                color: #1f2937 !important;
+                width: 100% !important;
+                max-width: 100% !important;
             }
-            body {
-                max-height: ${format === 'pdf' ? '257mm' : 'auto'};
-                overflow: hidden;
-                padding: 0;
+            body.cl-one-page {
+                overflow: hidden !important;
+                max-height: 273mm !important;
+            }
+            .cl-page {
+                width: 100% !important;
+                max-width: 100% !important;
+                max-height: ${format === 'pdf' ? '273mm' : 'none'} !important;
+                overflow: hidden !important;
             }
             /* Reduce excessive spacing from templates */
             h1, h2, h3, h4 {
-                margin-top: 4px;
-                margin-bottom: 4px;
+                margin-top: 0 !important;
+                margin-bottom: 6px !important;
+                line-height: 1.2 !important;
             }
             p {
-                margin-top: 4px;
-                margin-bottom: 6px;
-                line-height: 1.45;
+                margin-top: 0 !important;
+                margin-bottom: 10px !important;
+                line-height: 1.5 !important;
+                white-space: pre-line !important;
+            }
+            p + p {
+                margin-top: 4px !important;
+            }
+            section, article, [class*="section"] {
+                margin-bottom: 10px !important;
+            }
+            li {
+                margin-bottom: 6px !important;
+                line-height: 1.45 !important;
             }
             /* Compact table/div layouts */
             table {
-                border-collapse: collapse;
+                border-collapse: collapse !important;
+                width: 100% !important;
             }
             td, th {
-                padding: 2px 4px;
+                padding: 2px 3px !important;
             }
             /* Remove extra top padding that pushes content down */
             .header, .cover-letter-header, [class*="header"] {
-                padding-top: 4px !important;
+                padding-top: 0 !important;
                 margin-top: 0 !important;
+                margin-bottom: 4px !important;
             }
             /* Shrink images/logos if they exist */
             img {
-                max-height: 40px;
-                max-width: 120px;
+                max-height: 28px !important;
+                max-width: 90px !important;
             }
             /* Ensure content fits one page */
             .content, .body, .cover-letter-body, [class*="body"], [class*="content"] {
-                padding: 8px 0 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                line-height: 1.45 !important;
+            }
+            .cl-page {
+                padding: 0 !important;
+            }
+            br {
+                line-height: 1.35 !important;
+            }
+            /* Avoid overflowing long paragraphs in print/download */
+            p, li, div {
+                word-break: break-word !important;
+                overflow-wrap: break-word !important;
             }
         `;
 
         if (hasFullDoc) {
+            let updatedHtml = html;
+
             // Inject the CSS into the existing <head>
-            if (/<head/i.test(html)) {
-                return html.replace(
+            if (/<head/i.test(updatedHtml)) {
+                updatedHtml = updatedHtml.replace(
                     /<head([^>]*)>/i,
                     `<head$1><style>${pageCSS}</style>`
                 );
             } else {
-                return html.replace(
+                updatedHtml = updatedHtml.replace(
                     /<html([^>]*)>/i,
                     `<html$1><head><style>${pageCSS}</style></head>`
                 );
             }
+
+            // Force one-page wrapper even for full HTML templates.
+            updatedHtml = updatedHtml.replace(/<body([^>]*)>/i, '<body$1 class="cl-one-page"><div class="cl-page">');
+            updatedHtml = updatedHtml.replace(/<\/body>/i, '</div></body>');
+
+            return updatedHtml;
         }
 
         // Wrap fragment HTML in a full document
@@ -94,7 +136,7 @@ export class DownloadService {
     <style>${pageCSS}</style>
 </head>
 <body>
-    ${html}
+    <div class="cl-page">${html}</div>
 </body>
 </html>`;
     }
@@ -148,6 +190,45 @@ export class DownloadService {
             // Small delay to ensure styles are applied
             await new Promise(resolve => setTimeout(resolve, 500));
 
+            // Fit content into a single A4 page by applying a dynamic scale if needed.
+            // A4 height at ~96dpi is ~1123px. With 12mm top+bottom margins, printable height is ~1030px.
+            const fitResult = await page.evaluate(() => {
+                const body = document.body as HTMLElement | null;
+                if (!body) {
+                    return { scale: 1, contentHeight: 0, targetHeight: 1030 };
+                }
+
+                body.style.transform = 'none';
+                body.style.transformOrigin = 'top left';
+                body.style.width = '100%';
+
+                const contentHeight = Math.max(
+                    document.documentElement.scrollHeight || 0,
+                    body.scrollHeight || 0,
+                    body.getBoundingClientRect().height || 0,
+                );
+
+                const targetHeight = 1030;
+                const computedScale = contentHeight > targetHeight
+                    ? Math.max(0.72, Math.min(1, targetHeight / contentHeight))
+                    : 1;
+
+                if (computedScale < 1) {
+                    body.style.transform = `scale(${computedScale})`;
+                    body.style.transformOrigin = 'top left';
+                    body.style.width = `${100 / computedScale}%`;
+                    body.style.overflow = 'hidden';
+                }
+
+                return {
+                    scale: computedScale,
+                    contentHeight,
+                    targetHeight,
+                };
+            });
+
+            this.logger.log(`One-page fit scaling applied: scale=${fitResult.scale}, contentHeight=${fitResult.contentHeight}`);
+
             this.logger.log('Page content loaded, generating PDF...');
 
             // Generate single-page PDF with tight margins
@@ -155,10 +236,10 @@ export class DownloadService {
                 format: 'A4',
                 printBackground: true,
                 margin: {
-                    top: '15mm',
-                    right: '15mm',
-                    bottom: '15mm',
-                    left: '15mm',
+                    top: '12mm',
+                    right: '12mm',
+                    bottom: '12mm',
+                    left: '12mm',
                 },
                 timeout: 30000,
             });

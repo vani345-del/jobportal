@@ -4,6 +4,8 @@ interface EditorPanelProps {
     content: Record<string, string>;
     onContentChange: (field: string, value: string) => void;
     saveStatus: string;
+    onAIMagicClick?: () => void;
+    isAIMagicLoading?: boolean;
 }
 
 interface SectionProps {
@@ -99,14 +101,28 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
     content,
     onContentChange,
     saveStatus,
+    onAIMagicClick,
+    isAIMagicLoading = false,
 }) => {
     return (
-        <div style={{
-            padding: '40px 64px 80px', // Extra bottom padding for space
-            background: '#ffffff',
-            maxWidth: '800px',
-            margin: '0 auto',
-        }}>
+        <div
+            className="editor-panel-container"
+            style={{
+                height: '100%',
+                overflowY: 'auto',
+                padding: '24px',
+                background: '#ffffff',
+            }}
+        >
+            <style>
+                {`
+                    @media (max-width: 767px) {
+                        .editor-panel-container {
+                            padding: 16px !important;
+                        }
+                    }
+                `}
+            </style>
             {/* Edit Mode Header */}
             <div style={{
                 display: 'flex',
@@ -255,6 +271,17 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
                         onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
                     />
                 </div>
+
+                <FieldLabel label="Date" />
+                <input
+                    type="text"
+                    value={content.date || ''}
+                    onChange={(e) => onContentChange('date', e.target.value)}
+                    placeholder="e.g. March 23, 2026"
+                    style={inputStyle}
+                    onFocus={(e) => e.target.style.borderColor = '#10B981'}
+                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                />
             </CollapsibleSection>
 
             {/* Company Details */}
@@ -346,6 +373,28 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
                     </svg>
                 }
             >
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px', marginBottom: '8px' }}>
+                    <button
+                        onClick={onAIMagicClick}
+                        disabled={isAIMagicLoading}
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            border: 'none',
+                            borderRadius: '10px',
+                            padding: '8px 14px',
+                            fontSize: '13px',
+                            fontWeight: 600,
+                            color: 'white',
+                            background: isAIMagicLoading ? '#6ee7b7' : '#10B981',
+                            cursor: isAIMagicLoading ? 'not-allowed' : 'pointer',
+                        }}
+                    >
+                        <span>{isAIMagicLoading ? 'Refreshing...' : 'AI Magic'}</span>
+                    </button>
+                </div>
+
                 <div style={{ marginTop: '12px' }}>
                     <textarea
                         value={[

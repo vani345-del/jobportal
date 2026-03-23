@@ -16,6 +16,7 @@ export interface CoverLetter {
     company_name: string;
     job_description?: string;
     generated_content: Record<string, string>;
+    status?: 'draft' | 'saved' | 'completed' | 'downloaded' | string;
     created_at: string;
     updated_at: string;
 }
@@ -35,10 +36,14 @@ export interface GenerateCoverLetterDto {
     job_title: string;
     company_name: string;
     job_description: string;
+    job_id?: number;
 }
 
 export interface UpdateCoverLetterDto {
-    generated_content: Record<string, string>;
+    generated_content?: Record<string, string>;
+    body_json?: Record<string, string>;
+    title?: string;
+    status?: 'draft' | 'saved' | 'completed' | 'downloaded';
 }
 
 interface CoverLettersState {
@@ -137,6 +142,30 @@ export const updateCoverLetter = createAsyncThunk(
         } catch (error: any) {
             return rejectWithValue(
                 error.response?.data?.message || 'Failed to update cover letter'
+            );
+        }
+    }
+);
+
+export const aiRegenerateCoverLetter = createAsyncThunk(
+    'coverLetters/aiRegenerate',
+    async (
+        { id, token }: { id: number; token: string },
+        { rejectWithValue }
+    ) => {
+        try {
+            const response = await axios.post(
+                `${API_URL}/cover-letters/${id}/ai-regenerate`,
+                {},
+                {
+                    headers: { Authorization: `Bearer ${token}` },
+                    timeout: 120000,
+                }
+            );
+            return response.data.data;
+        } catch (error: any) {
+            return rejectWithValue(
+                error.response?.data?.message || 'Failed to regenerate cover letter'
             );
         }
     }
@@ -250,13 +279,37 @@ const coverLettersSlice = createSlice({
             // updateCoverLetter
             .addCase(updateCoverLetter.fulfilled, (state, action) => {
                 if (state.currentCoverLetter && String(state.currentCoverLetter.id) === String(action.payload.id)) {
+                    if (action.payload.title) {
+                        state.currentCoverLetter.job_title = action.payload.title;
+                    }
+                    if (action.payload.status) {
+                        state.currentCoverLetter.status = action.payload.status;
+                    }
                     state.currentCoverLetter.generated_content = action.payload.generated_content;
                     state.currentCoverLetter.updated_at = action.payload.updated_at;
                 }
                 // Update in list
                 const index = state.coverLetters.findIndex((cl) => String(cl.id) === String(action.payload.id));
                 if (index !== -1) {
+                    if (action.payload.title) {
+                        state.coverLetters[index].job_title = action.payload.title;
+                    }
+                    if (action.payload.status) {
+                        state.coverLetters[index].status = action.payload.status;
+                    }
                     state.coverLetters[index].updated_at = action.payload.updated_at;
+                }
+            })
+            .addCase(aiRegenerateCoverLetter.fulfilled, (state, action) => {
+                if (state.currentCoverLetter && String(state.currentCoverLetter.id) === String(action.payload.id)) {
+                    state.currentCoverLetter.generated_content = action.payload.generated_content;
+                    state.currentCoverLetter.updated_at = action.payload.updated_at;
+                    if (action.payload.status) {
+                        state.currentCoverLetter.status = action.payload.status;
+                    }
+                    if (action.payload.title) {
+                        state.currentCoverLetter.job_title = action.payload.title;
+                    }
                 }
             })
             // switchTemplate

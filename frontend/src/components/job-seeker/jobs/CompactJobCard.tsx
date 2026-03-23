@@ -5,9 +5,10 @@ import { MapPin, Bookmark } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { AppDispatch } from "../../../store";
 import { saveJob, unsaveJob } from "../../../store/slices/jobsSlice";
-import { fetchMyJobs, selectMyJobs } from "../../../store/slices/myJobsSlice";
+import { fetchMyJobs, selectMyJobs, updateJobStatus } from "../../../store/slices/myJobsSlice";
 import { normalizeLogoUrl } from "../../../lib/logoUrl";
 import { encodeId } from '../../../utils/idEncoder';
+import { useToast } from "../../../context/ToastContext";
 
 interface CompactJobCardProps {
     job: any;
@@ -18,6 +19,7 @@ export default function CompactJobCard({ job }: CompactJobCardProps) {
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
     const myJobs = useSelector(selectMyJobs);
+    const { showToast } = useToast();
 
     // Determine if job is already saved
     const rawCompanyName = typeof job.company === 'object'
@@ -27,12 +29,15 @@ export default function CompactJobCard({ job }: CompactJobCardProps) {
     const jobLink = job.job_link || job.jobLink || '';
     const jobTitle = job.role || job.job_title || job.jobTitle || '';
 
-    const isAlreadySaved = !!job.saved || myJobs.some(j => {
+    const getTrackedJob = (jobsList = myJobs) => jobsList.find(j => {
         if (jobApiId && j.apiJobId && j.apiJobId === jobApiId) return true;
         if (jobLink && j.jobLink && j.jobLink === jobLink) return true;
         if (j.jobTitle === jobTitle && j.companyName === rawCompanyName) return true;
         return false;
     });
+
+    const trackedJob = getTrackedJob();
+    const isAlreadySaved = !!job.saved || !!trackedJob?.saved;
 
     const [isSaved, setIsSaved] = useState<boolean>(isAlreadySaved);
     const [isSaving, setIsSaving] = useState(false);
@@ -67,16 +72,30 @@ export default function CompactJobCard({ job }: CompactJobCardProps) {
             const token = await getToken();
             if (!token) {
                 setIsSaved(previousState);
+                showToast('Authentication required', 'error');
                 return;
             }
+            const tracked = getTrackedJob();
             if (previousState) {
-                await dispatch(unsaveJob({ jobId: numericId, token })).unwrap();
+                await dispatch(unsaveJob({ jobId: tracked?.id || numericId, token })).unwrap();
+                showToast('Job removed from saved list', 'success');
             } else {
-                await dispatch(saveJob({ jobId: numericId, token })).unwrap();
+                if (tracked && !tracked.saved) {
+                    await dispatch(updateJobStatus({
+                        jobId: tracked.id,
+                        status: 'saved',
+                        token,
+                    })).unwrap();
+                    showToast('Job saved successfully', 'success');
+                } else {
+                    await dispatch(saveJob({ jobId: numericId, token })).unwrap();
+                    showToast('Job saved successfully', 'success');
+                }
             }
             dispatch(fetchMyJobs({ token }));
         } catch (_err) {
             setIsSaved(previousState);
+            showToast('Failed to update saved status', 'error');
         } finally {
             setIsSaving(false);
         }

@@ -21,6 +21,7 @@ export interface JobOptimizerState {
     resumesError: string | null;
     uploadStatus: 'idle' | 'uploading' | 'succeeded' | 'failed';
     uploadError: string | null;
+    reusedExistingOptimization: boolean;
 }
 
 const initialState: JobOptimizerState = {
@@ -35,6 +36,7 @@ const initialState: JobOptimizerState = {
     resumesError: null,
     uploadStatus: 'idle',
     uploadError: null,
+    reusedExistingOptimization: false,
 };
 
 // Async thunks
@@ -109,6 +111,7 @@ const jobOptimizerSlice = createSlice({
         startOptimization: (state) => {
             state.optimizationStatus = 'optimizing';
             state.error = null;
+            state.reusedExistingOptimization = false;
         },
         optimizationSucceeded: (state, action: PayloadAction<number>) => {
             state.optimizationStatus = 'succeeded';
@@ -131,15 +134,18 @@ const jobOptimizerSlice = createSlice({
             .addCase(optimizeResume.pending, (state) => {
                 state.optimizationStatus = 'optimizing';
                 state.error = null;
+                state.reusedExistingOptimization = false;
             })
             .addCase(optimizeResume.fulfilled, (state, action) => {
                 state.optimizationStatus = 'succeeded';
                 state.optimizedResumeId = action.payload.id;
                 state.error = null;
+                state.reusedExistingOptimization = Boolean(action.payload.reused_existing);
             })
             .addCase(optimizeResume.rejected, (state, action) => {
                 state.optimizationStatus = 'failed';
                 state.error = action.payload as string;
+                state.reusedExistingOptimization = false;
             });
 
         // fetchOptimizerResumes thunk
@@ -226,5 +232,7 @@ export const selectUploadStatus = (state: { jobOptimizer: JobOptimizerState }) =
     state.jobOptimizer.uploadStatus;
 export const selectUploadError = (state: { jobOptimizer: JobOptimizerState }) =>
     state.jobOptimizer.uploadError;
+export const selectReusedExistingOptimization = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.reusedExistingOptimization;
 
 export default jobOptimizerSlice.reducer;

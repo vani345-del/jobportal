@@ -9,6 +9,18 @@ export interface GenerateCoverLetterDto {
     job_title: string;
     company_name: string;
     job_description: string;
+    job_id?: number;
+}
+
+export interface ExistingCoverLetterByJobResponse {
+    exists: boolean;
+    cover_letter: {
+        id: number;
+        title: string;
+        company_name: string;
+        status: string;
+        updated_at: string;
+    } | null;
 }
 
 export interface UpdateCoverLetterDto {
@@ -49,6 +61,15 @@ export const coverLettersApi = {
 
     fetchUserCoverLetters: async () => {
         return await axios.get(`${API_URL}/cover-letters/user`);
+    },
+
+    fetchExistingByJob: async (jobId: number, token: string) => {
+        return await axios.get<{ success: boolean; data: ExistingCoverLetterByJobResponse }>(
+            `${API_URL}/cover-letters/existing/job/${jobId}`,
+            {
+                headers: { Authorization: `Bearer ${token}` },
+            }
+        );
     },
 
     fetchCoverLetterById: async (id: number) => {

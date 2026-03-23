@@ -15,7 +15,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import type { Multer } from 'multer';
 import { Resume } from '../../profile/entities/resume.entity';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
@@ -74,12 +74,18 @@ export class ResumesController {
             this.logger.log(`Found user ${user.id}, fetching resumes`);
 
             const resumes = await this.resumeRepo.find({
-                where: { user_id: user.id },
+                where: {
+                    user_id: user.id,
+                    status: In(['saved', 'completed']),
+                    is_version: false,
+                },
                 select: [
                     'id',
                     'user_id',
                     'headline',
                     'is_manual',
+                    'template_id',
+                    'status',
                     'file_name',
                     'parsing_failed',
                     'parsed_text',
@@ -97,6 +103,8 @@ export class ResumesController {
                     user_id: resume.user_id,
                     headline: resume.headline,
                     is_manual: resume.is_manual,
+                    template_id: resume.template_id,
+                    status: resume.status,
                     file_name: resume.file_name,
                     parsing_failed: resume.parsing_failed,
                     parsed_text: resume.parsed_text,
@@ -184,6 +192,7 @@ export class ResumesController {
                 user_id: user.id,
                 headline: file.originalname.replace(/\.[^/.]+$/, ''), // Remove extension
                 is_manual: true,
+                status: 'saved',
                 pdf_path: parsedData.fileUrl,
                 file_name: parsedData.fileName,
                 parsed_text: parsedData.parsedText,

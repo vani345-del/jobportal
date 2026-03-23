@@ -1,21 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useAuth } from '@clerk/clerk-react';
+import { useNavigate } from 'react-router-dom';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import {
     setJobDetails,
     setEntryPointSource,
     selectAutoPopulatedJobDetails,
+    selectContextTrackedJobId,
     type JobDetails,
 } from '../../../store/slices/cover-letters/wizardSlice';
 import { WizardNavigation } from './components/WizardNavigation';
 import { useWizardNavigation } from './hooks/useWizardNavigation';
+import { fetchMyJobById } from '../../../store/slices/myJobsSlice';
+import type { AppDispatch } from '../../../store';
+import { coverLettersApi } from './api/coverLettersApi';
 
 const MAX_DESCRIPTION_LENGTH = 10000;
 
 export const JobDetailsForm: React.FC = () => {
-    const dispatch = useDispatch();
+    const dispatch = useDispatch<AppDispatch>();
+    const { getToken } = useAuth();
+    const navigate = useNavigate();
     const { currentStep, goToStep, canProceed } = useWizardNavigation();
     const autoPopulatedJobDetails = useSelector(selectAutoPopulatedJobDetails);
+    const contextTrackedJobId = useSelector(selectContextTrackedJobId);
 
     const [formData, setFormData] = useState<JobDetails>({
         job_title: '',
@@ -25,26 +34,88 @@ export const JobDetailsForm: React.FC = () => {
 
     const [errors, setErrors] = useState<Partial<Record<keyof JobDetails, string>>>({});
     const [isContextMode, setIsContextMode] = useState(false);
+    const [isHydratingJobDetails, setIsHydratingJobDetails] = useState(Boolean(contextTrackedJobId));
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Initialize form with pre-filled data if available (context mode)
+    // First preference: load from tracked cp.jobs row when available.
+    useEffect(() => {
+        let isMounted = true;
+
+        const hydrateFromTrackedJob = async () => {
+            if (!contextTrackedJobId) {
+                return false;
+            }
+
+            try {
+                const token = await getToken();
+                if (!token) {
+                    return false;
+                }
+
+                const trackedJob = await dispatch(
+                    fetchMyJobById({ jobId: contextTrackedJobId, token })
+                ).unwrap();
+
+                if (!isMounted) return true;
+
+                setFormData({
+                    job_title: trackedJob.jobTitle || '',
+                    company_name: trackedJob.companyName || '',
+                    job_description: trackedJob.jobDescription || '',
+                });
+                setIsContextMode(true);
+                dispatch(setEntryPointSource('context'));
+                return true;
+            } catch (error) {
+                console.warn('Failed to hydrate job details from tracked row:', error);
+                return false;
+            }
+        };
+
+        const hydrate = async () => {
+            if (contextTrackedJobId && isMounted) {
+                setIsHydratingJobDetails(true);
+            }
+
+            const loadedFromTracked = await hydrateFromTrackedJob();
+            if (loadedFromTracked || !isMounted) {
+                if (isMounted) {
+                    setIsHydratingJobDetails(false);
+                }
+                return;
+            }
+
+            // Fallback: use locally auto-populated details.
+            if (autoPopulatedJobDetails && Object.keys(autoPopulatedJobDetails).length > 0) {
+                setFormData(autoPopulatedJobDetails);
+                setIsContextMode(true);
+                dispatch(setEntryPointSource('context'));
+            } else {
+                setIsContextMode(false);
+                dispatch(setEntryPointSource('standalone'));
+            }
+
+            if (isMounted) {
+                setIsHydratingJobDetails(false);
+            }
+        };
+
+        hydrate();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [contextTrackedJobId, autoPopulatedJobDetails, dispatch, getToken]);
+
+    // Log init diagnostics for troubleshooting.
     useEffect(() => {
         console.log('🔍 JobDetailsForm initialization:', {
             autoPopulatedJobDetails,
+            contextTrackedJobId,
             hasAutoPopulated: autoPopulatedJobDetails && Object.keys(autoPopulatedJobDetails).length > 0,
             keys: autoPopulatedJobDetails ? Object.keys(autoPopulatedJobDetails) : []
         });
-
-        if (autoPopulatedJobDetails && Object.keys(autoPopulatedJobDetails).length > 0) {
-            console.log('✅ Auto-populating form with:', autoPopulatedJobDetails);
-            setFormData(autoPopulatedJobDetails);
-            setIsContextMode(true);
-            dispatch(setEntryPointSource('context'));
-        } else {
-            console.log('⚠️ No auto-populated data, using standalone mode');
-            setIsContextMode(false);
-            dispatch(setEntryPointSource('standalone'));
-        }
-    }, [autoPopulatedJobDetails, dispatch]);
+    }, [autoPopulatedJobDetails, contextTrackedJobId]);
 
     const handleChange = (
         field: keyof JobDetails,
@@ -82,10 +153,39 @@ export const JobDetailsForm: React.FC = () => {
         goToStep('resume');
     };
 
-    const handleSubmit = () => {
-        if (validateForm()) {
+    const handleSubmit = async () => {
+        if (!validateForm()) {
+            setIsSubmitting(false);
+            return;
+        }
+
+        setIsSubmitting(true);
+
+        try {
+            if (contextTrackedJobId) {
+                const token = await getToken();
+                if (token) {
+                    const existingResponse = await coverLettersApi.fetchExistingByJob(
+                        contextTrackedJobId,
+                        token,
+                    );
+
+                    const existing = existingResponse?.data?.data;
+                    if (existing?.exists && existing.cover_letter?.id) {
+                        navigate(`/cover-letters/editor/${existing.cover_letter.id}`);
+                        return;
+                    }
+                }
+            }
+
             dispatch(setJobDetails(formData));
             goToStep('generating');
+        } catch (error) {
+            console.warn('Failed to validate existing cover letter before generation:', error);
+            dispatch(setJobDetails(formData));
+            goToStep('generating');
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -139,6 +239,18 @@ export const JobDetailsForm: React.FC = () => {
                 {/* Form Wrapper - keeps form centered even on ultra-wide */}
                 <div className="mx-auto max-w-4xl">
                     <div className="rounded-xl bg-white p-6 sm:p-8 md:p-10 shadow-lg border border-gray-100">
+                        {isHydratingJobDetails && (
+                            <div className="mb-6 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
+                                <div className="flex items-center gap-3">
+                                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#10B981] border-t-transparent" />
+                                    <div>
+                                        <p className="text-sm font-semibold text-emerald-900">Loading your saved job details</p>
+                                        <p className="text-xs text-emerald-800">The form stays on this page while we fill the job description.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
                         <div className="space-y-6">
                             {/* Job Title */}
                             <div>
@@ -153,6 +265,7 @@ export const JobDetailsForm: React.FC = () => {
                                     id="job_title"
                                     value={formData.job_title}
                                     onChange={(e) => handleChange('job_title', e.target.value)}
+                                    disabled={isHydratingJobDetails}
                                     className={`w-full rounded-lg border px-4 py-3 transition-all focus:outline-none focus:ring-2 ${errors.job_title
                                         ? 'border-red-300 focus:ring-red-500'
                                         : 'border-gray-300 focus:border-green-500 focus:ring-green-500'
@@ -177,6 +290,7 @@ export const JobDetailsForm: React.FC = () => {
                                     id="company_name"
                                     value={formData.company_name}
                                     onChange={(e) => handleChange('company_name', e.target.value)}
+                                    disabled={isHydratingJobDetails}
                                     className={`w-full rounded-lg border px-4 py-3 transition-all focus:outline-none focus:ring-2 ${errors.company_name
                                         ? 'border-red-300 focus:ring-red-500'
                                         : 'border-gray-300 focus:border-green-500 focus:ring-green-500'
@@ -210,19 +324,29 @@ export const JobDetailsForm: React.FC = () => {
                                         {remainingChars.toLocaleString()} characters remaining
                                     </span>
                                 </div>
-                                <textarea
-                                    id="job_description"
-                                    value={formData.job_description}
-                                    onChange={(e) =>
-                                        handleChange('job_description', e.target.value)
-                                    }
-                                    rows={12}
-                                    className={`w-full rounded-lg border px-4 py-3 transition-all focus:outline-none focus:ring-2 ${errors.job_description
-                                        ? 'border-red-300 focus:ring-red-500'
-                                        : 'border-gray-300 focus:border-green-500 focus:ring-green-500'
-                                        }`}
-                                    placeholder="Paste the full job description here..."
-                                />
+                                {isHydratingJobDetails ? (
+                                    <div className="w-full rounded-lg border border-gray-200 bg-gray-50 p-4">
+                                        <div className="mb-3 h-3 w-5/12 rounded bg-gray-200 animate-pulse" />
+                                        <div className="mb-2 h-3 w-full rounded bg-gray-200 animate-pulse" />
+                                        <div className="mb-2 h-3 w-11/12 rounded bg-gray-200 animate-pulse" />
+                                        <div className="mb-2 h-3 w-10/12 rounded bg-gray-200 animate-pulse" />
+                                        <div className="h-3 w-8/12 rounded bg-gray-200 animate-pulse" />
+                                    </div>
+                                ) : (
+                                    <textarea
+                                        id="job_description"
+                                        value={formData.job_description}
+                                        onChange={(e) =>
+                                            handleChange('job_description', e.target.value)
+                                        }
+                                        rows={12}
+                                        className={`w-full rounded-lg border px-4 py-3 transition-all focus:outline-none focus:ring-2 ${errors.job_description
+                                            ? 'border-red-300 focus:ring-red-500'
+                                            : 'border-gray-300 focus:border-green-500 focus:ring-green-500'
+                                            }`}
+                                        placeholder="Paste the full job description here..."
+                                    />
+                                )}
                                 {errors.job_description && (
                                     <p className="mt-1 text-sm text-red-600">
                                         {errors.job_description}
@@ -238,13 +362,25 @@ export const JobDetailsForm: React.FC = () => {
                             <div className="pt-4">
                                 <button
                                     onClick={handleSubmit}
-                                    disabled={!isFormValid}
-                                    className={`w-full rounded-lg px-6 py-3 text-sm font-semibold transition-all ${isFormValid
+                                    disabled={!isFormValid || isSubmitting || isHydratingJobDetails}
+                                    className={`w-full rounded-lg px-6 py-3 text-sm font-semibold transition-all ${isFormValid && !isSubmitting && !isHydratingJobDetails
                                         ? 'bg-green-600 text-white hover:bg-green-700 shadow-md hover:shadow-lg'
                                         : 'cursor-not-allowed bg-gray-300 text-gray-500'
                                         }`}
                                 >
-                                    Generate Cover Letter
+                                    {isHydratingJobDetails ? (
+                                        <span className="inline-flex items-center gap-2">
+                                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-gray-500 border-t-transparent" />
+                                            Loading job details...
+                                        </span>
+                                    ) : isSubmitting ? (
+                                        <span className="inline-flex items-center gap-2">
+                                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                                            Generating...
+                                        </span>
+                                    ) : (
+                                        'Generate Cover Letter'
+                                    )}
                                 </button>
                             </div>
                         </div>

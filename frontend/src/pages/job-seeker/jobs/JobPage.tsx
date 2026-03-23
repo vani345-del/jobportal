@@ -82,8 +82,10 @@ export default function JobPage() {
     // Handler for Create AI Resume button on job card
     const handleCreateAIResume = (job: any) => {
         if (!job) return;
+        const rawJobId = Number(job._rawId || job.id);
+
         const params = new URLSearchParams({
-            jobId: encodeId(job._rawId || job.id),
+            jobId: encodeId(rawJobId),
             jobTitle: job.role || job.job_title || '',
             jobDescription: job.jobDescription || job.job_description || ''
         });

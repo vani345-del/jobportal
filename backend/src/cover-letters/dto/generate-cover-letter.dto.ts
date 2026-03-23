@@ -1,4 +1,4 @@
-import { IsNumber, IsString, IsNotEmpty, MaxLength } from 'class-validator';
+import { IsNumber, IsString, IsNotEmpty, MaxLength, IsOptional } from 'class-validator';
 
 export class GenerateCoverLetterDto {
     @IsNumber()
@@ -23,4 +23,8 @@ export class GenerateCoverLetterDto {
     @IsNotEmpty()
     @MaxLength(10000)
     job_description: string;
+
+    @IsOptional()
+    @IsNumber()
+    job_id?: number;
 }

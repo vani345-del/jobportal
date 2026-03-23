@@ -102,6 +102,20 @@ export const fetchSummary = createAsyncThunk(
     }
 );
 
+export const fetchMyJobById = createAsyncThunk(
+    'myJobs/fetchJobById',
+    async ({ jobId, token }: { jobId: number; token: string }, { rejectWithValue }) => {
+        try {
+            const response = await axios.get(`${API_URL}/my-jobs/${jobId}`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            return response.data.data;
+        } catch (error: any) {
+            return rejectWithValue(error.response?.data?.message || 'Failed to fetch tracked job');
+        }
+    }
+);
+
 export const updateJobStatus = createAsyncThunk(
     'myJobs/updateStatus',
     async (
@@ -135,6 +149,23 @@ export const createJobTracking = createAsyncThunk(
             return rejectWithValue({
                 statusCode: error.response?.status,
                 message: error.response?.data?.message || 'Failed to save job',
+            });
+        }
+    }
+);
+
+export const ensureJobTracking = createAsyncThunk(
+    'myJobs/ensureTracking',
+    async ({ jobId, token }: { jobId: number; token: string }, { rejectWithValue }) => {
+        try {
+            const response = await axios.post(`${API_URL}/my-jobs/ensure`, { jobId }, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            return response.data.data;
+        } catch (error: any) {
+            return rejectWithValue({
+                statusCode: error.response?.status,
+                message: error.response?.data?.message || 'Failed to ensure job tracking',
             });
         }
     }
@@ -184,20 +215,30 @@ function applyStatusChange(job: JobWithDetails, status: string): Partial<JobWith
             updates.applied = true;
             updates.appliedDate = now;
             updates.saved = false;
+            updates.savedDate = null;
             break;
         case 'interviewed':
             updates.interviewed = true;
             updates.applied = true;
             if (!job.appliedDate) updates.appliedDate = now;
+            updates.saved = false;
+            updates.savedDate = null;
             break;
         case 'offered':
             updates.offered = true;
             updates.interviewed = true;
             updates.applied = true;
             if (!job.appliedDate) updates.appliedDate = now;
+            updates.saved = false;
+            updates.savedDate = null;
             break;
         case 'rejected':
             updates.rejected = true;
+            updates.interviewed = true;
+            updates.applied = true;
+            if (!job.appliedDate) updates.appliedDate = now;
+            updates.saved = false;
+            updates.savedDate = null;
             break;
     }
 
@@ -214,10 +255,10 @@ function updateSummaryCounts(
     if (previousStatus.interviewed) state.summary.interviewStage--;
 
     // Increment new counts
-    if (newStatus === 'applied' || newStatus === 'interviewed' || newStatus === 'offered') {
+    if (newStatus === 'applied' || newStatus === 'interviewed' || newStatus === 'offered' || newStatus === 'rejected') {
         state.summary.applicationsSubmitted++;
     }
-    if (newStatus === 'interviewed' || newStatus === 'offered') {
+    if (newStatus === 'interviewed' || newStatus === 'offered' || newStatus === 'rejected') {
         state.summary.interviewStage++;
     }
 }
@@ -308,6 +349,16 @@ const myJobsSlice = createSlice({
             .addCase(createJobTracking.fulfilled, (state, action) => {
                 state.jobs.push(action.payload);
                 state.summary.totalTracked++;
+            })
+            // ensureJobTracking
+            .addCase(ensureJobTracking.fulfilled, (state, action) => {
+                const existingIndex = state.jobs.findIndex((j) => j.id === action.payload.id);
+                if (existingIndex >= 0) {
+                    state.jobs[existingIndex] = action.payload;
+                } else {
+                    state.jobs.push(action.payload);
+                    state.summary.totalTracked++;
+                }
             })
             // deleteJobTracking
             .addCase(deleteJobTracking.fulfilled, (state, action) => {

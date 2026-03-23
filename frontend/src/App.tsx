@@ -41,7 +41,7 @@ import AtsReportPage from './pages/job-seeker/ats/AtsReportPage'
 import SuccessStories from './pages/job-seeker/SuccessStories'
 import ResumeBuilder from './pages/job-seeker/ResumeBuilder'
 import { TemplateSelection, ResumeEditor, ResumeSuccess, ResumeDirectory } from './pages/job-seeker/resume-builder'
-import { JobInputForm, TemplateSelector, OptimizationProgress, AIResumeReview } from './pages/job-seeker/resume-builder/job-optimizer'
+import { JobInputForm, OptimizationProgress, AIResumeReview } from './pages/job-seeker/resume-builder/job-optimizer'
 import {
   MyCoverLetters,
   CoverLetterTemplateSelection,
@@ -155,7 +155,7 @@ export default function App() {
               <Route path="/resume-builder/success/:id" element={<ProtectedRoute><ResumeSuccess /></ProtectedRoute>} />
               <Route path="/resume-builder/directory" element={<ProtectedRoute><ResumeDirectory /></ProtectedRoute>} />
               <Route path="/resume-builder/job-optimizer/input" element={<ProtectedRoute><JobInputForm /></ProtectedRoute>} />
-              <Route path="/resume-builder/job-optimizer/select-template" element={<ProtectedRoute><TemplateSelector /></ProtectedRoute>} />
+              <Route path="/resume-builder/job-optimizer/select-template" element={<ProtectedRoute><TemplateSelection /></ProtectedRoute>} />
               <Route path="/resume-builder/job-optimizer/progress" element={<ProtectedRoute><OptimizationProgress /></ProtectedRoute>} />
               <Route path="/resume-builder/job-optimizer/review" element={<ProtectedRoute><AIResumeReview /></ProtectedRoute>} />
               <Route path="/notifications" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />

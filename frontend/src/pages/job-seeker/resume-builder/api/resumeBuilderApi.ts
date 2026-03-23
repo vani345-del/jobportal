@@ -75,6 +75,7 @@ export interface UpdateResumeDto {
     }>;
     projects?: Array<{
         id?: number;
+
         name?: string;
         description?: string;
         url?: string;
@@ -108,6 +109,7 @@ export interface SwitchTemplateDto {
 
 export interface ResumeTemplate {
     id: number;
+
     html_code: string;
     template_name: string;
     description: string;
@@ -176,6 +178,17 @@ export interface OptimizeResumeDto {
     template_id: number;
     job_title: string;
     job_description: string;
+    job_id?: number;
+}
+
+export interface ExistingOptimizationResponse {
+    exists: boolean;
+    resume: {
+        id: number;
+        headline: string;
+        status: string;
+        updated_at: string;
+    } | null;
 }
 
 export interface DefaultResumeTemplateResponse {
@@ -362,6 +375,15 @@ export const resumeBuilderApi = {
             dto,
             {
                 headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
+    fetchExistingOptimizationByJob: async (jobId: number, token: string) => {
+        return await resumeApi.get<{ success: boolean; data: ExistingOptimizationResponse }>(
+            `${API_URL}/resume-builder/optimize/existing/${jobId}`,
+            {
+                headers: { Authorization: `Bearer ${token}` },
             }
         );
     },

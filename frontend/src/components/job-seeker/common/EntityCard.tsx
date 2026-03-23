@@ -56,8 +56,16 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | n
     const safeLogo = normalizeLogoUrl(logo);
 
     const jobLink = (jobData as any).jobLink || (jobData as any).job_link || '';
+    const jobApiId = (jobData as any).api_job_id || (jobData as any).apiJobId || '';
     const jobTitle = jobData.role || '';
     const companyName = typeof jobData.company === 'string' ? jobData.company : '';
+
+    const getTrackedJob = (jobsList = myJobs) => jobsList.find(j => {
+        if (jobApiId && j.apiJobId && j.apiJobId === jobApiId) return true;
+        if (jobLink && j.jobLink && j.jobLink === jobLink) return true;
+        if (j.jobTitle === jobTitle && j.companyName === companyName) return true;
+        return false;
+    });
 
     const handleCardClick = () => {
         if (showConfirmation) return;
@@ -83,7 +91,7 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | n
         try {
             const token = await getToken();
             if (!token) { showToast('Authentication required', 'error'); return; }
-            const trackedJob = myJobs.find(j => j.jobTitle === jobTitle && j.companyName === companyName);
+            const trackedJob = getTrackedJob();
             if (trackedJob) {
                 await dispatch(updateJobStatus({ jobId: trackedJob.id, status: 'applied', token })).unwrap();
             } else {

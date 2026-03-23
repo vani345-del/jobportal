@@ -37,15 +37,26 @@ export class TemplateRendererService {
     ): string {
         let result = html;
 
+        const effectiveDate = (content.date || '').trim() || new Date().toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+        });
+        content.date = effectiveDate;
+
         // Replace all placeholders using regex
         Object.entries(content).forEach(([key, value]) => {
             const regex = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
-            const sanitizedValue = this.sanitizeContent(value || '');
+            const normalizedValue = (value || '').replace(/\r\n|\r|\n/g, '<br/>');
+            const sanitizedValue = this.sanitizeContent(normalizedValue);
             result = result.replace(regex, sanitizedValue);
         });
 
         // Replace any remaining placeholders with empty string
         result = result.replace(/\{\{(\w+)\}\}/g, '');
+
+        // Normalize legacy static sample date still present in some templates.
+        result = result.replace(/February\s+28,\s+2026/g, effectiveDate);
 
         // Clean up dangling pipes left by empty contact info
         result = result.replace(/\|\s*\|/g, '|'); // Double pipes

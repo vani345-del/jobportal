@@ -29,13 +29,16 @@ import {
 } from '../../../store/slices/jobsSlice';
 import {
     createJobTracking,
+    ensureJobTracking,
     deleteJobTracking,
     updateJobStatus,
     fetchMyJobs,
+    fetchMyJobById,
     selectMyJobs
 } from '../../../store/slices/myJobsSlice';
 import {
     setAutoPopulatedJobDetails,
+    setContextTrackedJobId,
     setEntryPointSource,
 } from '../../../store/slices/cover-letters/wizardSlice';
 import { decodeId, encodeId } from '../../../utils/idEncoder';
@@ -56,6 +59,21 @@ export default function JobDetailsPage() {
     const similarJobsLoading = useSelector(selectSimilarJobsLoading);
     const jobsState = useSelector((state: RootState) => state.jobs);
     const myJobs = useSelector(selectMyJobs);
+    const trackedJobFromState = location.state?.trackedJob;
+    const isTrackedRoute = Boolean(trackedJobFromState);
+    const trackedRouteId = Number(trackedJobFromState?.id || 0);
+
+    const isSelectedJobForCurrentRoute = (() => {
+        if (!selectedJob) return false;
+
+        // My Jobs route passes tracked job in navigation state.
+        if (isTrackedRoute) {
+            return Number((selectedJob as any).id) === trackedRouteId;
+        }
+
+        if (!decodedJobId) return false;
+        return Number((selectedJob as any).id) === Number(decodedJobId);
+    })();
 
     // Local state for UI interactions
     const [showApplicationConfirmation, setShowApplicationConfirmation] = useState(false);
@@ -63,11 +81,55 @@ export default function JobDetailsPage() {
     const [isBookmarked, setIsBookmarked] = useState(false);
     const [showReportModal, setShowReportModal] = useState(false);
     const [isReporting, setIsReporting] = useState(false);
+    const [isOpeningCoverLetter, setIsOpeningCoverLetter] = useState(false);
 
     // Always start details view from top on route change.
     useEffect(() => {
         window.scrollTo(0, 0);
     }, [id]);
+
+    const mapTrackedJobToSelectedJob = (tracked: any) => ({
+        id: tracked.id,
+        api_job_id: tracked.apiJobId,
+        job_link: tracked.jobLink,
+        company_name: tracked.companyName,
+        company: {
+            company_name: tracked.companyName,
+            logo_url: tracked.companyLogoUrl || tracked.logo || tracked.company?.logo_url || tracked.company?.logoUrl || null,
+        },
+        job_title: tracked.jobTitle,
+        job_description: tracked.jobDescription,
+        easy_apply: tracked.easyApply,
+        job_apply_grad: tracked.jobApplyGrad,
+        job_benefits: tracked.jobBenefits,
+        job_domain: tracked.jobDomain,
+        job_sub_domain: tracked.jobSubDomain,
+        education_qualification: tracked.educationQualification,
+        experience_years: tracked.experienceYears,
+        post_date: tracked.postDate,
+        last_date: tracked.lastDate,
+        role: tracked.role,
+        job_level: tracked.jobLevel,
+        city: tracked.city,
+        state: tracked.state,
+        country: tracked.country,
+        salary_max: tracked.salaryMax,
+        salary_min: tracked.salaryMin,
+        salary_type: tracked.salaryType,
+        salary_currency: tracked.salaryCurrency,
+        security_clearance: tracked.securityClearance,
+        shift_schedule: tracked.shiftSchedule,
+        sponsorship: tracked.sponsorship,
+        requirements: tracked.requirements,
+        responsibilities: tracked.responsibilities,
+        skills: tracked.skills,
+        travel_requirement: tracked.travelRequirement,
+        job_work_mode: tracked.jobMode,
+        status: tracked.status,
+        technical: tracked.technical,
+        work_authorization: tracked.workAuthorization,
+        _isTrackedSource: true,
+    });
 
     // Validate job ID and fetch data
     useEffect(() => {
@@ -76,71 +138,42 @@ export default function JobDetailsPage() {
             return;
         }
 
-        // If we navigated from "My Jobs", use the cached tracking job and map its camelCase properties to snake_case
-        if (location.state?.trackedJob) {
-            const tracked = location.state.trackedJob;
-            const mappedRawJob = {
-                id: tracked.id,
-                api_job_id: tracked.apiJobId,
-                job_link: tracked.jobLink,
-                company_name: tracked.companyName,
-                company: {
-                    company_name: tracked.companyName,
-                    logo_url: tracked.companyLogoUrl || tracked.logo || tracked.company?.logo_url || tracked.company?.logoUrl || null,
-                },
-                job_title: tracked.jobTitle,
-                job_description: tracked.jobDescription,
-                easy_apply: tracked.easyApply,
-                job_apply_grad: tracked.jobApplyGrad,
-                job_benefits: tracked.jobBenefits,
-                job_domain: tracked.jobDomain,
-                job_sub_domain: tracked.jobSubDomain,
-                education_qualification: tracked.educationQualification,
-                experience_years: tracked.experienceYears,
-                post_date: tracked.postDate,
-                last_date: tracked.lastDate,
-                role: tracked.role,
-                job_level: tracked.jobLevel,
-                city: tracked.city,
-                state: tracked.state,
-                country: tracked.country,
-                salary_max: tracked.salaryMax,
-                salary_min: tracked.salaryMin,
-                salary_type: tracked.salaryType,
-                salary_currency: tracked.salaryCurrency,
-                security_clearance: tracked.securityClearance,
-                shift_schedule: tracked.shiftSchedule,
-                sponsorship: tracked.sponsorship,
-                requirements: tracked.requirements,
-                responsibilities: tracked.responsibilities,
-                skills: tracked.skills,
-                travel_requirement: tracked.travelRequirement,
-                job_work_mode: tracked.jobMode,
-                status: tracked.status,
-                technical: tracked.technical,
-                work_authorization: tracked.workAuthorization,
-            };
-            dispatch(setSelectedJob(mappedRawJob));
-        }
-
-        // Always fetch full job details to avoid stale/incomplete tracked-job payload
-        // (especially missing company logo fields in cached My Jobs entries).
-        dispatch(fetchJobById(decodedJobId));
-
-        dispatch(fetchRecommendedJobs(5));
-
-        // Fetch user's saved/tracked jobs so bookmark state is accurate
         (async () => {
+            let loadedFromTrackedSource = false;
+
+            // If we navigated from My Jobs, immediately hydrate UI from tracking row.
+            if (trackedJobFromState) {
+                dispatch(setSelectedJob(mapTrackedJobToSelectedJob(trackedJobFromState)));
+                loadedFromTrackedSource = true;
+            }
+
             const token = await getToken();
             if (token) {
                 dispatch(fetchMyJobs({ token }));
+
+                // Refresh tracked route by tracked id only.
+                if (trackedJobFromState && trackedRouteId > 0) {
+                    try {
+                        const trackedFromApi = await dispatch(fetchMyJobById({ jobId: trackedRouteId, token })).unwrap();
+                        dispatch(setSelectedJob(mapTrackedJobToSelectedJob(trackedFromApi)));
+                        loadedFromTrackedSource = true;
+                    } catch {
+                        // Fall back to state snapshot.
+                    }
+                }
             }
+
+            if (!loadedFromTrackedSource) {
+                dispatch(fetchJobById(decodedJobId));
+            }
+
+            dispatch(fetchRecommendedJobs(5));
         })();
-    }, [id, decodedJobId, dispatch, navigate, getToken]);
+    }, [id, decodedJobId, dispatch, navigate, getToken, trackedJobFromState, trackedRouteId]);
 
     // Fetch similar jobs when selectedJob loads
     useEffect(() => {
-        if (selectedJob && selectedJob.id) {
+        if (selectedJob && selectedJob.id && !(selectedJob as any)._isTrackedSource) {
             dispatch(fetchSimilarJobs({ jobId: selectedJob.id, limit: 5 }));
         }
     }, [selectedJob, dispatch]);
@@ -197,6 +230,8 @@ export default function JobDetailsPage() {
     const handleBookmark = async () => {
         if (!selectedJob) return;
 
+        const wasBookmarked = isBookmarked;
+
         try {
             const token = await getToken();
             if (!token) {
@@ -204,7 +239,7 @@ export default function JobDetailsPage() {
                 return;
             }
 
-            if (isBookmarked) {
+            if (wasBookmarked) {
                 // Find the tracking entry to get its ID
                 const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
                 const link = selectedJob.job_link || selectedJob.jobLink || '';
@@ -217,20 +252,61 @@ export default function JobDetailsPage() {
                     return false;
                 });
                 if (trackedJob) {
-                    await dispatch(deleteJobTracking({ jobId: trackedJob.id, token })).unwrap();
                     setIsBookmarked(false);
+                    await dispatch(deleteJobTracking({ jobId: trackedJob.id, token })).unwrap();
                     showToast('Job removed from saved list', 'success');
                     // Refresh myJobs to stay in sync
                     dispatch(fetchMyJobs({ token }));
                 }
             } else {
-                await dispatch(createJobTracking({ jobId: selectedJob.id, token })).unwrap();
                 setIsBookmarked(true);
+                const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
+                const link = selectedJob.job_link || selectedJob.jobLink || '';
+                const title = selectedJob.job_title || selectedJob.jobTitle || '';
+                const company = selectedJob.company?.company_name || selectedJob.company_name || '';
+                const findTrackedJob = (jobsList = myJobs) => jobsList.find(j => {
+                    if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
+                    if (link && j.jobLink && j.jobLink === link) return true;
+                    if (j.jobTitle === title && j.companyName === company) return true;
+                    return false;
+                });
+
+                let trackedJob = findTrackedJob();
+                if (trackedJob) {
+                    if (!trackedJob.saved) {
+                        await dispatch(updateJobStatus({
+                            jobId: trackedJob.id,
+                            status: 'saved',
+                            token,
+                        })).unwrap();
+                    }
+                } else {
+                    try {
+                        await dispatch(createJobTracking({ jobId: selectedJob.id, token })).unwrap();
+                    } catch (createErr: any) {
+                        if (createErr?.statusCode === 409 || createErr?.status === 409 || createErr?.response?.status === 409) {
+                            const refreshedJobs = await dispatch(fetchMyJobs({ token })).unwrap();
+                            trackedJob = findTrackedJob(refreshedJobs);
+                            if (trackedJob && !trackedJob.saved) {
+                                await dispatch(updateJobStatus({
+                                    jobId: trackedJob.id,
+                                    status: 'saved',
+                                    token,
+                                })).unwrap();
+                            } else if (!trackedJob) {
+                                throw createErr;
+                            }
+                        } else {
+                            throw createErr;
+                        }
+                    }
+                }
                 showToast('Job saved successfully', 'success');
                 // Refresh myJobs to stay in sync
                 dispatch(fetchMyJobs({ token }));
             }
         } catch (error: any) {
+            setIsBookmarked(wasBookmarked);
             showToast(getErrorMessage(error, 'Failed to update bookmark'), 'error');
         }
     };
@@ -313,6 +389,7 @@ export default function JobDetailsPage() {
             }
 
             dispatch(fetchMyJobs({ token }));
+            setIsBookmarked(false);
 
             showToast('Your application has been submitted successfully. We wish you the best!', 'success');
         } catch (error: any) {
@@ -386,6 +463,7 @@ export default function JobDetailsPage() {
 
             setShowApplicationConfirmation(false);
             dispatch(fetchMyJobs({ token }));
+            setIsBookmarked(false);
             showToast('Your application has been submitted successfully. We wish you the best!', 'success');
         } catch (error: any) {
             setShowApplicationConfirmation(false);
@@ -401,8 +479,28 @@ export default function JobDetailsPage() {
     };
 
     // Handle cover letter button - Context Entry Point (Scenario 1)
-    const handleCoverLetter = () => {
-        if (!selectedJob) return;
+    const handleCoverLetter = async () => {
+        if (!selectedJob || isOpeningCoverLetter) return;
+
+        setIsOpeningCoverLetter(true);
+
+        try {
+
+        const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
+        const link = selectedJob.job_link || selectedJob.jobLink || '';
+        const title = selectedJob.job_title || selectedJob.jobTitle || '';
+        const company = selectedJob.company?.company_name || selectedJob.company_name || '';
+        const tracked = myJobs.find((j) => {
+            if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
+            if (link && j.jobLink && j.jobLink === link) return true;
+            if (j.jobTitle === title && j.companyName === company) return true;
+            return false;
+        });
+        const trackedJobId = tracked?.id ? Number(tracked.id) : null;
+
+        if (trackedJobId) {
+            dispatch(setContextTrackedJobId(trackedJobId));
+        }
 
         // Extract company name with fallbacks
         let companyName = selectedJob.company_name || '';
@@ -435,12 +533,55 @@ export default function JobDetailsPage() {
         dispatch(setEntryPointSource('context'));
 
         // Navigate to template selection (start of the flow)
-        navigate('/cover-letters/templates');
+        const params = new URLSearchParams({
+            jobTitle: jobDetailsToPopulate.job_title,
+            companyName: jobDetailsToPopulate.company_name,
+            jobDescription: jobDetailsToPopulate.job_description,
+        });
+        if (trackedJobId) {
+            params.set('trackedJobId', String(trackedJobId));
+        }
+        navigate(`/cover-letters/templates?${params.toString()}`);
+
+        // Ensure tracking in background so routing is instant.
+        void (async () => {
+            try {
+                const token = await getToken();
+                const rawJobId = Number(decodedJobId || selectedJob.id);
+                if (!token || !rawJobId || trackedJobId) {
+                    return;
+                }
+
+                const ensured = await dispatch(ensureJobTracking({ jobId: rawJobId, token })).unwrap();
+                const ensuredId = Number(ensured?.id) || null;
+                if (ensuredId) {
+                    dispatch(setContextTrackedJobId(ensuredId));
+                }
+            } catch {
+                // non-blocking background sync
+            }
+        })();
+        } catch {
+            setIsOpeningCoverLetter(false);
+        }
     };
 
     // Handle Create AI Resume button - Entry Point from Job Details (Requirement 2.2)
     const handleCreateAIResume = () => {
         if (!selectedJob) return;
+
+        const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
+        const link = selectedJob.job_link || selectedJob.jobLink || '';
+        const title = selectedJob.job_title || selectedJob.jobTitle || '';
+        const company = selectedJob.company?.company_name || selectedJob.company_name || '';
+
+        const tracked = myJobs.find((j) => {
+            if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
+            if (link && j.jobLink && j.jobLink === link) return true;
+            if (j.jobTitle === title && j.companyName === company) return true;
+            return false;
+        });
+        const trackedJobId = tracked?.id ? Number(tracked.id) : null;
 
         // Navigate to Job Optimizer input page with job data via URL params
         const params = new URLSearchParams({
@@ -448,6 +589,10 @@ export default function JobDetailsPage() {
             jobTitle: selectedJob.job_title || '',
             jobDescription: selectedJob.job_description || ''
         });
+
+        if (trackedJobId) {
+            params.set('trackedJobId', String(trackedJobId));
+        }
 
         navigate(`/resume-builder/job-optimizer/input?${params.toString()}`);
     };
@@ -525,7 +670,7 @@ export default function JobDetailsPage() {
     }
 
     // Loading state
-    if (isLoading || !selectedJob) {
+    if (isLoading || !selectedJob || !isSelectedJobForCurrentRoute) {
         return (
             <div className="min-h-screen bg-[#F3F1E4] font-sans">
                 <DashboardNavbar />
@@ -589,6 +734,7 @@ export default function JobDetailsPage() {
                                 onCreateAIResume={handleCreateAIResume}
                                 onBookmark={handleBookmark}
                                 isBookmarked={isBookmarked}
+                                isCoverLetterLoading={isOpeningCoverLetter}
                                 jobStatus={getJobStatus()}
                             />
                         </motion.div>

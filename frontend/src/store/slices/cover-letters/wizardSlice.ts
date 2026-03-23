@@ -17,6 +17,7 @@ interface WizardState {
     jobDetails: JobDetails | null;
     entryPointSource: EntryPointSource | null;
     autoPopulatedJobDetails: JobDetails | null;
+    contextTrackedJobId: number | null;
 }
 
 const STORAGE_KEY = 'cover-letter-wizard-state';
@@ -71,6 +72,7 @@ const initialState: WizardState = loadWizardState() || {
     jobDetails: null,
     entryPointSource: null,
     autoPopulatedJobDetails: null,
+    contextTrackedJobId: null,
 };
 
 console.log('🔧 Wizard slice initialized with state:', initialState);
@@ -108,6 +110,10 @@ const wizardSlice = createSlice({
             saveWizardState(state);
             console.log('💾 Wizard state saved to localStorage:', state);
         },
+        setContextTrackedJobId: (state, action: PayloadAction<number | null>) => {
+            state.contextTrackedJobId = action.payload;
+            saveWizardState(state);
+        },
         updateJobDetails: (state, action: PayloadAction<JobDetails>) => {
             state.jobDetails = action.payload;
             saveWizardState(state);
@@ -119,12 +125,13 @@ const wizardSlice = createSlice({
             state.jobDetails = null;
             state.entryPointSource = null;
             state.autoPopulatedJobDetails = null;
+            state.contextTrackedJobId = null;
             clearWizardState();
         },
     },
 });
 
-export const { setStep, selectTemplate, selectResume, setJobDetails, setEntryPointSource, setAutoPopulatedJobDetails, updateJobDetails, resetWizard } =
+export const { setStep, selectTemplate, selectResume, setJobDetails, setEntryPointSource, setAutoPopulatedJobDetails, setContextTrackedJobId, updateJobDetails, resetWizard } =
     wizardSlice.actions;
 
 // Selectors
@@ -138,6 +145,8 @@ export const selectEntryPointSource = (state: { wizard: WizardState }) =>
     state.wizard.entryPointSource;
 export const selectAutoPopulatedJobDetails = (state: { wizard: WizardState }) =>
     state.wizard.autoPopulatedJobDetails;
+export const selectContextTrackedJobId = (state: { wizard: WizardState }) =>
+    state.wizard.contextTrackedJobId;
 export const selectWizardState = (state: { wizard: WizardState }) => state.wizard;
 
 export default wizardSlice.reducer;

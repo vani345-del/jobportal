@@ -9,6 +9,7 @@ interface JobDetailsHeaderProps {
     onCreateAIResume?: () => void;
     onBookmark: () => void;
     isBookmarked: boolean;
+    isCoverLetterLoading?: boolean;
     jobStatus?: 'saved' | 'applied' | 'interviewed' | 'offered' | 'rejected' | null;
 }
 
@@ -19,6 +20,7 @@ export default function JobDetailsHeader({
     onCreateAIResume,
     onBookmark,
     isBookmarked,
+    isCoverLetterLoading = false,
     jobStatus
 }: JobDetailsHeaderProps) {
     const [logoFailed, setLogoFailed] = useState(false);
@@ -131,13 +133,12 @@ export default function JobDetailsHeader({
                     <div className="flex flex-wrap items-center gap-3 mt-4">
                         <button
                             onClick={onBookmark}
-                            className={`w-10 h-10 rounded-full flex items-center justify-center transition-all shrink-0 ${isBookmarked ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100'}`}
+                            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${isBookmarked ? 'bg-[#059669] text-white hover:bg-[#047857]' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100'}`}
                             aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark job'}
                         >
                             <Bookmark
-                                size={18}
-                                fill={isBookmarked ? "#059669" : "none"}
-                                className={isBookmarked ? 'text-emerald-600' : ''}
+                                size={16}
+                                className={isBookmarked ? 'fill-white' : ''}
                             />
                         </button>
                         {onCreateAIResume && (
@@ -151,10 +152,20 @@ export default function JobDetailsHeader({
                         )}
                         <button
                             onClick={onCoverLetter}
-                            className="h-10 px-5 rounded-xl border border-[#059669] text-[#059669] text-sm font-bold flex items-center gap-2 hover:bg-green-50 transition-all"
+                            disabled={isCoverLetterLoading}
+                            className={`h-10 px-5 rounded-xl border border-[#059669] text-[#059669] text-sm font-bold flex items-center gap-2 transition-all ${isCoverLetterLoading ? 'opacity-70 cursor-wait' : 'hover:bg-green-50'}`}
                         >
-                            <FileText size={16} />
-                            Cover Letter
+                            {isCoverLetterLoading ? (
+                                <span className="inline-flex items-center gap-2">
+                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#059669] border-t-transparent" />
+                                    Opening...
+                                </span>
+                            ) : (
+                                <>
+                                    <FileText size={16} />
+                                    Cover Letter
+                                </>
+                            )}
                         </button>
                         <button
                             onClick={onApply}

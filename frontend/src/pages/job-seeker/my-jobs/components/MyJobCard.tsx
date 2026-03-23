@@ -1,17 +1,18 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapPin, Briefcase, Calendar, ChevronRight } from 'lucide-react';
-import type { JobWithDetails } from '../../../../store/slices/myJobsSlice';
+import type { JobWithDetails, TabType } from '../../../../store/slices/myJobsSlice';
 import { ConfirmationPopup } from './ConfirmationPopup';
 import { normalizeLogoUrl } from '../../../../lib/logoUrl';
 import { encodeId } from '../../../../utils/idEncoder';
 
 interface MyJobCardProps {
     job: JobWithDetails;
+    activeTab: TabType;
     onStatusChange: (jobId: number, newStatus: string) => void;
 }
 
-export const MyJobCard: React.FC<MyJobCardProps> = ({ job, onStatusChange }) => {
+export const MyJobCard: React.FC<MyJobCardProps> = ({ job, activeTab, onStatusChange }) => {
     const navigate = useNavigate();
     const [showConfirmation, setShowConfirmation] = useState(false);
 
@@ -46,60 +47,68 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, onStatusChange }) => 
 
     /* ── Action buttons ───────────────────────────────────────── */
     const getActionButtons = () => {
-        if (job.offered || job.rejected) return null;
+        switch (activeTab) {
+            case 'saved':
+                // Saved tab should only allow initial apply action for pure saved jobs.
+                if (job.saved && !job.applied && !job.interviewed && !job.offered && !job.rejected) {
+                    return (
+                        <div className="flex gap-2 flex-wrap">
+                            <button
+                                onClick={() => handleStatusChange('applied')}
+                                className="px-4 py-2 bg-green-600 text-white rounded-full text-sm font-semibold hover:bg-green-700 transition-colors"
+                            >
+                                ✓ Marked as Applied
+                            </button>
+                        </div>
+                    );
+                }
+                return null;
 
-        if (job.interviewed) {
-            return (
-                <div className="flex gap-2 flex-wrap">
-                    <button
-                        onClick={() => handleStatusChange('offered')}
-                        className="px-4 py-2 bg-green-600 text-white rounded-full text-sm font-semibold hover:bg-green-700 transition-colors"
-                    >
-                        ✓ Mark as Offered
-                    </button>
-                    <button
-                        onClick={() => handleStatusChange('rejected')}
-                        className="px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-full text-sm font-semibold hover:bg-red-100 transition-colors"
-                    >
-                        ✗ Marked as Rejected
-                    </button>
-                </div>
-            );
+            case 'applied':
+                if (job.applied && !job.interviewed && !job.offered && !job.rejected) {
+                    return (
+                        <div className="flex gap-2 flex-wrap">
+                            <button
+                                onClick={() => handleStatusChange('interviewed')}
+                                className="px-4 py-2 bg-blue-50 text-blue-600 border border-blue-200 rounded-full text-sm font-semibold hover:bg-blue-100 transition-colors"
+                            >
+                                Mark as Interview
+                            </button>
+                            <button
+                                onClick={() => handleStatusChange('rejected')}
+                                className="px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-full text-sm font-semibold hover:bg-red-100 transition-colors"
+                            >
+                                ✗ Marked as Rejected
+                            </button>
+                        </div>
+                    );
+                }
+                return null;
+
+            case 'interviewed':
+                if (job.interviewed && !job.offered && !job.rejected) {
+                    return (
+                        <div className="flex gap-2 flex-wrap">
+                            <button
+                                onClick={() => handleStatusChange('offered')}
+                                className="px-4 py-2 bg-green-600 text-white rounded-full text-sm font-semibold hover:bg-green-700 transition-colors"
+                            >
+                                ✓ Mark as Offered
+                            </button>
+                            <button
+                                onClick={() => handleStatusChange('rejected')}
+                                className="px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-full text-sm font-semibold hover:bg-red-100 transition-colors"
+                            >
+                                ✗ Marked as Rejected
+                            </button>
+                        </div>
+                    );
+                }
+                return null;
+
+            default:
+                return null;
         }
-
-        if (job.applied) {
-            return (
-                <div className="flex gap-2 flex-wrap">
-                    <button
-                        onClick={() => handleStatusChange('interviewed')}
-                        className="px-4 py-2 bg-blue-50 text-blue-600 border border-blue-200 rounded-full text-sm font-semibold hover:bg-blue-100 transition-colors"
-                    >
-                        Mark as Interview
-                    </button>
-                    <button
-                        onClick={() => handleStatusChange('rejected')}
-                        className="px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-full text-sm font-semibold hover:bg-red-100 transition-colors"
-                    >
-                        ✗ Marked as Rejected
-                    </button>
-                </div>
-            );
-        }
-
-        if (job.saved) {
-            return (
-                <div className="flex gap-2 flex-wrap">
-                    <button
-                        onClick={() => handleStatusChange('applied')}
-                        className="px-4 py-2 bg-green-600 text-white rounded-full text-sm font-semibold hover:bg-green-700 transition-colors"
-                    >
-                        ✓ Marked as Applied
-                    </button>
-                </div>
-            );
-        }
-
-        return null;
     };
 
     /* ── Meta chips ────────────────────────────────────────────── */

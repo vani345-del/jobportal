@@ -109,6 +109,7 @@ export class CoverLettersController {
                     user_id: coverLetter.userId,
                     template_id: coverLetter.templateId,
                     resume_id: coverLetter.resumeId,
+                    job_id: coverLetter.jobId,
                     job_title: coverLetter.title,
                     company_name: coverLetter.companyName,
                     generated_content: coverLetter.bodyJson,
@@ -138,6 +139,69 @@ export class CoverLettersController {
                 {
                     success: false,
                     message: 'Failed to generate cover letter',
+                    error: error.message,
+                },
+                HttpStatus.INTERNAL_SERVER_ERROR,
+            );
+        }
+    }
+
+    @Get('existing/job/:jobId')
+    async getExistingByJob(
+        @Param('jobId', ParseIntPipe) jobId: number,
+        @Req() req: any,
+    ) {
+        try {
+            const clerkUserId = req.user?.sub;
+            if (!clerkUserId) {
+                throw new HttpException(
+                    {
+                        success: false,
+                        message: 'User not authenticated',
+                    },
+                    HttpStatus.UNAUTHORIZED,
+                );
+            }
+
+            const user = await this.usersService.findByClerkId(clerkUserId);
+            if (!user) {
+                throw new HttpException(
+                    {
+                        success: false,
+                        message: 'User not found',
+                    },
+                    HttpStatus.NOT_FOUND,
+                );
+            }
+
+            const existing = await this.coverLettersService.findExistingCoverLetterForJob(user.id, jobId);
+
+            return {
+                success: true,
+                data: existing
+                    ? {
+                        exists: true,
+                        cover_letter: {
+                            id: existing.id,
+                            title: existing.title,
+                            company_name: existing.companyName,
+                            status: existing.status,
+                            updated_at: existing.updatedOn,
+                        },
+                    }
+                    : {
+                        exists: false,
+                        cover_letter: null,
+                    },
+            };
+        } catch (error) {
+            if (error instanceof HttpException) {
+                throw error;
+            }
+            throw new HttpException(
+                {
+                    success: false,
+                    message: 'Failed to check existing cover letter by job',
                     error: error.message,
                 },
                 HttpStatus.INTERNAL_SERVER_ERROR,
@@ -189,6 +253,7 @@ export class CoverLettersController {
                     resume_id: cl.resumeId,
                     job_title: cl.title,
                     company_name: cl.companyName,
+                    status: cl.status,
                     preview_text: extractCoverLetterPreviewText(cl.bodyJson),
                     created_at: cl.createdOn,
                     updated_at: cl.updatedOn,
@@ -264,6 +329,7 @@ export class CoverLettersController {
                     resume_id: coverLetter.resumeId,
                     job_title: coverLetter.title,
                     company_name: coverLetter.companyName,
+                    status: coverLetter.status,
                     job_description: coverLetter.jobDescription,
                     generated_content: coverLetter.bodyJson,
                     created_at: coverLetter.createdOn,
@@ -331,6 +397,8 @@ export class CoverLettersController {
                 message: 'Cover letter updated successfully',
                 data: {
                     id: coverLetter.id,
+                    title: coverLetter.title,
+                    status: coverLetter.status,
                     generated_content: coverLetter.bodyJson,
                     updated_at: coverLetter.updatedOn,
                 },
@@ -343,6 +411,64 @@ export class CoverLettersController {
                 {
                     success: false,
                     message: 'Failed to update cover letter',
+                    error: error.message,
+                },
+                HttpStatus.INTERNAL_SERVER_ERROR,
+            );
+        }
+    }
+
+    @Post(':id/ai-regenerate')
+    @Throttle({ default: { limit: 10, ttl: 3600000 } })
+    async regenerateWithAI(
+        @Param('id', ParseIntPipe) id: number,
+        @Req() req: any,
+    ) {
+        try {
+            const clerkUserId = req.user?.sub;
+            if (!clerkUserId) {
+                throw new HttpException(
+                    {
+                        success: false,
+                        message: 'User not authenticated',
+                    },
+                    HttpStatus.UNAUTHORIZED,
+                );
+            }
+
+            const user = await this.usersService.findByClerkId(clerkUserId);
+            if (!user) {
+                throw new HttpException(
+                    {
+                        success: false,
+                        message: 'User not found',
+                    },
+                    HttpStatus.NOT_FOUND,
+                );
+            }
+
+            const coverLetter = await this.coverLettersService.regenerateCoverLetterWithAI(user.id, id);
+
+            return {
+                success: true,
+                message: 'Cover letter regenerated successfully',
+                data: {
+                    id: coverLetter.id,
+                    title: coverLetter.title,
+                    status: coverLetter.status,
+                    generated_content: coverLetter.bodyJson,
+                    updated_at: coverLetter.updatedOn,
+                },
+            };
+        } catch (error) {
+            if (error instanceof HttpException) {
+                throw error;
+            }
+
+            throw new HttpException(
+                {
+                    success: false,
+                    message: 'Failed to regenerate cover letter',
                     error: error.message,
                 },
                 HttpStatus.INTERNAL_SERVER_ERROR,

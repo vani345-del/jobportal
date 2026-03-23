@@ -1,8 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import axios from 'axios';
 import { TemplateCard } from './components/TemplateCard';
 import {
     fetchTemplates,
@@ -13,18 +14,28 @@ import {
 import {
     selectTemplate,
     selectSelectedTemplateId,
+    setAutoPopulatedJobDetails,
+    setEntryPointSource,
+    setContextTrackedJobId,
 } from '../../../store/slices/cover-letters/wizardSlice';
 import type { AppDispatch } from '../../../store';
 
 export const TemplateSelection: React.FC = () => {
     const dispatch = useDispatch<AppDispatch>();
     const navigate = useNavigate();
+    const location = useLocation();
     const { getToken } = useAuth();
 
     const templates = useSelector(selectTemplates);
     const status = useSelector(selectTemplatesStatus);
     const error = useSelector(selectTemplatesError);
     const selectedTemplateId = useSelector(selectSelectedTemplateId);
+    const [existingCoverLetter, setExistingCoverLetter] = useState<null | {
+        id: number;
+        title?: string;
+        company_name?: string;
+        status?: string;
+    }>(null);
 
     // Helper function to replace template placeholders with sample data
 
@@ -38,6 +49,75 @@ export const TemplateSelection: React.FC = () => {
         };
         loadTemplates();
     }, [dispatch, getToken]);
+
+    useEffect(() => {
+        const params = new URLSearchParams(location.search);
+        const trackedIdParam = params.get('trackedJobId');
+        const trackedJobId = trackedIdParam ? Number(trackedIdParam) : null;
+
+        if (trackedJobId && Number.isFinite(trackedJobId) && trackedJobId > 0) {
+            dispatch(setContextTrackedJobId(trackedJobId));
+            dispatch(setEntryPointSource('context'));
+        }
+
+        const job_title = params.get('jobTitle') || '';
+        const company_name = params.get('companyName') || '';
+        const job_description = params.get('jobDescription') || '';
+
+        if (job_title || company_name || job_description) {
+            dispatch(setAutoPopulatedJobDetails({
+                job_title,
+                company_name,
+                job_description,
+            }));
+            dispatch(setEntryPointSource('context'));
+        }
+    }, [dispatch, location.search]);
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const checkExistingCoverLetter = async () => {
+            const params = new URLSearchParams(location.search);
+            const trackedIdParam = params.get('trackedJobId');
+            const trackedJobId = trackedIdParam ? Number(trackedIdParam) : null;
+
+            if (!trackedJobId || !Number.isFinite(trackedJobId) || trackedJobId <= 0) {
+                if (isMounted) setExistingCoverLetter(null);
+                return;
+            }
+
+            try {
+                const token = await getToken();
+                if (!token) return;
+
+                const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+                const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\/$/, '')}/api`;
+
+                const response = await axios.get(`${API_URL}/cover-letters/existing/job/${trackedJobId}`, {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                });
+
+                if (!isMounted) return;
+
+                if (response.data?.success && response.data?.data?.exists && response.data?.data?.cover_letter) {
+                    setExistingCoverLetter(response.data.data.cover_letter);
+                } else {
+                    setExistingCoverLetter(null);
+                }
+            } catch {
+                if (isMounted) setExistingCoverLetter(null);
+            }
+        };
+
+        checkExistingCoverLetter();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [location.search, getToken]);
 
     const handleTemplateSelect = (templateId: number) => {
         dispatch(selectTemplate(templateId));
@@ -104,6 +184,23 @@ export const TemplateSelection: React.FC = () => {
                         Start with a template and whip up a cover letter that opens doors.
                     </p>
                 </div>
+
+                {existingCoverLetter && (
+                    <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <p className="text-sm font-semibold text-emerald-800">You already created a cover letter for this job.</p>
+                            <p className="text-xs text-emerald-700 mt-1">
+                                {existingCoverLetter.title || 'Existing Cover Letter'} {existingCoverLetter.status ? `(${existingCoverLetter.status})` : ''}
+                            </p>
+                        </div>
+                        <button
+                            onClick={() => navigate(`/cover-letters/editor/${existingCoverLetter.id}`)}
+                            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors"
+                        >
+                            Open Existing Cover Letter
+                        </button>
+                    </div>
+                )}
 
                 {/* Loading State */}
                 {status === 'loading' && (

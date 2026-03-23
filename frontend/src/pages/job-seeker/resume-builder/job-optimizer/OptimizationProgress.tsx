@@ -10,6 +10,7 @@ import {
     selectJobOptimizerTemplateId,
     selectJobContext,
     selectOptimizedResumeId,
+    selectReusedExistingOptimization,
     setError,
 } from '../../../../store/slices/resume-builder/jobOptimizerSlice';
 import type { AppDispatch, RootState } from '../../../../store';
@@ -48,6 +49,7 @@ export const OptimizationProgress: React.FC = () => {
     const selectedTemplateId = useSelector((state: RootState) => selectJobOptimizerTemplateId(state));
     const optimizationStatus = useSelector((state: RootState) => selectOptimizationStatus(state));
     const optimizedResumeId = useSelector((state: RootState) => selectOptimizedResumeId(state));
+    const reusedExistingOptimization = useSelector((state: RootState) => selectReusedExistingOptimization(state));
     const error = useSelector((state: RootState) => selectJobOptimizerError(state));
 
     const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -118,6 +120,7 @@ export const OptimizationProgress: React.FC = () => {
                             template_id: selectedTemplateId,
                             job_title: jobContext.jobTitle,
                             job_description: jobContext.jobDescription,
+                            job_id: jobContext.jobId,
                         },
                         token,
                     })
@@ -169,6 +172,7 @@ export const OptimizationProgress: React.FC = () => {
                             template_id: selectedTemplateId,
                             job_title: jobContext.jobTitle,
                             job_description: jobContext.jobDescription,
+                            job_id: jobContext.jobId,
                         },
                         token,
                     })
@@ -228,6 +232,12 @@ export const OptimizationProgress: React.FC = () => {
                         <p className="mb-4 text-center text-sm text-gray-600">
                             Watch AI tailor your resume to match the job requirements! ✨
                         </p>
+
+                        {reusedExistingOptimization && (
+                            <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+                                Already optimized for this tracked job. Showing your existing optimized resume.
+                            </div>
+                        )}
 
                         <div className="mb-2 overflow-hidden rounded-full bg-gray-200">
                             <div
