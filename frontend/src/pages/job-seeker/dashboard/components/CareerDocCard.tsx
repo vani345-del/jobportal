@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MoreVertical, FileText, FilePlus } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
+import axios from 'axios';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import type { DashboardCareerDoc } from '../types';
 import { resumeBuilderApi, type Resume } from '../../resume-builder/api/resumeBuilderApi';
 import { useTemplateRenderer } from '../../resume-builder/hooks/useTemplateRenderer';
 import type { ResumeContent } from '../../resume-builder/types';
+import { getApiUrl } from '../../../../config/api';
 
 dayjs.extend(relativeTime);
 
@@ -47,6 +49,50 @@ function getPreviewLines(previewText?: string): string[] {
 
 function toSingleLine(text?: string | null): string {
     return (text || '').replace(/\s+/g, ' ').trim();
+}
+
+function renderCoverLetterPreviewHtml(templateHtml: string, generatedContent: Record<string, string>): string {
+    let rendered = templateHtml;
+
+    Object.entries(generatedContent || {}).forEach(([key, value]) => {
+        const regex = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
+        rendered = rendered.replace(regex, value || '');
+    });
+
+    // Clear unresolved placeholders to avoid leaking braces in preview.
+    rendered = rendered.replace(/\{\{\w+\}\}/g, '');
+
+    const previewStyles = `
+        <style>
+            html, body {
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+                height: 100% !important;
+                background: #fff !important;
+                overflow: hidden !important;
+            }
+            body {
+                padding: 26px !important;
+                font-size: 14px !important;
+                line-height: 1.55 !important;
+                color: #111827 !important;
+                box-sizing: border-box !important;
+            }
+            * {
+                box-sizing: border-box !important;
+                max-width: 100% !important;
+            }
+        </style>
+    `;
+
+    if (rendered.includes('</head>')) {
+        rendered = rendered.replace('</head>', `${previewStyles}</head>`);
+    } else {
+        rendered = `${previewStyles}${rendered}`;
+    }
+
+    return rendered;
 }
 
 function mapResumeToContent(resume: Resume | null, fallbackName: string): ResumeContent | null {
@@ -180,6 +226,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
     const [resumeDetail, setResumeDetail] = useState<Resume | null>(null);
     const [templateHtml, setTemplateHtml] = useState<string | null>(null);
     const [templateType, setTemplateType] = useState<string>('resume');
+    const [coverLetterPreviewHtml, setCoverLetterPreviewHtml] = useState<string>('');
     const previewContainerRef = useRef<HTMLDivElement | null>(null);
     const [previewScale, setPreviewScale] = useState(0.22);
 
@@ -247,15 +294,56 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
     }, [isResume, resumeDetail?.template_id, getToken]);
 
     useEffect(() => {
-        if (!isResume) return;
+        let mounted = true;
+
+        const loadCoverLetterPreview = async () => {
+            if (isResume) {
+                if (mounted) setCoverLetterPreviewHtml('');
+                return;
+            }
+
+            try {
+                const token = await getToken();
+                if (!token) return;
+
+                const response = await axios.get(getApiUrl(`/api/cover-letters/${id}`), {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+
+                const payload = response.data?.data;
+                const htmlCode: string = payload?.template?.html_code || '';
+                const content: Record<string, string> = payload?.generated_content || {};
+
+                if (!mounted) return;
+
+                if (htmlCode && Object.keys(content).length > 0) {
+                    setCoverLetterPreviewHtml(renderCoverLetterPreviewHtml(htmlCode, content));
+                } else {
+                    setCoverLetterPreviewHtml('');
+                }
+            } catch {
+                if (mounted) setCoverLetterPreviewHtml('');
+            }
+        };
+
+        void loadCoverLetterPreview();
+
+        return () => {
+            mounted = false;
+        };
+    }, [getToken, id, isResume]);
+
+    useEffect(() => {
         const el = previewContainerRef.current;
         if (!el) return;
 
         const baseWidth = 793;
+        const baseHeight = 1122;
 
         const resize = () => {
             const w = el.clientWidth - 12;
-            const s = w / baseWidth;
+            const h = el.clientHeight - 12;
+            const s = Math.min(w / baseWidth, h / baseHeight);
             if (Number.isFinite(s) && s > 0) {
                 setPreviewScale(s);
             }
@@ -265,7 +353,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
         const observer = new ResizeObserver(resize);
         observer.observe(el);
         return () => observer.disconnect();
-    }, [isResume]);
+    }, [isResume, coverLetterPreviewHtml]);
 
     const resumeContent = useMemo(() => mapResumeToContent(resumeDetail, name), [resumeDetail, name]);
     const { renderedHtml } = useTemplateRenderer(templateHtml, resumeContent, undefined, templateType);
@@ -360,42 +448,57 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
             className="bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer group overflow-hidden flex flex-col"
         >
             <div className="p-3 border-b border-gray-100">
-                <div className="relative mx-auto w-full max-w-62.5 aspect-3/4 bg-[#F8F9FA] border border-gray-200 rounded-lg shadow-sm p-3.5 flex flex-col gap-2 overflow-hidden">
-                    {/* Header */}
-                    <div className="flex flex-col gap-1 border-b border-gray-100 pb-2 mb-1">
-                        <p className="text-[8px] font-bold tracking-wide text-gray-700 uppercase truncate">
-                            {name}
-                        </p>
-                        <div className="h-1.5 bg-gray-300 rounded-sm w-1/2" />
-                    </div>
-
-                    {previewLines.length > 0 ? (
-                        <div className="flex flex-col gap-1">
-                            {previewLines.map((line, i) => (
-                                <p
-                                    key={`${id}-line-${i}`}
-                                    className="text-[8px] leading-[1.2] text-gray-500 truncate"
-                                >
-                                    {line}
-                                </p>
-                            ))}
-                        </div>
+                <div ref={previewContainerRef} className="relative mx-auto w-full max-w-62.5 aspect-3/4 bg-[#F8F9FA] border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+                    {coverLetterPreviewHtml ? (
+                        <iframe
+                            srcDoc={coverLetterPreviewHtml}
+                            title={`${name} Cover Letter Preview`}
+                            sandbox="allow-same-origin allow-scripts"
+                            className="absolute top-0 left-0 border-none bg-white pointer-events-none"
+                            style={{
+                                width: '793px',
+                                height: '1122px',
+                                transform: `scale(${previewScale})`,
+                                transformOrigin: 'top left',
+                            }}
+                        />
                     ) : (
-                        <div className="flex flex-col gap-1.5">
-                            {[96, 88, 75, 92, 68, 84].map((w, i) => (
-                                <div
-                                    key={i}
-                                    className="h-1.5 bg-gray-200 rounded-sm"
-                                    style={{ width: `${w}%` }}
-                                />
-                            ))}
+                        <div className="absolute inset-0 p-3.5 flex flex-col gap-2">
+                            <div className="flex flex-col gap-1 border-b border-gray-100 pb-2 mb-1">
+                                <p className="text-[8px] font-bold tracking-wide text-gray-700 uppercase truncate">
+                                    {name}
+                                </p>
+                                <div className="h-1.5 bg-gray-300 rounded-sm w-1/2" />
+                            </div>
+
+                            {previewLines.length > 0 ? (
+                                <div className="flex flex-col gap-1">
+                                    {previewLines.map((line, i) => (
+                                        <p
+                                            key={`${id}-line-${i}`}
+                                            className="text-[8px] leading-[1.2] text-gray-500 truncate"
+                                        >
+                                            {line}
+                                        </p>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="flex flex-col gap-1.5">
+                                    {[96, 88, 75, 92, 68, 84].map((w, i) => (
+                                        <div
+                                            key={i}
+                                            className="h-1.5 bg-gray-200 rounded-sm"
+                                            style={{ width: `${w}%` }}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+
+                            <div className="absolute top-3 left-3 opacity-20">
+                                <FileText size={14} className="text-gray-600" />
+                            </div>
                         </div>
                     )}
-
-                    {/* Icon at top left of paper */}
-                    <div className="absolute top-3 left-3 opacity-20">
-                        <FileText size={14} className="text-gray-600" />
-                    </div>
                 </div>
 
                 {/* Default badge */}

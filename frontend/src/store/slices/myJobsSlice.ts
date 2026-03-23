@@ -214,31 +214,23 @@ function applyStatusChange(job: JobWithDetails, status: string): Partial<JobWith
         case 'applied':
             updates.applied = true;
             updates.appliedDate = now;
-            updates.saved = false;
-            updates.savedDate = null;
             break;
         case 'interviewed':
             updates.interviewed = true;
             updates.applied = true;
             if (!job.appliedDate) updates.appliedDate = now;
-            updates.saved = false;
-            updates.savedDate = null;
             break;
         case 'offered':
             updates.offered = true;
             updates.interviewed = true;
             updates.applied = true;
             if (!job.appliedDate) updates.appliedDate = now;
-            updates.saved = false;
-            updates.savedDate = null;
             break;
         case 'rejected':
             updates.rejected = true;
             updates.interviewed = true;
             updates.applied = true;
             if (!job.appliedDate) updates.appliedDate = now;
-            updates.saved = false;
-            updates.savedDate = null;
             break;
     }
 

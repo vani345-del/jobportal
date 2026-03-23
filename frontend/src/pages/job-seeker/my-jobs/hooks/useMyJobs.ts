@@ -43,9 +43,9 @@ function filterJobsByTab(jobs: JobWithDetails[], tab: TabType): JobWithDetails[]
         case 'all':
             return jobs;
         case 'saved':
-            return jobs.filter((j) => j.saved && !j.applied && !j.interviewed && !j.offered && !j.rejected);
+            return jobs.filter((j) => j.saved);
         case 'applied':
-            return jobs.filter((j) => j.applied && !j.interviewed && !j.offered && !j.rejected);
+            return jobs.filter((j) => j.applied);
         case 'interviewed':
             return jobs.filter((j) => j.interviewed && !j.offered && !j.rejected);
         case 'offered':

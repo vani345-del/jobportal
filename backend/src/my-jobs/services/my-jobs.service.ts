@@ -266,8 +266,6 @@ export class MyJobsService {
                 return {
                     applied: true,
                     appliedDate: now,
-                    saved: false,
-                    savedDate: null,
                 };
 
             case JobStatus.INTERVIEWED:
@@ -275,8 +273,6 @@ export class MyJobsService {
                     interviewed: true,
                     applied: true, // Ensure prerequisite
                     appliedDate: job.appliedDate || now,
-                    saved: false,
-                    savedDate: null,
                 };
 
             case JobStatus.OFFERED:
@@ -285,8 +281,6 @@ export class MyJobsService {
                     interviewed: true, // Ensure prerequisites
                     applied: true,
                     appliedDate: job.appliedDate || now,
-                    saved: false,
-                    savedDate: null,
                 };
 
             case JobStatus.REJECTED:
@@ -295,8 +289,6 @@ export class MyJobsService {
                     interviewed: true,
                     applied: true,
                     appliedDate: job.appliedDate || now,
-                    saved: false,
-                    savedDate: null,
                 };
 
             default:
@@ -349,19 +341,12 @@ export class MyJobsService {
         switch (tab) {
             case TabFilter.SAVED:
                 queryBuilder
-                    .andWhere('job.saved = :saved', { saved: true })
-                    .andWhere('job.applied = :applied', { applied: false })
-                    .andWhere('job.interviewed = :interviewed', { interviewed: false })
-                    .andWhere('job.offered = :offered', { offered: false })
-                    .andWhere('job.rejected = :rejected', { rejected: false });
+                    .andWhere('job.saved = :saved', { saved: true });
                 break;
 
             case TabFilter.APPLIED:
                 queryBuilder
-                    .andWhere('job.applied = :applied', { applied: true })
-                    .andWhere('job.interviewed = :interviewed', { interviewed: false })
-                    .andWhere('job.offered = :offered', { offered: false })
-                    .andWhere('job.rejected = :rejected', { rejected: false });
+                    .andWhere('job.applied = :applied', { applied: true });
                 break;
 
             case TabFilter.INTERVIEWED:
