@@ -136,19 +136,41 @@ export const OptimizationProgress: React.FC = () => {
         }
     }, []); // Run once on mount, like cover letter flow
 
-    // Navigate to AI Review page on success
+    // Navigate to AI Review page on success (or directly to success page for job-match flow)
     useEffect(() => {
         if (optimizationStatus === 'succeeded' && (localOptimizedId || optimizedResumeId)) {
             // Mark all steps as completed
             setCompletedSteps([0, 1, 2, 3]);
             setProgress(100);
 
-            // Wait a moment to show completion, then navigate to review
+            // Wait a moment to show completion, then navigate based on source
             setTimeout(() => {
-                navigate('/resume-builder/job-optimizer/review');
+                const resumeId = localOptimizedId || optimizedResumeId;
+
+                // Debug logging
+                console.log('🔍 Navigation Decision:', {
+                    source: jobContext?.source,
+                    sourceType: typeof jobContext?.source,
+                    isJobListing: jobContext?.source === 'job-listing',
+                    strictEqual: jobContext?.source === 'job-listing',
+                    looseEqual: jobContext?.source == 'job-listing',
+                    fullJobContext: JSON.stringify(jobContext),
+                });
+
+                // Job-match flow: go directly to success page
+                if (jobContext?.source === 'job-listing') {
+                    console.log('✅ Job-match flow detected - navigating to success page');
+                    navigate(`/resume-builder/job-optimizer/success/${resumeId}`);
+                } else {
+                    // Manual flow: go to review page first
+                    console.log('📝 Manual flow detected - navigating to review page');
+                    console.log('Source value:', jobContext?.source);
+                    console.log('Full context:', jobContext);
+                    navigate('/resume-builder/job-optimizer/review');
+                }
             }, 1000);
         }
-    }, [optimizationStatus, localOptimizedId, optimizedResumeId, navigate]);
+    }, [optimizationStatus, localOptimizedId, optimizedResumeId, jobContext, navigate]);
 
     const handleRetry = async () => {
         dispatch(setError(null));

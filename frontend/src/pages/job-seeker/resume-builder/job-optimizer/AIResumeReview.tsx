@@ -21,10 +21,10 @@ const StepIcon: React.FC<{ active: boolean; done?: boolean; label: string; icon:
     <div className="flex flex-col items-center gap-1">
         <div
             className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-lg sm:text-xl border-2 transition-all
-                ${done ? 'bg-green-100 border-green-500' : active ? 'bg-green-50 border-green-500' : 'bg-gray-100 border-gray-300'}`}
+                ${done ? 'bg-blue-100 border-blue-500' : active ? 'bg-blue-50 border-blue-500' : 'bg-gray-100 border-gray-300'}`}
         >
             {done ? (
-                <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                <svg className="w-5 h-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
                     <path
                         fillRule="evenodd"
                         d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
@@ -36,7 +36,7 @@ const StepIcon: React.FC<{ active: boolean; done?: boolean; label: string; icon:
             )}
         </div>
         <span
-            className={`text-[10px] sm:text-xs font-semibold ${active || done ? 'text-green-600' : 'text-gray-400'}`}
+            className={`text-[10px] sm:text-xs font-semibold ${active || done ? 'text-blue-600' : 'text-gray-400'}`}
         >
             {label}
         </span>
@@ -46,9 +46,9 @@ const StepIcon: React.FC<{ active: boolean; done?: boolean; label: string; icon:
 const Stepper: React.FC = () => (
     <div className="flex items-center justify-center gap-0 mb-6 sm:mb-8">
         <StepIcon active={false} done label="Input Details" icon="🐼" />
-        <div className="w-16 sm:w-32 h-0.5 bg-green-400 mx-1 mt-[-18px]" />
+        <div className="w-16 sm:w-32 h-0.5 bg-blue-400 mx-1 mt-[-18px]" />
         <StepIcon active={false} done label="Choose Template" icon="🐾" />
-        <div className="w-16 sm:w-32 h-0.5 bg-green-400 mx-1 mt-[-18px]" />
+        <div className="w-16 sm:w-32 h-0.5 bg-blue-400 mx-1 mt-[-18px]" />
         <StepIcon active done={false} label="AI Analyze" icon="🐼" />
     </div>
 );
@@ -384,11 +384,10 @@ const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 1
 /* ────────────────────── Keyword Pills ────────────────────── */
 const KeywordPill: React.FC<{ text: string; variant: 'found' | 'missing' }> = ({ text, variant }) => (
     <span
-        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border ${
-            variant === 'found'
-                ? 'bg-green-50 text-green-700 border-green-200'
-                : 'bg-red-50 text-red-700 border-red-200'
-        }`}
+        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border ${variant === 'found'
+            ? 'bg-green-50 text-green-700 border-green-200'
+            : 'bg-red-50 text-red-700 border-red-200'
+            }`}
     >
         {variant === 'found' ? (
             <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
@@ -429,6 +428,7 @@ export const AIResumeReview: React.FC = () => {
     const [optimizedResume, setOptimizedResume] = useState<Resume | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [showDifferentView, setShowDifferentView] = useState(true);
 
     // Navigation guard
     useEffect(() => {
@@ -526,7 +526,7 @@ export const AIResumeReview: React.FC = () => {
     }, [missing]);
 
     const handleFinalize = useCallback(() => {
-        navigate(`/resume-builder/editor/${optimizedResumeId}`);
+        navigate(`/resume-builder/job-optimizer/success/${optimizedResumeId}`);
     }, [navigate, optimizedResumeId]);
 
     const handleBack = useCallback(() => {
@@ -572,14 +572,14 @@ export const AIResumeReview: React.FC = () => {
         afterScore >= 85
             ? "Looks Like a Great Fit!\nWe've fine-tuned your resume to highlight your strengths for the job you want."
             : afterScore >= 70
-              ? "Good progress!\nYour resume matches many job requirements but could use a few more keywords."
-              : "Let's improve this!\nConsider adding more relevant skills and keywords from the job description.";
+                ? "Good progress!\nYour resume matches many job requirements but could use a few more keywords."
+                : "Let's improve this!\nConsider adding more relevant skills and keywords from the job description.";
 
     /* ══════════════════════════════════════════════════════════ */
     /* ══  RENDER  ═════════════════════════════════════════════ */
     /* ══════════════════════════════════════════════════════════ */
     return (
-        <div className="min-h-screen bg-[#F3F1E4]">
+        <div className="min-h-screen bg-[#FDFEFF]">
             {/* ── Stepper ── */}
             <div className="pt-6 sm:pt-8">
                 <Stepper />
@@ -595,6 +595,29 @@ export const AIResumeReview: React.FC = () => {
                     <span className="text-emerald-600 font-medium">green indication of addition</span>,{' '}
                     <span className="text-red-500 font-medium">red indication of removal</span>
                 </p>
+
+                {/* View Toggle */}
+                <div className="mt-4 flex items-center justify-center gap-2">
+                    <button
+                        onClick={() => setShowDifferentView(true)}
+                        className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${showDifferentView
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                    >
+                        Different View
+                    </button>
+                    <button
+                        onClick={() => setShowDifferentView(false)}
+                        className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${!showDifferentView
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                    >
+                        Clean View
+                    </button>
+                </div>
+
                 {reusedExistingOptimization && (
                     <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
                         Reused existing optimized resume for this tracked job
@@ -617,8 +640,8 @@ export const AIResumeReview: React.FC = () => {
                                 {afterScore >= 85
                                     ? 'Looks Like a Great Fit!'
                                     : afterScore >= 70
-                                      ? 'Good Match!'
-                                      : "Let's Improve This!"}
+                                        ? 'Good Match!'
+                                        : "Let's Improve This!"}
                             </p>
                             <p className="text-xs text-gray-500 mt-1 whitespace-pre-line">
                                 {scoreSublabel}
@@ -745,21 +768,50 @@ export const AIResumeReview: React.FC = () => {
                                         );
                                     }
 
-                                    if (item.type !== 'added') {
+                                    // In Clean View, only show added items
+                                    if (!showDifferentView && item.type !== 'added') {
                                         return null;
                                     }
 
+                                    if (item.type === 'added') {
+                                        return (
+                                            <div
+                                                key={idx}
+                                                className="px-3 py-1.5 rounded-lg bg-green-50 border-l-4 border-green-400"
+                                            >
+                                                <span className="text-[10px] font-bold text-green-600 uppercase mr-1">
+                                                    AI Added:
+                                                </span>
+                                                <span className="text-green-800">
+                                                    {cleanText}
+                                                </span>
+                                            </div>
+                                        );
+                                    }
+
+                                    if (item.type === 'removed') {
+                                        return (
+                                            <div
+                                                key={idx}
+                                                className="px-3 py-1.5 rounded-lg bg-red-50 border-l-4 border-red-400"
+                                            >
+                                                <span className="text-[10px] font-bold text-red-600 uppercase mr-1">
+                                                    Removed:
+                                                </span>
+                                                <span className="text-red-800 line-through">
+                                                    {cleanText}
+                                                </span>
+                                            </div>
+                                        );
+                                    }
+
+                                    // unchanged items - show in gray (only in Different View)
                                     return (
                                         <div
                                             key={idx}
-                                            className="px-3 py-1.5 rounded-lg bg-green-50 border-l-4 border-green-400"
+                                            className="px-3 py-1.5 text-gray-600"
                                         >
-                                            <span className="text-[10px] font-bold text-green-600 uppercase mr-1">
-                                                Improvement:
-                                            </span>
-                                            <span className="text-green-800">
-                                                {cleanText}
-                                            </span>
+                                            {cleanText}
                                         </div>
                                     );
                                 })}
@@ -805,7 +857,7 @@ export const AIResumeReview: React.FC = () => {
                             onClick={handleFinalize}
                             className="px-6 py-2.5 rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700 transition-all flex items-center gap-2 shadow-md"
                         >
-                            Open Resume Editor
+                            Continue to Download
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
                             </svg>

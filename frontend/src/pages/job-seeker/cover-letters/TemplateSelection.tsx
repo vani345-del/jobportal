@@ -550,6 +550,23 @@ export const TemplateSelection: React.FC = () => {
                 <div className="mb-8 text-center">
                     <h1 className="mb-2 text-5xl font-bold text-gray-900">Kickstart Your Cover Letter</h1>
                     <p className="text-lg text-gray-600">Start with a template and whip up a cover letter that opens doors.</p>
+
+                    {/* Quick Continue with Default Template */}
+                    {status === 'succeeded' && defaultTemplateId && (
+                        <div className="mt-6 inline-block">
+                            <p className="text-sm text-gray-500 mb-2">or</p>
+                            <button
+                                onClick={handleUseDefaultAndContinue}
+                                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors shadow-md"
+                            >
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                                </svg>
+                                Continue with Default Template
+                                {defaultTemplateName && <span className="text-emerald-100">({defaultTemplateName})</span>}
+                            </button>
+                        </div>
+                    )}
                 </div>
 
                 {existingCoverLetter && (
@@ -562,34 +579,6 @@ export const TemplateSelection: React.FC = () => {
                         </div>
                         <button onClick={() => navigate(`/cover-letters/editor/${existingCoverLetter.id}`)} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">
                             Open Existing Cover Letter
-                        </button>
-                    </div>
-                )}
-
-                {/* Loading */}
-                {isInitialPageLoading && (
-                    <div className="flex items-center justify-center py-12">
-                        <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
-                    </div>
-                )}
-
-                {/* Error */}
-                {status === 'failed' && error && (
-                    <div className="rounded-lg bg-red-50 p-4 text-center">
-                        <p className="text-red-800">{error}</p>
-                    </div>
-                )}
-
-                {status === 'succeeded' && defaultTemplateId && (
-                    <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <div>
-                            <p className="text-sm font-semibold text-emerald-800">Continue with default cover letter template</p>
-                            <p className="text-xs text-emerald-700 mt-1">
-                                {defaultTemplateName ? `Current default: ${defaultTemplateName}` : 'Use your saved default template instantly.'}
-                            </p>
-                        </div>
-                        <button onClick={handleUseDefaultAndContinue} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">
-                            Use Default Template and Continue
                         </button>
                     </div>
                 )}

@@ -186,10 +186,11 @@ export const CoverLetterSuccess: React.FC = () => {
                     Your AI-crafted cover letter is ready to shine 🌟
                 </h1>
                 <p className="text-center text-gray-500 mb-10">
-                    You're all set to apply with confidence role of{' '}
+                    You're all set to apply with confidence for the{' '}
                     <span className="font-semibold text-emerald-600">
-                        {coverLetter?.job_title || 'Your Role'}
+                        {coverLetter?.title || coverLetter?.job_title || 'Your Role'}
                     </span>
+                    {' '}role
                 </p>
 
                 {/* Download Cards */}

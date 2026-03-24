@@ -142,7 +142,14 @@ export const JobMatchResults: React.FC = () => {
 
     const handleDownloadOptimized = () => {
         if (!currentResult) return;
-        navigate('/resume-builder/job-optimizer/input', {
+
+        // Build query params to indicate this is from job-match flow
+        const queryParams = new URLSearchParams();
+        if (currentResult.id) {
+            queryParams.set('jobMatchResultId', currentResult.id.toString());
+        }
+
+        navigate(`/resume-builder/job-optimizer/input?${queryParams.toString()}`, {
             state: {
                 resumeId: currentResult.resumeId,
                 jobTitle: currentResult.jobTitle,
@@ -351,11 +358,10 @@ export const JobMatchResults: React.FC = () => {
                         <button
                             onClick={handleApplyClick}
                             disabled={currentResult.isApplied}
-                            className={`inline-flex items-center gap-2 px-7 py-3 rounded-xl font-bold transition-all shadow-md hover:shadow-lg text-sm ${
-                                currentResult.isApplied
-                                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                            }`}
+                            className={`inline-flex items-center gap-2 px-7 py-3 rounded-xl font-bold transition-all shadow-md hover:shadow-lg text-sm ${currentResult.isApplied
+                                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                                : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                }`}
                         >
                             <Bookmark size={16} />
                             {currentResult.isApplied ? 'Applied ✓' : 'Mark as Applied'}
@@ -367,11 +373,10 @@ export const JobMatchResults: React.FC = () => {
                         <button
                             onClick={handleApplyClick}
                             disabled={currentResult.isApplied}
-                            className={`inline-flex items-center gap-2 px-7 py-3 rounded-xl font-bold transition-all shadow-md hover:shadow-lg text-sm ${
-                                currentResult.isApplied
-                                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                            }`}
+                            className={`inline-flex items-center gap-2 px-7 py-3 rounded-xl font-bold transition-all shadow-md hover:shadow-lg text-sm ${currentResult.isApplied
+                                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                                : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                }`}
                         >
                             <ExternalLink size={16} />
                             {currentResult.isApplied ? 'Applied ✓' : 'Apply Now'}

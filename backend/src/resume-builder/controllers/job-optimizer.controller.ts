@@ -106,6 +106,9 @@ export class JobOptimizerController {
                 },
             };
         } catch (error) {
+            // Log the error for debugging
+            console.error('Resume optimization error:', error);
+
             // Handle resume not found (404)
             // Validates: Requirement 12.4
             if (error instanceof NotFoundException) {
@@ -121,7 +124,7 @@ export class JobOptimizerController {
             // Handle AI service timeout (504)
             // Validates: Requirement 12.6
             if (error instanceof GatewayTimeoutException) {
-                throw new GatewayTimeoutException('AI service timeout - please try again');
+                throw new GatewayTimeoutException(error.message || 'AI service timeout - please try again');
             }
 
             // Handle authentication errors (401)
@@ -143,7 +146,10 @@ export class JobOptimizerController {
             }
 
             // Log and throw internal server error for unexpected errors
-            throw new InternalServerErrorException('Failed to optimize resume');
+            console.error('Unexpected error during resume optimization:', error);
+            throw new InternalServerErrorException(
+                error.message || 'Failed to optimize resume. Please try again.'
+            );
         }
     }
 

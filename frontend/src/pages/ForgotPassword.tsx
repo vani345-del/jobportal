@@ -67,7 +67,7 @@ export default function ForgotPassword() {
                 console.log('[ForgotPassword] Session activated successfully');
 
                 try {
-                    const token = await fetch(`${import.meta.env.VITE_API_URL || ''}/auth/sync`, {
+                    await fetch(`${import.meta.env.VITE_API_URL || ''}/auth/sync`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         credentials: 'include',

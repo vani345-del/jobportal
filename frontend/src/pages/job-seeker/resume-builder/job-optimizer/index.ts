@@ -8,3 +8,4 @@ export { default as JobInputForm } from './JobInputForm';
 export { default as ResumeSelector } from './ResumeSelector';
 export { OptimizationProgress } from './OptimizationProgress';
 export { AIResumeReview } from './AIResumeReview';
+export { JobOptimizerSuccess } from './JobOptimizerSuccess';

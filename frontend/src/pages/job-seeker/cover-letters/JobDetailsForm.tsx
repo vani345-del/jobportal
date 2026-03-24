@@ -16,7 +16,7 @@ import { fetchMyJobById } from '../../../store/slices/myJobsSlice';
 import type { AppDispatch } from '../../../store';
 import { coverLettersApi } from './api/coverLettersApi';
 
-const MAX_DESCRIPTION_LENGTH = 10000;
+const MAX_DESCRIPTION_LENGTH = 5000;
 
 export const JobDetailsForm: React.FC = () => {
     const dispatch = useDispatch<AppDispatch>();

@@ -108,33 +108,67 @@ export class AIOptimizerService {
         // Step 3: Call AI service for optimization
         // Validates: Requirements 6.4, 6.5, 6.6, 6.7, 6.8, 6.9
         const sourceUser = sourceResume.user;
+
+        // Sanitize text fields to prevent JSON serialization issues
+        const sanitizeText = (text: string | null | undefined): string => {
+            if (!text) return '';
+            // Remove null bytes and other control characters that break JSON
+            return text.replace(/\0/g, '').replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F]/g, '');
+        };
+
         const optimizedContent = await this.callAIService({
             resumeContent: {
                 personal_info: {
-                    first_name: sourceResume.first_name || sourceUser?.first_name || '',
-                    last_name: sourceResume.last_name || sourceUser?.last_name || '',
-                    email: sourceResume.email || sourceUser?.email || '',
-                    phone: sourceResume.mobile_no || sourceUser?.contact_number || '',
-                    location: sourceResume.city || [sourceUser?.city, sourceUser?.state, sourceUser?.country].filter(Boolean).join(', ') || '',
-                    linkedin_url: sourceResume.linkedin_url || sourceUser?.linkedin_url || '',
-                    website_url: sourceResume.website_url || sourceUser?.website_url || '',
+                    first_name: sanitizeText(sourceResume.first_name || sourceUser?.first_name),
+                    last_name: sanitizeText(sourceResume.last_name || sourceUser?.last_name),
+                    email: sanitizeText(sourceResume.email || sourceUser?.email),
+                    phone: sanitizeText(sourceResume.mobile_no || sourceUser?.contact_number),
+                    location: sanitizeText(sourceResume.city || [sourceUser?.city, sourceUser?.state, sourceUser?.country].filter(Boolean).join(', ')),
+                    linkedin_url: sanitizeText(sourceResume.linkedin_url || sourceUser?.linkedin_url),
+                    website_url: sanitizeText(sourceResume.website_url || sourceUser?.website_url),
                 },
-                headline: sourceResume.headline || '',
-                about: sourceResume.about || '',
+                headline: sanitizeText(sourceResume.headline),
+                about: sanitizeText(sourceResume.about),
                 // When the resume was uploaded as a file, parsed_text contains the
                 // full extracted resume text. Pass it to the AI so it can
                 // reconstruct structured sections (experience, education, etc.).
-                parsed_text: sourceResume.parsed_text || '',
-                experiences: sourceResume.experiences || [],
-                educations: sourceResume.educations || [],
-                skills: sourceResume.profile_skills?.map(s => s.skill?.name || '') || [],
-                projects: sourceResume.projects || [],
-                certifications: sourceResume.certifications || [],
-                publications: sourceResume.publications || [],
+                parsed_text: sanitizeText(sourceResume.parsed_text),
+                experiences: (sourceResume.experiences || []).map(exp => ({
+                    ...exp,
+                    company_name: sanitizeText(exp.company_name),
+                    description: sanitizeText(exp.description),
+                })),
+                educations: (sourceResume.educations || []).map(edu => ({
+                    ...edu,
+                    school_name: sanitizeText(edu.school_name),
+                    degree: sanitizeText(edu.degree),
+                    description: sanitizeText(edu.description),
+                })),
+                skills: (sourceResume.profile_skills?.map(s => sanitizeText(s.skill?.name || '')) || []).filter(Boolean),
+                projects: (sourceResume.projects || []).map(proj => ({
+                    ...proj,
+                    title: sanitizeText(proj.title),
+                    description: sanitizeText(proj.description),
+                    project_url: sanitizeText(proj.project_url),
+                })),
+                certifications: (sourceResume.certifications || []).map(cert => ({
+                    ...cert,
+                    name: sanitizeText(cert.name),
+                    issuer: sanitizeText(cert.issuer),
+                    credential_id: sanitizeText(cert.credential_id),
+                    credential_url: sanitizeText(cert.credential_url),
+                })),
+                publications: (sourceResume.publications || []).map(pub => ({
+                    ...pub,
+                    title: sanitizeText(pub.title),
+                    journal: sanitizeText(pub.journal),
+                    url: sanitizeText(pub.url),
+                    abstract: sanitizeText(pub.abstract),
+                })),
             },
-            jobTitle: dto.job_title,
-            jobDescription: dto.job_description,
-            templateHtml,
+            jobTitle: sanitizeText(dto.job_title),
+            jobDescription: sanitizeText(dto.job_description),
+            templateHtml: sanitizeText(templateHtml),
         });
         this.logger.log(`Successfully optimized resume content for user ${userId}`);
 
@@ -253,7 +287,7 @@ export class AIOptimizerService {
 
 Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure and field names:
 {
-  "headline": "string – SHORT professional job title ONLY (e.g. 'Software Engineer', 'Product Manager', 'Full-Stack Developer'). MUST be 2-5 words maximum. NO pipes (|), NO commas, NO slashes, NO extra context beyond the job title itself.",
+  "headline": "string – Use the TARGET JOB TITLE provided in the user prompt. This should be the exact job title from the job posting (e.g. 'Senior Software Engineer', 'Product Manager', 'Full-Stack Developer'). MUST be 2-5 words maximum. NO pipes (|), NO commas, NO slashes, NO extra context beyond the job title itself. DO NOT use the candidate's current title or template name.",
   "about": "string – 3-4 sentence professional summary with keywords from the job description",
   "personal_info": {
     "first_name": "string",
@@ -319,6 +353,7 @@ CRITICAL RULES:
 CRITICAL RULES:
 - Use EXACTLY the field names shown above. Do NOT rename fields (e.g. use "name" not "project_name" for projects, use "start_date"/"end_date" not "start_year"/"end_year" for educations, use "issue_date" not "year" for certifications).
 - All dates MUST be in YYYY-MM-DD format (e.g. "2023-06-15"). If only a year is known, use "YYYY-01-01". If unknown, use empty string "".
+- The "headline" field MUST be the TARGET JOB TITLE from the job posting, NOT the candidate's current title or template name.
 - Tailor headline, about, experience descriptions and skills to match the job description keywords.
 - Quantify achievements where possible.
 - If structured experiences/educations/projects/certifications/publications are provided, keep the same real-world facts (companies, job titles, degrees, etc.) but you may rewrite and improve the wording.
@@ -333,6 +368,14 @@ Description: ${payload.jobDescription}
 
 ## Candidate Resume
 ${JSON.stringify(payload.resumeContent, null, 2)}`;
+
+            // Validate that the prompts are valid before sending to OpenAI
+            try {
+                JSON.stringify({ systemPrompt, userPrompt });
+            } catch (jsonError) {
+                this.logger.error('Failed to serialize prompts to JSON. Invalid characters detected.');
+                throw new Error('Resume data contains invalid characters that cannot be processed. Please check your resume content.');
+            }
 
             const apiParams: any = {
                 model: this.model,
@@ -384,6 +427,7 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
 
             // Sanitize headline: take only the first segment before |, /, comma, or newline
             // and truncate to 60 characters to ensure it stays a short job title.
+            // If AI didn't use the job title, use the provided job title as fallback
             if (optimizedContent.headline) {
                 optimizedContent.headline = optimizedContent.headline
                     .split(/[|,\/\n]/)[0]
@@ -391,10 +435,47 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
                     .substring(0, 60);
             }
 
-            this.logger.log('Successfully received optimized content from OpenAI');
+            // Fallback: If headline is empty or doesn't match job title, use the job title
+            if (!optimizedContent.headline || optimizedContent.headline.length < 3) {
+                optimizedContent.headline = payload.jobTitle.substring(0, 60);
+                this.logger.warn(`AI returned invalid headline, using job title: ${payload.jobTitle}`);
+            }
+
             return optimizedContent;
         } catch (error) {
-            this.logger.error(`AI optimization failed (attempt ${retryCount + 1}/${MAX_RETRIES}): ${error.message}`);
+            // Log detailed error information for debugging
+            this.logger.error(`AI optimization failed (attempt ${retryCount + 1}/${MAX_RETRIES})`);
+            this.logger.error(`Error message: ${error.message}`);
+            this.logger.error(`Error status: ${error.status || 'N/A'}`);
+            this.logger.error(`Error type: ${error.constructor.name}`);
+
+            // Log the full error object for OpenAI API errors
+            if (error.response) {
+                this.logger.error(`OpenAI API error response: ${JSON.stringify(error.response)}`);
+            }
+
+            // Log the error stack for debugging
+            if (error.stack) {
+                this.logger.error(`Error stack: ${error.stack}`);
+            }
+
+            // Check if it's a JSON parsing error from OpenAI
+            if (error.message?.includes('JSON body') || error.message?.includes('parse')) {
+                this.logger.error('JSON serialization issue detected. Check for invalid characters in resume data.');
+                throw new InternalServerErrorException('Resume data contains invalid characters. Please check your resume content and try again.');
+            }
+
+            // Check for OpenAI API key issues
+            if (error.message?.includes('API key') || error.message?.includes('authentication') || error.status === 401) {
+                this.logger.error('OpenAI API authentication failed. Check API key configuration.');
+                throw new InternalServerErrorException('AI service configuration error. Please contact support.');
+            }
+
+            // Check for rate limiting
+            if (error.message?.includes('rate') || error.status === 429) {
+                this.logger.error('OpenAI API rate limit exceeded.');
+                throw new InternalServerErrorException('AI service rate limit exceeded. Please try again in a few minutes.');
+            }
 
             const isTimeout = error.message?.includes('timeout');
             const isRetryable = isTimeout || error.message?.includes('rate') || error.status >= 500;
@@ -410,7 +491,9 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
                 return this.callAIService(payload, retryCount + 1);
             }
 
-            throw new InternalServerErrorException(`AI service optimization failed: ${error.message}`);
+            // Provide more specific error message
+            const errorMessage = error.message || 'Unknown error occurred';
+            throw new InternalServerErrorException(`AI service optimization failed: ${errorMessage}`);
         }
     }
 
