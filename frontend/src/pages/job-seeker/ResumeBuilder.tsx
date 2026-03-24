@@ -101,7 +101,7 @@ interface DeleteConfirmModalProps {
 
 function DeleteConfirmModal({ resumeName, onConfirm, onCancel, isDeleting }: DeleteConfirmModalProps) {
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-[2px] p-4">
             <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
                 <div className="flex items-center gap-3 mb-4">
                     <div className="p-3 bg-red-100 rounded-full">

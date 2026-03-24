@@ -101,9 +101,12 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
             );
             const payload = response.data?.data || response.data;
             const backendCompleted = payload?.user?.onboardingCompleted === true;
+
             // Trust backend over localStorage — update both directions
             localStorage.setItem('onboardingCompleted', String(backendCompleted));
             setIsOnboardingCompleted(backendCompleted);
+
+            console.log('[OnboardingContext] Synced with backend:', { backendCompleted });
         } catch (error) {
             console.error('Failed to sync onboarding status with backend:', error);
             // Keep local fallback if backend sync fails (network/auth transient issue).
@@ -119,6 +122,7 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
      */
     const checkOnboardingStatus = async () => {
         try {
+            setLoading(true);
             const localStatus = localStorage.getItem('onboardingCompleted');
             const localCompleted = localStatus === 'true';
 

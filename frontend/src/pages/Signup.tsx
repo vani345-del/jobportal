@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSignUp, useAuth } from '@clerk/clerk-react';
 import logo from '../assets/CareerPanda-final-logo.png';
@@ -20,12 +20,14 @@ export default function Signup() {
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [oauthLoading, setOauthLoading] = useState<string | null>(null);
 
-    if (isSignedIn) {
-        // Let UserSync handle the redirect — it checks onboarding status
+    useEffect(() => {
+        if (!isSignedIn) return;
+        // Let UserSync handle the redirect — it checks onboarding status.
         const onboardingDone = localStorage.getItem('onboardingCompleted') === 'true';
         navigate(onboardingDone ? '/dashboard' : '/onboarding/step-1', { replace: true });
-        return null;
-    }
+    }, [isSignedIn, navigate]);
+
+    if (isSignedIn) return null;
 
     const handleSignup = async (e: React.FormEvent) => {
         e.preventDefault();

@@ -32,8 +32,8 @@ export class CreatePublicationDto {
     issue_date?: string; // ISO date string
 
     @IsOptional()
-    @ValidateIf(o => o.url && o.url !== '')
-    @IsUrl()
+    @IsUrl({}, { message: 'url must be a valid URL address' })
+    @ValidateIf((o) => o.url !== undefined && o.url !== null && o.url !== '')
     url?: string;
 
     @IsOptional()

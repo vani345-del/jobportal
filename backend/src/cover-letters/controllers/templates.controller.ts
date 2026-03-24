@@ -1,14 +1,22 @@
 import {
     Controller,
     Get,
+    Put,
+    Body,
+    Req,
     UseGuards,
     HttpException,
     HttpStatus,
+    UnauthorizedException,
+    NotFoundException,
+    BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CoverLetterTemplate } from '../entities/cover-letter-template.entity';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
+import { UsersService } from '../../users/users.service';
+import { SetDefaultCoverTemplateDto } from '../dto/set-default-cover-template.dto';
 
 @Controller('cover-letters/templates')
 @UseGuards(ClerkAuthGuard)
@@ -16,7 +24,71 @@ export class TemplatesController {
     constructor(
         @InjectRepository(CoverLetterTemplate)
         private templateRepo: Repository<CoverLetterTemplate>,
+        private readonly usersService: UsersService,
     ) { }
+
+    /**
+     * Get the current user's default cover-letter template id.
+     * GET /api/cover-letters/templates/default
+     */
+    @Get('default')
+    async getDefaultTemplate(@Req() req: any) {
+        const clerkUserId = req.user?.sub;
+        if (!clerkUserId) {
+            throw new UnauthorizedException('User not authenticated');
+        }
+
+        const user = await this.usersService.findByClerkId(clerkUserId);
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+
+        return {
+            success: true,
+            data: {
+                default_clt_id: user.default_clt_id ?? null,
+            },
+        };
+    }
+
+    /**
+     * Set or clear the current user's default cover-letter template.
+     * PUT /api/cover-letters/templates/default
+     */
+    @Put('default')
+    async setDefaultTemplate(@Req() req: any, @Body() dto: SetDefaultCoverTemplateDto) {
+        const clerkUserId = req.user?.sub;
+        if (!clerkUserId) {
+            throw new UnauthorizedException('User not authenticated');
+        }
+
+        const user = await this.usersService.findByClerkId(clerkUserId);
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+
+        const templateId = dto.template_id ?? null;
+
+        if (templateId !== null) {
+            const template = await this.templateRepo.findOne({
+                where: { id: templateId, templateTypeId: 2 },
+                select: ['id'],
+            });
+            if (!template) {
+                throw new BadRequestException('Invalid cover letter template id');
+            }
+        }
+
+        const updatedUser = await this.usersService.updateDefaultCoverLetterTemplate(user.id, templateId);
+
+        return {
+            success: true,
+            message: templateId ? 'Default cover letter template updated' : 'Default cover letter template cleared',
+            data: {
+                default_clt_id: updatedUser.default_clt_id ?? null,
+            },
+        };
+    }
 
     /**
      * Get all active cover letter templates

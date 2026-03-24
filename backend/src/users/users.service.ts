@@ -88,7 +88,14 @@ export class UsersService {
         }
     }
 
-    async findOrCreateByClerkId(clerkId: string, email: string, name: string, contactNumber?: string, referralCode?: string): Promise<{ user: User; isNewUser: boolean }> {
+    async findOrCreateByClerkId(
+        clerkId: string,
+        email: string,
+        name: string,
+        contactNumber?: string,
+        referralCode?: string,
+        socialFlags?: { is_google?: boolean; is_linkedin?: boolean },
+    ): Promise<{ user: User; isNewUser: boolean }> {
 
         let user = await this.usersRepository.findOne({
             where: { clerk_user_id: clerkId },
@@ -118,6 +125,8 @@ export class UsersService {
                 existingUser.first_name = firstName;
                 existingUser.last_name = lastName;
                 if (contactNumber) existingUser.contact_number = contactNumber;
+                if (socialFlags?.is_google) existingUser.is_google = true;
+                if (socialFlags?.is_linkedin) existingUser.is_linkedin = true;
                 if (!Number.isFinite(Number(existingUser.commission_percentage)) || Number(existingUser.commission_percentage) <= 0) {
                     existingUser.commission_percentage = 10.00;
                 }
@@ -154,6 +163,8 @@ export class UsersService {
                         contact_number: contactNumber,
                         role_id: defaultRole.id,
                         onboarding_completed: false,
+                        is_google: Boolean(socialFlags?.is_google),
+                        is_linkedin: Boolean(socialFlags?.is_linkedin),
                         commission_percentage: 10.00,
                     });
                     console.log('Attempting to save new user:', user);
@@ -220,6 +231,13 @@ export class UsersService {
                 user.contact_number = contactNumber;
                 await this.usersRepository.save(user);
                 console.log('User contact number updated.');
+            }
+
+            if ((socialFlags?.is_google && !user.is_google) || (socialFlags?.is_linkedin && !user.is_linkedin)) {
+                if (socialFlags?.is_google) user.is_google = true;
+                if (socialFlags?.is_linkedin) user.is_linkedin = true;
+                await this.usersRepository.save(user);
+                console.log('User social auth flags updated from Clerk provider data.');
             }
 
             // Check if user has any subscriptions
@@ -300,6 +318,18 @@ export class UsersService {
         }
 
         user.default_resume_template_id = templateId;
+        await this.usersRepository.save(user);
+
+        return user;
+    }
+
+    async updateDefaultCoverLetterTemplate(userId: number, templateId: number | null): Promise<User> {
+        const user = await this.usersRepository.findOne({ where: { id: userId } });
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+
+        user.default_clt_id = templateId;
         await this.usersRepository.save(user);
 
         return user;
@@ -396,7 +426,13 @@ export class UsersService {
         });
     }
 
-    async completeOnboarding(clerkId: string, email?: string, name?: string, contactNumber?: string): Promise<User> {
+    async completeOnboarding(
+        clerkId: string,
+        email?: string,
+        name?: string,
+        contactNumber?: string,
+        socialFlags?: { is_google?: boolean; is_linkedin?: boolean },
+    ): Promise<User> {
         let user = await this.usersRepository.findOne({
             where: { clerk_user_id: clerkId },
         });
@@ -404,7 +440,7 @@ export class UsersService {
         if (!user) {
             if (email && name) {
                 console.log('User not found during onboarding completion. Creating user...');
-                const result = await this.findOrCreateByClerkId(clerkId, email, name, contactNumber);
+                const result = await this.findOrCreateByClerkId(clerkId, email, name, contactNumber, undefined, socialFlags);
                 user = result.user;
             } else {
                 throw new Error('User not found and cannot create without email and name');

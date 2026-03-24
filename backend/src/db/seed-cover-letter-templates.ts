@@ -170,7 +170,7 @@ export async function seedCoverLetterTemplates(dataSource: DataSource) {
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [
         'Professional Cover Letter',
-        'A classic, formal cover letter template perfect for corporate and traditional industries.',
+        'Classic and formal design perfect for corporate, finance, and traditional industries. Features a clean layout with professional typography that emphasizes your qualifications and experience.',
         professionalHTML,
         'formal',
         'corporate',
@@ -185,7 +185,7 @@ export async function seedCoverLetterTemplates(dataSource: DataSource) {
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [
         'Modern Cover Letter',
-        'A contemporary design with gradient header, ideal for tech and creative roles.',
+        'Contemporary design with gradient header and modern typography, ideal for tech startups, creative agencies, and innovative companies. Balances professionalism with a fresh, forward-thinking aesthetic.',
         modernHTML,
         'modern',
         'tech',
@@ -200,7 +200,7 @@ export async function seedCoverLetterTemplates(dataSource: DataSource) {
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [
         'Creative Cover Letter',
-        'A stylish template with accent colors, great for design and marketing positions.',
+        'Stylish and eye-catching design with accent colors and unique formatting, perfect for design, marketing, and creative roles. Makes a memorable impression while maintaining professional credibility.',
         creativeHTML,
         'creative',
         'design',

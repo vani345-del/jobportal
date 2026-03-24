@@ -76,8 +76,17 @@ export class User {
     @Column({ nullable: true })
     contact_number: string;
 
+    @Column({ default: false })
+    is_google: boolean;
+
+    @Column({ default: false })
+    is_linkedin: boolean;
+
     @Column({ name: 'default_resume_template_id', type: 'integer', nullable: true })
     default_resume_template_id: number | null;
+
+    @Column({ name: 'default_clt_id', type: 'integer', nullable: true })
+    default_clt_id: number | null;
 
     @Column({ default: false })
     onboarding_completed: boolean;

@@ -31,10 +31,33 @@ export interface SwitchTemplateDto {
     template_id: number;
 }
 
+export interface DefaultCoverTemplateResponse {
+    default_clt_id: number | null;
+}
+
 export const coverLettersApi = {
     // Templates
     fetchTemplates: async () => {
         return await axios.get(`${API_URL}/cover-letters/templates`);
+    },
+
+    fetchDefaultTemplate: async (token: string) => {
+        return await axios.get<{ success: boolean; data: DefaultCoverTemplateResponse }>(
+            `${API_URL}/cover-letters/templates/default`,
+            {
+                headers: { Authorization: `Bearer ${token}` },
+            }
+        );
+    },
+
+    setDefaultTemplate: async (templateId: number | null, token: string) => {
+        return await axios.put<{ success: boolean; data: DefaultCoverTemplateResponse; message: string }>(
+            `${API_URL}/cover-letters/templates/default`,
+            templateId ? { template_id: templateId } : {},
+            {
+                headers: { Authorization: `Bearer ${token}` },
+            }
+        );
     },
 
     // Resumes

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
@@ -17,6 +17,7 @@ import {
 } from '../../../store/slices/cover-letters/coverLettersSlice';
 import type { AppDispatch } from '../../../store';
 import { selectTemplate, selectSelectedTemplateId } from '../../../store/slices/cover-letters/wizardSlice';
+import { coverLettersApi } from './api/coverLettersApi';
 
 export const AIGeneratedCoverLetter: React.FC = () => {
     const navigate = useNavigate();
@@ -28,6 +29,7 @@ export const AIGeneratedCoverLetter: React.FC = () => {
     const coverLetters = useSelector(selectCoverLetters);
     const coverLettersStatus = useSelector(selectCoverLettersStatus);
     const selectedTemplateId = useSelector(selectSelectedTemplateId);
+    const [defaultTemplateId, setDefaultTemplateId] = useState<number | null>(null);
 
 
 
@@ -37,10 +39,21 @@ export const AIGeneratedCoverLetter: React.FC = () => {
             if (token) {
                 dispatch(fetchTemplates(token));
                 dispatch(fetchUserCoverLetters(token));
+                try {
+                    const response = await coverLettersApi.fetchDefaultTemplate(token);
+                    setDefaultTemplateId(response.data.data.default_clt_id ?? null);
+                } catch (error) {
+                    console.warn('Failed to load default cover letter template id:', error);
+                }
             }
         };
         loadData();
     }, [dispatch, getToken]);
+
+    const defaultTemplateName = useMemo(() => {
+        if (!defaultTemplateId) return null;
+        return templates.find((template) => template.id === defaultTemplateId)?.name || null;
+    }, [templates, defaultTemplateId]);
 
     const formatDate = (dateString: string) => {
         const date = new Date(dateString);
@@ -205,6 +218,48 @@ export const AIGeneratedCoverLetter: React.FC = () => {
                         </div>
                     </div>
                 </div>
+
+                <section style={{ marginBottom: '40px' }}>
+                    <div style={{
+                        borderRadius: '16px',
+                        border: '1px solid #BBF7D0',
+                        background: '#ECFDF5',
+                        padding: '20px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '16px',
+                        flexWrap: 'wrap',
+                    }}>
+                        <div>
+                            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#065F46' }}>Default Cover Letter Template</h3>
+                            <p style={{ margin: '6px 0 0', color: '#047857', fontSize: '13px' }}>
+                                {defaultTemplateName
+                                    ? `Current default: ${defaultTemplateName}`
+                                    : 'Set your default template for one-click cover letter generation.'}
+                            </p>
+                        </div>
+                        <button
+                            onClick={() => navigate('/cover-letters/templates?mode=default')}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                background: '#059669',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '10px',
+                                padding: '10px 20px',
+                                fontSize: '13px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                boxShadow: '0 4px 10px rgba(5,150,105,0.25)',
+                            }}
+                        >
+                            {defaultTemplateId ? 'Change Default Template' : 'Set Default Template'}
+                        </button>
+                    </div>
+                </section>
 
                 {/* ═══════════ COVER LETTER TEMPLATES ═══════════ */}
                 <section style={{ marginBottom: '48px' }}>

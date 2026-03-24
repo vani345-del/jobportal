@@ -6,6 +6,33 @@ import { ClerkAuthGuard } from './guards/clerk-auth.guard';
 export class AuthController {
   constructor(private usersService: UsersService) { }
 
+  private extractSocialFlags(clerkUser: any): { is_google: boolean; is_linkedin: boolean } {
+    const providers: string[] = [];
+    const addProvider = (value: any) => {
+      if (!value) return;
+      providers.push(String(value).toLowerCase());
+    };
+
+    const externalAccounts = [
+      ...(Array.isArray(clerkUser?.externalAccounts) ? clerkUser.externalAccounts : []),
+      ...(Array.isArray(clerkUser?.external_accounts) ? clerkUser.external_accounts : []),
+    ];
+
+    externalAccounts.forEach((account: any) => {
+      addProvider(account?.provider);
+      addProvider(account?.provider_id);
+      addProvider(account?.strategy);
+    });
+
+    addProvider(clerkUser?.primaryExternalAccount?.provider);
+    addProvider(clerkUser?.primary_external_account?.provider);
+
+    return {
+      is_google: providers.some((provider) => provider.includes('google')),
+      is_linkedin: providers.some((provider) => provider.includes('linkedin')),
+    };
+  }
+
   @Post('sync')
   @UseGuards(ClerkAuthGuard)
   async syncUser(@Req() req: any, @Body() body: any) {
@@ -40,6 +67,7 @@ export class AuthController {
 
       // Extract referral code: cookie takes priority, body is fallback (for localStorage-stored codes)
       const referralCode = req.cookies?.careerpanda_ref || body?.referralCode || null;
+      const socialFlags = this.extractSocialFlags(clerkUser);
 
       console.log('[AuthController] Cookie check:', {
         allCookies: req.cookies,
@@ -69,6 +97,7 @@ export class AuthController {
         name,
         contactNumber,
         referralCode,
+        socialFlags,
       );
 
       console.log('[AuthController] User synced successfully:', {
@@ -139,12 +168,14 @@ export class AuthController {
 
     // Retry referral attribution at onboarding completion in case initial /auth/sync missed it.
     const referralCode = req.cookies?.careerpanda_ref || body?.referralCode || null;
+    const socialFlags = this.extractSocialFlags(clerkUser);
 
     const user = await this.usersService.completeOnboarding(
       clerkUser.sub || clerkUser.id,
       email,
       name,
       contactNumber,
+      socialFlags,
     );
 
     if (referralCode) {

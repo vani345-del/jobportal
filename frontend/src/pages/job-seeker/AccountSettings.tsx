@@ -47,15 +47,9 @@ export default function AccountSettings() {
 
     const [isSaving, setIsSaving] = useState(false);
     const [isAvatarUploading, setIsAvatarUploading] = useState(false);
-    const [isChangingPassword, setIsChangingPassword] = useState(false);
     const [formData, setFormData] = useState<AccountFormData>({
         first_name: '',
         last_name: '',
-    });
-    const [passwordForm, setPasswordForm] = useState({
-        current_password: '',
-        new_password: '',
-        confirm_password: '',
     });
 
     const [notifEmail, setNotifEmail] = useState(true);
@@ -91,8 +85,8 @@ export default function AccountSettings() {
         return collected;
     }, [user]);
 
-    const googleConnected = providers.some((p) => p.includes('google'));
-    const linkedinConnected = providers.some((p) => p.includes('linkedin'));
+    const googleConnected = profile?.is_google === true || profile?.isGoogle === true || providers.some((p) => p.includes('google'));
+    const linkedinConnected = profile?.is_linkedin === true || profile?.isLinkedin === true || profile?.isLinked === true || providers.some((p) => p.includes('linkedin'));
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
@@ -205,58 +199,8 @@ export default function AccountSettings() {
         }
     };
 
-    const handlePasswordFieldChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const { name, value } = e.target;
-        setPasswordForm((prev) => ({ ...prev, [name]: value }));
-    };
-
-    const handleChangePassword = async () => {
-        const { current_password, new_password, confirm_password } = passwordForm;
-
-        if (!current_password || !new_password || !confirm_password) {
-            showToast('Please fill in all password fields');
-            return;
-        }
-
-        if (new_password.length < 8) {
-            showToast('New password must be at least 8 characters');
-            return;
-        }
-
-        if (new_password !== confirm_password) {
-            showToast('New password and confirm password do not match');
-            return;
-        }
-
-        if (!user) {
-            showToast('User session not available. Please sign in again.');
-            return;
-        }
-
-        try {
-            setIsChangingPassword(true);
-            await user.updatePassword({
-                currentPassword: current_password,
-                newPassword: new_password,
-            });
-
-            setPasswordForm({
-                current_password: '',
-                new_password: '',
-                confirm_password: '',
-            });
-            showToast('Password changed successfully');
-        } catch (error: any) {
-            console.error('Change password error:', error);
-            const message =
-                error?.errors?.[0]?.longMessage ||
-                error?.errors?.[0]?.message ||
-                error?.message ||
-                'Failed to change password';
-            showToast(message);
-        } finally {
-            setIsChangingPassword(false);
-        }
+    const handleChangePassword = () => {
+        navigate('/change-password');
     };
 
     return (
@@ -377,60 +321,22 @@ export default function AccountSettings() {
 
                     <section className="rounded-2xl border border-[#e5e7eb] bg-white p-5 md:p-6">
                         <h2 className="text-2xl font-semibold text-[#111827]">Password</h2>
-                        <p className="text-xs text-gray-500 mt-1">Modify your current Password</p>
-                        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div>
-                                <label className="block text-[11px] font-medium text-gray-500 mb-1">Current Password</label>
-                                <div className="rounded-xl border border-gray-200 px-4 py-2.5 inline-flex items-center gap-2 text-sm text-gray-600 w-full">
-                                    <Lock size={14} className="text-gray-400" />
-                                    <input
-                                        type="password"
-                                        name="current_password"
-                                        value={passwordForm.current_password}
-                                        onChange={handlePasswordFieldChange}
-                                        className="w-full bg-transparent focus:outline-none"
-                                        placeholder="Enter current password"
-                                    />
+                        <p className="text-xs text-gray-500 mt-1">Manage your account password</p>
+
+                        <div className="mt-4 rounded-xl border border-gray-200 px-4 py-3">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2 text-sm text-gray-700">
+                                    <Lock size={15} className="text-gray-400" />
+                                    <span className="text-lg tracking-wider">••••••••</span>
                                 </div>
+                                <button
+                                    type="button"
+                                    onClick={handleChangePassword}
+                                    className="rounded-lg bg-[#059669] px-4 py-2 text-sm font-bold text-white hover:bg-[#047857]"
+                                >
+                                    Change Password
+                                </button>
                             </div>
-                            <div>
-                                <label className="block text-[11px] font-medium text-gray-500 mb-1">New Password</label>
-                                <div className="rounded-xl border border-gray-200 px-4 py-2.5 inline-flex items-center gap-2 text-sm text-gray-600 w-full">
-                                    <Lock size={14} className="text-gray-400" />
-                                    <input
-                                        type="password"
-                                        name="new_password"
-                                        value={passwordForm.new_password}
-                                        onChange={handlePasswordFieldChange}
-                                        className="w-full bg-transparent focus:outline-none"
-                                        placeholder="Enter new password"
-                                    />
-                                </div>
-                            </div>
-                            <div className="md:col-span-2">
-                                <label className="block text-[11px] font-medium text-gray-500 mb-1">Confirm New Password</label>
-                                <div className="rounded-xl border border-gray-200 px-4 py-2.5 inline-flex items-center gap-2 text-sm text-gray-600 w-full">
-                                    <Lock size={14} className="text-gray-400" />
-                                    <input
-                                        type="password"
-                                        name="confirm_password"
-                                        value={passwordForm.confirm_password}
-                                        onChange={handlePasswordFieldChange}
-                                        className="w-full bg-transparent focus:outline-none"
-                                        placeholder="Confirm new password"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                        <div className="mt-4 flex justify-end">
-                            <button
-                                type="button"
-                                onClick={handleChangePassword}
-                                disabled={isChangingPassword}
-                                className="rounded-lg bg-[#059669] px-4 py-2 text-sm font-bold text-white hover:bg-[#047857] disabled:opacity-60"
-                            >
-                                {isChangingPassword ? 'Updating...' : 'Change Password'}
-                            </button>
                         </div>
                     </section>
 

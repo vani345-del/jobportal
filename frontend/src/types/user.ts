@@ -55,6 +55,11 @@ export interface User {
     };
     onboardingCompleted: boolean;
     contact_number?: string;
+    is_google?: boolean;
+    is_linkedin?: boolean;
+    isGoogle?: boolean;
+    isLinkedin?: boolean;
+    isLinked?: boolean;
     default_resume_template_id?: number | null;
     defaultResumeTemplateId?: number | null;
     resumes?: any[];

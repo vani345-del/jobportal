@@ -53,21 +53,36 @@ export default function ForgotPassword() {
         if (newPassword.length < 8) { setError('Password must be at least 8 characters.'); return; }
         setError(''); setLoading(true);
         try {
+            console.log('[ForgotPassword] Attempting to reset password');
             const result = await signIn.resetPassword({ password: newPassword });
+
+            console.log('[ForgotPassword] Reset password result:', {
+                status: result.status,
+                createdSessionId: result.createdSessionId,
+                hasSession: !!result.createdSessionId
+            });
+
             if (result.status === 'complete') {
                 await setActive({ session: result.createdSessionId });
+                console.log('[ForgotPassword] Session activated successfully');
+
                 try {
-                    await fetch(`${import.meta.env.VITE_API_URL || ''}/auth/sync`, {
+                    const token = await fetch(`${import.meta.env.VITE_API_URL || ''}/auth/sync`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         credentials: 'include',
                     });
-                } catch { /* non-blocking */ }
+                    console.log('[ForgotPassword] Backend sync completed');
+                } catch (syncErr) {
+                    console.warn('[ForgotPassword] Backend sync failed (non-blocking):', syncErr);
+                }
                 setStep('success');
             } else {
+                console.error('[ForgotPassword] Unexpected status:', result.status);
                 setError('Password reset incomplete. Please try again.');
             }
         } catch (err: any) {
+            console.error('[ForgotPassword] Reset password error:', err);
             setError(err.errors?.[0]?.message || 'Failed to reset password.');
         } finally { setLoading(false); }
     };

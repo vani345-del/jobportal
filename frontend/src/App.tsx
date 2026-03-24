@@ -4,6 +4,7 @@ import Login from './pages/Login'
 import Signup from './pages/Signup'
 import VerifyEmail from './pages/VerifyEmail'
 import ForgotPassword from './pages/ForgotPassword'
+import ChangePassword from './pages/ChangePassword'
 import ProtectedRoute from './components/ProtectedRoute'
 import Dashboard from './pages/job-seeker/dashboard'
 import { OnboardingProvider } from './context/OnboardingContext'
@@ -191,6 +192,7 @@ export default function App() {
               <Route path="/register" element={<Signup />} />
               <Route path="/verify-email" element={<VerifyEmail />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
             </Routes>
           </OnboardingProvider>
         </ToastProvider>

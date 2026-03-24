@@ -197,6 +197,7 @@ const ResumeTemplatePreviewCard: React.FC<{
                     height: '1122px',
                     transform: `scale(${previewScale})`,
                     transformOrigin: 'top left',
+                    overflow: 'hidden',
                 }}
             />
         </div>

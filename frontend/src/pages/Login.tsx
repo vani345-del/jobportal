@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSignIn, useAuth } from '@clerk/clerk-react';
 import logo from '../assets/CareerPanda-final-logo.png';
+import axios from 'axios';
 
 export default function Login() {
     const { isLoaded, signIn, setActive } = useSignIn();
@@ -22,12 +23,14 @@ export default function Login() {
         }
     }, []);
 
-    if (isSignedIn) {
-        // Let UserSync handle the redirect — it checks onboarding status
+    useEffect(() => {
+        if (!isSignedIn) return;
+        // Let UserSync handle the redirect — it checks onboarding status.
         const onboardingDone = localStorage.getItem('onboardingCompleted') === 'true';
         navigate(onboardingDone ? '/dashboard' : '/onboarding/step-1', { replace: true });
-        return null;
-    }
+    }, [isSignedIn, navigate]);
+
+    if (isSignedIn) return null;
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -36,7 +39,16 @@ export default function Login() {
         setLoading(true);
         try {
             const result = await signIn.create({ identifier: email, password });
-            if (result.status === 'complete') {
+
+            console.log('[Login] Sign in result:', {
+                status: result.status,
+                createdSessionId: result.createdSessionId,
+                hasSession: !!result.createdSessionId,
+                fullResult: result
+            });
+
+            // If Clerk has already issued a session, activate it immediately.
+            if (result.createdSessionId) {
                 if (rememberMe) {
                     localStorage.setItem('cp_remember', 'true');
                     localStorage.setItem('cp_email', email);
@@ -46,11 +58,77 @@ export default function Login() {
                 }
                 await setActive({ session: result.createdSessionId });
                 navigate('/');
-            } else {
-                setError('Login incomplete. Please try again.');
+                return;
             }
+
+            // Check if we need to complete first factor (email verification)
+            if (result.status === 'needs_first_factor') {
+                console.log('[Login] Needs first factor - attempting to complete');
+                try {
+                    const completeResult = await signIn.attemptFirstFactor({
+                        strategy: 'password',
+                        password: password
+                    });
+
+                    if (completeResult.status === 'complete' && completeResult.createdSessionId) {
+                        await setActive({ session: completeResult.createdSessionId });
+                        navigate('/');
+                        return;
+                    }
+                } catch (firstFactorErr) {
+                    console.error('[Login] First factor error:', firstFactorErr);
+                }
+            }
+
+            if (result.status === 'needs_second_factor') {
+                // This should NOT happen if 2FA is disabled in Clerk dashboard
+                // Log detailed info for debugging
+                console.error('[Login] Unexpected needs_second_factor status:', {
+                    status: result.status,
+                    supportedFirstFactors: result.supportedFirstFactors,
+                    supportedSecondFactors: result.supportedSecondFactors,
+                });
+
+                setError('Your account requires additional verification. Please sign in with Google or LinkedIn instead. If this issue persists, contact support.');
+                return;
+            }
+
+            console.warn('[Login] Unexpected status:', result.status);
+            setError('Login could not be completed. Please try again or use Google/LinkedIn sign in.');
         } catch (err: any) {
-            setError(err.errors?.[0]?.message || 'Invalid email or password.');
+            console.error('[Login] Login error:', err);
+
+            // On error, check if user exists and what login methods are enabled
+            try {
+                const apiUrl = `${import.meta.env.VITE_API_URL || ''}/api/users/test/${encodeURIComponent(email)}`;
+                const resp = await axios.get(apiUrl);
+                const user = resp.data;
+                if (user && !user.error) {
+                    const isGoogle = user.is_google || user.isGoogle;
+                    const isLinkedin = user.is_linkedin || user.isLinkedin;
+                    if (isGoogle && isLinkedin) {
+                        setError('You registered with Google and LinkedIn. Please sign in using one of those methods below, or reset your password if you want to use email/password login.');
+                    } else if (isGoogle) {
+                        setError('You registered with Google. Please sign in with Google below, or reset your password if you want to use email/password login.');
+                    } else if (isLinkedin) {
+                        setError('You registered with LinkedIn. Please sign in with LinkedIn below, or reset your password if you want to use email/password login.');
+                    } else {
+                        setError('Incorrect password. Forgot your password? You can reset it.');
+                    }
+                } else {
+                    setError('No account found with this email.');
+                }
+            } catch (fetchErr) {
+                // Check if it's a Clerk-specific error
+                const clerkError = err?.errors?.[0];
+                if (clerkError?.code === 'form_password_incorrect') {
+                    setError('Incorrect password. If you signed up with Google or LinkedIn, please use those buttons below to sign in.');
+                } else if (clerkError?.message) {
+                    setError(clerkError.message);
+                } else {
+                    setError('Invalid email or password. If you signed up with Google or LinkedIn, please use those buttons below.');
+                }
+            }
         } finally {
             setLoading(false);
         }
@@ -176,7 +254,7 @@ export default function Login() {
                                     required
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
-                                    placeholder="Enter Your Full Name"
+                                    placeholder="Enter Your Email Address"
                                     className="w-full pl-12 pr-4 py-3.5 border border-gray-200 rounded-xl text-[14px] font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none focus:ring-2 focus:ring-[#008459]/10 transition-all font-jakarta"
                                 />
                             </div>
@@ -214,7 +292,7 @@ export default function Login() {
                                     <span className="text-[13px] text-gray-600 font-jakarta">Remember Me!</span>
                                 </label>
                                 <Link to="/forgot-password" className="text-[13px] text-[#008459] font-semibold hover:underline font-jakarta">
-                                    Forget Password
+                                    Reset Password
                                 </Link>
                             </div>
 
@@ -223,7 +301,7 @@ export default function Login() {
                                 disabled={loading}
                                 className="w-full py-3.5 bg-[#1F2937] hover:bg-black text-white font-bold text-[15px] rounded-xl transition-all disabled:opacity-50 shadow-lg font-jakarta mt-2"
                             >
-                                {loading ? 'Signing in...' : 'Sign Up Now!'}
+                                {loading ? 'Signing in...' : 'Sign In'}
                             </button>
                         </form>
 
