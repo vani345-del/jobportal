@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import AuthorNavbar from '../../../../components/layout/AuthorNavbar';
+import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { fetchAuthorInterviews, deleteInterview } from '../../services/authorService';
 import { fetchPublicInterviews } from '../../services/resourceService';
 import type { Post } from '../../services/resourceService';
@@ -282,7 +282,7 @@ export default function AuthorInterviewsPage() {
 
   return (
     <div className="min-h-screen bg-[#FDFCF7]">
-      <AuthorNavbar />
+      <DashboardNavbar />
 
       <main className="max-w-[1440px] mx-auto px-6 lg:px-12 py-12 lg:py-16">
         {/* Header */}

@@ -56,14 +56,13 @@ export default function ArticleDetailPage() {
   const [loading, setLoading] = useState(true);
   const [commentText, setCommentText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
   const [freshArticles, setFreshArticles] = useState<Post[]>([]);
   const [upNextArticle, setUpNextArticle] = useState<Post | null>(null);
 
-  // For Top Creators Sidebar (Placeholders if no API)
-  const topCreators = [
-    { id: '1', first_name: 'Maximus', last_name: 'Prime', followersCount: 25000, current_position: 'Career Coach', avatar: 'https://ui-avatars.com/api/?name=Maximus+Prime&background=059669&color=fff' },
-    { id: '2', first_name: 'Alina', last_name: 'Rose', followersCount: 8500, current_position: 'Senior Editor', avatar: 'https://ui-avatars.com/api/?name=Alina+Rose&background=4F46E5&color=fff' },
-  ];
+  // For Top Creators Sidebar — extract from recent articles
+  const [topCreators, setTopCreators] = useState<any[]>([]);
 
   useEffect(() => {
     if (!slug) return;
@@ -92,7 +91,7 @@ export default function ArticleDetailPage() {
           readTimeMinutes: p.readTimeMinutes,
           publishedAt: p.publishedAt,
           viewCount: p.viewCount,
-          likeCount: (res as any).likeCount ?? p.likeCount,
+          likeCount: Number((res as any).likeCount ?? p.likeCount ?? 0),
           commentCount: p.commentCount,
           tags: p.postTerms?.map((pt: any) => ({ name: pt.term?.name ?? pt.term?.slug ?? '', slug: pt.term?.slug ?? '' })) ?? [],
           followersCount: (res as any).followersCount ?? 0,
@@ -110,6 +109,24 @@ export default function ArticleDetailPage() {
 
         setFreshArticles(sidebarRes.data || []);
         setUpNextArticle(upNextRes.data?.[0] || sidebarRes.data?.[1] || null);
+
+        // Extract unique authors for Top Creators sidebar
+        const allPosts = [...(sidebarRes.data || []), ...(upNextRes.data || [])];
+        const authorMap = new Map<number, any>();
+        for (const post of allPosts) {
+          const a = (post as any).author;
+          if (a && a.id && !authorMap.has(a.id)) {
+            authorMap.set(a.id, {
+              id: String(a.id),
+              first_name: a.first_name || a.firstName || '',
+              last_name: a.last_name || a.lastName || '',
+              current_position: a.current_position || a.title || '',
+              avatar: a.avatar || null,
+              followersCount: 0,
+            });
+          }
+        }
+        setTopCreators(Array.from(authorMap.values()).slice(0, 5));
 
       } catch {/* no-op */ }
       setLoading(false);
@@ -139,14 +156,14 @@ export default function ArticleDetailPage() {
     if (!article || !isSignedIn) return;
     // Optimistic update — flip immediately so user sees instant feedback
     const wasLiked = article.liked;
-    setArticle((a) => a ? { ...a, liked: !a.liked, likeCount: (a.likeCount ?? 0) + (a.liked ? -1 : 1) } : a);
+    setArticle((a) => a ? { ...a, liked: !a.liked, likeCount: Number(a.likeCount ?? 0) + (a.liked ? -1 : 1) } : a);
     try {
       const token = await getToken();
       if (!token) throw new Error('no token');
       await toggleLike(Number(article.id), token, 'article');
     } catch {
       // Revert on failure
-      setArticle((a) => a ? { ...a, liked: wasLiked, likeCount: (a.likeCount ?? 0) + (wasLiked ? 1 : -1) } : a);
+      setArticle((a) => a ? { ...a, liked: wasLiked, likeCount: Number(a.likeCount ?? 0) + (wasLiked ? 1 : -1) } : a);
     }
   };
 
@@ -168,6 +185,37 @@ export default function ArticleDetailPage() {
         commentCount: (a.commentCount ?? 0) + 1,
       } : a);
       setCommentText('');
+    } catch {/* no-op */ }
+    setSubmitting(false);
+  };
+
+  const handleReply = async (parentId: string) => {
+    if (!article || !replyText.trim() || !isSignedIn) return;
+    const token = await getToken();
+    if (!token) return;
+    setSubmitting(true);
+    try {
+      const newReply = await addComment(Number(article.id), replyText, token, 'article', Number(parentId));
+      setArticle((a) => {
+        if (!a) return a;
+        const updatedComments = (a.comments ?? []).map((c) => {
+          if (c.id === parentId) {
+            return {
+              ...c,
+              replies: [...(c.replies ?? []), {
+                id: String((newReply as any).id),
+                content: (newReply as any).content,
+                authorName: (newReply as any).user ? `${(newReply as any).user.first_name} ${(newReply as any).user.last_name}`.trim() : 'You',
+                createdAt: (newReply as any).createdOn ?? new Date().toISOString(),
+              }],
+            };
+          }
+          return c;
+        });
+        return { ...a, comments: updatedComments, commentCount: (a.commentCount ?? 0) + 1 };
+      });
+      setReplyText('');
+      setReplyingTo(null);
     } catch {/* no-op */ }
     setSubmitting(false);
   };
@@ -340,16 +388,62 @@ export default function ArticleDetailPage() {
 
                   <div className="space-y-6">
                     {article.comments?.map((c) => (
-                      <div key={c.id} className="flex gap-4 p-6 bg-white rounded-3xl border border-gray-100 shadow-sm">
-                        <img
-                          src={c.authorAvatar || `https://ui-avatars.com/api/?name=${c.authorName}&background=random`}
-                          alt=""
-                          className="w-12 h-12 rounded-full flex-shrink-0 object-cover"
-                        />
-                        <div>
-                          <p className="font-bold text-gray-900 mb-1">{c.authorName ?? 'User'}</p>
-                          <p className="text-gray-600 text-[15px] leading-relaxed">{c.content}</p>
+                      <div key={c.id} className="space-y-3">
+                        <div className="flex gap-4 p-6 bg-white rounded-3xl border border-gray-100 shadow-sm">
+                          <img
+                            src={c.authorAvatar || `https://ui-avatars.com/api/?name=${c.authorName}&background=random`}
+                            alt=""
+                            className="w-12 h-12 rounded-full flex-shrink-0 object-cover"
+                          />
+                          <div className="flex-1">
+                            <p className="font-bold text-gray-900 mb-1">{c.authorName ?? 'User'}</p>
+                            <p className="text-gray-600 text-[15px] leading-relaxed">{c.content}</p>
+                            {isSignedIn && (
+                              <button
+                                onClick={() => { setReplyingTo(replyingTo === c.id ? null : c.id); setReplyText(''); }}
+                                className="mt-2 text-xs font-semibold text-[#059669] hover:underline"
+                              >
+                                {replyingTo === c.id ? 'Cancel' : 'Reply'}
+                              </button>
+                            )}
+                            {replyingTo === c.id && (
+                              <div className="mt-3">
+                                <textarea
+                                  value={replyText}
+                                  onChange={(e) => setReplyText(e.target.value)}
+                                  placeholder="Write a reply..."
+                                  rows={2}
+                                  className="w-full border border-gray-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                />
+                                <button
+                                  onClick={() => handleReply(c.id)}
+                                  disabled={submitting || !replyText.trim()}
+                                  className="mt-2 bg-[#059669] text-white px-5 py-1.5 rounded-xl text-xs font-bold hover:bg-emerald-700 disabled:opacity-50 transition"
+                                >
+                                  {submitting ? 'Posting...' : 'Post Reply'}
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
+                        {/* Replies */}
+                        {c.replies && c.replies.length > 0 && (
+                          <div className="ml-16 space-y-3">
+                            {c.replies.map((r) => (
+                              <div key={r.id} className="flex gap-3 p-4 bg-gray-50 rounded-2xl border border-gray-100">
+                                <img
+                                  src={r.authorAvatar || `https://ui-avatars.com/api/?name=${r.authorName}&background=random`}
+                                  alt=""
+                                  className="w-8 h-8 rounded-full flex-shrink-0 object-cover"
+                                />
+                                <div>
+                                  <p className="font-bold text-gray-900 text-sm mb-0.5">{r.authorName ?? 'User'}</p>
+                                  <p className="text-gray-600 text-sm leading-relaxed">{r.content}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

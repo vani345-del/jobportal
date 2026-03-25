@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import AuthorNavbar from '../../../../components/layout/AuthorNavbar';
+import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { fetchAuthorDashboard, type AuthorMetrics, fetchAuthorPosts, fetchAuthorPostViews, type PostViewStat } from '../../services/authorService';
 import {
   Eye, Heart, FileText, Users, Activity,
@@ -173,7 +173,7 @@ export default function AuthorDashboard() {
 
   return (
     <div className="min-h-screen bg-[#F3F1E4]">
-      <AuthorNavbar />
+      <DashboardNavbar />
 
       <div className="max-w-screen-2xl mx-auto px-6 lg:px-8 py-8">
         {/* Page Header */}

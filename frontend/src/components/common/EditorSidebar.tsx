@@ -52,6 +52,7 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
     const [extraDbCategories, setExtraDbCategories] = React.useState<{ id: number; name: string; slug: string }[]>([]);
     const [customDropdownOpen, setCustomDropdownOpen] = React.useState(false);
     const customDropdownRef = React.useRef<HTMLDivElement>(null);
+    const [slugManuallyEdited, setSlugManuallyEdited] = React.useState(false);
 
     // Derive core slugs from the passed categories prop (type-specific)
     const coreSlugSet = React.useMemo(() => new Set(categories.map(c => c.slug)), [categories]);
@@ -74,6 +75,22 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
         document.addEventListener('mousedown', handler);
         return () => document.removeEventListener('mousedown', handler);
     }, []);
+
+    // Auto-generate slug from title
+    React.useEffect(() => {
+        if (slugManuallyEdited || isEditing) return;
+        if (data.title) {
+            const autoSlug = data.title.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-').slice(0, 200);
+            onChange('slug', autoSlug);
+        }
+    }, [data.title]);
+
+    // Merge core + extra DB categories into one unified list
+    const allCategories = React.useMemo(() => {
+        const coreList = categories.map(c => ({ label: c.label, slug: c.slug, isCore: true }));
+        const extraList = extraDbCategories.map(c => ({ label: c.name, slug: c.slug, isCore: false }));
+        return [...coreList, ...extraList];
+    }, [categories, extraDbCategories]);
 
     const toggleCategory = (slug: string) => {
         const selected = data.categories ?? [];
@@ -175,11 +192,11 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                     <label className="text-sm font-bold text-gray-800 mb-2 block tracking-tight">Post URL</label>
                     <div className="flex rounded-xl overflow-hidden border border-gray-100 shadow-xs">
                         <div className="bg-gray-50 px-3 py-2.5 text-sm text-gray-500 font-medium border-r border-gray-100">
-                            /blog/
+                            /{postType === 'interview' ? 'resources/interviews' : postType === 'ranking' ? 'resources/rankings' : 'resources/articles'}/
                         </div>
                         <input
                             value={data.slug || ''}
-                            onChange={(e) => onChange('slug', e.target.value)}
+                            onChange={(e) => { setSlugManuallyEdited(true); onChange('slug', e.target.value); }}
                             placeholder="url-slug-here"
                             className="flex-1 px-4 py-2.5 text-sm text-gray-600 focus:outline-none focus:bg-gray-50/30 font-medium transition-colors"
                         />
@@ -191,32 +208,11 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
                 <h3 className="font-bold text-gray-900 text-lg mb-6">Taxonomy</h3>
 
-                {/* Core Categories */}
+                {/* Categories — unified dropdown */}
                 <div className="mb-6">
-                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-2.5 block">Core Categories</label>
-                    <div className="flex flex-wrap gap-2 mb-4">
-                        {categories.map((c) => {
-                            const selected = (data.categories ?? []).includes(c.slug);
-                            return (
-                                <button
-                                    key={c.slug}
-                                    type="button"
-                                    onClick={() => toggleCategory(c.slug)}
-                                    className={`text-xs px-3 py-1.5 rounded-lg font-bold border transition-all ${selected
-                                        ? 'bg-gray-900 text-white border-gray-900'
-                                        : 'bg-white text-gray-500 border-gray-200 hover:border-gray-400'
-                                        }`}
-                                >
-                                    {c.label}
-                                </button>
-                            );
-                        })}
-                    </div>
+                    <label className="text-sm font-bold text-gray-800 mb-2 block tracking-tight">Categories</label>
 
-                    {/* Custom / Extra Categories */}
-                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-2.5 block">Custom Categories</label>
-
-                    {/* Dropdown to pick from existing custom DB categories */}
+                    {/* Single dropdown for all categories */}
                     <div className="relative mb-2" ref={customDropdownRef}>
                         <button
                             type="button"
@@ -224,57 +220,55 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                             className="w-full flex items-center justify-between gap-2 border border-gray-100 rounded-xl px-4 py-2.5 text-sm text-gray-500 font-medium hover:border-gray-300 transition"
                         >
                             <span>
-                                {extraDbCategories.filter(c => (data.categories ?? []).includes(c.slug)).length > 0
-                                    ? `${extraDbCategories.filter(c => (data.categories ?? []).includes(c.slug)).length} selected`
-                                    : 'Select custom category…'}
+                                {(data.categories ?? []).length > 0
+                                    ? `${(data.categories ?? []).length} selected`
+                                    : 'Select categories…'}
                             </span>
                             <ChevronDown size={14} className={`text-gray-400 shrink-0 transition-transform ${customDropdownOpen ? 'rotate-180' : ''}`} />
                         </button>
 
                         {customDropdownOpen && (
-                            <div className="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-20 max-h-48 overflow-y-auto">
-                                {extraDbCategories.length === 0 ? (
-                                    <p className="px-4 py-3 text-xs text-gray-400">No custom categories yet. Create one below.</p>
-                                ) : (
-                                    extraDbCategories.map((cat) => {
-                                        const isSelected = (data.categories ?? []).includes(cat.slug);
-                                        return (
-                                            <button
-                                                key={cat.slug}
-                                                type="button"
-                                                onClick={() => { toggleCategory(cat.slug); setCustomDropdownOpen(false); }}
-                                                className={`w-full text-left px-4 py-2.5 text-xs font-semibold transition hover:bg-gray-50 flex items-center justify-between gap-2 ${isSelected ? 'text-panda-green bg-emerald-50/50' : 'text-gray-700'}`}
-                                            >
-                                                {cat.name}
-                                                {isSelected && <span className="text-[10px] bg-panda-green text-white px-1.5 py-0.5 rounded-full font-bold">✓</span>}
-                                            </button>
-                                        );
-                                    })
-                                )}
+                            <div className="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-20 max-h-60 overflow-y-auto">
+                                {allCategories.map((cat) => {
+                                    const isSelected = (data.categories ?? []).includes(cat.slug);
+                                    return (
+                                        <button
+                                            key={cat.slug}
+                                            type="button"
+                                            onClick={() => toggleCategory(cat.slug)}
+                                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold transition hover:bg-gray-50 flex items-center justify-between gap-2 ${isSelected ? 'text-panda-green bg-emerald-50/50' : 'text-gray-700'}`}
+                                        >
+                                            <span>{cat.label}{cat.isCore ? ' (core)' : ''}</span>
+                                            {isSelected && <span className="text-[10px] bg-panda-green text-white px-1.5 py-0.5 rounded-full font-bold">✓</span>}
+                                        </button>
+                                    );
+                                })}
+
+                                {/* Create new category inline */}
+                                <div className="border-t border-gray-100 px-4 py-2.5 flex items-center gap-2">
+                                    <Plus size={14} className="text-gray-400 shrink-0" />
+                                    <input
+                                        value={newCategory}
+                                        onChange={(e) => setNewCategory(e.target.value)}
+                                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomCategory(); } }}
+                                        placeholder="Create new category…"
+                                        className="flex-1 text-xs bg-transparent focus:outline-none text-gray-700 placeholder-gray-300 font-medium"
+                                        onClick={(e) => e.stopPropagation()}
+                                    />
+                                    <button type="button" onClick={addCustomCategory} className="text-gray-400 hover:text-panda-green transition text-xs font-bold">
+                                        Add
+                                    </button>
+                                </div>
                             </div>
                         )}
                     </div>
 
-                    {/* Input to create a brand-new custom category */}
-                    <div className="flex items-center gap-2 border border-gray-100 rounded-xl px-4 py-2.5 group focus-within:ring-1 focus-within:ring-panda-green/20">
-                        <input
-                            value={newCategory}
-                            onChange={(e) => setNewCategory(e.target.value)}
-                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomCategory(); } }}
-                            placeholder="Create new category…"
-                            className="flex-1 text-sm bg-transparent focus:outline-none text-gray-700 placeholder-gray-300 font-medium"
-                        />
-                        <button type="button" onClick={addCustomCategory} className="text-gray-400 hover:text-panda-green transition">
-                            <Plus size={18} />
-                        </button>
-                    </div>
-
-                    {/* Selected custom categories shown as removable chips */}
-                    {(data.categories ?? []).filter(s => !coreSlugSet.has(s)).length > 0 && (
+                    {/* Selected categories shown as removable chips */}
+                    {(data.categories ?? []).length > 0 && (
                         <div className="flex flex-wrap gap-2 mt-2.5">
-                            {(data.categories ?? []).filter(s => !coreSlugSet.has(s)).map((slug) => {
-                                const dbCat = extraDbCategories.find(c => c.slug === slug);
-                                const label = dbCat?.name ?? slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+                            {(data.categories ?? []).map((slug) => {
+                                const match = allCategories.find(c => c.slug === slug);
+                                const label = match?.label ?? slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
                                 return (
                                     <span key={slug} className="flex items-center gap-1.5 bg-emerald-50 text-panda-green border border-emerald-200 text-xs px-3 py-1.5 rounded-lg font-bold">
                                         {label}

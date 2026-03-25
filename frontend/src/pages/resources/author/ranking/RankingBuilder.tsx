@@ -1,8 +1,8 @@
-﻿import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import axios from 'axios';
-import AuthorNavbar from '../../../../components/layout/AuthorNavbar';
+import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import {
   createRanking, updateRanking, upsertRankingItems,
   fetchAuthorRankingById,
@@ -24,7 +24,7 @@ const CATEGORIES: { label: string; slug: string }[] = [
   { label: 'Workspace Culture', slug: 'workspace-culture' },
 ];
 
-// ── Types ─────────────────────────────────────────────────────────────────────
+// -- Types ---------------------------------------------------------------------
 
 interface CompanyResult {
   id: number;
@@ -47,9 +47,9 @@ interface DraftItem {
   badge: string;
 }
 
-// ── Helpers ────────────────────────────────────────────────────────────────────
+// -- Helpers --------------------------------------------------------------------
 
-// ── Component ──────────────────────────────────────────────────────────────────
+// -- Component ------------------------------------------------------------------
 
 export default function RankingBuilder() {
   const { getToken } = useAuth();
@@ -90,7 +90,7 @@ export default function RankingBuilder() {
   const setF = (k: keyof CreateRankingPayload, v: any) =>
     setForm((f) => ({ ...f, [k]: v }));
 
-  // Auto-generate slug from title (only when slug is still empty — i.e. new ranking)
+  // Auto-generate slug from title (only when slug is still empty � i.e. new ranking)
   useEffect(() => {
     if (!form.slug && form.title) {
       setF('slug',
@@ -99,7 +99,7 @@ export default function RankingBuilder() {
     }
   }, [form.title]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── Load existing data in edit mode ──────────────────────────────────────────
+  // -- Load existing data in edit mode ------------------------------------------
   useEffect(() => {
     if (!editId) return;
     (async () => {
@@ -155,7 +155,7 @@ export default function RankingBuilder() {
     })();
   }, [editId, getToken]);
 
-  // ── Close dropdown on outside click ──────────────────────────────────────────
+  // -- Close dropdown on outside click ------------------------------------------
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
@@ -166,7 +166,7 @@ export default function RankingBuilder() {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  // ── Debounced company search ──────────────────────────────────────────────────
+  // -- Debounced company search --------------------------------------------------
   const doSearch = useCallback(async (q: string) => {
     if (!q.trim()) { setCompanyResults([]); setShowDropdown(false); return; }
     setSearching(true);
@@ -339,15 +339,15 @@ export default function RankingBuilder() {
   if (loadingEdit) {
     return (
       <div className="min-h-screen bg-[#F3F1E4]">
-        <AuthorNavbar />
-        <div className="max-w-6xl mx-auto px-4 py-16 text-center text-gray-400">Loading ranking…</div>
+        <DashboardNavbar />
+        <div className="max-w-6xl mx-auto px-4 py-16 text-center text-gray-400">Loading ranking�</div>
       </div>
     );
   }
 
   return (
     <div className="min-h-screen bg-[#F3F1E4]">
-      <AuthorNavbar />
+      <DashboardNavbar />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Breadcrumb */}
@@ -367,7 +367,7 @@ export default function RankingBuilder() {
 
         {/* Content Section */}
         <div className="flex gap-6 flex-col lg:flex-row items-stretch">
-          {/* ── Main builder ──────────────────────────────────────────── */}
+          {/* -- Main builder -------------------------------------------- */}
           <div className="flex-1 min-w-0 flex flex-col">
             <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex-1 flex flex-col">
               <h2 className="font-bold text-gray-900 text-xl mb-1">Build Your Rankings</h2>
@@ -405,7 +405,7 @@ export default function RankingBuilder() {
                 </div>
               </div>
 
-              {/* ── Job Database Connector ─────────────────────────────── */}
+              {/* -- Job Database Connector ------------------------------- */}
               <div className="bg-[#F8F8F8] border border-gray-100 rounded-xl p-5 mb-6">
                 <h3 className="font-semibold text-gray-800 mb-1 text-sm">
                   Job Database Connector
@@ -459,7 +459,7 @@ export default function RankingBuilder() {
                 </div>
               </div>
 
-              {/* ── Ranking List ───────────────────────────────────────── */}
+              {/* -- Ranking List ----------------------------------------- */}
               <div className="flex-1 overflow-y-auto min-h-0">
                 <h3 className="font-semibold text-gray-800 mb-3 text-sm flex items-center gap-2">
                   Ranking List
@@ -506,7 +506,7 @@ export default function RankingBuilder() {
             </div>
           </div>
 
-          {/* ── Post Settings sidebar ─────────────────────────────────── */}
+          {/* -- Post Settings sidebar ----------------------------------- */}
           <div className="lg:w-[320px] shrink-0 w-full">
             <EditorSidebar
               data={sidebarData}

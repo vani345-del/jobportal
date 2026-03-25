@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import AuthorNavbar from '../../../../components/layout/AuthorNavbar';
+import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { fetchAuthorPosts, deletePost } from '../../services/authorService';
 import { fetchPublicRankings } from '../../services/resourceService';
 import type { Post } from '../../services/resourceService';
@@ -315,7 +315,7 @@ export default function AuthorRankingsPage() {
 
   return (
     <div className="min-h-screen bg-[#FDFCF7]">
-      <AuthorNavbar />
+      <DashboardNavbar />
 
       <main className="max-w-[1400px] mx-auto px-6 lg:px-8 py-8 lg:py-10">
 

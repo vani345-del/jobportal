@@ -1,7 +1,7 @@
-﻿import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import AuthorNavbar from '../../../../components/layout/AuthorNavbar';
+import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { fetchAuthorPosts, deletePost } from '../../services/authorService';
 import { fetchPublicArticles } from '../../services/resourceService';
 import type { Post } from '../../services/resourceService';
@@ -13,14 +13,14 @@ import {
 
 const DEFAULT_IMAGE = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1773031224/Frame_4577_1_1_hwot7d.png';
 
-// ── helpers ────────────────────────────────────────────────────────────────
+// -- helpers ----------------------------------------------------------------
 function fmtNum(n: number) {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
   if (n >= 1_000) return (n / 1_000).toFixed(1) + 'k';
   return String(n);
 }
 
-// ── Article Card (Horizontal) ──────────────────────────────────────────────
+// -- Article Card (Horizontal) ----------------------------------------------
 function ArticleCard({
   post,
   onDelete,
@@ -95,7 +95,7 @@ function ArticleCard({
   );
 }
 
-// ── Community Grid Card ───────────────────────────────────────────────────
+// -- Community Grid Card ---------------------------------------------------
 function CommunityGridCard({ post }: { post: Post }) {
   return (
     <div className="bg-white rounded-[20px] shadow-sm border border-gray-100 overflow-hidden hover:shadow-lg transition-all duration-300 group flex flex-col h-full">
@@ -137,7 +137,7 @@ function CommunityGridCard({ post }: { post: Post }) {
   );
 }
 
-// ── Trending Sidebar ──────────────────────────────────────────────────────
+// -- Trending Sidebar ------------------------------------------------------
 function TrendingArticles({ posts }: { posts: Post[] }) {
   return (
     <div className="sticky top-24">
@@ -171,7 +171,7 @@ function TrendingArticles({ posts }: { posts: Post[] }) {
   );
 }
 
-// ── Main Page ─────────────────────────────────────────────────────────────
+// -- Main Page -------------------------------------------------------------
 export default function AuthorArticlesPage() {
   const { getToken } = useAuth();
   const navigate = useNavigate();
@@ -230,7 +230,7 @@ export default function AuthorArticlesPage() {
 
   return (
     <div className="min-h-screen bg-[#F3F1E4]">
-      <AuthorNavbar />
+      <DashboardNavbar />
 
       <main className="max-w-[1400px] mx-auto px-6 lg:px-8 py-8 lg:py-10">
 
@@ -264,7 +264,7 @@ export default function AuthorArticlesPage() {
                 <div className="bg-white rounded-2xl border-2 border-dashed border-gray-100 p-16 text-center">
                   <p className="font-semibold text-gray-800 text-lg">No articles yet</p>
                   <button onClick={() => navigate('/author/resources/posts/new')} className="text-[#059669] font-semibold text-sm mt-2 hover:underline">
-                    Create your first post →
+                    Create your first post ?
                   </button>
                 </div>
               ) : (
@@ -284,7 +284,7 @@ export default function AuthorArticlesPage() {
               {/* Pagination */}
               {myTotalPages > 1 && (
                 <div className="flex items-center justify-between mt-8 text-sm text-gray-500 px-2 font-medium">
-                  <span>Showing {(myPage - 1) * LIMIT + 1}–{Math.min(myPage * LIMIT, myTotal)} of {myTotal}</span>
+                  <span>Showing {(myPage - 1) * LIMIT + 1}�{Math.min(myPage * LIMIT, myTotal)} of {myTotal}</span>
                   <div className="flex gap-2">
                     <button
                       disabled={myPage === 1}

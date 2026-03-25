@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import AuthorNavbar from '../../../../components/layout/AuthorNavbar';
+import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import {
   createInterview, updateInterview,
   fetchAuthorPostById, type CreatePostPayload,
@@ -179,7 +179,17 @@ function TextBlockEditor({ block, onChange, onDelete }: {
   block: ContentBlock; onChange: (b: ContentBlock) => void; onDelete: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const initializedRef = useRef(false);
   const exec = (cmd: string, val?: string) => { ref.current?.focus(); document.execCommand(cmd, false, val); };
+
+  // Set initial HTML only once on mount
+  useEffect(() => {
+    if (ref.current && !initializedRef.current && block.html) {
+      ref.current.innerHTML = block.html;
+      initializedRef.current = true;
+    }
+  }, []);
+
   return (
     <div className="border border-gray-200 rounded-lg overflow-hidden mb-2">
       <div className="flex items-center justify-between px-2 py-1 bg-blue-50 border-b border-gray-200">
@@ -196,7 +206,6 @@ function TextBlockEditor({ block, onChange, onDelete }: {
           empty:before:content-[attr(data-placeholder)] empty:before:text-gray-300 empty:before:pointer-events-none
           [&_strong]:font-bold [&_em]:italic [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-panda-green [&_a]:underline"
         onInput={() => onChange({ ...block, html: ref.current?.innerHTML ?? '' })}
-        dangerouslySetInnerHTML={{ __html: block.html ?? '' }}
       />
     </div>
   );
@@ -518,6 +527,15 @@ export default function InterviewBuilder() {
 
   const set = (k: keyof CreatePostPayload, v: any) => setForm((f) => ({ ...f, [k]: v }));
 
+  // Auto-generate slug from title
+  useEffect(() => {
+    if (isEditing) return;
+    if (!form.slug && form.title) {
+      const autoSlug = form.title.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-').slice(0, 200);
+      set('slug', autoSlug);
+    }
+  }, [form.title]);
+
   // ── Load existing post ──────────────────────────────────────────────────
   useEffect(() => {
     if (!isEditing) return;
@@ -678,7 +696,7 @@ export default function InterviewBuilder() {
   if (loadingPost) {
     return (
       <div className="min-h-screen bg-[#F3F1E4]">
-        <AuthorNavbar />
+        <DashboardNavbar />
         <div className="flex items-center justify-center h-[60vh]">
           <div className="text-center space-y-3">
             <div className="w-10 h-10 border-4 border-panda-green/30 border-t-panda-green rounded-full animate-spin mx-auto" />
@@ -693,7 +711,7 @@ export default function InterviewBuilder() {
 
   return (
     <div className="min-h-screen bg-[#F3F1E4]">
-      <AuthorNavbar />
+      <DashboardNavbar />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 

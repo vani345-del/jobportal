@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import AuthorNavbar from '../../../../components/layout/AuthorNavbar';
+import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { updatePost, fetchAuthorPostById, fetchAuthorPosts } from '../../services/authorService';
 import { uploadPostImage } from '../../services/cloudinaryService';
 import type { Post } from '../../services/resourceService';
@@ -19,7 +19,8 @@ function ToolBtn({ title, onClick, children }: { title: string; onClick: () => v
     <button
       type="button"
       title={title}
-      onMouseDown={(e) => { e.preventDefault(); onClick(); }}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
       className="w-7 h-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-600 hover:text-gray-900 transition text-xs font-bold"
     >
       {children}
@@ -127,11 +128,12 @@ export default function EditPost() {
 
   // ── Editor helpers ───────────────────────────────────────────────────────
   const exec = useCallback((cmd: string, value?: string) => {
-    editorRef.current?.focus();
     document.execCommand(cmd, false, value);
   }, []);
 
-  const insertHeading = (level: number) => exec('formatBlock', `h${level}`);
+  const insertHeading = useCallback((level: number) => {
+    document.execCommand('formatBlock', false, `<h${level}>`);
+  }, []);
 
   // ── Inline image insert ────────────────────────────────────────────────
   const handleInlineImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -238,7 +240,7 @@ export default function EditPost() {
   if (!loading && !post) {
     return (
       <div className="min-h-screen bg-[#F3F1E4]">
-        <AuthorNavbar />
+        <DashboardNavbar />
         <div className="max-w-xl mx-auto text-center py-32">
           <p className="text-gray-500 text-lg mb-3">{error || 'Post not found'}</p>
           <button onClick={() => navigate('/author/resources/posts')}
@@ -253,7 +255,7 @@ export default function EditPost() {
 
   return (
     <div className="min-h-screen bg-[#F3F1E4]">
-      <AuthorNavbar />
+      <DashboardNavbar />
 
       {/* Full-page overlay while loading — editor stays in DOM so ref is always valid */}
       {loading && (
@@ -326,9 +328,19 @@ export default function EditPost() {
                 <ToolBtn title="Align center" onClick={() => exec('justifyCenter')}><AlignCenter size={13} /></ToolBtn>
                 <ToolBtn title="Align right" onClick={() => exec('justifyRight')} ><AlignRight size={13} /></ToolBtn>
                 <div className="w-px h-5 bg-gray-200 mx-1" />
-                <ToolBtn title="Blockquote" onClick={() => exec('formatBlock', 'blockquote')}><Quote size={13} /></ToolBtn>
+                <ToolBtn title="Blockquote" onClick={() => exec('formatBlock', '<blockquote>')}><Quote size={13} /></ToolBtn>
                 <ToolBtn title="Divider" onClick={() => exec('insertHorizontalRule')}    ><Minus size={13} /></ToolBtn>
-                <ToolBtn title="Link" onClick={() => { const url = prompt('URL:'); if (url) exec('createLink', url); }}><Link2 size={13} /></ToolBtn>
+                <ToolBtn title="Link" onClick={() => {
+                  const sel = window.getSelection();
+                  const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).cloneRange() : null;
+                  const url = prompt('URL:');
+                  if (url && range) {
+                    editorRef.current?.focus();
+                    sel?.removeAllRanges();
+                    sel?.addRange(range);
+                    document.execCommand('createLink', false, url);
+                  }
+                }}><Link2 size={13} /></ToolBtn>
                 <ToolBtn title="Insert image" onClick={() => inlineImageRef.current?.click()}>
                   {insertingImage
                     ? <svg className="animate-spin" width={13} height={13} viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" /></svg>

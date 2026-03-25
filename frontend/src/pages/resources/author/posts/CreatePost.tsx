@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import AuthorNavbar from '../../../../components/layout/AuthorNavbar';
+import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { createPost, type CreatePostPayload } from '../../services/authorService';
 import { uploadPostImage } from '../../services/cloudinaryService';
 import {
@@ -18,7 +18,8 @@ function ToolBtn({ title, onClick, children }: { title: string; onClick: () => v
     <button
       type="button"
       title={title}
-      onMouseDown={(e) => { e.preventDefault(); onClick(); }}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
       className="w-7 h-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-600 hover:text-gray-900 transition text-xs font-bold"
     >
       {children}
@@ -67,11 +68,12 @@ export default function CreatePost() {
 
   // ── Editor helpers ───────────────────────────────────────────────────────
   const exec = useCallback((cmd: string, value?: string) => {
-    editorRef.current?.focus();
     document.execCommand(cmd, false, value);
   }, []);
 
-  const insertHeading = (level: number) => exec('formatBlock', `h${level}`);
+  const insertHeading = useCallback((level: number) => {
+    document.execCommand('formatBlock', false, `<h${level}>`);
+  }, []);
 
   // ── Inline image insert ──────────────────────────────────────────────────
   const handleInlineImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -172,7 +174,7 @@ export default function CreatePost() {
 
   return (
     <div className="min-h-screen bg-[#F3F1E4]">
-      <AuthorNavbar />
+      <DashboardNavbar />
 
       <div className="max-w-[1400px] mx-auto px-6 lg:px-8 py-6">
 
@@ -223,11 +225,18 @@ export default function CreatePost() {
                 <ToolBtn title="Align center" onClick={() => exec('justifyCenter')}><AlignCenter size={13} /></ToolBtn>
                 <ToolBtn title="Align right" onClick={() => exec('justifyRight')} ><AlignRight size={13} /></ToolBtn>
                 <div className="w-px h-5 bg-gray-200 mx-1" />
-                <ToolBtn title="Blockquote" onClick={() => exec('formatBlock', 'blockquote')}><Quote size={13} /></ToolBtn>
+                <ToolBtn title="Blockquote" onClick={() => exec('formatBlock', '<blockquote>')}><Quote size={13} /></ToolBtn>
                 <ToolBtn title="Horizontal rule" onClick={() => exec('insertHorizontalRule')}     ><Minus size={13} /></ToolBtn>
                 <ToolBtn title="Insert link" onClick={() => {
+                  const sel = window.getSelection();
+                  const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).cloneRange() : null;
                   const url = window.prompt('Enter URL:');
-                  if (url) exec('createLink', url);
+                  if (url && range) {
+                    editorRef.current?.focus();
+                    sel?.removeAllRanges();
+                    sel?.addRange(range);
+                    document.execCommand('createLink', false, url);
+                  }
                 }}><Link2 size={13} /></ToolBtn>
                 <ToolBtn title="Insert image" onClick={() => inlineImageRef.current?.click()}>
                   {insertingImage
@@ -259,6 +268,14 @@ export default function CreatePost() {
                   [&:empty]:before:content-[attr(data-placeholder)]
                   [&:empty]:before:text-gray-300
                   [&:empty]:before:pointer-events-none
+                  [&_h1]:text-3xl [&_h1]:font-bold [&_h1]:mt-4 [&_h1]:mb-2
+                  [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:mt-3 [&_h2]:mb-2
+                  [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:mt-3 [&_h3]:mb-1
+                  [&_blockquote]:border-l-4 [&_blockquote]:border-gray-300 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-gray-500 [&_blockquote]:my-3
+                  [&_a]:text-blue-600 [&_a]:underline
+                  [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2
+                  [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-2
+                  [&_li]:mb-1
                 "
                 style={{ wordBreak: 'break-word' }}
               />

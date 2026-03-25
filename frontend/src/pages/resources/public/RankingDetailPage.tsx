@@ -170,7 +170,7 @@ export default function RankingDetailPage() {
           authorId: String(p.authorId),
           year: p.year ?? undefined,
           viewCount: p.viewCount,
-          likeCount: p.likeCount,
+          likeCount: Number(p.likeCount ?? 0),
           publishedAt: p.publishedAt ?? undefined,
           items: (res.items ?? []).map((item) => ({
             position: item.position,

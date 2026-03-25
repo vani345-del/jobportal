@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import AuthorNavbar from '../../../../components/layout/AuthorNavbar';
+import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { fetchAuthorPosts, deletePost } from '../../services/authorService';
 import type { Post } from '../../services/resourceService';
 import {
@@ -134,7 +134,7 @@ export default function ContentLibrary() {
 
   return (
     <div className="min-h-screen bg-[#F3F1E4]">
-      <AuthorNavbar />
+      <DashboardNavbar />
 
       <div className="max-w-[1400px] mx-auto px-6 lg:px-8 py-8">
 

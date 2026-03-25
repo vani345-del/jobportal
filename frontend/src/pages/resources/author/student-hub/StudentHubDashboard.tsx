@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import AuthorNavbar from '../../../../components/layout/AuthorNavbar';
+import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { fetchStudentHub, fetchApplicationHistory } from '../../services/analyticsService';
 import { Users, Briefcase, TrendingUp, Activity } from 'lucide-react';
 
@@ -74,7 +74,7 @@ export default function StudentHubDashboard() {
           applicationCount: s.applications ?? 0,
           lastSeen: s.lastSeenDate ?? '',
         })));
-      } catch {/* no-op */}
+      } catch {/* no-op */ }
       setLoading(false);
     })();
   }, []);
@@ -96,7 +96,7 @@ export default function StudentHubDashboard() {
           status: a.status,
           appliedDate: a.appliedDate ?? '',
         })));
-      } catch {/* no-op */}
+      } catch {/* no-op */ }
     })();
   }, [tab]);
 
@@ -114,7 +114,7 @@ export default function StudentHubDashboard() {
 
   return (
     <div className="min-h-screen bg-[#F9FAFB]">
-      <AuthorNavbar />
+      <DashboardNavbar />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <h1 className="text-2xl font-bold text-gray-900 mb-6">Student Hub</h1>

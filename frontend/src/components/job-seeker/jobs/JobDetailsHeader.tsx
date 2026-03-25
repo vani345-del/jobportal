@@ -79,7 +79,7 @@ export default function JobDetailsHeader({
         if (!config) return null;
 
         return (
-            <span className={`px-3 py-1 rounded-full tefxt-xs font-bold border ${config.color}`}>
+            <span className={`px-3 py-1 rounded-full tenxt-xs font-bold border ${config.color}`}>
                 {config.label}
             </span>
         );

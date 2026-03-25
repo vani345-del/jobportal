@@ -600,7 +600,7 @@ export default function InterviewDetailPage() {
         setPost(res.post);
         setComments(res.comments ?? []);
         setLiked((res as any).liked ?? false);
-        setLikeCount(res.post.likeCount ?? 0);
+        setLikeCount(Number(res.post.likeCount ?? 0));
         setFollowing((res as any).following ?? false);
         setFollowersCount((res as any).followersCount ?? 0);
         const relRes = await fetchPublicInterviews({ limit: 5, page: 1 });
