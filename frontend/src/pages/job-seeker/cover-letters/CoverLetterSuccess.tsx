@@ -188,7 +188,7 @@ export const CoverLetterSuccess: React.FC = () => {
                 <p className="text-center text-gray-500 mb-10">
                     You're all set to apply with confidence for the{' '}
                     <span className="font-semibold text-emerald-600">
-                        {coverLetter?.title || coverLetter?.job_title || 'Your Role'}
+                        {coverLetter?.job_title || 'Your Role'}
                     </span>
                     {' '}role
                 </p>

@@ -69,12 +69,6 @@ const isSystemDefaultResumeName = (value?: string | null): boolean => {
     return !normalized || normalized === 'my resume' || normalized === 'new resume' || normalized === 'untitled resume';
 };
 
-const isLegacyRoleBasedFileName = (fileName?: string | null, roleName?: string | null): boolean => {
-    const normalizedFileName = normalizeDefaultNameSegment(fileName);
-    const normalizedRoleName = normalizeDefaultNameSegment(roleName);
-    return !!normalizedFileName && !!normalizedRoleName && normalizedFileName === normalizedRoleName;
-};
-
 const isInvalidResumeFileNameValue = (value?: string | null): boolean => {
     const raw = (value || '').trim();
     if (!raw) return true;

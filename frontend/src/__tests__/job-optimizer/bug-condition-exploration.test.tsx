@@ -44,7 +44,6 @@ import jobOptimizerReducer, {
     setJobContext,
     setSelectedResumeId,
     setSelectedTemplateId,
-    optimizeResume,
     type JobOptimizerState,
 } from '../../store/slices/resume-builder/jobOptimizerSlice';
 import myJobsReducer from '../../store/slices/myJobsSlice';
