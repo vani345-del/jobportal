@@ -226,8 +226,9 @@ export default function JobCard({ job }: JobCardProps) {
         if (days === 1) return '1d ago';
         if (days < 7) return `${days}d ago`;
         const weeks = Math.floor(days / 7);
-        if (weeks < 4) return `${weeks}w ago`;
+        if (weeks < 5) return `${weeks}w ago`;
         const months = Math.floor(days / 30);
+        if (months < 1) return `${weeks}w ago`;
         return `${months}mo ago`;
     };
 
@@ -546,7 +547,7 @@ export default function JobCard({ job }: JobCardProps) {
                                         handleCreateAIResume(e);
                                     }
                                 }}
-                                className={`h-10 px-5 rounded-xl border text-sm font-bold flex items-center gap-2 transition-all ${existingResumeId
+                                className={`h-10 px-5 rounded-xl border text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 ${existingResumeId
                                     ? 'border-emerald-500 text-emerald-600 hover:bg-emerald-50'
                                     : 'border-[#8B5CF6] text-[#8B5CF6] hover:bg-purple-50'
                                     }`}
@@ -569,8 +570,8 @@ export default function JobCard({ job }: JobCardProps) {
                                 }}
                                 disabled={isOpeningCoverLetter && !existingCoverLetterId}
                                 className={`h-9 px-3 sm:px-4 rounded-lg border text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 shadow-sm ${existingCoverLetterId
-                                        ? 'border-emerald-500 text-emerald-600 hover:bg-emerald-50'
-                                        : `border-[#059669] text-[#059669] ${isOpeningCoverLetter ? 'cursor-wait opacity-70' : 'hover:bg-green-50'}`
+                                    ? 'border-emerald-500 text-emerald-600 hover:bg-emerald-50'
+                                    : `border-[#059669] text-[#059669] ${isOpeningCoverLetter ? 'cursor-wait opacity-70' : 'hover:bg-green-50'}`
                                     }`}
                             >
                                 {existingCoverLetterId ? (

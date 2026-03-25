@@ -172,7 +172,7 @@ export const AtsReportPage: React.FC = () => {
                                 )}
                                 <p className="text-sm font-bold text-emerald-700 text-center">{scoreLabel(meta.score)}</p>
                                 <p className="text-[11px] text-gray-500 text-center">{scoreMsg(meta.score)}</p>
-                                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold bg-red-50 text-red-700 border border-red-200 rounded-full px-2.5 py-1">
+                                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold bg-red-50 text-red-700 border border-red-200 rounded-full px-2.5 py-1 max-w-full text-center break-words">
                                     📄 {meta.resume_name}
                                 </span>
                             </div>
