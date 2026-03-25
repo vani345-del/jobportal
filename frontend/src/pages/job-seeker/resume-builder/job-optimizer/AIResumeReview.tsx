@@ -7,6 +7,7 @@ import {
     selectSelectedResumeId,
     selectOptimizedResumeId,
     selectReusedExistingOptimization,
+    selectSourceResumeSnapshot,
 } from '../../../../store/slices/resume-builder/jobOptimizerSlice';
 import type { RootState } from '../../../../store';
 import { resumeBuilderApi, type Resume } from '../api/resumeBuilderApi';
@@ -146,6 +147,7 @@ function resumeToText(resume: Resume): string {
     const parts: string[] = [
         resume.headline || '',
         resume.about || '',
+        resume.parsed_text || '',
     ];
 
     for (const exp of resume.experiences || []) {
@@ -422,6 +424,7 @@ export const AIResumeReview: React.FC = () => {
     const selectedResumeId = useSelector((state: RootState) => selectSelectedResumeId(state));
     const optimizedResumeId = useSelector((state: RootState) => selectOptimizedResumeId(state));
     const reusedExistingOptimization = useSelector((state: RootState) => selectReusedExistingOptimization(state));
+    const sourceResumeSnapshot = useSelector((state: RootState) => selectSourceResumeSnapshot(state));
 
     // Local state
     const [sourceResume, setSourceResume] = useState<Resume | null>(null);
@@ -450,13 +453,28 @@ export const AIResumeReview: React.FC = () => {
                     return;
                 }
 
-                const [sourceRes, optimizedRes] = await Promise.all([
-                    resumeBuilderApi.fetchResume(selectedResumeId, token),
-                    resumeBuilderApi.fetchResume(optimizedResumeId, token),
-                ]);
-
-                setSourceResume(sourceRes.data.data);
+                // Fetch optimized resume (required)
+                const optimizedRes = await resumeBuilderApi.fetchResume(optimizedResumeId, token);
                 setOptimizedResume(optimizedRes.data.data);
+
+                // Fetch source resume (optional - may have been deleted after optimization)
+                if (selectedResumeId !== optimizedResumeId) {
+                    try {
+                        const sourceRes = await resumeBuilderApi.fetchResume(selectedResumeId, token);
+                        setSourceResume(sourceRes.data.data);
+                    } catch (srcErr: any) {
+                        // Source resume was deleted (e.g. uploaded file cleaned up after optimization)
+                        // Use the Redux snapshot captured before optimization started
+                        if (sourceResumeSnapshot) {
+                            setSourceResume(sourceResumeSnapshot);
+                        } else {
+                            // Last resort: use optimized as both
+                            setSourceResume(optimizedRes.data.data);
+                        }
+                    }
+                } else {
+                    setSourceResume(sourceResumeSnapshot || optimizedRes.data.data);
+                }
             } catch (err: any) {
                 console.error('Failed to fetch resumes for review:', err);
                 setError(err.message || 'Failed to load resume data');

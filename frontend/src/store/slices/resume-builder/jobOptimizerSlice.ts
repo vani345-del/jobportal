@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
-import { resumeBuilderApi, type OptimizeResumeDto, type ResumeListItem } from '../../../pages/job-seeker/resume-builder/api/resumeBuilderApi';
+import { resumeBuilderApi, type OptimizeResumeDto, type ResumeListItem, type Resume } from '../../../pages/job-seeker/resume-builder/api/resumeBuilderApi';
 
 // Types
 export interface JobContext {
@@ -22,6 +22,7 @@ export interface JobOptimizerState {
     uploadStatus: 'idle' | 'uploading' | 'succeeded' | 'failed';
     uploadError: string | null;
     reusedExistingOptimization: boolean;
+    sourceResumeSnapshot: Resume | null;
 }
 
 const initialState: JobOptimizerState = {
@@ -37,6 +38,7 @@ const initialState: JobOptimizerState = {
     uploadStatus: 'idle',
     uploadError: null,
     reusedExistingOptimization: false,
+    sourceResumeSnapshot: null,
 };
 
 // Async thunks
@@ -126,6 +128,9 @@ const jobOptimizerSlice = createSlice({
             state.uploadError = null;
             state.uploadStatus = 'idle';
         },
+        setSourceResumeSnapshot: (state, action: PayloadAction<Resume | null>) => {
+            state.sourceResumeSnapshot = action.payload;
+        },
         resetJobOptimizer: () => initialState,
     },
     extraReducers: (builder) => {
@@ -206,6 +211,7 @@ export const {
     optimizationSucceeded,
     optimizationFailed,
     clearUploadError,
+    setSourceResumeSnapshot,
     resetJobOptimizer,
 } = jobOptimizerSlice.actions;
 
@@ -234,5 +240,7 @@ export const selectUploadError = (state: { jobOptimizer: JobOptimizerState }) =>
     state.jobOptimizer.uploadError;
 export const selectReusedExistingOptimization = (state: { jobOptimizer: JobOptimizerState }) =>
     state.jobOptimizer.reusedExistingOptimization;
+export const selectSourceResumeSnapshot = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.sourceResumeSnapshot;
 
 export default jobOptimizerSlice.reducer;

@@ -142,6 +142,7 @@ export class ResumeBuilderService {
                     status: resume.status || 'draft',
                     is_manual: resume.is_manual || false,
                     is_default: resume.is_default || false,
+                    file_name: resume.file_name || null,
                 };
             })
         );
@@ -1055,12 +1056,16 @@ export class ResumeBuilderService {
             });
 
             const htmlFragments: string[] = [];
+            // Check if the only category is the generic "Skills" (i.e. uncategorized)
+            const isOnlyGenericCategory = categoryMap.size === 1 && categoryMap.has('Skills');
+
             for (const [category, groupedSkills] of categoryMap.entries()) {
-                const hasRatings = groupedSkills.some(s => s.proficiency != null);
+                // Treat proficiency of 0 as no rating (AI sets 0 by default)
+                const hasRatings = groupedSkills.some(s => s.proficiency != null && s.proficiency > 0);
 
                 if (hasRatings) {
                     const ratedItems = groupedSkills
-                        .filter(s => s.proficiency != null && s.skill?.name)
+                        .filter(s => s.proficiency != null && s.proficiency > 0 && s.skill?.name)
                         .map(s => `
                             <div class="skill-item">
                                 <span class="skill-name">${s.skill?.name || ''}</span>
@@ -1071,7 +1076,7 @@ export class ResumeBuilderService {
                         .join('');
 
                     const unrated = groupedSkills
-                        .filter(s => s.proficiency == null && s.skill?.name)
+                        .filter(s => (s.proficiency == null || s.proficiency === 0) && s.skill?.name)
                         .map(s => s.skill?.name || '')
                         .filter(Boolean);
                     const unratedHtml = unrated.length > 0
@@ -1092,10 +1097,18 @@ export class ResumeBuilderService {
                         .filter(Boolean)
                         .join(', ');
                     if (skillNames) {
-                        htmlFragments.push(`
+                        // If only generic "Skills" category, show comma-separated without label
+                        if (isOnlyGenericCategory) {
+                            htmlFragments.push(`
+                            <div class="skill-category-group">
+                                <span class="skill-category-inline">${skillNames}</span>
+                            </div>`);
+                        } else {
+                            htmlFragments.push(`
                             <div class="skill-category-group">
                                 <span class="skill-category-inline"><strong>${category}:</strong> ${skillNames}</span>
                             </div>`);
+                        }
                     }
                 }
             }

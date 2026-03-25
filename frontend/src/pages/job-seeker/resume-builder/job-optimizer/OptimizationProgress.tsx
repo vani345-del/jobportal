@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
@@ -12,9 +12,11 @@ import {
     selectOptimizedResumeId,
     selectReusedExistingOptimization,
     setError,
+    setSourceResumeSnapshot,
 } from '../../../../store/slices/resume-builder/jobOptimizerSlice';
 import type { AppDispatch, RootState } from '../../../../store';
 import { GeneratingAnimation } from '../../cover-letters/components/GeneratingAnimation';
+import { resumeBuilderApi } from '../api/resumeBuilderApi';
 
 const OPTIMIZATION_STEPS = [
     {
@@ -56,13 +58,22 @@ export const OptimizationProgress: React.FC = () => {
     const [completedSteps, setCompletedSteps] = useState<number[]>([]);
     const [progress, setProgress] = useState(0);
     const [localOptimizedId, setLocalOptimizedId] = useState<number | null>(null);
+    const optimizationTriggeredRef = useRef(false);
+    const [guardReady, setGuardReady] = useState(false);
 
-    // Navigation guards
+    // Delay the navigation guard so Redux state has time to propagate
     useEffect(() => {
+        const timer = setTimeout(() => setGuardReady(true), 300);
+        return () => clearTimeout(timer);
+    }, []);
+
+    // Navigation guards — only run after guard is ready
+    useEffect(() => {
+        if (!guardReady) return;
         if (!jobContext || !selectedResumeId || !selectedTemplateId) {
             navigate('/resume-builder/job-optimizer/input');
         }
-    }, [jobContext, selectedResumeId, selectedTemplateId, navigate]);
+    }, [guardReady, jobContext, selectedResumeId, selectedTemplateId, navigate]);
 
     // Progress through steps — NO dependency on completedSteps to avoid reset
     useEffect(() => {
@@ -113,6 +124,16 @@ export const OptimizationProgress: React.FC = () => {
                     dispatch(setError('Authentication required'));
                     return;
                 }
+
+                // Fetch and store source resume snapshot before optimization
+                // (source may be deleted during optimization if it's an uploaded file)
+                try {
+                    const sourceRes = await resumeBuilderApi.fetchResume(selectedResumeId, token);
+                    dispatch(setSourceResumeSnapshot(sourceRes.data.data));
+                } catch {
+                    // Non-critical: review page will still work with fallback
+                }
+
                 const result = await dispatch(
                     optimizeResume({
                         dto: {
@@ -131,7 +152,8 @@ export const OptimizationProgress: React.FC = () => {
             }
         };
 
-        if (optimizationStatus === 'idle') {
+        if (optimizationStatus === 'idle' && !optimizationTriggeredRef.current) {
+            optimizationTriggeredRef.current = true;
             triggerOptimization();
         }
     }, []); // Run once on mount, like cover letter flow
@@ -147,25 +169,11 @@ export const OptimizationProgress: React.FC = () => {
             setTimeout(() => {
                 const resumeId = localOptimizedId || optimizedResumeId;
 
-                // Debug logging
-                console.log('🔍 Navigation Decision:', {
-                    source: jobContext?.source,
-                    sourceType: typeof jobContext?.source,
-                    isJobListing: jobContext?.source === 'job-listing',
-                    strictEqual: jobContext?.source === 'job-listing',
-                    looseEqual: jobContext?.source == 'job-listing',
-                    fullJobContext: JSON.stringify(jobContext),
-                });
-
                 // Job-match flow: go directly to success page
                 if (jobContext?.source === 'job-listing') {
-                    console.log('✅ Job-match flow detected - navigating to success page');
                     navigate(`/resume-builder/job-optimizer/success/${resumeId}`);
                 } else {
                     // Manual flow: go to review page first
-                    console.log('📝 Manual flow detected - navigating to review page');
-                    console.log('Source value:', jobContext?.source);
-                    console.log('Full context:', jobContext);
                     navigate('/resume-builder/job-optimizer/review');
                 }
             }, 1000);
@@ -178,6 +186,7 @@ export const OptimizationProgress: React.FC = () => {
         setCompletedSteps([]);
         setProgress(0);
         setLocalOptimizedId(null);
+        optimizationTriggeredRef.current = false;
 
         if (!jobContext || !selectedResumeId || !selectedTemplateId) {
             navigate('/resume-builder/job-optimizer/input');
@@ -237,6 +246,18 @@ export const OptimizationProgress: React.FC = () => {
 
         return errorStr;
     };
+
+    // Show loading spinner while waiting for Redux state to settle
+    if (!guardReady) {
+        return (
+            <div className="optimization-progress flex min-h-screen items-center justify-center bg-[#F3F1E4] px-4 py-4 sm:py-8">
+                <div className="text-center">
+                    <div className="mb-4 inline-block h-12 w-12 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600" />
+                    <p className="text-gray-600">Preparing optimization...</p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="optimization-progress flex min-h-screen items-center justify-center bg-[#F3F1E4] px-4 py-4 sm:py-8">

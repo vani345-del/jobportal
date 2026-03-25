@@ -155,6 +155,7 @@ export const JobMatchResults: React.FC = () => {
                 jobTitle: currentResult.jobTitle,
                 jobDescription: currentResult.jobDescription,
                 jobMatchResultId: currentResult.id,
+                trackedJobId: currentResult.jobId,
             },
         });
     };
@@ -350,7 +351,7 @@ export const JobMatchResults: React.FC = () => {
                         onClick={handleDownloadOptimized}
                         className="inline-flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white px-7 py-3 rounded-xl font-bold transition-all shadow-md hover:shadow-lg text-sm"
                     >
-                        <Download size={16} /> Download Optimized Resume
+                        <Download size={16} /> Personalized AI Resume
                     </button>
 
                     {/* Case 1 – manual paste: show Mark as Applied */}

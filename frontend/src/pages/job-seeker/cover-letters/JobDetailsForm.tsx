@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import { useNavigate } from 'react-router-dom';
+import { CheckCircle } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import {
     setJobDetails,
     setEntryPointSource,
+    setContextTrackedJobId,
     selectAutoPopulatedJobDetails,
     selectContextTrackedJobId,
     type JobDetails,
@@ -13,10 +15,21 @@ import {
 import { WizardNavigation } from './components/WizardNavigation';
 import { useWizardNavigation } from './hooks/useWizardNavigation';
 import { fetchMyJobById } from '../../../store/slices/myJobsSlice';
+import type { JobWithDetails } from '../../../store/slices/myJobsSlice';
 import type { AppDispatch } from '../../../store';
 import { coverLettersApi } from './api/coverLettersApi';
+import { SavedJobsTab } from './components/SavedJobsTab';
 
 const MAX_DESCRIPTION_LENGTH = 5000;
+
+type TabKey = 'paste' | 'saved';
+
+interface ExistingCoverLetterInfo {
+    id: number;
+    title: string;
+    companyName: string;
+    status: string;
+}
 
 export const JobDetailsForm: React.FC = () => {
     const dispatch = useDispatch<AppDispatch>();
@@ -36,6 +49,14 @@ export const JobDetailsForm: React.FC = () => {
     const [isContextMode, setIsContextMode] = useState(false);
     const [isHydratingJobDetails, setIsHydratingJobDetails] = useState(Boolean(contextTrackedJobId));
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Task 2.1: Tab state
+    const [activeTab, setActiveTab] = useState<TabKey>('paste');
+
+    // Task 2.2: Saved job selection state
+    const [selectedSavedJobId, setSelectedSavedJobId] = useState<number | null>(null);
+    const [existingCoverLetter, setExistingCoverLetter] = useState<ExistingCoverLetterInfo | null>(null);
+    const [isCheckingExisting, setIsCheckingExisting] = useState(false);
 
     // First preference: load from tracked cp.jobs row when available.
     useEffect(() => {
@@ -128,6 +149,74 @@ export const JobDetailsForm: React.FC = () => {
         }
     };
 
+    // Task 2.2: Saved job selection handler
+    const handleSavedJobSelect = async (job: JobWithDetails) => {
+        setSelectedSavedJobId(job.id);
+        setExistingCoverLetter(null);
+
+        // Populate form fields from the selected job
+        setFormData({
+            job_title: job.jobTitle || '',
+            company_name: job.companyName || '',
+            job_description: (job as any).jobDescription || '',
+        });
+
+        // Set contextTrackedJobId in wizard slice
+        dispatch(setContextTrackedJobId(job.id));
+
+        // If job description is missing from the list data, fetch full details
+        if (!(job as any).jobDescription) {
+            try {
+                const token = await getToken();
+                if (token) {
+                    const trackedJob = await dispatch(
+                        fetchMyJobById({ jobId: job.id, token })
+                    ).unwrap();
+                    setFormData({
+                        job_title: trackedJob.jobTitle || '',
+                        company_name: trackedJob.companyName || '',
+                        job_description: trackedJob.jobDescription || '',
+                    });
+                }
+            } catch (error) {
+                console.warn('Failed to fetch full job details:', error);
+            }
+        }
+
+        // Check for existing cover letter
+        setIsCheckingExisting(true);
+        try {
+            const token = await getToken();
+            if (token) {
+                const response = await coverLettersApi.fetchExistingByJob(job.id, token);
+                const data = response?.data?.data;
+                if (data?.exists && data.cover_letter) {
+                    setExistingCoverLetter({
+                        id: data.cover_letter.id,
+                        title: data.cover_letter.title,
+                        companyName: data.cover_letter.company_name,
+                        status: data.cover_letter.status,
+                    });
+                } else {
+                    setExistingCoverLetter(null);
+                }
+            }
+        } catch (error) {
+            console.warn('Could not check for existing cover letter:', error);
+            setExistingCoverLetter(null);
+        } finally {
+            setIsCheckingExisting(false);
+        }
+    };
+
+    // Task 2.2: Saved job deselection handler
+    const handleSavedJobDeselect = () => {
+        setSelectedSavedJobId(null);
+        setExistingCoverLetter(null);
+        setFormData({ job_title: '', company_name: '', job_description: '' });
+        dispatch(setContextTrackedJobId(null));
+    };
+
     const validateForm = (): boolean => {
         const newErrors: Partial<Record<keyof JobDetails, string>> = {};
 
@@ -162,11 +251,17 @@ export const JobDetailsForm: React.FC = () => {
         setIsSubmitting(true);
 
         try {
-            if (contextTrackedJobId) {
+            // Task 2.4: Ensure contextTrackedJobId is set when submitting with a saved job
+            if (selectedSavedJobId) {
+                dispatch(setContextTrackedJobId(selectedSavedJobId));
+            }
+
+            if (contextTrackedJobId || selectedSavedJobId) {
+                const jobIdToCheck = selectedSavedJobId || contextTrackedJobId;
                 const token = await getToken();
-                if (token) {
+                if (token && jobIdToCheck) {
                     const existingResponse = await coverLettersApi.fetchExistingByJob(
-                        contextTrackedJobId,
+                        jobIdToCheck,
                         token,
                     );
 
@@ -240,151 +335,214 @@ export const JobDetailsForm: React.FC = () => {
 
                 {/* Form Wrapper - keeps form centered even on ultra-wide */}
                 <div className="mx-auto max-w-4xl">
-                    <div className="rounded-xl bg-white p-6 sm:p-8 md:p-10 shadow-lg border border-gray-100">
-                        {isHydratingJobDetails && (
-                            <div className="mb-6 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
-                                <div className="flex items-center gap-3">
-                                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#10B981] border-t-transparent" />
-                                    <div>
-                                        <p className="text-sm font-semibold text-emerald-900">Loading your saved job details</p>
-                                        <p className="text-xs text-emerald-800">The form stays on this page while we fill the job description.</p>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        <div className="space-y-6">
-                            {/* Job Title */}
-                            <div>
-                                <label
-                                    htmlFor="job_title"
-                                    className="mb-2 block text-sm font-semibold text-gray-700"
-                                >
-                                    Job Title <span className="text-red-500">*</span>
-                                </label>
-                                <input
-                                    type="text"
-                                    id="job_title"
-                                    value={formData.job_title}
-                                    onChange={(e) => handleChange('job_title', e.target.value)}
-                                    disabled={isHydratingJobDetails}
-                                    className={`w-full rounded-lg border px-4 py-3 transition-all focus:outline-none focus:ring-2 ${errors.job_title
-                                        ? 'border-red-300 focus:ring-red-500'
-                                        : 'border-gray-300 focus:border-green-500 focus:ring-green-500'
-                                        }`}
-                                    placeholder="e.g., Senior Software Engineer"
-                                />
-                                {errors.job_title && (
-                                    <p className="mt-1 text-sm text-red-600">{errors.job_title}</p>
-                                )}
-                            </div>
-
-                            {/* Company Name */}
-                            <div>
-                                <label
-                                    htmlFor="company_name"
-                                    className="mb-2 block text-sm font-semibold text-gray-700"
-                                >
-                                    Company Name <span className="text-red-500">*</span>
-                                </label>
-                                <input
-                                    type="text"
-                                    id="company_name"
-                                    value={formData.company_name}
-                                    onChange={(e) => handleChange('company_name', e.target.value)}
-                                    disabled={isHydratingJobDetails}
-                                    className={`w-full rounded-lg border px-4 py-3 transition-all focus:outline-none focus:ring-2 ${errors.company_name
-                                        ? 'border-red-300 focus:ring-red-500'
-                                        : 'border-gray-300 focus:border-green-500 focus:ring-green-500'
-                                        }`}
-                                    placeholder="e.g., Google"
-                                />
-                                {errors.company_name && (
-                                    <p className="mt-1 text-sm text-red-600">
-                                        {errors.company_name}
-                                    </p>
-                                )}
-                            </div>
-
-                            {/* Job Description */}
-                            <div>
-                                <div className="mb-2 flex items-center justify-between">
-                                    <label
-                                        htmlFor="job_description"
-                                        className="text-sm font-semibold text-gray-700"
-                                    >
-                                        Job Description <span className="text-red-500">*</span>
-                                    </label>
-                                    <span
-                                        className={`text-xs font-medium ${isDescriptionTooLong
-                                            ? 'text-red-600'
-                                            : remainingChars < 1000
-                                                ? 'text-amber-600'
-                                                : 'text-gray-500'
-                                            }`}
-                                    >
-                                        {remainingChars.toLocaleString()} characters remaining
-                                    </span>
-                                </div>
-                                {isHydratingJobDetails ? (
-                                    <div className="w-full rounded-lg border border-gray-200 bg-gray-50 p-4">
-                                        <div className="mb-3 h-3 w-5/12 rounded bg-gray-200 animate-pulse" />
-                                        <div className="mb-2 h-3 w-full rounded bg-gray-200 animate-pulse" />
-                                        <div className="mb-2 h-3 w-11/12 rounded bg-gray-200 animate-pulse" />
-                                        <div className="mb-2 h-3 w-10/12 rounded bg-gray-200 animate-pulse" />
-                                        <div className="h-3 w-8/12 rounded bg-gray-200 animate-pulse" />
-                                    </div>
-                                ) : (
-                                    <textarea
-                                        id="job_description"
-                                        value={formData.job_description}
-                                        onChange={(e) =>
-                                            handleChange('job_description', e.target.value)
-                                        }
-                                        rows={12}
-                                        className={`w-full rounded-lg border px-4 py-3 transition-all focus:outline-none focus:ring-2 ${errors.job_description
-                                            ? 'border-red-300 focus:ring-red-500'
-                                            : 'border-gray-300 focus:border-green-500 focus:ring-green-500'
-                                            }`}
-                                        placeholder="Paste the full job description here..."
-                                    />
-                                )}
-                                {errors.job_description && (
-                                    <p className="mt-1 text-sm text-red-600">
-                                        {errors.job_description}
-                                    </p>
-                                )}
-                                <p className="mt-2 text-xs text-gray-500">
-                                    Include the full job description for best results. The AI will
-                                    analyze it to create a tailored cover letter. Maximum {MAX_DESCRIPTION_LENGTH.toLocaleString()} characters allowed.
-                                </p>
-                            </div>
-
-                            {/* Submit Button */}
-                            <div className="pt-4">
+                    <div className="rounded-xl bg-white shadow-lg border border-gray-100 overflow-hidden">
+                        {/* Task 2.1: Tab UI */}
+                        <div className="grid grid-cols-2 border-b border-gray-100">
+                            {([
+                                { key: 'paste' as TabKey, label: '📋 Paste Job Description' },
+                                { key: 'saved' as TabKey, label: '💼 Select Saved Job' },
+                            ]).map(tab => (
                                 <button
-                                    onClick={handleSubmit}
-                                    disabled={!isFormValid || isSubmitting || isHydratingJobDetails}
-                                    className={`w-full rounded-lg px-6 py-3 text-sm font-semibold transition-all ${isFormValid && !isSubmitting && !isHydratingJobDetails
-                                        ? 'bg-green-600 text-white hover:bg-green-700 shadow-md hover:shadow-lg'
-                                        : 'cursor-not-allowed bg-gray-300 text-gray-500'
+                                    key={tab.key}
+                                    onClick={() => setActiveTab(tab.key)}
+                                    className={`py-4 text-sm font-semibold transition-all ${activeTab === tab.key
+                                        ? 'text-emerald-600 border-b-2 border-emerald-500 bg-emerald-50/40'
+                                        : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
                                         }`}
                                 >
-                                    {isHydratingJobDetails ? (
-                                        <span className="inline-flex items-center gap-2">
-                                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-gray-500 border-t-transparent" />
-                                            Loading job details...
-                                        </span>
-                                    ) : isSubmitting ? (
-                                        <span className="inline-flex items-center gap-2">
-                                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                                            Generating...
-                                        </span>
-                                    ) : (
-                                        'Generate Cover Letter'
-                                    )}
+                                    {tab.label}
                                 </button>
-                            </div>
+                            ))}
+                        </div>
+
+                        <div className="p-6 sm:p-8 md:p-10">
+                            {/* Task 2.3: Existing cover letter banner */}
+                            {existingCoverLetter && (
+                                <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4">
+                                    <div className="flex items-start gap-3">
+                                        <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                                            <CheckCircle size={20} className="text-emerald-600" />
+                                        </div>
+                                        <div className="flex-1">
+                                            <p className="text-sm font-semibold text-emerald-800">You have already created a cover letter for this job.</p>
+                                            <p className="text-xs text-emerald-700 mt-1">
+                                                Cover Letter: {existingCoverLetter.title || `Cover Letter #${existingCoverLetter.id}`}
+                                            </p>
+                                            <div className="flex flex-wrap gap-2 mt-3">
+                                                <button
+                                                    onClick={() => navigate(`/cover-letters/editor/${existingCoverLetter.id}`)}
+                                                    className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors"
+                                                >
+                                                    View Cover Letter
+                                                </button>
+                                                <span className="self-center text-xs text-emerald-600">or continue below to create a new one</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {activeTab === 'saved' ? (
+                                /* Task 2.1: Saved Jobs tab content */
+                                <SavedJobsTab
+                                    onJobSelect={handleSavedJobSelect}
+                                    onJobDeselect={handleSavedJobDeselect}
+                                    selectedJobId={selectedSavedJobId}
+                                    isCheckingExisting={isCheckingExisting}
+                                />
+                            ) : (
+                                /* Paste tab: existing manual entry form */
+                                <>
+                                    {isHydratingJobDetails && (
+                                        <div className="mb-6 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
+                                            <div className="flex items-center gap-3">
+                                                <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#10B981] border-t-transparent" />
+                                                <div>
+                                                    <p className="text-sm font-semibold text-emerald-900">Loading your saved job details</p>
+                                                    <p className="text-xs text-emerald-800">The form stays on this page while we fill the job description.</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </>
+                            )}
+
+                            {/* Form fields - always visible so user can edit after selecting a saved job */}
+                            {(activeTab === 'paste' || selectedSavedJobId) && (
+                                <div className={`space-y-6 ${activeTab === 'saved' && selectedSavedJobId ? 'mt-6' : ''}`}>
+                                    {/* Job Title */}
+                                    <div>
+                                        <label
+                                            htmlFor="job_title"
+                                            className="mb-2 block text-sm font-semibold text-gray-700"
+                                        >
+                                            Job Title <span className="text-red-500">*</span>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            id="job_title"
+                                            value={formData.job_title}
+                                            onChange={(e) => handleChange('job_title', e.target.value)}
+                                            disabled={isHydratingJobDetails}
+                                            className={`w-full rounded-lg border px-4 py-3 transition-all focus:outline-none focus:ring-2 ${errors.job_title
+                                                ? 'border-red-300 focus:ring-red-500'
+                                                : 'border-gray-300 focus:border-green-500 focus:ring-green-500'
+                                                }`}
+                                            placeholder="e.g., Senior Software Engineer"
+                                        />
+                                        {errors.job_title && (
+                                            <p className="mt-1 text-sm text-red-600">{errors.job_title}</p>
+                                        )}
+                                    </div>
+
+                                    {/* Company Name */}
+                                    <div>
+                                        <label
+                                            htmlFor="company_name"
+                                            className="mb-2 block text-sm font-semibold text-gray-700"
+                                        >
+                                            Company Name <span className="text-red-500">*</span>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            id="company_name"
+                                            value={formData.company_name}
+                                            onChange={(e) => handleChange('company_name', e.target.value)}
+                                            disabled={isHydratingJobDetails}
+                                            className={`w-full rounded-lg border px-4 py-3 transition-all focus:outline-none focus:ring-2 ${errors.company_name
+                                                ? 'border-red-300 focus:ring-red-500'
+                                                : 'border-gray-300 focus:border-green-500 focus:ring-green-500'
+                                                }`}
+                                            placeholder="e.g., Google"
+                                        />
+                                        {errors.company_name && (
+                                            <p className="mt-1 text-sm text-red-600">
+                                                {errors.company_name}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Job Description */}
+                                    <div>
+                                        <div className="mb-2 flex items-center justify-between">
+                                            <label
+                                                htmlFor="job_description"
+                                                className="text-sm font-semibold text-gray-700"
+                                            >
+                                                Job Description <span className="text-red-500">*</span>
+                                            </label>
+                                            <span
+                                                className={`text-xs font-medium ${isDescriptionTooLong
+                                                    ? 'text-red-600'
+                                                    : remainingChars < 1000
+                                                        ? 'text-amber-600'
+                                                        : 'text-gray-500'
+                                                    }`}
+                                            >
+                                                {remainingChars.toLocaleString()} characters remaining
+                                            </span>
+                                        </div>
+                                        {isHydratingJobDetails ? (
+                                            <div className="w-full rounded-lg border border-gray-200 bg-gray-50 p-4">
+                                                <div className="mb-3 h-3 w-5/12 rounded bg-gray-200 animate-pulse" />
+                                                <div className="mb-2 h-3 w-full rounded bg-gray-200 animate-pulse" />
+                                                <div className="mb-2 h-3 w-11/12 rounded bg-gray-200 animate-pulse" />
+                                                <div className="mb-2 h-3 w-10/12 rounded bg-gray-200 animate-pulse" />
+                                                <div className="h-3 w-8/12 rounded bg-gray-200 animate-pulse" />
+                                            </div>
+                                        ) : (
+                                            <textarea
+                                                id="job_description"
+                                                value={formData.job_description}
+                                                onChange={(e) =>
+                                                    handleChange('job_description', e.target.value)
+                                                }
+                                                rows={12}
+                                                className={`w-full rounded-lg border px-4 py-3 transition-all focus:outline-none focus:ring-2 ${errors.job_description
+                                                    ? 'border-red-300 focus:ring-red-500'
+                                                    : 'border-gray-300 focus:border-green-500 focus:ring-green-500'
+                                                    }`}
+                                                placeholder="Paste the full job description here..."
+                                            />
+                                        )}
+                                        {errors.job_description && (
+                                            <p className="mt-1 text-sm text-red-600">
+                                                {errors.job_description}
+                                            </p>
+                                        )}
+                                        <p className="mt-2 text-xs text-gray-500">
+                                            Include the full job description for best results. The AI will
+                                            analyze it to create a tailored cover letter. Maximum {MAX_DESCRIPTION_LENGTH.toLocaleString()} characters allowed.
+                                        </p>
+                                    </div>
+
+                                    {/* Submit Button */}
+                                    <div className="pt-4">
+                                        <button
+                                            onClick={handleSubmit}
+                                            disabled={!isFormValid || isSubmitting || isHydratingJobDetails}
+                                            className={`w-full rounded-lg px-6 py-3 text-sm font-semibold transition-all ${isFormValid && !isSubmitting && !isHydratingJobDetails
+                                                ? 'bg-green-600 text-white hover:bg-green-700 shadow-md hover:shadow-lg'
+                                                : 'cursor-not-allowed bg-gray-300 text-gray-500'
+                                                }`}
+                                        >
+                                            {isHydratingJobDetails ? (
+                                                <span className="inline-flex items-center gap-2">
+                                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-gray-500 border-t-transparent" />
+                                                    Loading job details...
+                                                </span>
+                                            ) : isSubmitting ? (
+                                                <span className="inline-flex items-center gap-2">
+                                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                                                    Generating...
+                                                </span>
+                                            ) : (
+                                                'Generate Cover Letter'
+                                            )}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>

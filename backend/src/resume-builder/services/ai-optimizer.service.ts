@@ -85,20 +85,10 @@ export class AIOptimizerService {
         this.logger.log(`Starting resume optimization for user ${userId}`);
         this.logger.log(`Resume ID: ${dto.resume_id}, Template ID: ${dto.template_id}`);
 
-        if (dto.job_id) {
-            const existingOptimized = await this.findExistingOptimizedResumeForJob(userId, dto.job_id);
-
-            if (existingOptimized) {
-                this.logger.log(`Reusing existing optimized resume ${existingOptimized.id} for user ${userId} and job ${dto.job_id}`);
-                const reusedResume = await this.resumeBuilderService.getResumeById(userId, existingOptimized.id);
-                return { resume: reusedResume, reusedExisting: true };
-            }
-        }
-
         // Step 1: Fetch source resume content
         // Validates: Requirements 6.2, 3.4
         const sourceResume = await this.fetchSourceResume(userId, dto.resume_id);
-        this.logger.log(`Successfully fetched source resume for user ${userId}`);
+        this.logger.log(`Source resume ${sourceResume.id}: headline="${sourceResume.headline}", file_name="${sourceResume.file_name}", is_manual=${sourceResume.is_manual}`);
 
         // Step 2: Fetch template HTML
         // Validates: Requirements 6.3
@@ -179,9 +169,29 @@ export class AIOptimizerService {
             dto.template_id,
             dto.job_id,
             optimizedContent,
+            sourceResume,
         );
 
         this.logger.log(`Successfully created optimized resume ${newResume.id} for user ${userId}`);
+
+        // Clean up: If the source resume was an uploaded file (is_manual=true),
+        // delete it to avoid duplicate records. The optimized resume already
+        // carries the file_name and pdf_path from the source.
+        // Non-manual resumes (built in resume builder) are kept since the user
+        // may want to reuse them for other jobs.
+        if (sourceResume.is_manual && sourceResume.id !== newResume.id) {
+            try {
+                // If the source was the default resume, make the new one default
+                if (sourceResume.is_default) {
+                    newResume.is_default = true;
+                    await this.resumeRepository.save(newResume);
+                }
+                await this.resumeBuilderService.deleteResume(userId, sourceResume.id);
+                this.logger.log(`Deleted uploaded source resume ${sourceResume.id} to avoid duplicate`);
+            } catch (err) {
+                this.logger.warn(`Failed to delete uploaded source resume ${sourceResume.id}: ${err.message}`);
+            }
+        }
 
         return { resume: newResume, reusedExisting: false };
     }
@@ -283,12 +293,36 @@ export class AIOptimizerService {
         try {
             this.logger.log(`Calling OpenAI for resume optimization (attempt ${retryCount + 1}/${MAX_RETRIES})`);
 
-            const systemPrompt = `You are an expert ATS resume optimizer. Given a candidate's resume data (both structured fields and raw parsed text when available) and a target job description, rewrite and tailor the resume content so it maximises ATS keyword matching and relevance while staying truthful to the candidate's actual experience.
+            const systemPrompt = `You are an expert ATS resume optimizer. Given a candidate's resume data (both structured fields and raw parsed text when available) and a target job description, optimize the resume content for ATS keyword matching while staying strictly truthful to the candidate's actual experience.
+
+PARSING RULES (when extracting from parsed_text):
+- Extract ONLY sections that exist in the parsed_text: Experience, Skills, Projects, Certifications, Education, Publications
+- Do NOT generate or assume missing information
+- Do NOT add experiences, projects, skills, or certifications that are not in the source data
+- Maintain proper structured format for each section
+
+OPTIMIZATION RULES (what you CAN do):
+- Fix grammar mistakes and typos
+- Improve sentence clarity and readability
+- Convert informal text into professional resume bullet points
+- Enhance wording using standard resume keywords from the job description
+- Rephrase bullet points to emphasize skills that align with the target job
+- Add quantified metrics where the original text implies them (e.g. "managed team" → "Managed a cross-functional team")
+
+STRICT RESTRICTIONS (what you MUST NOT do):
+- Do NOT add new experiences, projects, or skills that don't exist in the source resume
+- Do NOT modify factual data (dates, numbers, company names, job titles, degree names)
+- Do NOT hallucinate or fabricate missing details
+- Do NOT invent achievements, metrics, or responsibilities not supported by the source data
+
+Example improvement:
+Before: "worked on ecommerce website using react and redux"
+After: "Developed an e-commerce web application using React and Redux, improving application performance and state management"
 
 Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure and field names:
 {
-  "headline": "string – Use the TARGET JOB TITLE provided in the user prompt. This should be the exact job title from the job posting (e.g. 'Senior Software Engineer', 'Product Manager', 'Full-Stack Developer'). MUST be 2-5 words maximum. NO pipes (|), NO commas, NO slashes, NO extra context beyond the job title itself. DO NOT use the candidate's current title or template name.",
-  "about": "string – 3-4 sentence professional summary with keywords from the job description",
+  "headline": "string – Use the TARGET JOB TITLE provided in the user prompt. MUST be 2-5 words maximum. NO pipes, commas, slashes. DO NOT use the candidate's current title.",
+  "about": "string – 3-4 sentence professional summary incorporating keywords from the job description, based on the candidate's actual experience",
   "personal_info": {
     "first_name": "string",
     "last_name": "string",
@@ -300,29 +334,29 @@ Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure
   },
   "experiences": [
     {
-      "company": "string – company name",
-      "role": "string – job title/role",
+      "company": "string – exact company name from source",
+      "role": "string – exact job title from source",
       "start_date": "YYYY-MM-DD",
       "end_date": "YYYY-MM-DD or empty string if current",
       "is_current": false,
-      "description": "string – bullet-pointed achievements using • character, one per line"
+      "description": "string – improved bullet points using • character, one per line"
     }
   ],
   "educations": [
     {
-      "institution": "string – school/university name",
-      "degree": "string – e.g. Bachelor of Science",
-      "field_of_study": "string – e.g. Computer Science",
+      "institution": "string – exact school name from source",
+      "degree": "string – exact degree from source",
+      "field_of_study": "string – exact field from source",
       "start_date": "YYYY-MM-DD",
       "end_date": "YYYY-MM-DD",
-      "description": "string – relevant coursework or achievements"
+      "description": "string – relevant coursework or achievements from source"
     }
   ],
   "skills": ["skill1", "skill2", "skill3"],
   "projects": [
     {
-      "name": "string – project name",
-      "description": "string – project description with technologies used",
+      "name": "string – exact project name from source",
+      "description": "string – improved project description",
       "url": "string – project URL or empty string",
       "start_date": "YYYY-MM-DD or empty string",
       "end_date": "YYYY-MM-DD or empty string"
@@ -330,8 +364,8 @@ Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure
   ],
   "certifications": [
     {
-      "name": "string – certification name",
-      "issuer": "string – issuing organization",
+      "name": "string – exact certification name from source",
+      "issuer": "string – exact issuing organization from source",
       "issue_date": "YYYY-MM-DD or empty string",
       "expiry_date": "YYYY-MM-DD or empty string",
       "credential_id": "string or empty string",
@@ -340,8 +374,8 @@ Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure
   ],
   "publications": [
     {
-      "title": "string – publication title",
-      "publisher": "string – journal/publisher name",
+      "title": "string – exact publication title from source",
+      "publisher": "string – exact publisher from source",
       "publication_date": "YYYY-MM-DD or empty string",
       "url": "string – URL or empty string",
       "description": "string – brief summary"
@@ -349,17 +383,15 @@ Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure
   ]
 }
 
-CRITICAL RULES:
-CRITICAL RULES:
-- Use EXACTLY the field names shown above. Do NOT rename fields (e.g. use "name" not "project_name" for projects, use "start_date"/"end_date" not "start_year"/"end_year" for educations, use "issue_date" not "year" for certifications).
-- All dates MUST be in YYYY-MM-DD format (e.g. "2023-06-15"). If only a year is known, use "YYYY-01-01". If unknown, use empty string "".
-- The "headline" field MUST be the TARGET JOB TITLE from the job posting, NOT the candidate's current title or template name.
-- Tailor headline, about, experience descriptions and skills to match the job description keywords.
-- Quantify achievements where possible.
-- If structured experiences/educations/projects/certifications/publications are provided, keep the same real-world facts (companies, job titles, degrees, etc.) but you may rewrite and improve the wording.
-- If these structured sections are empty but resumeContent.parsed_text is provided, EXTRACT the candidate's real history from parsed_text and populate experiences, educations, projects, certifications and publications accordingly. Do NOT invent jobs, degrees or credentials that are not supported by the parsed_text.
+FIELD NAME RULES:
+- Use EXACTLY the field names shown above. Do NOT rename fields.
+- All dates MUST be in YYYY-MM-DD format. If only a year is known, use "YYYY-01-01". If unknown, use empty string "".
+
+CONTENT RULES:
+- For EVERY experience entry, REWRITE the description bullet points to be more professional and incorporate relevant keywords from the job description. Keep the same facts but improve the wording.
+- Reorder skills to prioritize those mentioned in the job description. Only include skills the candidate actually has.
+- If structured sections are empty but resumeContent.parsed_text is provided, EXTRACT the candidate's real history from parsed_text. Do NOT invent anything not in the parsed_text.
 - For experience descriptions, format as bullet points starting with • character, one achievement per line.
-- Include relevant keywords from the job description naturally in descriptions.
 - Return ONLY the JSON object, nothing else.`;
 
             const userPrompt = `## Target Job
@@ -516,6 +548,7 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
         templateId: number,
         jobId: number | undefined,
         optimizedContent: OptimizedContent,
+        sourceResume?: Resume,
     ): Promise<Resume> {
         this.logger.log(`Creating new optimized resume for user ${userId} with template ${templateId}`);
 
@@ -533,6 +566,10 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             version: 1,
             completeness_percent: 0,
             status: 'completed',
+            // Copy file metadata from source resume (if uploaded)
+            file_name: sourceResume?.file_name || null,
+            pdf_path: sourceResume?.pdf_path || null,
+            parsed_text: sourceResume?.parsed_text || null,
         } as any);
 
         const savedResume = await this.resumeRepository.save(resume);
@@ -585,13 +622,23 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
         }));
 
         const normalizedSkills = (optimizedContent.skills || []).map((skill: any) =>
-            typeof skill === 'string' ? { name: skill, category: 'Skills', rating: 0 } : { name: skill.name || '', category: skill.category || 'Skills', rating: skill.rating || 0 }
+            typeof skill === 'string' ? { name: skill, category: null, rating: null } : { name: skill.name || '', category: skill.category || null, rating: skill.rating || null }
         );
 
         // Use the updateResume method to add experiences, educations, skills, projects, certifications
         const updateDto = {
             headline: optimizedContent.headline,
             about: optimizedContent.about,
+            personal_info: optimizedContent.personal_info ? {
+                first_name: optimizedContent.personal_info.first_name,
+                last_name: optimizedContent.personal_info.last_name,
+                email: optimizedContent.personal_info.email,
+                phone: optimizedContent.personal_info.phone,
+                linkedin: optimizedContent.personal_info.linkedin_url,
+                github: undefined,
+                website: optimizedContent.personal_info.website_url,
+                address: optimizedContent.personal_info.location,
+            } : undefined,
             experiences: normalizedExperiences,
             educations: normalizedEducations,
             skills: normalizedSkills,

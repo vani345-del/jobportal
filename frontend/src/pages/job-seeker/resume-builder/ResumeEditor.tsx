@@ -233,9 +233,9 @@ export const ResumeEditor: React.FC = () => {
             ? 'Saving changes...'
             : hasOpenOverlay
                 ? 'Complete the open dialog first...'
-            : isPreviewLoading
-                ? 'Updating preview...'
-                : null;
+                : isPreviewLoading
+                    ? 'Updating preview...'
+                    : null;
 
     // Hooks
     const { triggerSave, saveStatus } = useAutoSave({ debounceMs: 2000, enabled: !isLoading });
@@ -368,7 +368,6 @@ export const ResumeEditor: React.FC = () => {
                 const targetCompany = getTargetCompanyFromContext(location.state, resume);
                 const shouldApplyDefaultResumeName =
                     isSystemDefaultResumeName(resumeNameSource) ||
-                    isLegacyRoleBasedFileName(resumeNameSource, resolvedRoleName) ||
                     isInvalidResumeFileNameValue(resumeNameSource);
                 const resolvedResumeName = shouldApplyDefaultResumeName
                     ? buildDefaultResumeName(r.first_name || user.first_name, resolvedRoleName, targetCompany)
@@ -568,7 +567,7 @@ export const ResumeEditor: React.FC = () => {
                     // Prefer resume-own columns; fall back to user profile only if resume column is empty
                     first_name: r.first_name || user.first_name || '',
                     last_name: r.last_name || user.last_name || '',
-                        headline: resolveRoleHeadline(r.headline, user.current_position),
+                    headline: resolveRoleHeadline(r.headline, user.current_position),
                     phone: withCountryCode(r.mobile_no || user.contact_number || ''),
                     email: r.email || user.email || '',
                     linkedin: r.linkedin_url || user.linkedin_url || '',

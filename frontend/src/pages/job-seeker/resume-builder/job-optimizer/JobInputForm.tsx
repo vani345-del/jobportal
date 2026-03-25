@@ -14,6 +14,7 @@ import {
     selectUploadStatus,
     selectUploadError,
     clearUploadError,
+    resetJobOptimizer,
     type JobContext,
 } from '../../../../store/slices/resume-builder/jobOptimizerSlice';
 import { ensureJobTracking, fetchMyJobById } from '../../../../store/slices/myJobsSlice';
@@ -94,17 +95,9 @@ const JobInputForm: React.FC = () => {
     const trackedJobIdFromQuery = Number(searchParams.get('trackedJobId') || 0);
     const hasTrackedJobId = Number.isFinite(trackedJobIdFromQuery) && trackedJobIdFromQuery > 0;
     const jobMatchResultId = searchParams.get('jobMatchResultId');
-    const isFromJobCard = Boolean(searchParams.get('jobId') || hasTrackedJobId || jobMatchResultId);
-
-    // Debug logging
-    console.log('🔍 JobInputForm - Detection:', {
-        jobId: searchParams.get('jobId'),
-        trackedJobId: trackedJobIdFromQuery,
-        hasTrackedJobId,
-        jobMatchResultId,
-        isFromJobCard,
-        allParams: Object.fromEntries(searchParams.entries()),
-    });
+    const isFromJobMatch = Boolean(jobMatchResultId); // Only job-match flow (skips review page)
+    const isFromJobCard = Boolean(searchParams.get('jobId') || hasTrackedJobId); // Job card flow (shows review page)
+    const isFromAnyJobSource = isFromJobMatch || isFromJobCard; // Either flow
 
     // Redux
     const selectedJob = useSelector((state: RootState) => state.jobs?.selectedJob);
@@ -149,6 +142,11 @@ const JobInputForm: React.FC = () => {
             .replace(/[^a-z0-9]/g, '');
     }, []);
 
+    /* ── Reset optimizer state on mount to clear previous optimization data ── */
+    useEffect(() => {
+        dispatch(resetJobOptimizer());
+    }, [dispatch]);
+
     /* ── Fetch resumes on mount ── */
     useEffect(() => {
         (async () => {
@@ -163,10 +161,14 @@ const JobInputForm: React.FC = () => {
 
         const hydrate = async () => {
             const jobId = searchParams.get('jobId');
-            const stateData = location.state as { jobTitle?: string; jobDescription?: string; resumeId?: number } | null;
+            const stateData = location.state as { jobTitle?: string; jobDescription?: string; resumeId?: number; cpJobId?: number; trackedJobId?: number } | null;
             const stateTitle = stateData?.jobTitle || '';
             const stateDesc = stateData?.jobDescription || '';
             const stateResumeId = stateData?.resumeId;
+            const stateCpJobId = stateData?.cpJobId;
+            const stateTrackedJobId = stateData?.trackedJobId;
+
+            console.log('[JobInputForm] hydrate:', { isFromJobMatch, stateCpJobId, stateTrackedJobId, resolvedTrackedJobId });
 
             const initialTitle = stateTitle || (jobId && selectedJob ? (selectedJob.job_title || '') : '');
             const initialDescription = stateDesc || (jobId && selectedJob ? (selectedJob.job_description || '') : '');
@@ -184,23 +186,71 @@ const JobInputForm: React.FC = () => {
             }
 
             // Early Redux dispatch for job-match flow when data comes from location.state
-            if (isFromJobCard && (initialTitle || initialDescription)) {
+            if (isFromJobMatch && (initialTitle || initialDescription)) {
                 const ctx: JobContext = {
                     jobTitle: initialTitle,
                     jobDescription: initialDescription,
                     source: 'job-listing',
                     jobId: resolvedTrackedJobId || undefined,
                 };
-                console.log('🎯 Early Redux dispatch (location.state):', {
-                    isFromJobCard,
-                    hasData: Boolean(initialTitle || initialDescription),
-                    context: ctx,
-                });
                 dispatch(setJobContext(ctx));
             }
 
-            // For job-card entry: resolve cp.jobs tracking id, then hydrate missing fields from cp.jobs.
-            const needsTrackingResolution = isFromJobCard && (!resolvedTrackedJobId || !initialDescription.trim());
+            // For job-card/job-match entry: resolve cp.jobs tracking id, then hydrate missing fields from cp.jobs.
+            const hasCpJobId = Number.isFinite(parsedJobId) || (stateCpJobId && Number.isFinite(stateCpJobId));
+            const hasTrackedJobIdFromState = stateTrackedJobId && Number.isFinite(stateTrackedJobId);
+            const hasJobDataAlready = !!(initialTitle.trim() && initialDescription.trim());
+            const needsTrackingResolution = isFromAnyJobSource && (!resolvedTrackedJobId || !initialDescription.trim()) && (hasCpJobId || hasTrackedJobId);
+
+            // If we already have job data, resolve tracking without showing the blocking loader
+            // and immediately check for existing optimized resumes
+            if (hasJobDataAlready && !resolvedTrackedJobId && (hasTrackedJobIdFromState || hasCpJobId)) {
+                try {
+                    const token = await getToken();
+                    if (!token || !isMounted) return;
+
+                    let trackedId: number | null = null;
+
+                    // If we already have the tracked job ID from state (job-match flow), use it directly
+                    if (hasTrackedJobIdFromState) {
+                        trackedId = stateTrackedJobId as number;
+                        console.log('[JobInputForm] using trackedJobId from state:', trackedId);
+                    } else {
+                        // Otherwise resolve from cp.jobs ID
+                        const cpJobId = Number.isFinite(parsedJobId) ? parsedJobId : stateCpJobId;
+                        if (cpJobId && Number.isFinite(cpJobId)) {
+                            const tracked = await dispatch(
+                                ensureJobTracking({ jobId: cpJobId as number, token })
+                            ).unwrap();
+                            trackedId = Number(tracked?.id) || null;
+                            console.log('[JobInputForm] resolved trackedId from cpJobId:', trackedId);
+                        }
+                    }
+
+                    if (trackedId && isMounted) {
+                        setResolvedTrackedJobId(trackedId);
+                        // Check for existing optimized resume immediately
+                        try {
+                            const checkRes = await resumeBuilderApi.fetchExistingOptimizationByJob(trackedId, token);
+                            const checkData = checkRes.data?.data;
+                            console.log('[JobInputForm] existing check:', checkData?.exists, checkData?.resume?.id);
+                            if (isMounted && checkData?.exists && checkData.resume) {
+                                setExistingOptimization({
+                                    id: checkData.resume.id,
+                                    headline: checkData.resume.headline,
+                                    status: checkData.resume.status,
+                                });
+                            }
+                        } catch {
+                            // non-critical
+                        }
+                    }
+                } catch {
+                    // non-critical
+                }
+                return;
+            }
+
             if (!needsTrackingResolution) return;
 
             setIsHydratingJobContext(true);
@@ -210,9 +260,12 @@ const JobInputForm: React.FC = () => {
                 if (!token || !isMounted) return;
 
                 let trackedId = resolvedTrackedJobId;
-                if (!trackedId && Number.isFinite(parsedJobId)) {
+
+                // Resolve tracked job ID from cp.jobs ID (from jobId query param or location.state)
+                const cpJobId = Number.isFinite(parsedJobId) ? parsedJobId : stateCpJobId;
+                if (!trackedId && cpJobId && Number.isFinite(cpJobId)) {
                     const tracked = await dispatch(
-                        ensureJobTracking({ jobId: parsedJobId as number, token })
+                        ensureJobTracking({ jobId: cpJobId as number, token })
                     ).unwrap();
                     trackedId = Number(tracked?.id) || null;
                 }
@@ -238,18 +291,13 @@ const JobInputForm: React.FC = () => {
                 }
 
                 // Early Redux dispatch for job-match flow to persist data across navigation
-                if (isFromJobCard && trackedJob) {
+                if (isFromJobMatch && trackedJob) {
                     const ctx: JobContext = {
                         jobTitle: trackedJob.jobTitle || '',
                         jobDescription: trackedJob.jobDescription || '',
                         source: 'job-listing',
                         jobId: trackedId || undefined,
                     };
-                    console.log('🎯 Early Redux dispatch (tracked job):', {
-                        isFromJobCard,
-                        hasTrackedJob: Boolean(trackedJob),
-                        context: ctx,
-                    });
                     dispatch(setJobContext(ctx));
                 }
             } catch (error) {
@@ -266,7 +314,7 @@ const JobInputForm: React.FC = () => {
         return () => {
             isMounted = false;
         };
-    }, [searchParams, selectedJob, location.state, isFromJobCard, resolvedTrackedJobId, parsedJobId, dispatch, getToken]);
+    }, [searchParams, selectedJob, location.state, isFromJobMatch, isFromAnyJobSource, resolvedTrackedJobId, parsedJobId, dispatch, getToken]);
 
     /* ── Sync redux resume selection ── */
     useEffect(() => {
@@ -339,17 +387,9 @@ const JobInputForm: React.FC = () => {
         const ctx: JobContext = {
             jobTitle: jobTitle.trim(),
             jobDescription: jobDescription.trim(),
-            source: isFromJobCard ? 'job-listing' : 'manual',
+            source: isFromJobMatch ? 'job-listing' : 'manual', // Only job-match skips review page
             jobId: resolvedTrackedJobId || undefined,
         };
-
-        // Debug logging
-        console.log('🚀 Setting job context in handleNext:', {
-            isFromJobCard,
-            source: ctx.source,
-            jobId: ctx.jobId,
-            resolvedTrackedJobId,
-        });
 
         dispatch(setJobContext(ctx));
         dispatch(setSelectedResumeId(localSelectedResumeId));
@@ -467,8 +507,8 @@ const JobInputForm: React.FC = () => {
     }, [handleFileUpload]);
 
     const selectedResume = resumes.find((r: any) => r.id === localSelectedResumeId);
-    const shouldShowBlockingHydrationLoader = isFromJobCard && isHydratingJobContext && !jobDescription.trim();
-    const shouldShowMissingDescriptionError = isFromJobCard && !isHydratingJobContext && !jobDescription.trim();
+    const shouldShowBlockingHydrationLoader = isFromAnyJobSource && isHydratingJobContext && !jobDescription.trim();
+    const shouldShowMissingDescriptionError = isFromAnyJobSource && !isHydratingJobContext && !jobDescription.trim();
     const formatDate = (d: string) => {
         const dt = new Date(d);
         return dt.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -504,17 +544,27 @@ const JobInputForm: React.FC = () => {
                 )}
 
                 {existingOptimization && (
-                    <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <div>
-                            <p className="text-sm font-semibold text-emerald-800">You already created a tailored resume for this job.</p>
-                            <p className="text-xs text-emerald-700 mt-1">Resume: {existingOptimization.headline || `Resume #${existingOptimization.id}`} ({existingOptimization.status})</p>
+                    <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4">
+                        <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                                <CheckCircle size={20} className="text-emerald-600" />
+                            </div>
+                            <div className="flex-1">
+                                <p className="text-sm font-semibold text-emerald-800">You have already created a resume for this job.</p>
+                                <p className="text-xs text-emerald-700 mt-1">
+                                    Resume: {existingOptimization.headline || `Resume #${existingOptimization.id}`}
+                                </p>
+                                <div className="flex flex-wrap gap-2 mt-3">
+                                    <button
+                                        onClick={() => navigate(`/resume-builder/editor/${existingOptimization.id}`)}
+                                        className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors"
+                                    >
+                                        View Resume
+                                    </button>
+                                    <span className="self-center text-xs text-emerald-600">or continue below to create a new one</span>
+                                </div>
+                            </div>
                         </div>
-                        <button
-                            onClick={() => navigate(`/resume-builder/editor/${existingOptimization.id}`)}
-                            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors"
-                        >
-                            Open Existing Resume
-                        </button>
                     </div>
                 )}
 
@@ -645,7 +695,13 @@ const JobInputForm: React.FC = () => {
                                                     <div className="flex-1 min-w-0">
                                                         <div className="flex items-center gap-2">
                                                             <span className="font-semibold text-sm text-gray-900 truncate">
-                                                                {resume.headline || resume.file_name || 'Untitled Resume'}
+                                                                {(() => {
+                                                                    // Priority: file_name (stripped extension) > default format > headline
+                                                                    if (resume.file_name) {
+                                                                        return resume.file_name.replace(/\.(pdf|docx|doc)$/i, '');
+                                                                    }
+                                                                    return resume.headline || 'Untitled Resume';
+                                                                })()}
                                                             </span>
                                                             {isDefault && (
                                                                 <span className="text-[10px] font-bold text-green-600 bg-green-100 px-1.5 py-0.5 rounded uppercase tracking-wide flex-shrink-0">
@@ -858,7 +914,7 @@ const JobInputForm: React.FC = () => {
                         </div>
 
                         {/* ── Try an Example ── */}
-                        {!isFromJobCard && (
+                        {!isFromAnyJobSource && (
                             <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 sm:p-5 mb-8">
                                 <div className="flex items-start gap-3">
                                     <span className="text-xl mt-0.5">💡</span>

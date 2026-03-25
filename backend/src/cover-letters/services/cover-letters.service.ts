@@ -159,7 +159,7 @@ export class CoverLettersService {
                 jobId: dto.job_id ?? undefined,
                 jobDescription: dto.job_description,
                 bodyJson: fullContent,
-                status: 'draft',
+                status: 'completed',
             });
 
             await this.coverLetterRepo.save(coverLetter);
