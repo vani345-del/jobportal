@@ -94,7 +94,8 @@ export default function JobCard({ job }: JobCardProps) {
         const trackedJobId = tracked?.id ? Number(tracked.id) : null;
 
         const params = new URLSearchParams({
-            jobId: encodeId(numericId)
+            jobId: encodeId(numericId),
+            flow: 'tailored', // Signals this is a tailored-resume flow (skips review page)
         });
         if (trackedJobId) {
             params.set('trackedJobId', String(trackedJobId));

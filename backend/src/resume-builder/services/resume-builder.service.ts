@@ -365,16 +365,23 @@ export class ResumeBuilderService {
         for (const edu of educations) {
             let fosId: number | null = null;
             if (edu.field_of_study) {
-                let fos = await this.fieldOfStudyRepo.findOne({ where: { name: edu.field_of_study.trim() } });
-                if (!fos) {
-                    fos = this.fieldOfStudyRepo.create({
-                        name: edu.field_of_study.trim(),
-                        slug: edu.field_of_study.trim().toLowerCase().replace(/\s+/g, '-'),
-                        degree_id: 1, // Default degree
-                    });
-                    fos = await this.fieldOfStudyRepo.save(fos);
+                const trimmedFos = edu.field_of_study.trim();
+                const fosSlug = trimmedFos.toLowerCase().replace(/\s+/g, '-');
+
+                // Upsert - avoids duplicate key race condition (same pattern as skills)
+                await this.fieldOfStudyRepo
+                    .createQueryBuilder()
+                    .insert()
+                    .into('md.field_of_study')
+                    .values({ name: trimmedFos, slug: fosSlug, degree_id: 1 })
+                    .orIgnore() // ON CONFLICT DO NOTHING — row already exists, skip silently
+                    .execute();
+
+                // Fetch the row (guaranteed to exist after upsert)
+                const fos = await this.fieldOfStudyRepo.findOne({ where: { slug: fosSlug } });
+                if (fos) {
+                    fosId = fos.id;
                 }
-                fosId = fos.id;
             }
 
             if (edu.id && existingIds.includes(Number(edu.id))) {
@@ -412,6 +419,7 @@ export class ResumeBuilderService {
             }
         }
     }
+
 
     /**
      * Update skills for a resume

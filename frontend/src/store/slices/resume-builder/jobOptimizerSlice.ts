@@ -7,6 +7,10 @@ export interface JobContext {
     jobDescription: string;
     source: 'manual' | 'job-listing';
     jobId?: number;
+    /** Present when coming from the Job Match flow (jobMatchResultId in URL param) */
+    jobMatchResultId?: number;
+    /** True when coming from a job-card "Tailor Resume" button */
+    isTailoredResumeFlow?: boolean;
 }
 
 export interface JobOptimizerState {

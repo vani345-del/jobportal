@@ -100,13 +100,22 @@ export class JobMatchAiService {
         }
     }
 
+    private sanitizeText(text: string | null | undefined): string {
+        if (!text) return '';
+        // Remove null bytes and other control characters that break JSON
+        return text.replace(/\0/g, '').replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F]/g, '');
+    }
+
     private buildAnalysisPrompt(
         resumeText: string,
         jobTitle: string,
         jobDescription: string,
     ): string {
-        const truncatedResume = resumeText?.slice(0, 4000) || 'No resume text available';
-        const truncatedJD = jobDescription?.slice(0, 3000) || 'No job description available';
+        const sanitizedResume = this.sanitizeText(resumeText);
+        const sanitizedJD = this.sanitizeText(jobDescription);
+        
+        const truncatedResume = sanitizedResume.slice(0, 4000) || 'No resume text available';
+        const truncatedJD = sanitizedJD.slice(0, 3000) || 'No job description available';
 
         return `Analyze the following resume against the job description for the role: ${jobTitle}
 

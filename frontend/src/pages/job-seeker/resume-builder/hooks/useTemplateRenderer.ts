@@ -733,6 +733,24 @@ export const useTemplateRenderer = (
             renderedPreview: rendered.substring(0, 300),
         });
 
+        // If template doesn't have a {{projects}} placeholder but we have projects content,
+        // inject a projects section before </body> so users can see it
+        if (!templateHtml.includes('{{projects}}') && content?.projects && content.projects.length > 0) {
+            const projHtml = renderProjects(content.projects);
+            if (projHtml) {
+                const projSection = `
+                    <section data-section="projects">
+                        <h2>Projects</h2>
+                        ${projHtml}
+                    </section>`;
+                if (rendered.includes('</body>')) {
+                    rendered = rendered.replace('</body>', `${projSection}</body>`);
+                } else {
+                    rendered += projSection;
+                }
+            }
+        }
+
         // If template doesn't have a {{certifications}} placeholder but we have certifications content,
         // inject a certifications section before </body> so users can see it
         if (!templateHtml.includes('{{certifications}}') && content?.certifications && content.certifications.length > 0) {

@@ -11,6 +11,7 @@ import {
 } from '../../../../store/slices/resume-builder/jobOptimizerSlice';
 import type { RootState } from '../../../../store';
 import { resumeBuilderApi, type Resume } from '../api/resumeBuilderApi';
+import { jobMatchApi } from '../../../../services/jobMatchApi';
 
 /* ────────────────────── Stepper (matches existing flow) ────────────────────── */
 const StepIcon: React.FC<{ active: boolean; done?: boolean; label: string; icon: string }> = ({
@@ -151,13 +152,13 @@ function resumeToText(resume: Resume): string {
     ];
 
     for (const exp of resume.experiences || []) {
-        parts.push(exp.role || '', exp.company || '', exp.description || '');
+        parts.push(exp.job_role?.name || exp.role || '', exp.company_name || exp.company || '', exp.description || '');
     }
     for (const edu of resume.educations || []) {
-        parts.push(edu.degree || '', edu.institution || '', edu.field_of_study || '', edu.description || '');
+        parts.push(edu.degree || '', edu.institution || edu.school_name || '', edu.field_of_study?.name || edu.field_of_study || '', edu.description || '');
     }
     for (const proj of resume.projects || []) {
-        parts.push(proj.name || '', proj.description || '');
+        parts.push(proj.title || proj.name || '', proj.description || '');
     }
     for (const cert of resume.certifications || []) {
         parts.push(cert.name || '', cert.issuer || '');
@@ -176,7 +177,7 @@ function getSectionText(resume: Resume, section: 'summary' | 'experience' | 'ski
 
     if (section === 'experience') {
         return (resume.experiences || [])
-            .map((exp: any) => [exp.role || '', exp.company || '', exp.description || ''].join(' '))
+            .map((exp: any) => [exp.job_role?.name || exp.role || '', exp.company_name || exp.company || '', exp.description || ''].join(' '))
             .join(' ');
     }
 
@@ -188,12 +189,12 @@ function getSectionText(resume: Resume, section: 'summary' | 'experience' | 'ski
 
     if (section === 'education') {
         return (resume.educations || [])
-            .map((edu: any) => [edu.degree || '', edu.field_of_study || '', edu.institution || '', edu.description || ''].join(' '))
+            .map((edu: any) => [edu.degree || '', edu.field_of_study?.name || edu.field_of_study || '', edu.institution || edu.school_name || '', edu.description || ''].join(' '))
             .join(' ');
     }
 
     return (resume.projects || [])
-        .map((p: any) => [p.name || '', p.description || ''].join(' '))
+        .map((p: any) => [p.title || p.name || '', p.description || ''].join(' '))
         .join(' ');
 }
 
@@ -246,7 +247,7 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
         const optExp = optimized.experiences?.[i];
 
         if (optExp) {
-            const label = `${optExp.role || 'Role'} – ${optExp.company || 'Company'}`;
+            const label = `${optExp.job_role?.name || optExp.role || 'Role'} – ${optExp.company_name || optExp.company || 'Company'}`;
 
             // Compare descriptions bullet by bullet
             const srcBullets = (srcExp?.description || '').split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
@@ -325,7 +326,8 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
         const srcEdu = source.educations?.[i];
         const optEdu = optimized.educations?.[i];
         if (optEdu) {
-            const label = `${optEdu.degree || ''} ${optEdu.field_of_study ? 'in ' + optEdu.field_of_study : ''} – ${optEdu.institution || ''}`.trim();
+            const field = optEdu.field_of_study?.name || optEdu.field_of_study;
+            const label = `${optEdu.degree || ''} ${field ? 'in ' + field : ''} – ${optEdu.institution || optEdu.school_name || ''}`.trim();
             eduItems.push({ type: 'unchanged', text: `**${label}**` });
             if (srcEdu?.description !== optEdu.description) {
                 if (srcEdu?.description) { eduItems.push({ type: 'removed', text: srcEdu.description }); eduChangeCount++; }
@@ -337,6 +339,46 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
     }
     if (eduItems.length > 0) {
         improvements.push({ title: 'Education & Training', icon: '🎓', count: eduChangeCount, items: eduItems });
+    }
+
+    // Projects
+    const projItems: SectionImprovement['items'] = [];
+    let projChangeCount = 0;
+    const maxProj = Math.max(source.projects?.length || 0, optimized.projects?.length || 0);
+    for (let i = 0; i < maxProj; i++) {
+        const srcProj = source.projects?.[i];
+        const optProj = optimized.projects?.[i];
+        if (optProj) {
+            const label = optProj.title || optProj.name || 'Project';
+            const srcBullets = (srcProj?.description || '').split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
+            const optBullets = (optProj.description || '').split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
+
+            const dateStr = optProj.start_date
+                ? `${new Date(optProj.start_date).getFullYear()} - ${optProj.end_date ? new Date(optProj.end_date).getFullYear() : 'Present'}`
+                : '';
+            projItems.push({ type: 'unchanged', text: `**${label}**${dateStr ? `  ·  ${dateStr}` : ''}` });
+
+            const srcSet = new Set(srcBullets.map((b: string) => b.toLowerCase()));
+            const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
+
+            for (const bullet of srcBullets) {
+                if (!optSet.has(bullet.toLowerCase())) {
+                    projItems.push({ type: 'removed', text: `• ${bullet}` });
+                    projChangeCount++;
+                }
+            }
+            for (const bullet of optBullets) {
+                if (!srcSet.has(bullet.toLowerCase())) {
+                    projItems.push({ type: 'added', text: `• ${bullet}` });
+                    projChangeCount++;
+                } else {
+                    projItems.push({ type: 'unchanged', text: `• ${bullet}` });
+                }
+            }
+        }
+    }
+    if (projItems.length > 0) {
+        improvements.push({ title: 'Projects', icon: '🚀', count: projChangeCount, items: projItems });
     }
 
     return improvements;
@@ -432,6 +474,8 @@ export const AIResumeReview: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [showDifferentView, setShowDifferentView] = useState(true);
+    // Real job_score from cp.job_match_results (used as beforeScore when job-match flow)
+    const [jobMatchBeforeScore, setJobMatchBeforeScore] = useState<number | null>(null);
 
     // Navigation guard
     useEffect(() => {
@@ -485,6 +529,25 @@ export const AIResumeReview: React.FC = () => {
         fetchResumes();
     }, [selectedResumeId, optimizedResumeId, getToken]);
 
+    // Fetch real job_score from job match results when coming from job-match flow
+    useEffect(() => {
+        const fetchJobMatchScore = async () => {
+            if (!jobContext?.jobMatchResultId) return;
+            try {
+                const token = await getToken();
+                if (!token) return;
+                const res = await jobMatchApi.getResult(jobContext.jobMatchResultId, token);
+                const score = res.data?.data?.matchScore;
+                if (typeof score === 'number' && score > 0) {
+                    setJobMatchBeforeScore(score);
+                }
+            } catch {
+                // Non-blocking: fall back to keyword-based score
+            }
+        };
+        fetchJobMatchScore();
+    }, [jobContext?.jobMatchResultId, getToken]);
+
     // Keyword analysis
     const keywords = useMemo(() => {
         if (!jobContext?.jobDescription) return [];
@@ -497,10 +560,13 @@ export const AIResumeReview: React.FC = () => {
     }, [optimizedResume, keywords]);
 
     const beforeScore = useMemo(() => {
+        // Job-match flow: use the real job_score from cp.job_match_results as the before-score
+        if (jobMatchBeforeScore !== null) return jobMatchBeforeScore;
+        // Manual/tailored flow: compute from keyword matching against source resume
         if (!sourceResume || keywords.length === 0) return 0;
         const { found: srcFound } = matchKeywords(keywords, resumeToText(sourceResume));
         return Math.round((srcFound.length / keywords.length) * 100);
-    }, [sourceResume, keywords]);
+    }, [jobMatchBeforeScore, sourceResume, keywords]);
 
     const afterScore = useMemo(() => {
         if (keywords.length === 0) return 0;
@@ -668,16 +734,23 @@ export const AIResumeReview: React.FC = () => {
 
                         {/* Before / After boxes */}
                         <div className="grid grid-cols-2 gap-3 mb-5">
-                            <div className="bg-gray-50 rounded-xl p-3 text-center">
-                                <p className="text-[10px] text-gray-400 uppercase font-semibold mb-1">Before Score</p>
+                            <div className="bg-gray-50 rounded-xl p-3 text-center flex flex-col justify-center">
+                                <p className="text-[10px] text-gray-400 uppercase font-semibold mb-1">Before AI</p>
                                 <p className="text-2xl font-bold text-gray-400">{beforeScore}%</p>
                                 <p className="text-[10px] text-gray-400">
                                     {beforeScore >= 70 ? 'Good Match' : 'Needs Work'}
                                 </p>
                             </div>
-                            <div className="bg-emerald-50 rounded-xl p-3 text-center">
-                                <p className="text-[10px] text-emerald-600 uppercase font-semibold mb-1">After Score</p>
-                                <p className="text-2xl font-bold text-emerald-600">{afterScore}%</p>
+                            <div className="bg-emerald-50 rounded-xl p-3 text-center relative overflow-hidden">
+                                {afterScore > beforeScore && (
+                                    <div className="absolute top-0 right-0 bg-emerald-200 text-emerald-800 text-[9px] font-bold px-1.5 py-0.5 rounded-bl-lg">
+                                        +{afterScore - beforeScore}% AI Boost
+                                    </div>
+                                )}
+                                <p className="text-[10px] text-emerald-600 uppercase font-semibold mb-1 mt-1">Total Score</p>
+                                <p className="text-2xl font-bold text-emerald-600">
+                                    {afterScore}%
+                                </p>
                                 <p className="text-[10px] text-emerald-600">{scoreLabel}</p>
                             </div>
                         </div>

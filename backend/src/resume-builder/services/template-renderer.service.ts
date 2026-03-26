@@ -54,6 +54,34 @@ export class TemplateRendererService {
             result = result.replace(regex, sanitizedValue);
         });
 
+        // Inject missing sections if they were not in the template but we have content for them
+        if (!html.includes('{{projects}}') && content.projects && content.projects.trim().length > 0) {
+            const projSection = `\n<section data-section="projects">\n<h2>Projects</h2>\n${this.sanitizeContent(content.projects)}\n</section>\n`;
+            if (result.includes('</body>')) {
+                result = result.replace('</body>', `${projSection}</body>`);
+            } else {
+                result += projSection;
+            }
+        }
+
+        if (!html.includes('{{certifications}}') && content.certifications && content.certifications.trim().length > 0) {
+            const certSection = `\n<section data-section="certifications">\n<h2>Certifications</h2>\n${this.sanitizeContent(content.certifications)}\n</section>\n`;
+            if (result.includes('</body>')) {
+                result = result.replace('</body>', `${certSection}</body>`);
+            } else {
+                result += certSection;
+            }
+        }
+
+        if (!html.includes('{{publications}}') && content.publications && content.publications.trim().length > 0) {
+            const pubSection = `\n<section data-section="publications">\n<h2>Publications</h2>\n${this.sanitizeContent(content.publications)}\n</section>\n`;
+            if (result.includes('</body>')) {
+                result = result.replace('</body>', `${pubSection}</body>`);
+            } else {
+                result += pubSection;
+            }
+        }
+
         // Replace any remaining placeholders with empty string
         result = result.replace(/\{\{(\w+)\}\}/g, '');
 

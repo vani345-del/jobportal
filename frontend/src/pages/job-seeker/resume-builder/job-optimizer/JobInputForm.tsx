@@ -95,9 +95,11 @@ const JobInputForm: React.FC = () => {
     const trackedJobIdFromQuery = Number(searchParams.get('trackedJobId') || 0);
     const hasTrackedJobId = Number.isFinite(trackedJobIdFromQuery) && trackedJobIdFromQuery > 0;
     const jobMatchResultId = searchParams.get('jobMatchResultId');
-    const isFromJobMatch = Boolean(jobMatchResultId); // Only job-match flow (skips review page)
-    const isFromJobCard = Boolean(searchParams.get('jobId') || hasTrackedJobId); // Job card flow (shows review page)
-    const isFromAnyJobSource = isFromJobMatch || isFromJobCard; // Either flow
+    const flowParam = searchParams.get('flow'); // 'tailored' when coming from job-card Tailor Resume button
+    const isFromJobMatch = Boolean(jobMatchResultId); // Job-match flow → show review page
+    const isTailoredResumeFlow = flowParam === 'tailored'; // Tailored resume from job card → skip review page
+    const isFromJobCard = Boolean(searchParams.get('jobId') || hasTrackedJobId); // Job card flow
+    const isFromAnyJobSource = isFromJobMatch || isFromJobCard || isTailoredResumeFlow; // Either flow
 
     // Redux
     const selectedJob = useSelector((state: RootState) => state.jobs?.selectedJob);
@@ -387,8 +389,12 @@ const JobInputForm: React.FC = () => {
         const ctx: JobContext = {
             jobTitle: jobTitle.trim(),
             jobDescription: jobDescription.trim(),
-            source: isFromJobMatch ? 'job-listing' : 'manual', // Only job-match skips review page
+            source: (isFromJobMatch || isTailoredResumeFlow) ? 'job-listing' : 'manual',
             jobId: resolvedTrackedJobId || undefined,
+            // Job-match flow: carry the result ID so review page can fetch the real score
+            ...(isFromJobMatch && jobMatchResultId ? { jobMatchResultId: parseInt(jobMatchResultId, 10) } : {}),
+            // Tailored resume flow: flag it so OptimizationProgress skips review
+            ...(isTailoredResumeFlow ? { isTailoredResumeFlow: true } : {}),
         };
 
         dispatch(setJobContext(ctx));

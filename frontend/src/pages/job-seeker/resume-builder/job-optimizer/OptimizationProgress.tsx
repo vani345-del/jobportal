@@ -158,7 +158,7 @@ export const OptimizationProgress: React.FC = () => {
         }
     }, []); // Run once on mount, like cover letter flow
 
-    // Navigate to AI Review page on success (or directly to success page for job-match flow)
+    // Navigate after completion: tailored-resume → download, job-match/manual → review
     useEffect(() => {
         if (optimizationStatus === 'succeeded' && (localOptimizedId || optimizedResumeId)) {
             // Mark all steps as completed
@@ -169,16 +169,17 @@ export const OptimizationProgress: React.FC = () => {
             setTimeout(() => {
                 const resumeId = localOptimizedId || optimizedResumeId;
 
-                // Job-match flow: go directly to success page
-                if (jobContext?.source === 'job-listing') {
+                // Tailored resume flow (from job-card): skip review, go directly to download
+                if (jobContext?.isTailoredResumeFlow) {
                     navigate(`/resume-builder/job-optimizer/success/${resumeId}`);
                 } else {
-                    // Manual flow: go to review page first
+                    // Job-match flow OR manual flow: show review page first
                     navigate('/resume-builder/job-optimizer/review');
                 }
             }, 1000);
         }
     }, [optimizationStatus, localOptimizedId, optimizedResumeId, jobContext, navigate]);
+
 
     const handleRetry = async () => {
         dispatch(setError(null));
@@ -385,7 +386,14 @@ export const OptimizationProgress: React.FC = () => {
                             </button>
                         </div>
                     </>
-                ) : null}
+                ) : (
+                    // optimizationStatus === 'idle' — optimization not yet triggered.
+                    // Show spinner to avoid a visual flash between guard-ready and thunk firing.
+                    <div className="flex flex-col items-center justify-center py-16">
+                        <div className="mb-4 inline-block h-12 w-12 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600" />
+                        <p className="text-gray-600 text-sm">Preparing your optimization...</p>
+                    </div>
+                )}
             </div>
         </div>
     );

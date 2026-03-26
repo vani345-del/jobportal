@@ -625,7 +625,8 @@ export default function JobDetailsPage() {
 
         // Navigate to Job Optimizer input page with job data via URL params
         const params = new URLSearchParams({
-            jobId: encodeId(selectedJob.id)
+            jobId: encodeId(selectedJob.id),
+            flow: 'tailored', // Signals this is a tailored-resume flow (skips review page)
         });
 
         if (trackedJobId) {
@@ -633,6 +634,7 @@ export default function JobDetailsPage() {
         }
 
         navigate(`/resume-builder/job-optimizer/input?${params.toString()}`);
+
     };
 
     // Handle recommended job click

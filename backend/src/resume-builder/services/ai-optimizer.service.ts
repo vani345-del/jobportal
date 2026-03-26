@@ -339,7 +339,7 @@ Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure
       "start_date": "YYYY-MM-DD",
       "end_date": "YYYY-MM-DD or empty string if current",
       "is_current": false,
-      "description": "string – improved bullet points using • character, one per line"
+      "description": "string – improved bullet points using • character, MINIMUM of 3 bullet points, one per line"
     }
   ],
   "educations": [
@@ -356,7 +356,7 @@ Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure
   "projects": [
     {
       "name": "string – exact project name from source",
-      "description": "string – improved project description",
+      "description": "string – improved project description using • character, MINIMUM of 3 bullet points, one per line",
       "url": "string – project URL or empty string",
       "start_date": "YYYY-MM-DD or empty string",
       "end_date": "YYYY-MM-DD or empty string"
@@ -388,10 +388,11 @@ FIELD NAME RULES:
 - All dates MUST be in YYYY-MM-DD format. If only a year is known, use "YYYY-01-01". If unknown, use empty string "".
 
 CONTENT RULES:
-- For EVERY experience entry, REWRITE the description bullet points to be more professional and incorporate relevant keywords from the job description. Keep the same facts but improve the wording.
+- For EVERY experience entry, REWRITE the description bullet points to be more professional and incorporate relevant keywords from the job description. Keep the exact same facts but improve the wording. You MUST generate a MINIMUM of 3 bullet points per role.
+- For EVERY project entry, REWRITE the description bullet points to be more professional and incorporate relevant keywords from the job description. Keep the exact same facts but improve the wording. You MUST generate a MINIMUM of 3 bullet points per project.
 - Reorder skills to prioritize those mentioned in the job description. Only include skills the candidate actually has.
 - If structured sections are empty but resumeContent.parsed_text is provided, EXTRACT the candidate's real history from parsed_text. Do NOT invent anything not in the parsed_text.
-- For experience descriptions, format as bullet points starting with • character, one achievement per line.
+- For experience and project descriptions, format strictly as bullet points starting with • character, one achievement per line.
 - Return ONLY the JSON object, nothing else.`;
 
             const userPrompt = `## Target Job

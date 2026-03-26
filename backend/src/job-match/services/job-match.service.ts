@@ -33,6 +33,15 @@ export class JobMatchService {
         if (dto.resumeId) {
             resume = await this.resumeRepo.findOne({
                 where: { id: dto.resumeId, user_id: userId },
+                relations: [
+                    'experiences',
+                    'experiences.job_role',
+                    'educations',
+                    'educations.field_of_study',
+                    'profile_skills',
+                    'profile_skills.skill',
+                    'projects',
+                ],
             });
             if (!resume) {
                 throw new NotFoundException('Resume not found');
@@ -41,6 +50,15 @@ export class JobMatchService {
             // Fall back to default resume
             resume = await this.resumeRepo.findOne({
                 where: { user_id: userId, is_default: true },
+                relations: [
+                    'experiences',
+                    'experiences.job_role',
+                    'educations',
+                    'educations.field_of_study',
+                    'profile_skills',
+                    'profile_skills.skill',
+                    'projects',
+                ],
             });
         }
 
@@ -192,11 +210,46 @@ export class JobMatchService {
     }
 
     private buildResumeText(resume: Resume): string {
-        if (resume.parsed_text) return resume.parsed_text;
+        // If we have robust parsed_text (> 150 chars), prefer it.
+        if (resume.parsed_text && resume.parsed_text.trim().length > 150) {
+            return resume.parsed_text;
+        }
 
+        // Synthesize text from structured fields
         const parts: string[] = [];
         if (resume.headline) parts.push(`HEADLINE: ${resume.headline}`);
         if (resume.about) parts.push(`SUMMARY: ${resume.about}`);
+
+        if (resume.experiences && resume.experiences.length > 0) {
+            parts.push('WORK EXPERIENCE:');
+            resume.experiences.forEach(exp => {
+                parts.push(`- ${exp.job_role?.name || 'Role'} at ${exp.company_name}`);
+                if (exp.description) parts.push(`  ${exp.description}`);
+            });
+        }
+
+        if (resume.educations && resume.educations.length > 0) {
+            parts.push('EDUCATION:');
+            resume.educations.forEach(edu => {
+                parts.push(`- ${edu.degree || ''} in ${edu.field_of_study?.name || ''} from ${edu.school_name || ''}`);
+                if (edu.description) parts.push(`  ${edu.description}`);
+            });
+        }
+
+        if (resume.profile_skills && resume.profile_skills.length > 0) {
+            parts.push('SKILLS:');
+            const skills = resume.profile_skills.map(ps => ps.skill?.name || '').filter(Boolean);
+            if (skills.length > 0) parts.push(skills.join(', '));
+        }
+
+        if (resume.projects && resume.projects.length > 0) {
+            parts.push('PROJECTS:');
+            resume.projects.forEach(proj => {
+                parts.push(`- ${proj.title}`);
+                if (proj.description) parts.push(`  ${proj.description}`);
+            });
+        }
+
         return parts.join('\n\n') || 'No resume content available';
     }
 }
