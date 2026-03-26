@@ -266,12 +266,17 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                             </div>
 
                             <div className="flex flex-wrap gap-1.5 max-h-[46px] overflow-hidden">
-                                {jobCategories && jobCategories.length > 0 ? (
-                                    jobCategories.map((cat: any, idx: number) => (
-                                        <span key={idx} className="text-[10px] font-medium text-[#059669] bg-[#F0FDF4] px-1.5 py-0.5 rounded border border-[#059669]/20">
-                                            {cat.name} <span className="text-[#059669]/70">({cat.count})</span>
-                                        </span>
-                                    ))
+                                {Array.isArray(jobCategories) && jobCategories.length > 0 ? (
+                                    jobCategories.map((cat: any, idx: number) => {
+                                        // Ensure we don't accidentally try to render an object
+                                        const catName = cat?.name ?? (typeof cat === 'string' ? cat : 'Category');
+                                        const catCount = cat?.count ?? 0;
+                                        return (
+                                            <span key={`cat-${idx}`} className="text-[10px] font-medium text-[#059669] bg-[#F0FDF4] px-1.5 py-0.5 rounded border border-[#059669]/20">
+                                                {String(catName)} <span className="text-[#059669]/70">({String(catCount)})</span>
+                                            </span>
+                                        );
+                                    })
                                 ) : (
                                     <span className="text-[10px] text-gray-400 italic">Various roles available</span>
                                 )}
@@ -357,12 +362,16 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                         </div>
 
                         <div className="flex flex-wrap gap-1.5 max-h-[46px] overflow-hidden">
-                            {jobCategories && jobCategories.length > 0 ? (
-                                jobCategories.map((cat: any, idx: number) => (
-                                    <span key={idx} className="text-[10px] font-medium text-[#059669] bg-[#F0FDF4] px-1.5 py-0.5 rounded border border-[#059669]/20">
-                                        {cat.name} <span className="text-[#059669]/70">({cat.count})</span>
-                                    </span>
-                                ))
+                            {Array.isArray(jobCategories) && jobCategories.length > 0 ? (
+                                jobCategories.map((cat: any, idx: number) => {
+                                    const catName = cat?.name ?? (typeof cat === 'string' ? cat : 'Category');
+                                    const catCount = cat?.count ?? 0;
+                                    return (
+                                        <span key={`reg-cat-${idx}`} className="text-[10px] font-medium text-[#059669] bg-[#F0FDF4] px-1.5 py-0.5 rounded border border-[#059669]/20">
+                                            {String(catName)} <span className="text-[#059669]/70">({String(catCount)})</span>
+                                        </span>
+                                    );
+                                })
                             ) : (
                                 <span className="text-[10px] text-gray-400 italic">Various roles available</span>
                             )}

@@ -143,7 +143,7 @@ export const GenerationProgress: React.FC = () => {
         }
     }, [dispatch, generateStatus, getToken, navigate, wizardState]);
 
-    // Navigate to success/download page on success
+    // Navigate to editor on success
     useEffect(() => {
         if (generateStatus === 'succeeded' && generatedCoverLetterId) {
             // Mark all steps as completed
@@ -153,7 +153,7 @@ export const GenerationProgress: React.FC = () => {
             // Wait a moment to show completion
             setTimeout(() => {
                 dispatch(resetWizard());
-                navigate(`/cover-letters/success/${generatedCoverLetterId}`);
+                navigate(`/cover-letters/editor/${generatedCoverLetterId}`);
             }, 1000);
         }
     }, [generateStatus, generatedCoverLetterId, dispatch, navigate]);

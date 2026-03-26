@@ -185,9 +185,11 @@ export class CompaniesService {
     featured?: boolean | null;
     sortColumn?: string;
     sortOrder?: string;
+    location?: string;
+    jobTitle?: string;
+    jobDomains?: string;
   }): Promise<{ rows: any[]; total: number }> {
     const {
-      userId = 0,
       page = 1,
       pageSize = 12,
       search = '',
@@ -195,48 +197,91 @@ export class CompaniesService {
       featured = null,
       sortColumn = 'created_on',
       sortOrder = 'DESC',
+      location = '',
+      jobTitle = '',
+      jobDomains = '',
     } = params;
 
-    // SP requires a numeric user_id; use 0 for unauthenticated/anonymous calls
-    const effectiveUserId = userId ?? 0;
+    const esc = (s: string) => String(s ?? '').replace(/'/g, "''");
+    const offset = (page - 1) * pageSize;
 
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
+    // Resolve industry name → id if a name was passed
+    let industryId: number | null = null;
+    if (industry) {
+      const asNum = Number(industry);
+      if (!isNaN(asNum)) {
+        industryId = asNum;
+      } else {
+        const idRow = await this.dataSource.query(
+          `SELECT id FROM md.industries WHERE name ILIKE $1 LIMIT 1`,
+          [industry],
+        );
+        industryId = idRow[0]?.id ? Number(idRow[0].id) : null;
+      }
+    }
 
-    try {
-      await queryRunner.query(
-        `CALL api.get_companies_listing(
-          p_total_count_op    => NULL,
-          p_status_id_op      => NULL,
-          p_status_remarks_op => NULL,
-          p_user_id           => $1,
-          p_page_no           => $2,
-          p_page_size         => $3,
-          p_search            => $4,
-          p_industry          => $5,
-          p_featured          => $6,
-          p_sort_column       => $7,
-          p_sort_order        => $8,
-          p_result_io         => 'cur_companies'
-        )`,
-        [effectiveUserId, page, pageSize, search, industry, featured, sortColumn, sortOrder],
+    // Determine if we need a raw_jobs join (location / jobTitle / jobDomains filters)
+    const needsJobJoin = !!(location || jobTitle || jobDomains);
+
+    // Build WHERE conditions
+    const conditions: string[] = [];
+    if (search) conditions.push(`(c.company_name ILIKE '%${esc(search)}%' OR c.about_company ILIKE '%${esc(search)}%' OR c.company_type ILIKE '%${esc(search)}%')`);
+    if (industryId !== null) conditions.push(`c.industry_id = ${industryId}`);
+    if (featured !== null) conditions.push(`c.featured = ${featured ? 'TRUE' : 'FALSE'}`);
+    if (location) conditions.push(`(r.city ILIKE '%${esc(location)}%' OR r.country ILIKE '%${esc(location)}%')`);
+    if (jobTitle) conditions.push(`r.job_title ILIKE '%${esc(jobTitle)}%'`);
+    if (jobDomains) conditions.push(`r.job_domain = ANY(string_to_array('${esc(jobDomains)}', ','))`);
+
+    const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const sortDir = sortOrder.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+    const allowedSortCols = ['company_name', 'created_on', 'company_size', 'job_count'];
+    const safeSort = allowedSortCols.includes(sortColumn) ? sortColumn : 'created_on';
+
+    if (needsJobJoin) {
+      const countResult = await this.dataSource.query(
+        `SELECT COUNT(DISTINCT c.id)::int AS total
+         FROM api.companies c
+         JOIN api.raw_jobs r ON r.our_company_id = c.id AND r.status IS TRUE
+         ${whereClause}`,
       );
+      const total = countResult[0]?.total ?? 0;
 
-      const rows = await queryRunner.query(`FETCH ALL FROM "cur_companies"`);
-
-      await queryRunner.commitTransaction();
-
-      const total = rows.length > 0 && rows[0].total_count != null
-        ? parseInt(rows[0].total_count, 10)
-        : rows.length;
-
+      const rows = await this.dataSource.query(
+        `SELECT c.id, c.company_name, c.logo_url, c.industry_id::text AS industry,
+                c.company_type, c.about_company, c.website, c.career_page,
+                c.company_size, c.featured, c.created_on,
+                COUNT(r.id)::bigint AS job_count
+         FROM api.companies c
+         JOIN api.raw_jobs r ON r.our_company_id = c.id AND r.status IS TRUE
+         ${whereClause}
+         GROUP BY c.id, c.company_name, c.logo_url, c.industry_id, c.company_type,
+                  c.about_company, c.website, c.career_page, c.company_size, c.featured, c.created_on
+         ORDER BY ${safeSort === 'job_count' ? 'job_count' : `c.${safeSort}`} ${sortDir}
+         LIMIT ${pageSize} OFFSET ${offset}`,
+      );
       return { rows, total };
-    } catch (error) {
-      await queryRunner.rollbackTransaction();
-      throw error;
-    } finally {
-      await queryRunner.release();
+    } else {
+      const countResult = await this.dataSource.query(
+        `SELECT COUNT(*)::int AS total FROM api.companies c ${whereClause}`,
+      );
+      const total = countResult[0]?.total ?? 0;
+
+      const rows = await this.dataSource.query(
+        `SELECT c.id, c.company_name, c.logo_url, c.industry_id::text AS industry,
+                c.company_type, c.about_company, c.website, c.career_page,
+                c.company_size, c.featured, c.created_on,
+                COALESCE(jc.job_count, 0)::bigint AS job_count
+         FROM api.companies c
+         LEFT JOIN (
+           SELECT our_company_id::int AS company_id, COUNT(*)::bigint AS job_count
+           FROM api.raw_jobs WHERE status IS TRUE GROUP BY our_company_id
+         ) jc ON jc.company_id = c.id
+         ${whereClause}
+         ORDER BY ${safeSort === 'job_count' ? 'jc.job_count' : `c.${safeSort}`} ${sortDir} NULLS LAST
+         LIMIT ${pageSize} OFFSET ${offset}`,
+      );
+      return { rows, total };
     }
   }
 
@@ -297,6 +342,9 @@ export class CompaniesService {
     featured?: boolean,
     sortBy: 'name' | 'recent' | 'hiring' = 'recent',
     userId?: number,
+    location?: string,
+    jobTitle?: string,
+    jobDomains?: string[],
   ): Promise<{
     data: CompanyResponse[];
     total: number;
@@ -325,6 +373,9 @@ export class CompaniesService {
         featured: featured ?? null,
         sortColumn: sortColumnMap[sortBy] ?? 'created_on',
         sortOrder: sortOrderMap[sortBy] ?? 'DESC',
+        location: location ?? '',
+        jobTitle: jobTitle ?? '',
+        jobDomains: jobDomains?.join(',') ?? '',
       });
 
       const industryMap = await this.getIndustryMap();
@@ -491,12 +542,12 @@ export class CompaniesService {
   /**
    * Get all unique industries
    */
-  async getIndustries(): Promise<string[]> {
+  async getIndustries(): Promise<{ id: number; name: string }[]> {
     try {
       const results = await this.dataSource.query(
-        `SELECT name FROM md.industries ORDER BY name ASC`,
+        `SELECT id, name FROM md.industries ORDER BY name ASC`,
       );
-      return results.map((r: any) => r.name).filter(Boolean);
+      return results.filter((r: any) => r.name).map((r: any) => ({ id: Number(r.id), name: r.name }));
     } catch (error) {
       this.logger.error('Error fetching industries:', error);
       throw error;

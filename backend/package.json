@@ -30,7 +30,6 @@
     "seed:cover-letters": "ts-node -r tsconfig-paths/register src/db/seed-cover-letters-only.ts",
     "seed:resume-templates": "ts-node -r tsconfig-paths/register src/db/update-resume-templates-only.ts",
     "update:templates": "ts-node -r tsconfig-paths/register src/db/update-templates-only.ts",
-    "update:cover-letter-descriptions": "ts-node -r tsconfig-paths/register src/db/update-cover-letter-descriptions.ts",
     "fix:resume-templates": "ts-node -r tsconfig-paths/register src/db/fix-templates-with-placeholders.ts",
     "check:templates": "ts-node -r tsconfig-paths/register src/db/check-templates.ts",
     "check:template-content": "ts-node -r tsconfig-paths/register src/db/check-template-content.ts",

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useAuth } from "@clerk/clerk-react";
 import {
@@ -10,8 +10,7 @@ import {
     GraduationCap,
     Check,
     Wallet,
-    Star,
-    FileText
+    Star
 } from "lucide-react";
 import { createPortal } from 'react-dom';
 import { useNavigate } from "react-router-dom";
@@ -22,8 +21,6 @@ import { normalizeLogoUrl } from "../../../lib/logoUrl";
 import { useToast } from "../../../context/ToastContext";
 import { encodeId } from '../../../utils/idEncoder';
 import { setAutoPopulatedJobDetails, setContextTrackedJobId, setEntryPointSource } from '../../../store/slices/cover-letters/wizardSlice';
-import { resumeBuilderApi } from '../../../pages/job-seeker/resume-builder/api/resumeBuilderApi';
-import { coverLettersApi } from '../../../pages/job-seeker/cover-letters/api/coverLettersApi';
 
 interface JobCardProps {
     job: any;
@@ -94,8 +91,7 @@ export default function JobCard({ job }: JobCardProps) {
         const trackedJobId = tracked?.id ? Number(tracked.id) : null;
 
         const params = new URLSearchParams({
-            jobId: encodeId(numericId),
-            flow: 'tailored', // Signals this is a tailored-resume flow (skips review page)
+            jobId: encodeId(numericId)
         });
         if (trackedJobId) {
             params.set('trackedJobId', String(trackedJobId));
@@ -131,54 +127,6 @@ export default function JobCard({ job }: JobCardProps) {
     const [isSaving, setIsSaving] = useState(false);
     const [isApplying, setIsApplying] = useState(false);
     const [isOpeningCoverLetter, setIsOpeningCoverLetter] = useState(false);
-    const [existingResumeId, setExistingResumeId] = useState<number | null>(null);
-    const existingResumeChecked = useRef(false);
-    const [existingCoverLetterId, setExistingCoverLetterId] = useState<number | null>(null);
-    const existingCoverLetterChecked = useRef(false);
-
-    // Check if an optimized resume already exists for this job
-    useEffect(() => {
-        if (existingResumeChecked.current) return;
-        const tracked = getTrackedJob();
-        const trackedId = tracked?.id ? Number(tracked.id) : null;
-        if (!trackedId) return;
-        existingResumeChecked.current = true;
-        (async () => {
-            try {
-                const token = await getToken();
-                if (!token) return;
-                const res = await resumeBuilderApi.fetchExistingOptimizationByJob(trackedId, token);
-                const data = res.data?.data;
-                if (data?.exists && data.resume) {
-                    setExistingResumeId(data.resume.id);
-                }
-            } catch {
-                // ignore
-            }
-        })();
-    }, [myJobs]);
-
-    // Check if a cover letter already exists for this job
-    useEffect(() => {
-        if (existingCoverLetterChecked.current) return;
-        const tracked = getTrackedJob();
-        const trackedId = tracked?.id ? Number(tracked.id) : null;
-        if (!trackedId) return;
-        existingCoverLetterChecked.current = true;
-        (async () => {
-            try {
-                const token = await getToken();
-                if (!token) return;
-                const res = await coverLettersApi.fetchExistingByJob(trackedId, token);
-                const data = res.data?.data;
-                if (data?.exists && data.cover_letter) {
-                    setExistingCoverLetterId(data.cover_letter.id);
-                }
-            } catch {
-                // ignore
-            }
-        })();
-    }, [myJobs]);
 
     // Keep isSaved in sync when myJobs loads/changes (e.g. after page refresh)
     useEffect(() => {
@@ -227,9 +175,8 @@ export default function JobCard({ job }: JobCardProps) {
         if (days === 1) return '1d ago';
         if (days < 7) return `${days}d ago`;
         const weeks = Math.floor(days / 7);
-        if (weeks < 5) return `${weeks}w ago`;
+        if (weeks < 4) return `${weeks}w ago`;
         const months = Math.floor(days / 30);
-        if (months < 1) return `${weeks}w ago`;
         return `${months}mo ago`;
     };
 
@@ -432,214 +379,186 @@ export default function JobCard({ job }: JobCardProps) {
 
     return (
         <>
-            <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6 sm:p-7 flex flex-col md:flex-row gap-8 hover:shadow-lg transition-all duration-300 group">
+        <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6 sm:p-7 flex flex-col md:flex-row gap-8 hover:shadow-lg transition-all duration-300 group">
 
-                {/* --- LEFT SECTION: JOB DETAILS --- */}
-                <div className="flex-1 flex flex-col">
-                    {/* 1. Header Row (Logo + Title + Time) */}
-                    <div className="flex gap-4 items-start mb-2">
-                        <div className="w-16 h-16 bg-white flex items-center justify-center p-0.5 shrink-0">
-                            {companyLogo ? (
-                                <img
-                                    src={companyLogo}
-                                    alt={companyName}
-                                    className="w-full h-full object-contain"
-                                    onError={(e) => {
-                                        // Fallback to initial if image fails to load
-                                        (e.target as HTMLImageElement).style.display = 'none';
-                                        (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
-                                    }}
-                                />
-                            ) : null}
-                            <div className={`w-full h-full bg-[#EA4335] rounded-[0.75rem] flex items-center justify-center text-white font-black text-2xl italic shadow-inner ${companyLogo ? 'hidden' : ''}`}>
-                                {companyInitial}
-                            </div>
-                        </div>
-                        <div className="flex-1 pt-1">
-                            <div className="flex items-center gap-3">
-                                <h3 className="font-bold text-[#111827] text-lg sm:text-xl leading-tight">
-                                    {job.role || "Untitled Role"}
-                                </h3>
-                                {job.posted && (
-                                    <span className="bg-[#DCFCE7] text-[#059669] text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
-                                        {timeAgo(job.posted)}
-                                    </span>
-                                )}
-                                {isGoodMatch && (
-                                    <span className="bg-blue-50 text-blue-600 text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
-                                        Top Match
-                                    </span>
-                                )}
-                            </div>
-                            <div className="text-gray-500 text-[13px] font-medium mt-1 flex items-center gap-1.5 leading-none flex-wrap">
-                                <span className="font-bold text-gray-700">{companyName}</span>
-                                {industry && (
-                                    <>
-                                        <span className="text-gray-300">/</span>
-                                        <span>{industry}</span>
-                                    </>
-                                )}
-                                {jobDomain && (
-                                    <>
-                                        <span className="text-gray-300">•</span>
-                                        <span>{jobDomain}</span>
-                                    </>
-                                )}
-                            </div>
+            {/* --- LEFT SECTION: JOB DETAILS --- */}
+            <div className="flex-1 flex flex-col">
+                {/* 1. Header Row (Logo + Title + Time) */}
+                <div className="flex gap-4 items-start mb-2">
+                    <div className="w-16 h-16 bg-white flex items-center justify-center p-0.5 shrink-0">
+                        {companyLogo ? (
+                            <img
+                                src={companyLogo}
+                                alt={companyName}
+                                className="w-full h-full object-contain"
+                                onError={(e) => {
+                                    // Fallback to initial if image fails to load
+                                    (e.target as HTMLImageElement).style.display = 'none';
+                                    (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
+                                }}
+                            />
+                        ) : null}
+                        <div className={`w-full h-full bg-[#EA4335] rounded-[0.75rem] flex items-center justify-center text-white font-black text-2xl italic shadow-inner ${companyLogo ? 'hidden' : ''}`}>
+                            {companyInitial}
                         </div>
                     </div>
-
-                    {/* 2. Divider */}
-                    <hr className="border-gray-50 my-5" />
-
-                    {/* 3. Metadata Grid (2 Rows x 2 Columns) */}
-                    <div className="grid grid-cols-2 gap-y-3 mb-5">
-                        {/* Row 1, Col 1 */}
-                        <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px] sm:text-sm">
-                            <Building2 size={16} className="text-[#3B82F6]" />
-                            <span>{typeof job.type === 'string' ? job.type : '—'}</span>
-                        </div>
-                        {/* Row 1, Col 2 */}
-                        <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px] sm:text-sm">
-                            <MapPin size={16} className="text-[#3B82F6]" />
-                            <span>{typeof job.location === 'string' && job.location ? job.location : 'Remote'}</span>
-                        </div>
-                        {/* Row 2, Col 1 */}
-                        <div className="flex items-center">
-                            <div className="bg-[#DBEAFE] text-[#2563EB] px-3 py-1.5 rounded-full flex items-center gap-1.5 text-[11px] sm:text-xs font-bold">
-                                <GraduationCap size={16} />
-                                <span>{typeof job.experience === 'string' ? job.experience : 'Not specified'}</span>
-                            </div>
-                        </div>
-                        {/* Row 2, Col 2 */}
-                        <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px] sm:text-sm">
-                            <Wallet size={16} className="text-[#3B82F6]" />
-                            <span>{typeof job.salary === 'string' ? job.salary : 'Competitive'}</span>
-                        </div>
-                    </div>
-
-                    {/* 4. Footer Row (Tags + Actions) */}
-                    <div className="flex items-center justify-between mt-auto">
-                        {/* Skills tags */}
-                        <div className="flex items-center gap-1.5 overflow-hidden flex-1 mr-2">
-                            {(job.tags || []).slice(0, 3).map((tag: string, idx: number) => (
-                                <span key={idx} className="px-3 py-1 rounded-full bg-gray-50 text-gray-500 text-[11px] sm:text-xs font-medium whitespace-nowrap">{tag}</span>
-                            ))}
-                            {(job.tags || []).length > 3 && (
-                                <span className="text-gray-400 text-[11px] font-semibold">+{job.tags.length - 3}</span>
+                    <div className="flex-1 pt-1">
+                        <div className="flex items-center gap-3">
+                            <h3 className="font-bold text-[#111827] text-lg sm:text-xl leading-tight">
+                                {job.role || "Untitled Role"}
+                            </h3>
+                            {job.posted && (
+                                <span className="bg-[#DCFCE7] text-[#059669] text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
+                                    {timeAgo(job.posted)}
+                                </span>
+                            )}
+                            {isGoodMatch && (
+                                <span className="bg-blue-50 text-blue-600 text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
+                                    Top Match
+                                </span>
                             )}
                         </div>
-
-                        <div className="flex items-center gap-2 sm:gap-3 overflow-hidden flex-nowrap">
-                            <button
-                                onClick={handleSaveToggle}
-                                className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${isSaved ? 'bg-[#059669] text-white hover:bg-[#047857]' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100'
-                                    }`}
-                            >
-                                <Bookmark size={16} className={isSaved ? 'fill-white' : ''} />
-                            </button>
-                            <button
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    if (existingResumeId) {
-                                        navigate(`/resume-builder/editor/${existingResumeId}`);
-                                    } else {
-                                        handleCreateAIResume(e);
-                                    }
-                                }}
-                                className={`h-10 px-5 rounded-xl border text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 ${existingResumeId
-                                    ? 'border-emerald-500 text-emerald-600 hover:bg-emerald-50'
-                                    : 'border-[#8B5CF6] text-[#8B5CF6] hover:bg-purple-50'
-                                    }`}
-                            >
-                                {existingResumeId ? (
-                                    <><FileText size={16} /> Check Resume</>
-                                ) : (
-                                    <><Star size={16} className="fill-[#8B5CF6]" /> Tailor Resume</>
-                                )}
-                            </button>
-                            <button
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    if (existingCoverLetterId) {
-                                        navigate(`/cover-letters/editor/${existingCoverLetterId}`);
-                                    } else {
-                                        handleCoverLetter(e);
-                                    }
-                                }}
-                                disabled={isOpeningCoverLetter && !existingCoverLetterId}
-                                className={`h-9 px-3 sm:px-4 rounded-lg border text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 shadow-sm ${existingCoverLetterId
-                                    ? 'border-emerald-500 text-emerald-600 hover:bg-emerald-50'
-                                    : `border-[#059669] text-[#059669] ${isOpeningCoverLetter ? 'cursor-wait opacity-70' : 'hover:bg-green-50'}`
-                                    }`}
-                            >
-                                {existingCoverLetterId ? (
-                                    <><FileText size={14} /> <span>View Cover Letter</span></>
-                                ) : (
-                                    <><ChevronRight size={14} className="rotate-[-45deg]" /> <span>{isOpeningCoverLetter ? 'Opening...' : 'Cover Letter'}</span></>
-                                )}
-                            </button>
-                            <button
-                                onClick={handleApply}
-                                className="h-9 px-4 sm:px-5 rounded-lg bg-[#059669] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 hover:bg-[#047857] transition-all shadow-sm whitespace-nowrap shrink-0"
-                            >
-                                Apply Now
-                                <ExternalLink size={14} />
-                            </button>
+                        <div className="text-gray-500 text-[13px] font-medium mt-1 flex items-center gap-1.5 leading-none flex-wrap">
+                            <span className="font-bold text-gray-700">{companyName}</span>
+                            {industry && (
+                                <>
+                                    <span className="text-gray-300">/</span>
+                                    <span>{industry}</span>
+                                </>
+                            )}
+                            {jobDomain && (
+                                <>
+                                    <span className="text-gray-300">•</span>
+                                    <span>{jobDomain}</span>
+                                </>
+                            )}
                         </div>
                     </div>
                 </div>
 
-                {/* --- RIGHT SECTION: REAL ATS SCORE CARD --- */}
-                <div
-                    className={`w-full md:w-[150px] rounded-[1.25rem] flex flex-col items-center justify-center p-5 text-center shrink-0 border border-green-50 self-stretch`}
-                    style={{ background: 'linear-gradient(270deg, #FFFFFF 0%, #BCF9E6 100%)' }}
-                >
-                    <p className="text-xs font-bold text-black/80 mb-3 uppercase tracking-wider">ATS Score</p>
+                {/* 2. Divider */}
+                <hr className="border-gray-50 my-5" />
 
-                    <div className="relative w-24 h-24 flex items-center justify-center mb-3">
-                        <svg className="w-full h-full transform -rotate-90 drop-shadow-sm" viewBox="0 0 72 72">
-                            <circle
-                                cx="36"
-                                cy="36"
-                                r={radius}
-                                stroke="white"
-                                strokeWidth="4"
-                                fill="transparent"
-                            />
-                            <circle
-                                cx="36"
-                                cy="36"
-                                r={radius}
-                                stroke={atsStrokeColor}
-                                strokeWidth="7"
-                                fill="transparent"
-                                strokeDasharray={circumference}
-                                strokeDashoffset={offset}
-                                strokeLinecap="round"
-                            />
-                        </svg>
-                        <span className="absolute text-2xl sm:text-3xl font-black text-[#111827]">
-                            {hasScore ? `${score}%` : '—'}
-                        </span>
+                {/* 3. Metadata Grid (2 Rows x 2 Columns) */}
+                <div className="grid grid-cols-2 gap-y-3 mb-5">
+                    {/* Row 1, Col 1 */}
+                    <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px] sm:text-sm">
+                        <Building2 size={16} className="text-[#3B82F6]" />
+                        <span>{typeof job.type === 'string' ? job.type : '—'}</span>
+                    </div>
+                    {/* Row 1, Col 2 */}
+                    <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px] sm:text-sm">
+                        <MapPin size={16} className="text-[#3B82F6]" />
+                        <span>{typeof job.location === 'string' && job.location ? job.location : 'Remote'}</span>
+                    </div>
+                    {/* Row 2, Col 1 */}
+                    <div className="flex items-center">
+                        <div className="bg-[#DBEAFE] text-[#2563EB] px-3 py-1.5 rounded-full flex items-center gap-1.5 text-[11px] sm:text-xs font-bold">
+                            <GraduationCap size={16} />
+                            <span>{typeof job.experience === 'string' ? job.experience : 'Not specified'}</span>
+                        </div>
+                    </div>
+                    {/* Row 2, Col 2 */}
+                    <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px] sm:text-sm">
+                        <Wallet size={16} className="text-[#3B82F6]" />
+                        <span>{typeof job.salary === 'string' ? job.salary : 'Competitive'}</span>
+                    </div>
+                </div>
+
+                {/* 4. Footer Row (Tags + Actions) */}
+                <div className="flex items-center justify-between mt-auto">
+                    {/* Skills tags */}
+                    <div className="flex items-center gap-1.5 overflow-hidden flex-1 mr-2">
+                        {(job.tags || []).slice(0, 3).map((tag: string, idx: number) => (
+                            <span key={idx} className="px-3 py-1 rounded-full bg-gray-50 text-gray-500 text-[11px] sm:text-xs font-medium whitespace-nowrap">{tag}</span>
+                        ))}
+                        {(job.tags || []).length > 3 && (
+                            <span className="text-gray-400 text-[11px] font-semibold">+{job.tags.length - 3}</span>
+                        )}
                     </div>
 
-                    {matchBand && (
-                        <p className={`${atsTextColor} text-xs font-extrabold mb-4 pb-2 border-b border-black/5`}>{matchBand}</p>
-                    )}
-
-                    {showH1b && (
-                        <div className="flex items-center gap-1.5 text-gray-700 text-[11px] font-bold bg-white/50 px-2 py-1.5 rounded-md">
-                            <Check size={14} className="text-[#059669]" />
-                            <span className="whitespace-nowrap">H1B sponsor likely</span>
-                        </div>
-                    )}
+                    <div className="flex items-center gap-2 sm:gap-3 overflow-hidden flex-nowrap">
+                        <button
+                            onClick={handleSaveToggle}
+                            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${isSaved ? 'bg-[#059669] text-white hover:bg-[#047857]' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100'
+                                }`}
+                        >
+                            <Bookmark size={16} className={isSaved ? 'fill-white' : ''} />
+                        </button>
+                        <button
+                            onClick={handleCreateAIResume}
+                            className="h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 hover:bg-purple-50 transition-all"
+                        >
+                            <Star size={16} className="fill-[#8B5CF6]" />
+                            Tailor Resume
+                        </button>
+                        <button
+                            onClick={handleCoverLetter}
+                            disabled={isOpeningCoverLetter}
+                            className={`h-9 px-3 sm:px-4 rounded-lg border border-[#059669] text-[#059669] text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 shadow-sm ${isOpeningCoverLetter ? 'cursor-wait opacity-70' : 'hover:bg-green-50'}`}
+                        >
+                            <ChevronRight size={14} className="rotate-[-45deg]" />
+                            <span>{isOpeningCoverLetter ? 'Opening...' : 'Cover Letter'}</span>
+                        </button>
+                        <button
+                            onClick={handleApply}
+                            className="h-9 px-4 sm:px-5 rounded-lg bg-[#059669] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 hover:bg-[#047857] transition-all shadow-sm whitespace-nowrap shrink-0"
+                        >
+                            Apply Now
+                            <ExternalLink size={14} />
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            {applicationConfirmationModal}
+            {/* --- RIGHT SECTION: REAL ATS SCORE CARD --- */}
+            <div
+                className={`w-full md:w-[150px] rounded-[1.25rem] flex flex-col items-center justify-center p-5 text-center shrink-0 border border-green-50 self-stretch`}
+                style={{ background: 'linear-gradient(270deg, #FFFFFF 0%, #BCF9E6 100%)' }}
+            >
+                <p className="text-xs font-bold text-black/80 mb-3 uppercase tracking-wider">ATS Score</p>
+
+                <div className="relative w-24 h-24 flex items-center justify-center mb-3">
+                    <svg className="w-full h-full transform -rotate-90 drop-shadow-sm" viewBox="0 0 72 72">
+                        <circle
+                            cx="36"
+                            cy="36"
+                            r={radius}
+                            stroke="white"
+                            strokeWidth="4"
+                            fill="transparent"
+                        />
+                        <circle
+                            cx="36"
+                            cy="36"
+                            r={radius}
+                            stroke={atsStrokeColor}
+                            strokeWidth="7"
+                            fill="transparent"
+                            strokeDasharray={circumference}
+                            strokeDashoffset={offset}
+                            strokeLinecap="round"
+                        />
+                    </svg>
+                    <span className="absolute text-2xl sm:text-3xl font-black text-[#111827]">
+                        {hasScore ? `${score}%` : '—'}
+                    </span>
+                </div>
+
+                {matchBand && (
+                    <p className={`${atsTextColor} text-xs font-extrabold mb-4 pb-2 border-b border-black/5`}>{matchBand}</p>
+                )}
+
+                {showH1b && (
+                    <div className="flex items-center gap-1.5 text-gray-700 text-[11px] font-bold bg-white/50 px-2 py-1.5 rounded-md">
+                        <Check size={14} className="text-[#059669]" />
+                        <span className="whitespace-nowrap">H1B sponsor likely</span>
+                    </div>
+                )}
+            </div>
+        </div>
+
+        {applicationConfirmationModal}
         </>
     );
 }

@@ -137,6 +137,9 @@ export const fetchCompanies = createAsyncThunk(
             industry?: string;
             featured?: boolean;
             sortBy?: 'name' | 'recent' | 'hiring';
+            location?: string;
+            jobTitle?: string;
+            jobDomains?: string[];
         } = {},
         { rejectWithValue, getState }
     ) => {
@@ -151,6 +154,9 @@ export const fetchCompanies = createAsyncThunk(
             if (params.industry) queryParams.append('industry', params.industry);
             if (params.featured !== undefined) queryParams.append('featured', params.featured.toString());
             if (params.sortBy) queryParams.append('sortBy', params.sortBy);
+            if (params.location) queryParams.append('location', params.location);
+            if (params.jobTitle) queryParams.append('jobTitle', params.jobTitle);
+            if (params.jobDomains?.length) queryParams.append('jobDomains', params.jobDomains.join(','));
             if (userId) queryParams.append('userId', userId.toString());
 
             const response = await axios.get(

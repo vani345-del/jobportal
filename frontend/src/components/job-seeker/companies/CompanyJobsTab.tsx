@@ -191,13 +191,11 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
 
         const params = new URLSearchParams({
             jobId: encodeId(numericId),
-            flow: 'tailored', // Signals this is a tailored-resume flow (skips review page)
         });
         if (trackedJobId) {
             params.set('trackedJobId', String(trackedJobId));
         }
         navigate(`/resume-builder/job-optimizer/input?${params.toString()}`);
-
     };
 
     const salary = job.salary || job.salary_range || job.salaryRange || null;

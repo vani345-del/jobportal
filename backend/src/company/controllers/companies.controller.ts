@@ -58,12 +58,16 @@ export class CompaniesController {
     @Query('featured') featured?: string,
     @Query('sortBy') sortBy: 'name' | 'recent' | 'hiring' = 'recent',
     @Query('userId') userId?: string,
+    @Query('location') location?: string,
+    @Query('jobTitle') jobTitle?: string,
+    @Query('jobDomains') jobDomains?: string,
   ) {
     try {
       const pageNum = parseInt(page, 10) || 1;
       const limitNum = parseInt(limit, 10) || 12;
       const isFeatured = featured === 'true' ? true : featured === 'false' ? false : undefined;
       const userIdNum = userId ? parseInt(userId, 10) : undefined;
+      const jobDomainsArr = jobDomains ? jobDomains.split(',').filter(Boolean) : [];
 
       const result = await this.companiesService.getAllCompanies(
         pageNum,
@@ -73,6 +77,9 @@ export class CompaniesController {
         isFeatured,
         sortBy,
         userIdNum,
+        location,
+        jobTitle,
+        jobDomainsArr,
       );
 
       return {

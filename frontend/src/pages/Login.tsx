@@ -40,13 +40,6 @@ export default function Login() {
         try {
             const result = await signIn.create({ identifier: email, password });
 
-            console.log('[Login] Sign in result:', {
-                status: result.status,
-                createdSessionId: result.createdSessionId,
-                hasSession: !!result.createdSessionId,
-                fullResult: result
-            });
-
             // If Clerk has already issued a session, activate it immediately.
             if (result.createdSessionId) {
                 if (rememberMe) {
@@ -61,43 +54,13 @@ export default function Login() {
                 return;
             }
 
-            // Check if we need to complete first factor (email verification)
-            if (result.status === 'needs_first_factor') {
-                console.log('[Login] Needs first factor - attempting to complete');
-                try {
-                    const completeResult = await signIn.attemptFirstFactor({
-                        strategy: 'password',
-                        password: password
-                    });
-
-                    if (completeResult.status === 'complete' && completeResult.createdSessionId) {
-                        await setActive({ session: completeResult.createdSessionId });
-                        navigate('/');
-                        return;
-                    }
-                } catch (firstFactorErr) {
-                    console.error('[Login] First factor error:', firstFactorErr);
-                }
-            }
-
             if (result.status === 'needs_second_factor') {
-                // This should NOT happen if 2FA is disabled in Clerk dashboard
-                // Log detailed info for debugging
-                console.error('[Login] Unexpected needs_second_factor status:', {
-                    status: result.status,
-                    supportedFirstFactors: result.supportedFirstFactors,
-                    supportedSecondFactors: result.supportedSecondFactors,
-                });
-
-                setError('Your account requires additional verification. Please sign in with Google or LinkedIn instead. If this issue persists, contact support.');
+                setError('Two-step verification is required. Please complete verification to continue.');
                 return;
             }
 
-            console.warn('[Login] Unexpected status:', result.status);
-            setError('Login could not be completed. Please try again or use Google/LinkedIn sign in.');
+            setError('Login could not be completed. Please try again.');
         } catch (err: any) {
-            console.error('[Login] Login error:', err);
-
             // On error, check if user exists and what login methods are enabled
             try {
                 const apiUrl = `${import.meta.env.VITE_API_URL || ''}/api/users/test/${encodeURIComponent(email)}`;
@@ -107,11 +70,11 @@ export default function Login() {
                     const isGoogle = user.is_google || user.isGoogle;
                     const isLinkedin = user.is_linkedin || user.isLinkedin;
                     if (isGoogle && isLinkedin) {
-                        setError('You registered with Google and LinkedIn. Please sign in using one of those methods below, or reset your password if you want to use email/password login.');
+                        setError('You registered with Google and LinkedIn. You can log in with either, or reset your password to set a manual login.');
                     } else if (isGoogle) {
-                        setError('You registered with Google. Please sign in with Google below, or reset your password if you want to use email/password login.');
+                        setError('You registered with Google. To log in manually, please reset your password.');
                     } else if (isLinkedin) {
-                        setError('You registered with LinkedIn. Please sign in with LinkedIn below, or reset your password if you want to use email/password login.');
+                        setError('You registered with LinkedIn. To log in manually, please reset your password.');
                     } else {
                         setError('Incorrect password. Forgot your password? You can reset it.');
                     }
@@ -119,15 +82,7 @@ export default function Login() {
                     setError('No account found with this email.');
                 }
             } catch (fetchErr) {
-                // Check if it's a Clerk-specific error
-                const clerkError = err?.errors?.[0];
-                if (clerkError?.code === 'form_password_incorrect') {
-                    setError('Incorrect password. If you signed up with Google or LinkedIn, please use those buttons below to sign in.');
-                } else if (clerkError?.message) {
-                    setError(clerkError.message);
-                } else {
-                    setError('Invalid email or password. If you signed up with Google or LinkedIn, please use those buttons below.');
-                }
+                setError('Invalid email or password.');
             }
         } finally {
             setLoading(false);

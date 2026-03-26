@@ -1,10 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import {
     Loader,
     ChevronRight,
     ChevronLeft,
+    ArrowLeft,
+    ArrowRight,
     Search,
     X,
 } from 'lucide-react';
@@ -116,20 +118,29 @@ const CompanyFilters = ({
         return () => document.removeEventListener('mousedown', handler);
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const SuggestionDropdown = ({ suggestions, onSelect }: { suggestions: string[]; onSelect: (s: string) => void }) => {
+    const SuggestionDropdown = ({ suggestions, onSelect }: { suggestions: any[]; onSelect: (s: any) => void }) => {
         if (!suggestions.length) return null;
         return (
             <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
-                {suggestions.map((s) => (
-                    <button
-                        key={s}
-                        type="button"
-                        onMouseDown={(e) => { e.preventDefault(); onSelect(s); }}
-                        className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                    >
-                        {s}
-                    </button>
-                ))}
+                {suggestions.map((s, idx) => {
+                    // Extract the string value from the suggestion safely
+                    const label = typeof s === 'string'
+                        ? s
+                        : (s.company_name || s.name || s.location || s.job_title || 'Unknown');
+
+                    const key = typeof s === 'string' ? s : (s.id || idx);
+
+                    return (
+                        <button
+                            key={`suggest-${key}-${idx}`}
+                            type="button"
+                            onMouseDown={(e) => { e.preventDefault(); onSelect(s); }}
+                            className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                        >
+                            {label}
+                        </button>
+                    );
+                })}
             </div>
         );
     };
@@ -161,14 +172,27 @@ const CompanyFilters = ({
                             onSearchChange(e.target.value);
                             nameTa.fetch(e.target.value);
                         }}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                nameTa.clear();
+                                onFilterChange({ searchQuery });
+                            }
+                        }}
                         onBlur={() => setTimeout(nameTa.clear, 150)}
                         className="w-full pl-4 pr-10 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all text-sm"
                     />
-                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+                    <button
+                        type="button"
+                        onClick={() => { nameTa.clear(); onFilterChange({ searchQuery }); }}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#059669]"
+                    >
+                        <Search className="w-4 h-4" />
+                    </button>
                     <SuggestionDropdown suggestions={nameTa.suggestions} onSelect={(s) => {
-                        onSearchChange(s);
+                        const val = typeof s === 'string' ? s : (s.company_name || s.name || s.location || s.job_title || '');
+                        onSearchChange(val);
                         nameTa.clear();
-                        onFilterChange({ searchQuery: s });
+                        onFilterChange({ searchQuery: val });
                     }} />
                 </div>
             </div>
@@ -185,14 +209,27 @@ const CompanyFilters = ({
                             onLocationChange(e.target.value);
                             locationTa.fetch(e.target.value);
                         }}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                locationTa.clear();
+                                onFilterChange({ location: locationQuery });
+                            }
+                        }}
                         onBlur={() => setTimeout(locationTa.clear, 150)}
                         className="w-full pl-4 pr-10 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all text-sm"
                     />
-                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+                    <button
+                        type="button"
+                        onClick={() => { locationTa.clear(); onFilterChange({ location: locationQuery }); }}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#059669]"
+                    >
+                        <Search className="w-4 h-4" />
+                    </button>
                     <SuggestionDropdown suggestions={locationTa.suggestions} onSelect={(s) => {
-                        onLocationChange(s);
+                        const val = typeof s === 'string' ? s : (s.location || s.company_name || s.name || s.job_title || '');
+                        onLocationChange(val);
                         locationTa.clear();
-                        onFilterChange({ location: s });
+                        onFilterChange({ location: val });
                     }} />
                 </div>
             </div>
@@ -209,14 +246,27 @@ const CompanyFilters = ({
                             onJobTitleChange(e.target.value);
                             titleTa.fetch(e.target.value);
                         }}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                titleTa.clear();
+                                onFilterChange({ jobTitle: jobTitleQuery });
+                            }
+                        }}
                         onBlur={() => setTimeout(titleTa.clear, 150)}
                         className="w-full pl-4 pr-10 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all text-sm"
                     />
-                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+                    <button
+                        type="button"
+                        onClick={() => { titleTa.clear(); onFilterChange({ jobTitle: jobTitleQuery }); }}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#059669]"
+                    >
+                        <Search className="w-4 h-4" />
+                    </button>
                     <SuggestionDropdown suggestions={titleTa.suggestions} onSelect={(s) => {
-                        onJobTitleChange(s);
+                        const val = typeof s === 'string' ? s : (s.job_title || s.company_name || s.name || s.location || '');
+                        onJobTitleChange(val);
                         titleTa.clear();
-                        onFilterChange({ jobTitle: s });
+                        onFilterChange({ jobTitle: val });
                     }} />
                 </div>
             </div>
@@ -252,9 +302,13 @@ const CompanyFilters = ({
                     className="w-full py-3 px-4 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all text-sm bg-white"
                 >
                     <option value="">All Industries</option>
-                    {industries.map((ind) => (
-                        <option key={ind} value={ind}>{ind}</option>
-                    ))}
+                    {industries.map((ind) => {
+                        const label = typeof ind === 'string' ? ind : (ind as any).name || String(ind);
+                        const val = typeof ind === 'string' ? ind : String((ind as any).id || (ind as any).name || ind);
+                        return (
+                            <option key={val} value={val}>{label}</option>
+                        );
+                    })}
                 </select>
             </div>
 
@@ -330,17 +384,23 @@ const FeaturedCarousel: React.FC<FeaturedCarouselProps> = ({ companies }) => {
                         }}
                         transition={{ type: "spring", stiffness: 300, damping: 30 }}
                     >
-                        {companies.map((company) => (
-                            <div
-                                key={company.id}
-                                className="shrink-0"
-                                style={{
-                                    width: `calc((100% - ${(itemsToShow - 1) * 24}px) / ${itemsToShow})`
-                                }}
-                            >
-                                <EntityCard type="company" data={company} />
-                            </div>
-                        ))}
+                        {companies.map((company, index) => {
+                            const safeKey = typeof company.id === 'string' || typeof company.id === 'number'
+                                ? company.id
+                                : index;
+
+                            return (
+                                <div
+                                    key={`featured-${safeKey}-${index}`}
+                                    className="shrink-0"
+                                    style={{
+                                        width: `calc((100% - ${(itemsToShow - 1) * 24}px) / ${itemsToShow})`
+                                    }}
+                                >
+                                    <EntityCard type="company" data={company} />
+                                </div>
+                            );
+                        })}
                     </motion.div>
                 </div>
 
@@ -392,12 +452,20 @@ const Companies = () => {
     }) => {
         const sq = params.searchQuery !== undefined ? params.searchQuery : searchQuery;
         const ind = params.industry !== undefined ? params.industry : selectedIndustry;
+        const loc = params.location !== undefined ? params.location : locationQuery;
+        const jt = params.jobTitle !== undefined ? params.jobTitle : jobTitleQuery;
+        const jf = params.jobFunctions !== undefined ? params.jobFunctions : selectedJobFunctions;
         dispatch(setPage(1));
-        if (ind) {
-            dispatch(fetchCompaniesByIndustry({ industry: ind, page: 1, limit: 12 }));
-        } else {
-            dispatch(fetchCompanies({ page: 1, limit: 12, searchQuery: sq || undefined, sortBy }));
-        }
+        dispatch(fetchCompanies({
+            page: 1,
+            limit: 12,
+            searchQuery: sq || undefined,
+            industry: ind || undefined,
+            location: loc || undefined,
+            jobTitle: jt || undefined,
+            jobDomains: jf.length ? jf : undefined,
+            sortBy,
+        }));
     };
 
     const handleSearchChange = (value: string) => {
@@ -417,18 +485,38 @@ const Companies = () => {
 
     // Handle pagination
     const handlePageChange = (newPage: number) => {
+        if (newPage < 1 || newPage > pagination.pages) return;
         dispatch(setPage(newPage));
-        dispatch(
-            fetchCompanies({
-                page: newPage,
-                limit: 12,
-                searchQuery,
-                industry: selectedIndustry || undefined,
-                sortBy,
-            })
-        );
+        dispatch(fetchCompanies({
+            page: newPage,
+            limit: 12,
+            searchQuery: searchQuery || undefined,
+            industry: selectedIndustry || undefined,
+            location: locationQuery || undefined,
+            jobTitle: jobTitleQuery || undefined,
+            jobDomains: selectedJobFunctions.length ? selectedJobFunctions : undefined,
+            sortBy,
+        }));
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
+
+    const pageNumbers = useMemo(() => {
+        const total = Math.max(1, pagination.pages);
+        const current = pagination.page;
+        const pages: (number | '...')[] = [];
+        if (total <= 5) {
+            for (let i = 1; i <= total; i++) pages.push(i);
+        } else {
+            pages.push(1);
+            if (current > 3) pages.push('...');
+            const start = Math.max(2, current - 1);
+            const end = Math.min(total - 1, current + 1);
+            for (let i = start; i <= end; i++) pages.push(i);
+            if (current < total - 2) pages.push('...');
+            pages.push(total);
+        }
+        return pages;
+    }, [pagination.page, pagination.pages]);
 
     const containerVariants = {
         hidden: { opacity: 0 },
@@ -474,9 +562,13 @@ const Companies = () => {
                             searchQuery={searchQuery}
                             onSearchChange={handleSearchChange}
                             locationQuery={locationQuery}
-                            onLocationChange={(v) => dispatch(setLocationQuery(v))}
+                            onLocationChange={(v) => {
+                                dispatch(setLocationQuery(v));
+                            }}
                             jobTitleQuery={jobTitleQuery}
-                            onJobTitleChange={(v) => dispatch(setJobTitleQuery(v))}
+                            onJobTitleChange={(v) => {
+                                dispatch(setJobTitleQuery(v));
+                            }}
                             selectedIndustry={selectedIndustry}
                             onIndustryChange={handleIndustryFilter}
                             selectedJobFunctions={selectedJobFunctions}
@@ -508,21 +600,26 @@ const Companies = () => {
                                 initial="hidden"
                                 animate="visible"
                             >
-                                {companies.map((company, index) => (
-                                    <React.Fragment key={company.id}>
-                                        {/* Insert Banner after 6th item */}
-                                        {index === 6 && (
-                                            <div className="col-span-full py-4">
-                                                <img
-                                                    src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771316585/Frame_1653_1_eisxf4.png"
-                                                    alt="Career Panda Banner"
-                                                    className="w-full h-auto rounded-2xl object-cover shadow-sm"
-                                                />
-                                            </div>
-                                        )}
-                                        <EntityCard type="company" data={company} />
-                                    </React.Fragment>
-                                ))}
+                                {companies.map((company, index) => {
+                                    const safeKey = typeof company.id === 'string' || typeof company.id === 'number'
+                                        ? company.id
+                                        : index;
+
+                                    return (
+                                        <React.Fragment key={`company-${safeKey}-${index}`}>
+                                            {index === 6 && (
+                                                <div className="col-span-full py-4">
+                                                    <img
+                                                        src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771316585/Frame_1653_1_eisxf4.png"
+                                                        alt="Career Panda Banner"
+                                                        className="w-full h-auto rounded-2xl object-cover shadow-sm"
+                                                    />
+                                                </div>
+                                            )}
+                                            <EntityCard type="company" data={company} />
+                                        </React.Fragment>
+                                    );
+                                })}
                             </motion.div>
                         )}
 
@@ -534,32 +631,37 @@ const Companies = () => {
                         )}
 
                         {/* Pagination */}
-                        {pagination.pages > 1 && (
-                            <div className="flex items-center justify-end gap-2 pt-4">
-                                {Array.from({ length: Math.min(pagination.pages, 5) }, (_, i) => {
-                                    const pageNum = i + 1;
-                                    return (
+                        {pagination.total > 0 && (
+                            <div className="flex justify-center pt-8 gap-3">
+                                <button
+                                    onClick={() => handlePageChange(pagination.page - 1)}
+                                    disabled={pagination.page <= 1}
+                                    className="w-12 h-12 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-all shadow-sm disabled:opacity-40"
+                                >
+                                    <ArrowLeft size={18} />
+                                </button>
+                                {pageNumbers.map((p, idx) =>
+                                    p === '...' ? (
+                                        <span key={`dots-${idx}`} className="w-12 h-12 flex items-center justify-center text-gray-400 font-black text-sm">…</span>
+                                    ) : (
                                         <button
-                                            key={pageNum}
-                                            onClick={() => handlePageChange(pageNum)}
-                                            className={`w-10 h-10 rounded-lg text-sm font-bold transition-all ${pagination.page === pageNum
-                                                ? 'bg-[#059669] text-white'
-                                                : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'
+                                            key={p}
+                                            onClick={() => handlePageChange(p as number)}
+                                            className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-[13px] transition-all ${p === pagination.page
+                                                ? 'bg-[#059669] text-white shadow-xl shadow-green-200/50'
+                                                : 'bg-white text-gray-500 hover:bg-gray-50 border border-gray-100'
                                                 }`}
                                         >
-                                            {pageNum}
+                                            {p}
                                         </button>
-                                    );
-                                })}
-
-                                {pagination.pages > 5 && <span className="text-gray-400 px-2">...</span>}
-
+                                    )
+                                )}
                                 <button
                                     onClick={() => handlePageChange(pagination.page + 1)}
-                                    disabled={pagination.page === pagination.pages}
-                                    className="w-10 h-10 rounded-lg bg-white border border-gray-200 text-gray-700 flex items-center justify-center hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    disabled={pagination.page >= pagination.pages}
+                                    className="w-12 h-12 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-all shadow-sm disabled:opacity-40"
                                 >
-                                    <ChevronRight size={18} />
+                                    <ArrowRight size={18} />
                                 </button>
                             </div>
                         )}

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { MapPin, ExternalLink, FileText, Bookmark, Star } from 'lucide-react';
 import { normalizeLogoUrl } from '../../../lib/logoUrl';
 
@@ -12,8 +11,6 @@ interface JobDetailsHeaderProps {
     isBookmarked: boolean;
     isCoverLetterLoading?: boolean;
     jobStatus?: 'saved' | 'applied' | 'interviewed' | 'offered' | 'rejected' | null;
-    existingResumeId?: number | null;
-    existingCoverLetterId?: number | null;
 }
 
 export default function JobDetailsHeader({
@@ -24,12 +21,9 @@ export default function JobDetailsHeader({
     onBookmark,
     isBookmarked,
     isCoverLetterLoading = false,
-    jobStatus,
-    existingResumeId,
-    existingCoverLetterId,
+    jobStatus
 }: JobDetailsHeaderProps) {
     const [logoFailed, setLogoFailed] = useState(false);
-    const navigate = useNavigate();
     // Calculate time ago
     const timeAgo = (dateStr?: string | Date | number) => {
         if (!dateStr) return '1d ago';
@@ -39,7 +33,7 @@ export default function JobDetailsHeader({
         } else if (typeof dateStr === 'number') {
             date = new Date(dateStr);
         }
-
+        
         if (isNaN(date.getTime())) return 'Recently posted';
         const diff = Math.max(0, Date.now() - date.getTime());
         const days = Math.floor(diff / (1000 * 60 * 60 * 24));
@@ -48,9 +42,8 @@ export default function JobDetailsHeader({
         if (days === 1) return '1d ago';
         if (days < 7) return `${days}d ago`;
         const weeks = Math.floor(days / 7);
-        if (weeks < 5) return `${weeks}w ago`;
+        if (weeks < 4) return `${weeks}w ago`;
         const months = Math.floor(days / 30);
-        if (months < 1) return `${weeks}w ago`;
         return `${months}mo ago`;
     };
 
@@ -79,7 +72,7 @@ export default function JobDetailsHeader({
         if (!config) return null;
 
         return (
-            <span className={`px-3 py-1 rounded-full tenxt-xs font-bold border ${config.color}`}>
+            <span className={`px-3 py-1 rounded-full text-xs font-bold border ${config.color}`}>
                 {config.label}
             </span>
         );
@@ -150,36 +143,28 @@ export default function JobDetailsHeader({
                         </button>
                         {onCreateAIResume && (
                             <button
-                                onClick={existingResumeId ? () => navigate(`/resume-builder/editor/${existingResumeId}`) : onCreateAIResume}
-                                className={`h-10 px-5 rounded-xl border text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all ${existingResumeId
-                                    ? 'border-emerald-500 text-emerald-600 hover:bg-emerald-50'
-                                    : 'border-[#8B5CF6] text-[#8B5CF6] hover:bg-purple-50'
-                                    }`}
+                                onClick={onCreateAIResume}
+                                className="h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 hover:bg-purple-50 transition-all"
                             >
-                                {existingResumeId ? (
-                                    <><FileText size={16} /> Check Resume</>
-                                ) : (
-                                    <><Star size={16} className="fill-[#8B5CF6]" /> Tailor Resume</>
-                                )}
+                                <Star size={16} className="fill-[#8B5CF6]" />
+                                Tailor Resume
                             </button>
                         )}
                         <button
-                            onClick={existingCoverLetterId ? () => navigate(`/cover-letters/editor/${existingCoverLetterId}`) : onCoverLetter}
-                            disabled={isCoverLetterLoading && !existingCoverLetterId}
-                            className={`h-10 px-5 rounded-xl border text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all ${existingCoverLetterId
-                                ? 'border-emerald-500 text-emerald-600 hover:bg-emerald-50'
-                                : `border-[#059669] text-[#059669] ${isCoverLetterLoading ? 'opacity-70 cursor-wait' : 'hover:bg-green-50'}`
-                                }`}
+                            onClick={onCoverLetter}
+                            disabled={isCoverLetterLoading}
+                            className={`h-10 px-5 rounded-xl border border-[#059669] text-[#059669] text-sm font-bold flex items-center gap-2 transition-all ${isCoverLetterLoading ? 'opacity-70 cursor-wait' : 'hover:bg-green-50'}`}
                         >
-                            {existingCoverLetterId ? (
-                                <><FileText size={16} /> View Cover Letter</>
-                            ) : isCoverLetterLoading ? (
+                            {isCoverLetterLoading ? (
                                 <span className="inline-flex items-center gap-2">
                                     <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#059669] border-t-transparent" />
                                     Opening...
                                 </span>
                             ) : (
-                                <><FileText size={16} /> Cover Letter</>
+                                <>
+                                    <FileText size={16} />
+                                    Cover Letter
+                                </>
                             )}
                         </button>
                         <button

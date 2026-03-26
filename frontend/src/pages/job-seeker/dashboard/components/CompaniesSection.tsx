@@ -24,11 +24,17 @@ export default function CompaniesSection() {
 
             {!loading && !error && data && data.length > 0 && (
                 <Carousel>
-                    {data.map((company) => (
-                        <div key={company.id} className="w-[300px] sm:w-[340px] flex-shrink-0 snap-start">
-                            <EntityCard type="company" data={company} />
-                        </div>
-                    ))}
+                    {data.map((company: any, index: number) => {
+                        const safeKey = typeof company.id === 'string' || typeof company.id === 'number' 
+                            ? company.id 
+                            : index;
+                            
+                        return (
+                            <div key={`section-featured-${safeKey}-${index}`} className="w-[300px] sm:w-[340px] flex-shrink-0 snap-start">
+                                <EntityCard type="company" data={company} />
+                            </div>
+                        );
+                    })}
                 </Carousel>
             )}
         </section>

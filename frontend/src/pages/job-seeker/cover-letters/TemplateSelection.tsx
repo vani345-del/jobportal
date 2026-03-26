@@ -21,49 +21,6 @@ import {
 } from '../../../store/slices/cover-letters/wizardSlice';
 import type { AppDispatch } from '../../../store';
 
-// Reuse the same sample data the TemplateCard uses so previews are consistent
-const sampleDataByType: Record<string, Record<string, string>> = {
-    'formal': {
-        'full_name': 'John Anderson',
-        'email': 'john.anderson@email.com',
-        'phone': '(555) 123-4567',
-        'address': 'Boston, MA',
-        'company_name': '[Company Name]',
-        'hiring_manager': 'Hiring Manager',
-        'job_title': 'Senior Software Engineer',
-        'opening_paragraph': 'I am writing to express my interest in the Senior Software Engineer role at your organization. With over 8 years of experience in full-stack development, cloud architecture, and agile methodologies, I bring strong expertise in building scalable applications and leading technical teams.',
-        'body_paragraph_1': 'Currently, as a Lead Software Engineer at TechCorp, I architect and develop enterprise applications serving 500+ users, mentor junior developers, and have successfully delivered multiple high-impact projects that improved system performance by 40% and reduced operational costs.',
-        'body_paragraph_2': 'Previously, I worked as a Software Engineer where I implemented microservices architecture, optimized database queries, and collaborated with cross-functional teams to deliver features that increased user engagement and satisfaction.',
-        'closing_paragraph': 'I hold a Bachelor of Science in Computer Science and multiple certifications including AWS Solutions Architect. I would welcome the opportunity to bring my technical expertise to your team. Thank you for your time and consideration.',
-    },
-    'modern': {
-        'full_name': 'Sarah Mitchell',
-        'email': 'sarah.mitchell@email.com',
-        'phone': '(555) 987-6543',
-        'address': 'San Francisco, CA',
-        'company_name': '[Company Name]',
-        'hiring_manager': '[Hiring Manager\'s Name]',
-        'job_title': 'Product Manager',
-        'opening_paragraph': 'With over 6 years of experience in product strategy, user research, and cross-functional leadership—backed by an MBA from Stanford University—I am excited to apply for the Product Manager role at [Company Name].',
-        'body_paragraph_1': 'At InnovateTech (Product Manager, 2021–present), I lead product initiatives for 200K+ users, increased feature adoption by 45% through data-driven decisions, and successfully launched 3 major product releases that generated $5M in annual revenue.',
-        'body_paragraph_2': 'Previously, as Associate Product Manager at StartupCo, I conducted user research, defined product roadmaps, and collaborated with engineering and design teams to deliver solutions that improved customer satisfaction scores by 30%.',
-        'closing_paragraph': 'My certifications including Certified Scrum Product Owner and Google Analytics further equip me to drive product success at [Company Name]. Thank you for your consideration—I look forward to speaking with you soon.',
-    },
-    'creative': {
-        'full_name': 'Michael Chen',
-        'email': 'michael.chen@email.com',
-        'phone': '(555) 456-7890',
-        'address': 'Seattle, WA',
-        'company_name': '[Company Name]',
-        'hiring_manager': 'Hiring Manager',
-        'job_title': 'UX Designer',
-        'opening_paragraph': 'I am writing to express my strong interest in the UX Designer position at your organization. With over 5 years of hands-on experience in user-centered design, prototyping, and design systems, I create intuitive experiences that delight users.',
-        'body_paragraph_1': 'In my current role as Senior UX Designer at DesignHub, I lead design projects for web and mobile applications, conduct user research and usability testing, and have redesigned key features that increased user engagement by 50% and reduced support tickets by 35%.',
-        'body_paragraph_2': 'I have successfully collaborated with product managers and engineers to deliver pixel-perfect designs, established design systems that improved team efficiency, and mentored junior designers in best practices and modern design tools.',
-        'closing_paragraph': 'I hold a Bachelor of Fine Arts in Interaction Design and certifications in UX Research. I would welcome the opportunity to discuss how my design expertise aligns with your team\'s goals. Thank you for your time.',
-    }
-};
-
 export const TemplateSelection: React.FC = () => {
     const dispatch = useDispatch<AppDispatch>();
     const navigate = useNavigate();
@@ -89,29 +46,12 @@ export const TemplateSelection: React.FC = () => {
     const [localSelectedTemplateId, setLocalSelectedTemplateId] = useState<number | null>(null);
     const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
+    // Helper function to replace template placeholders with sample data
+
+
     const showToast = (type: 'success' | 'error', message: string) => {
         setToast({ type, message });
         window.setTimeout(() => setToast(null), 2600);
-    };
-
-    // Fill template HTML with sample data based on template_type
-    const fillTemplateWithSampleData = (templateHtml: string, templateType: string) => {
-        const sampleData = sampleDataByType[templateType] || sampleDataByType['formal'];
-        let filledHtml = templateHtml;
-
-        Object.entries(sampleData).forEach(([key, value]) => {
-            const regex = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
-            filledHtml = filledHtml.replace(regex, value);
-        });
-
-        // Add date
-        const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-        filledHtml = filledHtml.replace(/\{\{date\}\}/g, dateStr);
-
-        // Clean up any remaining unreplaced placeholders
-        filledHtml = filledHtml.replace(/\{\{[^}]+\}\}/g, '');
-
-        return filledHtml;
     };
 
     useEffect(() => {
@@ -138,19 +78,24 @@ export const TemplateSelection: React.FC = () => {
 
         if (isDefaultPickerMode) {
             if (!localSelectedTemplateId) {
-                const hasDefault = !!defaultTemplateId && templates.some((t) => t.id === defaultTemplateId);
-                setLocalSelectedTemplateId(hasDefault ? defaultTemplateId : templates[0].id);
+                const hasDefault = !!defaultTemplateId && templates.some((template) => template.id === defaultTemplateId);
+                if (hasDefault) {
+                    setLocalSelectedTemplateId(defaultTemplateId);
+                } else {
+                    setLocalSelectedTemplateId(templates[0].id);
+                }
             }
             return;
         }
 
         if (selectedTemplateId) return;
 
-        const hasDefault = !!defaultTemplateId && templates.some((t) => t.id === defaultTemplateId);
+        const hasDefault = !!defaultTemplateId && templates.some((template) => template.id === defaultTemplateId);
         if (hasDefault) {
             dispatch(selectTemplate(defaultTemplateId as number));
             return;
         }
+
         dispatch(selectTemplate(templates[0].id));
     }, [templates, selectedTemplateId, defaultTemplateId, dispatch, isDefaultPickerMode, localSelectedTemplateId]);
 
@@ -169,13 +114,18 @@ export const TemplateSelection: React.FC = () => {
         const job_description = params.get('jobDescription') || '';
 
         if (job_title || company_name || job_description) {
-            dispatch(setAutoPopulatedJobDetails({ job_title, company_name, job_description }));
+            dispatch(setAutoPopulatedJobDetails({
+                job_title,
+                company_name,
+                job_description,
+            }));
             dispatch(setEntryPointSource('context'));
         }
     }, [dispatch, location.search]);
 
     useEffect(() => {
         let isMounted = true;
+
         const checkExistingCoverLetter = async () => {
             const params = new URLSearchParams(location.search);
             const trackedIdParam = params.get('trackedJobId');
@@ -185,15 +135,22 @@ export const TemplateSelection: React.FC = () => {
                 if (isMounted) setExistingCoverLetter(null);
                 return;
             }
+
             try {
                 const token = await getToken();
                 if (!token) return;
+
                 const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
                 const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\/$/, '')}/api`;
+
                 const response = await axios.get(`${API_URL}/cover-letters/existing/job/${trackedJobId}`, {
-                    headers: { Authorization: `Bearer ${token}` },
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
                 });
+
                 if (!isMounted) return;
+
                 if (response.data?.success && response.data?.data?.exists && response.data?.data?.cover_letter) {
                     setExistingCoverLetter(response.data.data.cover_letter);
                 } else {
@@ -203,8 +160,12 @@ export const TemplateSelection: React.FC = () => {
                 if (isMounted) setExistingCoverLetter(null);
             }
         };
+
         checkExistingCoverLetter();
-        return () => { isMounted = false; };
+
+        return () => {
+            isMounted = false;
+        };
     }, [location.search, getToken]);
 
     const handleTemplateSelect = (templateId: number) => {
@@ -212,32 +173,57 @@ export const TemplateSelection: React.FC = () => {
             setLocalSelectedTemplateId(templateId);
             return;
         }
+
         dispatch(selectTemplate(templateId));
         navigate('/cover-letters/resumes');
     };
 
-    const selectedTemplate = useMemo(() => {
-        if (isDefaultPickerMode) {
-            return templates.find((t) => t.id === localSelectedTemplateId) || null;
-        }
-        return templates.find((t) => t.id === selectedTemplateId) || null;
-    }, [templates, localSelectedTemplateId, selectedTemplateId, isDefaultPickerMode]);
+    const selectedTemplateForDefaultPicker = useMemo(() => {
+        if (!isDefaultPickerMode) return null;
+        return templates.find((template) => template.id === localSelectedTemplateId) || null;
+    }, [templates, localSelectedTemplateId, isDefaultPickerMode]);
 
-    const previewHtml = useMemo(() => {
-        if (!selectedTemplate) return '';
-        return fillTemplateWithSampleData(selectedTemplate.html_code, selectedTemplate.template_type);
-    }, [selectedTemplate]);
+    const fillTemplateWithSampleData = (templateHtml: string, placeholders: Array<{ name: string }>) => {
+        const sampleValues: Record<string, string> = {
+            full_name: 'Alex Morgan',
+            email: 'alex.morgan@email.com',
+            phone: '(555) 123-4567',
+            address: 'San Francisco, CA',
+            company_name: 'Meta',
+            hiring_manager: 'Hiring Manager',
+            job_title: 'Product Manager',
+            opening_paragraph: 'I am excited to apply for this role and bring strong product strategy and execution experience.',
+            body_paragraph_1: 'In my previous role, I led cross-functional initiatives that improved activation and retention outcomes.',
+            body_paragraph_2: 'I enjoy turning customer insights into measurable impact while collaborating with engineering, design, and GTM teams.',
+            closing_paragraph: 'Thank you for your time and consideration. I would welcome the opportunity to contribute to your team.',
+        };
+
+        let filledHtml = templateHtml;
+        placeholders.forEach((placeholder) => {
+            const key = placeholder.name;
+            const value = sampleValues[key] || `Sample ${key.replace(/_/g, ' ')}`;
+            const regex = new RegExp(`\\\\{\\\\{${key}\\\\}\\\\}`, 'g');
+            filledHtml = filledHtml.replace(regex, value);
+        });
+
+        return filledHtml;
+    };
 
     const persistDefaultTemplate = async () => {
         if (!localSelectedTemplateId || isSavingDefault) return;
+
         setIsSavingDefault(true);
         try {
             const token = await getToken();
-            if (!token) { showToast('error', 'Authentication required. Please sign in again.'); return; }
+            if (!token) {
+                showToast('error', 'Authentication required. Please sign in again.');
+                return;
+            }
+
             const response = await coverLettersApi.setDefaultTemplate(localSelectedTemplateId, token);
-            const updatedId = response.data.data.default_clt_id ?? localSelectedTemplateId;
-            setDefaultTemplateId(updatedId);
-            setLocalSelectedTemplateId(updatedId);
+            const updatedDefaultTemplateId = response.data.data.default_clt_id ?? localSelectedTemplateId;
+            setDefaultTemplateId(updatedDefaultTemplateId);
+            setLocalSelectedTemplateId(updatedDefaultTemplateId);
             showToast('success', 'Default cover letter template updated successfully.');
         } catch (err) {
             console.error('Failed to set default cover letter template:', err);
@@ -255,261 +241,11 @@ export const TemplateSelection: React.FC = () => {
 
     const defaultTemplateName = useMemo(() => {
         if (!defaultTemplateId) return null;
-        return templates.find((t) => t.id === defaultTemplateId)?.name || null;
+        return templates.find((template) => template.id === defaultTemplateId)?.name || null;
     }, [templates, defaultTemplateId]);
-
-    const handleSetDefaultTemplate = async () => {
-        if (!localSelectedTemplateId) return;
-        if (localSelectedTemplateId === defaultTemplateId) {
-            showToast('success', 'This template is already your default.');
-            return;
-        }
-        await persistDefaultTemplate();
-    };
 
     const isInitialPageLoading = status === 'loading' || isDefaultTemplateLoading;
 
-    // ── POPUP LAYOUT (default picker mode) ──
-    if (isDefaultPickerMode) {
-        return (
-            <div className="min-h-screen bg-black/45 flex items-center justify-center p-4">
-                <div className="w-full max-w-[1600px] max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-gray-200">
-
-                    {/* Top Header */}
-                    <div className="border-b border-gray-200 bg-white rounded-t-2xl">
-                        <div className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-start justify-between">
-                            <div className="flex items-start gap-4">
-                                <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center">
-                                    <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772427712/resume_14678722_1_tuv7qa.png" alt="Cover Letter Icon" className="w-full h-full object-contain" />
-                                </div>
-                                <div>
-                                    <h1 className="text-2xl md:text-3xl font-bold text-gray-900 m-0">Set Default Cover Letter Template</h1>
-                                    <p className="text-sm text-gray-500 mt-1">Choose a template and we will save it as your default immediately.</p>
-                                </div>
-                            </div>
-                            <button onClick={() => navigate('/cover-letters')} className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors">
-                                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-
-                    <main className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-                        {/* Loading */}
-                        {isInitialPageLoading && (
-                            <div className="flex items-center justify-center py-12">
-                                <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
-                            </div>
-                        )}
-
-                        {/* Error */}
-                        {status === 'failed' && error && (
-                            <div className="rounded-lg bg-red-50 p-6 text-center">
-                                <p className="text-red-800 mb-4">{error}</p>
-                            </div>
-                        )}
-
-                        {/* Main two-panel layout */}
-                        {!isInitialPageLoading && status === 'succeeded' && templates.length > 0 && (
-                            <div className="cl-template-selection-layout">
-                                {/* Left Panel - Template List */}
-                                <div className="cl-template-list-panel pr-4">
-                                    <h2 className="text-xl font-bold text-gray-900 mb-4">Select Template</h2>
-                                    <div className="flex flex-col gap-0 border border-gray-200 rounded-md overflow-hidden bg-white">
-                                        {templates.map((template) => {
-                                            const isSelected = template.id === localSelectedTemplateId;
-                                            const isDefault = template.id === defaultTemplateId;
-                                            return (
-                                                <button
-                                                    key={template.id}
-                                                    onClick={() => setLocalSelectedTemplateId(template.id)}
-                                                    className={`w-full text-left px-4 py-3 border-b border-gray-100 last:border-b-0 transition-colors ${isSelected ? 'bg-emerald-50 border-l-4 border-l-emerald-500' : 'hover:bg-gray-50'}`}
-                                                >
-                                                    <div className="flex items-center justify-between gap-2">
-                                                        <p className="text-sm font-semibold text-gray-900 truncate">{template.name}</p>
-                                                        {isDefault && <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold whitespace-nowrap">Default</span>}
-                                                    </div>
-                                                    <p className="text-xs text-gray-500 mt-1 line-clamp-2">{template.description}</p>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-
-                                {/* Scrollbar separator (desktop) */}
-                                <div className="hidden md:flex flex-col items-center justify-center w-8 py-10 relative">
-                                    <div className="w-2.5 bg-gray-400 rounded-full h-40 opacity-80"></div>
-                                    <div className="absolute top-0 w-0 h-0 border-l-[6px] border-r-[6px] border-b-[8px] border-l-transparent border-r-transparent border-b-black"></div>
-                                    <div className="absolute bottom-0 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-l-transparent border-r-transparent border-t-black"></div>
-                                </div>
-
-                                {/* Right Panel - Live Preview */}
-                                <div className="cl-preview-panel pl-2">
-                                    <div className="cl-preview-container">
-                                        {selectedTemplate ? (
-                                            <>
-                                                <div className="mb-4">
-                                                    <h3 className="text-2xl font-semibold text-gray-900 m-0">{selectedTemplate.name}:</h3>
-                                                    {selectedTemplate.id === defaultTemplateId && (
-                                                        <p className="text-sm font-semibold text-emerald-700 mt-1 mb-0">This is your current default template.</p>
-                                                    )}
-                                                    <p className="text-[15px] text-gray-500 mt-1">{selectedTemplate.description}</p>
-                                                </div>
-                                                <div className="cl-preview-iframe-container shadow-[0_0_15px_rgba(0,0,0,0.1)] rounded-sm border border-gray-200">
-                                                    <iframe
-                                                        srcDoc={previewHtml}
-                                                        title="Cover Letter Preview"
-                                                        sandbox="allow-same-origin allow-scripts"
-                                                        className="cl-preview-iframe"
-                                                    />
-                                                </div>
-                                            </>
-                                        ) : (
-                                            <div className="cl-preview-placeholder">
-                                                <div className="text-center text-gray-500">
-                                                    <svg className="mx-auto h-16 w-16 text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                                    </svg>
-                                                    <p className="text-lg font-medium">Select a template</p>
-                                                    <p className="text-sm">Click on a template to see a preview</p>
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Empty */}
-                        {!isInitialPageLoading && status === 'succeeded' && templates.length === 0 && (
-                            <div className="rounded-lg bg-gray-100 p-12 text-center">
-                                <p className="text-gray-600">No templates available</p>
-                            </div>
-                        )}
-
-                        {/* Bottom Buttons */}
-                        {!isInitialPageLoading && status === 'succeeded' && templates.length > 0 && (
-                            <div className="flex justify-center gap-4 mt-8">
-                                <button
-                                    onClick={() => navigate('/cover-letters')}
-                                    className="rounded-xl border-2 border-gray-300 bg-white px-8 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
-                                >
-                                    Close
-                                </button>
-                                <button
-                                    onClick={handleSetDefaultTemplate}
-                                    disabled={!localSelectedTemplateId || isSavingDefault}
-                                    className={`rounded-xl border-2 px-8 py-3 text-sm font-semibold transition-colors ${localSelectedTemplateId && !isSavingDefault && localSelectedTemplateId !== defaultTemplateId
-                                        ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
-                                        : localSelectedTemplateId && !isSavingDefault
-                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                            : 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
-                                        }`}
-                                >
-                                    {localSelectedTemplateId === defaultTemplateId ? 'Default Template' : (isSavingDefault ? 'Setting Default...' : 'Set as Default')}
-                                </button>
-                            </div>
-                        )}
-                    </main>
-
-                    {toast && (
-                        <div className={`fixed right-6 top-6 z-[1300] rounded-lg px-4 py-3 text-sm font-semibold shadow-lg ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
-                            {toast.message}
-                        </div>
-                    )}
-
-                    {/* Responsive Styles */}
-                    <style>{`
-                        .cl-template-selection-layout {
-                            display: flex;
-                            flex-direction: column;
-                            gap: 24px;
-                        }
-                        .cl-template-list-panel {
-                            width: 100%;
-                            max-height: none;
-                            overflow: visible;
-                        }
-                        .cl-preview-panel {
-                            width: 100%;
-                            display: none;
-                        }
-                        .cl-preview-container {
-                            height: 100%;
-                            display: flex;
-                            flex-direction: column;
-                        }
-                        .cl-preview-iframe-container {
-                            flex: 1;
-                            position: relative;
-                            min-height: 600px;
-                            background: #fff;
-                        }
-                        .cl-preview-iframe {
-                            position: absolute;
-                            top: 0;
-                            left: 0;
-                            width: 100%;
-                            height: 100%;
-                            border: none;
-                            background: white;
-                        }
-                        .cl-preview-placeholder {
-                            flex: 1;
-                            display: flex;
-                            align-items: center;
-                            justify-content: center;
-                            min-height: 400px;
-                            background: #f9fafb;
-                            border: 1px solid #e5e7eb;
-                            border-radius: 8px;
-                        }
-                        @media (min-width: 768px) {
-                            .cl-template-selection-layout {
-                                flex-direction: row;
-                                align-items: flex-start;
-                                gap: 0;
-                            }
-                            .cl-template-list-panel {
-                                width: 40%;
-                                max-height: calc(100vh - 200px);
-                                overflow-y: auto;
-                            }
-                            .cl-preview-panel {
-                                display: block;
-                                width: 60%;
-                                position: sticky;
-                                top: 100px;
-                            }
-                            .cl-preview-iframe-container {
-                                min-height: 500px;
-                            }
-                        }
-                        @media (min-width: 1024px) {
-                            .cl-template-list-panel {
-                                width: 400px;
-                                flex-shrink: 0;
-                            }
-                            .cl-preview-panel {
-                                flex: 1;
-                                padding-left: 16px;
-                            }
-                            .cl-preview-iframe-container {
-                                min-height: 850px;
-                            }
-                        }
-                        .cl-template-list-panel::-webkit-scrollbar {
-                            width: 0px;
-                            background: transparent;
-                        }
-                    `}</style>
-                </div>
-            </div>
-        );
-    }
-
-    // ── FULL PAGE LAYOUT (normal wizard mode) ──
     return (
         <div className="min-h-screen bg-[#F3F1E4] font-[Inter,sans-serif]">
             <DashboardNavbar />
@@ -523,23 +259,44 @@ export const TemplateSelection: React.FC = () => {
                 {/* Wizard Progress Indicator */}
                 <div className="mb-8 flex items-center justify-center">
                     <div className="flex items-center gap-4">
+                        {/* Step 1 - Choose Template (Active) */}
                         <div className="flex flex-col items-center">
                             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#10B981] shadow-lg overflow-hidden">
-                                <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772104513/Adobe_Express_-_file_14_1_oxu4b3.png" alt="Choose Template" className="h-10 w-10 object-contain" />
+                                <img
+                                    src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772104513/Adobe_Express_-_file_14_1_oxu4b3.png"
+                                    alt="Choose Template"
+                                    className="h-10 w-10 object-contain"
+                                />
                             </div>
                             <span className="mt-2 text-sm font-semibold text-[#10B981]">Choose Template</span>
                         </div>
+
+                        {/* Connector Line */}
                         <div className="h-0.5 w-24 bg-gray-300"></div>
+
+                        {/* Step 2 - Resume Selection (Inactive) */}
                         <div className="flex flex-col items-center">
                             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gray-200 overflow-hidden">
-                                <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772104479/Adobe_Express_-_file_17_1_bljfev.png" alt="Resume Selection" className="h-10 w-10 object-contain opacity-50" />
+                                <img
+                                    src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772104479/Adobe_Express_-_file_17_1_bljfev.png"
+                                    alt="Resume Selection"
+                                    className="h-10 w-10 object-contain opacity-50"
+                                />
                             </div>
                             <span className="mt-2 text-sm font-medium text-gray-400">Resume Selection</span>
                         </div>
+
+                        {/* Connector Line */}
                         <div className="h-0.5 w-24 bg-gray-300"></div>
+
+                        {/* Step 3 - Job Description (Inactive) */}
                         <div className="flex flex-col items-center">
                             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gray-200 overflow-hidden">
-                                <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772104479/Adobe_Express_-_file_18_1_d50nxl.png" alt="Job Description" className="h-10 w-10 object-contain opacity-50" />
+                                <img
+                                    src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772104479/Adobe_Express_-_file_18_1_d50nxl.png"
+                                    alt="Job Description"
+                                    className="h-10 w-10 object-contain opacity-50"
+                                />
                             </div>
                             <span className="mt-2 text-sm font-medium text-gray-400">Job Description</span>
                         </div>
@@ -548,25 +305,14 @@ export const TemplateSelection: React.FC = () => {
 
                 {/* Header */}
                 <div className="mb-8 text-center">
-                    <h1 className="mb-2 text-5xl font-bold text-gray-900">Kickstart Your Cover Letter</h1>
-                    <p className="text-lg text-gray-600">Start with a template and whip up a cover letter that opens doors.</p>
-
-                    {/* Quick Continue with Default Template */}
-                    {status === 'succeeded' && defaultTemplateId && (
-                        <div className="mt-6 inline-block">
-                            <p className="text-sm text-gray-500 mb-2">or</p>
-                            <button
-                                onClick={handleUseDefaultAndContinue}
-                                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors shadow-md"
-                            >
-                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                                </svg>
-                                Continue with Default Template
-                                {defaultTemplateName && <span className="text-emerald-100">({defaultTemplateName})</span>}
-                            </button>
-                        </div>
-                    )}
+                    <h1 className="mb-2 text-5xl font-bold text-gray-900">
+                        {isDefaultPickerMode ? 'Set Your Default Cover Letter Template' : 'Kickstart Your Cover Letter'}
+                    </h1>
+                    <p className="text-lg text-gray-600">
+                        {isDefaultPickerMode
+                            ? 'Choose one template to become your default for one-click cover letter generation.'
+                            : 'Start with a template and whip up a cover letter that opens doors.'}
+                    </p>
                 </div>
 
                 {existingCoverLetter && (
@@ -577,57 +323,202 @@ export const TemplateSelection: React.FC = () => {
                                 {existingCoverLetter.title || 'Existing Cover Letter'} {existingCoverLetter.status ? `(${existingCoverLetter.status})` : ''}
                             </p>
                         </div>
-                        <button onClick={() => navigate(`/cover-letters/editor/${existingCoverLetter.id}`)} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors">
+                        <button
+                            onClick={() => navigate(`/cover-letters/editor/${existingCoverLetter.id}`)}
+                            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors"
+                        >
                             Open Existing Cover Letter
                         </button>
                     </div>
                 )}
 
-                {/* Templates Grid */}
+                {/* Loading State */}
+                {isInitialPageLoading && (
+                    <div className="flex items-center justify-center py-12">
+                        <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
+                    </div>
+                )}
+
+                {/* Error State */}
+                {status === 'failed' && error && (
+                    <div className="rounded-lg bg-red-50 p-4 text-center">
+                        <p className="text-red-800">{error}</p>
+                    </div>
+                )}
+
+                {!isDefaultPickerMode && status === 'succeeded' && defaultTemplateId && (
+                    <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <p className="text-sm font-semibold text-emerald-800">Continue with default cover letter template</p>
+                            <p className="text-xs text-emerald-700 mt-1">
+                                {defaultTemplateName ? `Current default: ${defaultTemplateName}` : 'Use your saved default template instantly.'}
+                            </p>
+                        </div>
+                        <button
+                            onClick={handleUseDefaultAndContinue}
+                            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors"
+                        >
+                            Use Default Template and Continue
+                        </button>
+                    </div>
+                )}
+
+                {/* Templates Grid / Default Mode Picker */}
                 {status === 'succeeded' && (
                     <>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '24px', marginBottom: '32px' }} className="templates-sel-grid">
-                            {templates.map((template) => (
-                                <TemplateCard
-                                    key={template.id}
-                                    template={template}
-                                    isSelected={template.id === selectedTemplateId}
-                                    onUse={handleTemplateSelect}
-                                />
-                            ))}
-                        </div>
+                        {isDefaultPickerMode ? (
+                            <div className="default-picker-grid mb-8">
+                                <div className="rounded-xl border border-gray-200 bg-white p-4">
+                                    <h2 className="text-lg font-bold text-gray-900 mb-3">Templates</h2>
+                                    <div className="space-y-2 max-h-140 overflow-y-auto pr-1">
+                                        {templates.map((template) => {
+                                            const isSelected = template.id === localSelectedTemplateId;
+                                            const isDefault = template.id === defaultTemplateId;
+                                            return (
+                                                <button
+                                                    key={template.id}
+                                                    onClick={() => setLocalSelectedTemplateId(template.id)}
+                                                    className={`w-full text-left rounded-lg border px-3 py-2 transition-colors ${isSelected ? 'border-emerald-500 bg-emerald-50' : 'border-gray-200 hover:border-emerald-300 hover:bg-emerald-50/40'}`}
+                                                >
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <p className="text-sm font-semibold text-gray-900 truncate">{template.name}</p>
+                                                        {isDefault && <span className="text-[10px] px-2 py-1 rounded bg-emerald-100 text-emerald-700 font-semibold">Default</span>}
+                                                    </div>
+                                                    <p className="text-xs text-gray-500 mt-1 line-clamp-2">{template.description}</p>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
 
-                        <div className="flex justify-center gap-4">
-                            <button onClick={() => navigate('/cover-letters')} className="rounded-xl border-2 border-gray-300 bg-white px-8 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50">
-                                Back to cover letter
-                            </button>
-                            <button
-                                onClick={() => selectedTemplateId && navigate('/cover-letters/resumes')}
-                                disabled={!selectedTemplateId}
-                                className={`rounded-xl px-8 py-3 text-sm font-semibold text-white transition-colors ${selectedTemplateId ? 'bg-[#10B981] hover:bg-panda-green' : 'cursor-not-allowed bg-gray-300'}`}
-                            >
-                                Next
-                            </button>
-                        </div>
+                                <div className="rounded-xl border border-gray-200 bg-white p-4">
+                                    <h2 className="text-lg font-bold text-gray-900 mb-3">Preview</h2>
+                                    {selectedTemplateForDefaultPicker ? (
+                                        <>
+                                            <div className="border border-gray-200 rounded-lg overflow-hidden bg-white h-140">
+                                                <iframe
+                                                    title={selectedTemplateForDefaultPicker.name}
+                                                    srcDoc={fillTemplateWithSampleData(
+                                                        selectedTemplateForDefaultPicker.html_code,
+                                                        selectedTemplateForDefaultPicker.placeholders
+                                                    )}
+                                                    sandbox="allow-same-origin"
+                                                    className="w-full h-full border-0"
+                                                />
+                                            </div>
+                                            <div className="mt-4 flex items-center justify-between gap-3">
+                                                <button
+                                                    onClick={() => navigate('/cover-letters')}
+                                                    className="rounded-xl border-2 border-gray-300 bg-white px-6 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
+                                                >
+                                                    Back
+                                                </button>
+                                                <button
+                                                    onClick={persistDefaultTemplate}
+                                                    disabled={!localSelectedTemplateId || isSavingDefault || localSelectedTemplateId === defaultTemplateId}
+                                                    className={`rounded-xl px-6 py-2.5 text-sm font-semibold text-white transition-colors ${(!localSelectedTemplateId || localSelectedTemplateId === defaultTemplateId)
+                                                        ? 'cursor-not-allowed bg-gray-300'
+                                                        : 'bg-[#10B981] hover:bg-panda-green'
+                                                        }`}
+                                                >
+                                                    {localSelectedTemplateId === defaultTemplateId
+                                                        ? 'Default Template'
+                                                        : (isSavingDefault ? 'Setting Default...' : 'Set as Default')}
+                                                </button>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <div className="rounded-lg border border-dashed border-gray-300 p-10 text-center text-gray-500">
+                                            Select a template to preview.
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        ) : (
+                            <div style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(3, 1fr)',
+                                gap: '24px',
+                                marginBottom: '32px',
+                            }} className="templates-sel-grid">
+                                {templates.map((template) => (
+                                    <TemplateCard
+                                        key={template.id}
+                                        template={template}
+                                        isSelected={template.id === selectedTemplateId}
+                                        onUse={handleTemplateSelect}
+                                    />
+                                ))}
+                            </div>
+                        )}
+
+                        {/* Navigation Buttons */}
+                        {!isDefaultPickerMode && (
+                            <div className="flex justify-center gap-4">
+                                <button
+                                    onClick={() => navigate('/cover-letters')}
+                                    className="rounded-xl border-2 border-gray-300 bg-white px-8 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
+                                >
+                                    Back to cover letter
+                                </button>
+                                <button
+                                    onClick={() => selectedTemplateId && navigate('/cover-letters/resumes')}
+                                    disabled={!selectedTemplateId}
+                                    className={`rounded-xl px-8 py-3 text-sm font-semibold text-white transition-colors ${selectedTemplateId
+                                        ? 'bg-[#10B981] hover:bg-panda-green'
+                                        : 'cursor-not-allowed bg-gray-300'
+                                        }`}
+                                >
+                                    Next
+                                </button>
+                            </div>
+                        )}
                     </>
                 )}
 
-                {status === 'succeeded' && templates.length === 0 && (
-                    <div className="rounded-lg bg-gray-100 p-12 text-center">
-                        <p className="text-gray-600">No templates available</p>
-                    </div>
-                )}
-            </main>
-
-            <style>{`
-                .templates-sel-grid { grid-template-columns: 1fr !important; }
-                @media (min-width: 641px) and (max-width: 1023px) {
-                    .templates-sel-grid { grid-template-columns: repeat(2, 1fr) !important; }
+                {/* Empty State */}
+                {
+                    status === 'succeeded' && templates.length === 0 && (
+                        <div className="rounded-lg bg-gray-100 p-12 text-center">
+                            <p className="text-gray-600">No templates available</p>
+                        </div>
+                    )
                 }
+            </main >
+
+            {/* Responsive styles */}
+            <style>{`
+                /* Mobile first */
+                .templates-sel-grid {
+                    grid-template-columns: 1fr !important;
+                }
+
+                /* Tablet */
+                @media (min-width: 641px) and (max-width: 1023px) {
+                    .templates-sel-grid {
+                        grid-template-columns: repeat(2, 1fr) !important;
+                    }
+                }
+
+                /* Desktop */
                 @media (min-width: 1024px) {
-                    .templates-sel-grid { grid-template-columns: repeat(3, 1fr) !important; }
+                    .templates-sel-grid {
+                        grid-template-columns: repeat(3, 1fr) !important;
+                    }
+                }
+
+                .default-picker-grid {
+                    display: grid;
+                    grid-template-columns: 1fr;
+                    gap: 20px;
+                }
+
+                @media (min-width: 1024px) {
+                    .default-picker-grid {
+                        grid-template-columns: minmax(280px, 360px) 1fr;
+                    }
                 }
             `}</style>
-        </div>
+        </div >
     );
 };

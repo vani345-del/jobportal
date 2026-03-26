@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth, useUser } from '@clerk/clerk-react';
+import { useAuth, useSignIn, useUser } from '@clerk/clerk-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { ArrowLeft, CheckCircle2, Linkedin, Lock, Mail, Upload, UserRound } from 'lucide-react';
 import axios from 'axios';
@@ -14,6 +14,8 @@ type AccountFormData = {
     first_name: string;
     last_name: string;
 };
+
+type PasswordResetStep = 'email' | 'code' | 'newPassword';
 
 type ToggleProps = {
     value: boolean;
@@ -39,6 +41,7 @@ export default function AccountSettings() {
     const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
+    const { isLoaded: signInLoaded, signIn, setActive } = useSignIn();
     const { user } = useUser();
     const { showToast } = useToast();
     const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -47,9 +50,16 @@ export default function AccountSettings() {
 
     const [isSaving, setIsSaving] = useState(false);
     const [isAvatarUploading, setIsAvatarUploading] = useState(false);
+    const [isChangingPassword, setIsChangingPassword] = useState(false);
     const [formData, setFormData] = useState<AccountFormData>({
         first_name: '',
         last_name: '',
+    });
+    const [passwordStep, setPasswordStep] = useState<PasswordResetStep>('email');
+    const [passwordForm, setPasswordForm] = useState({
+        verification_code: '',
+        new_password: '',
+        confirm_password: '',
     });
 
     const [notifEmail, setNotifEmail] = useState(true);
@@ -199,8 +209,141 @@ export default function AccountSettings() {
         }
     };
 
-    const handleChangePassword = () => {
-        navigate('/change-password');
+    const handlePasswordFieldChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const { name, value } = e.target;
+        setPasswordForm((prev) => ({ ...prev, [name]: value }));
+    };
+
+    const getAccountEmail = () => {
+        return (
+            profile?.email ||
+            user?.primaryEmailAddress?.emailAddress ||
+            ''
+        );
+    };
+
+    const handleSendResetCode = async () => {
+        if (!signInLoaded || !signIn) {
+            showToast('Authentication is still loading. Please try again.');
+            return;
+        }
+
+        const email = getAccountEmail();
+        if (!email) {
+            showToast('No account email found. Please sign in again.');
+            return;
+        }
+
+        try {
+            setIsChangingPassword(true);
+            await signIn.create({ strategy: 'reset_password_email_code', identifier: email });
+            setPasswordStep('code');
+            showToast('Verification code sent to your email');
+        } catch (error: any) {
+            console.error('Send password reset code error:', error);
+            const message =
+                error?.errors?.[0]?.longMessage ||
+                error?.errors?.[0]?.message ||
+                error?.message ||
+                'Failed to send verification code';
+            showToast(message);
+        } finally {
+            setIsChangingPassword(false);
+        }
+    };
+
+    const handleVerifyResetCode = async () => {
+        if (!signInLoaded || !signIn) {
+            showToast('Authentication is still loading. Please try again.');
+            return;
+        }
+
+        if (!passwordForm.verification_code || passwordForm.verification_code.length < 6) {
+            showToast('Please enter the 6-digit verification code');
+            return;
+        }
+
+        try {
+            setIsChangingPassword(true);
+            const result = await signIn.attemptFirstFactor({
+                strategy: 'reset_password_email_code',
+                code: passwordForm.verification_code,
+            });
+
+            if (result.status === 'needs_new_password') {
+                setPasswordStep('newPassword');
+                showToast('Code verified. Set your new password.');
+                return;
+            }
+
+            showToast('Verification incomplete. Please try again.');
+        } catch (error: any) {
+            console.error('Verify password reset code error:', error);
+            const message =
+                error?.errors?.[0]?.longMessage ||
+                error?.errors?.[0]?.message ||
+                error?.message ||
+                'Invalid verification code';
+            showToast(message);
+        } finally {
+            setIsChangingPassword(false);
+        }
+    };
+
+    const handleChangePassword = async () => {
+        const { new_password, confirm_password } = passwordForm;
+
+        if (!signInLoaded || !signIn) {
+            showToast('Authentication is still loading. Please try again.');
+            return;
+        }
+
+        if (!new_password || !confirm_password) {
+            showToast('Please fill in all password fields');
+            return;
+        }
+
+        if (new_password.length < 8) {
+            showToast('New password must be at least 8 characters');
+            return;
+        }
+
+        if (new_password !== confirm_password) {
+            showToast('New password and confirm password do not match');
+            return;
+        }
+
+        try {
+            setIsChangingPassword(true);
+            const result = await signIn.resetPassword({ password: new_password });
+
+            if (result.status !== 'complete') {
+                showToast('Password reset incomplete. Please try again.');
+                return;
+            }
+
+            if (result.createdSessionId) {
+                await setActive({ session: result.createdSessionId });
+            }
+
+            setPasswordForm({
+                verification_code: '',
+                new_password: '',
+                confirm_password: '',
+            });
+            setPasswordStep('email');
+            showToast('Password changed successfully');
+        } catch (error: any) {
+            console.error('Change password error:', error);
+            const message =
+                error?.errors?.[0]?.longMessage ||
+                error?.errors?.[0]?.message ||
+                error?.message ||
+                'Failed to change password';
+            showToast(message);
+        } finally {
+            setIsChangingPassword(false);
+        }
     };
 
     return (
@@ -321,22 +464,112 @@ export default function AccountSettings() {
 
                     <section className="rounded-2xl border border-[#e5e7eb] bg-white p-5 md:p-6">
                         <h2 className="text-2xl font-semibold text-[#111827]">Password</h2>
-                        <p className="text-xs text-gray-500 mt-1">Manage your account password</p>
+                        <p className="text-xs text-gray-500 mt-1">Verify by email first, then set a new password</p>
 
-                        <div className="mt-4 rounded-xl border border-gray-200 px-4 py-3">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2 text-sm text-gray-700">
-                                    <Lock size={15} className="text-gray-400" />
-                                    <span className="text-lg tracking-wider">••••••••</span>
+                        <div className="mt-4 space-y-3">
+                            {passwordStep === 'email' && (
+                                <div className="rounded-xl border border-gray-200 px-4 py-3">
+                                    <p className="text-xs text-gray-500 mb-2">We will send a code to</p>
+                                    <p className="text-sm font-semibold text-gray-800">{getAccountEmail() || 'No email found'}</p>
                                 </div>
+                            )}
+
+                            {passwordStep === 'code' && (
+                                <div>
+                                    <label className="block text-[11px] font-medium text-gray-500 mb-1">Verification Code</label>
+                                    <div className="rounded-xl border border-gray-200 px-4 py-2.5 inline-flex items-center gap-2 text-sm text-gray-600 w-full">
+                                        <Mail size={14} className="text-gray-400" />
+                                        <input
+                                            type="text"
+                                            name="verification_code"
+                                            maxLength={6}
+                                            value={passwordForm.verification_code}
+                                            onChange={handlePasswordFieldChange}
+                                            className="w-full bg-transparent focus:outline-none"
+                                            placeholder="Enter 6-digit code"
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+                            {passwordStep === 'newPassword' && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-[11px] font-medium text-gray-500 mb-1">New Password</label>
+                                        <div className="rounded-xl border border-gray-200 px-4 py-2.5 inline-flex items-center gap-2 text-sm text-gray-600 w-full">
+                                            <Lock size={14} className="text-gray-400" />
+                                            <input
+                                                type="password"
+                                                name="new_password"
+                                                value={passwordForm.new_password}
+                                                onChange={handlePasswordFieldChange}
+                                                className="w-full bg-transparent focus:outline-none"
+                                                placeholder="Enter new password"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] font-medium text-gray-500 mb-1">Confirm New Password</label>
+                                        <div className="rounded-xl border border-gray-200 px-4 py-2.5 inline-flex items-center gap-2 text-sm text-gray-600 w-full">
+                                            <Lock size={14} className="text-gray-400" />
+                                            <input
+                                                type="password"
+                                                name="confirm_password"
+                                                value={passwordForm.confirm_password}
+                                                onChange={handlePasswordFieldChange}
+                                                className="w-full bg-transparent focus:outline-none"
+                                                placeholder="Confirm new password"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="mt-4 flex justify-end gap-2">
+                            {passwordStep !== 'email' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setPasswordStep(passwordStep === 'newPassword' ? 'code' : 'email')}
+                                    disabled={isChangingPassword}
+                                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                                >
+                                    Back
+                                </button>
+                            )}
+
+                            {passwordStep === 'email' && (
+                                <button
+                                    type="button"
+                                    onClick={handleSendResetCode}
+                                    disabled={isChangingPassword || !getAccountEmail()}
+                                    className="rounded-lg bg-[#059669] px-4 py-2 text-sm font-bold text-white hover:bg-[#047857] disabled:opacity-60"
+                                >
+                                    {isChangingPassword ? 'Sending...' : 'Send Verification Code'}
+                                </button>
+                            )}
+
+                            {passwordStep === 'code' && (
+                                <button
+                                    type="button"
+                                    onClick={handleVerifyResetCode}
+                                    disabled={isChangingPassword || passwordForm.verification_code.length < 6}
+                                    className="rounded-lg bg-[#059669] px-4 py-2 text-sm font-bold text-white hover:bg-[#047857] disabled:opacity-60"
+                                >
+                                    {isChangingPassword ? 'Verifying...' : 'Verify Code'}
+                                </button>
+                            )}
+
+                            {passwordStep === 'newPassword' && (
                                 <button
                                     type="button"
                                     onClick={handleChangePassword}
-                                    className="rounded-lg bg-[#059669] px-4 py-2 text-sm font-bold text-white hover:bg-[#047857]"
+                                    disabled={isChangingPassword}
+                                    className="rounded-lg bg-[#059669] px-4 py-2 text-sm font-bold text-white hover:bg-[#047857] disabled:opacity-60"
                                 >
-                                    Change Password
+                                    {isChangingPassword ? 'Updating...' : 'Update Password'}
                                 </button>
-                            </div>
+                            )}
                         </div>
                     </section>
 

@@ -1,0 +1,8 @@
+Connected!
+Total overloads: 2
+
+=== Overload 1 (oid: 57382) ===
+OUT p_total_count_op integer, OUT p_status_id_op boolean, OUT p_status_remarks_op character varying, IN p_user_id bigint, IN p_page_no integer DEFAULT 1, IN p_page_size integer DEFAULT 20, IN p_search text DEFAULT ''::text, IN p_industry text DEFAULT ''::text, IN p_featured boolean DEFAULT NULL::boolean, IN p_sort_column text DEFAULT ''::text, IN p_sort_order text DEFAULT 'DESC'::text, INOUT p_result_io refcursor DEFAULT NULL::refcursor
+
+=== Overload 2 (oid: 900656) ===
+OUT p_total_count_op integer, OUT p_status_id_op boolean, OUT p_status_remarks_op character varying, IN p_user_id bigint, IN p_page_no integer DEFAULT 1, IN p_page_size integer DEFAULT 20, IN p_search text DEFAULT ''::text, IN p_industry text DEFAULT ''::text, IN p_featured boolean DEFAULT NULL::boolean, IN p_sort_column text DEFAULT ''::text, IN p_sort_order text DEFAULT 'DESC'::text, IN p_location text DEFAULT ''::text, IN p_job_title text DEFAULT ''::text, IN p_job_domains text DEFAULT ''::text, INOUT p_result_io refcursor DEFAULT NULL::refcursor
