@@ -62,13 +62,10 @@ export default function UserSync() {
                         }
                     );
 
-                    console.log('[UserSync] Sync response:', response.data);
-
                     // Defensive extraction
                     const payload = (response.data as any)?.data || response.data;
                     const { isNewUser, user: userData } = payload;
 
-                    console.log('[UserSync] Extracted data:', { isNewUser, userData });
 
                     if (!userData && !isNewUser) {
                         console.error('[UserSync] User data missing from sync response');

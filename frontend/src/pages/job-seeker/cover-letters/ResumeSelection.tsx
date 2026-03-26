@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
@@ -9,7 +9,6 @@ import type { ResumeContent } from '../resume-builder/types';
 import {
     fetchResumes,
     uploadResume,
-    deleteResume,
     selectResumes,
     selectResumesStatus,
     selectResumesError,
@@ -295,12 +294,6 @@ export const ResumeSelection: React.FC = () => {
         dispatch(selectResume(resumeId));
     };
 
-    const handleResumeDelete = async (resumeId: number) => {
-        const token = await getToken();
-        if (token) {
-            dispatch(deleteResume({ resumeId, token }));
-        }
-    };
 
     const handleFileSelect = async (file: File) => {
         // Reset errors and previous upload state

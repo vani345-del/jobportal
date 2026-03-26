@@ -15,7 +15,6 @@ import {
     fetchCompanies,
     fetchFeaturedCompanies,
     fetchIndustries,
-    fetchCompaniesByIndustry,
     setSearchQuery,
     setSelectedIndustry,
     setLocationQuery,
