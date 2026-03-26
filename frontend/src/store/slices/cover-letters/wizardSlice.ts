@@ -104,7 +104,7 @@ const wizardSlice = createSlice({
             state.entryPointSource = action.payload;
             saveWizardState(state);
         },
-        setAutoPopulatedJobDetails: (state, action: PayloadAction<JobDetails>) => {
+        setAutoPopulatedJobDetails: (state, action: PayloadAction<JobDetails | null>) => {
             console.log('📝 setAutoPopulatedJobDetails action:', action.payload);
             state.autoPopulatedJobDetails = action.payload;
             saveWizardState(state);

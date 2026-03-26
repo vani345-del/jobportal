@@ -88,7 +88,7 @@ export class AiOrchestratorService {
             const completion = await Promise.race([
                 this.openai.chat.completions.create(apiParams),
                 new Promise<never>((_, reject) =>
-                    setTimeout(() => reject(new Error('AI generation timeout (30s)')), 30000)
+                    setTimeout(() => reject(new Error('AI generation timeout (90s)')), 90000)
                 ),
             ]);
 
@@ -119,7 +119,7 @@ export class AiOrchestratorService {
             this.logger.error(`AI generation error (attempt ${retryCount + 1}): ${error.message}`);
 
             // Retry only for transient errors, up to MAX_RETRIES
-            if (retryCount < MAX_RETRIES && !error.message.includes('timeout')) {
+            if (retryCount < MAX_RETRIES) {
                 this.logger.log(`Retrying AI generation... (attempt ${retryCount + 2} of ${MAX_RETRIES + 1})`);
                 await new Promise(resolve => setTimeout(resolve, 1000 * (retryCount + 1))); // Exponential backoff
                 return this.generateContent(resumeData, jobTitle, companyName, jobDescription, placeholders, retryCount + 1);
@@ -139,7 +139,10 @@ export class AiOrchestratorService {
         this.logger.log('Generating fallback cover letter content locally');
 
         const skills = resumeData.skills?.map((s: any) => s.skill_name || s.name).filter(Boolean).join(', ') || 'relevant technical skills';
-        const headline = resumeData.headline || jobTitle;
+        // For uploaded resumes, headline may be the filename — use jobTitle as fallback
+        const headline = (resumeData.headline && !resumeData.headline.match(/\.(pdf|docx|doc)$/i))
+            ? resumeData.headline
+            : jobTitle;
 
         return {
             opening_paragraph: `I am writing to express my strong interest in the ${jobTitle} position at ${companyName}. With my background as a ${headline}, I am confident that my skills and experience make me an excellent fit for this role. I am excited about the opportunity to contribute to your team and bring value to your organization.`,
@@ -164,7 +167,7 @@ export class AiOrchestratorService {
             resumeText = resumeData.parsed_text.slice(0, 3000);
         } else {
             // For builder resumes
-            if (resumeData.headline) {
+            if (resumeData.headline && !resumeData.headline.match(/\.(pdf|docx|doc)$/i)) {
                 resumeText += `Headline: ${resumeData.headline}\n`;
             }
 

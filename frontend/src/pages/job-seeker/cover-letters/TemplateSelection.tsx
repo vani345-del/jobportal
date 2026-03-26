@@ -18,6 +18,7 @@ import {
     setAutoPopulatedJobDetails,
     setEntryPointSource,
     setContextTrackedJobId,
+    resetWizard,
 } from '../../../store/slices/cover-letters/wizardSlice';
 import type { AppDispatch } from '../../../store';
 
@@ -120,6 +121,9 @@ export const TemplateSelection: React.FC = () => {
                 job_description,
             }));
             dispatch(setEntryPointSource('context'));
+        } else if (!trackedJobId) {
+            // Manual flow — fully reset wizard to clear all stale context from previous sessions
+            dispatch(resetWizard());
         }
     }, [dispatch, location.search]);
 

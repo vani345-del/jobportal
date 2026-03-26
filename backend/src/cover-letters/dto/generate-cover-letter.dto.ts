@@ -1,10 +1,13 @@
 import { IsNumber, IsString, IsNotEmpty, MaxLength, IsOptional } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 export class GenerateCoverLetterDto {
+    @Transform(({ value }) => Number(value))
     @IsNumber()
     @IsNotEmpty()
     template_id: number;
 
+    @Transform(({ value }) => Number(value))
     @IsNumber()
     @IsNotEmpty()
     resume_id: number;

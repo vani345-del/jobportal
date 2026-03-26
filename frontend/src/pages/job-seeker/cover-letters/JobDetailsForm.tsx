@@ -8,6 +8,7 @@ import {
     setEntryPointSource,
     selectAutoPopulatedJobDetails,
     selectContextTrackedJobId,
+    selectEntryPointSource,
     type JobDetails,
 } from '../../../store/slices/cover-letters/wizardSlice';
 import { WizardNavigation } from './components/WizardNavigation';
@@ -25,6 +26,13 @@ export const JobDetailsForm: React.FC = () => {
     const { currentStep, goToStep, canProceed } = useWizardNavigation();
     const autoPopulatedJobDetails = useSelector(selectAutoPopulatedJobDetails);
     const contextTrackedJobId = useSelector(selectContextTrackedJobId);
+    const entryPointSource = useSelector(selectEntryPointSource);
+
+    // A flow is "context" only when BOTH entryPointSource is 'context' AND contextTrackedJobId exists
+    // AND autoPopulatedJobDetails has actual content (not empty/null)
+    const isContextFlow = entryPointSource === 'context'
+        && !!contextTrackedJobId
+        && !!(autoPopulatedJobDetails?.job_title || autoPopulatedJobDetails?.company_name);
 
     const [formData, setFormData] = useState<JobDetails>({
         job_title: '',
@@ -34,7 +42,7 @@ export const JobDetailsForm: React.FC = () => {
 
     const [errors, setErrors] = useState<Partial<Record<keyof JobDetails, string>>>({});
     const [isContextMode, setIsContextMode] = useState(false);
-    const [isHydratingJobDetails, setIsHydratingJobDetails] = useState(Boolean(contextTrackedJobId));
+    const [isHydratingJobDetails, setIsHydratingJobDetails] = useState(isContextFlow);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // First preference: load from tracked cp.jobs row when available.
@@ -73,6 +81,14 @@ export const JobDetailsForm: React.FC = () => {
         };
 
         const hydrate = async () => {
+            // If user came manually (not from a job card), show empty form
+            if (!isContextFlow) {
+                setFormData({ job_title: '', company_name: '', job_description: '' });
+                setIsContextMode(false);
+                setIsHydratingJobDetails(false);
+                return;
+            }
+
             if (contextTrackedJobId && isMounted) {
                 setIsHydratingJobDetails(true);
             }
@@ -91,6 +107,7 @@ export const JobDetailsForm: React.FC = () => {
                 setIsContextMode(true);
                 dispatch(setEntryPointSource('context'));
             } else {
+                setFormData({ job_title: '', company_name: '', job_description: '' });
                 setIsContextMode(false);
                 dispatch(setEntryPointSource('standalone'));
             }
@@ -105,7 +122,7 @@ export const JobDetailsForm: React.FC = () => {
         return () => {
             isMounted = false;
         };
-    }, [contextTrackedJobId, autoPopulatedJobDetails, dispatch, getToken]);
+    }, [contextTrackedJobId, autoPopulatedJobDetails, isContextFlow, dispatch, getToken]);
 
     // Log init diagnostics for troubleshooting.
     useEffect(() => {
@@ -172,7 +189,7 @@ export const JobDetailsForm: React.FC = () => {
 
                     const existing = existingResponse?.data?.data;
                     if (existing?.exists && existing.cover_letter?.id) {
-                        navigate(`/cover-letters/editor/${existing.cover_letter.id}`, {
+                        navigate(`/cover-letters/success/${existing.cover_letter.id}`, {
                             state: { fromExistingCoverLetterByJob: true },
                         });
                         return;
