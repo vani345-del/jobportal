@@ -58,6 +58,7 @@ export class CompaniesController {
     @Query('featured') featured?: string,
     @Query('sortBy') sortBy: 'name' | 'recent' | 'hiring' = 'recent',
     @Query('userId') userId?: string,
+    @Query('jobTitle') jobTitle?: string,
   ) {
     try {
       const pageNum = parseInt(page, 10) || 1;
@@ -73,6 +74,8 @@ export class CompaniesController {
         isFeatured,
         sortBy,
         userIdNum,
+        undefined, // location
+        jobTitle, // jobTitle
       );
 
       return {
