@@ -31,6 +31,8 @@ export interface JobWithDetails {
     experienceYears: number;
     jobLink: string;
     easyApply: boolean;
+    optimizedResumeId?: number | null;
+    coverLetterId?: number | null;
 }
 
 export interface JobSummary {
@@ -244,13 +246,15 @@ function updateSummaryCounts(
 ): void {
     // Decrement old counts
     if (previousStatus.applied) state.summary.applicationsSubmitted--;
-    if (previousStatus.interviewed) state.summary.interviewStage--;
+    if (previousStatus.interviewed && !previousStatus.offered && !previousStatus.rejected) {
+        state.summary.interviewStage--;
+    }
 
     // Increment new counts
     if (newStatus === 'applied' || newStatus === 'interviewed' || newStatus === 'offered' || newStatus === 'rejected') {
         state.summary.applicationsSubmitted++;
     }
-    if (newStatus === 'interviewed' || newStatus === 'offered' || newStatus === 'rejected') {
+    if (newStatus === 'interviewed') {
         state.summary.interviewStage++;
     }
 }
@@ -258,7 +262,7 @@ function updateSummaryCounts(
 function recalculateSummary(state: MyJobsState): void {
     state.summary.totalTracked = state.jobs.length;
     state.summary.applicationsSubmitted = state.jobs.filter((j) => j.applied).length;
-    state.summary.interviewStage = state.jobs.filter((j) => j.interviewed).length;
+    state.summary.interviewStage = state.jobs.filter((j) => j.interviewed && !j.offered && !j.rejected).length;
 }
 
 const myJobsSlice = createSlice({

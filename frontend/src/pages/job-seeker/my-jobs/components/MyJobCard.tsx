@@ -29,20 +29,73 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, activeTab, onStatusCh
         setShowConfirmation(false);
     };
 
-    /* ── Status badge ─────────────────────────────────────────── */
+    /* ── Status badges ────────────────────────────────────────── */
     const getStatusBadge = () => {
-        const base = 'px-6 py-2 rounded-lg text-sm font-bold border';
-        if (job.offered)
-            return <span className={`${base} bg-purple-50 text-purple-600 border-purple-200`}>Offered</span>;
-        if (job.rejected)
-            return <span className={`${base} bg-red-50 text-red-600 border-red-200`}>Rejected</span>;
-        if (job.interviewed)
-            return <span className={`${base} bg-blue-50 text-blue-600 border-blue-200`}>Interviewed</span>;
-        if (job.applied)
-            return <span className={`${base} bg-green-50 text-green-600 border-green-200`}>Applied</span>;
-        if (job.saved)
-            return <span className={`${base} bg-amber-50 text-amber-600 border-amber-200`}>Saved</span>;
-        return null;
+        const base = 'px-4 py-1.5 rounded-lg text-xs font-bold border';
+        const badges: React.ReactNode[] = [];
+
+        // Determine the highest status reached
+        const highestStatus = job.offered ? 'offered'
+            : job.rejected ? 'rejected'
+                : job.interviewed ? 'interviewed'
+                    : job.applied ? 'applied'
+                        : job.saved ? 'saved'
+                            : null;
+
+        if (!highestStatus) return null;
+
+        // Determine the tab's own stage
+        const tabStage = activeTab === 'all' ? null : activeTab;
+
+        // For the current tab, show the tab's stage label + the next stage label (if advanced)
+        // For 'all' tab, show only the two most relevant: previous stage + current highest
+        const statusOrder = ['saved', 'applied', 'interviewed', 'offered'] as const;
+        const highestIndex = highestStatus === 'rejected'
+            ? statusOrder.indexOf(tabStage as any || 'applied') // rejected shows alongside the tab stage
+            : statusOrder.indexOf(highestStatus as any);
+
+        if (tabStage && tabStage !== 'all') {
+            // Show the tab's own stage badge
+            const tabIndex = statusOrder.indexOf(tabStage as any);
+            if (tabIndex >= 0 && tabIndex <= highestIndex) {
+                // Only show tab stage if the highest status is beyond it
+                const showTabStage = highestStatus !== tabStage;
+                if (showTabStage) {
+                    switch (tabStage) {
+                        case 'saved':
+                            badges.push(<span key="saved" className={`${base} bg-amber-50 text-amber-600 border-amber-200`}>Saved</span>);
+                            break;
+                        case 'applied':
+                            badges.push(<span key="applied" className={`${base} bg-green-50 text-green-600 border-green-200`}>Applied</span>);
+                            break;
+                        case 'interviewed':
+                            badges.push(<span key="interviewed" className={`${base} bg-blue-50 text-blue-600 border-blue-200`}>Interviewed</span>);
+                            break;
+                    }
+                }
+            }
+        }
+
+        // Show the highest status badge
+        switch (highestStatus) {
+            case 'saved':
+                badges.push(<span key="saved" className={`${base} bg-amber-50 text-amber-600 border-amber-200`}>Saved</span>);
+                break;
+            case 'applied':
+                badges.push(<span key="applied" className={`${base} bg-green-50 text-green-600 border-green-200`}>Applied</span>);
+                break;
+            case 'interviewed':
+                badges.push(<span key="interviewed" className={`${base} bg-blue-50 text-blue-600 border-blue-200`}>Interviewed</span>);
+                break;
+            case 'offered':
+                badges.push(<span key="offered" className={`${base} bg-purple-50 text-purple-600 border-purple-200`}>Offered</span>);
+                break;
+            case 'rejected':
+                badges.push(<span key="rejected" className={`${base} bg-red-50 text-red-600 border-red-200`}>Rejected</span>);
+                break;
+        }
+
+        return badges.length > 0 ? <div className="flex flex-wrap gap-1.5">{badges}</div> : null;
     };
 
     /* ── Action buttons ───────────────────────────────────────── */

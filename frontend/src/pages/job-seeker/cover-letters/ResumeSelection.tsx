@@ -9,7 +9,6 @@ import type { ResumeContent } from '../resume-builder/types';
 import {
     fetchResumes,
     uploadResume,
-    deleteResume,
     selectResumes,
     selectResumesStatus,
     selectResumesError,
@@ -20,6 +19,11 @@ import {
 import {
     selectResume,
     selectSelectedResumeId,
+    selectContextTrackedJobId,
+    selectEntryPointSource,
+    setContextTrackedJobId,
+    setAutoPopulatedJobDetails,
+    setEntryPointSource,
 } from '../../../store/slices/cover-letters/wizardSlice';
 import { WizardNavigation } from './components/WizardNavigation';
 import { useWizardNavigation } from './hooks/useWizardNavigation';
@@ -157,7 +161,7 @@ const ResumeTemplatePreviewCard: React.FC<{
 
         const baseWidth = 793;
         const resize = () => {
-            const w = el.clientWidth - 22;
+            const w = el.clientWidth * 1.08;
             const s = w / baseWidth;
             if (Number.isFinite(s) && s > 0) setPreviewScale(s);
         };
@@ -175,9 +179,17 @@ const ResumeTemplatePreviewCard: React.FC<{
 
     const { renderedHtml } = useTemplateRenderer(templateHtml, content, undefined, templateType);
 
-    if (!renderedHtml) {
+    // Inject body reset: only remove margin and hide scrollbars, preserve template's own padding
+    const sanitizedHtml = renderedHtml
+        ? renderedHtml.replace(
+            /<\/head>/i,
+            `<style>html,body{margin:0!important;overflow:hidden!important;}</style></head>`
+        )
+        : null;
+
+    if (!sanitizedHtml) {
         return (
-            <div style={{ position: 'absolute', top: '10px', left: '10px', right: '14px', bottom: '64px', display: 'flex', flexDirection: 'column', gap: '8px', padding: '16px', background: '#ffffff', border: '1px solid #EEF2F7', borderRadius: '8px' }}>
+            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', flexDirection: 'column', gap: '8px', padding: '16px', background: '#ffffff', borderRadius: '8px' }}>
                 {[100, 75, 92, 86, 66, 84, 74, 95].map((width, idx) => (
                     <div key={idx} style={{ height: '8px', width: `${width}%`, background: '#E5E7EB', borderRadius: '999px' }} />
                 ))}
@@ -186,17 +198,35 @@ const ResumeTemplatePreviewCard: React.FC<{
     }
 
     return (
-        <div ref={previewContainerRef} style={{ position: 'absolute', top: '10px', left: '10px', right: '14px', bottom: '64px', overflow: 'hidden', background: 'white', border: '1px solid #EEF2F7', borderRadius: '8px' }}>
+        <div
+            ref={previewContainerRef}
+            style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                overflow: 'hidden',
+                background: 'white',
+            }}
+        >
             <iframe
-                srcDoc={renderedHtml}
+                srcDoc={sanitizedHtml}
                 title={`Resume ${resumeId} Preview`}
-                sandbox="allow-same-origin allow-scripts"
-                className="absolute top-0 left-0 border-none bg-white pointer-events-none"
+                sandbox="allow-scripts"
                 style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: '50%',
+                    border: 'none',
+                    background: 'white',
+                    pointerEvents: 'none',
                     width: '793px',
                     height: '1122px',
-                    transform: `scale(${previewScale})`,
-                    transformOrigin: 'top left',
+                    transform: `translateX(-50%) scale(${previewScale})`,
+                    transformOrigin: 'top center',
+                    display: 'block',
+                    overflow: 'hidden',
                 }}
             />
         </div>
@@ -215,10 +245,37 @@ export const ResumeSelection: React.FC = () => {
     const uploadStatus = useSelector(selectUploadStatus);
     const uploadError = useSelector(selectUploadError);
     const selectedResumeId = useSelector(selectSelectedResumeId);
+    const contextTrackedJobId = useSelector(selectContextTrackedJobId);
+    const entryPointSource = useSelector(selectEntryPointSource);
     const { currentStep, goToStep, canProceed } = useWizardNavigation();
+
+    const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+    const [expandedResumeId, setExpandedResumeId] = useState<number | null>(null);
+
+    useEffect(() => {
+        const handler = () => setIsMobile(window.innerWidth < 768);
+        window.addEventListener('resize', handler);
+        return () => window.removeEventListener('resize', handler);
+    }, []);
+
+    // On mount: if not a context flow, clear any stale auto-populated data
+    useEffect(() => {
+        if (entryPointSource !== 'context' || !contextTrackedJobId) {
+            dispatch(setContextTrackedJobId(null));
+            dispatch(setAutoPopulatedJobDetails(null));
+            dispatch(setEntryPointSource('standalone'));
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const [fileError, setFileError] = useState<string | null>(null);
     const [isDragging, setIsDragging] = useState(false);
+    const [manualDropdownOpen, setManualDropdownOpen] = useState(true);
+    const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+
+    // Split resumes into builder (non-manual) and manual
+    const builderResumes = useMemo(() => resumes.filter(r => !r.is_manual), [resumes]);
+    const manualResumes = useMemo(() => resumes.filter(r => r.is_manual), [resumes]);
 
     useEffect(() => {
         const loadResumes = async () => {
@@ -230,21 +287,34 @@ export const ResumeSelection: React.FC = () => {
         loadResumes();
     }, [dispatch, getToken]);
 
+    // After upload succeeds, auto-select the newly uploaded resume and record filename
+    useEffect(() => {
+        if (uploadStatus === 'succeeded' && resumes.length > 0) {
+            const newest = resumes[0];
+            if (newest?.is_manual) {
+                dispatch(selectResume(newest.id));
+                setUploadedFileName(newest.file_name || newest.headline || 'Resume');
+            }
+        }
+    }, [uploadStatus, resumes, dispatch]);
+
+    // Auto-expand first builder resume on mobile when loaded
+    useEffect(() => {
+        if (isMobile && builderResumes.length > 0 && expandedResumeId === null) {
+            setExpandedResumeId(builderResumes[0].id);
+        }
+    }, [isMobile, builderResumes, expandedResumeId]);
+
+    // Select a resume (builder card or manual dropdown) — just store id, don't navigate
     const handleResumeSelect = (resumeId: number) => {
         dispatch(selectResume(resumeId));
-        navigate('/cover-letters/job-details');
     };
 
-    const handleResumeDelete = async (resumeId: number) => {
-        const token = await getToken();
-        if (token) {
-            dispatch(deleteResume({ resumeId, token }));
-        }
-    };
 
     const handleFileSelect = async (file: File) => {
-        // Reset errors
+        // Reset errors and previous upload state
         setFileError(null);
+        setUploadedFileName(null);
         dispatch(clearUploadError());
 
         // Validate file size (max 5MB)
@@ -319,14 +389,19 @@ export const ResumeSelection: React.FC = () => {
                     />
                 </div>
 
-                {/* Header – matches Figma */}
-                <div className="mb-6 text-center">
+                {/* Header */}
+                <div className="mb-8 text-center">
+                    <h1 className="mb-2 text-2xl sm:text-4xl lg:text-5xl font-bold text-gray-900">
+                        Choose your resume for details ✨
+                    </h1>
+                    <p className="text-sm sm:text-base text-gray-500 max-w-lg mx-auto">
+                        Just a few clicks, we'll help you craft a professional, personalized letter that shows off your skills—and maybe even makes recruiters smile
+                    </p>
                 </div>
 
-                {/* Container for responsive reordering */}
-                <div className="flex flex-col">
-                    {/* Resume Cards Section */}
-                    <div className="order-2 lg:order-1">
+                <div className="flex flex-col gap-8">
+                    {/* ── Section 1: Resume Builder Resumes (existing) ── */}
+                    <div>
                         {/* Loading */}
                         {status === 'loading' && (
                             <div className="flex items-center justify-center py-12">
@@ -342,234 +417,297 @@ export const ResumeSelection: React.FC = () => {
                         )}
 
                         {/* Resume Cards */}
-                        {status === 'succeeded' && resumes.length > 0 && (
-                            <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                                {resumes.map((resume) => (
-                                    <div key={resume.id} style={{ display: 'flex', flexDirection: 'column' }}>
-                                        <div style={{ marginBottom: '8px', paddingLeft: '2px', paddingRight: '2px' }}>
-                                            <p
-                                                style={{
-                                                    margin: 0,
-                                                    fontSize: '14px',
-                                                    fontWeight: 700,
-                                                    color: '#1F2937',
-                                                    whiteSpace: 'nowrap',
-                                                    overflow: 'hidden',
-                                                    textOverflow: 'ellipsis',
-                                                }}
-                                                title={resume.headline || resume.file_name || 'Resume'}
-                                            >
-                                                {resume.headline || resume.file_name?.replace(/\.[^/.]+$/, '') || 'Resume'}
-                                            </p>
-                                        </div>
-                                        {/* Card – same flat style as template cards */}
-                                        <div
-                                            style={{
-                                                aspectRatio: '3/4',
-                                                background: '#fff',
-                                                overflow: 'hidden',
-                                                position: 'relative',
-                                                boxShadow: resume.id === selectedResumeId
-                                                    ? '0 0 0 3px #10B981, 0 1px 4px rgba(0,0,0,0.06)'
-                                                    : '0 1px 4px rgba(0,0,0,0.06)',
-                                                borderRadius: '12px',
-                                                transition: 'box-shadow 0.2s',
-                                                cursor: 'pointer',
-                                            }}
-                                            onClick={() => handleResumeSelect(resume.id)}
-                                        >
-                                            {/* Delete button (only for uploaded) */}
-                                            {resume.is_manual && (
-                                                <button
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        if (window.confirm('Delete this resume?')) handleResumeDelete(resume.id);
-                                                    }}
-                                                    style={{ position: 'absolute', top: 8, right: 8, zIndex: 10, padding: '6px', borderRadius: '50%', background: 'rgba(255,255,255,0.9)', border: 'none', cursor: 'pointer', color: '#9ca3af' }}
-                                                    title="Delete"
-                                                >
-                                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                                    </svg>
-                                                </button>
-                                            )}
-
-                                            {/* Resume content – render real template for builder resumes */}
-                                            {!resume.is_manual && resume.template_id ? (
-                                                <ResumeTemplatePreviewCard
-                                                    resumeId={resume.id}
-                                                    fallbackName={resume.headline || resume.file_name?.replace(/\.[^/.]+$/, '') || 'Resume'}
-                                                    templateId={resume.template_id}
-                                                    getToken={getToken}
-                                                />
-                                            ) : resume.parsed_text && !resume.parsing_failed ? (
-                                                <div style={{
-                                                    position: 'absolute',
-                                                    top: '10px',
-                                                    left: '10px',
-                                                    right: '14px',
-                                                    bottom: '64px',
-                                                    overflow: 'hidden',
-                                                    border: '1px solid #EEF2F7',
-                                                    borderRadius: '8px',
-                                                    background: 'white',
+                        {status === 'succeeded' && builderResumes.length > 0 && (
+                            <>
+                                {/* ── MOBILE: accordion list ── */}
+                                {isMobile ? (
+                                    <div className="mb-8 flex flex-col gap-3">
+                                        {builderResumes.map((resume) => {
+                                            const isExpanded = expandedResumeId === resume.id;
+                                            const isSelected = resume.id === selectedResumeId;
+                                            const name = resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume';
+                                            return (
+                                                <div key={resume.id} style={{
+                                                    background: 'white', borderRadius: '16px',
+                                                    border: isSelected ? '2px solid #10B981' : '1px solid #e5e7eb',
+                                                    overflow: 'hidden', transition: 'border-color 0.2s',
                                                 }}>
-                                                    <div style={{
-                                                        position: 'absolute',
-                                                        top: 0,
-                                                        left: 0,
-                                                        width: '245%',
-                                                        height: '245%',
-                                                        transform: 'scale(0.36)',
-                                                        transformOrigin: 'top left',
-                                                        background: 'white',
-                                                        padding: '30px',
-                                                        overflow: 'hidden',
-                                                        fontFamily: 'Georgia, serif',
-                                                    }}>
-                                                        <div style={{ fontSize: '28px', fontWeight: 700, color: '#111827', marginBottom: '6px', borderBottom: '2px solid #111827', paddingBottom: '8px' }}>
-                                                            {resume.headline || resume.file_name?.replace(/\.[^/.]+$/, '') || 'Resume'}
-                                                        </div>
-                                                        <div style={{ fontSize: '14px', color: resume.is_manual ? '#059669' : '#3B82F6', marginBottom: '16px', fontFamily: 'inter, sans-serif' }}>
-                                                            {resume.is_manual
-                                                                ? 'Uploaded Resume (Saved)'
-                                                                : resume.template_id
-                                                                    ? 'Resume Template (Saved/Completed)'
-                                                                    : 'Resume Builder Resume (Saved/Completed)'}
-                                                        </div>
-                                                        <div style={{ fontSize: '18px', lineHeight: 1.5, color: '#374151', wordBreak: 'break-word' }}>
-                                                            {resume.parsed_text
-                                                                .split('\n')
-                                                                .map(l => l.trimEnd())
-                                                                .reduce<string[]>((acc, line) => {
-                                                                    if (line === '' && acc.length > 0 && acc[acc.length - 1] === '') return acc;
-                                                                    acc.push(line); return acc;
-                                                                }, [])
-                                                                .map((line, i) => line === ''
-                                                                    ? <div key={i} style={{ height: '10px' }} />
-                                                                    : <p key={i} style={{ margin: '0 0 4px 0' }}>{line}</p>
-                                                                )
-                                                            }
-                                                        </div>
+                                                    {/* Header: name left */}
+                                                    <div style={{ padding: '14px 16px 8px' }}>
+                                                        <span style={{
+                                                            fontSize: '15px', fontWeight: 700, color: '#111827',
+                                                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block',
+                                                        }}>
+                                                            {name}
+                                                        </span>
                                                     </div>
-                                                </div>
-                                            ) : (
-                                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', padding: '24px', textAlign: 'center' }}>
-                                                    <svg width="48" height="48" fill="none" stroke="#d1d5db" viewBox="0 0 24 24" style={{ marginBottom: '12px' }}>
-                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                                    </svg>
-                                                    <div style={{ fontWeight: 600, color: '#374151', fontSize: '14px', marginBottom: '4px' }}>{resume.headline || resume.file_name || 'Resume'}</div>
-                                                    <div style={{ color: '#9ca3af', fontSize: '12px' }}>
-                                                        {resume.is_manual
-                                                            ? 'Uploaded Resume (Saved)'
-                                                            : resume.template_id
-                                                                ? 'Resume Template (Saved/Completed)'
-                                                                : 'Resume Builder Resume (Saved/Completed)'}
+                                                    {/* Preview toggle row */}
+                                                    <div style={{ padding: '0 16px 14px' }}>
+                                                        <button
+                                                            onClick={() => setExpandedResumeId(isExpanded ? null : resume.id)}
+                                                            style={{
+                                                                display: 'flex', alignItems: 'center', gap: '6px',
+                                                                background: 'transparent', border: 'none', cursor: 'pointer', padding: 0,
+                                                            }}
+                                                        >
+                                                            <svg width="16" height="16" fill="none" stroke="#059669" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                                            </svg>
+                                                            <span style={{ fontSize: '13px', fontWeight: 600, color: '#059669' }}>
+                                                                {isExpanded ? 'Hide' : 'Preview'}
+                                                            </span>
+                                                        </button>
                                                     </div>
-                                                    {resume.parsing_failed && (
-                                                        <div style={{ marginTop: '8px', fontSize: '11px', color: '#d97706', background: '#fffbeb', padding: '4px 10px', borderRadius: '999px' }}>⚠️ Parsing failed</div>
+                                                    {/* Expandable preview */}
+                                                    {isExpanded && (
+                                                        <div style={{ padding: '0 16px 16px' }}>
+                                                            <div style={{ width: '100%', height: '320px', overflow: 'hidden', borderRadius: '10px', border: '1px solid #e5e7eb', background: '#fff', position: 'relative', marginBottom: '12px' }}>
+                                                                {!resume.is_manual && resume.template_id ? (
+                                                                    <ResumeTemplatePreviewCard
+                                                                        resumeId={resume.id}
+                                                                        fallbackName={name}
+                                                                        templateId={resume.template_id}
+                                                                        getToken={getToken}
+                                                                    />
+                                                                ) : (
+                                                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', padding: '24px', textAlign: 'center' }}>
+                                                                        <svg width="40" height="40" fill="none" stroke="#d1d5db" viewBox="0 0 24 24" style={{ marginBottom: '8px' }}>
+                                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                                                        </svg>
+                                                                        <div style={{ fontWeight: 600, color: '#374151', fontSize: '13px' }}>{name}</div>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                            <button
+                                                                onClick={() => handleResumeSelect(resume.id)}
+                                                                style={{
+                                                                    width: '100%', padding: '11px 0',
+                                                                    background: isSelected ? '#059669' : '#10B981',
+                                                                    color: 'white', border: 'none', borderRadius: '12px',
+                                                                    fontSize: '14px', fontWeight: 700, cursor: 'pointer',
+                                                                    boxShadow: '0 4px 12px rgba(5,150,105,0.25)',
+                                                                }}
+                                                            >
+                                                                {isSelected ? 'Selected ✓' : 'Select Resume'}
+                                                            </button>
+                                                        </div>
                                                     )}
                                                 </div>
-                                            )}
-
-                                            {/* Transparent click overlay */}
-                                            <div style={{ position: 'absolute', inset: 0 }} />
-
-                                            {/* Select pill – inside card at bottom (like template cards) */}
-                                            <div style={{ position: 'absolute', bottom: '16px', left: '50%', transform: 'translateX(-50%)', width: 'calc(100% - 32px)', maxWidth: '180px', zIndex: 5 }}>
-                                                <button
-                                                    onClick={(e) => { e.stopPropagation(); handleResumeSelect(resume.id); }}
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    /* ── DESKTOP: grid cards ── */
+                                    <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                                        {builderResumes.map((resume) => (
+                                            <div key={resume.id} style={{ display: 'flex', flexDirection: 'column' }}>
+                                                <div style={{ marginBottom: '8px', paddingLeft: '2px', paddingRight: '2px' }}>
+                                                    <p style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#1F2937', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                                                        title={resume.file_name || resume.headline || 'Resume'}>
+                                                        {resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
+                                                    </p>
+                                                </div>
+                                                <div
                                                     style={{
-                                                        width: '100%', padding: '10px 0',
-                                                        background: '#059669', color: 'white',
-                                                        border: 'none', borderRadius: '24px',
-                                                        fontSize: '13px', fontWeight: 700,
-                                                        cursor: 'pointer',
-                                                        boxShadow: '0 4px 12px rgba(5,150,105,0.3)',
-                                                        transition: 'all 0.2s',
+                                                        aspectRatio: '3/4', background: '#fff', position: 'relative',
+                                                        boxShadow: resume.id === selectedResumeId ? '0 0 0 3px #10B981, 0 1px 4px rgba(0,0,0,0.06)' : '0 1px 4px rgba(0,0,0,0.06)',
+                                                        borderRadius: '12px', transition: 'box-shadow 0.2s', cursor: 'pointer',
+                                                        display: 'flex', flexDirection: 'column', overflow: 'hidden',
                                                     }}
+                                                    onClick={() => handleResumeSelect(resume.id)}
                                                 >
-                                                    {resume.id === selectedResumeId ? 'Selected ✓' : 'Select'}
-                                                </button>
+                                                    <div style={{ flex: 1, position: 'relative', overflow: 'hidden', minHeight: 0 }}>
+                                                        {!resume.is_manual && resume.template_id ? (
+                                                            <ResumeTemplatePreviewCard
+                                                                resumeId={resume.id}
+                                                                fallbackName={resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
+                                                                templateId={resume.template_id}
+                                                                getToken={getToken}
+                                                            />
+                                                        ) : resume.parsed_text && !resume.parsing_failed ? (
+                                                            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden', background: 'white' }}>
+                                                                <div style={{ position: 'absolute', top: 0, left: 0, width: '245%', height: '245%', transform: 'scale(0.36)', transformOrigin: 'top left', background: 'white', padding: '30px', overflow: 'hidden', fontFamily: 'Georgia, serif' }}>
+                                                                    <div style={{ fontSize: '28px', fontWeight: 700, color: '#111827', marginBottom: '6px', borderBottom: '2px solid #111827', paddingBottom: '8px' }}>
+                                                                        {resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
+                                                                    </div>
+                                                                    <div style={{ fontSize: '18px', lineHeight: 1.5, color: '#374151', wordBreak: 'break-word' }}>
+                                                                        {resume.parsed_text.split('\n').map(l => l.trimEnd()).reduce<string[]>((acc, line) => { if (line === '' && acc.length > 0 && acc[acc.length - 1] === '') return acc; acc.push(line); return acc; }, []).map((line, i) => line === '' ? <div key={i} style={{ height: '10px' }} /> : <p key={i} style={{ margin: '0 0 4px 0' }}>{line}</p>)}
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        ) : (
+                                                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', padding: '24px', textAlign: 'center' }}>
+                                                                <svg width="48" height="48" fill="none" stroke="#d1d5db" viewBox="0 0 24 24" style={{ marginBottom: '12px' }}>
+                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                                                </svg>
+                                                                <div style={{ fontWeight: 600, color: '#374151', fontSize: '14px', marginBottom: '4px' }}>{resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}</div>
+                                                                {resume.parsing_failed && <div style={{ marginTop: '8px', fontSize: '11px', color: '#d97706', background: '#fffbeb', padding: '4px 10px', borderRadius: '999px' }}>⚠️ Parsing failed</div>}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                    <div style={{ flexShrink: 0, padding: '10px 16px', background: '#fff', display: 'flex', justifyContent: 'center', zIndex: 5 }}>
+                                                        <button
+                                                            onClick={(e) => { e.stopPropagation(); handleResumeSelect(resume.id); }}
+                                                            style={{
+                                                                width: '100%', maxWidth: '180px', padding: '10px 0',
+                                                                background: resume.id === selectedResumeId ? '#059669' : '#10B981',
+                                                                color: 'white', border: 'none', borderRadius: '24px',
+                                                                fontSize: '13px', fontWeight: 700, cursor: 'pointer',
+                                                                boxShadow: '0 4px 12px rgba(5,150,105,0.3)', transition: 'all 0.2s',
+                                                            }}
+                                                        >
+                                                            {resume.id === selectedResumeId ? 'Selected ✓' : 'Select'}
+                                                        </button>
+                                                    </div>
+                                                </div>
                                             </div>
-                                        </div>
+                                        ))}
                                     </div>
-                                ))}
-                            </div>
+                                )}
+                            </>
                         )}
 
-                        {status === 'succeeded' && resumes.length === 0 && (
-                            <div className="mb-8 rounded-lg border border-amber-200 bg-amber-50 p-4 text-center text-amber-900">
-                                No saved or completed resumes found. Only saved/completed resumes are shown here.
+                        {status === 'succeeded' && builderResumes.length === 0 && (
+                            <div className="mb-4 rounded-xl border border-gray-100 bg-gray-50 p-6 text-center">
+                                <p className="text-sm font-semibold text-gray-500">No resumes found</p>
                             </div>
                         )}
                     </div>
 
-                    {/* Upload Zone Section */}
-                    <div className="order-1 lg:order-2 mb-8">
-                        <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept=".pdf,.docx,.doc"
-                            onChange={handleFileInputChange}
-                            className="hidden"
-                        />
-                        <div
-                            onDragOver={handleDragOver}
-                            onDragLeave={handleDragLeave}
-                            onDrop={handleDrop}
-                            onClick={() => fileInputRef.current?.click()}
-                            className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 sm:p-12 text-center transition-all ${isDragging
-                                ? 'border-[#10B981] bg-[#D1F4E0]'
-                                : 'border-[#10B981] bg-[#E8F9F0] hover:bg-[#D1F4E0]'
-                                }`}
+                    {/* ── Section 2: Manual Resumes Dropdown + Upload ── */}
+                    <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
+                        {/* Dropdown header */}
+                        <button
+                            type="button"
+                            onClick={() => setManualDropdownOpen(prev => !prev)}
+                            className="w-full flex items-center justify-between px-4 sm:px-6 py-4 text-left hover:bg-gray-50 transition-colors"
                         >
-                            {uploadStatus === 'uploading' ? (
-                                <div className="flex flex-col items-center">
-                                    <div className="mb-4 h-12 w-12 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent" />
-                                    <p className="text-[#10B981] font-semibold">Uploading...</p>
+                            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                                <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center shrink-0">
+                                    <svg className="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
                                 </div>
-                            ) : (
-                                <>
-                                    {/* Upload icon */}
-                                    <div className="mb-3 flex justify-center">
-                                        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-dashed border-[#10B981] bg-white">
-                                            <svg className="h-8 w-8 text-[#10B981]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                                            </svg>
-                                        </div>
-                                    </div>
-                                    <p className="mb-3 text-sm sm:text-base font-semibold text-[#10B981]">
-                                        Drag and drop your resume here, or click to select file
-                                    </p>
-                                    <div className="flex items-center justify-center gap-3 text-xs sm:text-sm text-gray-600">
-                                        <div className="flex items-center gap-1 rounded-full bg-white px-3 py-1 shadow-sm border border-gray-200">
-                                            <svg className="h-4 w-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                                            </svg>
-                                            <span>PDF File</span>
-                                        </div>
-                                        <div className="flex items-center gap-1 rounded-full bg-white px-3 py-1 shadow-sm border border-gray-200">
-                                            <svg className="h-4 w-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                                            </svg>
-                                            <span>DOCX File</span>
-                                        </div>
-                                    </div>
-                                </>
-                            )}
-                        </div>
+                                <span className="text-sm font-bold text-gray-800 truncate">Select from Manual Resumes</span>
+                                {selectedResumeId && manualResumes.some(r => r.id === selectedResumeId) && (() => {
+                                    const selected = manualResumes.find(r => r.id === selectedResumeId);
+                                    const name = selected?.file_name?.replace(/\.[^/.]+$/, '') || selected?.headline || 'Resume';
+                                    return (
+                                        <span className="hidden sm:inline text-xs font-semibold text-[#10B981] bg-green-50 px-2 py-0.5 rounded-full truncate max-w-[160px]">
+                                            ✓ {name}
+                                        </span>
+                                    );
+                                })()}
+                            </div>
+                            <svg className={`w-5 h-5 text-gray-400 transition-transform duration-200 shrink-0 ml-2 ${manualDropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
 
-                        {(fileError || uploadError) && (
-                            <div className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-800">
-                                {fileError || uploadError}
+                        {/* Dropdown body */}
+                        {manualDropdownOpen && (
+                            <div className="border-t border-gray-100">
+                                {/* Manual resume list */}
+                                {manualResumes.length > 0 && (
+                                    <div className="px-3 sm:px-4 py-2">
+                                        {manualResumes.map((resume) => (
+                                            <button
+                                                key={resume.id}
+                                                type="button"
+                                                onClick={() => handleResumeSelect(resume.id)}
+                                                className={`w-full flex items-center justify-between px-3 sm:px-4 py-3 rounded-xl mb-1 transition-all text-left ${resume.id === selectedResumeId ? 'bg-green-50 border border-[#10B981]' : 'hover:bg-gray-50 border border-transparent'}`}
+                                            >
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${resume.id === selectedResumeId ? 'bg-[#10B981]' : 'bg-gray-100'}`}>
+                                                        <svg className={`w-4 h-4 ${resume.id === selectedResumeId ? 'text-white' : 'text-gray-500'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                                        </svg>
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <p className="text-sm font-semibold text-gray-800 truncate">{resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Uploaded Resume'}</p>
+                                                        {resume.file_name && <p className="text-xs text-gray-400 truncate">{resume.file_name}</p>}
+                                                    </div>
+                                                </div>
+                                                {resume.id === selectedResumeId && (
+                                                    <svg className="w-5 h-5 text-[#10B981] shrink-0 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                )}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {/* Upload section */}
+                                <div className="px-3 sm:px-4 pb-4 pt-2">
+                                    <input ref={fileInputRef} type="file" accept=".pdf,.docx,.doc" onChange={handleFileInputChange} className="hidden" />
+
+                                    {uploadedFileName ? (
+                                        <div className="cursor-pointer rounded-2xl border-2 border-dashed p-6 sm:p-10 text-center border-[#10B981] bg-[#E8F9F0]">
+                                            <div className="mb-3 flex justify-center">
+                                                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-dashed border-[#10B981] bg-white">
+                                                    <svg className="h-7 w-7 text-[#10B981]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                </div>
+                                            </div>
+                                            <p className="mb-1 text-sm font-semibold text-[#10B981]">Uploaded: {uploadedFileName}</p>
+                                            <button type="button" onClick={() => { setUploadedFileName(null); dispatch(clearUploadError()); }} className="mt-2 text-xs text-[#059669] underline hover:text-[#047857]">
+                                                Upload another
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div
+                                            onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className={`cursor-pointer rounded-2xl border-2 border-dashed p-6 sm:p-10 text-center transition-all ${isDragging ? 'border-[#10B981] bg-[#D1F4E0]' : 'border-[#10B981] bg-[#E8F9F0] hover:bg-[#D1F4E0]'}`}
+                                        >
+                                            {uploadStatus === 'uploading' ? (
+                                                <div className="flex flex-col items-center">
+                                                    <div className="mb-4 h-10 w-10 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent" />
+                                                    <p className="text-[#10B981] font-semibold text-sm">Uploading...</p>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    <div className="mb-3 flex justify-center">
+                                                        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-dashed border-[#10B981] bg-white">
+                                                            <svg className="h-7 w-7 text-[#10B981]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                                                            </svg>
+                                                        </div>
+                                                    </div>
+                                                    <p className="mb-3 text-sm font-semibold text-[#10B981]">Drag & drop your resume, or tap to select</p>
+                                                    <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-gray-600">
+                                                        <div className="flex items-center gap-1 rounded-full bg-white px-3 py-1 shadow-sm border border-gray-200">
+                                                            <svg className="h-3.5 w-3.5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                                            </svg>
+                                                            <span>PDF</span>
+                                                        </div>
+                                                        <div className="flex items-center gap-1 rounded-full bg-white px-3 py-1 shadow-sm border border-gray-200">
+                                                            <svg className="h-3.5 w-3.5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                                            </svg>
+                                                            <span>DOCX</span>
+                                                        </div>
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {(fileError || uploadError) && (
+                                        <div className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-800">{fileError || uploadError}</div>
+                                    )}
+                                </div>
                             </div>
                         )}
                     </div>
+
                 </div>
 
-                {/* Back / Next */}
-                <div className="flex justify-center gap-4">
+                {/* Back / Continue */}
+                <div className="flex justify-center gap-4 mt-8">
                     <button
                         onClick={() => navigate('/cover-letters/templates')}
                         className="rounded-xl border-2 border-gray-300 bg-white px-8 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
@@ -581,7 +719,7 @@ export const ResumeSelection: React.FC = () => {
                         disabled={!selectedResumeId}
                         className={`rounded-xl px-8 py-3 text-sm font-semibold text-white transition-colors ${selectedResumeId ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
                     >
-                        Next
+                        Continue
                     </button>
                 </div>
             </main>

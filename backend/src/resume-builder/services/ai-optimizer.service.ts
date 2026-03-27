@@ -170,26 +170,18 @@ export class AIOptimizerService {
             dto.job_id,
             optimizedContent,
             sourceResume,
+            dto.job_title,
         );
 
         this.logger.log(`Successfully created optimized resume ${newResume.id} for user ${userId}`);
 
-        // Clean up: If the source resume was an uploaded file (is_manual=true),
-        // delete it to avoid duplicate records. The optimized resume already
-        // carries the file_name and pdf_path from the source.
-        // Non-manual resumes (built in resume builder) are kept since the user
-        // may want to reuse them for other jobs.
-        if (sourceResume.is_manual && sourceResume.id !== newResume.id) {
+        // If the source was the default resume, make the new one default too
+        if (sourceResume.is_manual && sourceResume.id !== newResume.id && sourceResume.is_default) {
             try {
-                // If the source was the default resume, make the new one default
-                if (sourceResume.is_default) {
-                    newResume.is_default = true;
-                    await this.resumeRepository.save(newResume);
-                }
-                await this.resumeBuilderService.deleteResume(userId, sourceResume.id);
-                this.logger.log(`Deleted uploaded source resume ${sourceResume.id} to avoid duplicate`);
+                newResume.is_default = true;
+                await this.resumeRepository.save(newResume);
             } catch (err) {
-                this.logger.warn(`Failed to delete uploaded source resume ${sourceResume.id}: ${err.message}`);
+                this.logger.warn(`Failed to set default on optimized resume: ${err.message}`);
             }
         }
 
@@ -550,8 +542,27 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
         jobId: number | undefined,
         optimizedContent: OptimizedContent,
         sourceResume?: Resume,
+        jobTitle?: string,
     ): Promise<Resume> {
         this.logger.log(`Creating new optimized resume for user ${userId} with template ${templateId}`);
+
+        // Build a descriptive file name: firstname_jobtitle_Resume_company
+        const firstName = (
+            optimizedContent.personal_info?.first_name ||
+            sourceResume?.first_name ||
+            (sourceResume as any)?.user?.first_name ||
+            'user'
+        ).trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+
+        const jobTitleSegment = (jobTitle || optimizedContent.headline || 'position')
+            .trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+
+        const companySegment = (
+            (sourceResume?.experiences?.[0]?.company_name) ||
+            'company'
+        ).trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+
+        const generatedFileName = `${firstName || 'user'}_${jobTitleSegment || 'position'}_Resume_${companySegment}`;
 
         // Step 1: Create the base resume record with is_manual=false
         // We use the repository directly to set is_manual=false
@@ -567,10 +578,9 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             version: 1,
             completeness_percent: 0,
             status: 'completed',
-            // Copy file metadata from source resume (if uploaded)
-            file_name: sourceResume?.file_name || null,
-            pdf_path: sourceResume?.pdf_path || null,
-            parsed_text: sourceResume?.parsed_text || null,
+            file_name: generatedFileName,
+            pdf_path: null, // AI-generated resumes don't have a pre-existing PDF
+            parsed_text: null, // AI-generated resumes don't need source parsed text
         } as any);
 
         const savedResume = await this.resumeRepository.save(resume);
@@ -655,6 +665,13 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             savedResumeEntity.id,
             updateDto,
         );
+
+        // Ensure AI-generated resumes don't carry over source pdf_path or parsed_text
+        if (updatedResume.pdf_path || updatedResume.parsed_text) {
+            updatedResume.pdf_path = null;
+            updatedResume.parsed_text = null;
+            await this.resumeRepository.save(updatedResume);
+        }
 
         this.logger.log(`Updated resume ${updatedResume.id} with optimized content. Completeness: ${updatedResume.completeness_percent}%`);
 

@@ -159,6 +159,10 @@ export default function ResumeBuilder() {
     const [templateFilterExp, setTemplateFilterExp] = useState('All');
     const [templateSortType, setTemplateSortType] = useState('Trending');
     const [defaultTemplateId, setDefaultTemplateId] = useState<number | null>(null);
+    const [statusFilter, setStatusFilter] = useState<'All' | 'Draft' | 'Completed'>('All');
+    const [scoreSort, setScoreSort] = useState<'none' | 'asc' | 'desc'>('none');
+    const [dateSort, setDateSort] = useState<'newest' | 'oldest'>('newest');
+    const [downloadingId, setDownloadingId] = useState<number | null>(null);
 
     // Fetch resumes and templates on mount
     useEffect(() => {
@@ -179,6 +183,41 @@ export default function ResumeBuilder() {
     }, [dispatch, getToken]);
 
     const defaultTemplateName = templates.find((template) => template.id === defaultTemplateId)?.template_name || null;
+
+    const handleDownload = async (resume: Resume) => {
+        if (downloadingId === resume.id) return;
+        setDownloadingId(resume.id);
+        try {
+            const token = await getToken();
+            if (!token) return;
+            if (resume.is_manual) {
+                // Uploaded resume — open pdf_path in new tab
+                if (resume.pdf_path) {
+                    window.open(resume.pdf_path, '_blank');
+                } else {
+                    setSuccessMessage('No downloadable file found for this resume.');
+                    setTimeout(() => setSuccessMessage(null), 3000);
+                }
+            } else {
+                // Builder resume — fetch PDF blob
+                const response = await resumeBuilderApi.downloadPDF(resume.id, token);
+                const blob = new Blob([response.data], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `${resume.file_name || 'Resume'}.pdf`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            }
+        } catch {
+            setSuccessMessage('Failed to download resume. Please try again.');
+            setTimeout(() => setSuccessMessage(null), 3000);
+        } finally {
+            setDownloadingId(null);
+        }
+    };
 
     const handleDelete = async () => {
         if (!deleteConfirm) return;
@@ -207,14 +246,35 @@ export default function ResumeBuilder() {
         navigate('/resume-builder/templates');
     };
 
-    // Filter resumes based on search query (exclude uploaded/manual resumes and version resumes)
-    const filteredResumes = resumes.filter((resume) => {
-        if (resume.is_manual) return false;
-        if (resume.is_version) return false;
-        const searchLower = searchQuery.toLowerCase();
-        const fileName = resume.file_name?.toLowerCase() || '';
-        return fileName.includes(searchLower);
-    });
+    // Filter and sort resumes — includes both builder and uploaded resumes
+    const filteredResumes = resumes
+        .filter((resume) => {
+            // Always exclude version resumes
+            if (resume.is_version) return false;
+            // Search by file name
+            const searchLower = searchQuery.toLowerCase();
+            const fileName = resume.file_name?.toLowerCase() || '';
+            return fileName.includes(searchLower);
+        })
+        .filter((resume) => {
+            if (statusFilter === 'All') return true;
+            const s = getResumeStatus(resume);
+            if (statusFilter === 'Draft') return s === 'Draft';
+            if (statusFilter === 'Completed') return s === 'Completed' || s === 'Active' || s === 'Tailored';
+            return true;
+        })
+        .sort((a, b) => {
+            // Score sort takes priority when set
+            if (scoreSort !== 'none') {
+                const sa = (a.ats_score ?? a.completeness_percent) || 0;
+                const sb = (b.ats_score ?? b.completeness_percent) || 0;
+                return scoreSort === 'asc' ? sa - sb : sb - sa;
+            }
+            // Default: sort by date
+            const da = new Date(a.updated_at || a.created_at).getTime();
+            const db = new Date(b.updated_at || b.created_at).getTime();
+            return dateSort === 'newest' ? db - da : da - db;
+        });
 
     // Apply template filters and sorting
     const processedTemplates = templates
@@ -467,28 +527,85 @@ export default function ResumeBuilder() {
 
                 {/* RESUME TABLE DASHBOARD */}
                 <section className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                    <div className="p-6 md:p-8 border-b border-gray-100 flex flex-col md:flex-row justify-between items-center gap-4">
-                        <h2 className="text-xl md:text-2xl font-bold text-gray-900">My Resumes</h2>
-
-                        <div className="flex items-center gap-3 w-full md:w-auto">
-                            <div className="relative flex-1 md:w-64">
+                    <div className="p-6 md:p-8 border-b border-gray-100">
+                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+                            <div>
+                                <h2 className="text-xl md:text-2xl font-bold text-gray-900">My Resumes</h2>
+                                <p className="text-xs md:text-sm text-gray-400 mt-0.5">Builder-created &amp; uploaded resumes</p>
+                            </div>
+                            <div className="relative w-full md:w-64">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
                                 <input
                                     type="text"
-                                    placeholder="Search resumes..."
+                                    placeholder="Search by file name..."
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm md:text-base focus:outline-none focus:ring-1 focus:ring-green-500"
+                                    className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-1 focus:ring-green-500"
                                 />
                             </div>
-                            <button className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-lg text-sm md:text-base font-medium text-gray-600 hover:bg-gray-50 transition-colors">
-                                <Filter size={16} className="md:w-5 md:h-5" /> Filters
-                            </button>
+                        </div>
+
+                        {/* Filter & Sort Controls */}
+                        <div className="flex flex-wrap items-center gap-3">
+                            <Filter size={14} className="text-gray-400 shrink-0" />
+
+                            {/* Status Filter */}
+                            <div className="relative">
+                                <select
+                                    value={statusFilter}
+                                    onChange={(e) => setStatusFilter(e.target.value as 'All' | 'Draft' | 'Completed')}
+                                    className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-3 pr-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm"
+                                >
+                                    <option value="All">All Status</option>
+                                    <option value="Draft">Draft</option>
+                                    <option value="Completed">Completed</option>
+                                </select>
+                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+                            </div>
+
+                            {/* Score Sort */}
+                            <div className="relative">
+                                <select
+                                    value={scoreSort}
+                                    onChange={(e) => setScoreSort(e.target.value as 'none' | 'asc' | 'desc')}
+                                    className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-3 pr-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm"
+                                >
+                                    <option value="none">Score</option>
+                                    <option value="desc">Score ↓ High</option>
+                                    <option value="asc">Score ↑ Low</option>
+                                </select>
+                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+                            </div>
+
+                            {/* Date Sort */}
+                            <div className="relative">
+                                <select
+                                    value={dateSort}
+                                    onChange={(e) => setDateSort(e.target.value as 'newest' | 'oldest')}
+                                    className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-3 pr-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm"
+                                >
+                                    <option value="newest">New Modified</option>
+                                    <option value="oldest">Old Modified</option>
+                                </select>
+                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[800px]">
+                    <div className="overflow-x-auto w-full">
+                        <table className="w-full text-left border-collapse">
                             <thead className="bg-gray-50">
                                 <tr>
                                     <th className="px-6 py-4 text-left text-xs md:text-sm font-semibold text-gray-500 uppercase tracking-wider w-[40%]">File Name</th>
@@ -547,13 +664,21 @@ export default function ResumeBuilder() {
                                                         </div>
                                                         <div>
                                                             <div
-                                                                className="font-semibold text-gray-900 md:text-base group-hover:text-[#00A36C] transition-colors cursor-pointer"
-                                                                onClick={() => handleEdit(resume.id)}
+                                                                className={`font-semibold text-gray-900 md:text-base transition-colors ${
+                                                                    !resume.is_manual
+                                                                        ? 'group-hover:text-[#00A36C] cursor-pointer'
+                                                                        : 'cursor-default'
+                                                                }`}
+                                                                onClick={() => !resume.is_manual && handleEdit(resume.id)}
                                                             >
                                                                 {displayName}
                                                             </div>
-                                                            <div className="text-xs md:text-sm text-gray-400">
-                                                                {resume.is_manual ? 'Master Version' : 'Tailored Version'}
+                                                            <div className="text-xs md:text-sm text-gray-400 flex items-center gap-1">
+                                                                {resume.is_manual ? (
+                                                                    <span className="px-1.5 py-0.5 bg-orange-50 text-orange-500 rounded text-[10px] font-medium border border-orange-100">Uploaded</span>
+                                                                ) : (
+                                                                    <span className="px-1.5 py-0.5 bg-blue-50 text-blue-500 rounded text-[10px] font-medium border border-blue-100">Builder</span>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     </div>
@@ -584,22 +709,35 @@ export default function ResumeBuilder() {
                                                 </td>
                                                 <td className="px-6 py-4 text-right">
                                                     <div className="flex items-center justify-end gap-2 transition-opacity">
+                                                        {/* Download button — visible for all resumes */}
                                                         <button
-                                                            onClick={() => handleEdit(resume.id)}
-                                                            className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                                                            title="Edit"
+                                                            onClick={() => handleDownload(resume)}
+                                                            className="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
+                                                            title="Download PDF"
+                                                            disabled={downloadingId === resume.id}
                                                         >
-                                                            <Edit2 size={16} />
+                                                            {downloadingId === resume.id ? (
+                                                                <div className="w-4 h-4 border-2 border-green-500 border-t-transparent rounded-full animate-spin" />
+                                                            ) : (
+                                                                <Download size={16} />
+                                                            )}
                                                         </button>
+                                                        {/* Edit button — only for builder resumes (is_manual=false) */}
+                                                        {!resume.is_manual && (
+                                                            <button
+                                                                onClick={() => handleEdit(resume.id)}
+                                                                className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                                title="Edit"
+                                                            >
+                                                                <Edit2 size={16} />
+                                                            </button>
+                                                        )}
                                                         <button
                                                             onClick={() => setDeleteConfirm(resume)}
                                                             className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                                                             title="Delete"
                                                         >
                                                             <Trash2 size={16} />
-                                                        </button>
-                                                        <button className="p-2 text-gray-400 hover:text-gray-600 rounded-lg">
-                                                            <MoreVertical size={16} />
                                                         </button>
                                                     </div>
                                                 </td>
@@ -613,7 +751,7 @@ export default function ResumeBuilder() {
 
                     {/* Pagination / Footer */}
                     <div className="p-4 border-t border-gray-100 text-xs md:text-sm text-gray-500 flex justify-between items-center">
-                        <span>Showing {filteredResumes.length} of {resumes.length} resumes</span>
+                        <span>Showing {filteredResumes.length} of {resumes.filter(r => !r.is_version).length} resumes</span>
                         <div className="flex gap-1">
                             <button className="px-3 py-1 border border-gray-200 rounded hover:bg-gray-50">Previous</button>
                             <button className="px-3 py-1 border border-gray-200 rounded hover:bg-gray-50">Next</button>

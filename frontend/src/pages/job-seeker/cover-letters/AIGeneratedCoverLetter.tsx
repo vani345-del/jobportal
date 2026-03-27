@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
@@ -16,7 +16,7 @@ import {
     deleteCoverLetter,
 } from '../../../store/slices/cover-letters/coverLettersSlice';
 import type { AppDispatch } from '../../../store';
-import { selectTemplate, selectSelectedTemplateId } from '../../../store/slices/cover-letters/wizardSlice';
+import { selectTemplate, selectSelectedTemplateId, resetWizard } from '../../../store/slices/cover-letters/wizardSlice';
 import { coverLettersApi } from './api/coverLettersApi';
 
 export const AIGeneratedCoverLetter: React.FC = () => {
@@ -30,6 +30,21 @@ export const AIGeneratedCoverLetter: React.FC = () => {
     const coverLettersStatus = useSelector(selectCoverLettersStatus);
     const selectedTemplateId = useSelector(selectSelectedTemplateId);
     const [defaultTemplateId, setDefaultTemplateId] = useState<number | null>(null);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'name_asc' | 'name_desc'>('newest');
+    const [sortOpen, setSortOpen] = useState(false);
+    const sortRef = useRef<HTMLDivElement>(null);
+
+    // Close sort dropdown on outside click
+    useEffect(() => {
+        const handler = (e: MouseEvent) => {
+            if (sortRef.current && !sortRef.current.contains(e.target as Node)) {
+                setSortOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handler);
+        return () => document.removeEventListener('mousedown', handler);
+    }, []);
 
 
 
@@ -54,6 +69,24 @@ export const AIGeneratedCoverLetter: React.FC = () => {
         if (!defaultTemplateId) return null;
         return templates.find((template) => template.id === defaultTemplateId)?.name || null;
     }, [templates, defaultTemplateId]);
+
+    const filteredLetters = useMemo(() => {
+        let list = [...coverLetters];
+        if (searchQuery.trim()) {
+            const q = searchQuery.toLowerCase();
+            list = list.filter(cl =>
+                (cl.job_title || '').toLowerCase().includes(q) ||
+                (cl.company_name || '').toLowerCase().includes(q)
+            );
+        }
+        switch (sortOrder) {
+            case 'newest': list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()); break;
+            case 'oldest': list.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()); break;
+            case 'name_asc': list.sort((a, b) => (a.job_title || '').localeCompare(b.job_title || '')); break;
+            case 'name_desc': list.sort((a, b) => (b.job_title || '').localeCompare(a.job_title || '')); break;
+        }
+        return list;
+    }, [coverLetters, searchQuery, sortOrder]);
 
     const formatDate = (dateString: string) => {
         const date = new Date(dateString);
@@ -280,17 +313,19 @@ export const AIGeneratedCoverLetter: React.FC = () => {
                                 </div>
                             </div>
 
-                            <div style={{
+                            <div className="templates-grid" style={{
                                 display: 'grid',
                                 gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
                                 gap: '24px',
                             }}>
-                                {templates.map((template) => (
+                                {templates.map((template, idx) => (
                                     <TemplateCard
                                         key={template.id}
                                         template={template}
                                         isSelected={selectedTemplateId === template.id}
+                                        initialExpanded={idx === 0}
                                         onUse={(id) => {
+                                            dispatch(resetWizard());
                                             dispatch(selectTemplate(id));
                                             navigate('/cover-letters/resumes');
                                         }}
@@ -310,50 +345,87 @@ export const AIGeneratedCoverLetter: React.FC = () => {
 
                 {/* ═══════════ MY COVER LETTERS ═══════════ */}
                 <section style={{ paddingBottom: '48px' }}>
-                    <div style={{
+                    {/* Title row */}
+                    <div style={{ marginBottom: '16px' }}>
+                        <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#111827', margin: 0 }}>My Cover Letters</h2>
+                    </div>
+
+                    {/* Search + Sort toolbar — right-aligned, compact */}
+                    <div className="cl-toolbar" style={{
                         display: 'flex',
                         flexWrap: 'wrap',
+                        gap: '10px',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '16px',
+                        justifyContent: 'flex-end',
                         marginBottom: '24px',
                     }}>
-                        <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#111827' }}>My Cover Letters</h2>
+                        {/* Search — fixed compact width */}
+                        <div style={{ position: 'relative', width: '220px', flexShrink: 0 }}>
+                            <input
+                                type="text"
+                                placeholder="Search..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                style={{
+                                    width: '100%',
+                                    boxSizing: 'border-box',
+                                    padding: '8px 12px 8px 34px',
+                                    border: '1px solid #e5e7eb',
+                                    borderRadius: '10px',
+                                    background: 'white',
+                                    fontSize: '13px',
+                                    outline: 'none',
+                                }}
+                            />
+                            <svg style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} width="15" height="15" fill="none" stroke="#9ca3af" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </div>
 
-                        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                            {/* Search */}
-                            <div style={{ position: 'relative' }}>
-                                <input
-                                    type="text"
-                                    placeholder="Search"
-                                    style={{
-                                        width: '240px',
-                                        padding: '8px 12px 8px 36px',
-                                        border: '1px solid #e5e7eb',
-                                        borderRadius: '10px',
-                                        background: 'white',
-                                        fontSize: '13px',
-                                        outline: 'none',
-                                    }}
-                                />
-                                <svg style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} width="16" height="16" fill="none" stroke="#9ca3af" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        {/* Sort dropdown — fixed width, never shrinks below label */}
+                        <div ref={sortRef} style={{ position: 'relative', flexShrink: 0 }}>
+                            <button
+                                onClick={() => setSortOpen(o => !o)}
+                                title="Sort"
+                                style={{
+                                    display: 'flex', alignItems: 'center', gap: '6px',
+                                    padding: '9px 14px', background: 'white',
+                                    border: '1px solid #e5e7eb', borderRadius: '10px',
+                                    fontSize: '13px', color: '#374151', cursor: 'pointer',
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
+                                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
                                 </svg>
-                            </div>
-
-                            {/* View toggles */}
-                            <div style={{ display: 'flex', background: 'white', borderRadius: '10px', border: '1px solid #e5e7eb', padding: '2px' }}>
-                                <button style={{ padding: '6px 8px', background: '#f3f4f6', borderRadius: '8px', border: 'none', cursor: 'pointer' }}>
-                                    <svg width="16" height="16" fill="none" stroke="#6b7280" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-                                </button>
-                                <button style={{ padding: '6px 8px', borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer' }}>
-                                    <svg width="16" height="16" fill="none" stroke="#9ca3af" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6z" /></svg>
-                                </button>
-                            </div>
-                            {/* Menu */}
-                            <button style={{ padding: '6px', border: 'none', background: 'transparent', cursor: 'pointer' }}>
-                                <svg width="18" height="18" fill="#9ca3af" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="12" cy="19" r="1.5" /></svg>
+                                {sortOrder === 'newest' ? 'Newest' : sortOrder === 'oldest' ? 'Oldest' : sortOrder === 'name_asc' ? 'A–Z' : 'Z–A'}
+                                <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                </svg>
                             </button>
+                            {sortOpen && (
+                                <div style={{
+                                    position: 'absolute', top: 'calc(100% + 6px)', right: 0,
+                                    background: 'white', border: '1px solid #e5e7eb', borderRadius: '10px',
+                                    boxShadow: '0 4px 16px rgba(0,0,0,0.1)', zIndex: 50, minWidth: '160px', overflow: 'hidden',
+                                }}>
+                                    {([['newest', 'Newest first'], ['oldest', 'Oldest first'], ['name_asc', 'Name A–Z'], ['name_desc', 'Name Z–A']] as const).map(([val, label]) => (
+                                        <button
+                                            key={val}
+                                            onClick={() => { setSortOrder(val); setSortOpen(false); }}
+                                            style={{
+                                                display: 'block', width: '100%', textAlign: 'left',
+                                                padding: '10px 14px', border: 'none',
+                                                background: sortOrder === val ? '#f0fdf4' : 'transparent',
+                                                fontSize: '13px', color: sortOrder === val ? '#059669' : '#374151',
+                                                fontWeight: sortOrder === val ? 600 : 400, cursor: 'pointer',
+                                            }}
+                                        >
+                                            {label}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -366,138 +438,141 @@ export const AIGeneratedCoverLetter: React.FC = () => {
                             }} />
                         </div>
                     ) : coverLetters.length > 0 ? (
-                        <div className="cover-letters-grid" style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-                            gap: '20px',
-                        }}>
-                            {coverLetters.slice(0, 8).map((letter, idx) => {
-                                const gradient = avatarGradients[idx % 3];
+                        <>
+                            {filteredLetters.length === 0 ? (
+                                <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #f3f4f6', padding: '40px', textAlign: 'center' }}>
+                                    <p style={{ color: '#6b7280', fontSize: '14px' }}>No cover letters match "<strong>{searchQuery}</strong>"</p>
+                                </div>
+                            ) : (
+                                <div className="cover-letters-grid" style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(3, 1fr)',
+                                    gap: '16px',
+                                }}>
+                                    {filteredLetters.slice(0, 8).map((letter, idx) => {
+                                        const gradient = avatarGradients[idx % 3];
 
-                                return (
-                                    <div key={letter.id} style={{
-                                        background: 'white',
-                                        borderRadius: '20px',
-                                        padding: '20px',
-                                        border: '1px solid #f3f4f6',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        transition: 'box-shadow 0.2s',
-                                    }}>
-                                        {/* Header row */}
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-                                            <div style={{ display: 'flex', gap: '12px', minWidth: 0 }}>
-                                                <div style={{
-                                                    width: '44px', height: '44px', borderRadius: '14px', flexShrink: 0,
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                    fontSize: '18px', fontWeight: 700, color: 'white',
-                                                    background: gradient,
-                                                }}>
-                                                    {letter.job_title.charAt(0).toUpperCase()}
-                                                </div>
-                                                <div style={{ minWidth: 0 }}>
-                                                    <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                        {letter.job_title}
-                                                    </h3>
-                                                    <p style={{ fontSize: '12px', color: '#9ca3af', margin: '2px 0 0' }}>
-                                                        {letter.company_name} • {formatDate(letter.created_at)}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            <span style={{
-                                                fontSize: '9px', fontWeight: 800, textTransform: 'uppercase',
-                                                letterSpacing: '0.5px', padding: '3px 10px', borderRadius: '20px',
-                                                color: '#059669', background: '#ecfdf5', border: '1px solid #059669',
-                                                whiteSpace: 'nowrap',
+                                        return (
+                                            <div key={letter.id} style={{
+                                                background: 'white',
+                                                borderRadius: '20px',
+                                                padding: '16px',
+                                                border: '1px solid #f3f4f6',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                transition: 'box-shadow 0.2s',
+                                                minWidth: 0,
                                             }}>
-                                                Generated
-                                            </span>
-                                        </div>
+                                                {/* Header row */}
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '14px' }}>
+                                                    <div style={{ display: 'flex', gap: '10px', minWidth: 0, flex: 1 }}>
+                                                        <div style={{
+                                                            width: '42px', height: '42px', borderRadius: '12px', flexShrink: 0,
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                            fontSize: '17px', fontWeight: 700, color: 'white',
+                                                            background: gradient,
+                                                        }}>
+                                                            {letter.job_title.charAt(0).toUpperCase()}
+                                                        </div>
+                                                        <div style={{ minWidth: 0, flex: 1 }}>
+                                                            <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#111827', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                                {letter.job_title}
+                                                            </h3>
+                                                            <p style={{ fontSize: '12px', color: '#9ca3af', margin: '2px 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                                {letter.company_name} • {formatDate(letter.created_at)}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    {letter.template_name && (
+                                                        <span style={{
+                                                            fontSize: '9px', fontWeight: 800, textTransform: 'uppercase',
+                                                            letterSpacing: '0.5px', padding: '3px 8px', borderRadius: '20px',
+                                                            color: '#059669', background: '#ecfdf5', border: '1px solid #059669',
+                                                            whiteSpace: 'nowrap', flexShrink: 0, alignSelf: 'flex-start',
+                                                        }}>
+                                                            {letter.template_name}
+                                                        </span>
+                                                    )}
+                                                </div>
 
-                                        {/* View Preview Container */}
-                                        <div style={{
-                                            display: 'flex', justifyContent: 'center', alignItems: 'center',
-                                            minHeight: '120px',
-                                            border: '2px dashed #d1d5db',
-                                            borderRadius: '12px',
-                                            marginBottom: '16px',
-                                            background: '#FAF3F3',
-                                        }}>
-                                            <button
-                                                onClick={() => navigate(`/cover-letters/editor/${letter.id}`)}
-                                                style={{
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                                                    background: 'transparent', border: 'none', cursor: 'pointer',
-                                                    fontSize: '13px', color: '#6b7280', fontWeight: 500,
-                                                }}
-                                            >
-                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                                                View Preview
-                                            </button>
-                                        </div>
+                                                {/* View Preview Container */}
+                                                <div style={{
+                                                    display: 'flex', justifyContent: 'center', alignItems: 'center',
+                                                    minHeight: '120px',
+                                                    border: '2px dashed #d1d5db',
+                                                    borderRadius: '12px',
+                                                    marginBottom: '16px',
+                                                    background: '#FAF3F3',
+                                                }}>
+                                                    <button
+                                                        onClick={() => navigate(`/cover-letters/editor/${letter.id}`)}
+                                                        style={{
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                                                            background: 'transparent', border: 'none', cursor: 'pointer',
+                                                            fontSize: '13px', color: '#6b7280', fontWeight: 500,
+                                                        }}
+                                                    >
+                                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                                                        View Preview
+                                                    </button>
+                                                </div>
 
-                                        {/* Edit now + Delete */}
-                                        <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-                                            <button
-                                                onClick={() => navigate(`/cover-letters/editor/${letter.id}`)}
-                                                style={{
-                                                    flex: 1, padding: '10px',
-                                                    border: '1.5px solid #e5e7eb', borderRadius: '12px',
-                                                    background: 'white', fontSize: '13px', fontWeight: 600,
-                                                    color: '#374151', cursor: 'pointer',
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                                                    transition: 'background 0.15s',
-                                                }}
-                                            >
-                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                                                Edit now
-                                            </button>
-
-                                            {/* Delete Icon Button - Hidden for last card */}
-                                            {idx < 7 && (
-                                                <button
-                                                    onClick={async () => {
-                                                        if (window.confirm('Are you sure you want to delete this cover letter?')) {
-                                                            const token = await getToken();
-                                                            if (token) {
-                                                                dispatch(deleteCoverLetter({ id: letter.id, token }));
+                                                {/* Edit now + Delete */}
+                                                <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                                                    <button
+                                                        onClick={() => navigate(`/cover-letters/editor/${letter.id}`)}
+                                                        style={{
+                                                            flex: 1, padding: '10px',
+                                                            border: '1.5px solid #e5e7eb', borderRadius: '12px',
+                                                            background: 'white', fontSize: '13px', fontWeight: 600,
+                                                            color: '#374151', cursor: 'pointer',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                                                            transition: 'background 0.15s',
+                                                        }}
+                                                    >
+                                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                                                        Edit now
+                                                    </button>
+                                                    <button
+                                                        onClick={async () => {
+                                                            if (window.confirm('Are you sure you want to delete this cover letter?')) {
+                                                                const token = await getToken();
+                                                                if (token) dispatch(deleteCoverLetter({ id: letter.id, token }));
                                                             }
-                                                        }
-                                                    }}
+                                                        }}
+                                                        style={{
+                                                            width: '44px', height: '44px', padding: '0',
+                                                            background: 'white', border: '1.5px solid #e5e7eb', borderRadius: '12px',
+                                                            color: '#EF4444', cursor: 'pointer',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                        }}
+                                                        title="Delete cover letter"
+                                                    >
+                                                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                                    </button>
+                                                </div>
+
+                                                {/* Download */}
+                                                <button
+                                                    onClick={() => navigate(`/cover-letters/success/${letter.id}`)}
                                                     style={{
-                                                        width: '44px', height: '44px', padding: '0',
-                                                        background: 'white', border: '1.5px solid #e5e7eb', borderRadius: '12px',
-                                                        fontSize: '13px', fontWeight: 600, color: '#EF4444',
+                                                        width: '100%', padding: '10px',
+                                                        background: '#059669', border: 'none', borderRadius: '12px',
+                                                        fontSize: '13px', fontWeight: 600, color: 'white',
                                                         cursor: 'pointer',
-                                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
                                                         transition: 'background 0.15s',
                                                     }}
-                                                    title="Delete cover letter"
                                                 >
-                                                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                                    Download
+                                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
                                                 </button>
-                                            )}
-                                        </div>
-
-                                        {/* Download */}
-                                        <button
-                                            onClick={() => navigate(`/cover-letters/success/${letter.id}`)}
-                                            style={{
-                                                width: '100%', padding: '10px',
-                                                background: '#059669', border: 'none', borderRadius: '12px',
-                                                fontSize: '13px', fontWeight: 600, color: 'white',
-                                                cursor: 'pointer',
-                                                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                                                transition: 'background 0.15s',
-                                            }}
-                                        >
-                                            Download
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                                        </button>
-                                    </div>
-                                );
-                            })}
-                        </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </>
                     ) : (
                         <div style={{
                             background: 'white', borderRadius: '20px', border: '2px dashed #d1d5db',
@@ -527,75 +602,34 @@ export const AIGeneratedCoverLetter: React.FC = () => {
                 @keyframes spin {
                     to { transform: rotate(360deg); }
                 }
-
-                /* ── Mobile first (default) ── */
-                .landing-container {
-                    padding-left: 16px !important;
-                    padding-right: 16px !important;
+                .landing-container { padding-left: 16px !important; padding-right: 16px !important; }
+                .hero-grid { grid-template-columns: 1fr !important; }
+                .hero-right { display: none !important; }
+                .hero-paper { width: 80px !important; }
+                .templates-grid { grid-template-columns: 1fr !important; gap: 10px !important; }
+                .cover-letters-grid { grid-template-columns: 1fr !important; }
+                @media (max-width: 480px) {
+                    .cl-toolbar { justify-content: stretch !important; }
+                    .cl-toolbar > div { width: 100% !important; flex-shrink: 1 !important; }
                 }
-                .hero-grid {
-                    grid-template-columns: 1fr !important;
-                }
-                .hero-right {
-                    display: none !important;
-                }
-                .hero-paper {
-                    width: 80px !important;
-                }
-                .templates-grid {
-                    grid-template-columns: 1fr !important;
-                }
-                .cover-letters-grid {
-                    grid-template-columns: 1fr !important;
-                }
-
-                /* ── Tablet (641px – 1023px): 2 columns ── */
                 @media (min-width: 641px) and (max-width: 1023px) {
-                    .landing-container {
-                        padding-left: 32px !important;
-                        padding-right: 32px !important;
-                    }
-                    .templates-grid {
-                        grid-template-columns: repeat(2, 1fr) !important;
-                    }
-                    .cover-letters-grid {
-                        grid-template-columns: repeat(2, 1fr) !important;
-                    }
+                    .landing-container { padding-left: 32px !important; padding-right: 32px !important; }
+                    .templates-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 20px !important; }
+                    .cover-letters-grid { grid-template-columns: repeat(2, 1fr) !important; }
                 }
-
-                /* ── Desktop (768px+): 2-col hero, show right image ── */
                 @media (min-width: 768px) {
-                    .hero-grid {
-                        grid-template-columns: 1fr 1fr !important;
-                    }
-                    .hero-right {
-                        display: flex !important;
-                    }
-                    .hero-paper {
-                        width: 140px !important;
-                    }
+                    .hero-grid { grid-template-columns: 1fr 1fr !important; }
+                    .hero-right { display: flex !important; }
+                    .hero-paper { width: 140px !important; }
+                    .templates-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) !important; gap: 24px !important; }
                 }
-
-                /* ── Large desktop (1024px+): 3 columns ── */
                 @media (min-width: 1024px) {
-                    .landing-container {
-                        padding-left: 40px !important;
-                        padding-right: 40px !important;
-                    }
-                    .templates-grid {
-                        grid-template-columns: repeat(3, 1fr) !important;
-                    }
-                    .cover-letters-grid {
-                        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important;
-                    }
+                    .landing-container { padding-left: 40px !important; padding-right: 40px !important; }
+                    .templates-grid { grid-template-columns: repeat(3, 1fr) !important; }
+                    .cover-letters-grid { grid-template-columns: repeat(3, 1fr) !important; }
                 }
-
-                /* ── XL desktop (1280px+) ── */
                 @media (min-width: 1280px) {
-                    .landing-container {
-                        padding-left: 64px !important;
-                        padding-right: 64px !important;
-                    }
+                    .landing-container { padding-left: 64px !important; padding-right: 64px !important; }
                 }
             `}</style>
         </div>

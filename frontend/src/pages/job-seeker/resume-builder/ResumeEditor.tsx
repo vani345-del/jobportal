@@ -209,8 +209,12 @@ export const ResumeEditor: React.FC = () => {
     const [isPreparingDownload, setIsPreparingDownload] = useState<'pdf' | 'docx' | null>(null);
     const [isSavingCompletedManual, setIsSavingCompletedManual] = useState(false);
     const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+    const [selectedDownloadFormat, setSelectedDownloadFormat] = useState<'pdf' | 'docx'>('pdf');
+    const [isEditingName, setIsEditingName] = useState(false);
+    const nameManuallyEditedRef = useRef(false);
     const mobileMenuRef = useRef<HTMLDivElement>(null);
     const downloadMenuRef = useRef<HTMLDivElement>(null);
+    const nameInputRef = useRef<HTMLInputElement>(null);
     const toastCounterRef = useRef(0);
 
 
@@ -233,9 +237,9 @@ export const ResumeEditor: React.FC = () => {
             ? 'Saving changes...'
             : hasOpenOverlay
                 ? 'Complete the open dialog first...'
-            : isPreviewLoading
-                ? 'Updating preview...'
-                : null;
+                : isPreviewLoading
+                    ? 'Updating preview...'
+                    : null;
 
     // Hooks
     const { triggerSave, saveStatus } = useAutoSave({ debounceMs: 2000, enabled: !isLoading });
@@ -253,7 +257,12 @@ export const ResumeEditor: React.FC = () => {
     }, [percentage, dispatch]);
 
     // Keep resume file name in the recommended default format when it is empty.
+    // Skip if user has manually edited the name (even to clear it).
     useEffect(() => {
+        if (nameManuallyEditedRef.current) {
+            return;
+        }
+
         if ((resumeFileName || '').trim().length > 0) {
             return;
         }
@@ -568,7 +577,7 @@ export const ResumeEditor: React.FC = () => {
                     // Prefer resume-own columns; fall back to user profile only if resume column is empty
                     first_name: r.first_name || user.first_name || '',
                     last_name: r.last_name || user.last_name || '',
-                        headline: resolveRoleHeadline(r.headline, user.current_position),
+                    headline: resolveRoleHeadline(r.headline, user.current_position),
                     phone: withCountryCode(r.mobile_no || user.contact_number || ''),
                     email: r.email || user.email || '',
                     linkedin: r.linkedin_url || user.linkedin_url || '',
@@ -790,22 +799,58 @@ export const ResumeEditor: React.FC = () => {
                                 </svg>
                             </button>
                             <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                                <input
-                                    type="text"
-                                    value={resumeFileName}
-                                    onChange={(e) => dispatch(setFileName(e.target.value))}
-                                    placeholder="resume_file_name"
-                                    style={{
-                                        width: '100%',
-                                        border: '1px solid #d1d5db',
-                                        borderRadius: '6px',
-                                        padding: '6px 10px',
-                                        fontSize: '14px',
-                                        fontWeight: 700,
-                                        color: '#1f2937',
-                                        background: '#ffffff',
-                                    }}
-                                />
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <input
+                                        ref={nameInputRef}
+                                        type="text"
+                                        value={resumeFileName}
+                                        onChange={(e) => {
+                                            nameManuallyEditedRef.current = true;
+                                            dispatch(setFileName(e.target.value));
+                                        }}
+                                        placeholder="resume_file_name"
+                                        disabled={!isEditingName}
+                                        style={{
+                                            width: '220px',
+                                            border: isEditingName ? '1px solid #10B981' : '1px solid #d1d5db',
+                                            borderRadius: '6px',
+                                            padding: '6px 10px',
+                                            fontSize: '14px',
+                                            fontWeight: 700,
+                                            color: '#1f2937',
+                                            background: isEditingName ? '#ffffff' : '#f9fafb',
+                                            outline: 'none',
+                                        }}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                                setIsEditingName(false);
+                                                handleSaveCompleted();
+                                            }
+                                        }}
+                                    />
+                                    {!isEditingName ? (
+                                        <button
+                                            onClick={() => { setIsEditingName(true); setTimeout(() => nameInputRef.current?.focus(), 50); }}
+                                            title="Edit name"
+                                            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: '#6b7280', display: 'flex' }}
+                                        >
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                            </svg>
+                                        </button>
+                                    ) : (
+                                        <button
+                                            onClick={() => { setIsEditingName(false); handleSaveCompleted(); }}
+                                            title="Save name"
+                                            style={{ background: '#10B981', border: 'none', borderRadius: '6px', cursor: 'pointer', padding: '5px 10px', color: 'white', fontSize: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
+                                        >
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                            </svg>
+                                            Save
+                                        </button>
+                                    )}
+                                </div>
                                 <p style={{ fontSize: '12px', color: '#9ca3af', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                     File name for PDF/DOCX • {saveStatus || 'Ready'}
                                 </p>
@@ -1032,49 +1077,132 @@ export const ResumeEditor: React.FC = () => {
                                     <div
                                         style={{
                                             position: 'absolute',
-                                            top: 'calc(100% + 6px)',
+                                            top: 'calc(100% + 8px)',
                                             right: 0,
-                                            width: '220px',
+                                            width: '280px',
                                             background: 'white',
                                             border: '1px solid #e5e7eb',
-                                            borderRadius: '10px',
-                                            boxShadow: '0 10px 24px rgba(0, 0, 0, 0.12)',
+                                            borderRadius: '14px',
+                                            boxShadow: '0 12px 32px rgba(0,0,0,0.12)',
                                             zIndex: 120,
                                             overflow: 'hidden',
+                                            padding: '16px',
                                         }}
                                     >
+                                        <p style={{ fontSize: '13px', fontWeight: 700, color: '#111827', margin: '0 0 8px 0' }}>File type</p>
+
+                                        {/* Selected format display */}
+                                        <div style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '10px',
+                                            padding: '10px 12px',
+                                            border: '1px solid #d1d5db',
+                                            borderRadius: '8px',
+                                            background: '#f9fafb',
+                                            marginBottom: '12px',
+                                        }}>
+                                            <div style={{ width: '28px', height: '28px', background: selectedDownloadFormat === 'pdf' ? '#fee2e2' : '#dbeafe', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={selectedDownloadFormat === 'pdf' ? '#ef4444' : '#3b82f6'} strokeWidth="1.5">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                                </svg>
+                                            </div>
+                                            <span style={{ fontSize: '13px', fontWeight: 600, color: '#111827', flex: 1 }}>
+                                                {selectedDownloadFormat === 'pdf' ? 'PDF Standard' : 'Word (DOCX)'}
+                                            </span>
+                                            {selectedDownloadFormat === 'pdf' && (
+                                                <span style={{ fontSize: '11px', fontWeight: 600, color: 'white', background: '#10B981', padding: '1px 7px', borderRadius: '20px' }}>Suggested</span>
+                                            )}
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
+                                            </svg>
+                                        </div>
+
+                                        {/* PDF Option */}
                                         <button
-                                            onClick={() => handleDownload('pdf')}
+                                            onClick={() => setSelectedDownloadFormat('pdf')}
                                             style={{
                                                 width: '100%',
-                                                textAlign: 'left',
-                                                border: 'none',
-                                                background: '#f0fdf4',
-                                                color: '#065f46',
-                                                padding: '10px 14px',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '12px',
+                                                padding: '12px',
+                                                border: selectedDownloadFormat === 'pdf' ? '2px solid #10B981' : '1px solid #e5e7eb',
+                                                borderRadius: '10px',
+                                                background: selectedDownloadFormat === 'pdf' ? '#f0fdf4' : 'white',
                                                 cursor: 'pointer',
-                                                fontSize: '13px',
-                                                fontWeight: 600,
+                                                marginBottom: '8px',
+                                                textAlign: 'left',
                                             }}
                                         >
-                                            PDF (Recommended)
+                                            <div style={{ width: '36px', height: '36px', background: '#fee2e2', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="1.5">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                                </svg>
+                                            </div>
+                                            <div style={{ flex: 1 }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#111827' }}>PDF</span>
+                                                    <span style={{ fontSize: '11px', fontWeight: 600, color: 'white', background: '#10B981', padding: '1px 7px', borderRadius: '20px' }}>Suggested</span>
+                                                </div>
+                                                <span style={{ fontSize: '11px', color: '#6b7280' }}>Best for job applications</span>
+                                            </div>
+                                            {selectedDownloadFormat === 'pdf' && (
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10B981" strokeWidth="2.5">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                                </svg>
+                                            )}
                                         </button>
+
+                                        {/* DOCX Option */}
                                         <button
-                                            onClick={() => handleDownload('docx')}
+                                            onClick={() => setSelectedDownloadFormat('docx')}
                                             style={{
                                                 width: '100%',
-                                                textAlign: 'left',
-                                                border: 'none',
-                                                borderTop: '1px solid #ecfeff',
-                                                background: 'white',
-                                                color: '#1f2937',
-                                                padding: '10px 14px',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '12px',
+                                                padding: '12px',
+                                                border: selectedDownloadFormat === 'docx' ? '2px solid #10B981' : '1px solid #e5e7eb',
+                                                borderRadius: '10px',
+                                                background: selectedDownloadFormat === 'docx' ? '#f0fdf4' : 'white',
                                                 cursor: 'pointer',
-                                                fontSize: '13px',
-                                                fontWeight: 500,
+                                                marginBottom: '14px',
+                                                textAlign: 'left',
                                             }}
                                         >
-                                            DOCX
+                                            <div style={{ width: '36px', height: '36px', background: '#dbeafe', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" strokeWidth="1.5">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                                </svg>
+                                            </div>
+                                            <div style={{ flex: 1 }}>
+                                                <span style={{ fontSize: '13px', fontWeight: 700, color: '#111827', display: 'block' }}>Word (DOCX)</span>
+                                                <span style={{ fontSize: '11px', color: '#6b7280' }}>Editable in Microsoft Word</span>
+                                            </div>
+                                            {selectedDownloadFormat === 'docx' && (
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10B981" strokeWidth="2.5">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                                </svg>
+                                            )}
+                                        </button>
+
+                                        {/* Download button — downloads selected format */}
+                                        <button
+                                            onClick={() => handleDownload(selectedDownloadFormat)}
+                                            style={{
+                                                width: '100%',
+                                                padding: '12px',
+                                                background: '#10B981',
+                                                color: 'white',
+                                                border: 'none',
+                                                borderRadius: '10px',
+                                                fontSize: '14px',
+                                                fontWeight: 700,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            Download {selectedDownloadFormat.toUpperCase()}
                                         </button>
                                     </div>
                                 )}

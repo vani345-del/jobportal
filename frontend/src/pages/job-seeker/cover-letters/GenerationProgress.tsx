@@ -21,22 +21,22 @@ const GENERATION_STEPS = [
     {
         icon: '🔍',
         text: 'Gathering insights from the job description...',
-        duration: 8000,
+        duration: 4000,
     },
     {
         icon: '👔',
         text: 'Understanding what the employer truly values...',
-        duration: 10000,
+        duration: 5000,
     },
     {
         icon: '🎯',
         text: 'Fine-tuning the message to make a strong impression...',
-        duration: 12000,
+        duration: 6000,
     },
     {
         icon: '📝',
         text: 'Your tailored cover letter will be ready shortly!',
-        duration: 15000,
+        duration: 5000,
     },
 ];
 
@@ -113,7 +113,7 @@ export const GenerationProgress: React.FC = () => {
                     const existing = existingResponse?.data?.data;
                     if (existing?.exists && existing.cover_letter?.id) {
                         dispatch(resetWizard());
-                        navigate(`/cover-letters/editor/${existing.cover_letter.id}`, {
+                        navigate(`/cover-letters/success/${existing.cover_letter.id}`, {
                             state: { fromExistingCoverLetterByJob: true },
                         });
                         return;
@@ -143,20 +143,28 @@ export const GenerationProgress: React.FC = () => {
         }
     }, [dispatch, generateStatus, getToken, navigate, wizardState]);
 
-    // Navigate to editor on success
+    // Navigate based on flow type after completion
     useEffect(() => {
         if (generateStatus === 'succeeded' && generatedCoverLetterId) {
-            // Mark all steps as completed
+            // Immediately complete all steps and navigate
             setCompletedSteps([0, 1, 2, 3]);
             setProgress(100);
+            setCurrentStepIndex(3);
 
-            // Wait a moment to show completion
+            const isJobCardFlow = !!wizardState.contextTrackedJobId;
+
             setTimeout(() => {
                 dispatch(resetWizard());
-                navigate(`/cover-letters/editor/${generatedCoverLetterId}`);
-            }, 1000);
+                if (isJobCardFlow) {
+                    // Job card flow → download/success page
+                    navigate(`/cover-letters/success/${generatedCoverLetterId}`);
+                } else {
+                    // Manual flow → editor
+                    navigate(`/cover-letters/editor/${generatedCoverLetterId}`);
+                }
+            }, 800);
         }
-    }, [generateStatus, generatedCoverLetterId, dispatch, navigate]);
+    }, [generateStatus, generatedCoverLetterId, dispatch, navigate, wizardState.contextTrackedJobId]);
 
     const handleRetry = async () => {
         dispatch(clearGenerateError());

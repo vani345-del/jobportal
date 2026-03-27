@@ -10,6 +10,7 @@ import { Repository, DataSource } from 'typeorm';
 import { Job } from '../entities/job.entity';
 import { RawJob } from '../../schedulingjobs/jobs/entities/raw-job.entity';
 import { Resume } from '../../profile/entities/resume.entity';
+import { CoverLetter } from '../../cover-letters/entities/cover-letter.entity';
 import { JobStatus } from '../dto/update-job-status.dto';
 import { TabFilter } from '../dto/job-filters.dto';
 import { JobSummaryDto } from '../dto/job-summary.dto';
@@ -25,6 +26,8 @@ export class MyJobsService {
         private rawJobRepository: Repository<RawJob>,
         @InjectRepository(Resume)
         private resumeRepository: Repository<Resume>,
+        @InjectRepository(CoverLetter)
+        private coverLetterRepository: Repository<CoverLetter>,
         private dataSource: DataSource,
     ) { }
 
@@ -371,6 +374,47 @@ export class MyJobsService {
 
         const jobs = await queryBuilder.getMany();
         await this.enrichMissingCompanyLogos(jobs);
+
+        // Enrich with optimized resume and cover letter IDs
+        if (jobs.length > 0) {
+            const jobIds = jobs.map(j => j.id);
+
+            // Find optimized resumes linked to these tracked jobs
+            const resumes = await this.resumeRepository
+                .createQueryBuilder('r')
+                .select(['r.job_id', 'r.id'])
+                .where('r.job_id IN (:...jobIds)', { jobIds })
+                .andWhere('r.is_version = false')
+                .andWhere('r.is_manual = false')
+                .orderBy('r.updated_on', 'DESC')
+                .getMany();
+
+            const resumeMap = new Map<number, number>();
+            for (const r of resumes) {
+                if (r.job_id && !resumeMap.has(r.job_id)) resumeMap.set(r.job_id, r.id);
+            }
+
+            // Find cover letters linked to these tracked jobs
+            const coverLetters = await this.coverLetterRepository
+                .createQueryBuilder('cl')
+                .select(['cl.jobId', 'cl.id'])
+                .where('cl.jobId IN (:...jobIds)', { jobIds })
+                .andWhere('cl.status IN (:...statuses)', { statuses: ['draft', 'saved', 'completed', 'downloaded'] })
+                .orderBy('cl.updatedOn', 'DESC')
+                .getMany();
+
+            const clMap = new Map<number, number>();
+            for (const cl of coverLetters) {
+                if (!clMap.has(cl.jobId)) clMap.set(cl.jobId, cl.id);
+            }
+
+            // Attach to jobs
+            for (const job of jobs) {
+                (job as any).optimizedResumeId = resumeMap.get(job.id) || null;
+                (job as any).coverLetterId = clMap.get(job.id) || null;
+            }
+        }
+
         return jobs;
     }
 
@@ -382,7 +426,7 @@ export class MyJobsService {
             await Promise.all([
                 this.jobRepository.count({ where: { userId } }),
                 this.jobRepository.count({ where: { userId, applied: true } }),
-                this.jobRepository.count({ where: { userId, interviewed: true } }),
+                this.jobRepository.count({ where: { userId, interviewed: true, offered: false, rejected: false } }),
                 this.jobRepository.count({ where: { userId, viewed: true } }),
                 this.resumeRepository.count({ where: { user_id: userId } }),
             ]);

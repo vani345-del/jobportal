@@ -150,19 +150,14 @@ export class ResumeParserService {
 
     private async uploadToCloudinary(file: Multer.File): Promise<string> {
         return new Promise((resolve, reject) => {
-            // Sanitize original filename (remove extension, replace spaces)
             const baseName = (file.originalname
                 .replace(/\.[^/.]+$/, '')
                 .replace(/\s+/g, '_')
                 .replace(/[^a-zA-Z0-9_-]/g, '') || 'resume');
 
             const isPdf = file.mimetype === 'application/pdf';
-
-            // PDFs → resource_type 'image' (supports preview in Cloudinary dashboard)
-            // DOCX/DOC → resource_type 'raw' (ZIP-based format, not supported by image type)
             const resourceType = isPdf ? 'image' : 'raw';
             const ext = isPdf ? 'pdf' : (file.mimetype.includes('wordprocessingml') ? 'docx' : 'doc');
-
             const publicId = `uploaded_resumes/${Date.now()}_${baseName}.${ext}`;
 
             const uploadStream = cloudinary.uploader.upload_stream(

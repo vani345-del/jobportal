@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
@@ -81,6 +81,22 @@ const EditorControls: React.FC<EditorControlsProps> = ({
     const [isFinishing, setIsFinishing] = useState(false);
     const [isSwitchingTemplate, setIsSwitchingTemplate] = useState(false);
     const [finishError, setFinishError] = useState<string | null>(null);
+    const [isPreparingDownload, setIsPreparingDownload] = useState<'pdf' | 'docx' | null>(null);
+    const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+    const downloadMenuRef = useRef<HTMLDivElement>(null);
+
+    // Close download menu on outside click
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            if (downloadMenuRef.current && !downloadMenuRef.current.contains(e.target as Node)) {
+                setShowDownloadMenu(false);
+            }
+        };
+        if (showDownloadMenu) {
+            document.addEventListener('mousedown', handleClickOutside);
+        }
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [showDownloadMenu]);
 
     /**
      * Handle font selection change.
@@ -154,6 +170,42 @@ const EditorControls: React.FC<EditorControlsProps> = ({
     const handleRetryFinish = () => {
         setFinishError(null);
         handleFinish();
+    };
+
+    /**
+     * Handle download in PDF or DOCX format.
+     */
+    const handleDownload = async (format: 'pdf' | 'docx') => {
+        if (!resumeId) return;
+        setShowDownloadMenu(false);
+        setIsPreparingDownload(format);
+        try {
+            await triggerSave();
+            const token = await getToken();
+            if (!token) throw new Error('Authentication required');
+
+            const response = format === 'pdf'
+                ? await resumeBuilderApi.downloadPDF(resumeId, token, selectedFont)
+                : await resumeBuilderApi.downloadDOCX(resumeId, token, selectedFont);
+
+            const mimeType = format === 'pdf'
+                ? 'application/pdf'
+                : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+            const blob = new Blob([response.data], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Resume.${format}`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        } catch (error: any) {
+            console.error('Download error:', error);
+            setFinishError(error.response?.data?.message || `Failed to download ${format.toUpperCase()}. Please try again.`);
+        } finally {
+            setIsPreparingDownload(null);
+        }
     };
 
     // Common button styles
@@ -386,6 +438,82 @@ const EditorControls: React.FC<EditorControlsProps> = ({
                         'Save'
                     )}
                 </button>
+
+                {/* Download Dropdown - matching cover letter editor style */}
+                <div ref={downloadMenuRef} style={{ position: 'relative', flexShrink: 0 }}>
+                    <button
+                        onClick={() => {
+                            if (!isFinishing && !isPreparingDownload && resumeId) {
+                                setShowDownloadMenu((prev) => !prev);
+                            }
+                        }}
+                        disabled={isFinishing || !!isPreparingDownload || !resumeId}
+                        style={{
+                            ...buttonBaseStyle,
+                            backgroundColor: (isFinishing || isPreparingDownload) ? '#6ee7b7' : '#10B981',
+                            color: 'white',
+                            cursor: (isFinishing || isPreparingDownload || !resumeId) ? 'not-allowed' : 'pointer',
+                            opacity: (isFinishing || isPreparingDownload || !resumeId) ? 0.7 : 1,
+                        }}
+                        aria-label="Download resume"
+                    >
+                        {isPreparingDownload ? `Downloading ${isPreparingDownload.toUpperCase()}...` : 'Download'}
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ marginLeft: '4px' }}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
+                        </svg>
+                    </button>
+
+                    {showDownloadMenu && !isPreparingDownload && (
+                        <div
+                            style={{
+                                position: 'absolute',
+                                top: 'calc(100% + 6px)',
+                                right: 0,
+                                width: '220px',
+                                background: 'white',
+                                border: '1px solid #e5e7eb',
+                                borderRadius: '10px',
+                                boxShadow: '0 10px 24px rgba(0, 0, 0, 0.12)',
+                                zIndex: 120,
+                                overflow: 'hidden',
+                            }}
+                        >
+                            <button
+                                onClick={() => handleDownload('pdf')}
+                                style={{
+                                    width: '100%',
+                                    textAlign: 'left',
+                                    border: 'none',
+                                    background: '#f0fdf4',
+                                    color: '#065f46',
+                                    padding: '10px 14px',
+                                    cursor: 'pointer',
+                                    fontSize: '13px',
+                                    fontWeight: 600,
+                                }}
+                            >
+                                PDF (Recommended)
+                            </button>
+                            <button
+                                onClick={() => handleDownload('docx')}
+                                style={{
+                                    width: '100%',
+                                    textAlign: 'left',
+                                    border: 'none',
+                                    borderTop: '1px solid #ecfeff',
+                                    background: 'white',
+                                    color: '#1f2937',
+                                    padding: '10px 14px',
+                                    cursor: 'pointer',
+                                    fontSize: '13px',
+                                    fontWeight: 500,
+                                }}
+                            >
+                                DOCX
+                            </button>
+                        </div>
+                    )}
+                </div>
 
                 {/* Finish Button - Requirement 6.9 */}
                 <button

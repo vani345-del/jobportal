@@ -5,6 +5,7 @@ interface TemplateCardProps {
     template: CoverLetterTemplate;
     isSelected?: boolean;
     onUse: (templateId: number) => void;
+    initialExpanded?: boolean;
 }
 
 // Shared sample data used to preview templates
@@ -114,10 +115,11 @@ const fillTemplateWithSampleData = (htmlCode: string, templateType: string, isMo
     return filledHtml;
 };
 
-export const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = false, onUse }) => {
+export const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = false, onUse, initialExpanded = false }) => {
     const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
     const previewContainerRef = useRef<HTMLDivElement | null>(null);
     const [previewScale, setPreviewScale] = useState(0.3);
+    const [mobileExpanded, setMobileExpanded] = useState(initialExpanded);
 
     useEffect(() => {
         const handleResize = () => setIsMobile(window.innerWidth < 768);
@@ -143,11 +145,110 @@ export const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected
         observer.observe(el);
 
         return () => observer.disconnect();
-    }, []);
+    }, [mobileExpanded]);
 
+    const typeBadgeColor: Record<string, { bg: string; color: string; border: string }> = {
+        formal: { bg: '#EFF6FF', color: '#1D4ED8', border: '#BFDBFE' },
+        modern: { bg: '#F0FDF4', color: '#059669', border: '#BBF7D0' },
+        creative: { bg: '#FFF7ED', color: '#C2410C', border: '#FED7AA' },
+    };
+    const badge = typeBadgeColor[template.template_type?.toLowerCase()] || typeBadgeColor['formal'];
+
+    // ── MOBILE: accordion card ──
+    if (isMobile) {
+        return (
+            <div style={{
+                background: 'white', borderRadius: '16px',
+                border: isSelected ? '2px solid #10B981' : '1px solid #e5e7eb',
+                overflow: 'hidden', transition: 'border-color 0.2s',
+            }}>
+                {/* Header: name left, badge right */}
+                <div style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    padding: '14px 16px 8px', gap: '10px',
+                }}>
+                    <span style={{
+                        fontSize: '15px', fontWeight: 700, color: '#111827',
+                        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1,
+                    }}>
+                        {template.name}
+                    </span>
+                    <span style={{
+                        fontSize: '10px', fontWeight: 700, textTransform: 'uppercase',
+                        letterSpacing: '0.5px', padding: '3px 10px', borderRadius: '20px',
+                        color: badge.color, background: badge.bg, border: `1px solid ${badge.border}`,
+                        whiteSpace: 'nowrap', flexShrink: 0,
+                    }}>
+                        {template.template_type || 'Classic'}
+                    </span>
+                </div>
+
+                {/* Preview toggle row: icon + text */}
+                <div style={{ padding: '0 16px 14px' }}>
+                    <button
+                        onClick={() => setMobileExpanded(e => !e)}
+                        style={{
+                            display: 'flex', alignItems: 'center', gap: '6px',
+                            background: 'transparent', border: 'none', cursor: 'pointer',
+                            padding: 0,
+                        }}
+                    >
+                        <svg width="16" height="16" fill="none" stroke="#059669" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <span style={{ fontSize: '13px', fontWeight: 600, color: '#059669' }}>
+                            {mobileExpanded ? 'Hide' : 'Preview'}
+                        </span>
+                    </button>
+                </div>
+
+                {/* Expandable preview */}
+                {mobileExpanded && (
+                    <div style={{ padding: '0 16px 16px' }}>
+                        <div
+                            ref={previewContainerRef}
+                            style={{
+                                width: '100%', height: '320px', overflow: 'hidden',
+                                borderRadius: '10px', border: '1px solid #e5e7eb',
+                                background: '#fff', position: 'relative', marginBottom: '12px',
+                            }}
+                        >
+                            {template.preview_image_url ? (
+                                <img src={template.preview_image_url} alt={template.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ) : (
+                                <iframe
+                                    srcDoc={fillTemplateWithSampleData(template.html_code, template.template_type, true)}
+                                    title={template.name}
+                                    sandbox="allow-scripts"
+                                    style={{
+                                        position: 'absolute', top: 0, left: 0,
+                                        width: '793px', height: '1122px',
+                                        border: 'none', pointerEvents: 'none', background: 'white',
+                                        transform: `scale(${previewScale})`, transformOrigin: 'top left',
+                                    }}
+                                />
+                            )}
+                        </div>
+                        <button
+                            onClick={() => onUse(template.id)}
+                            style={{
+                                width: '100%', padding: '11px 0',
+                                background: '#059669', color: 'white', border: 'none',
+                                borderRadius: '12px', fontSize: '14px', fontWeight: 700,
+                                cursor: 'pointer', boxShadow: '0 4px 12px rgba(5,150,105,0.25)',
+                            }}
+                        >
+                            Use Template
+                        </button>
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    // ── DESKTOP: original card ──
     return (
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {/* Card — same flat style as dashboard */}
             <div style={{
                 aspectRatio: '3 / 4',
                 background: '#fff',
@@ -173,31 +274,20 @@ export const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected
                             ref={previewContainerRef}
                             style={{
                                 position: 'absolute',
-                                top: '10px',
-                                left: '10px',
-                                right: '14px',
-                                bottom: '64px',
-                                overflow: 'hidden',
-                                borderRadius: '8px',
-                                border: '1px solid #EEF2F7',
-                                background: '#fff',
+                                top: '10px', left: '10px', right: '14px', bottom: '64px',
+                                overflow: 'hidden', borderRadius: '8px',
+                                border: '1px solid #EEF2F7', background: '#fff',
                             }}
                         >
                             <iframe
-                                srcDoc={fillTemplateWithSampleData(template.html_code, template.template_type, isMobile)}
+                                srcDoc={fillTemplateWithSampleData(template.html_code, template.template_type, false)}
                                 title={template.name}
-                                sandbox="allow-same-origin"
+                                sandbox="allow-same-origin allow-scripts"
                                 style={{
-                                    position: 'absolute',
-                                    top: 0,
-                                    left: 0,
-                                    width: '793px',
-                                    height: '1122px',
-                                    border: 'none',
-                                    pointerEvents: 'none',
-                                    background: 'white',
-                                    transform: `scale(${previewScale})`,
-                                    transformOrigin: 'top left',
+                                    position: 'absolute', top: 0, left: 0,
+                                    width: '793px', height: '1122px',
+                                    border: 'none', pointerEvents: 'none', background: 'white',
+                                    transform: `scale(${previewScale})`, transformOrigin: 'top left',
                                     overflow: 'hidden',
                                 }}
                             />
@@ -206,29 +296,18 @@ export const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected
                     </>
                 )}
 
-                {/* Use Template button — inside the card, at the bottom */}
                 <div style={{
-                    position: 'absolute',
-                    bottom: '20px',
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    width: 'calc(100% - 40px)',
-                    maxWidth: '180px',
-                    zIndex: 5,
+                    position: 'absolute', bottom: '20px', left: '50%',
+                    transform: 'translateX(-50%)', width: 'calc(100% - 40px)',
+                    maxWidth: '180px', zIndex: 5,
                 }}>
                     <button
                         onClick={(e) => { e.stopPropagation(); onUse(template.id); }}
                         style={{
-                            width: '100%',
-                            padding: '10px 0',
-                            background: '#059669',
-                            color: 'white',
-                            border: 'none',
-                            borderRadius: '24px',
-                            fontSize: '13px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            boxShadow: '0 4px 12px rgba(5,150,105,0.3)',
+                            width: '100%', padding: '10px 0',
+                            background: '#059669', color: 'white', border: 'none',
+                            borderRadius: '24px', fontSize: '13px', fontWeight: 700,
+                            cursor: 'pointer', boxShadow: '0 4px 12px rgba(5,150,105,0.3)',
                             transition: 'all 0.2s',
                         }}
                     >

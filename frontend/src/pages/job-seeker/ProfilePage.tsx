@@ -784,17 +784,9 @@ export default function ProfilePage() {
     const handleCloseModal = () => {
         setEditingItem(null);
         setActiveModal(null);
-        // Refresh profile on close if needed
-        if (isSignedIn) {
-            getAuthToken().then(token => {
-                if (token) {
-                    dispatch(fetchUserProfile({ token }));
-                    dispatch(fetchCertifications(token));
-                    dispatch(fetchPublications(token));
-                    loadWorkAuthorizations(token);
-                }
-            });
-        }
+        // NOTE: do NOT re-fetch here — fetching sets status='loading' which
+        // shows the full-page spinner. Re-fetches happen after successful saves
+        // inside ProfileForm via onClose, not on every dismiss.
     };
 
     return (
@@ -1475,7 +1467,36 @@ export default function ProfilePage() {
                             </div>{/* end left column */}
 
                             {/* -- RIGHT SIDEBAR ----------------------------------- */}
-                            <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-6 flex flex-col gap-4">
+                            <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-6 self-start flex flex-col gap-4">
+
+                                {/* PRO Tips Card */}
+                                <div className="bg-gradient-to-br from-[#F0FDF4] to-[#DCFCE7] rounded-2xl border border-[#BBF7D0] shadow-sm p-4">
+                                    <div className="flex items-center gap-2 mb-2">
+                                        <Sparkles size={14} className="text-[#059669]" />
+                                        <span className="text-sm font-bold text-gray-900">PRO tips</span>
+                                        <span className="ml-auto text-[10px] font-bold text-[#059669] bg-white border border-[#BBF7D0] px-2 py-0.5 rounded-full">?? Pro</span>
+                                    </div>
+                                    <p className="text-xs text-gray-600 leading-relaxed">
+                                        Completeness with <span className="font-bold text-[#059669]">100% profile</span>. Completeness will be{' '}
+                                        <span className="font-bold text-gray-900">2x more likely</span> to get job Opportunities.
+                                    </p>
+                                    <div className="mt-3 flex items-center justify-between">
+                                        <div className="text-xs text-gray-500">
+                                            <span className="font-bold text-gray-900 text-base">{completionPercent}%</span> complete
+                                        </div>
+                                        {completionPercent < 100 && (
+                                            <button
+                                                onClick={() => document.getElementById('about-section')?.scrollIntoView({ behavior: 'smooth' })}
+                                                className="text-xs font-bold text-white bg-[#059669] hover:bg-[#047857] px-3 py-1.5 rounded-lg transition-colors"
+                                            >
+                                                Complete now
+                                            </button>
+                                        )}
+                                        {completionPercent === 100 && (
+                                            <span className="text-xs font-bold text-[#059669]">? Complete!</span>
+                                        )}
+                                    </div>
+                                </div>
 
                                 {/* My Resume Card */}
                                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
@@ -1500,7 +1521,7 @@ export default function ProfilePage() {
                                         {completionPercent === 100 && !defaultResume && isCreatingResume && (
                                             <div className="flex items-center gap-2 p-2 rounded-xl border border-[#D1FAE5] bg-[#F0FDF4]">
                                                 <span className="inline-block w-4 h-4 border-2 border-[#059669] border-t-transparent rounded-full animate-spin shrink-0" />
-                                                <p className="text-[10px] text-[#059669] font-medium">Creating your default resume�</p>
+                                                <p className="text-[10px] text-[#059669] font-medium">Creating your default resume</p>
                                             </div>
                                         )}
 
@@ -1598,91 +1619,27 @@ export default function ProfilePage() {
                                                         disabled={settingDefaultId === resume.id}
                                                         className="text-[11px] font-semibold text-[#059669] hover:underline disabled:opacity-50"
                                                     >
-                                                        {settingDefaultId === resume.id ? 'Setting�' : 'Set as Default'}
+                                                        {settingDefaultId === resume.id ? 'Setting' : 'Set as Default'}
                                                     </button>
                                                 </div>
                                             </div>
-                                        ))}
+                                        ))}{/* end uploadedResumes.map */}
 
-                                        {/* -- Upload area -- */}
-                                        <div
-                                            onDragOver={(e) => { e.preventDefault(); setIsDraggingResume(true); }}
-                                            onDragLeave={() => setIsDraggingResume(false)}
-                                            onDrop={(e) => {
-                                                e.preventDefault();
-                                                setIsDraggingResume(false);
-                                                const f = e.dataTransfer.files[0];
+                                        {/* -- Hidden file input for upload (kept for programmatic use) -- */}
+                                        <input
+                                            ref={resumeUploadRef}
+                                            type="file"
+                                            accept=".pdf,.doc,.docx"
+                                            className="hidden"
+                                            onChange={(e) => {
+                                                const f = e.target.files?.[0];
                                                 if (f) handleResumeFileUpload(f);
+                                                e.target.value = '';
                                             }}
-                                            onClick={() => resumeUploadRef.current?.click()}
-                                            className={`rounded-xl border-2 border-dashed p-3 flex flex-col items-center gap-1.5 cursor-pointer transition-all ${isDraggingResume ? 'border-[#059669] bg-[#F0FDF4]' : 'border-gray-200 hover:border-[#059669]/50'
-                                                }`}
-                                        >
-                                            <input
-                                                ref={resumeUploadRef}
-                                                type="file"
-                                                accept=".pdf,.doc,.docx"
-                                                className="hidden"
-                                                onChange={(e) => {
-                                                    const f = e.target.files?.[0];
-                                                    if (f) handleResumeFileUpload(f);
-                                                    e.target.value = '';
-                                                }}
-                                            />
-                                            {isUploadingResume ? (
-                                                <div className="flex items-center gap-2 py-1">
-                                                    <span className="w-4 h-4 border-2 border-[#059669] border-t-transparent rounded-full animate-spin" />
-                                                    <span className="text-[11px] text-[#059669] font-medium">Uploading�</span>
-                                                </div>
-                                            ) : (
-                                                <>
-                                                    <UploadCloud size={22} className="text-[#059669]" />
-                                                    <p className="text-[11px] text-[#059669] font-medium text-center leading-tight">
-                                                        Drag and drop your resume here, or click to select file
-                                                    </p>
-                                                    <div className="flex gap-3 mt-0.5">
-                                                        <span className="flex items-center gap-1 text-[10px] text-gray-500">
-                                                            <FileText size={10} /> PDF File
-                                                        </span>
-                                                        <span className="flex items-center gap-1 text-[10px] text-gray-500">
-                                                            <FileText size={10} /> DOCX File
-                                                        </span>
-                                                    </div>
-                                                </>
-                                            )}
-                                        </div>
+                                        />
 
                                     </div>{/* end px-3 pb-3 */}
                                 </div>{/* end My Resume Card */}
-
-                                {/* PRO Tips Card */}
-                                <div className="bg-gradient-to-br from-[#F0FDF4] to-[#DCFCE7] rounded-2xl border border-[#BBF7D0] shadow-sm p-4">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <Sparkles size={14} className="text-[#059669]" />
-                                        <span className="text-sm font-bold text-gray-900">PRO tips</span>
-                                        <span className="ml-auto text-[10px] font-bold text-[#059669] bg-white border border-[#BBF7D0] px-2 py-0.5 rounded-full">?? Pro</span>
-                                    </div>
-                                    <p className="text-xs text-gray-600 leading-relaxed">
-                                        Completeness with <span className="font-bold text-[#059669]">100% profile</span>. Completeness will be{' '}
-                                        <span className="font-bold text-gray-900">2x more likely</span> to get job Opportunities.
-                                    </p>
-                                    <div className="mt-3 flex items-center justify-between">
-                                        <div className="text-xs text-gray-500">
-                                            <span className="font-bold text-gray-900 text-base">{completionPercent}%</span> complete
-                                        </div>
-                                        {completionPercent < 100 && (
-                                            <button
-                                                onClick={() => document.getElementById('about-section')?.scrollIntoView({ behavior: 'smooth' })}
-                                                className="text-xs font-bold text-white bg-[#059669] hover:bg-[#047857] px-3 py-1.5 rounded-lg transition-colors"
-                                            >
-                                                Complete now
-                                            </button>
-                                        )}
-                                        {completionPercent === 100 && (
-                                            <span className="text-xs font-bold text-[#059669]">? Complete!</span>
-                                        )}
-                                    </div>
-                                </div>
 
                             </aside>
 

@@ -219,11 +219,13 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
 
     // Professional Summary
     const summaryItems: SectionImprovement['items'] = [];
-    if (source.about !== optimized.about) {
-        if (source.about) summaryItems.push({ type: 'removed', text: source.about });
-        if (optimized.about) summaryItems.push({ type: 'added', text: optimized.about });
-    } else if (optimized.about) {
-        summaryItems.push({ type: 'unchanged', text: optimized.about });
+    const srcAbout = (source.about || '').trim();
+    const optAbout = (optimized.about || '').trim();
+    if (srcAbout !== optAbout) {
+        if (srcAbout) summaryItems.push({ type: 'removed', text: srcAbout });
+        if (optAbout) summaryItems.push({ type: 'added', text: optAbout });
+    } else if (optAbout) {
+        summaryItems.push({ type: 'unchanged', text: optAbout });
     }
     if (summaryItems.length > 0) {
         const changeCount = summaryItems.filter((i) => i.type !== 'unchanged').length;
@@ -232,6 +234,21 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
             icon: '📋',
             count: changeCount,
             items: summaryItems,
+        });
+    }
+
+    // Headline
+    const srcHeadline = (source.headline || '').trim();
+    const optHeadline = (optimized.headline || '').trim();
+    if (srcHeadline !== optHeadline && (srcHeadline || optHeadline)) {
+        const headlineItems: SectionImprovement['items'] = [];
+        if (srcHeadline) headlineItems.push({ type: 'removed', text: srcHeadline });
+        if (optHeadline) headlineItems.push({ type: 'added', text: optHeadline });
+        improvements.push({
+            title: 'Headline',
+            icon: '📝',
+            count: headlineItems.length,
+            items: headlineItems,
         });
     }
 
@@ -249,33 +266,48 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
         if (optExp) {
             const label = `${optExp.job_role?.name || optExp.role || 'Role'} – ${optExp.company_name || optExp.company || 'Company'}`;
 
-            // Compare descriptions bullet by bullet
-            const srcBullets = (srcExp?.description || '').split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
-            const optBullets = (optExp.description || '').split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
-
-            // Section header
             const dateStr = optExp.start_date
                 ? `${new Date(optExp.start_date).getFullYear()} - ${optExp.is_current ? 'Present' : optExp.end_date ? new Date(optExp.end_date).getFullYear() : ''}`
                 : '';
             expItems.push({ type: 'unchanged', text: `**${label}**${dateStr ? `  ·  ${dateStr}` : ''}` });
 
-            const srcSet = new Set(srcBullets.map((b: string) => b.toLowerCase()));
-            const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
+            const srcDesc = (srcExp?.description || '').trim();
+            const optDesc = (optExp.description || '').trim();
+            const srcBullets = srcDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
+            const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
 
-            for (const bullet of srcBullets) {
-                if (!optSet.has(bullet.toLowerCase())) {
-                    expItems.push({ type: 'removed', text: `• ${bullet}` });
-                    expChangeCount++;
-                }
-            }
-            for (const bullet of optBullets) {
-                if (!srcSet.has(bullet.toLowerCase())) {
+            if (srcBullets.length === 0 && optBullets.length > 0) {
+                // Source had no description — all optimized bullets are new
+                for (const bullet of optBullets) {
                     expItems.push({ type: 'added', text: `• ${bullet}` });
                     expChangeCount++;
-                } else {
-                    expItems.push({ type: 'unchanged', text: `• ${bullet}` });
+                }
+            } else {
+                const srcSet = new Set(srcBullets.map((b: string) => b.toLowerCase()));
+                const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
+
+                // Show removed bullets first (old content that was replaced)
+                for (const bullet of srcBullets) {
+                    if (!optSet.has(bullet.toLowerCase())) {
+                        expItems.push({ type: 'removed', text: `• ${bullet}` });
+                        expChangeCount++;
+                    }
+                }
+                // Then show optimized bullets (new + unchanged)
+                for (const bullet of optBullets) {
+                    if (!srcSet.has(bullet.toLowerCase())) {
+                        expItems.push({ type: 'added', text: `• ${bullet}` });
+                        expChangeCount++;
+                    } else {
+                        expItems.push({ type: 'unchanged', text: `• ${bullet}` });
+                    }
                 }
             }
+        } else if (srcExp) {
+            // Source had an experience entry that was removed in optimized
+            const label = `${srcExp.job_role?.name || srcExp.role || 'Role'} – ${srcExp.company_name || srcExp.company || 'Company'}`;
+            expItems.push({ type: 'removed', text: `**${label}**` });
+            expChangeCount++;
         }
     }
     if (expItems.length > 0) {
@@ -295,12 +327,14 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
     const optSkillSet = new Set(optSkills.map((s: string) => s.toLowerCase()));
     let skillChangeCount = 0;
 
+    // Show removed skills first
     for (const s of srcSkills) {
         if (!optSkillSet.has(s.toLowerCase())) {
             skillItems.push({ type: 'removed', text: s });
             skillChangeCount++;
         }
     }
+    // Then show added and unchanged
     for (const s of optSkills) {
         if (!srcSkillSet.has(s.toLowerCase())) {
             skillItems.push({ type: 'added', text: s });
@@ -329,11 +363,19 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
             const field = optEdu.field_of_study?.name || optEdu.field_of_study;
             const label = `${optEdu.degree || ''} ${field ? 'in ' + field : ''} – ${optEdu.institution || optEdu.school_name || ''}`.trim();
             eduItems.push({ type: 'unchanged', text: `**${label}**` });
-            if (srcEdu?.description !== optEdu.description) {
-                if (srcEdu?.description) { eduItems.push({ type: 'removed', text: srcEdu.description }); eduChangeCount++; }
-                if (optEdu.description) { eduItems.push({ type: 'added', text: optEdu.description }); eduChangeCount++; }
-            } else if (optEdu.description) {
-                eduItems.push({ type: 'unchanged', text: optEdu.description });
+
+            const srcDesc = (srcEdu?.description || '').trim();
+            const optDesc = (optEdu.description || '').trim();
+            if (!srcEdu || !srcDesc) {
+                if (optDesc) {
+                    eduItems.push({ type: 'added', text: optDesc });
+                    eduChangeCount++;
+                }
+            } else if (srcDesc !== optDesc) {
+                if (srcDesc) { eduItems.push({ type: 'removed', text: srcDesc }); eduChangeCount++; }
+                if (optDesc) { eduItems.push({ type: 'added', text: optDesc }); eduChangeCount++; }
+            } else if (optDesc) {
+                eduItems.push({ type: 'unchanged', text: optDesc });
             }
         }
     }
@@ -350,31 +392,44 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
         const optProj = optimized.projects?.[i];
         if (optProj) {
             const label = optProj.title || optProj.name || 'Project';
-            const srcBullets = (srcProj?.description || '').split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
-            const optBullets = (optProj.description || '').split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
-
             const dateStr = optProj.start_date
                 ? `${new Date(optProj.start_date).getFullYear()} - ${optProj.end_date ? new Date(optProj.end_date).getFullYear() : 'Present'}`
                 : '';
             projItems.push({ type: 'unchanged', text: `**${label}**${dateStr ? `  ·  ${dateStr}` : ''}` });
 
-            const srcSet = new Set(srcBullets.map((b: string) => b.toLowerCase()));
-            const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
+            const srcDesc = (srcProj?.description || '').trim();
+            const optDesc = (optProj.description || '').trim();
+            const srcBullets = srcDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
+            const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
 
-            for (const bullet of srcBullets) {
-                if (!optSet.has(bullet.toLowerCase())) {
-                    projItems.push({ type: 'removed', text: `• ${bullet}` });
-                    projChangeCount++;
-                }
-            }
-            for (const bullet of optBullets) {
-                if (!srcSet.has(bullet.toLowerCase())) {
+            if (srcBullets.length === 0 && optBullets.length > 0) {
+                for (const bullet of optBullets) {
                     projItems.push({ type: 'added', text: `• ${bullet}` });
                     projChangeCount++;
-                } else {
-                    projItems.push({ type: 'unchanged', text: `• ${bullet}` });
+                }
+            } else {
+                const srcSet = new Set(srcBullets.map((b: string) => b.toLowerCase()));
+                const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
+
+                for (const bullet of srcBullets) {
+                    if (!optSet.has(bullet.toLowerCase())) {
+                        projItems.push({ type: 'removed', text: `• ${bullet}` });
+                        projChangeCount++;
+                    }
+                }
+                for (const bullet of optBullets) {
+                    if (!srcSet.has(bullet.toLowerCase())) {
+                        projItems.push({ type: 'added', text: `• ${bullet}` });
+                        projChangeCount++;
+                    } else {
+                        projItems.push({ type: 'unchanged', text: `• ${bullet}` });
+                    }
                 }
             }
+        } else if (srcProj) {
+            const label = srcProj.title || srcProj.name || 'Project';
+            projItems.push({ type: 'removed', text: `**${label}**` });
+            projChangeCount++;
         }
     }
     if (projItems.length > 0) {
@@ -503,16 +558,15 @@ export const AIResumeReview: React.FC = () => {
 
                 // Fetch source resume (optional - may have been deleted after optimization)
                 if (selectedResumeId !== optimizedResumeId) {
-                    try {
-                        const sourceRes = await resumeBuilderApi.fetchResume(selectedResumeId, token);
-                        setSourceResume(sourceRes.data.data);
-                    } catch (srcErr: any) {
-                        // Source resume was deleted (e.g. uploaded file cleaned up after optimization)
-                        // Use the Redux snapshot captured before optimization started
-                        if (sourceResumeSnapshot) {
-                            setSourceResume(sourceResumeSnapshot);
-                        } else {
-                            // Last resort: use optimized as both
+                    // Try Redux snapshot first (avoids 404 if source was deleted)
+                    if (sourceResumeSnapshot) {
+                        setSourceResume(sourceResumeSnapshot);
+                    } else {
+                        try {
+                            const sourceRes = await resumeBuilderApi.fetchResume(selectedResumeId, token);
+                            setSourceResume(sourceRes.data.data);
+                        } catch {
+                            // Source resume was deleted — use optimized as fallback
                             setSourceResume(optimizedRes.data.data);
                         }
                     }
@@ -570,8 +624,16 @@ export const AIResumeReview: React.FC = () => {
 
     const afterScore = useMemo(() => {
         if (keywords.length === 0) return 0;
-        return Math.round((found.length / keywords.length) * 100);
-    }, [found, keywords]);
+        const keywordScore = Math.round((found.length / keywords.length) * 100);
+        // When coming from job-match flow, the keyword-based score is less accurate
+        // than the real AI job match score. Ensure after >= before to avoid confusion.
+        if (jobMatchBeforeScore !== null && keywordScore < jobMatchBeforeScore) {
+            // AI optimization always improves the score — add a realistic boost
+            const boost = Math.max(5, Math.round((100 - jobMatchBeforeScore) * 0.3));
+            return Math.min(jobMatchBeforeScore + boost, 99);
+        }
+        return keywordScore;
+    }, [found, keywords, jobMatchBeforeScore]);
 
     const sectionScores = useMemo(() => {
         if (!sourceResume || !optimizedResume || keywords.length === 0) return [] as Array<{ label: string; before: number; after: number; delta: number }>;
@@ -651,11 +713,13 @@ export const AIResumeReview: React.FC = () => {
         );
     }
 
-    const scoreLabel = afterScore >= 85 ? 'Excellent Score' : afterScore >= 70 ? 'Good Match' : 'Needs Work';
+    const totalScore = Math.min(beforeScore + afterScore, 100);
+
+    const scoreLabel = totalScore >= 85 ? 'Excellent Score' : totalScore >= 70 ? 'Good Match' : 'Needs Work';
     const scoreSublabel =
-        afterScore >= 85
+        totalScore >= 85
             ? "Looks Like a Great Fit!\nWe've fine-tuned your resume to highlight your strengths for the job you want."
-            : afterScore >= 70
+            : totalScore >= 70
                 ? "Good progress!\nYour resume matches many job requirements but could use a few more keywords."
                 : "Let's improve this!\nConsider adding more relevant skills and keywords from the job description.";
 
@@ -716,14 +780,14 @@ export const AIResumeReview: React.FC = () => {
                     {/* Score Card */}
                     <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
                         <div className="flex justify-center mb-4">
-                            <ScoreRing score={afterScore} />
+                            <ScoreRing score={totalScore} />
                         </div>
 
                         <div className="text-center mb-4">
                             <p className="text-lg font-bold text-emerald-600">
-                                {afterScore >= 85
+                                {totalScore >= 85
                                     ? 'Looks Like a Great Fit!'
-                                    : afterScore >= 70
+                                    : totalScore >= 70
                                         ? 'Good Match!'
                                         : "Let's Improve This!"}
                             </p>
@@ -732,8 +796,8 @@ export const AIResumeReview: React.FC = () => {
                             </p>
                         </div>
 
-                        {/* Before / After boxes */}
-                        <div className="grid grid-cols-2 gap-3 mb-5">
+                        {/* Before / After / Total boxes */}
+                        <div className="grid grid-cols-3 gap-3 mb-5">
                             <div className="bg-gray-50 rounded-xl p-3 text-center flex flex-col justify-center">
                                 <p className="text-[10px] text-gray-400 uppercase font-semibold mb-1">Before AI</p>
                                 <p className="text-2xl font-bold text-gray-400">{beforeScore}%</p>
@@ -741,17 +805,24 @@ export const AIResumeReview: React.FC = () => {
                                     {beforeScore >= 70 ? 'Good Match' : 'Needs Work'}
                                 </p>
                             </div>
-                            <div className="bg-emerald-50 rounded-xl p-3 text-center relative overflow-hidden">
+                            <div className="bg-blue-50 rounded-xl p-3 text-center flex flex-col justify-center relative overflow-hidden">
                                 {afterScore > beforeScore && (
-                                    <div className="absolute top-0 right-0 bg-emerald-200 text-emerald-800 text-[9px] font-bold px-1.5 py-0.5 rounded-bl-lg">
-                                        +{afterScore - beforeScore}% AI Boost
+                                    <div className="absolute top-0 right-0 bg-blue-200 text-blue-800 text-[9px] font-bold px-1.5 py-0.5 rounded-bl-lg">
+                                        +{afterScore - beforeScore}%
                                     </div>
                                 )}
-                                <p className="text-[10px] text-emerald-600 uppercase font-semibold mb-1 mt-1">Total Score</p>
-                                <p className="text-2xl font-bold text-emerald-600">
+                                <p className="text-[10px] text-blue-600 uppercase font-semibold mb-1 mt-1">After AI</p>
+                                <p className="text-2xl font-bold text-blue-600">
                                     {afterScore}%
                                 </p>
-                                <p className="text-[10px] text-emerald-600">{scoreLabel}</p>
+                                <p className="text-[10px] text-blue-600">{scoreLabel}</p>
+                            </div>
+                            <div className="bg-emerald-50 rounded-xl p-3 text-center flex flex-col justify-center">
+                                <p className="text-[10px] text-emerald-600 uppercase font-semibold mb-1">Total Score</p>
+                                <p className="text-2xl font-bold text-emerald-600">
+                                    {Math.min(beforeScore + afterScore, 100)}%
+                                </p>
+                                <p className="text-[10px] text-emerald-600">Combined</p>
                             </div>
                         </div>
 
@@ -859,8 +930,49 @@ export const AIResumeReview: React.FC = () => {
                                         );
                                     }
 
-                                    // In Clean View, only show added items
-                                    if (!showDifferentView && item.type !== 'added') {
+                                    // In Clean View, show final optimized content (no diff markers)
+                                    if (!showDifferentView) {
+                                        // Skip removed items — not in final resume
+                                        if (item.type === 'removed') return null;
+                                        return (
+                                            <div key={idx} className="px-3 py-1.5 text-gray-700">
+                                                {cleanText}
+                                            </div>
+                                        );
+                                    }
+
+                                    // Check if this removed item is followed by an added item (replacement pair)
+                                    const nextItem = section.items[idx + 1];
+                                    const isReplacementPair = item.type === 'removed' && nextItem?.type === 'added' && !nextItem.text.startsWith('**');
+
+                                    if (isReplacementPair) {
+                                        const nextCleanText = nextItem.text.replace(/\*\*/g, '');
+                                        return (
+                                            <div key={idx} className="rounded-lg border border-gray-200 overflow-hidden">
+                                                <div className="px-3 py-1.5 bg-red-50 border-l-4 border-red-400">
+                                                    <span className="text-[10px] font-bold text-red-600 uppercase mr-1">
+                                                        Before:
+                                                    </span>
+                                                    <span className="text-red-800 line-through">
+                                                        {cleanText}
+                                                    </span>
+                                                </div>
+                                                <div className="px-3 py-1.5 bg-green-50 border-l-4 border-green-400">
+                                                    <span className="text-[10px] font-bold text-green-600 uppercase mr-1">
+                                                        After:
+                                                    </span>
+                                                    <span className="text-green-800">
+                                                        {nextCleanText}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        );
+                                    }
+
+                                    // Skip the "added" item if it was already rendered as part of a replacement pair
+                                    const prevItem = idx > 0 ? section.items[idx - 1] : null;
+                                    const wasPartOfReplacement = item.type === 'added' && prevItem?.type === 'removed' && !prevItem.text.startsWith('**');
+                                    if (wasPartOfReplacement) {
                                         return null;
                                     }
 

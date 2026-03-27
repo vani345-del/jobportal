@@ -225,15 +225,29 @@ const JobInputForm: React.FC = () => {
         };
     }, [searchParams, selectedJob, location.state, isFromJobCard, resolvedTrackedJobId, parsedJobId, dispatch, getToken]);
 
-    /* ── Sync redux resume selection ── */
+    /* ── After successful upload: switch to uploaded tab and refresh list ── */
     useEffect(() => {
-        if (reduxSelectedResumeId) setLocalSelectedResumeId(reduxSelectedResumeId);
-    }, [reduxSelectedResumeId]);
+        if (uploadStatus === 'succeeded') {
+            setActiveResumeTab('uploaded');
+            // Re-fetch to ensure the list is fresh
+            (async () => {
+                const token = await getToken();
+                if (token) dispatch(fetchOptimizerResumes(token));
+            })();
+        }
+    }, [uploadStatus]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Uploaded resumes (manual file uploads)
+    /* ── Sync redux resume selection — only if the ID exists in the loaded list ── */
+    useEffect(() => {
+        if (!reduxSelectedResumeId || isLoadingResumes) return;
+        const existsInList = resumes.some((r: any) => r.id === reduxSelectedResumeId);
+        if (existsInList) setLocalSelectedResumeId(reduxSelectedResumeId);
+    }, [reduxSelectedResumeId, resumes, isLoadingResumes]);
+
+    // Uploaded resumes (manual file uploads — is_manual true)
     const uploadedResumes = resumes.filter((r: any) => r.is_manual === true);
 
-    // Saved resumes (created in resume builder and finished/downloaded)
+    // Saved resumes (created in resume builder — is_manual false, status completed only)
     const savedResumes = resumes.filter((r: any) =>
         r.is_manual !== true &&
         (r.status === 'completed' || r.status === 'downloaded')
@@ -243,10 +257,12 @@ const JobInputForm: React.FC = () => {
 
     /* ── Auto-select a sensible tab when data loads ── */
     useEffect(() => {
+        if (isLoadingResumes) return;
+        // Switch to uploaded tab if no saved resumes but has uploaded ones
         if (savedResumes.length === 0 && uploadedResumes.length > 0) {
             setActiveResumeTab('uploaded');
         }
-    }, [savedResumes.length, uploadedResumes.length]);
+    }, [savedResumes.length, uploadedResumes.length, isLoadingResumes]);
 
     /* ── Auto-select first visible resume if none selected in current tab ── */
     useEffect(() => {
@@ -293,11 +309,19 @@ const JobInputForm: React.FC = () => {
         setTouched({ jobTitle: true, jobDescription: true });
         if (!validate() || !localSelectedResumeId) return;
 
+        const stateData = location.state as { jobMatchResultId?: number } | null;
+        const jobMatchResultId = stateData?.jobMatchResultId
+            ? Number(stateData.jobMatchResultId)
+            : searchParams.get('jobMatchResultId')
+                ? Number(searchParams.get('jobMatchResultId'))
+                : undefined;
+
         const ctx: JobContext = {
             jobTitle: jobTitle.trim(),
             jobDescription: jobDescription.trim(),
             source: isFromJobCard ? 'job-listing' : 'manual',
             jobId: resolvedTrackedJobId || undefined,
+            jobMatchResultId: jobMatchResultId || undefined,
         };
         dispatch(setJobContext(ctx));
         dispatch(setSelectedResumeId(localSelectedResumeId));
@@ -368,14 +392,19 @@ const JobInputForm: React.FC = () => {
         }
 
         const incomingName = normalizeName(file.name);
-        const duplicateResume = resumes.find((resume: any) => {
+        const duplicateResume = uploadedResumes.find((resume: any) => {
             const fileName = normalizeName(resume.file_name || '');
             const headlineName = normalizeName(resume.headline || '');
             return incomingName.length > 0 && (incomingName === fileName || incomingName === headlineName);
         });
 
         if (duplicateResume) {
-            setFileError('This resume is already uploaded. Please use a different resume.');
+            // Auto-select the existing resume and switch to uploaded tab instead of showing error
+            setActiveResumeTab('uploaded');
+            setLocalSelectedResumeId(duplicateResume.id);
+            dispatch(setSelectedResumeId(duplicateResume.id));
+            setFileError('This resume is already uploaded — selected it for you.');
+            setTimeout(() => setFileError(null), 3000);
             return;
         }
 
@@ -385,7 +414,7 @@ const JobInputForm: React.FC = () => {
         if (token) {
             dispatch(uploadOptimizerResume({ file, token }));
         }
-    }, [dispatch, getToken, normalizeName, resumes, validateFile]);
+    }, [dispatch, getToken, normalizeName, uploadedResumes, validateFile]);
 
     const handleDragOver = useCallback((e: React.DragEvent) => {
         e.preventDefault();
@@ -447,7 +476,7 @@ const JobInputForm: React.FC = () => {
                 {isHydratingJobContext && !shouldShowBlockingHydrationLoader && (
                     <div className="mb-6 rounded-xl border border-green-200 bg-green-50 px-4 py-3 flex items-center gap-3">
                         <div className="h-5 w-5 animate-spin rounded-full border-2 border-green-600 border-t-transparent" />
-                        <p className="text-sm font-medium text-green-800">Preparing your tracked job details from cp.jobs...</p>
+                        <p className="text-sm font-medium text-green-800">Loading job details...</p>
                     </div>
                 )}
 
@@ -479,7 +508,7 @@ const JobInputForm: React.FC = () => {
                     <div className="mb-8 rounded-xl border border-green-200 bg-white p-10 sm:p-14 flex flex-col items-center justify-center text-center shadow-sm">
                         <div className="h-10 w-10 animate-spin rounded-full border-4 border-green-600 border-t-transparent mb-4" />
                         <h2 className="text-lg sm:text-xl font-bold text-gray-900">Loading job details</h2>
-                        <p className="text-sm text-gray-600 mt-1">Please wait while we fetch the full job description from cp.jobs.</p>
+                        <p className="text-sm text-gray-600 mt-1">Preparing your job details, please wait...</p>
                     </div>
                 ) : (
                     <>

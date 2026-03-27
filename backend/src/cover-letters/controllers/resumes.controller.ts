@@ -187,8 +187,7 @@ export class ResumesController {
             // Parse resume
             const parsedData = await this.resumeParserService.parseResume(file);
 
-            // If Cloudinary upload failed (fileUrl is empty but parsing didn't fail on text),
-            // surface it as an error so the user knows the file wasn't stored
+            // If Cloudinary upload failed, surface it as an error
             if (parsedData.parsingFailed && parsedData.errorMessage?.toLowerCase().includes('cloudinary')) {
                 throw new HttpException(
                     {
