@@ -663,25 +663,6 @@ export default function ProfilePage() {
         if (!isLoading) refreshResumes();
     }, [isLoading, isSignedIn]);
 
-    // -- Upload a resume file -------------------------------------------------
-    const handleResumeFileUpload = async (file: File) => {
-        const validTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword'];
-        if (!validTypes.includes(file.type)) { alert('Please upload a PDF or DOCX file.'); return; }
-        if (file.size > 5 * 1024 * 1024) { alert('File must be under 5 MB.'); return; }
-        setIsUploadingResume(true);
-        try {
-            const token = await getAuthToken();
-            if (!token) return;
-            const formData = new FormData();
-            formData.append('file', file);
-            await axios.post(`${RESUME_API}/cover-letters/resumes/upload`, formData, {
-                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' },
-            });
-            await refreshResumes();
-        } catch { /* silent */ } finally {
-            setIsUploadingResume(false);
-        }
-    };
 
     // -- Set an uploaded resume as default -----------------------------------
     const handleSetDefault = async (resumeId: number) => {
