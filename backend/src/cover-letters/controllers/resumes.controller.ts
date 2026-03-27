@@ -187,6 +187,19 @@ export class ResumesController {
             // Parse resume
             const parsedData = await this.resumeParserService.parseResume(file);
 
+            // If Cloudinary upload failed (fileUrl is empty but parsing didn't fail on text),
+            // surface it as an error so the user knows the file wasn't stored
+            if (parsedData.parsingFailed && parsedData.errorMessage?.toLowerCase().includes('cloudinary')) {
+                throw new HttpException(
+                    {
+                        success: false,
+                        message: 'Failed to store resume file. Please try again.',
+                        error: parsedData.errorMessage,
+                    },
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                );
+            }
+
             // Create resume record
             const resume = this.resumeRepo.create({
                 user_id: user.id,

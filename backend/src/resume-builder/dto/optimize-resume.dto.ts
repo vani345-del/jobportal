@@ -17,7 +17,7 @@ export class OptimizeResumeDto {
 
     @IsString()
     @IsNotEmpty()
-    @MaxLength(5000)
+    @MaxLength(10000)
     @MinLength(50)
     job_description: string;
 

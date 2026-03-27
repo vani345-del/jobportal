@@ -79,16 +79,13 @@ export class ResumeParserService {
                 };
             }
 
-            // Step 3: Upload to Cloudinary (optional — don't fail if no credentials)
-            let fileUrl = '';
-            if (this.cloudinaryConfigured) {
-                try {
-                    fileUrl = await this.uploadToCloudinary(file);
-                } catch (uploadError) {
-                    this.logger.warn(`Cloudinary upload failed (non-critical): ${uploadError.message}`);
-                    // Don't fail the entire parse just because upload failed
-                }
+            // Step 3: Upload to Cloudinary (mandatory)
+            if (!this.cloudinaryConfigured) {
+                throw new Error('Cloudinary is not configured. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.');
             }
+
+            const fileUrl = await this.uploadToCloudinary(file);
+            this.logger.log(`Successfully uploaded resume to Cloudinary: ${fileUrl}`);
 
             this.logger.log(`Successfully parsed resume: ${file.originalname}`);
             return {
@@ -153,17 +150,34 @@ export class ResumeParserService {
 
     private async uploadToCloudinary(file: Multer.File): Promise<string> {
         return new Promise((resolve, reject) => {
+            // Sanitize original filename (remove extension, replace spaces)
+            const baseName = (file.originalname
+                .replace(/\.[^/.]+$/, '')
+                .replace(/\s+/g, '_')
+                .replace(/[^a-zA-Z0-9_-]/g, '') || 'resume');
+
+            const isPdf = file.mimetype === 'application/pdf';
+
+            // PDFs → resource_type 'image' (supports preview in Cloudinary dashboard)
+            // DOCX/DOC → resource_type 'raw' (ZIP-based format, not supported by image type)
+            const resourceType = isPdf ? 'image' : 'raw';
+            const ext = isPdf ? 'pdf' : (file.mimetype.includes('wordprocessingml') ? 'docx' : 'doc');
+
+            const publicId = `uploaded_resumes/${Date.now()}_${baseName}.${ext}`;
+
             const uploadStream = cloudinary.uploader.upload_stream(
                 {
-                    folder: 'resumes',
-                    resource_type: 'raw',
-                    public_id: `resume_${Date.now()}_${file.originalname.replace(/\.[^/.]+$/, '')}`,
+                    resource_type: resourceType,
+                    public_id: publicId,
+                    type: 'upload',
+                    overwrite: false,
                 },
                 (error, result) => {
                     if (error) {
                         this.logger.error(`Cloudinary upload error: ${error.message}`);
-                        reject(new Error('Failed to upload file to cloud storage'));
+                        reject(new Error(`Failed to upload file to cloud storage: ${error.message}`));
                     } else if (result) {
+                        this.logger.log(`Resume stored in Cloudinary: ${result.public_id} → ${result.secure_url}`);
                         resolve(result.secure_url);
                     } else {
                         reject(new Error('Upload result is undefined'));

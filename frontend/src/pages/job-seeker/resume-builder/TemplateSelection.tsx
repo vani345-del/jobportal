@@ -309,14 +309,14 @@ export const TemplateSelection: React.FC = () => {
 
     return (
         <div className={isPopupLayout ? 'min-h-screen bg-black/45 flex items-center justify-center p-4' : 'bg-white min-h-screen'}>
-            <div className={isPopupLayout ? 'w-full max-w-[1600px] max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-gray-200' : ''}>
+            <div className={isPopupLayout ? 'w-full max-w-[1600px] max-h-[92vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-gray-200 flex flex-col' : ''}>
                 {!isPopupLayout && <DashboardNavbar />}
 
 
                 {/* Top Header */}
                 <div className="border-b border-gray-200 bg-white">
                     <div className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-start justify-between">
-                        <div className="flex items-start gap-4">
+                        <div className="flex items-start gap-4 flex-1 min-w-0">
                             {/* Image icon */}
                             <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center relative">
                                 <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772427712/resume_14678722_1_tuv7qa.png" alt="Resume Icon" className="w-full h-full object-contain" />
@@ -335,6 +335,44 @@ export const TemplateSelection: React.FC = () => {
                                             : 'Choose a template to create your next resume. You can still set any template as default.')}
                                 </p>
                             </div>
+                            {/* Filters moved to header */}
+                            {status === 'succeeded' && templates.length > 0 && (
+                                <div className="hidden sm:flex items-center gap-3 ml-4">
+                                    <div className="relative">
+                                        <select
+                                            value={filterExp}
+                                            onChange={(e) => setFilterExp(e.target.value)}
+                                            className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#10B981] focus:border-transparent text-sm font-medium cursor-pointer"
+                                        >
+                                            <option>All</option>
+                                            <option>Fresher</option>
+                                            <option>1-3 Years</option>
+                                            <option>3+ Years</option>
+                                        </select>
+                                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                            </svg>
+                                        </div>
+                                    </div>
+                                    <div className="relative">
+                                        <select
+                                            value={sortType}
+                                            onChange={(e) => setSortType(e.target.value)}
+                                            className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#10B981] focus:border-transparent text-sm font-medium cursor-pointer"
+                                        >
+                                            <option>Trending</option>
+                                            <option>Newest</option>
+                                            <option>Alphabetical</option>
+                                        </select>
+                                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                            </svg>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         <button onClick={() => navigate(isOptimizerMode ? '/resume-builder/job-optimizer/input' : '/resume-builder')} className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors">
@@ -345,7 +383,7 @@ export const TemplateSelection: React.FC = () => {
                     </div>
                 </div>
 
-                <main className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+                <main className="w-full px-4 sm:px-6 lg:px-8 py-4 flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:py-6">
 
                     {!isDefaultPickerMode && defaultTemplateId && (
                         <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -362,9 +400,9 @@ export const TemplateSelection: React.FC = () => {
                         </div>
                     )}
 
-                    {/* Filters */}
+                    {/* Filters on mobile (shown below header on small screens) */}
                     {status === 'succeeded' && templates.length > 0 && (
-                        <div className="flex justify-end gap-3 mb-6">
+                        <div className="flex sm:hidden justify-start gap-3 mb-4">
                             <div className="relative">
                                 <select
                                     value={filterExp}
@@ -423,10 +461,10 @@ export const TemplateSelection: React.FC = () => {
 
                     {/* Main Content - Two Panel Layout */}
                     {!isInitialPageLoading && status === 'succeeded' && templates.length > 0 && (
-                        <div className="template-selection-layout">
+                        <div className="template-selection-layout flex-1 min-h-0">
                             {/* Left Panel - Template List */}
-                            <div className="template-list-panel pr-4">
-                                <h2 className="text-xl font-bold text-gray-900 mb-4">Select Template</h2>
+                            <div className="template-list-panel pr-0 md:pr-4">
+                                <h2 className="text-xl font-bold text-gray-900 mb-3">Select Template</h2>
                                 <div className="template-list flex flex-col gap-0 border border-gray-200 rounded-md overflow-hidden bg-white">
                                     {processedTemplates.map((template) => (
                                         <TemplateCard
@@ -444,30 +482,55 @@ export const TemplateSelection: React.FC = () => {
                                         </div>
                                     )}
                                 </div>
+                                {/* Mobile-only nav buttons — pinned below the list */}
+                                <div className="flex md:hidden justify-center gap-3 pt-4 pb-2 mt-4 border-t border-gray-100">
+                                    <button
+                                        onClick={() => navigate(isOptimizerMode ? '/resume-builder/job-optimizer/input' : '/resume-builder')}
+                                        className="rounded-xl border-2 border-gray-300 bg-white px-8 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
+                                    >
+                                        {isDefaultPickerMode ? 'Close' : 'Back'}
+                                    </button>
+                                    {isDefaultPickerMode ? (
+                                        <button
+                                            onClick={handleSetDefaultTemplate}
+                                            disabled={!selectedTemplateId || isSavingDefault}
+                                            className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${selectedTemplateId && !isSavingDefault && selectedTemplateId !== defaultTemplateId
+                                                ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
+                                                : selectedTemplateId && !isSavingDefault
+                                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                                    : 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
+                                                }`}
+                                        >
+                                            {selectedTemplateId === defaultTemplateId ? 'Default Template' : (isSavingDefault ? 'Setting Default...' : 'Set as Default')}
+                                        </button>
+                                    ) : (
+                                        <button
+                                            onClick={handleContinue}
+                                            disabled={!selectedTemplateId || isCreating}
+                                            className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
+                                        >
+                                            {isCreating && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
+                                            {isOptimizerMode ? 'Analyze & Tailor' : 'Next'}
+                                        </button>
+                                    )}
+                                </div>
                             </div>
 
-                            {/* Custom Scrollbar visual separator (desktop only) */}
-                            <div className="hidden md:flex flex-col items-center justify-center w-8 py-10 relative">
-                                <div className="w-2.5 bg-gray-400 rounded-full h-40 opacity-80"></div>
-                                <div className="absolute top-0 w-0 h-0 border-l-[6px] border-r-[6px] border-b-[8px] border-l-transparent border-r-transparent border-b-black"></div>
-                                <div className="absolute bottom-0 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-l-transparent border-r-transparent border-t-black"></div>
-                            </div>
-
-                            {/* Right Panel - Live Preview */}
+                            {/* Right Panel - Live Preview (desktop only) */}
                             <div className="preview-panel pl-2">
                                 <div className="preview-container">
                                     {selectedTemplate ? (
                                         <>
-                                            <div className="mb-4">
-                                                <h3 className="text-2xl font-semibold text-gray-900 m-0">
+                                            <div className="mb-2">
+                                                <h3 className="text-lg font-semibold text-gray-900 m-0">
                                                     {selectedTemplate.template_name}:
                                                 </h3>
                                                 {selectedTemplate.id === defaultTemplateId && (
-                                                    <p className="text-sm font-semibold text-emerald-700 mt-1 mb-0">
+                                                    <p className="text-xs font-semibold text-emerald-700 mt-0.5 mb-0">
                                                         This is your current default template.
                                                     </p>
                                                 )}
-                                                <p className="text-[15px] text-gray-500 mt-1">
+                                                <p className="text-sm text-gray-500 mt-0.5">
                                                     {selectedTemplate.description}
                                                 </p>
                                             </div>
@@ -483,18 +546,8 @@ export const TemplateSelection: React.FC = () => {
                                     ) : (
                                         <div className="preview-placeholder">
                                             <div className="text-center text-gray-500">
-                                                <svg
-                                                    className="mx-auto h-16 w-16 text-gray-300 mb-4"
-                                                    fill="none"
-                                                    viewBox="0 0 24 24"
-                                                    stroke="currentColor"
-                                                >
-                                                    <path
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                        strokeWidth={1.5}
-                                                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                                    />
+                                                <svg className="mx-auto h-16 w-16 text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                                 </svg>
                                                 <p className="text-lg font-medium">Select a template</p>
                                                 <p className="text-sm">Click on a template to see a preview</p>
@@ -505,19 +558,13 @@ export const TemplateSelection: React.FC = () => {
                             </div>
                         </div>
                     )}
-                    {/* Empty State */}
-                    {!isInitialPageLoading && status === 'succeeded' && templates.length === 0 && (
-                        <div className="rounded-lg bg-gray-100 p-12 text-center">
-                            <p className="text-gray-600">No templates available</p>
-                        </div>
-                    )}
 
-                    {/* Navigation Buttons */}
+                    {/* Desktop-only centered nav buttons — outside the two-panel layout */}
                     {!isInitialPageLoading && status === 'succeeded' && templates.length > 0 && (
-                        <div className="flex justify-center gap-4 mt-8">
+                        <div className="hidden md:flex justify-center gap-4 pt-3 pb-1 border-t border-gray-100 mt-3 flex-shrink-0">
                             <button
                                 onClick={() => navigate(isOptimizerMode ? '/resume-builder/job-optimizer/input' : '/resume-builder')}
-                                className="rounded-xl border-2 border-gray-300 bg-white px-8 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
+                                className="rounded-xl border-2 border-gray-300 bg-white px-8 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
                             >
                                 {isDefaultPickerMode ? 'Close' : 'Back'}
                             </button>
@@ -525,7 +572,7 @@ export const TemplateSelection: React.FC = () => {
                                 <button
                                     onClick={handleSetDefaultTemplate}
                                     disabled={!selectedTemplateId || isSavingDefault}
-                                    className={`rounded-xl border-2 px-8 py-3 text-sm font-semibold transition-colors ${selectedTemplateId && !isSavingDefault && selectedTemplateId !== defaultTemplateId
+                                    className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${selectedTemplateId && !isSavingDefault && selectedTemplateId !== defaultTemplateId
                                         ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
                                         : selectedTemplateId && !isSavingDefault
                                             ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
@@ -538,19 +585,22 @@ export const TemplateSelection: React.FC = () => {
                                 <button
                                     onClick={handleContinue}
                                     disabled={!selectedTemplateId || isCreating}
-                                    className={`rounded-xl px-8 py-3 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating
-                                        ? 'bg-[#10B981] hover:bg-[#059669]'
-                                        : 'cursor-not-allowed bg-gray-300'
-                                        }`}
+                                    className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
                                 >
-                                    {isCreating && (
-                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
-                                    )}
+                                    {isCreating && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
                                     {isOptimizerMode ? 'Analyze & Tailor' : 'Continue'}
                                 </button>
                             )}
                         </div>
                     )}
+
+                    {/* Empty State */}
+                    {!isInitialPageLoading && status === 'succeeded' && templates.length === 0 && (
+                        <div className="rounded-lg bg-gray-100 p-12 text-center">
+                            <p className="text-gray-600">No templates available</p>
+                        </div>
+                    )}
+
                 </main>
 
                 {showDefaultChoiceModal && defaultTemplateId && !isDefaultPickerMode && (
@@ -587,37 +637,40 @@ export const TemplateSelection: React.FC = () => {
 
                 {/* Responsive Styles */}
                 <style>{`
-            /* Layout container */
+            /* Layout container - mobile: single column, scrollable */
             .template-selection-layout {
                 display: flex;
                 flex-direction: column;
-                gap: 24px;
+                gap: 0;
+                overflow: visible;
             }
 
-            /* Template list panel */
+            /* Template list panel - mobile: full width, no scroll constraint */
             .template-list-panel {
                 width: 100%;
                 max-height: none;
                 overflow: visible;
             }
 
-            /* Preview panel */
+            /* Preview panel - hidden on mobile */
             .preview-panel {
                 width: 100%;
                 display: none;
+                overflow: hidden;
             }
 
             .preview-container {
                 height: 100%;
                 display: flex;
                 flex-direction: column;
+                overflow: hidden;
             }
 
             .preview-iframe-container {
                 flex: 1;
                 position: relative;
-                min-height: 600px;
                 background: #fff;
+                overflow: hidden;
             }
 
             .preview-iframe {
@@ -641,29 +694,35 @@ export const TemplateSelection: React.FC = () => {
                 border-radius: 8px;
             }
 
-            /* Tablet (2 columns, show preview) */
+            /* Tablet+ (2 columns, fixed height, show preview) */
             @media (min-width: 768px) {
                 .template-selection-layout {
                     flex-direction: row;
-                    align-items: flex-start;
+                    align-items: stretch;
                     gap: 0;
+                    height: 100%;
+                    overflow: hidden;
                 }
 
                 .template-list-panel {
                     width: 40%;
-                    max-height: calc(100vh - 200px);
+                    max-height: none;
                     overflow-y: auto;
+                    flex-shrink: 0;
                 }
 
                 .preview-panel {
-                    display: block;
+                    display: flex;
+                    flex-direction: column;
                     width: 60%;
-                    position: sticky;
-                    top: 100px;
+                    overflow: hidden;
                 }
 
-                .preview-iframe-container {
-                    min-height: 500px;
+                .preview-container {
+                    flex: 1;
+                    overflow: hidden;
+                    display: flex;
+                    flex-direction: column;
                 }
             }
 
@@ -678,15 +737,11 @@ export const TemplateSelection: React.FC = () => {
                     flex: 1;
                     padding-left: 16px;
                 }
-
-                .preview-iframe-container {
-                    min-height: 850px;
-                }
             }
 
-            /* Scrollbar styling for template list */
+            /* Hide scrollbar on template list panel */
             .template-list-panel::-webkit-scrollbar {
-                width: 0px; /* Hidden since we added a custom visual scrollbar indicator */
+                width: 0px;
                 background: transparent;
             }
 `}</style>

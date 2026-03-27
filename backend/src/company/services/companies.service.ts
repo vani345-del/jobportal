@@ -32,37 +32,6 @@ export interface CompanyResponse {
 export class CompaniesService {
   private readonly logger = new Logger(CompaniesService.name);
 
-  private async enrichJobCounts(companies: CompanyResponse[]): Promise<CompanyResponse[]> {
-    if (!companies.length) return companies;
-
-    const companyIds = companies
-      .map((c) => Number(c.id))
-      .filter((id) => Number.isFinite(id) && id > 0);
-
-    if (!companyIds.length) return companies;
-
-    const rows = await this.dataSource.query(
-      `
-        SELECT our_company_id AS company_id, COUNT(*)::int AS job_count
-        FROM api.raw_jobs
-        WHERE our_company_id = ANY($1)
-          AND COALESCE(status, true) = true
-        GROUP BY our_company_id
-      `,
-      [companyIds],
-    );
-
-    const countMap = new Map<number, number>();
-    for (const row of rows) {
-      countMap.set(Number(row.company_id), Number(row.job_count));
-    }
-
-    return companies.map((company) => ({
-      ...company,
-      job_count: countMap.get(Number(company.id)) ?? Number(company.job_count ?? 0),
-    }));
-  }
-
   async fetchLogoBinary(url: string): Promise<{ buffer: Buffer; contentType: string }> {
     const parsed = new URL(url);
     if (!['http:', 'https:'].includes(parsed.protocol)) {
@@ -190,6 +159,7 @@ export class CompaniesService {
     jobDomains?: string;
   }): Promise<{ rows: any[]; total: number }> {
     const {
+      userId = 0,
       page = 1,
       pageSize = 12,
       search = '',
@@ -197,93 +167,57 @@ export class CompaniesService {
       featured = null,
       sortColumn = 'created_on',
       sortOrder = 'DESC',
-      location = '',
-      jobTitle = '',
-      jobDomains = '',
     } = params;
 
-    const esc = (s: string) => String(s ?? '').replace(/'/g, "''");
-    const offset = (page - 1) * pageSize;
+    const effectiveUserId = userId ?? 0;
 
-    // Resolve industry name → id if a name was passed
-    let industryId: number | null = null;
-    if (industry) {
-      const asNum = Number(industry);
-      if (!isNaN(asNum)) {
-        industryId = asNum;
-      } else {
-        const idRow = await this.dataSource.query(
-          `SELECT id FROM md.industries WHERE name ILIKE $1 LIMIT 1`,
-          [industry],
-        );
-        industryId = idRow[0]?.id ? Number(idRow[0].id) : null;
-      }
-    }
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
-    // Determine if we need a raw_jobs join (location / jobTitle / jobDomains filters)
-    const needsJobJoin = !!(location || jobTitle || jobDomains);
+    try {
+      await queryRunner.query(
+        `CALL api.get_companies_listing(
+            p_total_count_op    => NULL,
+            p_status_id_op      => NULL,
+            p_status_remarks_op => NULL,
+            p_user_id           => $1::bigint,
+            p_page_no           => $2::int,
+            p_page_size         => $3::int,
+            p_search            => $4::text,
+            p_industry          => $5::text,
+            p_featured          => $6::boolean,
+            p_sort_column       => $7::text,
+            p_sort_order        => $8::text,
+            p_result_io         => 'cur_companies'
+          )`,
+        [effectiveUserId, page, pageSize, search, industry, featured, sortColumn, sortOrder],
+      );
 
-    // Build WHERE conditions
-    const conditions: string[] = [];
-    if (search) conditions.push(`(c.company_name ILIKE '%${esc(search)}%' OR c.about_company ILIKE '%${esc(search)}%' OR c.company_type ILIKE '%${esc(search)}%')`);
-    if (industryId !== null) conditions.push(`c.industry_id = ${industryId}`);
-    if (featured !== null) conditions.push(`c.featured = ${featured ? 'TRUE' : 'FALSE'}`);
-    if (location) conditions.push(`(r.city ILIKE '%${esc(location)}%' OR r.country ILIKE '%${esc(location)}%')`);
-    if (jobTitle) conditions.push(`r.job_title ILIKE '%${esc(jobTitle)}%'`);
-    if (jobDomains) conditions.push(`r.job_domain = ANY(string_to_array('${esc(jobDomains)}', ','))`);
+      const rows = await queryRunner.query(`FETCH ALL FROM "cur_companies"`);
+      await queryRunner.commitTransaction();
 
-    const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-
-    const sortDir = sortOrder.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
-    const allowedSortCols = ['company_name', 'created_on', 'company_size', 'job_count'];
-    const safeSort = allowedSortCols.includes(sortColumn) ? sortColumn : 'created_on';
-
-    if (needsJobJoin) {
+      // Get total count using same filter logic as the SP
       const countResult = await this.dataSource.query(
-        `SELECT COUNT(DISTINCT c.id)::int AS total
-         FROM api.companies c
-         JOIN api.raw_jobs r ON r.our_company_id = c.id AND r.status IS TRUE
-         ${whereClause}`,
+        `SELECT COUNT(*)::int AS total
+           FROM api.companies c
+           WHERE (COALESCE($1, '') = '' OR c.company_name ILIKE '%' || $1 || '%' OR c.about_company ILIKE '%' || $1 || '%' OR c.company_type ILIKE '%' || $1 || '%')
+             AND (COALESCE($2, '') = '' OR c.industry_id::text ILIKE '%' || $2 || '%')
+             AND ($3::boolean IS NULL OR c.featured = $3::boolean)`,
+        [search || null, industry || null, featured],
       );
-      const total = countResult[0]?.total ?? 0;
+      const total = countResult[0]?.total ?? rows.length;
 
-      const rows = await this.dataSource.query(
-        `SELECT c.id, c.company_name, c.logo_url, c.industry_id::text AS industry,
-                c.company_type, c.about_company, c.website, c.career_page,
-                c.company_size, c.featured, c.created_on,
-                COUNT(r.id)::bigint AS job_count
-         FROM api.companies c
-         JOIN api.raw_jobs r ON r.our_company_id = c.id AND r.status IS TRUE
-         ${whereClause}
-         GROUP BY c.id, c.company_name, c.logo_url, c.industry_id, c.company_type,
-                  c.about_company, c.website, c.career_page, c.company_size, c.featured, c.created_on
-         ORDER BY ${safeSort === 'job_count' ? 'job_count' : `c.${safeSort}`} ${sortDir}
-         LIMIT ${pageSize} OFFSET ${offset}`,
-      );
       return { rows, total };
-    } else {
-      const countResult = await this.dataSource.query(
-        `SELECT COUNT(*)::int AS total FROM api.companies c ${whereClause}`,
-      );
-      const total = countResult[0]?.total ?? 0;
-
-      const rows = await this.dataSource.query(
-        `SELECT c.id, c.company_name, c.logo_url, c.industry_id::text AS industry,
-                c.company_type, c.about_company, c.website, c.career_page,
-                c.company_size, c.featured, c.created_on,
-                COALESCE(jc.job_count, 0)::bigint AS job_count
-         FROM api.companies c
-         LEFT JOIN (
-           SELECT our_company_id::int AS company_id, COUNT(*)::bigint AS job_count
-           FROM api.raw_jobs WHERE status IS TRUE GROUP BY our_company_id
-         ) jc ON jc.company_id = c.id
-         ${whereClause}
-         ORDER BY ${safeSort === 'job_count' ? 'jc.job_count' : `c.${safeSort}`} ${sortDir} NULLS LAST
-         LIMIT ${pageSize} OFFSET ${offset}`,
-      );
-      return { rows, total };
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.logger.error('SP call failed:', error.message);
+      throw error;
+    } finally {
+      await queryRunner.release();
     }
   }
+
 
   /**
    * Fetch a map of industry id → industry name from md.industries
@@ -364,6 +298,77 @@ export class CompaniesService {
         hiring: 'DESC',
       };
 
+      // If jobTitle/location/jobDomains filters are active, bypass SP and query directly
+      // because the SP doesn't support these filters natively
+      const hasJobFilter = !!(jobTitle || location || jobDomains?.length);
+
+      if (hasJobFilter) {
+        const conditions: string[] = ['r.status IS TRUE', 'r.our_company_id IS NOT NULL'];
+        const params: any[] = [];
+
+        if (jobTitle) {
+          params.push(`%${jobTitle}%`);
+          conditions.push(`r.job_title ILIKE $${params.length}`);
+        }
+        if (location) {
+          params.push(`%${location}%`);
+          conditions.push(`(r.city ILIKE $${params.length} OR r.country ILIKE $${params.length})`);
+        }
+        if (jobDomains?.length) {
+          params.push(jobDomains);
+          conditions.push(`r.job_domain = ANY($${params.length})`);
+        }
+        // Also apply company-level filters
+        if (search) {
+          params.push(`%${search}%`);
+          conditions.push(`(c.company_name ILIKE $${params.length} OR c.about_company ILIKE $${params.length})`);
+        }
+        if (industry) {
+          params.push(`%${industry}%`);
+          conditions.push(`c.industry_id::text ILIKE $${params.length}`);
+        }
+        if (featured !== undefined && featured !== null) {
+          params.push(featured);
+          conditions.push(`c.featured = $${params.length}`);
+        }
+
+        const whereClause = `WHERE ${conditions.join(' AND ')}`;
+        const offset = (page - 1) * limit;
+
+        const countResult = await this.dataSource.query(
+          `SELECT COUNT(DISTINCT c.id)::int AS total
+           FROM api.companies c
+           JOIN api.raw_jobs r ON r.our_company_id = c.id
+           ${whereClause}`,
+          params,
+        );
+        const total = countResult[0]?.total ?? 0;
+
+        const sortCol = sortColumnMap[sortBy] ?? 'created_on';
+        const sortDir = sortOrderMap[sortBy] ?? 'DESC';
+
+        const rows = await this.dataSource.query(
+          `SELECT c.id, c.company_name, c.logo_url, c.industry_id::text AS industry,
+                  c.company_type, c.about_company, c.website, c.career_page,
+                  c.company_size, c.featured, c.created_on,
+                  COUNT(r.id)::bigint AS job_count
+           FROM api.companies c
+           JOIN api.raw_jobs r ON r.our_company_id = c.id
+           ${whereClause}
+           GROUP BY c.id, c.company_name, c.logo_url, c.industry_id, c.company_type,
+                    c.about_company, c.website, c.career_page, c.company_size, c.featured, c.created_on
+           ORDER BY c.${sortCol} ${sortDir}
+           LIMIT ${limit} OFFSET ${offset}`,
+          params,
+        );
+
+        const industryMap = await this.getIndustryMap();
+        const data = rows.map((r: any) => this.mapSpRowToCompanyResponse(r, industryMap));
+        const pages = Math.ceil(total / limit);
+        return { data, total, page, limit, pages };
+      }
+
+      // No job filters — use SP
       const { rows, total } = await this.callCompaniesListingSP({
         userId: userId ?? null,
         page,
@@ -373,15 +378,11 @@ export class CompaniesService {
         featured: featured ?? null,
         sortColumn: sortColumnMap[sortBy] ?? 'created_on',
         sortOrder: sortOrderMap[sortBy] ?? 'DESC',
-        location: location ?? '',
-        jobTitle: jobTitle ?? '',
-        jobDomains: jobDomains?.join(',') ?? '',
       });
 
       const industryMap = await this.getIndustryMap();
       const data = rows.map(r => this.mapSpRowToCompanyResponse(r, industryMap));
       const pages = Math.ceil(total / limit);
-
       return { data, total, page, limit, pages };
     } catch (error) {
       this.logger.error('Error fetching all companies via SP:', error);
@@ -407,7 +408,7 @@ export class CompaniesService {
 
       const industryMap = await this.getIndustryMap();
       const companies = rows.map(r => this.mapSpRowToCompanyResponse(r, industryMap));
-      return this.enrichJobCounts(companies);
+      return companies;
     } catch (error) {
       this.logger.error('Error fetching featured companies via SP:', error);
       throw error;
@@ -564,36 +565,34 @@ export class CompaniesService {
     topIndustries: Array<{ industry: string; count: number }>;
   }> {
     try {
-      const totalCompanies = await this.companyRepository.count();
+      const [totalResult, industries, jobStatsResult, topIndustriesResult] = await Promise.all([
+        this.dataSource.query(`SELECT COUNT(*)::int AS total FROM api.companies`),
+        this.getIndustries(),
+        this.dataSource.query(`SELECT COUNT(*)::int AS total_jobs FROM api.raw_jobs WHERE COALESCE(status, true) = true`),
+        this.dataSource.query(`
+          SELECT i.name AS industry, COUNT(c.id)::int AS count
+          FROM api.companies c
+          JOIN md.industries i ON i.id = c.industry_id
+          WHERE c.industry_id IS NOT NULL
+          GROUP BY i.name
+          ORDER BY count DESC
+          LIMIT 5
+        `),
+      ]);
 
-      const industries = await this.getIndustries();
-
-      const jobStats = await this.companyRepository
-        .createQueryBuilder('company')
-        .select('COUNT(jobs.id)', 'total_jobs')
-        .leftJoin('company.jobs', 'jobs')
-        .getRawOne();
-
-      const topIndustries = await this.companyRepository
-        .createQueryBuilder('company')
-        .select('company.industry', 'industry')
-        .addSelect('COUNT(company.id)', 'count')
-        .where('company.industry IS NOT NULL')
-        .groupBy('company.industry')
-        .orderBy('COUNT(company.id)', 'DESC')
-        .limit(5)
-        .getRawMany();
-
-      const averageJobsPerCompany =
-        totalCompanies > 0 ? parseInt(jobStats.total_jobs || 0) / totalCompanies : 0;
+      const totalCompanies = totalResult[0]?.total ?? 0;
+      const totalJobs = jobStatsResult[0]?.total_jobs ?? 0;
+      const averageJobsPerCompany = totalCompanies > 0
+        ? Math.round((totalJobs / totalCompanies) * 100) / 100
+        : 0;
 
       return {
         totalCompanies,
         industryCount: industries.length,
-        averageJobsPerCompany: Math.round(averageJobsPerCompany * 100) / 100,
-        topIndustries: topIndustries.map((item) => ({
-          industry: item.industry,
-          count: parseInt(item.count),
+        averageJobsPerCompany,
+        topIndustries: topIndustriesResult.map((r: any) => ({
+          industry: r.industry,
+          count: r.count,
         })),
       };
     } catch (error) {

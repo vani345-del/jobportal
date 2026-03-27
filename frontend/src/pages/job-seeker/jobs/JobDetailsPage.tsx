@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
@@ -42,8 +42,6 @@ import {
     setEntryPointSource,
 } from '../../../store/slices/cover-letters/wizardSlice';
 import { decodeId, encodeId } from '../../../utils/idEncoder';
-import { resumeBuilderApi } from '../resume-builder/api/resumeBuilderApi';
-import { coverLettersApi } from '../cover-letters/api/coverLettersApi';
 
 export default function JobDetailsPage() {
     const { id } = useParams<{ id: string }>();
@@ -84,10 +82,6 @@ export default function JobDetailsPage() {
     const [showReportModal, setShowReportModal] = useState(false);
     const [isReporting, setIsReporting] = useState(false);
     const [isOpeningCoverLetter, setIsOpeningCoverLetter] = useState(false);
-    const [existingResumeId, setExistingResumeId] = useState<number | null>(null);
-    const [existingCoverLetterId, setExistingCoverLetterId] = useState<number | null>(null);
-    // Track which job ID we last checked so save/unsave doesn't re-trigger the check
-    const lastCheckedJobIdRef = useRef<number | null>(null);
 
     // Always start details view from top on route change.
     useEffect(() => {
@@ -186,84 +180,20 @@ export default function JobDetailsPage() {
 
     // Check if job is bookmarked
     useEffect(() => {
-        if (!selectedJob || !myJobs) return;
-        const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
-        const link = selectedJob.job_link || selectedJob.jobLink || '';
-        const title = selectedJob.job_title || selectedJob.jobTitle || '';
-        const company = selectedJob.company?.company_name || selectedJob.company_name || '';
-        const trackedJob = myJobs.find(j => {
-            if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
-            if (link && j.jobLink && j.jobLink === link) return true;
-            if (j.jobTitle === title && j.companyName === company) return true;
-            return false;
-        });
-        setIsBookmarked(!!trackedJob && !!trackedJob.saved);
+        if (selectedJob && myJobs) {
+            const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
+            const link = selectedJob.job_link || selectedJob.jobLink || '';
+            const title = selectedJob.job_title || selectedJob.jobTitle || '';
+            const company = selectedJob.company?.company_name || selectedJob.company_name || '';
+            const trackedJob = myJobs.find(j => {
+                if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
+                if (link && j.jobLink && j.jobLink === link) return true;
+                if (j.jobTitle === title && j.companyName === company) return true;
+                return false;
+            });
+            setIsBookmarked(!!trackedJob && !!trackedJob.saved);
+        }
     }, [selectedJob, myJobs]);
-
-    // Check for existing tailored resume and cover letter for this job
-    // Only re-run when the actual job ID changes, not on every myJobs update
-    useEffect(() => {
-        if (!selectedJob) return;
-        const rawJobId = Number(selectedJob.id);
-        if (!rawJobId) return;
-
-        // Guard: skip if we already ran for this job ID
-        if (lastCheckedJobIdRef.current === rawJobId) return;
-        lastCheckedJobIdRef.current = rawJobId;
-
-        let isMounted = true;
-
-        const checkExisting = async () => {
-            try {
-                const token = await getToken();
-                if (!token || !isMounted) return;
-
-                const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
-                const link = selectedJob.job_link || selectedJob.jobLink || '';
-                const title = selectedJob.job_title || selectedJob.jobTitle || '';
-                const company = selectedJob.company?.company_name || selectedJob.company_name || '';
-
-                // Use current myJobs from store without adding it as a dep
-                const currentMyJobs = myJobs;
-                const trackedEntry = currentMyJobs.find(j => {
-                    if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
-                    if (link && j.jobLink && j.jobLink === link) return true;
-                    if (j.jobTitle === title && j.companyName === company) return true;
-                    return false;
-                });
-
-                const trackedJobId = trackedEntry?.id ? Number(trackedEntry.id) : null;
-
-                const [resumeRes, clRes] = await Promise.allSettled([
-                    resumeBuilderApi.fetchExistingOptimizationByJob(rawJobId, token),
-                    trackedJobId
-                        ? coverLettersApi.fetchExistingByJob(trackedJobId, token)
-                        : Promise.resolve(null),
-                ]);
-
-                if (!isMounted) return;
-
-                if (resumeRes.status === 'fulfilled' && resumeRes.value?.data?.data?.exists) {
-                    setExistingResumeId(resumeRes.value.data.data.resume?.id ?? null);
-                } else {
-                    setExistingResumeId(null);
-                }
-
-                if (clRes.status === 'fulfilled' && clRes.value && (clRes.value as any)?.data?.data?.exists) {
-                    setExistingCoverLetterId((clRes.value as any).data.data.cover_letter?.id ?? null);
-                } else {
-                    setExistingCoverLetterId(null);
-                }
-            } catch {
-                // non-blocking
-            }
-        };
-
-        checkExisting();
-
-        return () => { isMounted = false; };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedJob?.id, getToken]);
 
     // Get current job status with priority
     const getJobStatus = (): 'saved' | 'applied' | 'interviewed' | 'offered' | 'rejected' | null => {
@@ -325,6 +255,8 @@ export default function JobDetailsPage() {
                     setIsBookmarked(false);
                     await dispatch(deleteJobTracking({ jobId: trackedJob.id, token })).unwrap();
                     showToast('Job removed from saved list', 'success');
+                    // Refresh myJobs to stay in sync
+                    dispatch(fetchMyJobs({ token }));
                 }
             } else {
                 setIsBookmarked(true);
@@ -370,6 +302,8 @@ export default function JobDetailsPage() {
                     }
                 }
                 showToast('Job saved successfully', 'success');
+                // Refresh myJobs to stay in sync
+                dispatch(fetchMyJobs({ token }));
             }
         } catch (error: any) {
             setIsBookmarked(wasBookmarked);
@@ -548,91 +482,85 @@ export default function JobDetailsPage() {
     const handleCoverLetter = async () => {
         if (!selectedJob || isOpeningCoverLetter) return;
 
-        // If a cover letter already exists for this job, go view it directly
-        if (existingCoverLetterId) {
-            navigate(`/cover-letters/editor/${existingCoverLetterId}`);
-            return;
-        }
-
         setIsOpeningCoverLetter(true);
 
         try {
 
-            const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
-            const link = selectedJob.job_link || selectedJob.jobLink || '';
-            const title = selectedJob.job_title || selectedJob.jobTitle || '';
-            const company = selectedJob.company?.company_name || selectedJob.company_name || '';
-            const tracked = myJobs.find((j) => {
-                if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
-                if (link && j.jobLink && j.jobLink === link) return true;
-                if (j.jobTitle === title && j.companyName === company) return true;
-                return false;
-            });
-            const trackedJobId = tracked?.id ? Number(tracked.id) : null;
+        const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
+        const link = selectedJob.job_link || selectedJob.jobLink || '';
+        const title = selectedJob.job_title || selectedJob.jobTitle || '';
+        const company = selectedJob.company?.company_name || selectedJob.company_name || '';
+        const tracked = myJobs.find((j) => {
+            if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
+            if (link && j.jobLink && j.jobLink === link) return true;
+            if (j.jobTitle === title && j.companyName === company) return true;
+            return false;
+        });
+        const trackedJobId = tracked?.id ? Number(tracked.id) : null;
 
-            if (trackedJobId) {
-                dispatch(setContextTrackedJobId(trackedJobId));
+        if (trackedJobId) {
+            dispatch(setContextTrackedJobId(trackedJobId));
+        }
+
+        // Extract company name with fallbacks
+        let companyName = selectedJob.company_name || '';
+
+        // If company_name is empty, try to get it from company object
+        if (!companyName && selectedJob.company) {
+            companyName = selectedJob.company.companyName || selectedJob.company.company_name || '';
+        }
+
+        // If still empty, try to extract from job description (look for company name patterns)
+        if (!companyName && selectedJob.job_description) {
+            // Try to find company name in first line or common patterns
+            const lines = selectedJob.job_description.split('\n');
+            if (lines.length > 0) {
+                companyName = lines[0].trim();
             }
+        }
 
-            // Extract company name with fallbacks
-            let companyName = selectedJob.company_name || '';
+        // Extract job details from selected job
+        const jobDetailsToPopulate = {
+            job_title: selectedJob.job_title || '',
+            company_name: companyName,
+            job_description: selectedJob.job_description || ''
+        };
 
-            // If company_name is empty, try to get it from company object
-            if (!companyName && selectedJob.company) {
-                companyName = selectedJob.company.companyName || selectedJob.company.company_name || '';
-            }
+        console.log('📋 Cover letter details to populate:', jobDetailsToPopulate);
 
-            // If still empty, try to extract from job description (look for company name patterns)
-            if (!companyName && selectedJob.job_description) {
-                // Try to find company name in first line or common patterns
-                const lines = selectedJob.job_description.split('\n');
-                if (lines.length > 0) {
-                    companyName = lines[0].trim();
+        // Dispatch Redux actions to set entry point and auto-populated details
+        dispatch(setAutoPopulatedJobDetails(jobDetailsToPopulate));
+        dispatch(setEntryPointSource('context'));
+
+        // Navigate to template selection (start of the flow)
+        const params = new URLSearchParams({
+            jobTitle: jobDetailsToPopulate.job_title,
+            companyName: jobDetailsToPopulate.company_name,
+            jobDescription: jobDetailsToPopulate.job_description,
+        });
+        if (trackedJobId) {
+            params.set('trackedJobId', String(trackedJobId));
+        }
+        navigate(`/cover-letters/templates?${params.toString()}`);
+
+        // Ensure tracking in background so routing is instant.
+        void (async () => {
+            try {
+                const token = await getToken();
+                const rawJobId = Number(decodedJobId || selectedJob.id);
+                if (!token || !rawJobId || trackedJobId) {
+                    return;
                 }
-            }
 
-            // Extract job details from selected job
-            const jobDetailsToPopulate = {
-                job_title: selectedJob.job_title || '',
-                company_name: companyName,
-                job_description: selectedJob.job_description || ''
-            };
-
-            console.log('📋 Cover letter details to populate:', jobDetailsToPopulate);
-
-            // Dispatch Redux actions to set entry point and auto-populated details
-            dispatch(setAutoPopulatedJobDetails(jobDetailsToPopulate));
-            dispatch(setEntryPointSource('context'));
-
-            // Navigate to template selection (start of the flow)
-            const params = new URLSearchParams({
-                jobTitle: jobDetailsToPopulate.job_title,
-                companyName: jobDetailsToPopulate.company_name,
-                jobDescription: jobDetailsToPopulate.job_description,
-            });
-            if (trackedJobId) {
-                params.set('trackedJobId', String(trackedJobId));
-            }
-            navigate(`/cover-letters/templates?${params.toString()}`);
-
-            // Ensure tracking in background so routing is instant.
-            void (async () => {
-                try {
-                    const token = await getToken();
-                    const rawJobId = Number(decodedJobId || selectedJob.id);
-                    if (!token || !rawJobId || trackedJobId) {
-                        return;
-                    }
-
-                    const ensured = await dispatch(ensureJobTracking({ jobId: rawJobId, token })).unwrap();
-                    const ensuredId = Number(ensured?.id) || null;
-                    if (ensuredId) {
-                        dispatch(setContextTrackedJobId(ensuredId));
-                    }
-                } catch {
-                    // non-blocking background sync
+                const ensured = await dispatch(ensureJobTracking({ jobId: rawJobId, token })).unwrap();
+                const ensuredId = Number(ensured?.id) || null;
+                if (ensuredId) {
+                    dispatch(setContextTrackedJobId(ensuredId));
                 }
-            })();
+            } catch {
+                // non-blocking background sync
+            }
+        })();
         } catch {
             setIsOpeningCoverLetter(false);
         }
@@ -641,12 +569,6 @@ export default function JobDetailsPage() {
     // Handle Create AI Resume button - Entry Point from Job Details (Requirement 2.2)
     const handleCreateAIResume = () => {
         if (!selectedJob) return;
-
-        // If an optimized resume already exists for this job, go view it
-        if (existingResumeId) {
-            navigate(`/resume-builder/editor/${existingResumeId}`);
-            return;
-        }
 
         const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
         const link = selectedJob.job_link || selectedJob.jobLink || '';
@@ -812,8 +734,6 @@ export default function JobDetailsPage() {
                                 isBookmarked={isBookmarked}
                                 isCoverLetterLoading={isOpeningCoverLetter}
                                 jobStatus={getJobStatus()}
-                                hasExistingResume={existingResumeId !== null}
-                                hasExistingCoverLetter={existingCoverLetterId !== null}
                             />
                         </motion.div>
 

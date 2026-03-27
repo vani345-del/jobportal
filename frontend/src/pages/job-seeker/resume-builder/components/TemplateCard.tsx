@@ -33,8 +33,8 @@ const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = fals
         <div
             onClick={() => onClick(template.id)}
             className={`cursor-pointer p-4 transition-all w-full border-b border-gray-200 last:border-b-0 ${isSelected
-                ? 'border-2 border-[#10B981] rounded-md shadow-sm relative z-10'
-                : 'border-x-0 border-t-0 hover:bg-gray-50'
+                    ? 'border-2 border-[#10B981] rounded-md shadow-sm relative z-10'
+                    : 'border-x-0 border-t-0 hover:bg-gray-50'
                 }`}
         >
             <div className="flex items-center gap-3 mb-2">
@@ -79,7 +79,7 @@ const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = fals
                     <iframe
                         srcDoc={previewHtml}
                         title={template.template_name}
-                        sandbox="allow-scripts"
+                        sandbox="allow-same-origin allow-scripts"
                         className="absolute top-0 left-0 border-none bg-white origin-top-left pointer-events-none"
                         style={{
                             width: '793px',

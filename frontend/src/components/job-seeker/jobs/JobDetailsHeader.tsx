@@ -11,8 +11,6 @@ interface JobDetailsHeaderProps {
     isBookmarked: boolean;
     isCoverLetterLoading?: boolean;
     jobStatus?: 'saved' | 'applied' | 'interviewed' | 'offered' | 'rejected' | null;
-    hasExistingResume?: boolean;
-    hasExistingCoverLetter?: boolean;
 }
 
 export default function JobDetailsHeader({
@@ -23,9 +21,7 @@ export default function JobDetailsHeader({
     onBookmark,
     isBookmarked,
     isCoverLetterLoading = false,
-    jobStatus,
-    hasExistingResume = false,
-    hasExistingCoverLetter = false,
+    jobStatus
 }: JobDetailsHeaderProps) {
     const [logoFailed, setLogoFailed] = useState(false);
     // Calculate time ago
@@ -37,7 +33,7 @@ export default function JobDetailsHeader({
         } else if (typeof dateStr === 'number') {
             date = new Date(dateStr);
         }
-
+        
         if (isNaN(date.getTime())) return 'Recently posted';
         const diff = Math.max(0, Date.now() - date.getTime());
         const days = Math.floor(diff / (1000 * 60 * 60 * 24));
@@ -47,7 +43,7 @@ export default function JobDetailsHeader({
         if (days < 7) return `${days}d ago`;
         const weeks = Math.floor(days / 7);
         if (weeks < 4) return `${weeks}w ago`;
-        const months = Math.max(1, Math.floor(days / 30));
+        const months = Math.floor(days / 30);
         return `${months}mo ago`;
     };
 
@@ -148,10 +144,10 @@ export default function JobDetailsHeader({
                         {onCreateAIResume && (
                             <button
                                 onClick={onCreateAIResume}
-                                className={`h-10 px-5 rounded-xl border text-sm font-bold flex items-center gap-2 transition-all ${hasExistingResume ? 'border-[#059669] text-[#059669] hover:bg-green-50' : 'border-[#8B5CF6] text-[#8B5CF6] hover:bg-purple-50'}`}
+                                className="h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 hover:bg-purple-50 transition-all"
                             >
-                                <Star size={16} className={hasExistingResume ? 'fill-[#059669]' : 'fill-[#8B5CF6]'} />
-                                {hasExistingResume ? 'Check Resume' : 'Tailor Resume'}
+                                <Star size={16} className="fill-[#8B5CF6]" />
+                                Tailor Resume
                             </button>
                         )}
                         <button
@@ -167,7 +163,7 @@ export default function JobDetailsHeader({
                             ) : (
                                 <>
                                     <FileText size={16} />
-                                    {hasExistingCoverLetter ? 'Check Cover Letter' : 'Cover Letter'}
+                                    Cover Letter
                                 </>
                             )}
                         </button>

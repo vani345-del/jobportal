@@ -62,10 +62,13 @@ export default function UserSync() {
                         }
                     );
 
+                    console.log('[UserSync] Sync response:', response.data);
+
                     // Defensive extraction
                     const payload = (response.data as any)?.data || response.data;
                     const { isNewUser, user: userData } = payload;
 
+                    console.log('[UserSync] Extracted data:', { isNewUser, userData });
 
                     if (!userData && !isNewUser) {
                         console.error('[UserSync] User data missing from sync response');
@@ -122,8 +125,8 @@ export default function UserSync() {
     if (syncing && !synced) {
         return (
             <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-gradient-to-br from-[#F3F1E4] to-[#DDFFF4]">
-                <div className="w-16 h-16 border-4 border-[#008459] border-t-transparent rounded-full animate-spin mb-4"></div>
-                <p className="text-gray-700 font-medium text-lg">Setting up your account...</p>
+                <div className="w-8 h-8 border-2 border-[#008459] border-t-transparent rounded-full animate-spin mb-3"></div>
+                <p className="text-gray-700 font-medium text-sm">Loading...</p>
             </div>
         );
     }

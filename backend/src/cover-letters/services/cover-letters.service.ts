@@ -50,7 +50,7 @@ export class CoverLettersService {
             where: {
                 userId,
                 jobId,
-                status: In(['completed', 'downloaded']),
+                status: In(['draft', 'saved', 'completed', 'downloaded']),
             },
             relations: ['template'],
             order: { updatedOn: 'DESC' },
@@ -159,7 +159,7 @@ export class CoverLettersService {
                 jobId: dto.job_id ?? undefined,
                 jobDescription: dto.job_description,
                 bodyJson: fullContent,
-                status: 'completed',
+                status: 'draft',
             });
 
             await this.coverLetterRepo.save(coverLetter);
