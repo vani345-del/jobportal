@@ -542,7 +542,6 @@ export default function ProfilePage() {
     const [settingDefaultId, setSettingDefaultId] = useState<number | null>(null);
     const [isDownloadingResume, setIsDownloadingResume] = useState(false);
     const [workAuthorizations, setWorkAuthorizations] = useState<any[]>([]);
-    const resumeUploadRef = useRef<HTMLInputElement | null>(null);
 
     const getAuthToken = async () => {
         const templateToken = await getToken();
@@ -1604,18 +1603,6 @@ export default function ProfilePage() {
                                             </div>
                                         ))}{/* end uploadedResumes.map */}
 
-                                        {/* -- Hidden file input for upload (kept for programmatic use) -- */}
-                                        <input
-                                            ref={resumeUploadRef}
-                                            type="file"
-                                            accept=".pdf,.doc,.docx"
-                                            className="hidden"
-                                            onChange={(e) => {
-                                                const f = e.target.files?.[0];
-                                                if (f) handleResumeFileUpload(f);
-                                                e.target.value = '';
-                                            }}
-                                        />
 
                                     </div>{/* end px-3 pb-3 */}
                                 </div>{/* end My Resume Card */}
