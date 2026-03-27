@@ -7,7 +7,7 @@ import ProfileForm from '../../components/job-seeker/profile/ProfileForm';
 import ProfileProgressBar from '../../components/job-seeker/profile/ProfileProgressBar';
 import { generateResumePdf } from '../../services/resumePdfService';
 import logo from '../../assets/CareerPanda-final-logo.png';
-import { Plus, GraduationCap, User, X, MapPin, FileText, Download, ChevronRight, Sparkles, ExternalLink, UploadCloud } from 'lucide-react';
+import { Plus, GraduationCap, User, X, MapPin, FileText, Download, ChevronRight, Sparkles, ExternalLink } from 'lucide-react';
 import { FiEdit } from "react-icons/fi";
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
@@ -539,8 +539,6 @@ export default function ProfilePage() {
     const [isCreatingResume, setIsCreatingResume] = useState(false);
     const [resumeAutoCreated, setResumeAutoCreated] = useState(false);
     const [uploadedResumes, setUploadedResumes] = useState<any[]>([]);
-    const [isUploadingResume, setIsUploadingResume] = useState(false);
-    const [isDraggingResume, setIsDraggingResume] = useState(false);
     const [settingDefaultId, setSettingDefaultId] = useState<number | null>(null);
     const [isDownloadingResume, setIsDownloadingResume] = useState(false);
     const [workAuthorizations, setWorkAuthorizations] = useState<any[]>([]);

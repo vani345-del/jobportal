@@ -54,7 +54,7 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, activeTab, onStatusCh
             ? statusOrder.indexOf(tabStage as any || 'applied') // rejected shows alongside the tab stage
             : statusOrder.indexOf(highestStatus as any);
 
-        if (tabStage && tabStage !== 'all') {
+        if (tabStage) {
             // Show the tab's own stage badge
             const tabIndex = statusOrder.indexOf(tabStage as any);
             if (tabIndex >= 0 && tabIndex <= highestIndex) {

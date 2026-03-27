@@ -668,9 +668,12 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
 
         // Ensure AI-generated resumes don't carry over source pdf_path or parsed_text
         if (updatedResume.pdf_path || updatedResume.parsed_text) {
-            updatedResume.pdf_path = null;
-            updatedResume.parsed_text = null;
-            await this.resumeRepository.save(updatedResume);
+            await this.resumeRepository
+                .createQueryBuilder()
+                .update()
+                .set({ pdf_path: () => 'NULL', parsed_text: () => 'NULL' })
+                .where('id = :id', { id: updatedResume.id })
+                .execute();
         }
 
         this.logger.log(`Updated resume ${updatedResume.id} with optimized content. Completeness: ${updatedResume.completeness_percent}%`);

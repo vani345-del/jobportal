@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
-import { Edit2, Trash2, FileText, Download, ArrowRight, Wand2, Plus, Search, Filter, MoreVertical } from 'lucide-react';
+import { Edit2, Trash2, FileText, Download, ArrowRight, Wand2, Plus, Search, Filter } from 'lucide-react';
 import {
     fetchUserResumes,
     deleteResume,
@@ -605,7 +605,7 @@ export default function ResumeBuilder() {
                     </div>
 
                     <div className="overflow-x-auto w-full">
-                        <table className="w-full text-left border-collapse">
+                        <table className="w-full text-left border-collapse table-fixed">
                             <thead className="bg-gray-50">
                                 <tr>
                                     <th className="px-6 py-4 text-left text-xs md:text-sm font-semibold text-gray-500 uppercase tracking-wider w-[40%]">File Name</th>
@@ -662,18 +662,19 @@ export default function ResumeBuilder() {
                                                         <div className={`p-2 rounded-lg flex items-center justify-center ${resume.is_manual ? 'bg-orange-50 text-orange-600' : 'bg-blue-50 text-blue-600'}`}>
                                                             <FileText size={20} className="md:w-6 md:h-6" />
                                                         </div>
-                                                        <div>
+                                                        <div className="min-w-0 flex-1">
                                                             <div
-                                                                className={`font-semibold text-gray-900 md:text-base transition-colors ${
+                                                                className={`font-semibold text-gray-900 md:text-base transition-colors line-clamp-2 break-words ${
                                                                     !resume.is_manual
                                                                         ? 'group-hover:text-[#00A36C] cursor-pointer'
                                                                         : 'cursor-default'
                                                                 }`}
                                                                 onClick={() => !resume.is_manual && handleEdit(resume.id)}
+                                                                title={displayName}
                                                             >
                                                                 {displayName}
                                                             </div>
-                                                            <div className="text-xs md:text-sm text-gray-400 flex items-center gap-1">
+                                                            <div className="text-xs md:text-sm text-gray-400 flex items-center gap-1 mt-1">
                                                                 {resume.is_manual ? (
                                                                     <span className="px-1.5 py-0.5 bg-orange-50 text-orange-500 rounded text-[10px] font-medium border border-orange-100">Uploaded</span>
                                                                 ) : (
