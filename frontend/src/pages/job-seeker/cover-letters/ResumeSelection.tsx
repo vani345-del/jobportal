@@ -425,7 +425,7 @@ export const ResumeSelection: React.FC = () => {
                                         {builderResumes.map((resume) => {
                                             const isExpanded = expandedResumeId === resume.id;
                                             const isSelected = resume.id === selectedResumeId;
-                                            const name = resume.headline || resume.file_name?.replace(/\.[^/.]+$/, '') || 'Resume';
+                                            const name = resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume';
                                             return (
                                                 <div key={resume.id} style={{
                                                     background: 'white', borderRadius: '16px',
@@ -503,8 +503,8 @@ export const ResumeSelection: React.FC = () => {
                                             <div key={resume.id} style={{ display: 'flex', flexDirection: 'column' }}>
                                                 <div style={{ marginBottom: '8px', paddingLeft: '2px', paddingRight: '2px' }}>
                                                     <p style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#1F2937', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-                                                        title={resume.headline || resume.file_name || 'Resume'}>
-                                                        {resume.headline || resume.file_name?.replace(/\.[^/.]+$/, '') || 'Resume'}
+                                                        title={resume.file_name || resume.headline || 'Resume'}>
+                                                        {resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
                                                     </p>
                                                 </div>
                                                 <div
@@ -520,7 +520,7 @@ export const ResumeSelection: React.FC = () => {
                                                         {!resume.is_manual && resume.template_id ? (
                                                             <ResumeTemplatePreviewCard
                                                                 resumeId={resume.id}
-                                                                fallbackName={resume.headline || resume.file_name?.replace(/\.[^/.]+$/, '') || 'Resume'}
+                                                                fallbackName={resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
                                                                 templateId={resume.template_id}
                                                                 getToken={getToken}
                                                             />
@@ -528,7 +528,7 @@ export const ResumeSelection: React.FC = () => {
                                                             <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden', background: 'white' }}>
                                                                 <div style={{ position: 'absolute', top: 0, left: 0, width: '245%', height: '245%', transform: 'scale(0.36)', transformOrigin: 'top left', background: 'white', padding: '30px', overflow: 'hidden', fontFamily: 'Georgia, serif' }}>
                                                                     <div style={{ fontSize: '28px', fontWeight: 700, color: '#111827', marginBottom: '6px', borderBottom: '2px solid #111827', paddingBottom: '8px' }}>
-                                                                        {resume.headline || resume.file_name?.replace(/\.[^/.]+$/, '') || 'Resume'}
+                                                                        {resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
                                                                     </div>
                                                                     <div style={{ fontSize: '18px', lineHeight: 1.5, color: '#374151', wordBreak: 'break-word' }}>
                                                                         {resume.parsed_text.split('\n').map(l => l.trimEnd()).reduce<string[]>((acc, line) => { if (line === '' && acc.length > 0 && acc[acc.length - 1] === '') return acc; acc.push(line); return acc; }, []).map((line, i) => line === '' ? <div key={i} style={{ height: '10px' }} /> : <p key={i} style={{ margin: '0 0 4px 0' }}>{line}</p>)}
@@ -540,7 +540,7 @@ export const ResumeSelection: React.FC = () => {
                                                                 <svg width="48" height="48" fill="none" stroke="#d1d5db" viewBox="0 0 24 24" style={{ marginBottom: '12px' }}>
                                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                                                 </svg>
-                                                                <div style={{ fontWeight: 600, color: '#374151', fontSize: '14px', marginBottom: '4px' }}>{resume.headline || resume.file_name || 'Resume'}</div>
+                                                                <div style={{ fontWeight: 600, color: '#374151', fontSize: '14px', marginBottom: '4px' }}>{resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}</div>
                                                                 {resume.parsing_failed && <div style={{ marginTop: '8px', fontSize: '11px', color: '#d97706', background: '#fffbeb', padding: '4px 10px', borderRadius: '999px' }}>⚠️ Parsing failed</div>}
                                                             </div>
                                                         )}
@@ -591,7 +591,7 @@ export const ResumeSelection: React.FC = () => {
                                 <span className="text-sm font-bold text-gray-800 truncate">Select from Manual Resumes</span>
                                 {selectedResumeId && manualResumes.some(r => r.id === selectedResumeId) && (() => {
                                     const selected = manualResumes.find(r => r.id === selectedResumeId);
-                                    const name = selected?.headline || selected?.file_name?.replace(/\.[^/.]+$/, '') || 'Resume';
+                                    const name = selected?.file_name?.replace(/\.[^/.]+$/, '') || selected?.headline || 'Resume';
                                     return (
                                         <span className="hidden sm:inline text-xs font-semibold text-[#10B981] bg-green-50 px-2 py-0.5 rounded-full truncate max-w-[160px]">
                                             ✓ {name}
@@ -624,7 +624,7 @@ export const ResumeSelection: React.FC = () => {
                                                         </svg>
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <p className="text-sm font-semibold text-gray-800 truncate">{resume.headline || resume.file_name?.replace(/\.[^/.]+$/, '') || 'Uploaded Resume'}</p>
+                                                        <p className="text-sm font-semibold text-gray-800 truncate">{resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Uploaded Resume'}</p>
                                                         {resume.file_name && <p className="text-xs text-gray-400 truncate">{resume.file_name}</p>}
                                                     </div>
                                                 </div>

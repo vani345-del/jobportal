@@ -102,7 +102,7 @@ const twoColStyle: React.CSSProperties = {
 export const EditorPanel: React.FC<EditorPanelProps> = ({
     content,
     onContentChange,
-    saveStatus,
+    saveStatus: _saveStatus,
     onAIMagicClick,
     isAIMagicLoading = false,
 }) => {
