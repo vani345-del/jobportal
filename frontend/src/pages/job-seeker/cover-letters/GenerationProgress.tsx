@@ -143,7 +143,7 @@ export const GenerationProgress: React.FC = () => {
         }
     }, [dispatch, generateStatus, getToken, navigate, wizardState]);
 
-    // Navigate to success/download page on completion
+    // Navigate based on flow type after completion
     useEffect(() => {
         if (generateStatus === 'succeeded' && generatedCoverLetterId) {
             // Immediately complete all steps and navigate
@@ -151,12 +151,20 @@ export const GenerationProgress: React.FC = () => {
             setProgress(100);
             setCurrentStepIndex(3);
 
+            const isJobCardFlow = !!wizardState.contextTrackedJobId;
+
             setTimeout(() => {
                 dispatch(resetWizard());
-                navigate(`/cover-letters/success/${generatedCoverLetterId}`);
+                if (isJobCardFlow) {
+                    // Job card flow → download/success page
+                    navigate(`/cover-letters/success/${generatedCoverLetterId}`);
+                } else {
+                    // Manual flow → editor
+                    navigate(`/cover-letters/editor/${generatedCoverLetterId}`);
+                }
             }, 800);
         }
-    }, [generateStatus, generatedCoverLetterId, dispatch, navigate]);
+    }, [generateStatus, generatedCoverLetterId, dispatch, navigate, wizardState.contextTrackedJobId]);
 
     const handleRetry = async () => {
         dispatch(clearGenerateError());

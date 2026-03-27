@@ -36,8 +36,8 @@ const SavedJobCard: React.FC<{
     <div
         onClick={onClick}
         className={`relative cursor-pointer rounded-xl border-2 p-4 transition-all hover:shadow-md ${selected
-                ? 'border-emerald-500 bg-emerald-50 shadow-md'
-                : 'border-gray-200 bg-white hover:border-gray-300'
+            ? 'border-emerald-500 bg-emerald-50 shadow-md'
+            : 'border-gray-200 bg-white hover:border-gray-300'
             }`}
     >
         {selected && (
@@ -88,8 +88,8 @@ const ResumeCard: React.FC<{
     <div
         onClick={onClick}
         className={`relative cursor-pointer rounded-xl border-2 p-3 transition-all hover:shadow-md ${selected
-                ? 'border-emerald-500 bg-emerald-50 shadow-md'
-                : 'border-gray-200 bg-white hover:border-gray-300'
+            ? 'border-emerald-500 bg-emerald-50 shadow-md'
+            : 'border-gray-200 bg-white hover:border-gray-300'
             }`}
     >
         {selected && (
@@ -301,8 +301,8 @@ export const JobMatchAnalyzer: React.FC = () => {
                                 key={tab.key}
                                 onClick={() => handleTabChange(tab.key)}
                                 className={`py-4 text-sm font-semibold transition-all ${activeTab === tab.key
-                                        ? 'text-emerald-600 border-b-2 border-emerald-500 bg-emerald-50/40'
-                                        : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                                    ? 'text-emerald-600 border-b-2 border-emerald-500 bg-emerald-50/40'
+                                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
                                     }`}
                             >
                                 {tab.label}
@@ -381,7 +381,7 @@ export const JobMatchAnalyzer: React.FC = () => {
                                     </div>
                                 ) : (
                                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-72 overflow-y-auto pr-1">
-                                        {savedJobs.map(job => (
+                                        {Array.from(new Map(savedJobs.map(j => [j.id, j])).values()).map(job => (
                                             <SavedJobCard
                                                 key={job.id}
                                                 job={job}
@@ -494,8 +494,8 @@ export const JobMatchAnalyzer: React.FC = () => {
                                 disabled={!canStart || analysisLoading}
                                 onClick={handleMatchNow}
                                 className={`inline-flex items-center gap-2 px-7 py-2.5 rounded-xl font-bold text-sm transition-all shadow-md ${canStart && !analysisLoading
-                                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white hover:shadow-lg'
-                                        : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white hover:shadow-lg'
+                                    : 'bg-gray-200 text-gray-400 cursor-not-allowed'
                                     }`}
                             >
                                 ✨ Match Now with AI

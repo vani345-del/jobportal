@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import PhoneInput from 'react-phone-input-2';
+import 'react-phone-input-2/lib/style.css';
 
 interface EditorPanelProps {
     content: Record<string, string>;
@@ -123,38 +125,6 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
                     }
                 `}
             </style>
-            {/* Edit Mode Header */}
-            <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: '32px',
-            }}>
-                <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    paddingBottom: '8px',
-                    borderBottom: '2px solid #10B981',
-                }}>
-                    <span style={{ fontSize: '22px' }}>✏️</span>
-                    <span style={{
-                        fontSize: '20px',
-                        fontWeight: 700,
-                        color: '#10B981',
-                    }}>Edit Mode</span>
-                </div>
-                {saveStatus && (
-                    <span style={{
-                        fontSize: '12px',
-                        color: '#6b7280',
-                        background: '#f3f4f6',
-                        padding: '4px 10px',
-                        borderRadius: '12px',
-                    }}>{saveStatus}</span>
-                )}
-            </div>
-
             {/* Personal Information */}
             <CollapsibleSection
                 title="Personal Information"
@@ -203,15 +173,23 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
                 />
 
                 <FieldLabel label="Phone Number" />
-                <input
-                    type="text"
-                    value={content.phone || ''}
-                    onChange={(e) => onContentChange('phone', e.target.value)}
-                    placeholder="Enter phone number"
-                    style={inputStyle}
-                    onFocus={(e) => e.target.style.borderColor = '#10B981'}
-                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                />
+                <div className="phone-input-redesign" style={{ marginTop: '2px' }}>
+                    <PhoneInput
+                        country={'us'}
+                        value={(content.phone || '').replace(/^\+/, '')}
+                        onChange={(phone) => onContentChange('phone', phone ? `+${phone}` : '')}
+                        containerClass="!w-full"
+                        inputClass="!w-full !rounded-xl !border !border-gray-200 !bg-white !py-3 !text-[14px] !font-medium !placeholder-gray-400 focus:!border-[#10B981] focus:!outline-none !h-auto !pl-12"
+                        buttonClass="!rounded-l-xl !border-gray-200 !bg-transparent hover:!bg-transparent"
+                        dropdownClass="!shadow-lg !rounded-xl !border-gray-200"
+                        enableSearch={true}
+                        inputProps={{
+                            name: 'phone',
+                            required: false,
+                            autoComplete: 'tel',
+                        }}
+                    />
+                </div>
 
                 <FieldLabel label="Email" />
                 <input
@@ -375,23 +353,52 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
             >
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px', marginBottom: '8px' }}>
                     <button
+                        type="button"
                         onClick={onAIMagicClick}
                         disabled={isAIMagicLoading}
                         style={{
-                            display: 'inline-flex',
+                            display: 'flex',
                             alignItems: 'center',
                             gap: '8px',
+                            padding: '8px 16px',
+                            background: isAIMagicLoading ? '#d1d5db' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                            color: 'white',
                             border: 'none',
-                            borderRadius: '10px',
-                            padding: '8px 14px',
+                            borderRadius: '8px',
                             fontSize: '13px',
                             fontWeight: 600,
-                            color: 'white',
-                            background: isAIMagicLoading ? '#6ee7b7' : '#10B981',
                             cursor: isAIMagicLoading ? 'not-allowed' : 'pointer',
+                            transition: 'all 0.2s ease',
+                            boxShadow: isAIMagicLoading ? 'none' : '0 2px 8px rgba(102, 126, 234, 0.3)',
+                        }}
+                        onMouseEnter={(e) => {
+                            if (!isAIMagicLoading) {
+                                (e.currentTarget as HTMLElement).style.transform = 'translateY(-1px)';
+                                (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 12px rgba(102, 126, 234, 0.4)';
+                            }
+                        }}
+                        onMouseLeave={(e) => {
+                            if (!isAIMagicLoading) {
+                                (e.currentTarget as HTMLElement).style.transform = 'translateY(0)';
+                                (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(102, 126, 234, 0.3)';
+                            }
                         }}
                     >
-                        <span>{isAIMagicLoading ? 'Refreshing...' : 'AI Magic'}</span>
+                        {isAIMagicLoading ? (
+                            <>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                </svg>
+                                <span>Refreshing...</span>
+                            </>
+                        ) : (
+                            <>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                                </svg>
+                                <span>AI Magic</span>
+                            </>
+                        )}
                     </button>
                 </div>
 

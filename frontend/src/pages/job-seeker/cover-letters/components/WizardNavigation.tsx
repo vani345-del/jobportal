@@ -31,47 +31,47 @@ export const WizardNavigation: React.FC<WizardNavigationProps> = ({
     return (
         <div className="wizard-navigation">
             {/* Step Indicators */}
-            <div className="mb-8 flex items-center justify-center">
-                {steps.slice(0, 3).map((step, index) => (
-                    <React.Fragment key={step.key}>
-                        {/* Step Circle */}
-                        <div className="flex flex-col items-center">
-                            <div
-                                className={`flex h-16 w-16 items-center justify-center rounded-full overflow-hidden transition-colors ${step.number < currentStepNumber
-                                    ? 'bg-gray-200'
-                                    : step.number === currentStepNumber
-                                        ? 'bg-[#10B981] shadow-lg'
-                                        : 'bg-gray-200'
-                                    }`}
-                            >
-                                <img
-                                    src={step.image}
-                                    alt={step.label}
-                                    className={`h-10 w-10 object-contain ${step.number === currentStepNumber ? '' : 'opacity-50'
+            <div className="mb-8 flex items-center justify-center overflow-x-auto px-2">
+                <div className="flex items-center">
+                    {steps.slice(0, 3).map((step, index) => (
+                        <React.Fragment key={step.key}>
+                            {/* Step Circle */}
+                            <div className="flex flex-col items-center">
+                                <div
+                                    className={`flex h-10 w-10 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full overflow-hidden transition-colors ${step.number === currentStepNumber
+                                            ? 'bg-[#10B981] shadow-lg'
+                                            : 'bg-gray-200'
+                                        }`}
+                                >
+                                    <img
+                                        src={step.image}
+                                        alt={step.label}
+                                        className={`h-6 w-6 sm:h-8 sm:w-8 md:h-10 md:w-10 object-contain ${step.number === currentStepNumber ? '' : 'opacity-50'
+                                            }`}
+                                    />
+                                </div>
+                                <span
+                                    className={`mt-1 text-[10px] sm:text-xs md:text-sm font-medium whitespace-nowrap ${step.number === currentStepNumber
+                                            ? 'text-[#10B981] font-semibold'
+                                            : 'text-gray-400'
+                                        }`}
+                                >
+                                    {step.label}
+                                </span>
+                            </div>
+
+                            {/* Connector Line */}
+                            {index < 2 && (
+                                <div
+                                    className={`h-0.5 w-8 sm:w-16 md:w-24 shrink-0 transition-colors mb-5 ${step.number < currentStepNumber
+                                            ? 'bg-[#10B981]'
+                                            : 'bg-gray-300'
                                         }`}
                                 />
-                            </div>
-                            <span
-                                className={`mt-2 text-sm font-medium ${step.number === currentStepNumber
-                                    ? 'text-[#10B981] font-semibold'
-                                    : 'text-gray-400'
-                                    }`}
-                            >
-                                {step.label}
-                            </span>
-                        </div>
-
-                        {/* Connector Line */}
-                        {index < 2 && (
-                            <div
-                                className={`h-0.5 w-24 transition-colors ${step.number < currentStepNumber
-                                    ? 'bg-[#10B981]'
-                                    : 'bg-gray-300'
-                                    }`}
-                            />
-                        )}
-                    </React.Fragment>
-                ))}
+                            )}
+                        </React.Fragment>
+                    ))}
+                </div>
             </div>
 
             {/* Navigation Buttons */}

@@ -357,7 +357,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
 
     const resumeContent = useMemo(() => mapResumeToContent(resumeDetail, name), [resumeDetail, name]);
     const { renderedHtml } = useTemplateRenderer(templateHtml, resumeContent, undefined, templateType);
-    
+
     // Uploaded ATS docs route to ATS report, builder resumes to builder editor
     // Cover letters route to cover letter editor
     let route = `/cover-letters/editor/${id}`;
@@ -398,7 +398,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                         <iframe
                             srcDoc={renderedHtml}
                             title={`${name} Preview`}
-                            sandbox="allow-same-origin allow-scripts"
+                            sandbox="allow-scripts"
                             className="absolute top-0 left-0 border-none bg-white pointer-events-none"
                             style={{
                                 width: '793px',
@@ -453,7 +453,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                         <iframe
                             srcDoc={coverLetterPreviewHtml}
                             title={`${name} Cover Letter Preview`}
-                            sandbox="allow-same-origin allow-scripts"
+                            sandbox="allow-scripts"
                             className="absolute top-0 left-0 border-none bg-white pointer-events-none"
                             style={{
                                 width: '793px',

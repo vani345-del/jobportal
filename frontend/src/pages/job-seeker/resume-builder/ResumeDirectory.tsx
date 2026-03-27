@@ -174,7 +174,7 @@ const ResumeTemplatePreview: React.FC<{
                 <iframe
                     srcDoc={renderedHtml}
                     title={`Resume ${resume.id} Preview`}
-                    sandbox="allow-same-origin allow-scripts"
+                    sandbox="allow-scripts"
                     className="absolute top-0 left-0 border-none bg-white pointer-events-none"
                     style={{
                         width: '793px',

@@ -292,7 +292,13 @@ const jobMatchSlice = createSlice({
             .addCase(fetchSavedJobsForMatch.pending, state => { state.savedJobsLoading = true; })
             .addCase(fetchSavedJobsForMatch.fulfilled, (state, action) => {
                 state.savedJobsLoading = false;
-                state.savedJobs = action.payload;
+                // Deduplicate by id in case the API returns duplicates
+                const seen = new Set<number>();
+                state.savedJobs = (action.payload as typeof state.savedJobs).filter(j => {
+                    if (seen.has(j.id)) return false;
+                    seen.add(j.id);
+                    return true;
+                });
             })
             .addCase(fetchSavedJobsForMatch.rejected, state => { state.savedJobsLoading = false; });
 

@@ -204,6 +204,7 @@ export default function JobPage() {
     }, [dispatch, currentFilters, sortColumn, sortOrder, pagination, authToken]);
 
     const mappedJobs: any[] = useMemo(() => {
+        const seen = new Set<string>();
         return (jobsState.jobs || []).map((raw: any, index: number) => {
             const company = raw.company || {};
             const city = raw.city || '';
@@ -223,9 +224,13 @@ export default function JobPage() {
             if (jobWorkMode) jobTypeParts.push(jobWorkMode);
 
             const jobId = raw.id || raw.jobId;
+            // Ensure unique key even when API returns duplicate IDs
+            let uniqueKey = String(jobId || index);
+            if (seen.has(uniqueKey)) uniqueKey = `${uniqueKey}_${index}`;
+            seen.add(uniqueKey);
 
             return {
-                id: String(jobId || index),
+                id: uniqueKey,
                 _rawId: jobId,
                 role: raw.jobTitle || raw.job_title || raw.role || 'Role',
                 company: company.companyName || company.company_name || raw.companyName || raw.company_name || 'Company',
@@ -238,11 +243,9 @@ export default function JobPage() {
                 experience: (raw.experienceYears ?? raw.experience_years)
                     ? `${raw.experienceYears ?? raw.experience_years} yrs`
                     : undefined,
-                // Keep the raw value so JobCard can format consistently.
                 posted: raw.postDate || raw.post_date || raw.createdOn || raw.created_on,
                 tags: raw.skills || [],
                 featured: !!(company.featured),
-                // Real data from SP
                 matchScore: raw.matchScore != null ? Number(raw.matchScore) : (raw.match_score != null ? Number(raw.match_score) : null),
                 matchBand: raw.matchBand ?? raw.match_band ?? null,
                 saved: raw.saved ?? false,

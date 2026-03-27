@@ -169,7 +169,7 @@ export const TemplateSelection: React.FC = () => {
     // Apply filters and sorting
     const processedTemplates = useMemo(() => {
         let result = [...templates];
-        
+
         // Mock filtering logic for now since templates don't have experience level
         if (filterExp !== 'All') {
             // just to show it "works", we could filter by template_type or id if needed
@@ -310,283 +310,283 @@ export const TemplateSelection: React.FC = () => {
     return (
         <div className={isPopupLayout ? 'min-h-screen bg-black/45 flex items-center justify-center p-4' : 'bg-white min-h-screen'}>
             <div className={isPopupLayout ? 'w-full max-w-[1600px] max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-gray-200' : ''}>
-            {!isPopupLayout && <DashboardNavbar />}
+                {!isPopupLayout && <DashboardNavbar />}
 
 
-            {/* Top Header */}
-            <div className="border-b border-gray-200 bg-white">
-                <div className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-start justify-between">
-                    <div className="flex items-start gap-4">
-                        {/* Image icon */}
-                        <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center relative">
-                            <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772427712/resume_14678722_1_tuv7qa.png" alt="Resume Icon" className="w-full h-full object-contain" />
+                {/* Top Header */}
+                <div className="border-b border-gray-200 bg-white">
+                    <div className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-start justify-between">
+                        <div className="flex items-start gap-4">
+                            {/* Image icon */}
+                            <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center relative">
+                                <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772427712/resume_14678722_1_tuv7qa.png" alt="Resume Icon" className="w-full h-full object-contain" />
+                            </div>
+                            <div>
+                                <h1 className="text-2xl md:text-3xl font-bold text-gray-900 m-0">
+                                    {isOptimizerMode
+                                        ? 'Choose a Template for Your Tailored Resume'
+                                        : (isDefaultPickerMode ? 'Set Default Resume Template' : 'Pick a Resume Template')}
+                                </h1>
+                                <p className="text-sm text-gray-500 mt-1">
+                                    {isOptimizerMode
+                                        ? 'Our AI will generate your optimized resume using the template you pick below.'
+                                        : (isDefaultPickerMode
+                                            ? 'Choose a template and we will save it as your default immediately.'
+                                            : 'Choose a template to create your next resume. You can still set any template as default.')}
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <h1 className="text-2xl md:text-3xl font-bold text-gray-900 m-0">
-                                {isOptimizerMode
-                                    ? 'Choose a Template for Your Tailored Resume'
-                                    : (isDefaultPickerMode ? 'Set Default Resume Template' : 'Pick a Resume Template')}
-                            </h1>
-                            <p className="text-sm text-gray-500 mt-1">
-                                {isOptimizerMode
-                                    ? 'Our AI will generate your optimized resume using the template you pick below.'
-                                    : (isDefaultPickerMode
-                                    ? 'Choose a template and we will save it as your default immediately.'
-                                    : 'Choose a template to create your next resume. You can still set any template as default.')}
+
+                        <button onClick={() => navigate(isOptimizerMode ? '/resume-builder/job-optimizer/input' : '/resume-builder')} className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors">
+                            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <main className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+                    {!isDefaultPickerMode && defaultTemplateId && (
+                        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <p className="text-sm font-medium text-emerald-800">
+                                Prefer your saved default template? Use it instantly.
                             </p>
-                        </div>
-                    </div>
-
-                    <button onClick={() => navigate(isOptimizerMode ? '/resume-builder/job-optimizer/input' : '/resume-builder')} className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors">
-                        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </button>
-                </div>
-            </div>
-
-            <main className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-
-                {!isDefaultPickerMode && defaultTemplateId && (
-                    <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <p className="text-sm font-medium text-emerald-800">
-                            Prefer your saved default template? Use it instantly.
-                        </p>
-                        <button
-                            onClick={handleUseDefaultTemplateForResume}
-                            disabled={isCreating}
-                            className={`rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors ${isCreating ? 'cursor-not-allowed bg-gray-300' : 'bg-[#10B981] hover:bg-[#059669]'}`}
-                        >
-                            {isCreating ? 'Starting...' : 'Use Default Template and Continue'}
-                        </button>
-                    </div>
-                )}
-
-                {/* Filters */}
-                {status === 'succeeded' && templates.length > 0 && (
-                    <div className="flex justify-end gap-3 mb-6">
-                        <div className="relative">
-                            <select 
-                                value={filterExp}
-                                onChange={(e) => setFilterExp(e.target.value)}
-                                className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#10B981] focus:border-transparent text-sm font-medium cursor-pointer"
-                            >
-                                <option>All</option>
-                                <option>Fresher</option>
-                                <option>1-3 Years</option>
-                                <option>3+ Years</option>
-                            </select>
-                            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                </svg>
-                            </div>
-                        </div>
-                        <div className="relative">
-                            <select 
-                                value={sortType}
-                                onChange={(e) => setSortType(e.target.value)}
-                                className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#10B981] focus:border-transparent text-sm font-medium cursor-pointer"
-                            >
-                                <option>Trending</option>
-                                <option>Newest</option>
-                                <option>Alphabetical</option>
-                            </select>
-                            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                </svg>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Loading State */}
-                {isInitialPageLoading && (
-                    <div className="flex items-center justify-center py-12">
-                        <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
-                    </div>
-                )}
-
-                {/* Error State */}
-                {status === 'failed' && error && (
-                    <div className="rounded-lg bg-red-50 p-6 text-center">
-                        <p className="text-red-800 mb-4">{error}</p>
-                        <button
-                            onClick={handleRetry}
-                            className="rounded-xl bg-red-600 px-6 py-2 text-sm font-semibold text-white hover:bg-red-700 transition-colors"
-                        >
-                            Retry
-                        </button>
-                    </div>
-                )}
-
-                {/* Main Content - Two Panel Layout */}
-                {!isInitialPageLoading && status === 'succeeded' && templates.length > 0 && (
-                    <div className="template-selection-layout">
-                        {/* Left Panel - Template List */}
-                        <div className="template-list-panel pr-4">
-                            <h2 className="text-xl font-bold text-gray-900 mb-4">Select Template</h2>
-                            <div className="template-list flex flex-col gap-0 border border-gray-200 rounded-md overflow-hidden bg-white">
-                                {processedTemplates.map((template) => (
-                                    <TemplateCard
-                                        key={template.id}
-                                        template={template}
-                                        isSelected={template.id === selectedTemplateId}
-                                        isDefault={template.id === defaultTemplateId}
-                                        onClick={handleTemplateSelect}
-                                        previewHtml={template.id === selectedTemplateId ? previewHtml : undefined}
-                                    />
-                                ))}
-                                {processedTemplates.length === 0 && (
-                                    <div className="p-8 text-center text-gray-500">
-                                        No templates match the selected filters.
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Custom Scrollbar visual separator (desktop only) */}
-                        <div className="hidden md:flex flex-col items-center justify-center w-8 py-10 relative">
-                            <div className="w-2.5 bg-gray-400 rounded-full h-40 opacity-80"></div>
-                            <div className="absolute top-0 w-0 h-0 border-l-[6px] border-r-[6px] border-b-[8px] border-l-transparent border-r-transparent border-b-black"></div>
-                            <div className="absolute bottom-0 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-l-transparent border-r-transparent border-t-black"></div>
-                        </div>
-
-                        {/* Right Panel - Live Preview */}
-                        <div className="preview-panel pl-2">
-                            <div className="preview-container">
-                                {selectedTemplate ? (
-                                    <>
-                                        <div className="mb-4">
-                                            <h3 className="text-2xl font-semibold text-gray-900 m-0">
-                                                {selectedTemplate.template_name}:
-                                            </h3>
-                                            {selectedTemplate.id === defaultTemplateId && (
-                                                <p className="text-sm font-semibold text-emerald-700 mt-1 mb-0">
-                                                    This is your current default template.
-                                                </p>
-                                            )}
-                                            <p className="text-[15px] text-gray-500 mt-1">
-                                                {selectedTemplate.description}
-                                            </p>
-                                        </div>
-                                        <div className="preview-iframe-container shadow-[0_0_15px_rgba(0,0,0,0.1)] rounded-sm border border-gray-200">
-                                            <iframe
-                                                srcDoc={previewHtml}
-                                                title="Resume Preview"
-                                                sandbox="allow-same-origin allow-scripts"
-                                                className="preview-iframe"
-                                            />
-                                        </div>
-                                    </>
-                                ) : (
-                                    <div className="preview-placeholder">
-                                        <div className="text-center text-gray-500">
-                                            <svg
-                                                className="mx-auto h-16 w-16 text-gray-300 mb-4"
-                                                fill="none"
-                                                viewBox="0 0 24 24"
-                                                stroke="currentColor"
-                                            >
-                                                <path
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                    strokeWidth={1.5}
-                                                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                                />
-                                            </svg>
-                                            <p className="text-lg font-medium">Select a template</p>
-                                            <p className="text-sm">Click on a template to see a preview</p>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                )}
-                {/* Empty State */}
-                {!isInitialPageLoading && status === 'succeeded' && templates.length === 0 && (
-                    <div className="rounded-lg bg-gray-100 p-12 text-center">
-                        <p className="text-gray-600">No templates available</p>
-                    </div>
-                )}
-
-                {/* Navigation Buttons */}
-                {!isInitialPageLoading && status === 'succeeded' && templates.length > 0 && (
-                    <div className="flex justify-center gap-4 mt-8">
-                        <button
-                            onClick={() => navigate(isOptimizerMode ? '/resume-builder/job-optimizer/input' : '/resume-builder')}
-                            className="rounded-xl border-2 border-gray-300 bg-white px-8 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
-                        >
-                            {isDefaultPickerMode ? 'Close' : 'Back'}
-                        </button>
-                        {isDefaultPickerMode ? (
                             <button
-                                onClick={handleSetDefaultTemplate}
-                                disabled={!selectedTemplateId || isSavingDefault}
-                                className={`rounded-xl border-2 px-8 py-3 text-sm font-semibold transition-colors ${selectedTemplateId && !isSavingDefault && selectedTemplateId !== defaultTemplateId
-                                    ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
-                                    : selectedTemplateId && !isSavingDefault
-                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                        : 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
-                                    }`}
-                            >
-                                {selectedTemplateId === defaultTemplateId ? 'Default Template' : (isSavingDefault ? 'Setting Default...' : 'Set as Default')}
-                            </button>
-                        ) : (
-                            <button
-                                onClick={handleContinue}
-                                disabled={!selectedTemplateId || isCreating}
-                                className={`rounded-xl px-8 py-3 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating
-                                    ? 'bg-[#10B981] hover:bg-[#059669]'
-                                    : 'cursor-not-allowed bg-gray-300'
-                                    }`}
-                            >
-                                {isCreating && (
-                                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
-                                )}
-                                {isOptimizerMode ? 'Analyze & Tailor' : 'Continue'}
-                            </button>
-                        )}
-                    </div>
-                )}
-            </main>
-
-            {showDefaultChoiceModal && defaultTemplateId && !isDefaultPickerMode && (
-                <div className="fixed inset-0 z-[1200] bg-black/40 backdrop-blur-[2px] flex items-center justify-center px-4">
-                    <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-gray-200 p-6">
-                        <h2 className="text-2xl font-bold text-gray-900 mb-2">Use your default template?</h2>
-                        <p className="text-sm text-gray-600 mb-6">
-                            You already set a default resume template. You can continue instantly with it, or choose another template for this resume.
-                        </p>
-                        <div className="flex flex-col sm:flex-row gap-3">
-                            <button
-                                onClick={handleUseDefaultAndContinue}
+                                onClick={handleUseDefaultTemplateForResume}
                                 disabled={isCreating}
-                                className={`flex-1 rounded-xl px-5 py-3 text-sm font-semibold text-white transition-colors ${isCreating ? 'cursor-not-allowed bg-gray-300' : 'bg-[#10B981] hover:bg-[#059669]'}`}
+                                className={`rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors ${isCreating ? 'cursor-not-allowed bg-gray-300' : 'bg-[#10B981] hover:bg-[#059669]'}`}
                             >
-                                {isCreating ? 'Starting...' : 'Use Default and Continue'}
-                            </button>
-                            <button
-                                onClick={handleChooseAnotherTemplate}
-                                className="flex-1 rounded-xl border-2 border-gray-300 bg-white px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
-                            >
-                                Choose Another Template
+                                {isCreating ? 'Starting...' : 'Use Default Template and Continue'}
                             </button>
                         </div>
+                    )}
+
+                    {/* Filters */}
+                    {status === 'succeeded' && templates.length > 0 && (
+                        <div className="flex justify-end gap-3 mb-6">
+                            <div className="relative">
+                                <select
+                                    value={filterExp}
+                                    onChange={(e) => setFilterExp(e.target.value)}
+                                    className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#10B981] focus:border-transparent text-sm font-medium cursor-pointer"
+                                >
+                                    <option>All</option>
+                                    <option>Fresher</option>
+                                    <option>1-3 Years</option>
+                                    <option>3+ Years</option>
+                                </select>
+                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+                            </div>
+                            <div className="relative">
+                                <select
+                                    value={sortType}
+                                    onChange={(e) => setSortType(e.target.value)}
+                                    className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#10B981] focus:border-transparent text-sm font-medium cursor-pointer"
+                                >
+                                    <option>Trending</option>
+                                    <option>Newest</option>
+                                    <option>Alphabetical</option>
+                                </select>
+                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Loading State */}
+                    {isInitialPageLoading && (
+                        <div className="flex items-center justify-center py-12">
+                            <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
+                        </div>
+                    )}
+
+                    {/* Error State */}
+                    {status === 'failed' && error && (
+                        <div className="rounded-lg bg-red-50 p-6 text-center">
+                            <p className="text-red-800 mb-4">{error}</p>
+                            <button
+                                onClick={handleRetry}
+                                className="rounded-xl bg-red-600 px-6 py-2 text-sm font-semibold text-white hover:bg-red-700 transition-colors"
+                            >
+                                Retry
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Main Content - Two Panel Layout */}
+                    {!isInitialPageLoading && status === 'succeeded' && templates.length > 0 && (
+                        <div className="template-selection-layout">
+                            {/* Left Panel - Template List */}
+                            <div className="template-list-panel pr-4">
+                                <h2 className="text-xl font-bold text-gray-900 mb-4">Select Template</h2>
+                                <div className="template-list flex flex-col gap-0 border border-gray-200 rounded-md overflow-hidden bg-white">
+                                    {processedTemplates.map((template) => (
+                                        <TemplateCard
+                                            key={template.id}
+                                            template={template}
+                                            isSelected={template.id === selectedTemplateId}
+                                            isDefault={template.id === defaultTemplateId}
+                                            onClick={handleTemplateSelect}
+                                            previewHtml={template.id === selectedTemplateId ? previewHtml : undefined}
+                                        />
+                                    ))}
+                                    {processedTemplates.length === 0 && (
+                                        <div className="p-8 text-center text-gray-500">
+                                            No templates match the selected filters.
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Custom Scrollbar visual separator (desktop only) */}
+                            <div className="hidden md:flex flex-col items-center justify-center w-8 py-10 relative">
+                                <div className="w-2.5 bg-gray-400 rounded-full h-40 opacity-80"></div>
+                                <div className="absolute top-0 w-0 h-0 border-l-[6px] border-r-[6px] border-b-[8px] border-l-transparent border-r-transparent border-b-black"></div>
+                                <div className="absolute bottom-0 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-l-transparent border-r-transparent border-t-black"></div>
+                            </div>
+
+                            {/* Right Panel - Live Preview */}
+                            <div className="preview-panel pl-2">
+                                <div className="preview-container">
+                                    {selectedTemplate ? (
+                                        <>
+                                            <div className="mb-4">
+                                                <h3 className="text-2xl font-semibold text-gray-900 m-0">
+                                                    {selectedTemplate.template_name}:
+                                                </h3>
+                                                {selectedTemplate.id === defaultTemplateId && (
+                                                    <p className="text-sm font-semibold text-emerald-700 mt-1 mb-0">
+                                                        This is your current default template.
+                                                    </p>
+                                                )}
+                                                <p className="text-[15px] text-gray-500 mt-1">
+                                                    {selectedTemplate.description}
+                                                </p>
+                                            </div>
+                                            <div className="preview-iframe-container shadow-[0_0_15px_rgba(0,0,0,0.1)] rounded-sm border border-gray-200">
+                                                <iframe
+                                                    srcDoc={previewHtml}
+                                                    title="Resume Preview"
+                                                    sandbox="allow-scripts"
+                                                    className="preview-iframe"
+                                                />
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <div className="preview-placeholder">
+                                            <div className="text-center text-gray-500">
+                                                <svg
+                                                    className="mx-auto h-16 w-16 text-gray-300 mb-4"
+                                                    fill="none"
+                                                    viewBox="0 0 24 24"
+                                                    stroke="currentColor"
+                                                >
+                                                    <path
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        strokeWidth={1.5}
+                                                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                                    />
+                                                </svg>
+                                                <p className="text-lg font-medium">Select a template</p>
+                                                <p className="text-sm">Click on a template to see a preview</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    {/* Empty State */}
+                    {!isInitialPageLoading && status === 'succeeded' && templates.length === 0 && (
+                        <div className="rounded-lg bg-gray-100 p-12 text-center">
+                            <p className="text-gray-600">No templates available</p>
+                        </div>
+                    )}
+
+                    {/* Navigation Buttons */}
+                    {!isInitialPageLoading && status === 'succeeded' && templates.length > 0 && (
+                        <div className="flex justify-center gap-4 mt-8">
+                            <button
+                                onClick={() => navigate(isOptimizerMode ? '/resume-builder/job-optimizer/input' : '/resume-builder')}
+                                className="rounded-xl border-2 border-gray-300 bg-white px-8 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
+                            >
+                                {isDefaultPickerMode ? 'Close' : 'Back'}
+                            </button>
+                            {isDefaultPickerMode ? (
+                                <button
+                                    onClick={handleSetDefaultTemplate}
+                                    disabled={!selectedTemplateId || isSavingDefault}
+                                    className={`rounded-xl border-2 px-8 py-3 text-sm font-semibold transition-colors ${selectedTemplateId && !isSavingDefault && selectedTemplateId !== defaultTemplateId
+                                        ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
+                                        : selectedTemplateId && !isSavingDefault
+                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                            : 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
+                                        }`}
+                                >
+                                    {selectedTemplateId === defaultTemplateId ? 'Default Template' : (isSavingDefault ? 'Setting Default...' : 'Set as Default')}
+                                </button>
+                            ) : (
+                                <button
+                                    onClick={handleContinue}
+                                    disabled={!selectedTemplateId || isCreating}
+                                    className={`rounded-xl px-8 py-3 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating
+                                        ? 'bg-[#10B981] hover:bg-[#059669]'
+                                        : 'cursor-not-allowed bg-gray-300'
+                                        }`}
+                                >
+                                    {isCreating && (
+                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+                                    )}
+                                    {isOptimizerMode ? 'Analyze & Tailor' : 'Continue'}
+                                </button>
+                            )}
+                        </div>
+                    )}
+                </main>
+
+                {showDefaultChoiceModal && defaultTemplateId && !isDefaultPickerMode && (
+                    <div className="fixed inset-0 z-[1200] bg-black/40 backdrop-blur-[2px] flex items-center justify-center px-4">
+                        <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-gray-200 p-6">
+                            <h2 className="text-2xl font-bold text-gray-900 mb-2">Use your default template?</h2>
+                            <p className="text-sm text-gray-600 mb-6">
+                                You already set a default resume template. You can continue instantly with it, or choose another template for this resume.
+                            </p>
+                            <div className="flex flex-col sm:flex-row gap-3">
+                                <button
+                                    onClick={handleUseDefaultAndContinue}
+                                    disabled={isCreating}
+                                    className={`flex-1 rounded-xl px-5 py-3 text-sm font-semibold text-white transition-colors ${isCreating ? 'cursor-not-allowed bg-gray-300' : 'bg-[#10B981] hover:bg-[#059669]'}`}
+                                >
+                                    {isCreating ? 'Starting...' : 'Use Default and Continue'}
+                                </button>
+                                <button
+                                    onClick={handleChooseAnotherTemplate}
+                                    className="flex-1 rounded-xl border-2 border-gray-300 bg-white px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                                >
+                                    Choose Another Template
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                </div>
-            )}
+                )}
 
-            {toast && (
-                <div className={`fixed right-6 top-6 z-[1300] rounded-lg px-4 py-3 text-sm font-semibold shadow-lg ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
-                    {toast.message}
-                </div>
-            )}
+                {toast && (
+                    <div className={`fixed right-6 top-6 z-[1300] rounded-lg px-4 py-3 text-sm font-semibold shadow-lg ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
+                        {toast.message}
+                    </div>
+                )}
 
-            {/* Responsive Styles */}
-            <style>{`
+                {/* Responsive Styles */}
+                <style>{`
             /* Layout container */
             .template-selection-layout {
                 display: flex;

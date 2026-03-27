@@ -262,18 +262,15 @@ const coverLettersSlice = createSlice({
                 state.status = 'failed';
                 state.error = action.payload as string;
             })
-            // fetchCoverLetterById
+            // fetchCoverLetterById — uses its own status so it doesn't clobber the list status
             .addCase(fetchCoverLetterById.pending, (state) => {
-                state.status = 'loading';
                 state.error = null;
             })
             .addCase(fetchCoverLetterById.fulfilled, (state, action) => {
-                state.status = 'succeeded';
                 state.currentCoverLetter = action.payload;
                 state.error = null;
             })
             .addCase(fetchCoverLetterById.rejected, (state, action) => {
-                state.status = 'failed';
                 state.error = action.payload as string;
             })
             // updateCoverLetter

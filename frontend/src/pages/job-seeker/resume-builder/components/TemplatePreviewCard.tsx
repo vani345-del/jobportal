@@ -35,13 +35,13 @@ const TemplatePreviewCard: React.FC<TemplatePreviewCardProps> = ({ template }) =
 
     return (
         <div className="group relative bg-white border border-gray-200 shadow-sm hover:shadow-lg transition-all flex flex-col overflow-hidden w-full" style={{ aspectRatio: '793 / 1122' }}>
-            
+
             {/* Preview Container */}
             <div className="absolute inset-0 bg-white overflow-hidden">
                 <iframe
                     srcDoc={renderedHtml}
                     title={template.template_name}
-                    sandbox="allow-same-origin allow-scripts"
+                    sandbox="allow-scripts"
                     className="absolute top-0 left-0 border-none bg-white origin-top-left pointer-events-none"
                     style={{
                         width: '793px',

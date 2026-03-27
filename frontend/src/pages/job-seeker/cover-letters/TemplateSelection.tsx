@@ -261,58 +261,40 @@ export const TemplateSelection: React.FC = () => {
                 )}
 
                 {/* Wizard Progress Indicator */}
-                <div className="mb-8 flex items-center justify-center">
-                    <div className="flex items-center gap-4">
-                        {/* Step 1 - Choose Template (Active) */}
+                <div className="mb-8 flex items-center justify-center overflow-x-auto px-2">
+                    <div className="flex items-center">
+                        {/* Step 1 */}
                         <div className="flex flex-col items-center">
-                            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#10B981] shadow-lg overflow-hidden">
-                                <img
-                                    src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772104513/Adobe_Express_-_file_14_1_oxu4b3.png"
-                                    alt="Choose Template"
-                                    className="h-10 w-10 object-contain"
-                                />
+                            <div className="flex h-10 w-10 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-[#10B981] shadow-lg overflow-hidden">
+                                <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772104513/Adobe_Express_-_file_14_1_oxu4b3.png" alt="Choose Template" className="h-6 w-6 sm:h-8 sm:w-8 md:h-10 md:w-10 object-contain" />
                             </div>
-                            <span className="mt-2 text-sm font-semibold text-[#10B981]">Choose Template</span>
+                            <span className="mt-1 text-[10px] sm:text-xs md:text-sm font-semibold text-[#10B981] whitespace-nowrap">Choose Template</span>
                         </div>
-
-                        {/* Connector Line */}
-                        <div className="h-0.5 w-24 bg-gray-300"></div>
-
-                        {/* Step 2 - Resume Selection (Inactive) */}
+                        <div className="h-0.5 w-8 sm:w-16 md:w-24 shrink-0 bg-gray-300 mb-5"></div>
+                        {/* Step 2 */}
                         <div className="flex flex-col items-center">
-                            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gray-200 overflow-hidden">
-                                <img
-                                    src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772104479/Adobe_Express_-_file_17_1_bljfev.png"
-                                    alt="Resume Selection"
-                                    className="h-10 w-10 object-contain opacity-50"
-                                />
+                            <div className="flex h-10 w-10 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-gray-200 overflow-hidden">
+                                <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772104479/Adobe_Express_-_file_17_1_bljfev.png" alt="Resume Selection" className="h-6 w-6 sm:h-8 sm:w-8 md:h-10 md:w-10 object-contain opacity-50" />
                             </div>
-                            <span className="mt-2 text-sm font-medium text-gray-400">Resume Selection</span>
+                            <span className="mt-1 text-[10px] sm:text-xs md:text-sm font-medium text-gray-400 whitespace-nowrap">Resume Selection</span>
                         </div>
-
-                        {/* Connector Line */}
-                        <div className="h-0.5 w-24 bg-gray-300"></div>
-
-                        {/* Step 3 - Job Description (Inactive) */}
+                        <div className="h-0.5 w-8 sm:w-16 md:w-24 shrink-0 bg-gray-300 mb-5"></div>
+                        {/* Step 3 */}
                         <div className="flex flex-col items-center">
-                            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gray-200 overflow-hidden">
-                                <img
-                                    src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772104479/Adobe_Express_-_file_18_1_d50nxl.png"
-                                    alt="Job Description"
-                                    className="h-10 w-10 object-contain opacity-50"
-                                />
+                            <div className="flex h-10 w-10 sm:h-14 sm:w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-gray-200 overflow-hidden">
+                                <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772104479/Adobe_Express_-_file_18_1_d50nxl.png" alt="Job Description" className="h-6 w-6 sm:h-8 sm:w-8 md:h-10 md:w-10 object-contain opacity-50" />
                             </div>
-                            <span className="mt-2 text-sm font-medium text-gray-400">Job Description</span>
+                            <span className="mt-1 text-[10px] sm:text-xs md:text-sm font-medium text-gray-400 whitespace-nowrap">Job Description</span>
                         </div>
                     </div>
                 </div>
 
                 {/* Header */}
                 <div className="mb-8 text-center">
-                    <h1 className="mb-2 text-5xl font-bold text-gray-900">
+                    <h1 className="mb-2 text-2xl sm:text-4xl lg:text-5xl font-bold text-gray-900">
                         {isDefaultPickerMode ? 'Set Your Default Cover Letter Template' : 'Kickstart Your Cover Letter'}
                     </h1>
-                    <p className="text-lg text-gray-600">
+                    <p className="text-sm sm:text-lg text-gray-600">
                         {isDefaultPickerMode
                             ? 'Choose one template to become your default for one-click cover letter generation.'
                             : 'Start with a template and whip up a cover letter that opens doors.'}
@@ -406,7 +388,7 @@ export const TemplateSelection: React.FC = () => {
                                                         selectedTemplateForDefaultPicker.html_code,
                                                         selectedTemplateForDefaultPicker.placeholders
                                                     )}
-                                                    sandbox="allow-same-origin"
+                                                    sandbox="allow-scripts"
                                                     className="w-full h-full border-0"
                                                 />
                                             </div>
@@ -445,11 +427,12 @@ export const TemplateSelection: React.FC = () => {
                                 gap: '24px',
                                 marginBottom: '32px',
                             }} className="templates-sel-grid">
-                                {templates.map((template) => (
+                                {templates.map((template, idx) => (
                                     <TemplateCard
                                         key={template.id}
                                         template={template}
                                         isSelected={template.id === selectedTemplateId}
+                                        initialExpanded={idx === 0}
                                         onUse={handleTemplateSelect}
                                     />
                                 ))}

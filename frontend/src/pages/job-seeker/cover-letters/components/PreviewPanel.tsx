@@ -399,7 +399,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
                         <iframe
                             srcDoc={getIframeContent()}
                             title="Cover Letter Preview"
-                            sandbox="allow-same-origin allow-scripts"
+                            sandbox="allow-scripts"
                             style={{
                                 width: '100%',
                                 height: '100%',

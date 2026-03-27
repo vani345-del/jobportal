@@ -151,65 +151,59 @@ export default function JobCard({ job }: JobCardProps) {
         setIsSaved(isAlreadySaved);
     }, [isAlreadySaved, isApplying]);
 
-    // Check for existing tailored resume and cover letter for this job
-    useEffect(() => {
+    // Lazy check for existing tailored resume / cover letter.
+    // We do NOT fire API calls on mount for every card — that floods the server
+    // with 40-60 concurrent requests. Instead we check on-demand when the user
+    // hovers or focuses the action buttons, and cache the result so it only
+    // runs once per card.
+    const hasCheckedExisting = useState(false);
+
+    const checkExistingOnce = async () => {
+        if (hasCheckedExisting[0]) return;
+        hasCheckedExisting[1](true);
+
         const rawJobId = Number(job._rawId || job.id);
         if (!rawJobId) return;
 
-        const checkExisting = async () => {
-            try {
-                const token = await getToken();
-                if (!token) return;
+        try {
+            const token = await getToken();
+            if (!token) return;
 
-                // Find tracked entry from already-loaded myJobs
-                let trackedEntry = myJobs.find(j => {
-                    if (jobApiId && j.apiJobId && j.apiJobId === jobApiId) return true;
-                    if (jobLink && j.jobLink && j.jobLink === jobLink) return true;
-                    if (j.jobTitle === jobTitle && j.companyName === rawCompanyName) return true;
-                    return false;
-                });
+            // Find tracked entry from already-loaded myJobs
+            let trackedEntry = myJobs.find(j => {
+                if (jobApiId && j.apiJobId && j.apiJobId === jobApiId) return true;
+                if (jobLink && j.jobLink && j.jobLink === jobLink) return true;
+                if (j.jobTitle === jobTitle && j.companyName === rawCompanyName) return true;
+                return false;
+            });
 
-                // If no tracked entry yet, ensure one exists so we can look up cover letters
-                if (!trackedEntry) {
-                    try {
-                        const ensured = await dispatch(ensureJobTracking({ jobId: rawJobId, token })).unwrap();
-                        if (ensured?.id) trackedEntry = ensured;
-                    } catch {
-                        // non-blocking — if ensure fails, skip cover letter check
-                    }
-                }
-
-                const trackedJobId = trackedEntry?.id ? Number(trackedEntry.id) : null;
-
-                const [resumeRes, clRes] = await Promise.allSettled([
-                    resumeBuilderApi.fetchExistingOptimizationByJob(rawJobId, token),
-                    trackedJobId
-                        ? coverLettersApi.fetchExistingByJob(trackedJobId, token)
-                        : Promise.resolve(null),
-                ]);
-
-                if (resumeRes.status === 'fulfilled' && resumeRes.value?.data?.data?.exists) {
-                    setExistingResumeId(resumeRes.value.data.data.resume?.id ?? null);
-                } else {
-                    setExistingResumeId(null);
-                }
-
-                if (clRes.status === 'fulfilled' && clRes.value && (clRes.value as any)?.data?.data?.exists) {
-                    setExistingCoverLetterId((clRes.value as any).data.data.cover_letter?.id ?? null);
-                } else {
-                    setExistingCoverLetterId(null);
-                }
-            } catch {
-                // non-blocking
+            // Only ensure tracking if we already have a tracked entry — don't create
+            // one eagerly for every card on the page.
+            if (!trackedEntry) {
+                // Skip the ensure call; we'll create tracking when the user actually
+                // clicks Cover Letter or Apply.
             }
-        };
 
-        checkExisting();
+            const trackedJobId = trackedEntry?.id ? Number(trackedEntry.id) : null;
 
-        window.addEventListener('focus', checkExisting);
-        return () => window.removeEventListener('focus', checkExisting);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [job._rawId, job.id, myJobs]);
+            const [resumeRes, clRes] = await Promise.allSettled([
+                resumeBuilderApi.fetchExistingOptimizationByJob(rawJobId, token),
+                trackedJobId
+                    ? coverLettersApi.fetchExistingByJob(trackedJobId, token)
+                    : Promise.resolve(null),
+            ]);
+
+            if (resumeRes.status === 'fulfilled' && resumeRes.value?.data?.data?.exists) {
+                setExistingResumeId(resumeRes.value.data.data.resume?.id ?? null);
+            }
+
+            if (clRes.status === 'fulfilled' && clRes.value && (clRes.value as any)?.data?.data?.exists) {
+                setExistingCoverLetterId((clRes.value as any).data.data.cover_letter?.id ?? null);
+            }
+        } catch {
+            // non-blocking
+        }
+    };
 
     // Real ATS score from SP matchScore (0-100); fallback to 0 if not available
     const score = typeof job.matchScore === 'number' ? Math.round(job.matchScore) : 0;
@@ -554,7 +548,7 @@ export default function JobCard({ job }: JobCardProps) {
                             )}
                         </div>
 
-                        <div className="flex items-center gap-2 sm:gap-3 overflow-hidden flex-nowrap">
+                        <div className="flex items-center gap-2 sm:gap-3 overflow-hidden flex-nowrap" onMouseEnter={checkExistingOnce}>
                             <button
                                 onClick={handleSaveToggle}
                                 className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${isSaved ? 'bg-[#059669] text-white hover:bg-[#047857]' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100'

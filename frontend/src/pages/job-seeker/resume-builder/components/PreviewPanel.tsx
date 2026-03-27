@@ -893,7 +893,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     <iframe
                         srcDoc={getIframeContent()}
                         title="Resume Preview"
-                        sandbox="allow-scripts allow-same-origin"
+                        sandbox="allow-scripts"
                         style={{
                             width: '100%',
                             height: '100%',
@@ -976,22 +976,23 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                                     const isActiveTemplate = Number(template.id) === Number(templateId);
                                     const isDefaultTemplate = Number(template.id) === Number(defaultTemplateId);
                                     return (
-                                    <div key={template.id} style={{
-                                        border: isActiveTemplate ? '2px solid #10B981' : '1px solid #e5e7eb',
-                                        borderRadius: '8px',
-                                        overflow: 'hidden',
-                                        opacity: isPreviewBusy ? 0.5 : 1,
-                                        pointerEvents: isPreviewBusy ? 'none' : 'auto',
-                                        boxShadow: isActiveTemplate ? '0 0 0 2px rgba(16, 185, 129, 0.15)' : 'none',
-                                    }}>
-                                        <TemplateCard
-                                            template={template}
-                                            isSelected={isActiveTemplate}
-                                            isDefault={isDefaultTemplate}
-                                            onClick={handleTemplateSelect}
-                                        />
-                                    </div>
-                                )})
+                                        <div key={template.id} style={{
+                                            border: isActiveTemplate ? '2px solid #10B981' : '1px solid #e5e7eb',
+                                            borderRadius: '8px',
+                                            overflow: 'hidden',
+                                            opacity: isPreviewBusy ? 0.5 : 1,
+                                            pointerEvents: isPreviewBusy ? 'none' : 'auto',
+                                            boxShadow: isActiveTemplate ? '0 0 0 2px rgba(16, 185, 129, 0.15)' : 'none',
+                                        }}>
+                                            <TemplateCard
+                                                template={template}
+                                                isSelected={isActiveTemplate}
+                                                isDefault={isDefaultTemplate}
+                                                onClick={handleTemplateSelect}
+                                            />
+                                        </div>
+                                    )
+                                })
                             ) : (
                                 <p style={{ gridColumn: '1 / -1', textAlign: 'center', color: '#6b7280', padding: '40px 0' }}>
                                     No templates found.

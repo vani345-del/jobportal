@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
@@ -86,6 +86,8 @@ export default function JobDetailsPage() {
     const [isOpeningCoverLetter, setIsOpeningCoverLetter] = useState(false);
     const [existingResumeId, setExistingResumeId] = useState<number | null>(null);
     const [existingCoverLetterId, setExistingCoverLetterId] = useState<number | null>(null);
+    // Track which job ID we last checked so save/unsave doesn't re-trigger the check
+    const lastCheckedJobIdRef = useRef<number | null>(null);
 
     // Always start details view from top on route change.
     useEffect(() => {
@@ -199,37 +201,36 @@ export default function JobDetailsPage() {
     }, [selectedJob, myJobs]);
 
     // Check for existing tailored resume and cover letter for this job
+    // Only re-run when the actual job ID changes, not on every myJobs update
     useEffect(() => {
         if (!selectedJob) return;
         const rawJobId = Number(selectedJob.id);
         if (!rawJobId) return;
 
+        // Guard: skip if we already ran for this job ID
+        if (lastCheckedJobIdRef.current === rawJobId) return;
+        lastCheckedJobIdRef.current = rawJobId;
+
+        let isMounted = true;
+
         const checkExisting = async () => {
             try {
                 const token = await getToken();
-                if (!token) return;
+                if (!token || !isMounted) return;
 
                 const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
                 const link = selectedJob.job_link || selectedJob.jobLink || '';
                 const title = selectedJob.job_title || selectedJob.jobTitle || '';
                 const company = selectedJob.company?.company_name || selectedJob.company_name || '';
 
-                let trackedEntry = myJobs.find(j => {
+                // Use current myJobs from store without adding it as a dep
+                const currentMyJobs = myJobs;
+                const trackedEntry = currentMyJobs.find(j => {
                     if (apiId && j.apiJobId && j.apiJobId === apiId) return true;
                     if (link && j.jobLink && j.jobLink === link) return true;
                     if (j.jobTitle === title && j.companyName === company) return true;
                     return false;
                 });
-
-                // If no tracked entry yet, ensure one exists so we can look up cover letters
-                if (!trackedEntry) {
-                    try {
-                        const ensured = await dispatch(ensureJobTracking({ jobId: rawJobId, token })).unwrap();
-                        if (ensured?.id) trackedEntry = ensured;
-                    } catch {
-                        // non-blocking
-                    }
-                }
 
                 const trackedJobId = trackedEntry?.id ? Number(trackedEntry.id) : null;
 
@@ -239,6 +240,8 @@ export default function JobDetailsPage() {
                         ? coverLettersApi.fetchExistingByJob(trackedJobId, token)
                         : Promise.resolve(null),
                 ]);
+
+                if (!isMounted) return;
 
                 if (resumeRes.status === 'fulfilled' && resumeRes.value?.data?.data?.exists) {
                     setExistingResumeId(resumeRes.value.data.data.resume?.id ?? null);
@@ -258,9 +261,9 @@ export default function JobDetailsPage() {
 
         checkExisting();
 
-        window.addEventListener('focus', checkExisting);
-        return () => window.removeEventListener('focus', checkExisting);
-    }, [selectedJob, myJobs, getToken]);
+        return () => { isMounted = false; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedJob?.id, getToken]);
 
     // Get current job status with priority
     const getJobStatus = (): 'saved' | 'applied' | 'interviewed' | 'offered' | 'rejected' | null => {
@@ -322,8 +325,6 @@ export default function JobDetailsPage() {
                     setIsBookmarked(false);
                     await dispatch(deleteJobTracking({ jobId: trackedJob.id, token })).unwrap();
                     showToast('Job removed from saved list', 'success');
-                    // Refresh myJobs to stay in sync
-                    dispatch(fetchMyJobs({ token }));
                 }
             } else {
                 setIsBookmarked(true);
@@ -369,8 +370,6 @@ export default function JobDetailsPage() {
                     }
                 }
                 showToast('Job saved successfully', 'success');
-                // Refresh myJobs to stay in sync
-                dispatch(fetchMyJobs({ token }));
             }
         } catch (error: any) {
             setIsBookmarked(wasBookmarked);
