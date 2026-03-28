@@ -898,10 +898,10 @@ export default function ProfilePage() {
                                         </button>
                                     }
                                 >
-                                    <div className="space-y-4">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div className="space-y-3">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                             <div>
-                                                <p className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold mb-2">GitHub URL</p>
+                                                <p className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold mb-1">GitHub URL</p>
                                                 {(() => {
                                                     const githubUrl = profile?.github_url || profile?.githubUrl || '';
                                                     return (
@@ -921,7 +921,7 @@ export default function ProfilePage() {
                                                 })()}
                                             </div>
                                             <div>
-                                                <p className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold mb-2">LinkedIn URL</p>
+                                                <p className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold mb-1">LinkedIn URL</p>
                                                 {(() => {
                                                     const linkedinUrl = profile?.linkedin_url || profile?.linkedinUrl || '';
                                                     return (
@@ -1016,7 +1016,7 @@ export default function ProfilePage() {
                                                 <Plus strokeWidth={3} size={20} />
                                             </button>
                                         </div>
-                                        <div className="space-y-4">
+                                        <div className="space-y-3">
                                             {experiences.map((exp: any) => {
                                                 // Calculate duration
                                                 const startDateRaw = exp.startDate || exp.start_date;
@@ -1136,7 +1136,7 @@ export default function ProfilePage() {
                                                 <Plus strokeWidth={3} size={20} />
                                             </button>
                                         </div>
-                                        <div className="space-y-4">
+                                        <div className="space-y-3">
                                             {educations.map((edu: any) => {
                                                 const startDateRaw = edu.startDate || edu.start_date;
                                                 const endDateRaw = edu.endDate || edu.end_date;
@@ -1204,7 +1204,7 @@ export default function ProfilePage() {
                                                 <Plus strokeWidth={3} size={20} />
                                             </button>
                                         </div>
-                                        <div className="space-y-4">
+                                        <div className="space-y-3">
                                             {projects.map((project: any) => {
                                                 const startDateRaw = project.startDate || project.start_date;
                                                 const endDateRaw = project.endDate || project.end_date;
@@ -1320,7 +1320,7 @@ export default function ProfilePage() {
                                                 <Plus strokeWidth={3} size={20} />
                                             </button>
                                         </div>
-                                        <div className="space-y-4">
+                                        <div className="space-y-3">
                                             {certifications.map((cert) => {
                                                 const issueDate = new Date(cert.issue_date);
                                                 const expiryDate = cert.expiry_date ? new Date(cert.expiry_date) : null;
@@ -1393,7 +1393,7 @@ export default function ProfilePage() {
                                                 <Plus strokeWidth={3} size={20} />
                                             </button>
                                         </div>
-                                        <div className="space-y-4">
+                                        <div className="space-y-3">
                                             {publications.map((pub) => {
                                                 const issueDate = pub.issue_date ? new Date(pub.issue_date) : null;
 
@@ -1459,7 +1459,7 @@ export default function ProfilePage() {
                             </div>{/* end left column */}
 
                             {/* -- RIGHT SIDEBAR ----------------------------------- */}
-                            <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-6 self-start flex flex-col gap-4">
+                            <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-24 self-start flex flex-col gap-4 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
 
                                 {/* PRO Tips Card */}
                                 <div className="bg-gradient-to-br from-[#F0FDF4] to-[#DCFCE7] rounded-2xl border border-[#BBF7D0] shadow-sm p-4">
