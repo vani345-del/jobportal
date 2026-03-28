@@ -95,29 +95,6 @@ export default function JobDetailsPage() {
         myJobs,
     ) : undefined;
 
-    // DEBUG: temporary log to diagnose details page matching
-    if (typeof window !== 'undefined' && selectedJob && myJobs.length > 0) {
-        console.log('[JobDetails DEBUG]', {
-            jobApiId: selectedJob.api_job_id || selectedJob.apiJobId || '',
-            jobLink: (selectedJob.job_link || selectedJob.jobLink || '').substring(0, 80),
-            jobTitle: selectedJob.job_title || selectedJob.jobTitle || '',
-            company: selectedJob.company?.company_name || selectedJob.company_name || '',
-            currentTrackedJob: currentTrackedJob ? {
-                id: currentTrackedJob.id,
-                apiJobId: currentTrackedJob.apiJobId,
-                resumeId: currentTrackedJob.optimizedResumeId,
-                clId: currentTrackedJob.coverLetterId,
-                title: currentTrackedJob.jobTitle,
-                company: currentTrackedJob.companyName,
-            } : 'NOT FOUND',
-            myJobsCount: myJobs.length,
-            allTracked: myJobs.map(j => ({
-                id: j.id, apiJobId: j.apiJobId, title: j.jobTitle, company: j.companyName,
-                resumeId: j.optimizedResumeId, clId: j.coverLetterId,
-            })),
-        });
-    }
-
     // Always start details view from top on route change.
     useEffect(() => {
         window.scrollTo(0, 0);
@@ -518,8 +495,9 @@ export default function JobDetailsPage() {
         if (!selectedJob || isOpeningCoverLetter) return;
 
         // If cover letter already exists, navigate directly to the editor
-        if (currentTrackedJob?.coverLetterId) {
-            navigate(`/cover-letters/editor/${currentTrackedJob.coverLetterId}`);
+        const existingClId = currentTrackedJob?.coverLetterId || (selectedJob as any)?.coverLetterId;
+        if (existingClId) {
+            navigate(`/cover-letters/editor/${existingClId}`);
             return;
         }
 
@@ -612,8 +590,9 @@ export default function JobDetailsPage() {
         if (!selectedJob) return;
 
         // If resume already exists, navigate directly to the editor
-        if (currentTrackedJob?.optimizedResumeId) {
-            navigate(`/resume-builder/editor/${currentTrackedJob.optimizedResumeId}`);
+        const existingResumeId = currentTrackedJob?.optimizedResumeId || (selectedJob as any)?.optimizedResumeId;
+        if (existingResumeId) {
+            navigate(`/resume-builder/editor/${existingResumeId}`);
             return;
         }
 
@@ -771,8 +750,8 @@ export default function JobDetailsPage() {
                                 isBookmarked={isBookmarked}
                                 isCoverLetterLoading={isOpeningCoverLetter}
                                 jobStatus={getJobStatus()}
-                                optimizedResumeId={currentTrackedJob?.optimizedResumeId}
-                                coverLetterId={currentTrackedJob?.coverLetterId}
+                                optimizedResumeId={currentTrackedJob?.optimizedResumeId || (selectedJob as any)?.optimizedResumeId || null}
+                                coverLetterId={currentTrackedJob?.coverLetterId || (selectedJob as any)?.coverLetterId || null}
                             />
                         </motion.div>
 

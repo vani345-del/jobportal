@@ -35,7 +35,7 @@ describe('Property 6: Frontend passes numeric id to API', () => {
                     const mockJob = { id: Number(id), job_title: 'Engineer' };
                     mockedAxios.get = vi.fn().mockResolvedValue({ data: { job: mockJob } });
 
-                    await store.dispatch(fetchJobById(id) as any);
+                    await store.dispatch(fetchJobById({ id }) as any);
 
                     expect(mockedAxios.get).toHaveBeenCalledTimes(1);
                     const calledUrl: string = (mockedAxios.get as any).mock.calls[0][0];
@@ -57,7 +57,7 @@ describe('Property 6: Frontend passes numeric id to API', () => {
                     const store = makeStore();
                     mockedAxios.get = vi.fn().mockResolvedValue({ data: { job: { id: Number(id) } } });
 
-                    await store.dispatch(fetchJobById(id) as any);
+                    await store.dispatch(fetchJobById({ id }) as any);
 
                     const calledUrl: string = (mockedAxios.get as any).mock.calls[0][0];
                     expect(calledUrl).not.toContain('NaN');
@@ -76,7 +76,7 @@ describe('Property 6: Frontend passes numeric id to API', () => {
                     const store = makeStore();
                     mockedAxios.get = vi.fn().mockResolvedValue({ data: { job: { id: Number(id) } } });
 
-                    await store.dispatch(fetchJobById(id) as any);
+                    await store.dispatch(fetchJobById({ id }) as any);
 
                     const calledUrl: string = (mockedAxios.get as any).mock.calls[0][0];
                     expect(calledUrl).toContain(id);
