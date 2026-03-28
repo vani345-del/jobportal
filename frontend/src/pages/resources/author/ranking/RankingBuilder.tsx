@@ -9,7 +9,6 @@ import {
   fetchAuthorRankingById,
   type CreateRankingPayload, type RankingItemPayload,
 } from '../../services/authorService';
-import { getApiUrl, API_ENDPOINTS } from '../../../../config/api';
 import {
   GripVertical, ArrowUp, ArrowDown, X, Search,
   Plus, Building2,

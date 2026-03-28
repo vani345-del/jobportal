@@ -589,7 +589,9 @@ export default function ProfilePage() {
     };
 
     const aboutText = profile?.about || '';
-    // About is always from cp.users.about — never fall back to resume about
+    // About is always from cp.users.about — fall back to default resume about for display only
+    const defaultResumeAbout = ((profile as any)?.resumes?.find((resume: any) => resume?.is_default)?.about) || '';
+    const displayAboutText = aboutText || defaultResumeAbout;
 
     const profileSkills = ((profile as any)?.resumes?.find((resume: any) => resume?.is_default)?.profile_skills
         ?? (profile as any)?.resumes?.[0]?.profile_skills) || [];
