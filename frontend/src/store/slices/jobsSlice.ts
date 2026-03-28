@@ -207,9 +207,11 @@ export const fetchJobsByCompany = createAsyncThunk(
     },
 );
 
-export const fetchJobById = createAsyncThunk('jobs/fetchById', async (id: string, { rejectWithValue }) => {
+export const fetchJobById = createAsyncThunk('jobs/fetchById', async ({ id, token }: { id: string; token?: string | null }, { rejectWithValue }) => {
     try {
-        const response = await axios.get(`${API_URL}/jobs/${id}`);
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const response = await axios.get(`${API_URL}/jobs/${id}`, { headers });
         return response.data;
     } catch (error: any) {
         return rejectWithValue(error.response?.data?.message || 'Failed to fetch job');
@@ -413,7 +415,15 @@ const jobsSlice = createSlice({
         });
         builder.addCase(fetchJobById.fulfilled, (state, action) => {
             state.selectedJobStatus = 'succeeded';
-            state.selectedJob = action.payload.job || action.payload;
+            const job = action.payload.job || action.payload;
+            // Attach artifact IDs from the enriched response
+            if (action.payload.optimizedResumeId !== undefined) {
+                job.optimizedResumeId = action.payload.optimizedResumeId;
+            }
+            if (action.payload.coverLetterId !== undefined) {
+                job.coverLetterId = action.payload.coverLetterId;
+            }
+            state.selectedJob = job;
         });
         builder.addCase(fetchJobById.rejected, (state, action) => {
             state.selectedJobStatus = 'failed';

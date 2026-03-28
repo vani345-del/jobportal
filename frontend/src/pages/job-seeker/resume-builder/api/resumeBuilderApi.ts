@@ -371,6 +371,16 @@ export const resumeBuilderApi = {
         );
     },
 
+    downloadManualFile: async (id: number, token: string) => {
+        return await resumeApi.get(
+            `${API_URL}/resume-builder/resumes/${id}/download/file`,
+            {
+                responseType: 'blob',
+                headers: { Authorization: `Bearer ${token}` },
+            }
+        );
+    },
+
     downloadDOCX: async (id: number, token: string, font?: string) => {
         return await resumeApi.post(
             `${API_URL}/resume-builder/resumes/${id}/download/docx`,

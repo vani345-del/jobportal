@@ -24,6 +24,7 @@ import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
 
 // Helper function to determine resume status
 const getResumeStatus = (resume: Resume): 'Active' | 'Tailored' | 'Completed' | 'Draft' => {
+    if (resume.is_manual) return 'Completed';
     if (resume.is_default) return 'Active';
     if (resume.status === 'completed' || resume.status === 'downloaded') return 'Completed';
     if (resume.completeness_percent >= 100) return 'Tailored';
@@ -101,7 +102,7 @@ interface DeleteConfirmModalProps {
 
 function DeleteConfirmModal({ resumeName, onConfirm, onCancel, isDeleting }: DeleteConfirmModalProps) {
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/20 p-4">
             <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
                 <div className="flex items-center gap-3 mb-4">
                     <div className="p-3 bg-red-100 rounded-full">
@@ -110,7 +111,7 @@ function DeleteConfirmModal({ resumeName, onConfirm, onCancel, isDeleting }: Del
                     <h3 className="text-lg font-bold text-gray-900">Delete Resume</h3>
                 </div>
                 <p className="text-gray-600 mb-6">
-                    Are you sure you want to delete "<span className="font-semibold">{resumeName}</span>"? This action cannot be undone.
+                    Are you sure you want to delete "<span className="font-semibold truncate inline-block max-w-[250px] align-bottom" title={resumeName}>{resumeName}</span>"? This action cannot be undone.
                 </p>
                 <div className="flex gap-3 justify-end">
                     <button
@@ -191,9 +192,18 @@ export default function ResumeBuilder() {
             const token = await getToken();
             if (!token) return;
             if (resume.is_manual) {
-                // Uploaded resume — open pdf_path in new tab
+                // Uploaded resume — download via backend proxy
                 if (resume.pdf_path) {
-                    window.open(resume.pdf_path, '_blank');
+                    const response = await resumeBuilderApi.downloadManualFile(resume.id, token);
+                    const blob = new Blob([response.data], { type: 'application/pdf' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = resume.file_name || 'Resume.pdf';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
                 } else {
                     setSuccessMessage('No downloadable file found for this resume.');
                     setTimeout(() => setSuccessMessage(null), 3000);
@@ -251,9 +261,18 @@ export default function ResumeBuilder() {
         .filter((resume) => {
             // Always exclude version resumes
             if (resume.is_version) return false;
-            // Search by file name
+            // Show only completed/saved resumes
+            const st = (resume.status || '').toLowerCase();
+            if (resume.is_manual) {
+                // Manual uploads: show completed or saved
+                if (st !== 'completed' && st !== 'saved' && st !== 'downloaded') return false;
+            } else {
+                // Builder resumes: show completed/downloaded
+                if (st !== 'completed' && st !== 'downloaded') return false;
+            }
+            // Search by file name or headline
             const searchLower = searchQuery.toLowerCase();
-            const fileName = resume.file_name?.toLowerCase() || '';
+            const fileName = (resume.file_name || resume.headline || '').toLowerCase();
             return fileName.includes(searchLower);
         })
         .filter((resume) => {
@@ -653,7 +672,9 @@ export default function ResumeBuilder() {
                                         const displayScore = hasAtsScore ? (resume.ats_score as number) : (resume.completeness_percent || 0);
                                         const scoreKind = hasAtsScore ? 'ATS Score' : 'Completed';
                                         const atsLabel = getAtsLabel(displayScore);
-                                        const displayName = resume.file_name || 'Untitled Resume';
+                                        const displayName = resume.file_name
+                                            ? resume.file_name.replace(/^.*[\\/]/, '').replace(/\.[^/.]+$/, '') || 'Untitled Resume'
+                                            : resume.headline || 'Untitled Resume';
 
                                         return (
                                             <tr key={resume.id} className="group hover:bg-gray-50 transition-colors">
@@ -664,11 +685,10 @@ export default function ResumeBuilder() {
                                                         </div>
                                                         <div className="min-w-0 flex-1">
                                                             <div
-                                                                className={`font-semibold text-gray-900 md:text-base transition-colors line-clamp-2 break-words ${
-                                                                    !resume.is_manual
-                                                                        ? 'group-hover:text-[#00A36C] cursor-pointer'
-                                                                        : 'cursor-default'
-                                                                }`}
+                                                                className={`font-semibold text-gray-900 md:text-base transition-colors line-clamp-2 break-words ${!resume.is_manual
+                                                                    ? 'group-hover:text-[#00A36C] cursor-pointer'
+                                                                    : 'cursor-default'
+                                                                    }`}
                                                                 onClick={() => !resume.is_manual && handleEdit(resume.id)}
                                                                 title={displayName}
                                                             >

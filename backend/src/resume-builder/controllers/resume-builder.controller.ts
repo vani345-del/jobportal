@@ -122,7 +122,11 @@ export class ResumeBuilderController {
 
             const user = await this.usersService.findByClerkId(clerkUserId);
             if (!user) {
-                throw new NotFoundException('User not found');
+                // New user — return empty list instead of 404
+                return {
+                    success: true,
+                    data: [],
+                };
             }
 
             const resumes = await this.resumeBuilderService.getUserResumes(user.id);
@@ -141,6 +145,7 @@ export class ResumeBuilderController {
                     template_id: resume.template_id,
                     version: resume.version,
                     status: resume.status || 'draft',
+                    pdf_path: resume.pdf_path ?? null,
                     ats_score: resume.ats_score ?? null,
                     ats_last_scanned_on: resume.ats_last_scanned_on ?? null,
                     created_at: resume.created_on,
@@ -550,6 +555,58 @@ export class ResumeBuilderController {
                 throw error;
             }
             throw new InternalServerErrorException('Failed to download PDF');
+        }
+    }
+
+    /**
+     * Download a manual (uploaded) resume file by proxying from its stored pdf_path URL.
+     * GET /api/resume-builder/resumes/:id/download/file
+     */
+    @Get(':id/download/file')
+    async downloadManualFile(
+        @Param('id', ParseIntPipe) id: number,
+        @Req() req: any,
+        @Res() res: Response,
+    ) {
+        try {
+            const clerkUserId = req.user?.sub;
+            if (!clerkUserId) {
+                throw new UnauthorizedException('User not authenticated');
+            }
+
+            const user = await this.usersService.findByClerkId(clerkUserId);
+            if (!user) {
+                throw new NotFoundException('User not found');
+            }
+
+            const resume = await this.resumeBuilderService.getResumeById(user.id, id);
+            if (!resume.pdf_path) {
+                throw new NotFoundException('No downloadable file found for this resume');
+            }
+
+            // Fetch the file from the stored URL (Cloudinary)
+            const axios = await import('axios');
+            const upstream = await axios.default.get(resume.pdf_path, { responseType: 'arraybuffer' });
+
+            const contentType = upstream.headers['content-type'] || 'application/pdf';
+            const filenameBase = sanitizeFilenameBase(resume.file_name || 'resume');
+            const ext = contentType.includes('pdf') ? '.pdf' : contentType.includes('word') ? '.docx' : '';
+            const filename = `${filenameBase}${ext}`;
+
+            const buffer = Buffer.from(upstream.data);
+
+            res.set({
+                'Content-Type': contentType,
+                'Content-Disposition': `attachment; filename="${filename}"`,
+                'Content-Length': String(buffer.length),
+            });
+
+            res.send(buffer);
+        } catch (error) {
+            if (error instanceof HttpException) {
+                throw error;
+            }
+            throw new InternalServerErrorException('Failed to download file');
         }
     }
 

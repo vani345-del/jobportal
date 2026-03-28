@@ -142,6 +142,65 @@ export class JobsService {
     }
   }
 
+  /**
+   * Enrich job search results with optimizedResumeId and coverLetterId
+   * by looking up the user's tracked jobs (cp.jobs) and their linked resumes/cover letters.
+   */
+  private async enrichJobsWithArtifactIds(jobs: any[], userId: number): Promise<void> {
+    try {
+      // Collect all api_job_ids from the search results
+      const apiJobIds = jobs
+        .map(j => j.apiJobId)
+        .filter((id): id is string => !!id);
+
+      if (apiJobIds.length === 0) return;
+
+      // Single query: get tracked job IDs + latest resume ID + latest cover letter ID
+      // for each api_job_id belonging to this user
+      const rows = await this.dataSource.query(`
+        SELECT
+          tj.api_job_id,
+          tj.id AS tracked_job_id,
+          (
+            SELECT r.id FROM cp.resumes r
+            WHERE r.job_id = tj.id AND r.is_version = false AND r.is_manual = false
+            ORDER BY r.updated_on DESC LIMIT 1
+          ) AS optimized_resume_id,
+          (
+            SELECT cl.id FROM cp.cover_letters cl
+            WHERE cl.job_id = tj.id AND cl.status IN ('draft','saved','completed','downloaded')
+            ORDER BY cl.updated_on DESC LIMIT 1
+          ) AS cover_letter_id
+        FROM cp.jobs tj
+        WHERE tj.user_id = $1
+          AND tj.api_job_id = ANY($2)
+      `, [userId, apiJobIds]);
+
+      if (!rows?.length) return;
+
+      // Build lookup map: api_job_id → { optimizedResumeId, coverLetterId }
+      const artifactMap = new Map<string, { optimizedResumeId: number | null; coverLetterId: number | null }>();
+      for (const row of rows) {
+        if (row.api_job_id && !artifactMap.has(row.api_job_id)) {
+          artifactMap.set(row.api_job_id, {
+            optimizedResumeId: row.optimized_resume_id ? Number(row.optimized_resume_id) : null,
+            coverLetterId: row.cover_letter_id ? Number(row.cover_letter_id) : null,
+          });
+        }
+      }
+
+      // Attach to jobs
+      for (const job of jobs) {
+        const artifacts = job.apiJobId ? artifactMap.get(job.apiJobId) : undefined;
+        job.optimizedResumeId = artifacts?.optimizedResumeId || null;
+        job.coverLetterId = artifacts?.coverLetterId || null;
+      }
+    } catch (error) {
+      this.logger.warn('Failed to enrich jobs with artifact IDs:', error.message);
+      // Non-critical — don't break the search results
+    }
+  }
+
   constructor(
     @InjectRepository(Company)
     private companyRepository: Repository<Company>,
@@ -450,6 +509,39 @@ export class JobsService {
       `Marked ${result.affected || 0} jobs as inactive (older than ${daysOld} days)`,
     );
     return result.affected || 0;
+  }
+
+  /**
+   * Get optimizedResumeId and coverLetterId for a job by api_job_id and user
+   */
+  async getJobArtifactsByApiJobId(userId: number, apiJobId: string): Promise<{ optimizedResumeId: number | null; coverLetterId: number | null }> {
+    try {
+      const row = await this.dataSource.query(`
+        SELECT
+          (
+            SELECT r.id FROM cp.resumes r
+            JOIN cp.jobs tj ON r.job_id = tj.id
+            WHERE tj.user_id = $1 AND tj.api_job_id = $2
+              AND r.is_version = false AND r.is_manual = false
+            ORDER BY r.updated_on DESC LIMIT 1
+          ) AS optimized_resume_id,
+          (
+            SELECT cl.id FROM cp.cover_letters cl
+            JOIN cp.jobs tj ON cl.job_id = tj.id
+            WHERE tj.user_id = $1 AND tj.api_job_id = $2
+              AND cl.status IN ('draft','saved','completed','downloaded')
+            ORDER BY cl.updated_on DESC LIMIT 1
+          ) AS cover_letter_id
+      `, [userId, apiJobId]);
+
+      return {
+        optimizedResumeId: row?.[0]?.optimized_resume_id ? Number(row[0].optimized_resume_id) : null,
+        coverLetterId: row?.[0]?.cover_letter_id ? Number(row[0].cover_letter_id) : null,
+      };
+    } catch (error) {
+      this.logger.warn('Failed to get job artifacts:', error.message);
+      return { optimizedResumeId: null, coverLetterId: null };
+    }
   }
 
   /**
@@ -784,88 +876,88 @@ export class JobsService {
         null;
 
       return ({
-      // Job fields - map snake_case to camelCase
-      // Prioritize raw_job_pk (serial ID) or id from the table
-      id: row.raw_job_pk || row.id || row.job_id,
-      rawJobPk: row.raw_job_pk,
-      apiJobId: row.api_job_id,
-      jobLink: row.job_link,
-      jobTitle: row.job_title,
-      jobDescription: row.job_description,
-      experienceYears: row.experience_years,
-      postDate: row.post_date,
-      lastDate: row.last_date,
-      city: row.city,
-      state: row.state,
-      country: row.country,
-      salaryMin: row.salary_min,
-      salaryMax: row.salary_max,
-      salaryCurrency: row.salary_currency,
-      salaryType: row.salary_type,
-      skills: row.skills || [],
-      jobWorkMode: row.job_work_mode,
-      jobLevel: row.job_level,
-      jobDomain: row.job_domain,
-      jobSubDomain: row.job_sub_domain,
-      workAuthorization: row.work_authorization,
-      sponsorship: row.sponsorship,
-      easyApply: row.easy_apply,
-      jobBenefits: row.job_benefits,
-      requirements: row.requirements,
-      responsibilities: row.responsibilities,
-      educationQualification: row.education_qualification,
-      shiftSchedule: row.shift_schedule,
-      securityClearance: row.security_clearance,
-      travelRequirement: row.travel_requirement,
+        // Job fields - map snake_case to camelCase
+        // Prioritize raw_job_pk (serial ID) or id from the table
+        id: row.raw_job_pk || row.id || row.job_id,
+        rawJobPk: row.raw_job_pk,
+        apiJobId: row.api_job_id,
+        jobLink: row.job_link,
+        jobTitle: row.job_title,
+        jobDescription: row.job_description,
+        experienceYears: row.experience_years,
+        postDate: row.post_date,
+        lastDate: row.last_date,
+        city: row.city,
+        state: row.state,
+        country: row.country,
+        salaryMin: row.salary_min,
+        salaryMax: row.salary_max,
+        salaryCurrency: row.salary_currency,
+        salaryType: row.salary_type,
+        skills: row.skills || [],
+        jobWorkMode: row.job_work_mode,
+        jobLevel: row.job_level,
+        jobDomain: row.job_domain,
+        jobSubDomain: row.job_sub_domain,
+        workAuthorization: row.work_authorization,
+        sponsorship: row.sponsorship,
+        easyApply: row.easy_apply,
+        jobBenefits: row.job_benefits,
+        requirements: row.requirements,
+        responsibilities: row.responsibilities,
+        educationQualification: row.education_qualification,
+        shiftSchedule: row.shift_schedule,
+        securityClearance: row.security_clearance,
+        travelRequirement: row.travel_requirement,
 
-      // Role and industry from stored procedure
-      role: row.role,
-      industry: (() => {
-        const raw = row.industry ?? row.industry_id ?? '';
-        if (industryMap && raw !== '') {
-          const asNum = Number(raw);
-          if (!isNaN(asNum) && industryMap.has(asNum)) return industryMap.get(asNum)!;
-        }
-        return String(raw);
-      })(),
-      industryId: row.industry_id,
-      jobCategoryId: row.job_category_id,
-      jobRoleId: row.job_role_id,
+        // Role and industry from stored procedure
+        role: row.role,
+        industry: (() => {
+          const raw = row.industry ?? row.industry_id ?? '';
+          if (industryMap && raw !== '') {
+            const asNum = Number(raw);
+            if (!isNaN(asNum) && industryMap.has(asNum)) return industryMap.get(asNum)!;
+          }
+          return String(raw);
+        })(),
+        industryId: row.industry_id,
+        jobCategoryId: row.job_category_id,
+        jobRoleId: row.job_role_id,
 
-      // User interaction fields
-      viewed: row.viewed,
-      saved: row.saved,
-      applied: row.applied,
-      liked: row.liked,
-      lastViewedDate: row.last_viewed_date,
-      savedDate: row.saved_date,
-      appliedDate: row.applied_date,
+        // User interaction fields
+        viewed: row.viewed,
+        saved: row.saved,
+        applied: row.applied,
+        liked: row.liked,
+        lastViewedDate: row.last_viewed_date,
+        savedDate: row.saved_date,
+        appliedDate: row.applied_date,
 
-      // Matching fields
-      technical: row.technical,
-      matchScore: row.match_score ? parseFloat(String(row.match_score).replace('%', '')) : null,
-      matchBand: row.match_band,
+        // Matching fields
+        technical: row.technical,
+        matchScore: row.match_score ? parseFloat(String(row.match_score).replace('%', '')) : null,
+        matchBand: row.match_band,
 
-      // Status and timestamps
-      status: row.status,
-      featured: row.featured,
-      updatedOn: row.updated_on,
-      createdOn: row.created_on,
-      companyLogoUrl: resolvedLogoUrl,
-      company_logo_url: resolvedLogoUrl,
+        // Status and timestamps
+        status: row.status,
+        featured: row.featured,
+        updatedOn: row.updated_on,
+        createdOn: row.created_on,
+        companyLogoUrl: resolvedLogoUrl,
+        company_logo_url: resolvedLogoUrl,
 
-      // Nested company object
-      company: {
-        id: row.company_id,
-        companyName: row.company_name,
-        logoUrl: resolvedLogoUrl,
-        logo_url: resolvedLogoUrl,
-        companySize: row.company_size?.toString() || '',
-        companyIndustry: row.company_industry,
-        website: row.website,
-        description: row.about_company || '',
-      },
-    });
+        // Nested company object
+        company: {
+          id: row.company_id,
+          companyName: row.company_name,
+          logoUrl: resolvedLogoUrl,
+          logo_url: resolvedLogoUrl,
+          companySize: row.company_size?.toString() || '',
+          companyIndustry: row.company_industry,
+          website: row.website,
+          description: row.about_company || '',
+        },
+      });
     });
 
     // Calculate pagination metadata
@@ -958,6 +1050,11 @@ export class JobsService {
       );
 
       await this.enrichMissingLogosInJobs(response.jobs);
+
+      // Enrich jobs with optimizedResumeId and coverLetterId for the authenticated user
+      if (userId && response.jobs.length > 0) {
+        await this.enrichJobsWithArtifactIds(response.jobs, userId);
+      }
 
       return {
         success: true,

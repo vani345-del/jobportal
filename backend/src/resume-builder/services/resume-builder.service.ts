@@ -96,7 +96,7 @@ export class ResumeBuilderService {
      */
     async getUserResumes(userId: number): Promise<Resume[]> {
         return this.resumeRepo.find({
-            where: { user_id: userId, is_version: false, is_manual: false },
+            where: { user_id: userId, is_version: false },
             relations: ['user', 'experiences', 'profile_skills', 'profile_skills.skill'],
             order: { updated_on: 'DESC' },
         });

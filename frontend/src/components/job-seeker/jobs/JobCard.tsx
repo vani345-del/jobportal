@@ -17,6 +17,7 @@ import { useNavigate } from "react-router-dom";
 import type { AppDispatch } from "../../../store";
 import { saveJob, unsaveJob } from "../../../store/slices/jobsSlice";
 import { fetchMyJobs, selectMyJobs, selectMyJobsStatus, createJobTracking, ensureJobTracking, updateJobStatus } from "../../../store/slices/myJobsSlice";
+import { getTrackedJob as matchTrackedJob } from '../../../utils/getTrackedJob';
 import { normalizeLogoUrl } from "../../../lib/logoUrl";
 import { useToast } from "../../../context/ToastContext";
 import { encodeId } from '../../../utils/idEncoder';
@@ -35,6 +36,13 @@ export default function JobCard({ job }: JobCardProps) {
         if (!job || isOpeningCoverLetter) return;
 
         setIsOpeningCoverLetter(true);
+
+        // Check direct artifact ID from search results first (most reliable)
+        if (job.coverLetterId) {
+            navigate(`/cover-letters/editor/${job.coverLetterId}`);
+            setIsOpeningCoverLetter(false);
+            return;
+        }
 
         // Always fetch fresh myJobs data to get the latest coverLetterId
         let tracked: ReturnType<typeof getTrackedJob> | undefined;
@@ -106,6 +114,13 @@ export default function JobCard({ job }: JobCardProps) {
 
         setIsOpeningResume(true);
 
+        // Check direct artifact ID from search results first (most reliable)
+        if (job.optimizedResumeId) {
+            navigate(`/resume-builder/editor/${job.optimizedResumeId}`);
+            setIsOpeningResume(false);
+            return;
+        }
+
         // Always fetch fresh myJobs data to get the latest optimizedResumeId
         let tracked: ReturnType<typeof getTrackedJob> | undefined;
         try {
@@ -150,15 +165,18 @@ export default function JobCard({ job }: JobCardProps) {
     const jobLink = job.job_link || job.jobLink || '';
     const jobTitle = job.role || job.job_title || job.jobTitle || '';
 
-    const getTrackedJob = (jobsList = myJobs) => jobsList.find(j => {
-        if (jobApiId && j.apiJobId && j.apiJobId === jobApiId) return true;
-        if (jobLink && j.jobLink && j.jobLink === jobLink) return true;
-        if (j.jobTitle === jobTitle && j.companyName === rawCompanyName) return true;
-        return false;
-    });
+    const getTrackedJob = (jobsList = myJobs) => matchTrackedJob(
+        { jobApiId, jobLink, jobTitle, rawCompanyName },
+        jobsList,
+    );
 
     // After myJobs has loaded, treat it as the single source of truth for bookmark state.
     const trackedJob = getTrackedJob();
+
+    // Use direct artifact IDs from search results (most reliable), fall back to trackedJob matching
+    const effectiveResumeId = job.optimizedResumeId || trackedJob?.optimizedResumeId || null;
+    const effectiveCoverLetterId = job.coverLetterId || trackedJob?.coverLetterId || null;
+
     const isAlreadySaved = myJobsStatus === 'idle' ? !!job.saved : !!trackedJob?.saved;
 
     const [isSaved, setIsSaved] = useState<boolean>(isAlreadySaved);
@@ -173,21 +191,7 @@ export default function JobCard({ job }: JobCardProps) {
         setIsSaved(isAlreadySaved);
     }, [isAlreadySaved, isApplying]);
 
-    // Ensure myJobs are loaded so tracked job data (coverLetterId, optimizedResumeId) is available
-    useEffect(() => {
-        if (myJobsStatus === 'idle') {
-            (async () => {
-                try {
-                    const token = await getToken();
-                    if (token) {
-                        dispatch(fetchMyJobs({ token }));
-                    }
-                } catch {
-                    // silent — non-critical
-                }
-            })();
-        }
-    }, [myJobsStatus, dispatch, getToken]);
+
 
     // Real ATS score from SP matchScore (0-100); fallback to 0 if not available
     const score = typeof job.matchScore === 'number' ? Math.round(job.matchScore) : 0;
@@ -546,7 +550,7 @@ export default function JobCard({ job }: JobCardProps) {
                                 className={`h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 transition-all ${isOpeningResume ? 'cursor-wait opacity-70' : 'hover:bg-purple-50'}`}
                             >
                                 <Star size={16} className="fill-[#8B5CF6]" />
-                                {isOpeningResume ? 'Opening...' : trackedJob?.optimizedResumeId ? 'Check Resume' : 'Tailor Resume'}
+                                {isOpeningResume ? 'Opening...' : effectiveResumeId ? 'Check Resume' : 'Tailor Resume'}
                             </button>
                             <button
                                 onClick={handleCoverLetter}
@@ -554,7 +558,7 @@ export default function JobCard({ job }: JobCardProps) {
                                 className={`h-9 px-3 sm:px-4 rounded-lg border border-[#059669] text-[#059669] text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 shadow-sm ${isOpeningCoverLetter ? 'cursor-wait opacity-70' : 'hover:bg-green-50'}`}
                             >
                                 <ChevronRight size={14} className="rotate-[-45deg]" />
-                                <span>{isOpeningCoverLetter ? 'Opening...' : trackedJob?.coverLetterId ? 'Check Cover Letter' : 'Cover Letter'}</span>
+                                <span>{isOpeningCoverLetter ? 'Opening...' : effectiveCoverLetterId ? 'Check Cover Letter' : 'Cover Letter'}</span>
                             </button>
                             <button
                                 onClick={handleApply}

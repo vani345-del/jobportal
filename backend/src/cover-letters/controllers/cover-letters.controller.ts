@@ -231,13 +231,11 @@ export class CoverLettersController {
             // Get internal user ID
             const user = await this.usersService.findByClerkId(clerkUserId);
             if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
+                // New user — return empty data instead of 404
+                return {
+                    success: true,
+                    data: [],
+                };
             }
 
             const coverLetters = await this.coverLettersService.getUserCoverLetters(

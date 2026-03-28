@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@clerk/clerk-react";
-import { ChevronLeft, Upload, FileText, Zap } from "lucide-react";
+import { ChevronLeft, Upload, FileText, Zap, CheckCircle } from "lucide-react";
 import DashboardNavbar from "../../../components/layout/DashboardNavbar";
 
 import { resumeBuilderApi, type ResumeListItem } from "../resume-builder/api/resumeBuilderApi";
@@ -24,6 +24,7 @@ export const AtsAnalyzePage: React.FC = () => {
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [loadingResumes, setLoadingResumes] = useState(false);
     const [uploading, setUploading] = useState(false);
+    const [uploadedFile, setUploadedFile] = useState<{ id: number; name: string } | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [dragging, setDragging] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
@@ -64,12 +65,12 @@ export const AtsAnalyzePage: React.FC = () => {
                 template_name: up.template_name || "Uploaded",
                 file_name: up.file_name,
                 is_default: up.is_default,
-                is_manual: up.is_manual,
+                is_manual: true,
                 file_size: up.file_size,
             };
             setResumes(prev => [newItem, ...prev]);
             setSelectedId(up.id);
-            setTab("saved");
+            setUploadedFile({ id: up.id, name: up.file_name || file.name });
         } catch (e: any) {
             setError(e.response?.data?.message || e.message || "Failed to upload");
         } finally {
@@ -97,13 +98,18 @@ export const AtsAnalyzePage: React.FC = () => {
         });
     };
 
+    // Uploaded/manual resumes for the Upload tab
+    const manualResumes = resumes.filter(r => r.is_manual);
+    // Platform-created resumes for the Saved tab (exclude manual; default only if 100%)
+    const savedResumes = resumes.filter(r => !r.is_manual && (!r.is_default || r.completeness_percent === 100));
+
     return (
         <div className="min-h-screen bg-[#F6F5EE] font-['Plus_Jakarta_Sans',sans-serif]">
             <DashboardNavbar />
 
             <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
-                {/* ── Header ──────────────────────────────────────────────── */}
+                {/* Header */}
                 <div className="flex items-center gap-3">
                     <button
                         onClick={() => navigate('/ats-check')}
@@ -124,7 +130,6 @@ export const AtsAnalyzePage: React.FC = () => {
 
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden max-w-3xl mx-auto">
                     <div className="flex flex-col">
-                        {/* Auto-Centred Selection Column */}
                         <div className="p-6 md:p-8">
                             {/* Tabs */}
                             <div className="flex gap-2 mb-6 bg-gray-50 rounded-xl p-1.5 border border-gray-100">
@@ -139,22 +144,58 @@ export const AtsAnalyzePage: React.FC = () => {
                             </div>
 
                             {tab === "upload" && (
-                                <div
-                                    onDragOver={e => { e.preventDefault(); setDragging(true); }}
-                                    onDragLeave={() => setDragging(false)}
-                                    onDrop={handleDrop}
-                                    onClick={() => fileRef.current?.click()}
-                                    className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all min-h-[160px] ${dragging ? "border-emerald-500 bg-emerald-50" : "border-gray-300 hover:border-emerald-400 hover:bg-emerald-50/30"}`}
-                                >
-                                    <input ref={fileRef} type="file" className="hidden" accept={ALLOWED_TYPES.join(",")} onChange={handleFileChange} />
-                                    <Upload size={32} className="text-gray-400 mb-3" />
-                                    <p className="text-sm font-bold text-gray-700 mb-2">Drag and drop, or click to select</p>
-                                    {uploading ? (
-                                        <p className="text-sm text-emerald-600 font-semibold">Uploading…</p>
-                                    ) : (
-                                        <div className="flex gap-2 mt-1">
-                                            <span className="text-xs bg-gray-100 text-gray-600 px-3 py-1 rounded-md font-semibold">PDF File</span>
-                                            <span className="text-xs bg-gray-100 text-gray-600 px-3 py-1 rounded-md font-semibold">DOCX File</span>
+                                <div className="space-y-4">
+                                    {/* Upload success message */}
+                                    {uploadedFile && (
+                                        <div className="flex items-center gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+                                            <CheckCircle size={20} className="text-emerald-600 shrink-0" />
+                                            <div className="flex-1 min-w-0">
+                                                <p className="text-sm font-bold text-emerald-800">Resume uploaded successfully!</p>
+                                                <p className="text-xs text-emerald-600 truncate">{uploadedFile.name}</p>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Drop zone */}
+                                    <div
+                                        onDragOver={e => { e.preventDefault(); setDragging(true); }}
+                                        onDragLeave={() => setDragging(false)}
+                                        onDrop={handleDrop}
+                                        onClick={() => fileRef.current?.click()}
+                                        className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all min-h-[160px] ${dragging ? "border-emerald-500 bg-emerald-50" : "border-gray-300 hover:border-emerald-400 hover:bg-emerald-50/30"}`}
+                                    >
+                                        <input ref={fileRef} type="file" className="hidden" accept={ALLOWED_TYPES.join(",")} onChange={handleFileChange} />
+                                        <Upload size={32} className="text-gray-400 mb-3" />
+                                        <p className="text-sm font-bold text-gray-700 mb-2">Drag and drop, or click to select</p>
+                                        {uploading ? (
+                                            <p className="text-sm text-emerald-600 font-semibold">Uploading…</p>
+                                        ) : (
+                                            <div className="flex gap-2 mt-1">
+                                                <span className="text-xs bg-gray-100 text-gray-600 px-3 py-1 rounded-md font-semibold">PDF File</span>
+                                                <span className="text-xs bg-gray-100 text-gray-600 px-3 py-1 rounded-md font-semibold">DOCX File</span>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Previously uploaded (manual) resumes */}
+                                    {manualResumes.length > 0 && (
+                                        <div className="space-y-2">
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Previously Uploaded</p>
+                                            {manualResumes.map(r => (
+                                                <button key={r.id} type="button" onClick={() => { setSelectedId(r.id); setUploadedFile({ id: r.id, name: r.file_name || r.headline }); }}
+                                                    className={`w-full text-left rounded-xl border-2 px-4 py-3 flex items-center gap-4 transition-all ${selectedId === r.id ? "border-emerald-500 bg-emerald-50 shadow-sm" : "border-gray-100 bg-white hover:border-gray-300 hover:bg-gray-50"}`}>
+                                                    <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-red-50 text-red-500">
+                                                        <FileText size={20} />
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className="text-sm font-bold text-gray-900 truncate">{r.file_name || r.headline || "Uploaded Resume"}</p>
+                                                        <p className="text-xs text-gray-500 font-medium mt-0.5">Uploaded {fmtDate(r.created_on)}</p>
+                                                    </div>
+                                                    {selectedId === r.id && (
+                                                        <span className="shrink-0 text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded uppercase tracking-wider">Selected</span>
+                                                    )}
+                                                </button>
+                                            ))}
                                         </div>
                                     )}
                                 </div>
@@ -163,13 +204,13 @@ export const AtsAnalyzePage: React.FC = () => {
                             {tab === "saved" && (
                                 <div className="space-y-3 max-h-80 overflow-y-auto pr-2">
                                     {loadingResumes && <p className="text-sm text-gray-500 text-center py-6 font-medium">Loading your resumes…</p>}
-                                    {!loadingResumes && resumes.length === 0 && (
+                                    {!loadingResumes && savedResumes.length === 0 && (
                                         <div className="text-center py-8">
                                             <p className="text-sm text-gray-500 font-medium">No resumes found.</p>
                                             <p className="text-xs text-gray-400 mt-1">Upload one to get started.</p>
                                         </div>
                                     )}
-                                    {!loadingResumes && resumes.map(r => (
+                                    {!loadingResumes && savedResumes.map(r => (
                                         <button key={r.id} type="button" onClick={() => setSelectedId(r.id)}
                                             className={`w-full text-left rounded-xl border-2 px-4 py-3 flex items-center gap-4 transition-all ${selectedId === r.id ? "border-emerald-500 bg-emerald-50 shadow-sm" : "border-gray-100 bg-white hover:border-gray-300 hover:bg-gray-50"}`}>
                                             <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${r.file_name?.endsWith(".pdf") ? "bg-red-50 text-red-500" : "bg-blue-50 text-blue-500"}`}>
@@ -208,8 +249,8 @@ export const AtsAnalyzePage: React.FC = () => {
                         </div>
                     </div>
                 </div>
-            </main >
-        </div >
+            </main>
+        </div>
     );
 };
 

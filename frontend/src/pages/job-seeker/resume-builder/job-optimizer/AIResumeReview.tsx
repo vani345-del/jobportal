@@ -217,13 +217,36 @@ interface SectionImprovement {
 function buildImprovements(source: Resume, optimized: Resume): SectionImprovement[] {
     const improvements: SectionImprovement[] = [];
 
+    // When source is a manual upload, structured arrays are empty — content lives in parsed_text.
+    // In that case, treat optimized content as extracted (unchanged) rather than AI-added,
+    // unless we can detect the AI actually rewrote it.
+    const isManualSource = source.is_manual === true;
+    const parsedText = (source.parsed_text || '').toLowerCase();
+
+    // Helper: check if a piece of text roughly exists in the parsed_text
+    const existsInParsed = (text: string): boolean => {
+        if (!parsedText || !text) return false;
+        // Check if key words from the text appear in parsed_text
+        const words = text.toLowerCase().replace(/[•\-–—]/g, '').split(/\s+/).filter(w => w.length > 3);
+        if (words.length === 0) return false;
+        const matchCount = words.filter(w => parsedText.includes(w)).length;
+        return matchCount / words.length > 0.5; // >50% of significant words found
+    };
+
     // Professional Summary
     const summaryItems: SectionImprovement['items'] = [];
     const srcAbout = (source.about || '').trim();
     const optAbout = (optimized.about || '').trim();
     if (srcAbout !== optAbout) {
         if (srcAbout) summaryItems.push({ type: 'removed', text: srcAbout });
-        if (optAbout) summaryItems.push({ type: 'added', text: optAbout });
+        if (optAbout) {
+            // For manual source with no about, check if summary content came from parsed_text
+            if (isManualSource && !srcAbout && existsInParsed(optAbout)) {
+                summaryItems.push({ type: 'unchanged', text: optAbout });
+            } else {
+                summaryItems.push({ type: 'added', text: optAbout });
+            }
+        }
     } else if (optAbout) {
         summaryItems.push({ type: 'unchanged', text: optAbout });
     }
@@ -254,14 +277,13 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
 
     // Working Experience
     const expItems: SectionImprovement['items'] = [];
-    const maxExp = Math.max(
-        source.experiences?.length || 0,
-        optimized.experiences?.length || 0
-    );
+    const srcExps = source.experiences || [];
+    const optExps = optimized.experiences || [];
+    const maxExp = Math.max(srcExps.length, optExps.length);
     let expChangeCount = 0;
     for (let i = 0; i < maxExp; i++) {
-        const srcExp = source.experiences?.[i];
-        const optExp = optimized.experiences?.[i];
+        const srcExp = srcExps[i];
+        const optExp = optExps[i];
 
         if (optExp) {
             const label = `${optExp.job_role?.name || optExp.role || 'Role'} – ${optExp.company_name || optExp.company || 'Company'}`;
@@ -276,31 +298,25 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
             const srcBullets = srcDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
             const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
 
-            if (srcBullets.length === 0 && optBullets.length > 0) {
-                // Source had no description — all optimized bullets are new
-                for (const bullet of optBullets) {
-                    expItems.push({ type: 'added', text: `• ${bullet}` });
+            // For manual source with no structured experience, check parsed_text
+            const srcSet = new Set(srcBullets.map((b: string) => b.toLowerCase()));
+            const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
+
+            for (const bullet of srcBullets) {
+                if (!optSet.has(bullet.toLowerCase())) {
+                    expItems.push({ type: 'removed', text: `• ${bullet}` });
                     expChangeCount++;
                 }
-            } else {
-                const srcSet = new Set(srcBullets.map((b: string) => b.toLowerCase()));
-                const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
-
-                // Show removed bullets first (old content that was replaced)
-                for (const bullet of srcBullets) {
-                    if (!optSet.has(bullet.toLowerCase())) {
-                        expItems.push({ type: 'removed', text: `• ${bullet}` });
-                        expChangeCount++;
-                    }
-                }
-                // Then show optimized bullets (new + unchanged)
-                for (const bullet of optBullets) {
-                    if (!srcSet.has(bullet.toLowerCase())) {
-                        expItems.push({ type: 'added', text: `• ${bullet}` });
-                        expChangeCount++;
-                    } else {
-                        expItems.push({ type: 'unchanged', text: `• ${bullet}` });
-                    }
+            }
+            for (const bullet of optBullets) {
+                if (srcSet.has(bullet.toLowerCase())) {
+                    expItems.push({ type: 'unchanged', text: `• ${bullet}` });
+                } else if (isManualSource && srcBullets.length === 0 && existsInParsed(bullet)) {
+                    // Manual resume: bullet was extracted from parsed_text, not AI-invented
+                    expItems.push({ type: 'unchanged', text: `• ${bullet}` });
+                } else {
+                    expItems.push({ type: 'added', text: `• ${bullet}` });
+                    expChangeCount++;
                 }
             }
         } else if (srcExp) {
@@ -366,14 +382,16 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
 
             const srcDesc = (srcEdu?.description || '').trim();
             const optDesc = (optEdu.description || '').trim();
-            if (!srcEdu || !srcDesc) {
-                if (optDesc) {
-                    eduItems.push({ type: 'added', text: optDesc });
-                    eduChangeCount++;
-                }
-            } else if (srcDesc !== optDesc) {
+            if (srcDesc !== optDesc && (srcDesc || optDesc)) {
                 if (srcDesc) { eduItems.push({ type: 'removed', text: srcDesc }); eduChangeCount++; }
-                if (optDesc) { eduItems.push({ type: 'added', text: optDesc }); eduChangeCount++; }
+                if (optDesc) {
+                    // For manual source with no structured education, check if content came from parsed_text
+                    if (isManualSource && !srcEdu && existsInParsed(optDesc)) {
+                        eduItems.push({ type: 'unchanged', text: optDesc });
+                    } else {
+                        eduItems.push({ type: 'added', text: optDesc }); eduChangeCount++;
+                    }
+                }
             } else if (optDesc) {
                 eduItems.push({ type: 'unchanged', text: optDesc });
             }
@@ -402,28 +420,23 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
             const srcBullets = srcDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
             const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
 
-            if (srcBullets.length === 0 && optBullets.length > 0) {
-                for (const bullet of optBullets) {
-                    projItems.push({ type: 'added', text: `• ${bullet}` });
+            const srcSet = new Set(srcBullets.map((b: string) => b.toLowerCase()));
+            const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
+
+            for (const bullet of srcBullets) {
+                if (!optSet.has(bullet.toLowerCase())) {
+                    projItems.push({ type: 'removed', text: `• ${bullet}` });
                     projChangeCount++;
                 }
-            } else {
-                const srcSet = new Set(srcBullets.map((b: string) => b.toLowerCase()));
-                const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
-
-                for (const bullet of srcBullets) {
-                    if (!optSet.has(bullet.toLowerCase())) {
-                        projItems.push({ type: 'removed', text: `• ${bullet}` });
-                        projChangeCount++;
-                    }
-                }
-                for (const bullet of optBullets) {
-                    if (!srcSet.has(bullet.toLowerCase())) {
-                        projItems.push({ type: 'added', text: `• ${bullet}` });
-                        projChangeCount++;
-                    } else {
-                        projItems.push({ type: 'unchanged', text: `• ${bullet}` });
-                    }
+            }
+            for (const bullet of optBullets) {
+                if (srcSet.has(bullet.toLowerCase())) {
+                    projItems.push({ type: 'unchanged', text: `• ${bullet}` });
+                } else if (isManualSource && srcBullets.length === 0 && existsInParsed(bullet)) {
+                    projItems.push({ type: 'unchanged', text: `• ${bullet}` });
+                } else {
+                    projItems.push({ type: 'added', text: `• ${bullet}` });
+                    projChangeCount++;
                 }
             }
         } else if (srcProj) {

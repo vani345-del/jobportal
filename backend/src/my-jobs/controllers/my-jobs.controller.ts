@@ -49,13 +49,12 @@ export class MyJobsController {
             // Get internal user ID
             const user = await this.usersService.findByClerkId(clerkUserId);
             if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
+                // New user — return empty list instead of 404
+                return {
+                    success: true,
+                    data: [],
+                    count: 0,
+                };
             }
 
             const jobs = await this.myJobsService.getJobs(user.id, tab);
@@ -102,13 +101,19 @@ export class MyJobsController {
             // Get internal user ID
             const user = await this.usersService.findByClerkId(clerkUserId);
             if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
+                // New user — return empty summary instead of 404
+                return {
+                    success: true,
+                    data: {
+                        totalTracked: 0,
+                        applicationsSubmitted: 0,
+                        interviewStage: 0,
+                        hasResume: false,
+                        hasViewedJob: false,
+                        hasApplied: false,
+                        hasInterviewed: false,
                     },
-                    HttpStatus.NOT_FOUND,
-                );
+                };
             }
 
             const summary = await this.myJobsService.getSummary(user.id);

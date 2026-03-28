@@ -380,6 +380,10 @@ export class MyJobsService {
             const jobIds = jobs.map(j => j.id);
 
             // Find optimized resumes linked to these tracked jobs
+            // Combined approach: direct job_id match + fallback via api_job_id
+            const resumeMap = new Map<number, number>();
+
+            // Primary: direct match by tracked job ID
             const resumes = await this.resumeRepository
                 .createQueryBuilder('r')
                 .select(['r.job_id', 'r.id'])
@@ -389,12 +393,43 @@ export class MyJobsService {
                 .orderBy('r.updated_on', 'DESC')
                 .getMany();
 
-            const resumeMap = new Map<number, number>();
             for (const r of resumes) {
                 if (r.job_id && !resumeMap.has(r.job_id)) resumeMap.set(r.job_id, r.id);
             }
 
+            // Fallback: for tracked jobs still missing a resume, search by user_id + api_job_id
+            // This handles cases where the resume was created with a different (possibly deleted) tracked job
+            const jobsMissingResume = jobs.filter(j => !resumeMap.has(j.id) && j.apiJobId);
+            if (jobsMissingResume.length > 0) {
+                const userId = jobs[0]?.userId;
+                for (const job of jobsMissingResume) {
+                    try {
+                        const fallbackRows = await this.jobRepository.manager.query(`
+                            SELECT r.id AS resume_id
+                            FROM cp.resumes r
+                            WHERE r.user_id = $1
+                              AND r.is_version = false
+                              AND r.is_manual = false
+                              AND r.job_id IN (
+                                  SELECT tj.id FROM cp.jobs tj
+                                  WHERE tj.user_id = $1 AND tj.api_job_id = $2
+                              )
+                            ORDER BY r.updated_on DESC
+                            LIMIT 1
+                        `, [userId, job.apiJobId]);
+                        if (fallbackRows?.[0]?.resume_id) {
+                            resumeMap.set(job.id, Number(fallbackRows[0].resume_id));
+                        }
+                    } catch {
+                        // Non-critical
+                    }
+                }
+            }
+
             // Find cover letters linked to these tracked jobs
+            const clMap = new Map<number, number>();
+
+            // Primary: direct match
             const coverLetters = await this.coverLetterRepository
                 .createQueryBuilder('cl')
                 .select(['cl.jobId', 'cl.id'])
@@ -403,9 +438,35 @@ export class MyJobsService {
                 .orderBy('cl.updatedOn', 'DESC')
                 .getMany();
 
-            const clMap = new Map<number, number>();
             for (const cl of coverLetters) {
                 if (!clMap.has(cl.jobId)) clMap.set(cl.jobId, cl.id);
+            }
+
+            // Fallback: for tracked jobs still missing a cover letter, search by user_id + api_job_id
+            const jobsMissingCL = jobs.filter(j => !clMap.has(j.id) && j.apiJobId);
+            if (jobsMissingCL.length > 0) {
+                const clUserId = jobs[0]?.userId;
+                for (const job of jobsMissingCL) {
+                    try {
+                        const clFallbackRows = await this.jobRepository.manager.query(`
+                            SELECT cl.id AS cover_letter_id
+                            FROM cp.cover_letters cl
+                            WHERE cl.user_id = $1
+                              AND cl.status IN ('draft','saved','completed','downloaded')
+                              AND cl.job_id IN (
+                                  SELECT tj.id FROM cp.jobs tj
+                                  WHERE tj.user_id = $1 AND tj.api_job_id = $2
+                              )
+                            ORDER BY cl.updated_on DESC
+                            LIMIT 1
+                        `, [clUserId, job.apiJobId]);
+                        if (clFallbackRows?.[0]?.cover_letter_id) {
+                            clMap.set(job.id, Number(clFallbackRows[0].cover_letter_id));
+                        }
+                    } catch {
+                        // Non-critical
+                    }
+                }
             }
 
             // Attach to jobs

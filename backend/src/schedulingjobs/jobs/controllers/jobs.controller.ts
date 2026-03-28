@@ -515,7 +515,7 @@ export class JobsController {
    * Get a single job by numeric id
    */
   @Get(':id')
-  async getJobByIdRoute(@Param('id') id: string) {
+  async getJobByIdRoute(@Param('id') id: string, @Req() request: any) {
     const numericId = parseInt(id, 10);
     if (isNaN(numericId) || numericId <= 0) {
       throw new HttpException({ success: false, message: 'Invalid job ID format' }, HttpStatus.BAD_REQUEST);
@@ -523,7 +523,30 @@ export class JobsController {
 
     const job = await this.jobsService.getJobById(numericId);
     if (!job) throw new HttpException({ success: false, message: 'Job not found' }, HttpStatus.NOT_FOUND);
-    return { success: true, job };
+
+    // Try to enrich with artifact IDs if user is authenticated
+    let optimizedResumeId: number | null = null;
+    let coverLetterId: number | null = null;
+    try {
+      const authHeader = request.headers?.authorization;
+      if (authHeader && job.api_job_id) {
+        const token = authHeader.replace('Bearer ', '');
+        const clerkPayload = await this.clerkClient.verifyToken(token);
+        const clerkUserId = clerkPayload?.sub;
+        if (clerkUserId) {
+          const user = await this.usersService.findByClerkId(clerkUserId);
+          if (user) {
+            const artifacts = await this.jobsService.getJobArtifactsByApiJobId(user.id, job.api_job_id);
+            optimizedResumeId = artifacts.optimizedResumeId;
+            coverLetterId = artifacts.coverLetterId;
+          }
+        }
+      }
+    } catch {
+      // Non-critical — return job without artifact IDs
+    }
+
+    return { success: true, job, optimizedResumeId, coverLetterId };
   }
 
   /**

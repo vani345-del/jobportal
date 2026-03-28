@@ -11,6 +11,8 @@ interface JobDetailsHeaderProps {
     isBookmarked: boolean;
     isCoverLetterLoading?: boolean;
     jobStatus?: 'saved' | 'applied' | 'interviewed' | 'offered' | 'rejected' | null;
+    optimizedResumeId?: number | null;
+    coverLetterId?: number | null;
 }
 
 export default function JobDetailsHeader({
@@ -21,7 +23,9 @@ export default function JobDetailsHeader({
     onBookmark,
     isBookmarked,
     isCoverLetterLoading = false,
-    jobStatus
+    jobStatus,
+    optimizedResumeId,
+    coverLetterId
 }: JobDetailsHeaderProps) {
     const [logoFailed, setLogoFailed] = useState(false);
     // Calculate time ago
@@ -33,7 +37,7 @@ export default function JobDetailsHeader({
         } else if (typeof dateStr === 'number') {
             date = new Date(dateStr);
         }
-        
+
         if (isNaN(date.getTime())) return 'Recently posted';
         const diff = Math.max(0, Date.now() - date.getTime());
         const days = Math.floor(diff / (1000 * 60 * 60 * 24));
@@ -147,7 +151,7 @@ export default function JobDetailsHeader({
                                 className="h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 hover:bg-purple-50 transition-all"
                             >
                                 <Star size={16} className="fill-[#8B5CF6]" />
-                                Tailor Resume
+                                {optimizedResumeId ? 'Check Resume' : 'Tailor Resume'}
                             </button>
                         )}
                         <button
@@ -163,7 +167,7 @@ export default function JobDetailsHeader({
                             ) : (
                                 <>
                                     <FileText size={16} />
-                                    Cover Letter
+                                    {coverLetterId ? 'Check Cover Letter' : 'Cover Letter'}
                                 </>
                             )}
                         </button>

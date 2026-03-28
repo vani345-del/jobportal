@@ -253,6 +253,9 @@ export default function JobPage() {
                 sponsorship: raw.sponsorship ?? null,
                 workAuthorization: raw.workAuthorization ?? raw.work_authorization ?? '',
                 jobLink: raw.jobLink || raw.job_link || '',
+                apiJobId: raw.apiJobId || raw.api_job_id || null,
+                optimizedResumeId: raw.optimizedResumeId ?? raw.optimized_resume_id ?? null,
+                coverLetterId: raw.coverLetterId ?? raw.cover_letter_id ?? null,
             };
         });
     }, [jobsState.jobs]);
@@ -308,15 +311,15 @@ export default function JobPage() {
                         <div className="rounded-3xl p-5 space-y-6" style={{ background: '#FCFCFC' }}>
 
                             {/* Redesigned Filters Section */}
-                            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-6">
-                                <div className="flex flex-col gap-6">
+                            <div className="bg-white rounded-3xl p-4 border border-gray-100 shadow-sm space-y-3">
+                                <div className="flex flex-col gap-3">
                                     <div className="flex items-center justify-between">
                                         <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em]">JOB FILTERS</p>
                                         <div className="flex items-center gap-2">
                                             {hasActiveFilters && (
                                                 <button
                                                     onClick={handleClearAllFilters}
-                                                    className="text-[11px] font-extrabold text-red-600 border border-red-300 px-4 py-2 rounded-xl hover:bg-red-50 transition-all"
+                                                    className="text-[11px] font-extrabold text-red-600 border border-red-300 px-3 py-1.5 rounded-xl hover:bg-red-50 transition-all"
                                                 >
                                                     Clear Filters
                                                 </button>
@@ -327,10 +330,10 @@ export default function JobPage() {
 
                                     {selectedRoleLabels.length > 0 && (
                                         <div>
-                                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em] mb-2">JOB ROLES</p>
-                                            <div className="flex flex-wrap gap-2">
+                                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em] mb-1.5">JOB ROLES</p>
+                                            <div className="flex flex-wrap gap-1.5">
                                                 {selectedRoleLabels.map((label) => (
-                                                    <span key={label} className="px-4 py-2 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">
+                                                    <span key={label} className="px-3 py-1.5 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">
                                                         {label}
                                                     </span>
                                                 ))}
@@ -338,14 +341,14 @@ export default function JobPage() {
                                         </div>
                                     )}
 
-                                    <div className="flex flex-wrap gap-2">
+                                    <div className="flex flex-wrap gap-1.5">
                                         {JOB_MODE_OPTIONS.map((option) => {
                                             const active = currentFilters.jobMode?.includes(option.value);
                                             return (
                                                 <button
                                                     key={option.value}
                                                     onClick={() => handleJobModeClick(option.value)}
-                                                    className={`px-4 py-2 rounded-full text-xs font-extrabold border transition-all ${active
+                                                    className={`px-3 py-1.5 rounded-full text-xs font-extrabold border transition-all ${active
                                                         ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
                                                         : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
                                                         }`}
@@ -357,19 +360,19 @@ export default function JobPage() {
                                     </div>
 
                                     {hasActiveFilters && (
-                                        <div className="flex flex-wrap gap-2">
+                                        <div className="flex flex-wrap gap-1.5">
                                             {currentFilters.locations?.map((l) => (
-                                                <span key={l} className="px-4 py-2 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">{l}</span>
+                                                <span key={l} className="px-3 py-1.5 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">{l}</span>
                                             ))}
                                             {currentFilters.jobLevels?.map((lv) => (
-                                                <span key={lv} className="px-4 py-2 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">{lv}</span>
+                                                <span key={lv} className="px-3 py-1.5 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">{lv}</span>
                                             ))}
                                         </div>
                                     )}
                                 </div>
 
                                 {/* Search Bar Group */}
-                                <div className="flex flex-col md:flex-row gap-4 pt-2">
+                                <div className="flex flex-col md:flex-row gap-3">
                                     <div className="relative flex-1 group">
                                         <input
                                             type="text"
@@ -377,13 +380,13 @@ export default function JobPage() {
                                             onChange={(e) => setSearchInput(e.target.value)}
                                             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                                             placeholder="Search for jobs..."
-                                            className="w-full h-16 bg-gray-50 border border-gray-100 rounded-2xl pl-12 pr-4 text-sm font-extrabold placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-[#059669]/5 focus:bg-white transition-all"
+                                            className="w-full h-11 bg-gray-50 border border-gray-100 rounded-xl pl-10 pr-4 text-sm font-extrabold placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-[#059669]/5 focus:bg-white transition-all"
                                         />
-                                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#059669] transition-colors" size={22} />
+                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#059669] transition-colors" size={18} />
                                     </div>
                                     <button
                                         onClick={handleSearch}
-                                        className="h-16 px-8 bg-[#059669] text-white rounded-2xl text-sm font-extrabold hover:bg-[#047857] transition-all shadow-sm"
+                                        className="h-11 px-6 bg-[#059669] text-white rounded-xl text-sm font-extrabold hover:bg-[#047857] transition-all shadow-sm"
                                     >
                                         Search
                                     </button>
@@ -398,7 +401,7 @@ export default function JobPage() {
                                                 dispatch(setFilters(filters));
                                                 dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
                                             }}
-                                            className="h-16 px-6 pr-10 bg-white border border-gray-200 rounded-2xl text-[13px] font-extrabold text-gray-800 appearance-none hover:bg-gray-50 transition-all shadow-sm"
+                                            className="h-11 px-4 pr-9 bg-white border border-gray-200 rounded-xl text-[13px] font-extrabold text-gray-800 appearance-none hover:bg-gray-50 transition-all shadow-sm"
                                         >
                                             <option value="post_date:DESC">Newest First</option>
                                             <option value="post_date:ASC">Oldest First</option>
@@ -407,7 +410,7 @@ export default function JobPage() {
                                             <option value="experience_years:ASC">Least Experience</option>
                                             <option value="experience_years:DESC">Most Experience</option>
                                         </select>
-                                        <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                                        <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                                     </div>
                                 </div>
                             </div>
