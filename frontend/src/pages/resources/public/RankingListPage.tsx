@@ -24,7 +24,7 @@ function RankingGridCard({ post }: { post: Post }) {
     ? `${post.author.first_name?.[0] ?? ''}${post.author.last_name?.[0] ?? ''}`.toUpperCase()
     : 'CP';
   return (
-    <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-md transition-shadow group flex flex-col h-full">
+    <Link to={`/resources/rankings/${post.slug}`} className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-md transition-shadow group flex flex-col h-full">
       <div className="relative h-44 bg-linear-to-br from-[#ECFDF5] to-[#D1FAE5] shrink-0 overflow-hidden">
         {post.thumbnailUrl ? (
           <img src={post.thumbnailUrl} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
@@ -41,9 +41,9 @@ function RankingGridCard({ post }: { post: Post }) {
       </div>
       <div className="p-4 flex flex-col flex-1">
         <div className="mb-2">
-          <Link to={`/resources/rankings/${post.slug}`} className="font-bold text-gray-900 text-sm leading-snug line-clamp-2 hover:text-panda-green transition mb-1.5">
+          <span className="font-bold text-gray-900 text-sm leading-snug line-clamp-2 hover:text-panda-green transition mb-1.5">
             {post.title}
-          </Link>
+          </span>
           {post.excerpt && (
             <p className="text-xs text-gray-500 line-clamp-2 mb-3 leading-relaxed">{post.excerpt}</p>
           )}
@@ -65,7 +65,7 @@ function RankingGridCard({ post }: { post: Post }) {
           </div>
         </div>
       </div>
-    </div>
+    </Link>
   );
 }
 

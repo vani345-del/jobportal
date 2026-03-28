@@ -328,6 +328,16 @@ export const resumeBuilderApi = {
         );
     },
 
+    setDefaultResume: async (id: number, token: string) => {
+        return await resumeApi.put<{ success: boolean; data: any; message: string }>(
+            `${API_URL}/resume-builder/resumes/${id}/set-default`,
+            {},
+            {
+                headers: { Authorization: `Bearer ${token}` }
+            }
+        );
+    },
+
     // Template switching
     switchTemplate: async (id: number, dto: SwitchTemplateDto, token: string) => {
         return await resumeApi.put<{ success: boolean; data: Resume; message: string }>(

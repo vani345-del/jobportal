@@ -28,7 +28,7 @@ async function startCheckout(planId: number, token: string) {
     }
 }
 
-export default function CareerCta() {
+export default function CareerCta({ compact }: { compact?: boolean }) {
     const navigate = useNavigate();
     const { isLoaded, isSignedIn, getToken } = useAuth();
     const [currentPlan, setCurrentPlan] = useState<any>(null);
@@ -100,7 +100,7 @@ export default function CareerCta() {
     }
 
     return (
-        <section className="w-full relative pt-10 md:pt-12 lg:pt-16 xl:pt-20 2xl:pt-36 pb-0 overflow-visible" style={{ background: 'linear-gradient(360deg, #FFFFFF 0%, #B3EBFA 100%)' }}>
+        <section className={`w-full relative ${compact ? 'pt-4 md:pt-6' : 'pt-10 md:pt-12 lg:pt-16 xl:pt-20 2xl:pt-36'} pb-0 overflow-visible`} style={{ background: 'linear-gradient(360deg, #FFFFFF 0%, #B3EBFA 100%)' }}>
             {/* Background Grass */}
             <div className="absolute bottom-0 left-0 right-0 w-full h-[50px] md:h-[80px] lg:h-[100px] xl:h-[120px] 2xl:h-[220px] z-40 pointer-events-none">
                 <img src={grass} alt="Grass Field" className="w-full h-full object-cover object-top" />

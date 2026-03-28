@@ -353,6 +353,46 @@ export class ResumeBuilderController {
     }
 
     /**
+     * Set a resume as the default
+     * PUT /api/resume-builder/resumes/:id/set-default
+     */
+    @Put(':id/set-default')
+    async setDefaultResume(
+        @Param('id', ParseIntPipe) id: number,
+        @Req() req: any,
+    ) {
+        try {
+            const clerkUserId = req.user?.sub;
+            if (!clerkUserId) {
+                throw new UnauthorizedException('User not authenticated');
+            }
+
+            const user = await this.usersService.findByClerkId(clerkUserId);
+            if (!user) {
+                throw new NotFoundException('User not found');
+            }
+
+            const resume = await this.resumeBuilderService.setDefaultResume(user.id, id);
+
+            return {
+                success: true,
+                message: 'Default resume updated successfully',
+                data: {
+                    id: resume.id,
+                    headline: resume.headline,
+                    is_default: resume.is_default,
+                    completeness_percent: resume.completeness_percent,
+                },
+            };
+        } catch (error) {
+            if (error instanceof HttpException) {
+                throw error;
+            }
+            throw new InternalServerErrorException('Failed to set default resume');
+        }
+    }
+
+    /**
      * Delete a resume
      * DELETE /api/resume-builder/resumes/:id
      */

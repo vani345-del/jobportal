@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, FileUp, FileText, FileType2, Search } from 'lucide-react';
+import { useAuth } from '@clerk/clerk-react';
+import { ChevronLeft, FileUp, FileText, FileType2, Search, Pencil, Download } from 'lucide-react';
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
 import { useCareerDocs } from './dashboard/hooks/useCareerDocs';
+import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
 import type { DashboardCareerDoc } from './dashboard/types';
 
 type FilterKey = 'all' | 'resume' | 'cover-letter';
@@ -31,7 +33,9 @@ const labelForType = (type: DashboardCareerDoc['type']) => {
 
 const MyVaultPage: React.FC = () => {
     const navigate = useNavigate();
+    const { getToken } = useAuth();
     const { data, loading, error, retry } = useCareerDocs();
+    const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
     const [filter, setFilter] = useState<FilterKey>('all');
     const [query, setQuery] = useState('');
@@ -57,6 +61,46 @@ const MyVaultPage: React.FC = () => {
         { key: 'resume' as const, label: 'Resumes', count: resumeCount },
         { key: 'cover-letter' as const, label: 'Cover Letters', count: coverLetterCount },
     ];
+
+    const handleDownload = async (doc: DashboardCareerDoc) => {
+        const docKey = `${doc.type}-${doc.id}`;
+        setDownloadingId(docKey);
+        try {
+            const token = await getToken();
+            if (!token) return;
+
+            let blob: Blob;
+            let filename: string;
+
+            if (doc.type === 'resume') {
+                const res = await resumeBuilderApi.downloadPDF(doc.id, token);
+                blob = res.data as Blob;
+                filename = `${(doc.name || 'resume').replace(/\s+/g, '_')}.pdf`;
+            } else {
+                const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
+                const res = await fetch(`${baseUrl}/api/cover-letters/${doc.id}/download/pdf`, {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+                if (!res.ok) throw new Error('Download failed');
+                blob = await res.blob();
+                filename = `${(doc.name || 'cover_letter').replace(/\s+/g, '_')}.pdf`;
+            }
+
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        } catch (err) {
+            console.error('Download failed:', err);
+        } finally {
+            setDownloadingId(null);
+        }
+    };
 
     return (
         <div className="min-h-screen bg-[#F3F1E4]">
@@ -87,11 +131,10 @@ const MyVaultPage: React.FC = () => {
                                             key={item.key}
                                             type="button"
                                             onClick={() => setFilter(item.key)}
-                                            className={`w-full flex items-center justify-between rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors ${
-                                                active
-                                                    ? 'bg-[#059669] text-white border-[#059669]'
-                                                    : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
-                                            }`}
+                                            className={`w-full flex items-center justify-between rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors ${active
+                                                ? 'bg-[#059669] text-white border-[#059669]'
+                                                : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                                                }`}
                                         >
                                             <span>{item.label}</span>
                                             <span className={`rounded-full px-2 py-0.5 text-xs ${active ? 'bg-white/25' : 'bg-gray-100 text-gray-700'}`}>
@@ -138,11 +181,11 @@ const MyVaultPage: React.FC = () => {
                             </div>
 
                             <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
-                                <div className="grid grid-cols-[minmax(220px,1.6fr)_130px_130px_130px] gap-2 px-4 py-3 bg-gray-50 border-b border-gray-200 text-xs font-bold uppercase tracking-wide text-gray-500">
+                                <div className="grid grid-cols-[minmax(220px,1.6fr)_130px_130px_180px] gap-2 px-4 py-3 bg-gray-50 border-b border-gray-200 text-xs font-bold uppercase tracking-wide text-gray-500">
                                     <span>Name</span>
                                     <span>Type</span>
                                     <span>Date Added</span>
-                                    <span className="text-right">Action</span>
+                                    <span className="text-right">Actions</span>
                                 </div>
 
                                 {loading && (
@@ -165,7 +208,7 @@ const MyVaultPage: React.FC = () => {
                                 {!loading && !error && filteredDocs.length > 0 && (
                                     <div className="divide-y divide-gray-100">
                                         {filteredDocs.map((doc) => (
-                                            <div key={`${doc.type}-${doc.id}`} className="grid grid-cols-[minmax(220px,1.6fr)_130px_130px_130px] gap-2 px-4 py-3 items-center">
+                                            <div key={`${doc.type}-${doc.id}`} className="grid grid-cols-[minmax(220px,1.6fr)_130px_130px_180px] gap-2 px-4 py-3 items-center">
                                                 <div className="min-w-0">
                                                     <p className="text-sm font-semibold text-gray-900 truncate">{doc.name}</p>
                                                     {doc.isDefault && <span className="text-[11px] text-emerald-600 font-semibold">Default</span>}
@@ -176,13 +219,21 @@ const MyVaultPage: React.FC = () => {
                                                     </span>
                                                 </div>
                                                 <div className="text-sm text-gray-600">{formatDate(doc.updatedAt)}</div>
-                                                <div className="text-right">
+                                                <div className="flex items-center justify-end gap-2">
                                                     <button
                                                         type="button"
                                                         onClick={() => navigate(routeForDoc(doc))}
-                                                        className="text-xs font-semibold px-3 py-1.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                                        className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                                                     >
-                                                        Open
+                                                        <Pencil size={12} /> Edit
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDownload(doc)}
+                                                        disabled={downloadingId === `${doc.type}-${doc.id}`}
+                                                        className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+                                                    >
+                                                        <Download size={12} /> {downloadingId === `${doc.type}-${doc.id}` ? '...' : 'PDF'}
                                                     </button>
                                                 </div>
                                             </div>

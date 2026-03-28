@@ -284,7 +284,7 @@ export default function AuthorArticlesPage() {
               {/* Pagination */}
               {myTotalPages > 1 && (
                 <div className="flex items-center justify-between mt-8 text-sm text-gray-500 px-2 font-medium">
-                  <span>Showing {(myPage - 1) * LIMIT + 1}–{Math.min(myPage * LIMIT, myTotal)} of {myTotal}</span>
+                  <span>Showing {(myPage - 1) * LIMIT + 1}ï¿½{Math.min(myPage * LIMIT, myTotal)} of {myTotal}</span>
                   <div className="flex gap-2">
                     <button
                       disabled={myPage === 1}
@@ -307,7 +307,7 @@ export default function AuthorArticlesPage() {
 
             {/* Community Publish Section */}
             <section className="pt-8">
-              <h2 className="font-semibold text-gray-900 text-xl tracking-tight mb-8">Community Publish</h2>
+              <h2 className="font-semibold text-gray-900 text-xl tracking-tight mb-8">Community Posts</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-8">
                 {loadingComm ? (
                   [...Array(6)].map((_, i) => (

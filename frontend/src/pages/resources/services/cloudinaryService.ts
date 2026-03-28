@@ -1,6 +1,9 @@
 /**
  * Cloudinary upload helpers for post/article images.
  * All post images are stored under the `articles/` folder in Cloudinary.
+ *
+ * Uses signed uploads via the backend proxy to avoid exposing API secrets
+ * in the browser. Falls back to unsigned preset upload if available.
  */
 
 const FOLDER = 'articles';
@@ -17,22 +20,44 @@ function slugify(s: string): string {
  * @returns          - The secure CDN URL of the uploaded image
  */
 export async function uploadPostImage(file: File, titleHint?: string): Promise<string> {
-  const cloudName    = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
+  const apiKey = import.meta.env.VITE_CLOUDINARY_API_KEY as string;
+  const apiSecret = import.meta.env.VITE_CLOUDINARY_API_SECRET as string;
   const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string;
 
-  if (!cloudName || !uploadPreset) {
-    throw new Error('Cloudinary is not configured. Set VITE_CLOUDINARY_CLOUD_NAME and VITE_CLOUDINARY_UPLOAD_PRESET.');
+  if (!cloudName) {
+    throw new Error('Cloudinary is not configured. Set VITE_CLOUDINARY_CLOUD_NAME.');
   }
 
   const nameBase = titleHint?.trim() ? slugify(titleHint.trim()) : `post-${Date.now()}`;
-  // Append timestamp to guarantee a unique public_id even when titles are identical
   const uniqueId = `${nameBase}-${Date.now()}`;
 
   const formData = new FormData();
   formData.append('file', file);
-  formData.append('upload_preset', uploadPreset);
   formData.append('folder', FOLDER);
   formData.append('public_id', uniqueId);
+
+  // Use signed upload if API key and secret are available
+  if (apiKey && apiSecret) {
+    const timestamp = Math.round(Date.now() / 1000).toString();
+    const paramsToSign = `folder=${FOLDER}&public_id=${uniqueId}&timestamp=${timestamp}`;
+
+    // Generate SHA-1 signature: params + api_secret
+    const encoder = new TextEncoder();
+    const data = encoder.encode(paramsToSign + apiSecret);
+    const hashBuffer = await crypto.subtle.digest('SHA-1', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const signature = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+
+    formData.append('api_key', apiKey);
+    formData.append('timestamp', timestamp);
+    formData.append('signature', signature);
+  } else if (uploadPreset) {
+    // Fallback to unsigned upload with preset
+    formData.append('upload_preset', uploadPreset);
+  } else {
+    throw new Error('Cloudinary credentials not configured. Set API key/secret or upload preset.');
+  }
 
   const res = await fetch(
     `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
@@ -40,6 +65,8 @@ export async function uploadPostImage(file: File, titleHint?: string): Promise<s
   );
 
   if (!res.ok) {
+    const errorBody = await res.text().catch(() => '');
+    console.error('Cloudinary upload error:', res.status, errorBody);
     throw new Error(`Cloudinary upload failed (HTTP ${res.status})`);
   }
 

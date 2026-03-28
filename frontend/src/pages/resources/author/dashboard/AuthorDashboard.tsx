@@ -6,7 +6,7 @@ import { fetchAuthorDashboard, type AuthorMetrics, fetchAuthorPosts, fetchAuthor
 import {
   Eye, Heart, FileText, Users, Activity,
   ChevronRight, ArrowUpRight, ArrowDownRight,
-  BarChart2, ThumbsUp, ChevronDown,
+  BarChart2, ThumbsUp, ChevronDown, Plus,
 } from 'lucide-react';
 
 
@@ -184,10 +184,18 @@ export default function AuthorDashboard() {
             </h1>
             <p className="text-gray-500 mt-1 text-sm">Manage your content journey from writing to live</p>
           </div>
-          <button className="self-start flex items-center gap-1.5 border border-panda-green text-panda-green bg-[#ECFDF5] px-4 py-1.5 rounded-full text-xs font-semibold hover:bg-green-100 transition whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-panda-green animate-pulse" />
-            LIVE SYNC ACTIVE
-          </button>
+          <div className="flex items-center gap-3 self-start">
+            <Link
+              to="/author/resources/posts/new"
+              className="inline-flex items-center gap-2 bg-[#059669] text-white px-5 py-2 rounded-xl font-semibold text-sm hover:bg-[#047857] transition shadow-sm whitespace-nowrap"
+            >
+              <Plus size={16} /> Create New Post
+            </Link>
+            <button className="flex items-center gap-1.5 border border-panda-green text-panda-green bg-[#ECFDF5] px-4 py-1.5 rounded-full text-xs font-semibold hover:bg-green-100 transition whitespace-nowrap">
+              <span className="w-1.5 h-1.5 rounded-full bg-panda-green animate-pulse" />
+              LIVE SYNC ACTIVE
+            </button>
+          </div>
         </div>
 
         {/* Stat Cards */}

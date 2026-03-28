@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import {
@@ -85,12 +86,14 @@ export default function RankingBuilder() {
   const [loadingEdit, setLoadingEdit] = useState(!!editId);
 
   const searchRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   const setF = (k: keyof CreateRankingPayload, v: any) =>
     setForm((f) => ({ ...f, [k]: v }));
 
-  // Auto-generate slug from title (only when slug is still empty — i.e. new ranking)
+  // Auto-generate slug from title (only when slug is still empty ï¿½ i.e. new ranking)
   useEffect(() => {
     if (!form.slug && form.title) {
       setF('slug',
@@ -159,6 +162,9 @@ export default function RankingBuilder() {
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        // Also check if click is inside the portal dropdown
+        const portalDropdown = document.getElementById('ranking-company-dropdown');
+        if (portalDropdown && portalDropdown.contains(e.target as Node)) return;
         setShowDropdown(false);
       }
     };
@@ -166,28 +172,47 @@ export default function RankingBuilder() {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  // Calculate dropdown position from the search input
+  const updateDropdownPosition = useCallback(() => {
+    if (searchInputRef.current) {
+      const rect = searchInputRef.current.getBoundingClientRect();
+      setDropdownPos({
+        top: rect.bottom + 6,
+        left: rect.left,
+        width: rect.width,
+      });
+    }
+  }, []);
+
   // -- Debounced company search --------------------------------------------------
   const doSearch = useCallback(async (q: string) => {
-    if (!q.trim()) { setCompanyResults([]); setShowDropdown(false); return; }
+    if (!q.trim() || q.trim().length < 2) { setCompanyResults([]); setShowDropdown(false); return; }
     setSearching(true);
     try {
-      const res = await axios.get(
-        `${getApiUrl(API_ENDPOINTS.companies.search)}?keyword=${encodeURIComponent(q)}&limit=8`,
-      );
-      const raw = res.data?.data ?? res.data ?? [];
-      setCompanyResults(Array.isArray(raw) ? raw : []);
-      setShowDropdown(true);
-    } catch {
+      const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
+      const url = `${baseUrl}/api/companies/search/simple?keyword=${encodeURIComponent(q.trim())}&limit=8`;
+      const res = await axios.get(url);
+      const results = Array.isArray(res.data?.data) ? res.data.data : [];
+      setCompanyResults(results);
+      if (results.length > 0) {
+        updateDropdownPosition();
+        setShowDropdown(true);
+      } else {
+        setShowDropdown(false);
+      }
+    } catch (err) {
+      console.error('[RankingBuilder] Company search failed:', err);
       setCompanyResults([]);
+      setShowDropdown(false);
     }
     setSearching(false);
-  }, []);
+  }, [updateDropdownPosition]);
 
   const handleSearchChange = (val: string) => {
     setCompanySearch(val);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!val.trim()) { setShowDropdown(false); setCompanyResults([]); return; }
-    debounceRef.current = setTimeout(() => doSearch(val), 300);
+    if (!val.trim() || val.trim().length < 2) { setShowDropdown(false); setCompanyResults([]); return; }
+    debounceRef.current = setTimeout(() => doSearch(val), 250);
   };
 
   const sidebarData: SidebarData = {
@@ -260,30 +285,13 @@ export default function RankingBuilder() {
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
-    const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string;
-    if (!cloudName || !uploadPreset) { setError('Cloudinary is not configured.'); return; }
-    const slugify = (s: string) =>
-      s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
-    const nameBase = form.title?.trim() ? slugify(form.title.trim()) : `ranking-${Date.now()}`;
     const localPreview = URL.createObjectURL(file);
     setThumbnailPreview(localPreview);
     setUploading(true);
     setError('');
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('upload_preset', uploadPreset);
-      fd.append('folder', 'rankings');
-      fd.append('public_id', nameBase);
-      const res = await fetch(
-        `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-        { method: 'POST', body: fd },
-      );
-      if (!res.ok) throw new Error('Upload failed');
-      const json = await res.json();
-      const secureUrl = json.secure_url ?? json.url;
-      if (!secureUrl) throw new Error('No URL from Cloudinary');
+      const { uploadPostImage } = await import('../../services/cloudinaryService');
+      const secureUrl = await uploadPostImage(file, form.title || 'ranking');
       setF('thumbnailUrl', secureUrl);
       setThumbnailPreview(secureUrl);
     } catch (err: any) {
@@ -340,7 +348,7 @@ export default function RankingBuilder() {
     return (
       <div className="min-h-screen bg-[#F3F1E4]">
         <DashboardNavbar />
-        <div className="max-w-6xl mx-auto px-4 py-16 text-center text-gray-400">Loading ranking…</div>
+        <div className="max-w-6xl mx-auto px-4 py-16 text-center text-gray-400">Loading rankingï¿½</div>
       </div>
     );
   }
@@ -424,15 +432,20 @@ export default function RankingBuilder() {
                       </svg>
                     )}
                     <input
+                      ref={searchInputRef}
                       value={companySearch}
                       onChange={(e) => handleSearchChange(e.target.value)}
-                      onFocus={() => companyResults.length > 0 && setShowDropdown(true)}
+                      onFocus={() => { if (companyResults.length > 0) { updateDropdownPosition(); setShowDropdown(true); } }}
                       placeholder="Search companies to add"
                       className="pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl w-full text-sm focus:outline-none focus:ring-2 focus:ring-panda-green/20 focus:border-panda-green"
                     />
 
-                    {showDropdown && (companyResults.length > 0 || companySearch.trim()) && (
-                      <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-xl shadow-xl border border-gray-100 py-1.5 z-50 max-h-72 overflow-y-auto">
+                    {showDropdown && companyResults.length > 0 && dropdownPos && createPortal(
+                      <div
+                        id="ranking-company-dropdown"
+                        className="bg-white rounded-xl shadow-xl border border-gray-100 py-1.5 max-h-72 overflow-y-auto"
+                        style={{ position: 'fixed', top: dropdownPos.top, left: dropdownPos.left, width: dropdownPos.width, zIndex: 99999 }}
+                      >
                         {companyResults.map((c) => {
                           const alreadyAdded = items.some((i) => i.companyId === c.id);
                           return (
@@ -453,7 +466,8 @@ export default function RankingBuilder() {
                             </button>
                           );
                         })}
-                      </div>
+                      </div>,
+                      document.body
                     )}
                   </div>
                 </div>

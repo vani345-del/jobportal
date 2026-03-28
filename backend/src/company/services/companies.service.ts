@@ -636,6 +636,42 @@ export class CompaniesService {
     }
   }
   /**
+   * Simple direct-query company name search (no SP dependency).
+   * Returns id, company_name, logo_url, industry name for autocomplete.
+   */
+  async searchCompaniesSimple(keyword: string, limit: number = 8): Promise<any[]> {
+    try {
+      const results = await this.companyRepository
+        .createQueryBuilder('c')
+        .leftJoinAndSelect('c.industry', 'ind')
+        .select([
+          'c.id',
+          'c.company_name',
+          'c.logo_url',
+          'c.company_type',
+          'c.company_size',
+          'ind.name',
+        ])
+        .where('LOWER(c.company_name) LIKE LOWER(:kw)', { kw: `%${keyword}%` })
+        .orderBy('c.company_name', 'ASC')
+        .limit(limit)
+        .getMany();
+
+      return results.map(r => ({
+        id: r.id,
+        company_name: r.company_name,
+        logo_url: r.logo_url || '',
+        industry: r.industry?.name || '',
+        company_type: r.company_type || '',
+        company_size: r.company_size || 0,
+      }));
+    } catch (error) {
+      this.logger.error('Simple company search failed:', error);
+      return [];
+    }
+  }
+
+  /**
    * Get company salary insights
    */
   async getCompanySalaries(companyId: number): Promise<{

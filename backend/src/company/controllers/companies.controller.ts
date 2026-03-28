@@ -151,6 +151,29 @@ export class CompaniesController {
   }
 
   /**
+   * Simple company name search (direct DB query, no SP)
+   */
+  @Get('search/simple')
+  async searchCompaniesSimple(
+    @Query('keyword') keyword: string,
+    @Query('limit') limit: string = '8',
+  ) {
+    try {
+      if (!keyword || keyword.trim().length === 0) {
+        return { success: true, data: [] };
+      }
+      const limitNum = parseInt(limit, 10) || 8;
+      const results = await this.companiesService.searchCompaniesSimple(keyword.trim(), limitNum);
+      return { success: true, data: results };
+    } catch (error) {
+      throw new HttpException(
+        { success: false, message: 'Failed to search companies', error: error.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /**
    * Search companies
    */
   @Get('search')

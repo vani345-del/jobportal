@@ -588,9 +588,8 @@ export default function ProfilePage() {
         }
     };
 
-    const resumeAbout = (profile as any)?.resumes?.find((resume: any) => resume?.is_default)?.about
-        ?? (profile as any)?.resumes?.[0]?.about;
-    const aboutText = profile?.about || resumeAbout;
+    const aboutText = profile?.about || '';
+    // About is always from cp.users.about — never fall back to resume about
 
     const profileSkills = ((profile as any)?.resumes?.find((resume: any) => resume?.is_default)?.profile_skills
         ?? (profile as any)?.resumes?.[0]?.profile_skills) || [];
@@ -618,43 +617,48 @@ export default function ProfilePage() {
     // -- Completeness calculation (mirrors ProfileProgressBar logic) ----------
     const computeCompleteness = () => {
         let pts = 0;
-        
+
         // 1. Basic Info (20%) - Use snake_case (API response format)
         const hasFirstName = profile?.first_name && String(profile.first_name).trim().length > 0;
         const hasLastName = profile?.last_name && String(profile.last_name).trim().length > 0;
-        const hasLocation = (profile?.city && String(profile.city).trim().length > 0) || 
-                           (profile?.country && String(profile.country).trim().length > 0);
-        
+        const hasLocation = (profile?.city && String(profile.city).trim().length > 0) ||
+            (profile?.country && String(profile.country).trim().length > 0);
+
         if (hasFirstName && hasLastName && hasLocation) pts += 20;
         else if (hasFirstName || hasLastName) pts += 10;
-        
+
         // 2. About (10%)
         if (profile?.about && (profile.about as string).trim().length > 0) pts += 10;
-        
+
         // 3-7. Other sections (15% each)
         if (Array.isArray(experiences) && experiences.length > 0) pts += 15;
         if (Array.isArray(educations) && educations.length > 0) pts += 15;
         if (Array.isArray(profileSkills) && profileSkills.length > 0) pts += 10;
         if (Array.isArray(projects) && projects.length > 0) pts += 15;
         if (Array.isArray(certifications) && certifications.length > 0) pts += 15;
-        
+
         // Publications intentionally excluded
         return Math.min(pts, 100);
     };
     const completionPercent = computeCompleteness();
 
-    // -- Load default resume + uploaded resumes ------------------------------
+    // -- Load default resume + platform resumes ------------------------------
     const refreshResumes = async () => {
         const token = await getAuthToken();
         if (!token) return;
         try {
             const res = await resumeBuilderApi.fetchUserResumes(token);
             const resumes: any[] = res.data?.data || [];
-            // Auto-generated: no file_name, is_default true (or first without file)
-            const def = resumes.find((r: any) => r.is_default) || resumes.find((r: any) => !r.file_name) || null;
+            const def = resumes.find((r: any) => r.is_default) || null;
             setDefaultResume(def);
-            // Uploaded: has file_name
-            setUploadedResumes(resumes.filter((r: any) => r.file_name));
+            // Show only platform-created (not manual) and completed resumes, excluding the current default
+            setUploadedResumes(
+                resumes.filter((r: any) =>
+                    !r.is_manual &&
+                    !r.is_default &&
+                    (r.status === 'completed' || r.status === 'downloaded' || r.completeness_percent === 100)
+                )
+            );
         } catch { /* silent */ }
     };
 
@@ -663,14 +667,22 @@ export default function ProfilePage() {
     }, [isLoading, isSignedIn]);
 
 
-    // -- Set an uploaded resume as default -----------------------------------
+    // -- Set a resume as default -----------------------------------------------
     const handleSetDefault = async (resumeId: number) => {
         setSettingDefaultId(resumeId);
         try {
             const token = await getAuthToken();
             if (!token) return;
-            await resumeBuilderApi.updateResume(resumeId, { is_default: true } as any, token);
+            await resumeBuilderApi.setDefaultResume(resumeId, token);
             await refreshResumes();
+            // Re-fetch profile so the left-side form reflects the new default resume data
+            dispatch(fetchUserProfile({ token }));
+            dispatch(fetchExperiences(token));
+            dispatch(fetchEducations(token));
+            dispatch(fetchCertifications(token));
+            dispatch(fetchPublications(token));
+            const { fetchProjects } = await import('../../store/slices/profile/projectSlice');
+            dispatch(fetchProjects(token));
         } catch { /* silent */ } finally {
             setSettingDefaultId(null);
         }
@@ -891,18 +903,18 @@ export default function ProfilePage() {
                                                 {(() => {
                                                     const githubUrl = profile?.github_url || profile?.githubUrl || '';
                                                     return (
-                                                <a
-                                                    href={githubUrl || '#'}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="w-full h-11 px-3 rounded-lg border border-gray-300 bg-gray-50 flex items-center gap-2 text-sm text-gray-700"
-                                                >
-                                                    <svg className="w-4 h-4 text-gray-800" fill="currentColor" viewBox="0 0 20 20">
-                                                        <path fillRule="evenodd" d="M10 0C4.477 0 0 4.484 0 10a10 10 0 0 0 6.824 9.482c.5.092.682-.217.682-.482 0-.237-.008-.868-.013-1.703-2.782.603-3.369-1.343-3.369-1.343-.454-1.156-1.11-1.463-1.11-1.463-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.544 2.914 1.19.092-.926.35-1.546.636-1.903-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0 1 10 4.817a9.569 9.569 0 0 1 2.5.337c1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C15.138 19.472 20 15.125 20 10c0-5.516-4.477-10-10-10z" />
-                                                    </svg>
-                                                    <span className="truncate">{githubUrl || 'github.com/your_username'}</span>
-                                                    {githubUrl && <ExternalLink size={12} className="ml-auto text-gray-400" />}
-                                                </a>
+                                                        <a
+                                                            href={githubUrl || '#'}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="w-full h-11 px-3 rounded-lg border border-gray-300 bg-gray-50 flex items-center gap-2 text-sm text-gray-700"
+                                                        >
+                                                            <svg className="w-4 h-4 text-gray-800" fill="currentColor" viewBox="0 0 20 20">
+                                                                <path fillRule="evenodd" d="M10 0C4.477 0 0 4.484 0 10a10 10 0 0 0 6.824 9.482c.5.092.682-.217.682-.482 0-.237-.008-.868-.013-1.703-2.782.603-3.369-1.343-3.369-1.343-.454-1.156-1.11-1.463-1.11-1.463-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.544 2.914 1.19.092-.926.35-1.546.636-1.903-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0 1 10 4.817a9.569 9.569 0 0 1 2.5.337c1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C15.138 19.472 20 15.125 20 10c0-5.516-4.477-10-10-10z" />
+                                                            </svg>
+                                                            <span className="truncate">{githubUrl || 'github.com/your_username'}</span>
+                                                            {githubUrl && <ExternalLink size={12} className="ml-auto text-gray-400" />}
+                                                        </a>
                                                     );
                                                 })()}
                                             </div>
@@ -911,18 +923,18 @@ export default function ProfilePage() {
                                                 {(() => {
                                                     const linkedinUrl = profile?.linkedin_url || profile?.linkedinUrl || '';
                                                     return (
-                                                <a
-                                                    href={linkedinUrl || '#'}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="w-full h-11 px-3 rounded-lg border border-gray-300 bg-gray-50 flex items-center gap-2 text-sm text-gray-700"
-                                                >
-                                                    <svg className="w-4 h-4 text-[#0A66C2]" fill="currentColor" viewBox="0 0 20 20">
-                                                        <path d="M16.447 16.447h-2.769v-4.339c0-1.036-.02-2.369-1.444-2.369-1.447 0-1.667 1.128-1.667 2.293v4.415h-2.769V7.5h2.659v1.222h.037c.371-.704 1.278-1.444 2.632-1.444 2.813 0 3.333 1.85 3.333 4.259v4.91zM3.89 6.213c-.889 0-1.607-.722-1.607-1.61 0-.889.718-1.61 1.607-1.61.888 0 1.607.722 1.607 1.61 0 .888-.719 1.61-1.607 1.61zm1.388 10.234H2.5V7.5h2.778v8.947zM17.773 0h-15.5C1.056 0 0 1.056 0 2.373v15.254C0 18.944 1.056 20 2.273 20h15.5c1.217 0 2.227-1.056 2.227-2.373V2.373C20 1.056 18.99 0 17.773 0z" />
-                                                    </svg>
-                                                    <span className="truncate">{linkedinUrl || 'linkedin.com/in/your_username'}</span>
-                                                    {linkedinUrl && <ExternalLink size={12} className="ml-auto text-gray-400" />}
-                                                </a>
+                                                        <a
+                                                            href={linkedinUrl || '#'}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="w-full h-11 px-3 rounded-lg border border-gray-300 bg-gray-50 flex items-center gap-2 text-sm text-gray-700"
+                                                        >
+                                                            <svg className="w-4 h-4 text-[#0A66C2]" fill="currentColor" viewBox="0 0 20 20">
+                                                                <path d="M16.447 16.447h-2.769v-4.339c0-1.036-.02-2.369-1.444-2.369-1.447 0-1.667 1.128-1.667 2.293v4.415h-2.769V7.5h2.659v1.222h.037c.371-.704 1.278-1.444 2.632-1.444 2.813 0 3.333 1.85 3.333 4.259v4.91zM3.89 6.213c-.889 0-1.607-.722-1.607-1.61 0-.889.718-1.61 1.607-1.61.888 0 1.607.722 1.607 1.61 0 .888-.719 1.61-1.607 1.61zm1.388 10.234H2.5V7.5h2.778v8.947zM17.773 0h-15.5C1.056 0 0 1.056 0 2.373v15.254C0 18.944 1.056 20 2.273 20h15.5c1.217 0 2.227-1.056 2.227-2.373V2.373C20 1.056 18.99 0 17.773 0z" />
+                                                            </svg>
+                                                            <span className="truncate">{linkedinUrl || 'linkedin.com/in/your_username'}</span>
+                                                            {linkedinUrl && <ExternalLink size={12} className="ml-auto text-gray-400" />}
+                                                        </a>
                                                     );
                                                 })()}
                                             </div>
@@ -963,7 +975,7 @@ export default function ProfilePage() {
                                                         <h4 className="font-bold text-gray-900 text-sm">{auth.type_name || 'Work Authorization'}</h4>
                                                         {auth.start_date && (
                                                             <p className="text-xs text-gray-600 mt-1">
-                                                                <span className="font-semibold">Duration:</span> {new Date(auth.start_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short' })} 
+                                                                <span className="font-semibold">Duration:</span> {new Date(auth.start_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short' })}
                                                                 {auth.end_date ? ` - ${new Date(auth.end_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short' })}` : ' - Present'}
                                                             </p>
                                                         )}
@@ -1547,11 +1559,10 @@ export default function ProfilePage() {
                                                     <button
                                                         onClick={handleDownloadResume}
                                                         disabled={isDownloadingResume || completionPercent < 100}
-                                                        className={`w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-bold text-white transition-colors ${
-                                                            completionPercent === 100
-                                                                ? 'bg-[#059669] hover:bg-[#047857]'
-                                                                : 'bg-gray-300 cursor-not-allowed'
-                                                        }`}
+                                                        className={`w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-bold text-white transition-colors ${completionPercent === 100
+                                                            ? 'bg-[#059669] hover:bg-[#047857]'
+                                                            : 'bg-gray-300 cursor-not-allowed'
+                                                            }`}
                                                         title={completionPercent < 100 ? 'Complete your profile to 100% to download' : 'Download resume'}
                                                     >
                                                         <Download size={11} /> {isDownloadingResume ? 'Downloading...' : 'Download'}
@@ -1566,23 +1577,19 @@ export default function ProfilePage() {
                                             </div>
                                         )}
 
-                                        {/* -- Uploaded resume cards -- */}
+                                        {/* -- Platform-created completed resume cards -- */}
                                         {uploadedResumes.map((resume) => (
                                             <div key={resume.id} className="rounded-xl border border-gray-200 overflow-hidden">
                                                 <div className="p-2.5 flex gap-2.5">
-                                                    {/* PDF icon */}
-                                                    <div className="w-9 h-10 rounded border border-red-100 bg-red-50 shrink-0 flex items-center justify-center">
-                                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" fill="#FEE2E2" stroke="#EF4444" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                                                            <polyline points="14 2 14 8 20 8" stroke="#EF4444" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-                                                            <text x="6" y="19" fontSize="5" fill="#EF4444" fontWeight="bold">PDF</text>
-                                                        </svg>
+                                                    {/* Resume icon */}
+                                                    <div className="w-9 h-10 rounded border border-green-100 bg-green-50 shrink-0 flex items-center justify-center">
+                                                        <FileText size={18} className="text-[#059669]" />
                                                     </div>
                                                     <div className="flex-1 min-w-0">
-                                                        <p className="text-xs font-semibold text-gray-900 truncate leading-tight">{resume.file_name || resume.headline}</p>
-                                                        {resume.created_on && (
+                                                        <p className="text-xs font-semibold text-gray-900 truncate leading-tight">{resume.headline || 'Resume'}</p>
+                                                        {resume.created_at && (
                                                             <p className="text-[10px] text-gray-400 mt-0.5">
-                                                                Upload on {new Date(resume.created_on).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                                                Created on {new Date(resume.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
                                                             </p>
                                                         )}
                                                         <p className="text-[10px] text-[#059669] mt-0.5 flex items-center gap-0.5">
@@ -1597,7 +1604,7 @@ export default function ProfilePage() {
                                                         disabled={settingDefaultId === resume.id}
                                                         className="text-[11px] font-semibold text-[#059669] hover:underline disabled:opacity-50"
                                                     >
-                                                        {settingDefaultId === resume.id ? 'Setting' : 'Set as Default'}
+                                                        {settingDefaultId === resume.id ? 'Setting...' : 'Set as Default'}
                                                     </button>
                                                 </div>
                                             </div>

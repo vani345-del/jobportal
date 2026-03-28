@@ -1396,4 +1396,35 @@ export class ResumeBuilderService {
 
         return docxBuffer;
     }
+
+    /**
+     * Set a resume as the default for a user.
+     * Unsets any previously default resume first, ensuring only one default at a time.
+     * Syncs the resume's about text to cp.users.about so the profile page reflects it.
+     */
+    async setDefaultResume(userId: number, resumeId: number): Promise<Resume> {
+        const resume = await this.getResumeById(userId, resumeId);
+
+        this.logger.log(`Setting resume ${resumeId} as default for user ${userId}`);
+
+        // Unset all other defaults for this user
+        await this.resumeRepo
+            .createQueryBuilder()
+            .update(Resume)
+            .set({ is_default: false })
+            .where('user_id = :userId AND id != :resumeId', { userId, resumeId })
+            .execute();
+
+        // Set the selected resume as default
+        resume.is_default = true;
+        await this.resumeRepo.save(resume);
+
+        // Sync resume about to cp.users.about so profile page displays it
+        if (resume.about !== undefined && resume.about !== null) {
+            await this.userRepo.update(userId, { about: resume.about });
+        }
+
+        // Return the resume with full relations
+        return this.getResumeById(userId, resumeId);
+    }
 }

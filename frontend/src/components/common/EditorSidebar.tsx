@@ -255,7 +255,7 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                                         className="flex-1 text-xs bg-transparent focus:outline-none text-gray-700 placeholder-gray-300 font-medium"
                                         onClick={(e) => e.stopPropagation()}
                                     />
-                                    <button type="button" onClick={addCustomCategory} className="text-gray-400 hover:text-panda-green transition text-xs font-bold">
+                                    <button type="button" onClick={addCustomCategory} className="bg-[#059669] text-white hover:bg-[#047857] transition text-xs font-bold px-3 py-1 rounded-lg shrink-0">
                                         Add
                                     </button>
                                 </div>
@@ -296,7 +296,7 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                             placeholder="Add the Tags"
                             className="flex-1 text-sm bg-transparent focus:outline-none text-gray-700 placeholder-gray-300 font-medium"
                         />
-                        <button type="button" onClick={addTag} className="text-gray-400 hover:text-panda-green transition">
+                        <button type="button" onClick={addTag} className="text-[#059669] hover:text-[#047857] transition">
                             <Plus size={18} />
                         </button>
                     </div>

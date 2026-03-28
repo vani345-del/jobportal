@@ -51,7 +51,7 @@ function ArticleGridCard({ post }: { post: Post }) {
     ? `${post.author.first_name?.[0] ?? ''}${post.author.last_name?.[0] ?? ''}`.toUpperCase()
     : '?';
   return (
-    <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-md transition-shadow group flex flex-col h-full">
+    <Link to={`/resources/articles/${post.slug}`} className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-md transition-shadow group flex flex-col h-full">
       <div className="relative h-44 bg-gradient-to-br from-[#ECFDF5] to-[#D1FAE5] flex-shrink-0 overflow-hidden">
         {post.thumbnailUrl ? (
           <img src={post.thumbnailUrl} alt={post.title} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
@@ -79,9 +79,9 @@ function ArticleGridCard({ post }: { post: Post }) {
             </span>
           )}
         </div>
-        <Link to={`/resources/articles/${post.slug}`} className="font-bold text-gray-900 text-sm leading-snug line-clamp-2 hover:text-[#059669] transition mb-1.5">
+        <span className="font-bold text-gray-900 text-sm leading-snug line-clamp-2 hover:text-[#059669] transition mb-1.5">
           {post.title}
-        </Link>
+        </span>
         {post.excerpt && (
           <p className="text-xs text-gray-500 line-clamp-2 mb-3 leading-relaxed">{post.excerpt}</p>
         )}
@@ -103,7 +103,7 @@ function ArticleGridCard({ post }: { post: Post }) {
           </div>
         </div>
       </div>
-    </div>
+    </Link>
   );
 }
 
