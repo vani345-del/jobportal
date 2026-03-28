@@ -595,7 +595,7 @@ export default function ProfilePage() {
 
     const profileSkills = ((profile as any)?.resumes?.find((resume: any) => resume?.is_default)?.profile_skills
         ?? (profile as any)?.resumes?.[0]?.profile_skills) || [];
-    const hasAboutData = Boolean((aboutText || '').trim()) || profileSkills.length > 0;
+    const hasAboutData = Boolean((displayAboutText || '').trim()) || profileSkills.length > 0;
 
     useEffect(() => {
         const loadData = async () => {
@@ -838,11 +838,11 @@ export default function ProfilePage() {
                                         </button>
                                     }
                                 >
-                                    {aboutText ? (
+                                    {displayAboutText ? (
                                         <div className="space-y-4">
                                             <p className="text-gray-600 leading-relaxed whitespace-pre-line"
                                                 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 500, fontStyle: 'italic', fontSize: '20px' }}>
-                                                {aboutText}
+                                                {displayAboutText}
                                             </p>
 
                                             {profileSkills.length > 0 && (
