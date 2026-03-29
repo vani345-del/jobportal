@@ -42,11 +42,13 @@ const TemplatePreviewCard: React.FC<TemplatePreviewCardProps> = ({ template }) =
                     srcDoc={renderedHtml}
                     title={template.template_name}
                     sandbox="allow-scripts"
+                    scrolling="no"
                     className="absolute top-0 left-0 border-none bg-white origin-top-left pointer-events-none"
                     style={{
                         width: '793px',
                         height: '1122px',
                         transformOrigin: 'top left',
+                        overflow: 'hidden',
                     }}
                     onLoad={(e) => {
                         const iframe = e.target as HTMLIFrameElement;

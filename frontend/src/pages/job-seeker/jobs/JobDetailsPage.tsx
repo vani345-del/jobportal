@@ -497,7 +497,9 @@ export default function JobDetailsPage() {
         // If cover letter already exists, navigate directly to the editor
         const existingClId = currentTrackedJob?.coverLetterId || (selectedJob as any)?.coverLetterId;
         if (existingClId) {
-            navigate(`/cover-letters/editor/${existingClId}`);
+            navigate(`/cover-letters/success/${existingClId}`, {
+                state: { fromExistingCoverLetterByJob: true },
+            });
             return;
         }
 
@@ -553,6 +555,7 @@ export default function JobDetailsPage() {
 
             // Navigate to template selection (start of the flow)
             const params = new URLSearchParams({
+                source: 'job-card',
                 jobTitle: jobDetailsToPopulate.job_title,
                 companyName: jobDetailsToPopulate.company_name,
                 jobDescription: jobDetailsToPopulate.job_description,

@@ -28,6 +28,7 @@ import {
 import { WizardNavigation } from './components/WizardNavigation';
 import { useWizardNavigation } from './hooks/useWizardNavigation';
 import type { AppDispatch } from '../../../store';
+import { shouldClearContextOnResumeStep } from './flowRouting';
 
 const mapResumeToContent = (resume: BuilderResume | null, fallbackName: string): ResumeContent | null => {
     if (!resume) return null;
@@ -108,29 +109,45 @@ const ResumeTemplatePreviewCard: React.FC<{
     templateId: number;
     getToken: () => Promise<string | null>;
 }> = ({ resumeId, fallbackName, templateId, getToken }) => {
+    const baseWidth = 793;
+    const baseHeight = 1122;
     const [resumeDetail, setResumeDetail] = useState<BuilderResume | null>(null);
     const [templateHtml, setTemplateHtml] = useState<string | null>(null);
     const [templateType, setTemplateType] = useState<string>('resume');
-    const [previewScale, setPreviewScale] = useState(0.38);
+    const [isPreviewLoading, setIsPreviewLoading] = useState(true);
+    const [previewScale, setPreviewScale] = useState(0.22);
     const previewContainerRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
         let mounted = true;
 
         const loadResumeAndTemplate = async () => {
+            if (mounted) {
+                setIsPreviewLoading(true);
+                setResumeDetail(null);
+                setTemplateHtml(null);
+            }
+
             try {
                 const token = await getToken();
-                if (!token) return;
+                if (!token) {
+                    if (mounted) setIsPreviewLoading(false);
+                    return;
+                }
 
                 const resumeResponse = await resumeBuilderApi.fetchResume(resumeId, token);
                 const fullResume = resumeResponse.data?.data;
-                if (!mounted || !fullResume) return;
+                if (!mounted || !fullResume) {
+                    if (mounted) setIsPreviewLoading(false);
+                    return;
+                }
 
                 setResumeDetail(fullResume);
 
                 const resolvedTemplateId = fullResume.template_id || templateId;
                 if (!resolvedTemplateId) {
                     setTemplateHtml(null);
+                    setIsPreviewLoading(false);
                     return;
                 }
 
@@ -144,6 +161,10 @@ const ResumeTemplatePreviewCard: React.FC<{
                 if (mounted) {
                     setResumeDetail(null);
                     setTemplateHtml(null);
+                }
+            } finally {
+                if (mounted) {
+                    setIsPreviewLoading(false);
                 }
             }
         };
@@ -159,10 +180,10 @@ const ResumeTemplatePreviewCard: React.FC<{
         const el = previewContainerRef.current;
         if (!el) return;
 
-        const baseWidth = 793;
         const resize = () => {
-            const w = el.clientWidth * 1.08;
-            const s = w / baseWidth;
+            const w = el.clientWidth - 12;
+            const h = el.clientHeight - 12;
+            const s = Math.min(w / baseWidth, h / baseHeight);
             if (Number.isFinite(s) && s > 0) setPreviewScale(s);
         };
 
@@ -170,7 +191,7 @@ const ResumeTemplatePreviewCard: React.FC<{
         const observer = new ResizeObserver(resize);
         observer.observe(el);
         return () => observer.disconnect();
-    }, []);
+    }, [baseHeight, baseWidth]);
 
     const content = useMemo(
         () => mapResumeToContent(resumeDetail, fallbackName),
@@ -178,24 +199,6 @@ const ResumeTemplatePreviewCard: React.FC<{
     );
 
     const { renderedHtml } = useTemplateRenderer(templateHtml, content, undefined, templateType);
-
-    // Inject body reset: only remove margin and hide scrollbars, preserve template's own padding
-    const sanitizedHtml = renderedHtml
-        ? renderedHtml.replace(
-            /<\/head>/i,
-            `<style>html,body{margin:0!important;overflow:hidden!important;}</style></head>`
-        )
-        : null;
-
-    if (!sanitizedHtml) {
-        return (
-            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', flexDirection: 'column', gap: '8px', padding: '16px', background: '#ffffff', borderRadius: '8px' }}>
-                {[100, 75, 92, 86, 66, 84, 74, 95].map((width, idx) => (
-                    <div key={idx} style={{ height: '8px', width: `${width}%`, background: '#E5E7EB', borderRadius: '999px' }} />
-                ))}
-            </div>
-        );
-    }
 
     return (
         <div
@@ -210,25 +213,42 @@ const ResumeTemplatePreviewCard: React.FC<{
                 background: 'white',
             }}
         >
-            <iframe
-                srcDoc={sanitizedHtml}
-                title={`Resume ${resumeId} Preview`}
-                sandbox="allow-scripts"
-                style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: '50%',
-                    border: 'none',
-                    background: 'white',
-                    pointerEvents: 'none',
-                    width: '793px',
-                    height: '1122px',
-                    transform: `translateX(-50%) scale(${previewScale})`,
-                    transformOrigin: 'top center',
-                    display: 'block',
-                    overflow: 'hidden',
-                }}
-            />
+            {isPreviewLoading ? (
+                <div className="animate-pulse" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '16px', height: '100%', boxSizing: 'border-box' }}>
+                    <div style={{ height: '16px', width: '62%', background: '#E5E7EB', borderRadius: '999px', marginBottom: '6px' }} />
+                    {[100, 76, 88, 92, 66, 84, 74, 95].map((width, idx) => (
+                        <div key={idx} style={{ height: '8px', width: `${width}%`, background: '#E5E7EB', borderRadius: '999px' }} />
+                    ))}
+                </div>
+            ) : !renderedHtml ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', padding: '24px', textAlign: 'center' }}>
+                    <svg width="40" height="40" fill="none" stroke="#d1d5db" viewBox="0 0 24 24" style={{ marginBottom: '8px' }}>
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <div style={{ fontWeight: 600, color: '#374151', fontSize: '13px' }}>{fallbackName}</div>
+                </div>
+            ) : (
+                <iframe
+                    srcDoc={renderedHtml}
+                    title={`Resume ${resumeId} Preview`}
+                    sandbox="allow-same-origin allow-scripts"
+                    scrolling="no"
+                    style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        border: 'none',
+                        background: 'white',
+                        pointerEvents: 'none',
+                        width: `${baseWidth}px`,
+                        height: `${baseHeight}px`,
+                        transform: `scale(${previewScale})`,
+                        transformOrigin: 'top left',
+                        display: 'block',
+                        overflow: 'hidden',
+                    }}
+                />
+            )}
         </div>
     );
 };
@@ -260,7 +280,7 @@ export const ResumeSelection: React.FC = () => {
 
     // On mount: if not a context flow, clear any stale auto-populated data
     useEffect(() => {
-        if (entryPointSource !== 'context' || !contextTrackedJobId) {
+        if (shouldClearContextOnResumeStep(entryPointSource)) {
             dispatch(setContextTrackedJobId(null));
             dispatch(setAutoPopulatedJobDetails(null));
             dispatch(setEntryPointSource('standalone'));
@@ -376,30 +396,32 @@ export const ResumeSelection: React.FC = () => {
     return (
         <div className="min-h-screen bg-[#F3F1E4] font-[Inter,sans-serif]">
             <DashboardNavbar />
-            <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+            <main className="max-w-360 mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 lg:py-8">
 
                 {/* Wizard Progress */}
-                <div className="mb-6">
+                <div className="mb-4 sm:mb-5">
                     <WizardNavigation
                         currentStep={currentStep}
                         canProceed={canProceed()}
                         onBack={() => goToStep('template')}
                         showBack={false}
                         showNext={false}
+                        compact
+                        hideActions
                     />
                 </div>
 
                 {/* Header */}
-                <div className="mb-8 text-center">
-                    <h1 className="mb-2 text-2xl sm:text-4xl lg:text-5xl font-bold text-gray-900">
+                <div className="mb-5 sm:mb-6 text-center">
+                    <h1 className="mb-1.5 text-xl sm:text-3xl lg:text-4xl font-bold text-gray-900">
                         Choose your resume for details ✨
                     </h1>
-                    <p className="text-sm sm:text-base text-gray-500 max-w-lg mx-auto">
+                    <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">
                         Just a few clicks, we'll help you craft a professional, personalized letter that shows off your skills—and maybe even makes recruiters smile
                     </p>
                 </div>
 
-                <div className="flex flex-col gap-8">
+                <div className="flex flex-col gap-6">
                     {/* ── Section 1: Resume Builder Resumes (existing) ── */}
                     <div>
                         {/* Loading */}
@@ -461,7 +483,7 @@ export const ResumeSelection: React.FC = () => {
                                                     {/* Expandable preview */}
                                                     {isExpanded && (
                                                         <div style={{ padding: '0 16px 16px' }}>
-                                                            <div style={{ width: '100%', height: '320px', overflow: 'hidden', borderRadius: '10px', border: '1px solid #e5e7eb', background: '#fff', position: 'relative', marginBottom: '12px' }}>
+                                                            <div style={{ width: '100%', aspectRatio: '3 / 4', overflow: 'hidden', borderRadius: '10px', border: '1px solid #e5e7eb', background: '#fff', position: 'relative', marginBottom: '10px' }}>
                                                                 {!resume.is_manual && resume.template_id ? (
                                                                     <ResumeTemplatePreviewCard
                                                                         resumeId={resume.id}
@@ -481,7 +503,7 @@ export const ResumeSelection: React.FC = () => {
                                                             <button
                                                                 onClick={() => handleResumeSelect(resume.id)}
                                                                 style={{
-                                                                    width: '100%', padding: '11px 0',
+                                                                    width: '100%', padding: '9px 0',
                                                                     background: isSelected ? '#059669' : '#10B981',
                                                                     color: 'white', border: 'none', borderRadius: '12px',
                                                                     fontSize: '14px', fontWeight: 700, cursor: 'pointer',
@@ -498,67 +520,54 @@ export const ResumeSelection: React.FC = () => {
                                     </div>
                                 ) : (
                                     /* ── DESKTOP: grid cards ── */
-                                    <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                                    <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                                         {builderResumes.map((resume) => (
-                                            <div key={resume.id} style={{ display: 'flex', flexDirection: 'column' }}>
-                                                <div style={{ marginBottom: '8px', paddingLeft: '2px', paddingRight: '2px' }}>
-                                                    <p style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#1F2937', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-                                                        title={resume.file_name || resume.headline || 'Resume'}>
-                                                        {resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
-                                                    </p>
-                                                </div>
+                                            <div
+                                                key={resume.id}
+                                                className={`bg-white rounded-xl border p-3 transition-all cursor-pointer ${resume.id === selectedResumeId ? 'border-[#10B981] shadow-md' : 'border-gray-200 hover:shadow-md'}`}
+                                                onClick={() => handleResumeSelect(resume.id)}
+                                            >
+                                                <h4 className="text-[15px] font-bold text-gray-900 truncate">
+                                                    {resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
+                                                </h4>
+
                                                 <div
-                                                    style={{
-                                                        aspectRatio: '3/4', background: '#fff', position: 'relative',
-                                                        boxShadow: resume.id === selectedResumeId ? '0 0 0 3px #10B981, 0 1px 4px rgba(0,0,0,0.06)' : '0 1px 4px rgba(0,0,0,0.06)',
-                                                        borderRadius: '12px', transition: 'box-shadow 0.2s', cursor: 'pointer',
-                                                        display: 'flex', flexDirection: 'column', overflow: 'hidden',
-                                                    }}
-                                                    onClick={() => handleResumeSelect(resume.id)}
+                                                    className="relative mt-3 mx-auto w-full max-w-62.5 aspect-3/4 bg-white rounded-lg border border-gray-200 overflow-hidden"
                                                 >
-                                                    <div style={{ flex: 1, position: 'relative', overflow: 'hidden', minHeight: 0 }}>
-                                                        {!resume.is_manual && resume.template_id ? (
-                                                            <ResumeTemplatePreviewCard
-                                                                resumeId={resume.id}
-                                                                fallbackName={resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
-                                                                templateId={resume.template_id}
-                                                                getToken={getToken}
-                                                            />
-                                                        ) : resume.parsed_text && !resume.parsing_failed ? (
-                                                            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden', background: 'white' }}>
-                                                                <div style={{ position: 'absolute', top: 0, left: 0, width: '245%', height: '245%', transform: 'scale(0.36)', transformOrigin: 'top left', background: 'white', padding: '30px', overflow: 'hidden', fontFamily: 'Georgia, serif' }}>
-                                                                    <div style={{ fontSize: '28px', fontWeight: 700, color: '#111827', marginBottom: '6px', borderBottom: '2px solid #111827', paddingBottom: '8px' }}>
-                                                                        {resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
-                                                                    </div>
-                                                                    <div style={{ fontSize: '18px', lineHeight: 1.5, color: '#374151', wordBreak: 'break-word' }}>
-                                                                        {resume.parsed_text.split('\n').map(l => l.trimEnd()).reduce<string[]>((acc, line) => { if (line === '' && acc.length > 0 && acc[acc.length - 1] === '') return acc; acc.push(line); return acc; }, []).map((line, i) => line === '' ? <div key={i} style={{ height: '10px' }} /> : <p key={i} style={{ margin: '0 0 4px 0' }}>{line}</p>)}
-                                                                    </div>
-                                                                </div>
+                                                    {!resume.is_manual && resume.template_id ? (
+                                                        <ResumeTemplatePreviewCard
+                                                            resumeId={resume.id}
+                                                            fallbackName={resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
+                                                            templateId={resume.template_id}
+                                                            getToken={getToken}
+                                                        />
+                                                    ) : resume.parsed_text && !resume.parsing_failed ? (
+                                                        <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: 'white', padding: '14px' }}>
+                                                            <div style={{ fontSize: '10px', fontWeight: 700, color: '#111827', marginBottom: '6px', borderBottom: '1px solid #e5e7eb', paddingBottom: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                                {resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
                                                             </div>
-                                                        ) : (
-                                                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', padding: '24px', textAlign: 'center' }}>
-                                                                <svg width="48" height="48" fill="none" stroke="#d1d5db" viewBox="0 0 24 24" style={{ marginBottom: '12px' }}>
-                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                                                </svg>
-                                                                <div style={{ fontWeight: 600, color: '#374151', fontSize: '14px', marginBottom: '4px' }}>{resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}</div>
-                                                                {resume.parsing_failed && <div style={{ marginTop: '8px', fontSize: '11px', color: '#d97706', background: '#fffbeb', padding: '4px 10px', borderRadius: '999px' }}>⚠️ Parsing failed</div>}
+                                                            <div style={{ fontSize: '8px', lineHeight: 1.35, color: '#374151', height: 'calc(100% - 24px)', overflow: 'hidden', wordBreak: 'break-word' }}>
+                                                                {resume.parsed_text}
                                                             </div>
-                                                        )}
-                                                    </div>
-                                                    <div style={{ flexShrink: 0, padding: '10px 16px', background: '#fff', display: 'flex', justifyContent: 'center', zIndex: 5 }}>
-                                                        <button
-                                                            onClick={(e) => { e.stopPropagation(); handleResumeSelect(resume.id); }}
-                                                            style={{
-                                                                width: '100%', maxWidth: '180px', padding: '10px 0',
-                                                                background: resume.id === selectedResumeId ? '#059669' : '#10B981',
-                                                                color: 'white', border: 'none', borderRadius: '24px',
-                                                                fontSize: '13px', fontWeight: 700, cursor: 'pointer',
-                                                                boxShadow: '0 4px 12px rgba(5,150,105,0.3)', transition: 'all 0.2s',
-                                                            }}
-                                                        >
-                                                            {resume.id === selectedResumeId ? 'Selected ✓' : 'Select'}
-                                                        </button>
-                                                    </div>
+                                                        </div>
+                                                    ) : (
+                                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', padding: '24px', textAlign: 'center' }}>
+                                                            <svg width="40" height="40" fill="none" stroke="#d1d5db" viewBox="0 0 24 24" style={{ marginBottom: '10px' }}>
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                                            </svg>
+                                                            <div style={{ fontWeight: 600, color: '#374151', fontSize: '12px' }}>{resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}</div>
+                                                            {resume.parsing_failed && <div style={{ marginTop: '8px', fontSize: '10px', color: '#d97706', background: '#fffbeb', padding: '3px 8px', borderRadius: '999px' }}>Parsing failed</div>}
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                <div className="mt-2 flex justify-center">
+                                                    <button
+                                                        onClick={(e) => { e.stopPropagation(); handleResumeSelect(resume.id); }}
+                                                        className={`w-full max-w-44 rounded-full px-4 py-1.5 text-xs font-bold text-white transition-colors ${resume.id === selectedResumeId ? 'bg-panda-green' : 'bg-[#10B981] hover:bg-panda-green'}`}
+                                                    >
+                                                        {resume.id === selectedResumeId ? 'Selected' : 'Select'}
+                                                    </button>
                                                 </div>
                                             </div>
                                         ))}
@@ -593,7 +602,7 @@ export const ResumeSelection: React.FC = () => {
                                     const selected = manualResumes.find(r => r.id === selectedResumeId);
                                     const name = selected?.file_name?.replace(/\.[^/.]+$/, '') || selected?.headline || 'Resume';
                                     return (
-                                        <span className="hidden sm:inline text-xs font-semibold text-[#10B981] bg-green-50 px-2 py-0.5 rounded-full truncate max-w-[160px]">
+                                        <span className="hidden sm:inline text-xs font-semibold text-[#10B981] bg-green-50 px-2 py-0.5 rounded-full truncate max-w-40">
                                             ✓ {name}
                                         </span>
                                     );
@@ -652,7 +661,7 @@ export const ResumeSelection: React.FC = () => {
                                                 </div>
                                             </div>
                                             <p className="mb-1 text-sm font-semibold text-[#10B981]">Uploaded: {uploadedFileName}</p>
-                                            <button type="button" onClick={() => { setUploadedFileName(null); dispatch(clearUploadError()); }} className="mt-2 text-xs text-[#059669] underline hover:text-[#047857]">
+                                            <button type="button" onClick={() => { setUploadedFileName(null); dispatch(clearUploadError()); }} className="mt-2 text-xs text-panda-green underline hover:text-[#047857]">
                                                 Upload another
                                             </button>
                                         </div>
@@ -717,7 +726,7 @@ export const ResumeSelection: React.FC = () => {
                     <button
                         onClick={() => selectedResumeId && navigate('/cover-letters/job-details')}
                         disabled={!selectedResumeId}
-                        className={`rounded-xl px-8 py-3 text-sm font-semibold text-white transition-colors ${selectedResumeId ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
+                        className={`rounded-xl px-8 py-3 text-sm font-semibold text-white transition-colors ${selectedResumeId ? 'bg-[#10B981] hover:bg-panda-green' : 'cursor-not-allowed bg-gray-300'}`}
                     >
                         Continue
                     </button>

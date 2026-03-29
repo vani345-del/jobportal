@@ -399,12 +399,14 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                             srcDoc={renderedHtml}
                             title={`${name} Preview`}
                             sandbox="allow-same-origin allow-scripts"
+                            scrolling="no"
                             className="absolute top-0 left-0 border-none bg-white pointer-events-none"
                             style={{
                                 width: '793px',
                                 height: '1122px',
                                 transform: `scale(${previewScale})`,
                                 transformOrigin: 'top left',
+                                overflow: 'hidden',
                             }}
                         />
                     ) : (
@@ -454,12 +456,14 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                             srcDoc={coverLetterPreviewHtml}
                             title={`${name} Cover Letter Preview`}
                             sandbox="allow-same-origin allow-scripts"
+                            scrolling="no"
                             className="absolute top-0 left-0 border-none bg-white pointer-events-none"
                             style={{
                                 width: '793px',
                                 height: '1122px',
                                 transform: `scale(${previewScale})`,
                                 transformOrigin: 'top left',
+                                overflow: 'hidden',
                             }}
                         />
                     ) : (

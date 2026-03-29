@@ -29,6 +29,35 @@ interface JobCardProps {
 }
 
 export default function JobCard({ job }: JobCardProps) {
+    const toText = (value: unknown): string => {
+        if (typeof value === 'string') return value.trim();
+        if (Array.isArray(value)) {
+            return value
+                .map((item) => (typeof item === 'string' ? item.trim() : ''))
+                .filter(Boolean)
+                .join('\n');
+        }
+        return '';
+    };
+
+    const getCoverLetterJobDescription = (currentJob: any): string => {
+        const directDescription =
+            toText(currentJob?.jobDescription) ||
+            toText(currentJob?.job_description) ||
+            toText(currentJob?.description) ||
+            toText(currentJob?.full_description) ||
+            toText(currentJob?.summary) ||
+            toText(currentJob?.overview);
+
+        if (directDescription) {
+            return directDescription;
+        }
+
+        const requirements = toText(currentJob?.requirements);
+        const responsibilities = toText(currentJob?.responsibilities);
+        return [requirements, responsibilities].filter(Boolean).join('\n\n').trim();
+    };
+
     // Handler for Cover Letter button (match JobDetailsPage flow)
     const handleCoverLetter = async (e: React.MouseEvent) => {
         e.preventDefault();
@@ -39,25 +68,21 @@ export default function JobCard({ job }: JobCardProps) {
 
         // Check direct artifact ID from search results first (most reliable)
         if (job.coverLetterId) {
-            navigate(`/cover-letters/editor/${job.coverLetterId}`);
+            navigate(`/cover-letters/success/${job.coverLetterId}`, {
+                state: { fromExistingCoverLetterByJob: true },
+            });
             setIsOpeningCoverLetter(false);
             return;
         }
 
-        // Always fetch fresh myJobs data to get the latest coverLetterId
-        let tracked: ReturnType<typeof getTrackedJob> | undefined;
-        try {
-            const token = await getToken();
-            if (token) {
-                const freshJobs = await dispatch(fetchMyJobs({ token })).unwrap();
-                tracked = getTrackedJob(freshJobs);
-            }
-        } catch {
-            tracked = getTrackedJob();
-        }
+        // Use already-loaded tracked data first for instant routing.
+        // Any server sync runs in the background after navigation.
+        let tracked: ReturnType<typeof getTrackedJob> | undefined = getTrackedJob();
 
         if (tracked?.coverLetterId) {
-            navigate(`/cover-letters/editor/${tracked.coverLetterId}`);
+            navigate(`/cover-letters/success/${tracked.coverLetterId}`, {
+                state: { fromExistingCoverLetterByJob: true },
+            });
             setIsOpeningCoverLetter(false);
             return;
         }
@@ -70,27 +95,49 @@ export default function JobCard({ job }: JobCardProps) {
         }
 
         dispatch(setEntryPointSource('context'));
+        const coverLetterDescription = getCoverLetterJobDescription(job);
+
         dispatch(setAutoPopulatedJobDetails({
             job_title: job.role || job.job_title || '',
             company_name: typeof job.company === 'object' ? (job.company?.companyName || job.company?.company_name || job.company?.name || '') : (job.company || ''),
-            job_description: job.jobDescription || job.job_description || '',
+            job_description: coverLetterDescription,
         }));
 
         const params = new URLSearchParams({
+            source: 'job-card',
             jobTitle: job.role || job.job_title || '',
             companyName: typeof job.company === 'object' ? (job.company?.companyName || job.company?.company_name || job.company?.name || '') : (job.company || ''),
-            jobDescription: job.jobDescription || job.job_description || ''
+            jobDescription: coverLetterDescription,
         });
         if (trackedJobId) {
             params.set('trackedJobId', String(trackedJobId));
         }
         navigate(`/cover-letters/templates?${params.toString()}`);
 
-        // Keep tracking in sync without blocking the route transition.
+        // Keep tracking and latest artifact IDs in sync without blocking route transition.
         void (async () => {
             try {
                 const token = await getToken();
-                if (!token || !numericId || trackedJobId) {
+                if (!token) {
+                    return;
+                }
+
+                if (!tracked?.coverLetterId) {
+                    try {
+                        const freshJobs = await dispatch(fetchMyJobs({ token })).unwrap();
+                        const refreshedTracked = getTrackedJob(freshJobs);
+                        if (refreshedTracked?.coverLetterId) {
+                            navigate(`/cover-letters/success/${refreshedTracked.coverLetterId}`, {
+                                state: { fromExistingCoverLetterByJob: true },
+                            });
+                            return;
+                        }
+                    } catch {
+                        // best-effort only
+                    }
+                }
+
+                if (!numericId || trackedJobId) {
                     return;
                 }
 

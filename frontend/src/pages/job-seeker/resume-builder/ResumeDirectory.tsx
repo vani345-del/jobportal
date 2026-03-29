@@ -175,12 +175,14 @@ const ResumeTemplatePreview: React.FC<{
                     srcDoc={renderedHtml}
                     title={`Resume ${resume.id} Preview`}
                     sandbox="allow-scripts"
+                    scrolling="no"
                     className="absolute top-0 left-0 border-none bg-white pointer-events-none"
                     style={{
                         width: '793px',
                         height: '1122px',
                         transform: `scale(${previewScale})`,
                         transformOrigin: 'top left',
+                        overflow: 'hidden',
                     }}
                 />
             ) : (

@@ -8,6 +8,7 @@ interface PreviewPanelProps {
     selectedFont?: string;
     onFontChange?: (font: string) => void;
     templates?: any[];
+    templatesStatus?: 'idle' | 'loading' | 'succeeded' | 'failed';
     currentTemplateId?: number;
     onTemplateSwitch?: (templateId: number) => void;
     isSwitchingTemplate?: boolean;
@@ -92,6 +93,20 @@ const getFontFamilyCss = (font?: string, fallback?: string): string => {
     return option?.previewFamily || fallback || 'Arial, sans-serif';
 };
 
+const getTemplateTypeBadge = (templateType?: string): { label: string; bgColor: string; textColor: string } => {
+    const type = (templateType || '').toLowerCase();
+    if (type === 'modern' || type.includes('modern')) {
+        return { label: 'MODERN', bgColor: '#e0fbf1', textColor: '#10b981' };
+    }
+    if (type === 'classic' || type.includes('classic') || type === 'formal' || type.includes('formal')) {
+        return { label: 'CLASSIC', bgColor: '#e0fbf1', textColor: '#10b981' };
+    }
+    if (type === 'creative' || type.includes('creative')) {
+        return { label: 'CREATIVE', bgColor: '#fef3c7', textColor: '#b45309' };
+    }
+    return { label: (templateType || 'STANDARD').toUpperCase(), bgColor: '#F3F4F6', textColor: '#374151' };
+};
+
 export const PreviewPanel: React.FC<PreviewPanelProps> = ({
     htmlTemplate,
     content,
@@ -99,6 +114,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
     selectedFont = 'Inter, sans-serif',
     onFontChange,
     templates = [],
+    templatesStatus = 'idle',
     currentTemplateId,
     onTemplateSwitch,
     isSwitchingTemplate = false,
@@ -139,6 +155,24 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
         }
         return () => resizeObserver.disconnect();
     }, [calculateScale]);
+
+    useEffect(() => {
+        if (!isTemplateModalOpen && !isFontPickerOpen) return;
+
+        const originalBodyOverflow = document.body.style.overflow;
+        const originalBodyPaddingRight = document.body.style.paddingRight;
+        const scrollbarCompensation = window.innerWidth - document.documentElement.clientWidth;
+
+        document.body.style.overflow = 'hidden';
+        if (scrollbarCompensation > 0) {
+            document.body.style.paddingRight = `${scrollbarCompensation}px`;
+        }
+
+        return () => {
+            document.body.style.overflow = originalBodyOverflow;
+            document.body.style.paddingRight = originalBodyPaddingRight;
+        };
+    }, [isFontPickerOpen, isTemplateModalOpen]);
 
     // Debug template changes
     React.useEffect(() => {
@@ -561,11 +595,11 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     right: 0,
                     bottom: 0,
                     backgroundColor: 'rgba(0,0,0,0.5)',
-                    zIndex: 100,
+                    zIndex: 10050,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    padding: '24px',
+                    padding: '24px'
                 }}>
                     <div style={{
                         backgroundColor: 'white',
@@ -577,6 +611,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
                         flexDirection: 'column',
                         overflow: 'hidden',
                         boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
+                        position: 'relative'
                     }}>
                         <div style={{
                             padding: '20px 24px',
@@ -597,6 +632,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
                                     cursor: 'pointer',
                                     color: '#6b7280',
                                     padding: '8px',
+                                    opacity: 1,
                                 }}
                             >
                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -609,41 +645,68 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
                             padding: '24px',
                             overflowY: 'auto',
                             display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+                            gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
                             gap: '16px',
                         }}>
-                            {templates.map((template) => {
-                                const isCurrent = Number(template.id) === Number(currentTemplateId);
-                                return (
-                                    <button
-                                        key={template.id}
-                                        onClick={async () => {
-                                            if (isCurrent || isSwitchingTemplate) {
-                                                setIsTemplateModalOpen(false);
-                                                return;
-                                            }
-                                            await onTemplateSwitch?.(template.id);
-                                            setIsTemplateModalOpen(false);
-                                        }}
-                                        style={{
-                                            border: isCurrent ? '2px solid #2563eb' : '1px solid #e5e7eb',
-                                            borderRadius: '10px',
-                                            background: isCurrent ? '#eff6ff' : '#ffffff',
-                                            padding: '12px',
-                                            textAlign: 'left',
-                                            cursor: isSwitchingTemplate ? 'not-allowed' : 'pointer',
-                                            opacity: isSwitchingTemplate ? 0.7 : 1,
-                                        }}
-                                    >
-                                        <div style={{ fontWeight: 700, color: '#111827', fontSize: '14px', marginBottom: '4px' }}>
-                                            {template.name}
+                            {templatesStatus === 'loading' ? (
+                                <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'center', padding: '40px' }}>
+                                    <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
+                                </div>
+                            ) : templates.length > 0 ? (
+                                templates.map((template) => {
+                                    const isActiveTemplate = Number(template.id) === Number(currentTemplateId);
+                                    const badge = getTemplateTypeBadge(template.template_type);
+                                    return (
+                                        <div
+                                            key={template.id}
+                                            style={{
+                                                border: isActiveTemplate ? '2px solid #10B981' : '1px solid #e5e7eb',
+                                                borderRadius: '8px',
+                                                overflow: 'hidden',
+                                                opacity: isSwitchingTemplate ? 0.7 : 1,
+                                                pointerEvents: isSwitchingTemplate ? 'none' : 'auto',
+                                                boxShadow: isActiveTemplate ? '0 0 0 2px rgba(16, 185, 129, 0.15)' : 'none',
+                                            }}
+                                        >
+                                            <div
+                                                onClick={async () => {
+                                                    if (isSwitchingTemplate) return;
+                                                    if (Number(template.id) === Number(currentTemplateId)) {
+                                                        setIsTemplateModalOpen(false);
+                                                        return;
+                                                    }
+                                                    await onTemplateSwitch?.(template.id);
+                                                    setIsTemplateModalOpen(false);
+                                                }}
+                                                className={`cursor-pointer p-4 transition-all w-full border-b border-gray-200 last:border-b-0 ${isActiveTemplate
+                                                    ? 'border-2 border-[#10B981] rounded-md shadow-sm relative z-10'
+                                                    : 'border-x-0 border-t-0 hover:bg-gray-50'
+                                                    }`}
+                                            >
+                                                <div className="flex items-center gap-3 mb-2">
+                                                    <h3 className={`text-[18px] font-bold m-0 ${isActiveTemplate ? 'text-[#10B981]' : 'text-gray-900'}`}>
+                                                        {template.name}
+                                                    </h3>
+                                                    <span
+                                                        className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase"
+                                                        style={{ backgroundColor: badge.bgColor, color: badge.textColor }}
+                                                    >
+                                                        {badge.label}
+                                                    </span>
+                                                </div>
+
+                                                <p className={`text-[14px] leading-relaxed ${isActiveTemplate ? 'text-[#10B981] mb-0' : 'text-gray-500 mb-0'}`}>
+                                                    {template.description || 'Clean and professional cover letter template.'}
+                                                </p>
+                                            </div>
                                         </div>
-                                        <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                                            {isCurrent ? 'Current Template' : 'Click to apply'}
-                                        </div>
-                                    </button>
-                                );
-                            })}
+                                    );
+                                })
+                            ) : (
+                                <p style={{ gridColumn: '1 / -1', textAlign: 'center', color: '#6b7280', padding: '40px 0' }}>
+                                    No templates found.
+                                </p>
+                            )}
                         </div>
                     </div>
                 </div>

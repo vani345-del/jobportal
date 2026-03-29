@@ -55,6 +55,28 @@ function extractCoverLetterPreviewText(bodyJson?: Record<string, any> | null): s
     return normalizePreviewText(firstString);
 }
 
+function normalizeFilenameSegment(value?: string | null, fallback = ''): string {
+    const segment = (value || '')
+        .replace(/[\\/:*?"<>|]+/g, '')
+        .replace(/[\x00-\x1f]+/g, '')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    return segment || fallback;
+}
+
+function buildCoverLetterDownloadBaseName(user: any, coverLetter: any): string {
+    const fullName = normalizeFilenameSegment(
+        `${user?.first_name || ''} ${user?.last_name || ''}`,
+        'User',
+    );
+    const role = normalizeFilenameSegment(
+        coverLetter?.title || coverLetter?.job_title || coverLetter?.bodyJson?.job_title,
+        'Role',
+    );
+    return [fullName, 'CoverLetter', role].join('_');
+}
+
 @Controller('cover-letters')
 @UseGuards(ClerkAuthGuard)
 export class CoverLettersController {
@@ -642,7 +664,7 @@ export class CoverLettersController {
                 id,
             );
 
-            const filename = `${coverLetter.companyName || 'Cover_Letter'}_${id}.pdf`;
+            const filename = `${buildCoverLetterDownloadBaseName(user, coverLetter)}.pdf`;
 
             res.set({
                 'Content-Type': 'application/pdf',
@@ -707,7 +729,7 @@ export class CoverLettersController {
                 id,
             );
 
-            const filename = `${coverLetter.companyName || 'Cover_Letter'}_${id}.docx`;
+            const filename = `${buildCoverLetterDownloadBaseName(user, coverLetter)}.docx`;
 
             res.set({
                 'Content-Type':

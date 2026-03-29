@@ -20,12 +20,69 @@ import { useEditorState } from './hooks/useEditorState';
 import {
     fetchTemplates,
     selectTemplates,
+    selectTemplatesStatus,
 } from '../../../store/slices/cover-letters/templatesSlice';
 import { EditorPanel } from './components/EditorPanel';
 import { PreviewPanel } from './components/PreviewPanel';
 import { useAutoSave } from './hooks/useAutoSave';
+import { coverLettersApi } from './api/coverLettersApi';
 import type { AppDispatch } from '../../../store';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+
+const MAX_DOCUMENT_NAME_LENGTH = 35;
+const NAME_TOO_LONG_ERROR = '35 characters exceeded, please enter a shorter name';
+
+const normalizeNamePart = (value?: string | null): string => {
+    return (value || '')
+        .replace(/[\r\n]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .replace(/[\\/:*?"<>|]/g, '')
+        .trim();
+};
+
+const buildDefaultCoverLetterName = (company?: string | null, jobRole?: string | null): string => {
+    const safeCompany = normalizeNamePart(company);
+    const safeJobRole = normalizeNamePart(jobRole);
+    const raw = [safeCompany, safeJobRole].filter(Boolean).join('_') || safeJobRole || safeCompany || 'Cover Letter';
+    return raw.slice(0, MAX_DOCUMENT_NAME_LENGTH);
+};
+
+const parseContentDispositionFilename = (contentDisposition: string | null): string | null => {
+    if (!contentDisposition) return null;
+
+    const utf8Match = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i);
+    if (utf8Match?.[1]) {
+        try {
+            return decodeURIComponent(utf8Match[1]);
+        } catch {
+            return utf8Match[1];
+        }
+    }
+
+    const plainMatch = contentDisposition.match(/filename="?([^\"]+)"?/i);
+    return plainMatch?.[1] || null;
+};
+
+const normalizeDownloadSegment = (value?: string | null, fallback = ''): string => {
+    const normalized = (value || '')
+        .replace(/[\\/:*?"<>|]+/g, '')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    return normalized || fallback;
+};
+
+const buildCoverLetterDownloadBaseName = (
+    content: Record<string, string>,
+    jobRole?: string | null,
+): string => {
+    const fullName = normalizeDownloadSegment(
+        content.full_name || `${content.first_name || ''} ${content.last_name || ''}`,
+        'User'
+    );
+    const role = normalizeDownloadSegment(jobRole || content.job_title, 'Role');
+    return [fullName, 'CoverLetter', role].join('_');
+};
 
 export const CoverLetterEditor: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -38,6 +95,7 @@ export const CoverLetterEditor: React.FC = () => {
     const status = useSelector(selectCoverLettersStatus);
     const error = useSelector(selectCoverLettersError);
     const templates = useSelector(selectTemplates);
+    const templatesStatus = useSelector(selectTemplatesStatus);
 
     const { content, saveStatus, isSaving } = useEditorState();
 
@@ -51,11 +109,14 @@ export const CoverLetterEditor: React.FC = () => {
     const [showDownloadMenu, setShowDownloadMenu] = useState(false);
     const [selectedDownloadFormat, setSelectedDownloadFormat] = useState<'pdf' | 'docx'>('pdf');
     const [selectedFont, setSelectedFont] = useState('Noto Sans');
+    const [nameValidationError, setNameValidationError] = useState<string | null>(null);
     const downloadMenuRef = useRef<HTMLDivElement>(null);
     const nameInputRef = useRef<HTMLInputElement>(null);
+    const nameManuallyEditedRef = useRef(false);
     const [showExistingMessage, setShowExistingMessage] = useState(
         Boolean((location.state as { fromExistingCoverLetterByJob?: boolean } | null)?.fromExistingCoverLetterByJob)
     );
+    const [isInitialLoadDone, setIsInitialLoadDone] = useState(false);
 
     // Undo/Redo history
     const historyRef = useRef<Record<string, string>[]>([]);
@@ -68,6 +129,8 @@ export const CoverLetterEditor: React.FC = () => {
     // Fetch cover letter on mount
     useEffect(() => {
         const fetchData = async () => {
+            setIsInitialLoadDone(false);
+
             if (!id) {
                 navigate('/cover-letters/my-cover-letters');
                 return;
@@ -83,6 +146,8 @@ export const CoverLetterEditor: React.FC = () => {
                 await dispatch(fetchCoverLetterById({ id: parseInt(id), token })).unwrap();
             } catch (error) {
                 console.error('Failed to fetch cover letter:', error);
+            } finally {
+                setIsInitialLoadDone(true);
             }
         };
 
@@ -106,9 +171,41 @@ export const CoverLetterEditor: React.FC = () => {
                     },
                 })
             );
-            setCoverLetterName(coverLetter.job_title || 'Cover Letter');
+            const defaultName = buildDefaultCoverLetterName(coverLetter.company_name, coverLetter.job_title);
+            const loadedName = normalizeNamePart(coverLetter.job_title);
+            setCoverLetterName((loadedName || defaultName).slice(0, MAX_DOCUMENT_NAME_LENGTH));
+            setNameValidationError(null);
+            nameManuallyEditedRef.current = false;
         }
     }, [coverLetter, dispatch]);
+
+    const validateName = (value: string): string | null => {
+        const trimmed = value.trim();
+        if (!trimmed) return 'Name cannot be empty';
+        if (trimmed.length > MAX_DOCUMENT_NAME_LENGTH) return NAME_TOO_LONG_ERROR;
+        return null;
+    };
+
+    const ensureValidNameBeforePersist = (): string | null => {
+        let candidate = coverLetterName.trim();
+
+        if (!candidate && !nameManuallyEditedRef.current) {
+            candidate = buildDefaultCoverLetterName(coverLetter?.company_name, coverLetter?.job_title);
+            setCoverLetterName(candidate);
+        }
+
+        const validationError = validateName(candidate);
+        if (validationError) {
+            setNameValidationError(validationError);
+            return null;
+        }
+
+        if (candidate !== coverLetterName) {
+            setCoverLetterName(candidate);
+        }
+        setNameValidationError(null);
+        return candidate;
+    };
 
     useEffect(() => {
         const handleClickOutside = (e: MouseEvent) => {
@@ -258,9 +355,19 @@ export const CoverLetterEditor: React.FC = () => {
         isSavingDraftManual ||
         isSavingCompletedManual
     );
+    const isDownloadBusy = Boolean(
+        isAIMagicLoading ||
+        isSwitchingTemplate ||
+        isPreparingDownload ||
+        isSavingDraftManual ||
+        isSavingCompletedManual
+    );
 
-    const handleSaveWithStatus = async (nextStatus: 'draft' | 'completed') => {
-        if (!coverLetter || !coverLetterName.trim()) return;
+    const handleSaveWithStatus = async (nextStatus: 'draft' | 'completed'): Promise<boolean> => {
+        if (!coverLetter) return false;
+
+        const validName = ensureValidNameBeforePersist();
+        if (!validName) return false;
 
         try {
             if (nextStatus === 'draft') {
@@ -270,21 +377,23 @@ export const CoverLetterEditor: React.FC = () => {
             }
 
             const token = await getToken();
-            if (!token) return;
+            if (!token) return false;
 
             await dispatch(
                 updateCoverLetter({
                     id: coverLetter.id,
                     dto: {
                         generated_content: content,
-                        title: coverLetterName.trim(),
+                        title: validName,
                         status: nextStatus,
                     },
                     token,
                 })
             ).unwrap();
+            return true;
         } catch (error) {
             console.error('Failed to save cover letter title/content:', error);
+            return false;
         } finally {
             setIsSavingDraftManual(false);
             setIsSavingCompletedManual(false);
@@ -303,9 +412,10 @@ export const CoverLetterEditor: React.FC = () => {
     };
 
     const handleDownload = async (format: 'pdf' | 'docx') => {
-        if (!coverLetter || isBusy) return;
+        if (!coverLetter || isDownloadBusy) return;
 
-        await handleSaveWithStatus('completed');
+        const saved = await handleSaveWithStatus('completed');
+        if (!saved) return;
         setShowDownloadMenu(false);
         setIsPreparingDownload(format);
         try {
@@ -316,24 +426,18 @@ export const CoverLetterEditor: React.FC = () => {
             }
 
             const response = format === 'pdf'
-                ? await fetch(`${(import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '')}/api/cover-letters/${coverLetter.id}/download/pdf`, {
-                    method: 'POST',
-                    headers: { Authorization: `Bearer ${token}` },
-                })
-                : await fetch(`${(import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '')}/api/cover-letters/${coverLetter.id}/download/docx`, {
-                    method: 'POST',
-                    headers: { Authorization: `Bearer ${token}` },
-                });
+                ? await coverLettersApi.downloadPDF(coverLetter.id, token)
+                : await coverLettersApi.downloadDOCX(coverLetter.id, token);
 
-            if (!response.ok) {
-                throw new Error('Download failed');
-            }
-
-            const blob = await response.blob();
+            const blob = response.data as Blob;
             const ext = format === 'pdf' ? 'pdf' : 'docx';
-            const safeName = (coverLetterName || 'cover_letter').trim().replace(/\s+/g, '_');
+            const responseHeaders = (response.headers || {}) as Record<string, string | undefined>;
+            const contentDisposition = responseHeaders['content-disposition'] || responseHeaders['Content-Disposition'] || null;
+            const serverFilename = parseContentDispositionFilename(contentDisposition);
+            const fallbackName = `${buildCoverLetterDownloadBaseName(content, coverLetterName || coverLetter.job_title)}.${ext}`;
+            const safeName = serverFilename || fallbackName;
 
-            downloadFile(blob, `${safeName}.${ext}`);
+            downloadFile(blob, safeName);
         } catch (error) {
             console.error('Download error:', error);
         } finally {
@@ -373,7 +477,9 @@ export const CoverLetterEditor: React.FC = () => {
         }
     };
 
-    if (status === 'loading') {
+    const canSaveNameInline = !validateName(coverLetterName);
+
+    if (!isInitialLoadDone || (status === 'loading' && !coverLetter)) {
         return (
             <div className="min-h-screen bg-[#F3F1E4]">
                 <DashboardNavbar />
@@ -387,7 +493,7 @@ export const CoverLetterEditor: React.FC = () => {
         );
     }
 
-    if (status === 'failed' || !coverLetter) {
+    if ((isInitialLoadDone && status === 'failed' && !coverLetter) || (isInitialLoadDone && !coverLetter)) {
         return (
             <div className="min-h-screen bg-[#F3F1E4] px-4">
                 <DashboardNavbar />
@@ -452,7 +558,11 @@ export const CoverLetterEditor: React.FC = () => {
                                         ref={nameInputRef}
                                         type="text"
                                         value={coverLetterName}
-                                        onChange={(e) => setCoverLetterName(e.target.value)}
+                                        onChange={(e) => {
+                                            nameManuallyEditedRef.current = true;
+                                            setCoverLetterName(e.target.value);
+                                            setNameValidationError(validateName(e.target.value));
+                                        }}
                                         placeholder="cover_letter_name"
                                         disabled={!isEditingName}
                                         style={{
@@ -468,6 +578,10 @@ export const CoverLetterEditor: React.FC = () => {
                                         }}
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter') {
+                                                if (!canSaveNameInline) {
+                                                    setNameValidationError(validateName(coverLetterName));
+                                                    return;
+                                                }
                                                 setIsEditingName(false);
                                                 handleSaveWithStatus('completed');
                                             }
@@ -483,7 +597,7 @@ export const CoverLetterEditor: React.FC = () => {
                                                 <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                             </svg>
                                         </button>
-                                    ) : (
+                                    ) : canSaveNameInline ? (
                                         <button
                                             onClick={() => { setIsEditingName(false); handleSaveWithStatus('completed'); }}
                                             title="Save name"
@@ -494,11 +608,16 @@ export const CoverLetterEditor: React.FC = () => {
                                             </svg>
                                             Save
                                         </button>
-                                    )}
+                                    ) : null}
                                 </div>
                                 <p style={{ fontSize: '12px', color: '#9ca3af', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                     File name for PDF/DOCX • {saveStatus || 'Ready'}
                                 </p>
+                                {nameValidationError && (
+                                    <p style={{ fontSize: '12px', color: '#dc2626', margin: '4px 0 0 0' }}>
+                                        {nameValidationError}
+                                    </p>
+                                )}
                             </div>
                         </div>
 
@@ -539,17 +658,17 @@ export const CoverLetterEditor: React.FC = () => {
 
                             <div ref={downloadMenuRef} style={{ position: 'relative', flexShrink: 0 }}>
                                 <button
-                                    onClick={() => { if (!isBusy) setShowDownloadMenu((prev) => !prev); }}
-                                    disabled={isBusy}
+                                    onClick={() => { if (!isDownloadBusy) setShowDownloadMenu((prev) => !prev); }}
+                                    disabled={isDownloadBusy}
                                     style={{
-                                        background: isBusy ? '#6ee7b7' : '#10B981',
+                                        background: isDownloadBusy ? '#6ee7b7' : '#10B981',
                                         color: 'white',
                                         border: 'none',
                                         borderRadius: '6px',
                                         padding: '6px 16px',
                                         fontSize: '14px',
                                         fontWeight: 500,
-                                        cursor: isBusy ? 'not-allowed' : 'pointer',
+                                        cursor: isDownloadBusy ? 'not-allowed' : 'pointer',
                                         display: 'flex',
                                         alignItems: 'center',
                                         gap: '6px',
@@ -745,13 +864,14 @@ export const CoverLetterEditor: React.FC = () => {
                         position: 'relative',
                     }}>
                         <PreviewPanel
-                            htmlTemplate={coverLetter.template?.html_code || ''}
+                            htmlTemplate={coverLetter!.template?.html_code || ''}
                             content={content}
                             fontFamily={selectedFont}
                             selectedFont={selectedFont}
                             onFontChange={setSelectedFont}
                             templates={templates}
-                            currentTemplateId={coverLetter.template_id}
+                            templatesStatus={templatesStatus}
+                            currentTemplateId={coverLetter!.template_id}
                             onTemplateSwitch={handleTemplateSwitch}
                             isSwitchingTemplate={isSwitchingTemplate}
                             onUndo={handleUndo}

@@ -60,6 +60,36 @@ function sanitizeFilenameBase(name?: string | null): string {
     return sanitized || fallback;
 }
 
+function normalizeFilenameSegment(value?: string | null, fallback = ''): string {
+    const segment = (value || '')
+        .replace(/[\\/:*?"<>|]+/g, '')
+        .replace(/[\x00-\x1f]+/g, '')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    return segment || fallback;
+}
+
+function buildResumeDownloadBaseName(resume: any): string {
+    const fullName = normalizeFilenameSegment(
+        `${resume?.first_name || ''} ${resume?.last_name || ''}` ||
+        `${resume?.user?.first_name || ''} ${resume?.user?.last_name || ''}`,
+        'User',
+    );
+    const role = normalizeFilenameSegment(resume?.headline || resume?.file_name, 'Role');
+    const company = normalizeFilenameSegment(
+        resume?.experiences?.[0]?.company_name || resume?.experiences?.[0]?.company || '',
+        '',
+    );
+
+    const parts = [fullName, 'Resume', role];
+    if (company) {
+        parts.push(company);
+    }
+
+    return parts.join('_');
+}
+
 @Controller('resume-builder/resumes')
 @UseGuards(ClerkAuthGuard)
 export class ResumeBuilderController {
@@ -220,6 +250,7 @@ export class ResumeBuilderController {
                     headline: resume.headline,
                     about: resume.about,
                     template_id: resume.template_id,
+                    job_id: resume.job_id,
                     completeness_percent: resume.completeness_percent,
                     is_default: resume.is_default,
                     is_manual: resume.is_manual,
@@ -540,8 +571,8 @@ export class ResumeBuilderController {
             // Mark resume as completed once a download succeeds.
             await this.resumeBuilderService.updateResumeStatus(user.id, id, 'completed');
 
-            const filenameBase = sanitizeFilenameBase(resume.file_name || 'resume');
-            const filename = `${filenameBase}_${id}.pdf`;
+            const filenameBase = buildResumeDownloadBaseName(resume);
+            const filename = `${filenameBase}.pdf`;
 
             res.set({
                 'Content-Type': 'application/pdf',
@@ -637,8 +668,8 @@ export class ResumeBuilderController {
             // Mark resume as completed once a download succeeds.
             await this.resumeBuilderService.updateResumeStatus(user.id, id, 'completed');
 
-            const filenameBase = sanitizeFilenameBase(resume.file_name || 'resume');
-            const filename = `${filenameBase}_${id}.docx`;
+            const filenameBase = buildResumeDownloadBaseName(resume);
+            const filename = `${filenameBase}.docx`;
 
             res.set({
                 'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

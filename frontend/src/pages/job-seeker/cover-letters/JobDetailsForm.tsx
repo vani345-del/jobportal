@@ -29,6 +29,34 @@ const MAX_DESCRIPTION_LENGTH = 10000;
 
 type TabKey = 'details' | 'saved';
 
+const toText = (value: unknown): string => {
+    if (typeof value === 'string') return value.trim();
+    if (Array.isArray(value)) {
+        return value
+            .map((item) => (typeof item === 'string' ? item.trim() : ''))
+            .filter(Boolean)
+            .join('\n');
+    }
+    return '';
+};
+
+const resolveJobDescription = (job: any, fallback?: string): string => {
+    const direct =
+        toText(job?.jobDescription) ||
+        toText(job?.job_description) ||
+        toText(job?.description) ||
+        toText(job?.full_description) ||
+        toText(job?.summary) ||
+        toText(job?.overview);
+
+    if (direct) return direct;
+
+    const requirements = toText(job?.requirements);
+    const responsibilities = toText(job?.responsibilities);
+    const combined = [requirements, responsibilities].filter(Boolean).join('\n\n').trim();
+    return combined || (fallback || '').trim();
+};
+
 const formatDate = (iso?: string | null) => {
     if (!iso) return '';
     const d = new Date(iso);
@@ -91,12 +119,10 @@ export const JobDetailsForm: React.FC = () => {
     const { savedJobs, savedJobsLoading } = useSelector((s: RootState) => s.jobMatch);
 
     // Determine how the user arrived:
-    // - "context" flow: from a job card button (entryPointSource === 'context' + trackedJobId + autoPopulated data)
+    // - "context" flow: from a job card button (entryPointSource === 'context')
     // - "returning" flow: came back from generating page (submittedJobDetails exists)
     // - "manual" flow: everything else (user navigated here through the wizard manually)
-    const isContextFlow = entryPointSource === 'context'
-        && !!contextTrackedJobId
-        && !!(autoPopulatedJobDetails?.job_title || autoPopulatedJobDetails?.company_name);
+    const isContextFlow = entryPointSource === 'context';
     const isReturningFromGeneration = !isContextFlow
         && !!submittedJobDetails
         && !!(submittedJobDetails.job_title || submittedJobDetails.company_name);
@@ -136,8 +162,7 @@ export const JobDetailsForm: React.FC = () => {
     }, [dispatch, getToken]);
 
     // Hydrate full job details from backend for context flow (job card arrival).
-    // Only runs once on mount when we have a contextTrackedJobId and no saved job
-    // was selected on this page yet.
+    // Runs whenever contextTrackedJobId becomes available (it may arrive after navigation).
     useEffect(() => {
         if (!isContextFlow || !contextTrackedJobId || selectedJob) return;
 
@@ -150,10 +175,11 @@ export const JobDetailsForm: React.FC = () => {
                 if (!token || !isMounted) return;
                 const job = await dispatch(fetchMyJobById({ jobId: contextTrackedJobId, token })).unwrap();
                 if (!isMounted) return;
+                const fallbackJobDescription = autoPopulatedJobDetails?.job_description || '';
                 setFormData({
-                    job_title: job.jobTitle || '',
-                    company_name: job.companyName || '',
-                    job_description: job.jobDescription || '',
+                    job_title: job.jobTitle || job.job_title || autoPopulatedJobDetails?.job_title || '',
+                    company_name: job.companyName || job.company_name || autoPopulatedJobDetails?.company_name || '',
+                    job_description: resolveJobDescription(job, fallbackJobDescription),
                 });
             } catch {
                 // Fallback to the auto-populated data we already have
@@ -167,8 +193,14 @@ export const JobDetailsForm: React.FC = () => {
 
         hydrate();
         return () => { isMounted = false; };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [
+        isContextFlow,
+        contextTrackedJobId,
+        selectedJob,
+        dispatch,
+        getToken,
+        autoPopulatedJobDetails,
+    ]);
 
     const handleChange = (field: keyof JobDetails, value: string) => {
         setFormData(prev => ({ ...prev, [field]: value }));
@@ -177,28 +209,30 @@ export const JobDetailsForm: React.FC = () => {
 
     // Select a saved job → populate form + set job id in wizard
     const handleSelectJob = useCallback((job: SavedJob) => {
+        const nextEntryPointSource = isContextFlow ? 'context' : 'standalone';
+
         if (selectedJob?.id === job.id) {
             setSelectedJob(null);
             dispatch(setContextTrackedJobId(null));
             dispatch(setAutoPopulatedJobDetails(null));
-            dispatch(setEntryPointSource('standalone'));
+            dispatch(setEntryPointSource(nextEntryPointSource));
             setFormData({ job_title: '', company_name: '', job_description: '' });
         } else {
             setSelectedJob(job);
             const jobDetails: JobDetails = {
                 job_title: job.jobTitle || '',
                 company_name: job.companyName || '',
-                job_description: job.jobDescription || '',
+                job_description: resolveJobDescription(job),
             };
             setFormData(jobDetails);
             dispatch(setAutoPopulatedJobDetails(jobDetails));
             dispatch(setContextTrackedJobId(job.id));
-            dispatch(setEntryPointSource('context'));
+            dispatch(setEntryPointSource(nextEntryPointSource));
             setErrors({});
             // Switch to details tab to show populated form
             setActiveTab('details');
         }
-    }, [selectedJob, dispatch]);
+    }, [selectedJob, dispatch, isContextFlow]);
 
     const validateForm = (): boolean => {
         const newErrors: Partial<Record<keyof JobDetails, string>> = {};
@@ -250,25 +284,39 @@ export const JobDetailsForm: React.FC = () => {
     return (
         <div className="min-h-screen bg-[#F3F1E4] font-[Inter,sans-serif]">
             <DashboardNavbar />
-            <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+            <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 lg:py-8">
 
                 {/* Wizard Progress */}
-                <div className="mb-8">
-                    <WizardNavigation
-                        currentStep={currentStep}
-                        canProceed={canProceed()}
-                        onBack={() => goToStep('resume')}
-                        onNext={handleSubmit}
-                        showNext={false}
-                    />
+                <div className="mb-4 sm:mb-5 flex items-start gap-2 sm:gap-3">
+                    <button
+                        onClick={() => goToStep('resume')}
+                        className="shrink-0 mt-1 sm:mt-0 inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                    >
+                        <svg className="h-3.5 w-3.5 sm:h-4 sm:w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                        </svg>
+                        Back
+                    </button>
+                    <div className="min-w-0 flex-1">
+                        <WizardNavigation
+                            currentStep={currentStep}
+                            canProceed={canProceed()}
+                            onBack={() => goToStep('resume')}
+                            onNext={handleSubmit}
+                            showBack={false}
+                            showNext={false}
+                            compact
+                            hideActions
+                        />
+                    </div>
                 </div>
 
                 {/* Header */}
-                <div className="mb-8 text-center">
-                    <h1 className="mb-2 text-2xl sm:text-4xl lg:text-5xl font-bold text-gray-900">
+                <div className="mb-5 sm:mb-6 text-center">
+                    <h1 className="mb-1.5 text-xl sm:text-3xl lg:text-4xl font-bold text-gray-900">
                         Tell Us What You're Applying For
                     </h1>
-                    <p className="text-sm sm:text-base text-gray-500 max-w-lg mx-auto">
+                    <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">
                         Paste the job description or role details here so we know exactly what you're aiming for.
                     </p>
                 </div>
@@ -305,7 +353,13 @@ export const JobDetailsForm: React.FC = () => {
                                             </span>
                                         </div>
                                         <button
-                                            onClick={() => { setSelectedJob(null); dispatch(setContextTrackedJobId(null)); dispatch(setAutoPopulatedJobDetails(null)); dispatch(setEntryPointSource('standalone')); setFormData({ job_title: '', company_name: '', job_description: '' }); }}
+                                            onClick={() => {
+                                                setSelectedJob(null);
+                                                dispatch(setContextTrackedJobId(null));
+                                                dispatch(setAutoPopulatedJobDetails(null));
+                                                dispatch(setEntryPointSource(isContextFlow ? 'context' : 'standalone'));
+                                                setFormData({ job_title: '', company_name: '', job_description: '' });
+                                            }}
                                             className="text-xs text-emerald-600 hover:text-emerald-800 font-semibold shrink-0"
                                         >
                                             ✕ Clear
@@ -425,14 +479,8 @@ export const JobDetailsForm: React.FC = () => {
                             </div>
                         )}
 
-                        {/* ── Back / Finish ── */}
-                        <div className="border-t border-gray-100 pt-5 flex items-center justify-between gap-4">
-                            <button
-                                onClick={() => goToStep('resume')}
-                                className="rounded-xl border-2 border-gray-300 bg-white px-6 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
-                            >
-                                Back
-                            </button>
+                        {/* ── Finish ── */}
+                        <div className="border-t border-gray-100 pt-4 flex items-center justify-end gap-4">
                             <button
                                 onClick={handleSubmit}
                                 disabled={!isFormValid || isSubmitting || isHydratingJobDetails}

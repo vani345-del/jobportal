@@ -8,6 +8,7 @@ interface ResumeApiItem {
     id: number;
     headline?: string;
     file_name?: string;
+    is_manual?: boolean;
     preview_text?: string;
     is_default: boolean;
     version: number;
@@ -41,15 +42,17 @@ interface CoverLettersApiResponse {
 }
 
 export function transformResumes(resumes: ResumeApiItem[]): DashboardCareerDoc[] {
-    return resumes.map((r) => ({
-        id: r.id,
-        name: r.headline || r.file_name || 'Untitled Resume',
-        type: 'resume' as const,
-        previewText: r.preview_text,
-        updatedAt: r.updated_on || r.updated_at,
-        isDefault: r.is_default,
-        atsScore: r.ats_score ?? r.completeness_percent,
-    }));
+    return resumes
+        .filter((r) => !r.is_manual)
+        .map((r) => ({
+            id: r.id,
+            name: r.file_name || r.headline || 'Untitled Resume',
+            type: 'resume' as const,
+            previewText: r.preview_text,
+            updatedAt: r.updated_on || r.updated_at,
+            isDefault: r.is_default,
+            atsScore: r.ats_score ?? r.completeness_percent,
+        }));
 }
 
 export function transformCoverLetters(letters: CoverLetterApiItem[]): DashboardCareerDoc[] {

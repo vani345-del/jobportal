@@ -20,6 +20,8 @@ import { resumeBuilderApi, type UpdateResumeDto } from '../api/resumeBuilderApi'
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
+const MAX_DOCUMENT_NAME_LENGTH = 35;
+
 /**
  * Maps Redux save state to user-friendly status text
  */
@@ -93,6 +95,13 @@ const contentToDto = (content: ResumeContent): UpdateResumeDto => {
  */
 const getBackoffDelay = (attempt: number): number => {
     return Math.pow(2, attempt) * 1000; // 1s, 2s, 4s
+};
+
+const getValidFileNameForPersist = (value?: string | null): string | undefined => {
+    const trimmed = (value || '').trim();
+    if (!trimmed) return undefined;
+    if (trimmed.length > MAX_DOCUMENT_NAME_LENGTH) return undefined;
+    return trimmed;
 };
 
 /**
@@ -170,7 +179,7 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
                     }
 
                     const dto = contentToDto(contentRef.current);
-                    dto.file_name = (fileNameRef.current || '').trim() || undefined;
+                    dto.file_name = getValidFileNameForPersist(fileNameRef.current);
                     await resumeBuilderApi.updateResume(resumeId, dto, token);
 
                     // Success - reset retry count and update state

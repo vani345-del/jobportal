@@ -64,6 +64,9 @@ const initialContent: ResumeContent = {
     publications: [],
 };
 
+const MAX_DOCUMENT_NAME_LENGTH = 35;
+const NAME_TOO_LONG_ERROR = '35 characters exceeded, please enter a shorter name';
+
 const isSystemDefaultResumeName = (value?: string | null): boolean => {
     const normalized = (value || '').trim().toLowerCase();
     return !normalized || normalized === 'my resume' || normalized === 'new resume' || normalized === 'untitled resume';
@@ -78,7 +81,7 @@ const isLegacyRoleBasedFileName = (fileName?: string | null, roleName?: string |
 const isInvalidResumeFileNameValue = (value?: string | null): boolean => {
     const raw = (value || '').trim();
     if (!raw) return true;
-    if (raw.length > 140) return true;
+    if (raw.length > MAX_DOCUMENT_NAME_LENGTH) return true;
     if (/\r|\n/.test(raw)) return true;
     return false;
 };
@@ -99,30 +102,25 @@ const normalizeDefaultNameSegment = (value?: string | null): string => {
     return (value || '')
         .toString()
         .trim()
-        .toLowerCase()
-        .replace(/\s+/g, '_')
-        .replace(/[^a-z0-9_]/g, '');
+        .replace(/\s+/g, ' ')
+        .replace(/[\r\n]/g, '')
+        .replace(/[\\/:*?"<>|]/g, '')
+        .trim();
 };
 
 const buildDefaultResumeName = (
-    firstName?: string | null,
-    position?: string | null,
-    company?: string | null
+    role?: string | null,
+    company?: string | null,
+    hasJobId?: boolean,
 ): string => {
-    const first = normalizeDefaultNameSegment(firstName) || 'firstname';
-    const role = normalizeDefaultNameSegment(position) || 'position';
-    const org = normalizeDefaultNameSegment(company) || 'company';
-    return `${first}_${role}_Resume_${org}`;
-};
+    const safeRole = normalizeDefaultNameSegment(role);
+    const safeCompany = normalizeDefaultNameSegment(company);
 
-const getPrimaryCompanyName = (_locationState: any, _content: ResumeContent): string => {
-    // Keep default naming generic unless user manually edits the file name.
-    return 'company';
-};
+    const raw = hasJobId
+        ? [safeRole || 'Role', safeCompany || 'Company'].join('_')
+        : (safeRole || 'Role');
 
-const getTargetCompanyFromContext = (_locationState: any, _resume: any): string => {
-    // Keep default naming generic unless user manually edits the file name.
-    return 'company';
+    return raw.slice(0, MAX_DOCUMENT_NAME_LENGTH);
 };
 
 const getDownloadFilename = (headers: Record<string, string | undefined>, fallbackName: string, extension: string): string => {
@@ -142,6 +140,36 @@ const getDownloadFilename = (headers: Record<string, string | undefined>, fallba
         }
     }
     return `${fallbackName}.${extension}`;
+};
+
+const getPrimaryCompanyFromContent = (content: ResumeContent): string => {
+    const firstExperienceCompany = content.experiences?.[0]?.company;
+    return normalizeDefaultNameSegment(firstExperienceCompany);
+};
+
+const normalizeDownloadSegment = (value?: string | null, fallback = ''): string => {
+    const normalized = (value || '')
+        .replace(/[\\/:*?"<>|]+/g, '')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    return normalized || fallback;
+};
+
+const buildResumeDownloadBaseName = (content: ResumeContent, company?: string | null): string => {
+    const fullName = normalizeDownloadSegment(
+        `${content.personal_info?.first_name || ''} ${content.personal_info?.last_name || ''}`,
+        'User'
+    );
+    const role = normalizeDownloadSegment(content.personal_info?.headline, 'Role');
+    const companySegment = normalizeDownloadSegment(company || getPrimaryCompanyFromContent(content));
+
+    const parts = [fullName, 'Resume', role];
+    if (companySegment) {
+        parts.push(companySegment);
+    }
+
+    return parts.join('_');
 };
 
 const withCountryCode = (phone?: string | null): string => {
@@ -211,6 +239,11 @@ export const ResumeEditor: React.FC = () => {
     const [showDownloadMenu, setShowDownloadMenu] = useState(false);
     const [selectedDownloadFormat, setSelectedDownloadFormat] = useState<'pdf' | 'docx'>('pdf');
     const [isEditingName, setIsEditingName] = useState(false);
+    const [nameValidationError, setNameValidationError] = useState<string | null>(null);
+    const [defaultNameContext, setDefaultNameContext] = useState<{ hasJobId: boolean; company: string }>({
+        hasJobId: false,
+        company: '',
+    });
     const nameManuallyEditedRef = useRef(false);
     const mobileMenuRef = useRef<HTMLDivElement>(null);
     const downloadMenuRef = useRef<HTMLDivElement>(null);
@@ -231,6 +264,7 @@ export const ResumeEditor: React.FC = () => {
     const isSaveInProgress = useSelector((state: RootState) => selectIsSaving(state));
     const hasOpenOverlay = showSaveVersionModal || showLoadExampleModal || showVersionHistoryPanel;
     const isActionBusy = Boolean(isPreparingDownload || isPreviewLoading || isSaveInProgress || isSavingCompletedManual || hasOpenOverlay);
+    const isDownloadActionBusy = Boolean(isPreparingDownload || isPreviewLoading || isSavingCompletedManual || hasOpenOverlay);
     const busyReason = isPreparingDownload
         ? `Downloading ${isPreparingDownload.toUpperCase()}...`
         : (isSaveInProgress || isSavingCompletedManual)
@@ -268,9 +302,9 @@ export const ResumeEditor: React.FC = () => {
         }
 
         const recommended = buildDefaultResumeName(
-            content.personal_info?.first_name,
             content.personal_info?.headline,
-            getPrimaryCompanyName(location.state, content)
+            defaultNameContext.company || getPrimaryCompanyFromContent(content),
+            defaultNameContext.hasJobId,
         );
 
         if (recommended && recommended !== resumeFileName) {
@@ -281,8 +315,53 @@ export const ResumeEditor: React.FC = () => {
         content.personal_info?.first_name,
         content.personal_info?.headline,
         content.experiences,
-        location.state,
+        defaultNameContext.company,
+        defaultNameContext.hasJobId,
         dispatch,
+    ]);
+
+    const validateName = useCallback((value: string): string | null => {
+        const trimmed = value.trim();
+        if (!trimmed) return 'Name cannot be empty';
+        if (trimmed.length > MAX_DOCUMENT_NAME_LENGTH) return NAME_TOO_LONG_ERROR;
+        return null;
+    }, []);
+
+    const ensureValidNameBeforePersist = useCallback((): string | null => {
+        let candidate = (resumeFileName || '').trim();
+
+        if (!candidate && !nameManuallyEditedRef.current) {
+            candidate = buildDefaultResumeName(
+                content.personal_info?.headline,
+                defaultNameContext.company || getPrimaryCompanyFromContent(content),
+                defaultNameContext.hasJobId,
+            );
+            if (candidate) {
+                dispatch(setFileName(candidate));
+            }
+        }
+
+        const validationError = validateName(candidate);
+        if (validationError) {
+            setNameValidationError(validationError);
+            showToast(validationError, 'error');
+            return null;
+        }
+
+        if (candidate !== resumeFileName) {
+            dispatch(setFileName(candidate));
+        }
+        setNameValidationError(null);
+        return candidate;
+    }, [
+        resumeFileName,
+        content.personal_info?.headline,
+        content.experiences,
+        defaultNameContext.company,
+        defaultNameContext.hasJobId,
+        dispatch,
+        validateName,
+        showToast,
     ]);
 
     // Close mobile menu on outside click
@@ -374,14 +453,19 @@ export const ResumeEditor: React.FC = () => {
                 const r = resume as any;
                 const resolvedRoleName = resolveRoleHeadline(r.headline, user.current_position);
                 const resumeNameSource = (r.file_name || '').toString();
-                const targetCompany = getTargetCompanyFromContext(location.state, resume);
+                const stateCompany = normalizeDefaultNameSegment((location.state as any)?.companyName);
+                const experienceCompany = normalizeDefaultNameSegment((resume.experiences || [])[0]?.company_name);
+                const targetCompany = stateCompany || experienceCompany;
+                const hasJobId = Number(r.job_id || (location.state as any)?.jobId || 0) > 0;
                 const shouldApplyDefaultResumeName =
                     isSystemDefaultResumeName(resumeNameSource) ||
                     isLegacyRoleBasedFileName(resumeNameSource, resolvedRoleName) ||
                     isInvalidResumeFileNameValue(resumeNameSource);
                 const resolvedResumeName = shouldApplyDefaultResumeName
-                    ? buildDefaultResumeName(r.first_name || user.first_name, resolvedRoleName, targetCompany)
-                    : resumeNameSource.trim();
+                    ? buildDefaultResumeName(resolvedRoleName, targetCompany, hasJobId)
+                    : resumeNameSource.trim().slice(0, MAX_DOCUMENT_NAME_LENGTH);
+
+                setDefaultNameContext({ hasJobId, company: targetCompany });
                 const resumeContent: ResumeContent = {
                     personal_info: {
                         // Prefer resume-own columns; fall back to user profile only if resume column is empty
@@ -660,6 +744,7 @@ export const ResumeEditor: React.FC = () => {
 
     const handleSaveCompleted = async () => {
         if (!resumeId || isSavingCompletedManual) return;
+        if (!ensureValidNameBeforePersist()) return;
         setIsSavingCompletedManual(true);
         dispatch(setPreviewLoading(true));
         try {
@@ -691,6 +776,7 @@ export const ResumeEditor: React.FC = () => {
 
     const handleDownload = async (format: 'pdf' | 'docx') => {
         if (!resumeId || isPreparingDownload) return;
+        if (!ensureValidNameBeforePersist()) return;
         if (isPreviewLoading || isSaveInProgress) {
             showToast('Please wait for save/preview update to finish, then download.', 'error');
             return;
@@ -709,11 +795,10 @@ export const ResumeEditor: React.FC = () => {
                 ? await resumeBuilderApi.downloadPDF(resumeId, token, selectedFont)
                 : await resumeBuilderApi.downloadDOCX(resumeId, token, selectedFont);
 
-            const fallbackBaseName = (resumeFileName || buildDefaultResumeName(
-                content.personal_info.first_name,
-                content.personal_info.headline,
-                ''
-            )).trim() || 'resume';
+            const fallbackBaseName = buildResumeDownloadBaseName(
+                content,
+                defaultNameContext.company || getPrimaryCompanyFromContent(content),
+            );
             const filename = getDownloadFilename(
                 response.headers as Record<string, string | undefined>,
                 fallbackBaseName,
@@ -744,6 +829,8 @@ export const ResumeEditor: React.FC = () => {
     }
 
     // Error state
+    const canSaveNameInline = !validateName(resumeFileName || '');
+
     if (loadError) {
         return (
             <div className="flex h-screen items-center justify-center bg-gray-50">
@@ -807,6 +894,7 @@ export const ResumeEditor: React.FC = () => {
                                         onChange={(e) => {
                                             nameManuallyEditedRef.current = true;
                                             dispatch(setFileName(e.target.value));
+                                            setNameValidationError(validateName(e.target.value));
                                         }}
                                         placeholder="resume_file_name"
                                         disabled={!isEditingName}
@@ -823,6 +911,10 @@ export const ResumeEditor: React.FC = () => {
                                         }}
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter') {
+                                                if (!canSaveNameInline) {
+                                                    setNameValidationError(validateName(resumeFileName || ''));
+                                                    return;
+                                                }
                                                 setIsEditingName(false);
                                                 handleSaveCompleted();
                                             }
@@ -838,7 +930,7 @@ export const ResumeEditor: React.FC = () => {
                                                 <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                             </svg>
                                         </button>
-                                    ) : (
+                                    ) : canSaveNameInline ? (
                                         <button
                                             onClick={() => { setIsEditingName(false); handleSaveCompleted(); }}
                                             title="Save name"
@@ -849,11 +941,16 @@ export const ResumeEditor: React.FC = () => {
                                             </svg>
                                             Save
                                         </button>
-                                    )}
+                                    ) : null}
                                 </div>
                                 <p style={{ fontSize: '12px', color: '#9ca3af', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                     File name for PDF/DOCX • {saveStatus || 'Ready'}
                                 </p>
+                                {nameValidationError && (
+                                    <p style={{ fontSize: '12px', color: '#dc2626', margin: '4px 0 0 0' }}>
+                                        {nameValidationError}
+                                    </p>
+                                )}
                             </div>
                         </div>
 
@@ -1035,21 +1132,21 @@ export const ResumeEditor: React.FC = () => {
                             <div ref={downloadMenuRef} style={{ position: 'relative', flexShrink: 0 }}>
                                 <button
                                     onClick={() => {
-                                        if (!isActionBusy) {
+                                        if (!isDownloadActionBusy) {
                                             setShowDownloadMenu((prev) => !prev);
                                         }
                                     }}
-                                    disabled={isActionBusy}
+                                    disabled={isDownloadActionBusy}
                                     title={busyReason || 'Download resume'}
                                     style={{
-                                        background: isActionBusy ? '#6ee7b7' : '#10B981',
+                                        background: isDownloadActionBusy ? '#6ee7b7' : '#10B981',
                                         color: 'white',
                                         border: 'none',
                                         borderRadius: '6px',
                                         padding: '6px 16px',
                                         fontSize: '14px',
                                         fontWeight: 500,
-                                        cursor: isActionBusy ? 'not-allowed' : 'pointer',
+                                        cursor: isDownloadActionBusy ? 'not-allowed' : 'pointer',
                                         display: 'flex',
                                         alignItems: 'center',
                                         gap: '6px',
@@ -1057,12 +1154,12 @@ export const ResumeEditor: React.FC = () => {
                                         whiteSpace: 'nowrap',
                                     }}
                                     onMouseEnter={(e) => {
-                                        if (!isActionBusy) {
+                                        if (!isDownloadActionBusy) {
                                             (e.currentTarget as HTMLElement).style.background = '#059669';
                                         }
                                     }}
                                     onMouseLeave={(e) => {
-                                        if (!isActionBusy) {
+                                        if (!isDownloadActionBusy) {
                                             (e.currentTarget as HTMLElement).style.background = '#10B981';
                                         }
                                     }}

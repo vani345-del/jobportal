@@ -16,6 +16,7 @@ import {
 import type { AppDispatch } from '../../../store';
 import { GeneratingAnimation } from './components/GeneratingAnimation';
 import { coverLettersApi } from './api/coverLettersApi';
+import { shouldRouteToSuccessAfterGeneration } from './flowRouting';
 
 const GENERATION_STEPS = [
     {
@@ -54,6 +55,11 @@ export const GenerationProgress: React.FC = () => {
     const [progress, setProgress] = useState(0);
     const [generatedCoverLetterId, setGeneratedCoverLetterId] = useState<number | null>(null);
     const hasTriggeredGenerationRef = useRef(false);
+
+    // Avoid flashing a stale failed state from a previous attempt when entering this screen.
+    useEffect(() => {
+        dispatch(clearGenerateError());
+    }, [dispatch]);
 
     // Progress through steps
     useEffect(() => {
@@ -151,7 +157,7 @@ export const GenerationProgress: React.FC = () => {
             setProgress(100);
             setCurrentStepIndex(3);
 
-            const isJobCardFlow = !!wizardState.contextTrackedJobId;
+            const isJobCardFlow = shouldRouteToSuccessAfterGeneration(wizardState.entryPointSource);
 
             setTimeout(() => {
                 dispatch(resetWizard());
@@ -164,7 +170,7 @@ export const GenerationProgress: React.FC = () => {
                 }
             }, 800);
         }
-    }, [generateStatus, generatedCoverLetterId, dispatch, navigate, wizardState.contextTrackedJobId]);
+    }, [generateStatus, generatedCoverLetterId, dispatch, navigate, wizardState.entryPointSource]);
 
     const handleRetry = async () => {
         dispatch(clearGenerateError());
@@ -230,7 +236,7 @@ export const GenerationProgress: React.FC = () => {
     return (
         <div className="generation-progress flex min-h-screen items-center justify-center bg-[#F3F1E4] px-4 py-4 sm:py-8">
             <div className="w-full max-w-xl">
-                {generateStatus === 'generating' || generateStatus === 'succeeded' ? (
+                {generateStatus === 'idle' || generateStatus === 'generating' || generateStatus === 'succeeded' ? (
                     <>
                         {/* Animated Illustration */}
                         <div className="mb-3 sm:mb-5">
@@ -239,18 +245,24 @@ export const GenerationProgress: React.FC = () => {
 
                         {/* Heading */}
                         <h1 className="mb-1 text-center text-xl sm:text-2xl font-bold text-gray-900">
-                            <span className="text-[#10B981]">Just a moment!</span> Your personalized cover letter is coming together...
+                            {generateStatus === 'idle' ? (
+                                <><span className="text-[#10B981]">Preparing...</span> setting up your cover letter generation</>
+                            ) : (
+                                <><span className="text-[#10B981]">Just a moment!</span> Your personalized cover letter is coming together...</>
+                            )}
                         </h1>
 
                         {/* Subheading */}
                         <p className="mb-4 text-center text-sm text-gray-600">
-                            Watch AI rewrite and tailor your resume to stand out from the crowd! ✨
+                            {generateStatus === 'idle'
+                                ? 'Loading your selected template and job details.'
+                                : 'Watch AI rewrite and tailor your resume to stand out from the crowd! ✨'}
                         </p>
 
                         {/* Progress Bar */}
                         <div className="mb-2 overflow-hidden rounded-full bg-gray-200">
                             <div
-                                className="h-3 rounded-full bg-gradient-to-r from-[#10B981] to-[#059669] transition-all duration-300 ease-out"
+                                className="h-3 rounded-full bg-linear-to-r from-[#10B981] to-panda-green transition-all duration-300 ease-out"
                                 style={{ width: `${progress}%` }}
                             />
                         </div>
@@ -277,7 +289,7 @@ export const GenerationProgress: React.FC = () => {
                                             }`}
                                     >
                                         {/* Icon */}
-                                        <div className="flex-shrink-0 text-lg sm:text-xl">
+                                        <div className="shrink-0 text-lg sm:text-xl">
                                             {step.icon}
                                         </div>
 
@@ -293,7 +305,7 @@ export const GenerationProgress: React.FC = () => {
 
                                         {/* Checkmark */}
                                         {isCompleted && (
-                                            <div className="flex-shrink-0">
+                                            <div className="shrink-0">
                                                 <svg
                                                     className="h-6 w-6 text-[#10B981]"
                                                     fill="currentColor"
@@ -348,7 +360,7 @@ export const GenerationProgress: React.FC = () => {
                         <div className="mx-auto max-w-md space-y-3">
                             <button
                                 onClick={handleRetry}
-                                className="w-full rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white hover:bg-[#059669] shadow-md hover:shadow-lg transition-all"
+                                className="w-full rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white hover:bg-panda-green shadow-md hover:shadow-lg transition-all"
                             >
                                 Try Again
                             </button>
