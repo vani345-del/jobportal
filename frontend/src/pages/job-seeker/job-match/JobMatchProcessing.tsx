@@ -16,8 +16,6 @@ const STEPS = [
     { icon: '✨', text: 'Your match analysis will be ready shortly!' },
 ];
 
-const STEP_DURATIONS = [5000, 7000, 9000, 9000]; // adaptive visual pacing
-
 interface ProcessingState {
     dto: CreateJobMatchDto;
     token: string;

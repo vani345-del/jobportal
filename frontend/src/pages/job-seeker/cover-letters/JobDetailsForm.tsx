@@ -138,7 +138,9 @@ export const JobDetailsForm: React.FC = () => {
     const [selectedJob, setSelectedJob] = useState<SavedJob | null>(null);
     const [formData, setFormData] = useState<JobDetails>(getInitialFormData);
     const [errors, setErrors] = useState<Partial<Record<keyof JobDetails, string>>>({});
-    const [isHydratingJobDetails, setIsHydratingJobDetails] = useState(isContextFlow && !!contextTrackedJobId);
+    // Start loading for any context flow — contextTrackedJobId may arrive after mount (background
+    // async in JobCard), so we must not rely on it being truthy at initialisation time.
+    const [isHydratingJobDetails, setIsHydratingJobDetails] = useState(isContextFlow);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // On mount: if this is a manual flow (not context, not returning), clear any
@@ -162,9 +164,24 @@ export const JobDetailsForm: React.FC = () => {
     }, [dispatch, getToken]);
 
     // Hydrate full job details from backend for context flow (job card arrival).
-    // Runs whenever contextTrackedJobId becomes available (it may arrive after navigation).
+    // contextTrackedJobId may arrive after mount, so we watch it in the deps array.
     useEffect(() => {
-        if (!isContextFlow || !contextTrackedJobId || selectedJob) return;
+        if (!isContextFlow) return;
+
+        // If tracking ID is not available yet, keep the skeleton until it arrives.
+        // If there is no tracked ID at all (tracking failed), fall back to autoPopulated data.
+        if (!contextTrackedJobId) {
+            if (autoPopulatedJobDetails) {
+                setFormData(autoPopulatedJobDetails);
+            }
+            setIsHydratingJobDetails(false);
+            return;
+        }
+
+        if (selectedJob) {
+            setIsHydratingJobDetails(false);
+            return;
+        }
 
         let isMounted = true;
 
@@ -343,88 +360,102 @@ export const JobDetailsForm: React.FC = () => {
 
                         {/* ── Job Details Tab ── */}
                         {activeTab === 'details' && (
-                            <div className="space-y-5">
-                                {selectedJob && (
-                                    <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 flex items-center justify-between gap-2">
-                                        <div className="flex items-center gap-2">
-                                            <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-                                            <span className="text-sm font-medium text-emerald-800">
-                                                Populated from: <strong>{selectedJob.jobTitle}</strong> at {selectedJob.companyName}
-                                            </span>
-                                        </div>
-                                        <button
-                                            onClick={() => {
-                                                setSelectedJob(null);
-                                                dispatch(setContextTrackedJobId(null));
-                                                dispatch(setAutoPopulatedJobDetails(null));
-                                                dispatch(setEntryPointSource(isContextFlow ? 'context' : 'standalone'));
-                                                setFormData({ job_title: '', company_name: '', job_description: '' });
-                                            }}
-                                            className="text-xs text-emerald-600 hover:text-emerald-800 font-semibold shrink-0"
-                                        >
-                                            ✕ Clear
-                                        </button>
-                                    </div>
-                                )}
-
-                                {isHydratingJobDetails && (
+                            isHydratingJobDetails ? (
+                                /* Full skeleton shown while auto-filling from job card */
+                                <div className="space-y-5 animate-pulse">
+                                    {/* Banner skeleton */}
                                     <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 flex items-center gap-3">
-                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#10B981] border-t-transparent" />
-                                        <p className="text-sm font-semibold text-emerald-900">Loading job details...</p>
+                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#10B981] border-t-transparent shrink-0" />
+                                        <div className="h-4 w-48 rounded-full bg-emerald-200" />
                                     </div>
-                                )}
 
-                                {/* Title + Company */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div>
-                                        <label htmlFor="job_title" className="block text-sm font-semibold text-gray-700 mb-1.5">
-                                            Targeted Job Title <span className="text-red-400">*</span>
-                                        </label>
-                                        <input
-                                            type="text"
-                                            id="job_title"
-                                            value={formData.job_title}
-                                            onChange={e => handleChange('job_title', e.target.value)}
-                                            disabled={isHydratingJobDetails}
-                                            placeholder="Enter Job Title"
-                                            className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none focus:ring-2 bg-gray-50 ${errors.job_title ? 'border-red-300 focus:ring-red-300' : 'border-gray-200 focus:ring-emerald-300'}`}
-                                        />
-                                        {errors.job_title && <p className="mt-1 text-xs text-red-600">{errors.job_title}</p>}
+                                    {/* Two field label + input skeletons */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        {[0, 1].map(i => (
+                                            <div key={i}>
+                                                <div className="h-4 w-32 rounded-full bg-gray-200 mb-2" />
+                                                <div className="h-10 w-full rounded-xl bg-gray-100" />
+                                            </div>
+                                        ))}
                                     </div>
-                                    <div>
-                                        <label htmlFor="company_name" className="block text-sm font-semibold text-gray-700 mb-1.5">
-                                            Company name <span className="text-red-400">*</span>
-                                        </label>
-                                        <input
-                                            type="text"
-                                            id="company_name"
-                                            value={formData.company_name}
-                                            onChange={e => handleChange('company_name', e.target.value)}
-                                            disabled={isHydratingJobDetails}
-                                            placeholder="Enter Company Name"
-                                            className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none focus:ring-2 bg-gray-50 ${errors.company_name ? 'border-red-300 focus:ring-red-300' : 'border-gray-200 focus:ring-emerald-300'}`}
-                                        />
-                                        {errors.company_name && <p className="mt-1 text-xs text-red-600">{errors.company_name}</p>}
-                                    </div>
-                                </div>
 
-                                {/* Job Description */}
-                                <div>
-                                    <div className="flex items-center justify-between mb-1.5">
-                                        <label htmlFor="job_description" className="text-sm font-semibold text-gray-700">
-                                            Job Description <span className="text-red-400">*</span>
-                                        </label>
-                                        <span className={`text-xs font-medium ${isDescriptionTooLong ? 'text-red-600' : remainingChars < 1000 ? 'text-amber-600' : 'text-gray-400'}`}>
-                                            {remainingChars.toLocaleString()} left
-                                        </span>
-                                    </div>
-                                    {isHydratingJobDetails ? (
-                                        <div className="w-full rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-2">
-                                            {[5, 12, 10, 8, 6].map((_, i) => (
-                                                <div key={i} className="h-3 rounded bg-gray-200 animate-pulse" style={{ width: `${[42, 100, 83, 67, 50][i]}%` }} />
+                                    {/* Description label + multiline skeleton */}
+                                    <div>
+                                        <div className="h-4 w-36 rounded-full bg-gray-200 mb-2" />
+                                        <div className="w-full rounded-xl border border-gray-100 bg-gray-50 p-4 space-y-2.5">
+                                            {[100, 92, 78, 100, 88, 65, 100, 74, 55, 83].map((w, i) => (
+                                                <div key={i} className="h-3 rounded-full bg-gray-200" style={{ width: `${w}%` }} />
                                             ))}
                                         </div>
-                                    ) : (
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="space-y-5">
+                                    {selectedJob && (
+                                        <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2">
+                                                <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+                                                <span className="text-sm font-medium text-emerald-800">
+                                                    Populated from: <strong>{selectedJob.jobTitle}</strong> at {selectedJob.companyName}
+                                                </span>
+                                            </div>
+                                            <button
+                                                onClick={() => {
+                                                    setSelectedJob(null);
+                                                    dispatch(setContextTrackedJobId(null));
+                                                    dispatch(setAutoPopulatedJobDetails(null));
+                                                    dispatch(setEntryPointSource(isContextFlow ? 'context' : 'standalone'));
+                                                    setFormData({ job_title: '', company_name: '', job_description: '' });
+                                                }}
+                                                className="text-xs text-emerald-600 hover:text-emerald-800 font-semibold shrink-0"
+                                            >
+                                                ✕ Clear
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    {/* Title + Company */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label htmlFor="job_title" className="block text-sm font-semibold text-gray-700 mb-1.5">
+                                                Targeted Job Title <span className="text-red-400">*</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                id="job_title"
+                                                value={formData.job_title}
+                                                onChange={e => handleChange('job_title', e.target.value)}
+                                                placeholder="Enter Job Title"
+                                                className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none focus:ring-2 bg-gray-50 ${errors.job_title ? 'border-red-300 focus:ring-red-300' : 'border-gray-200 focus:ring-emerald-300'}`}
+                                            />
+                                            {errors.job_title && <p className="mt-1 text-xs text-red-600">{errors.job_title}</p>}
+                                        </div>
+                                        <div>
+                                            <label htmlFor="company_name" className="block text-sm font-semibold text-gray-700 mb-1.5">
+                                                Company name <span className="text-red-400">*</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                id="company_name"
+                                                value={formData.company_name}
+                                                onChange={e => handleChange('company_name', e.target.value)}
+                                                placeholder="Enter Company Name"
+                                                className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none focus:ring-2 bg-gray-50 ${errors.company_name ? 'border-red-300 focus:ring-red-300' : 'border-gray-200 focus:ring-emerald-300'}`}
+                                            />
+                                            {errors.company_name && <p className="mt-1 text-xs text-red-600">{errors.company_name}</p>}
+                                        </div>
+                                    </div>
+
+                                    {/* Job Description */}
+                                    <div>
+                                        <div className="flex items-center justify-between mb-1.5">
+                                            <label htmlFor="job_description" className="text-sm font-semibold text-gray-700">
+                                                Job Description <span className="text-red-400">*</span>
+                                            </label>
+                                            <span className={`text-xs font-medium ${isDescriptionTooLong ? 'text-red-600' : remainingChars < 1000 ? 'text-amber-600' : 'text-gray-400'}`}>
+                                                {remainingChars.toLocaleString()} left
+                                            </span>
+                                        </div>
                                         <textarea
                                             id="job_description"
                                             value={formData.job_description}
@@ -433,10 +464,10 @@ export const JobDetailsForm: React.FC = () => {
                                             placeholder="Drop the job description here and let AI whip up a personalized cover letter for you! ✨"
                                             className={`w-full px-4 py-3 border rounded-xl text-sm focus:outline-none focus:ring-2 bg-gray-50 resize-none ${errors.job_description ? 'border-red-300 focus:ring-red-300' : 'border-gray-200 focus:ring-emerald-300'}`}
                                         />
-                                    )}
-                                    {errors.job_description && <p className="mt-1 text-xs text-red-600">{errors.job_description}</p>}
+                                        {errors.job_description && <p className="mt-1 text-xs text-red-600">{errors.job_description}</p>}
+                                    </div>
                                 </div>
-                            </div>
+                            )
                         )}
 
                         {/* ── Saved Jobs Tab ── */}

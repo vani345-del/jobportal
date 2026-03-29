@@ -19,7 +19,6 @@ import {
 import {
     selectResume,
     selectSelectedResumeId,
-    selectContextTrackedJobId,
     selectEntryPointSource,
     setContextTrackedJobId,
     setAutoPopulatedJobDetails,
@@ -265,7 +264,6 @@ export const ResumeSelection: React.FC = () => {
     const uploadStatus = useSelector(selectUploadStatus);
     const uploadError = useSelector(selectUploadError);
     const selectedResumeId = useSelector(selectSelectedResumeId);
-    const contextTrackedJobId = useSelector(selectContextTrackedJobId);
     const entryPointSource = useSelector(selectEntryPointSource);
     const { currentStep, goToStep, canProceed } = useWizardNavigation();
 

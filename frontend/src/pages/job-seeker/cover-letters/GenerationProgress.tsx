@@ -55,6 +55,10 @@ export const GenerationProgress: React.FC = () => {
     const [progress, setProgress] = useState(0);
     const [generatedCoverLetterId, setGeneratedCoverLetterId] = useState<number | null>(null);
     const hasTriggeredGenerationRef = useRef(false);
+    // Prevents the routing effect from firing a second time after resetWizard() sets
+    // entryPointSource to null, which would otherwise re-evaluate isJobCardFlow as false
+    // and navigate to the editor instead of the success page.
+    const hasNavigatedRef = useRef(false);
 
     // Avoid flashing a stale failed state from a previous attempt when entering this screen.
     useEffect(() => {
@@ -151,8 +155,11 @@ export const GenerationProgress: React.FC = () => {
 
     // Navigate based on flow type after completion
     useEffect(() => {
-        if (generateStatus === 'succeeded' && generatedCoverLetterId) {
-            // Immediately complete all steps and navigate
+        if (generateStatus === 'succeeded' && generatedCoverLetterId && !hasNavigatedRef.current) {
+            // Lock immediately so that when resetWizard() below sets entryPointSource → null
+            // and triggers a re-render, this effect does NOT re-run the routing logic.
+            hasNavigatedRef.current = true;
+
             setCompletedSteps([0, 1, 2, 3]);
             setProgress(100);
             setCurrentStepIndex(3);
