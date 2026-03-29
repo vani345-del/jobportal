@@ -214,24 +214,61 @@ interface SectionImprovement {
     items: { type: 'added' | 'removed' | 'unchanged'; text: string }[];
 }
 
+const normalizeDiffText = (value: string): string =>
+    (value || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+const splitParsedSentences = (value: string): string[] =>
+    (value || '')
+        .replace(/\r/g, '\n')
+        .split(/\n|•|(?<=[.!?])\s+/)
+        .map((line) => line.trim())
+        .filter((line) => line.length >= 35)
+        .slice(0, 14);
+
+const hasSimilarLine = (candidate: string, lines: string[]): boolean => {
+    const candidateNorm = normalizeDiffText(candidate);
+    if (!candidateNorm || lines.length === 0) return false;
+
+    const candidateTokens = candidateNorm.split(' ').filter((t) => t.length >= 4);
+    if (candidateTokens.length < 4) return false;
+
+    return lines.some((line) => {
+        const lineTokens = new Set(normalizeDiffText(line).split(' ').filter((t) => t.length >= 4));
+        if (lineTokens.size === 0) return false;
+        const overlap = candidateTokens.filter((token) => lineTokens.has(token)).length;
+        return overlap / candidateTokens.length >= 0.75;
+    });
+};
+
+const tokenExistsInParsed = (token: string, parsedNormalized: string): boolean => {
+    const normalized = normalizeDiffText(token);
+    if (!normalized || normalized.length < 2 || !parsedNormalized) return false;
+    const regex = new RegExp(`(^|\\s)${normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`);
+    return regex.test(parsedNormalized);
+};
+
+const textLikelyExistsInParsed = (candidate: string, parsedNormalized: string): boolean => {
+    const normalizedCandidate = normalizeDiffText(candidate);
+    if (!normalizedCandidate || !parsedNormalized) return false;
+
+    if (normalizedCandidate.length >= 30 && parsedNormalized.includes(normalizedCandidate)) return true;
+
+    const tokens = normalizedCandidate.split(' ').filter((token) => token.length >= 4);
+    if (tokens.length < 5) return false;
+
+    const matched = tokens.filter((token) => parsedNormalized.includes(token)).length;
+    return matched / tokens.length >= 0.82;
+};
+
 function buildImprovements(source: Resume, optimized: Resume): SectionImprovement[] {
     const improvements: SectionImprovement[] = [];
-
-    // When source is a manual upload, structured arrays are empty — content lives in parsed_text.
-    // In that case, treat optimized content as extracted (unchanged) rather than AI-added,
-    // unless we can detect the AI actually rewrote it.
-    const isManualSource = source.is_manual === true;
-    const parsedText = (source.parsed_text || '').toLowerCase();
-
-    // Helper: check if a piece of text roughly exists in the parsed_text
-    const existsInParsed = (text: string): boolean => {
-        if (!parsedText || !text) return false;
-        // Check if key words from the text appear in parsed_text
-        const words = text.toLowerCase().replace(/[•\-–—]/g, '').split(/\s+/).filter(w => w.length > 3);
-        if (words.length === 0) return false;
-        const matchCount = words.filter(w => parsedText.includes(w)).length;
-        return matchCount / words.length > 0.5; // >50% of significant words found
-    };
+    const parsedNormalized = normalizeDiffText(source.parsed_text || '');
+    const hasParsedText = Boolean(parsedNormalized);
+    const parsedSentences = splitParsedSentences(source.parsed_text || '');
 
     // Professional Summary
     const summaryItems: SectionImprovement['items'] = [];
@@ -240,8 +277,7 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
     if (srcAbout !== optAbout) {
         if (srcAbout) summaryItems.push({ type: 'removed', text: srcAbout });
         if (optAbout) {
-            // For manual source with no about, check if summary content came from parsed_text
-            if (isManualSource && !srcAbout && existsInParsed(optAbout)) {
+            if (!srcAbout && hasParsedText && textLikelyExistsInParsed(optAbout, parsedNormalized)) {
                 summaryItems.push({ type: 'unchanged', text: optAbout });
             } else {
                 summaryItems.push({ type: 'added', text: optAbout });
@@ -266,7 +302,13 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
     if (srcHeadline !== optHeadline && (srcHeadline || optHeadline)) {
         const headlineItems: SectionImprovement['items'] = [];
         if (srcHeadline) headlineItems.push({ type: 'removed', text: srcHeadline });
-        if (optHeadline) headlineItems.push({ type: 'added', text: optHeadline });
+        if (optHeadline) {
+            if (!srcHeadline && hasParsedText && textLikelyExistsInParsed(optHeadline, parsedNormalized)) {
+                headlineItems.push({ type: 'unchanged', text: optHeadline });
+            } else {
+                headlineItems.push({ type: 'added', text: optHeadline });
+            }
+        }
         improvements.push({
             title: 'Headline',
             icon: '📝',
@@ -297,13 +339,13 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
             const optDesc = (optExp.description || '').trim();
             const srcBullets = srcDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
             const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
-
-            // For manual source with no structured experience, check parsed_text
-            const srcSet = new Set(srcBullets.map((b: string) => b.toLowerCase()));
+            const effectiveSrcBullets = srcBullets.length === 0 && hasParsedText ? parsedSentences : srcBullets;
+            const srcSet = new Set(effectiveSrcBullets.map((b: string) => b.toLowerCase()));
             const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
 
-            for (const bullet of srcBullets) {
-                if (!optSet.has(bullet.toLowerCase())) {
+            for (const bullet of effectiveSrcBullets) {
+                const representedInOptimized = optSet.has(bullet.toLowerCase()) || hasSimilarLine(bullet, optBullets);
+                if (!representedInOptimized) {
                     expItems.push({ type: 'removed', text: `• ${bullet}` });
                     expChangeCount++;
                 }
@@ -311,8 +353,7 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
             for (const bullet of optBullets) {
                 if (srcSet.has(bullet.toLowerCase())) {
                     expItems.push({ type: 'unchanged', text: `• ${bullet}` });
-                } else if (isManualSource && srcBullets.length === 0 && existsInParsed(bullet)) {
-                    // Manual resume: bullet was extracted from parsed_text, not AI-invented
+                } else if (srcBullets.length === 0 && hasParsedText && textLikelyExistsInParsed(bullet, parsedNormalized)) {
                     expItems.push({ type: 'unchanged', text: `• ${bullet}` });
                 } else {
                     expItems.push({ type: 'added', text: `• ${bullet}` });
@@ -353,8 +394,12 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
     // Then show added and unchanged
     for (const s of optSkills) {
         if (!srcSkillSet.has(s.toLowerCase())) {
-            skillItems.push({ type: 'added', text: s });
-            skillChangeCount++;
+            if (srcSkills.length === 0 && hasParsedText && (textLikelyExistsInParsed(s, parsedNormalized) || tokenExistsInParsed(s, parsedNormalized))) {
+                skillItems.push({ type: 'unchanged', text: s });
+            } else {
+                skillItems.push({ type: 'added', text: s });
+                skillChangeCount++;
+            }
         } else {
             skillItems.push({ type: 'unchanged', text: s });
         }
@@ -385,8 +430,7 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
             if (srcDesc !== optDesc && (srcDesc || optDesc)) {
                 if (srcDesc) { eduItems.push({ type: 'removed', text: srcDesc }); eduChangeCount++; }
                 if (optDesc) {
-                    // For manual source with no structured education, check if content came from parsed_text
-                    if (isManualSource && !srcEdu && existsInParsed(optDesc)) {
+                    if (!srcDesc && hasParsedText && textLikelyExistsInParsed(optDesc, parsedNormalized)) {
                         eduItems.push({ type: 'unchanged', text: optDesc });
                     } else {
                         eduItems.push({ type: 'added', text: optDesc }); eduChangeCount++;
@@ -420,11 +464,13 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
             const srcBullets = srcDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
             const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
 
-            const srcSet = new Set(srcBullets.map((b: string) => b.toLowerCase()));
+            const effectiveSrcBullets = srcBullets.length === 0 && hasParsedText ? parsedSentences : srcBullets;
+            const srcSet = new Set(effectiveSrcBullets.map((b: string) => b.toLowerCase()));
             const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
 
-            for (const bullet of srcBullets) {
-                if (!optSet.has(bullet.toLowerCase())) {
+            for (const bullet of effectiveSrcBullets) {
+                const representedInOptimized = optSet.has(bullet.toLowerCase()) || hasSimilarLine(bullet, optBullets);
+                if (!representedInOptimized) {
                     projItems.push({ type: 'removed', text: `• ${bullet}` });
                     projChangeCount++;
                 }
@@ -432,7 +478,7 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
             for (const bullet of optBullets) {
                 if (srcSet.has(bullet.toLowerCase())) {
                     projItems.push({ type: 'unchanged', text: `• ${bullet}` });
-                } else if (isManualSource && srcBullets.length === 0 && existsInParsed(bullet)) {
+                } else if (srcBullets.length === 0 && hasParsedText && textLikelyExistsInParsed(bullet, parsedNormalized)) {
                     projItems.push({ type: 'unchanged', text: `• ${bullet}` });
                 } else {
                     projItems.push({ type: 'added', text: `• ${bullet}` });
@@ -726,7 +772,7 @@ export const AIResumeReview: React.FC = () => {
         );
     }
 
-    const totalScore = Math.min(beforeScore + afterScore, 100);
+    const totalScore = afterScore;
 
     const scoreLabel = totalScore >= 85 ? 'Excellent Score' : totalScore >= 70 ? 'Good Match' : 'Needs Work';
     const scoreSublabel =
@@ -809,10 +855,10 @@ export const AIResumeReview: React.FC = () => {
                             </p>
                         </div>
 
-                        {/* Before / After / Total boxes */}
-                        <div className="grid grid-cols-3 gap-3 mb-5">
+                        {/* Before / After cards */}
+                        <div className="grid grid-cols-2 gap-3 mb-5">
                             <div className="bg-gray-50 rounded-xl p-3 text-center flex flex-col justify-center">
-                                <p className="text-[10px] text-gray-400 uppercase font-semibold mb-1">Before AI</p>
+                                <p className="text-[10px] text-gray-400 uppercase font-semibold mb-1">Before Score</p>
                                 <p className="text-2xl font-bold text-gray-400">{beforeScore}%</p>
                                 <p className="text-[10px] text-gray-400">
                                     {beforeScore >= 70 ? 'Good Match' : 'Needs Work'}
@@ -824,18 +870,11 @@ export const AIResumeReview: React.FC = () => {
                                         +{afterScore - beforeScore}%
                                     </div>
                                 )}
-                                <p className="text-[10px] text-blue-600 uppercase font-semibold mb-1 mt-1">After AI</p>
+                                <p className="text-[10px] text-blue-600 uppercase font-semibold mb-1 mt-1">After Score</p>
                                 <p className="text-2xl font-bold text-blue-600">
                                     {afterScore}%
                                 </p>
                                 <p className="text-[10px] text-blue-600">{scoreLabel}</p>
-                            </div>
-                            <div className="bg-emerald-50 rounded-xl p-3 text-center flex flex-col justify-center">
-                                <p className="text-[10px] text-emerald-600 uppercase font-semibold mb-1">Total Score</p>
-                                <p className="text-2xl font-bold text-emerald-600">
-                                    {Math.min(beforeScore + afterScore, 100)}%
-                                </p>
-                                <p className="text-[10px] text-emerald-600">Combined</p>
                             </div>
                         </div>
 

@@ -135,6 +135,14 @@ const jobOptimizerSlice = createSlice({
         setSourceResumeSnapshot: (state, action: PayloadAction<Resume | null>) => {
             state.sourceResumeSnapshot = action.payload;
         },
+        resetOptimizationRunState: (state) => {
+            state.selectedTemplateId = null;
+            state.optimizationStatus = 'idle';
+            state.optimizedResumeId = null;
+            state.error = null;
+            state.reusedExistingOptimization = false;
+            state.sourceResumeSnapshot = null;
+        },
         resetJobOptimizer: () => initialState,
     },
     extraReducers: (builder) => {
@@ -216,6 +224,7 @@ export const {
     optimizationFailed,
     clearUploadError,
     setSourceResumeSnapshot,
+    resetOptimizationRunState,
     resetJobOptimizer,
 } = jobOptimizerSlice.actions;
 

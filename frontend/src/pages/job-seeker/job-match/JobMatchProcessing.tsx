@@ -16,7 +16,7 @@ const STEPS = [
     { icon: '✨', text: 'Your match analysis will be ready shortly!' },
 ];
 
-const STEP_DURATIONS = [3000, 4000, 4000, 4000]; // 15 s total visual
+const STEP_DURATIONS = [5000, 7000, 9000, 9000]; // adaptive visual pacing
 
 interface ProcessingState {
     dto: CreateJobMatchDto;
@@ -47,25 +47,31 @@ export const JobMatchProcessing: React.FC = () => {
         }
     }, [state, navigate]);
 
-    // Visual progress animation
+    // Visual progress animation synced to backend in-flight state.
+    // It advances smoothly and slows near completion until API resolves.
     useEffect(() => {
         if (status !== 'running') return;
-        const total = STEP_DURATIONS.reduce((a, b) => a + b, 0);
         let elapsed = 0;
+        const softCap = 95;
+        const hardCap = 98;
 
         const interval = setInterval(() => {
             elapsed += 100;
-            setProgress(Math.min((elapsed / total) * 90, 90));
 
-            let cumulative = 0;
-            for (let i = 0; i < STEP_DURATIONS.length; i++) {
-                cumulative += STEP_DURATIONS[i];
-                if (elapsed >= cumulative) {
-                    setCompletedSteps(prev => prev.includes(i) ? prev : [...prev, i]);
-                    if (i < STEPS.length - 1) setCurrentStep(i + 1);
+            // Exponential easing toward soft cap while backend is still processing.
+            const eased = softCap * (1 - Math.exp(-elapsed / 22000));
+            const nextProgress = Math.min(Math.max(eased, 3), hardCap);
+            setProgress((prev) => Math.max(prev, nextProgress));
+
+            const stageBoundaries = [18, 45, 72, 90];
+            stageBoundaries.forEach((boundary, index) => {
+                if (nextProgress >= boundary) {
+                    setCompletedSteps((prev) => prev.includes(index) ? prev : [...prev, index]);
+                    if (index < STEPS.length - 1) {
+                        setCurrentStep((cur) => Math.max(cur, index + 1));
+                    }
                 }
-            }
-            if (elapsed >= total) clearInterval(interval);
+            });
         }, 100);
 
         return () => clearInterval(interval);

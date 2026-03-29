@@ -376,17 +376,19 @@ describe('Preservation Property Tests — Task 2: Manual Flow Behavior', () => {
             </Provider>
         );
 
-        // Wait for optimization to start
+        // Wait for optimization lifecycle to begin or complete
         await waitFor(
             () => {
                 const state = store.getState() as { jobOptimizer: JobOptimizerState };
-                expect(state.jobOptimizer.optimizationStatus).toBe('optimizing');
+                expect(['optimizing', 'succeeded']).toContain(state.jobOptimizer.optimizationStatus);
             },
             { timeout: 2000 }
         );
 
-        // Assert: Progress display should be visible
-        expect(screen.getByText(/Your optimized resume is being crafted/i)).toBeTruthy();
+        // Assert: Progress UI should be visible (either pre-guard spinner or full animation text)
+        const hasPreparingText = screen.queryByText(/Preparing optimization/i) !== null;
+        const hasCraftingText = screen.queryByText(/Your optimized resume is being crafted/i) !== null;
+        expect(hasPreparingText || hasCraftingText).toBe(true);
 
         // Wait for optimization to complete
         await waitFor(

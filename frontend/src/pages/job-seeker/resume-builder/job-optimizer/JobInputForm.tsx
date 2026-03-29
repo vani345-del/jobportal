@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import {
     setJobContext,
     setSelectedResumeId,
+    resetOptimizationRunState,
     fetchOptimizerResumes,
     uploadOptimizerResume,
     selectUserResumes,
@@ -91,9 +92,17 @@ const JobInputForm: React.FC = () => {
     const { getToken } = useAuth();
     const [searchParams] = useSearchParams();
     const location = useLocation();
+    const locationState = useMemo(
+        () => (location.state as { jobTitle?: string; jobDescription?: string; resumeId?: number; jobMatchResultId?: number } | null),
+        [location.state],
+    );
+    const queryJobId = searchParams.get('jobId');
+    const queryTrackedJobId = searchParams.get('trackedJobId');
+    const queryJobMatchResultId = searchParams.get('jobMatchResultId');
     const trackedJobIdFromQuery = Number(searchParams.get('trackedJobId') || 0);
     const hasTrackedJobId = Number.isFinite(trackedJobIdFromQuery) && trackedJobIdFromQuery > 0;
-    const isFromJobCard = Boolean(searchParams.get('jobId') || hasTrackedJobId);
+    const hasJobMatchResultId = Boolean(locationState?.jobMatchResultId || queryJobMatchResultId);
+    const isFromJobCard = Boolean(queryJobId || (hasTrackedJobId && !hasJobMatchResultId));
 
     // Redux
     const selectedJob = useSelector((state: RootState) => state.jobs?.selectedJob);
@@ -120,6 +129,9 @@ const JobInputForm: React.FC = () => {
     );
     const [existingOptimization, setExistingOptimization] = useState<ExistingOptimizationInfo | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const hydrationAttemptedRef = useRef<string | null>(null);
+    const runStateResetRef = useRef(false);
+    const initialTabSyncRef = useRef(false);
     const decodedJobId = decodeId(searchParams.get('jobId'));
     const parsedJobId = decodedJobId ? parseInt(decodedJobId, 10) : undefined;
 
@@ -148,17 +160,26 @@ const JobInputForm: React.FC = () => {
 
     /* ── Auto-fill from location.state / Redux / tracked cp.jobs row ── */
     useEffect(() => {
+        hydrationAttemptedRef.current = null;
+    }, [location.search]);
+
+    // Prevent stale optimization completion from previous flow from skipping directly to download.
+    useEffect(() => {
+        if (runStateResetRef.current) return;
+        runStateResetRef.current = true;
+        dispatch(resetOptimizationRunState());
+    }, [dispatch]);
+
+    useEffect(() => {
         let isMounted = true;
 
         const hydrate = async () => {
-            const jobId = searchParams.get('jobId');
-            const stateData = location.state as { jobTitle?: string; jobDescription?: string; resumeId?: number } | null;
-            const stateTitle = stateData?.jobTitle || '';
-            const stateDesc = stateData?.jobDescription || '';
-            const stateResumeId = stateData?.resumeId;
+            const stateTitle = locationState?.jobTitle || '';
+            const stateDesc = locationState?.jobDescription || '';
+            const stateResumeId = locationState?.resumeId;
 
-            const initialTitle = stateTitle || (jobId && selectedJob ? (selectedJob.job_title || '') : '');
-            const initialDescription = stateDesc || (jobId && selectedJob ? (selectedJob.job_description || '') : '');
+            const initialTitle = stateTitle || (queryJobId && selectedJob ? (selectedJob.job_title || '') : '');
+            const initialDescription = stateDesc || (queryJobId && selectedJob ? (selectedJob.job_description || '') : '');
 
             if (initialTitle) {
                 setJobTitle((prev) => prev || initialTitle);
@@ -170,11 +191,18 @@ const JobInputForm: React.FC = () => {
 
             if (stateResumeId) {
                 setLocalSelectedResumeId(stateResumeId);
+                dispatch(setSelectedResumeId(stateResumeId));
             }
 
             // For job-card entry: resolve cp.jobs tracking id, then hydrate missing fields from cp.jobs.
-            const needsTrackingResolution = isFromJobCard && (!resolvedTrackedJobId || !initialDescription.trim());
+            const needsTrackingResolution = isFromJobCard && (!resolvedTrackedJobId || !jobDescription.trim());
             if (!needsTrackingResolution) return;
+
+            const hydrationKey = `${queryJobId || ''}:${queryTrackedJobId || ''}:${resolvedTrackedJobId || ''}`;
+            if (hydrationAttemptedRef.current === hydrationKey) {
+                return;
+            }
+            hydrationAttemptedRef.current = hydrationKey;
 
             setIsHydratingJobContext(true);
 
@@ -223,7 +251,7 @@ const JobInputForm: React.FC = () => {
         return () => {
             isMounted = false;
         };
-    }, [searchParams, selectedJob, location.state, isFromJobCard, resolvedTrackedJobId, parsedJobId, dispatch, getToken]);
+    }, [queryJobId, queryTrackedJobId, selectedJob, locationState, isFromJobCard, resolvedTrackedJobId, parsedJobId, dispatch, getToken, jobDescription]);
 
     /* ── After successful upload: switch to uploaded tab and refresh list ── */
     useEffect(() => {
@@ -244,32 +272,56 @@ const JobInputForm: React.FC = () => {
         if (existsInList) setLocalSelectedResumeId(reduxSelectedResumeId);
     }, [reduxSelectedResumeId, resumes, isLoadingResumes]);
 
-    // Uploaded resumes (manual file uploads — is_manual true)
-    const uploadedResumes = resumes.filter((r: any) => r.is_manual === true);
-
-    // Saved resumes (created in resume builder — is_manual false, status completed only)
-    const savedResumes = resumes.filter((r: any) =>
-        r.is_manual !== true &&
-        (r.status === 'completed' || r.status === 'downloaded')
+    const uploadedResumes = useMemo(
+        () => resumes.filter((r: any) => r.is_manual === true),
+        [resumes]
     );
 
-    const visibleResumes = activeResumeTab === 'uploaded' ? uploadedResumes : savedResumes;
+    const savedResumes = useMemo(
+        () => resumes.filter((r: any) =>
+            r.is_manual !== true &&
+            (r.status === 'saved' || r.status === 'completed' || r.status === 'downloaded')
+        ),
+        [resumes]
+    );
+
+    const visibleResumes = useMemo(
+        () => activeResumeTab === 'uploaded' ? uploadedResumes : savedResumes,
+        [activeResumeTab, uploadedResumes, savedResumes]
+    );
+
+    // Initial tab sync only once for preselected resume (prevents tab ping-pong on manual tab clicks).
+    useEffect(() => {
+        if (initialTabSyncRef.current || isLoadingResumes || !localSelectedResumeId) return;
+        const selectedResume = resumes.find((r: any) => r.id === localSelectedResumeId);
+        if (!selectedResume) return;
+
+        const shouldBeTab: 'uploaded' | 'saved' = selectedResume.is_manual === true ? 'uploaded' : 'saved';
+        if (activeResumeTab !== shouldBeTab) {
+            setActiveResumeTab(shouldBeTab);
+        }
+        initialTabSyncRef.current = true;
+    }, [isLoadingResumes, localSelectedResumeId, resumes, activeResumeTab]);
 
     /* ── Auto-select a sensible tab when data loads ── */
     useEffect(() => {
         if (isLoadingResumes) return;
+        const hasExplicitSelection = !!localSelectedResumeId && resumes.some((r: any) => r.id === localSelectedResumeId);
+        if (hasExplicitSelection) return;
         // Switch to uploaded tab if no saved resumes but has uploaded ones
-        if (savedResumes.length === 0 && uploadedResumes.length > 0) {
+        if (activeResumeTab !== 'uploaded' && savedResumes.length === 0 && uploadedResumes.length > 0) {
             setActiveResumeTab('uploaded');
         }
-    }, [savedResumes.length, uploadedResumes.length, isLoadingResumes]);
+    }, [savedResumes.length, uploadedResumes.length, isLoadingResumes, localSelectedResumeId, resumes, activeResumeTab]);
 
     /* ── Auto-select first visible resume if none selected in current tab ── */
     useEffect(() => {
         const selectedIsVisible = visibleResumes.some((r: any) => r.id === localSelectedResumeId);
         if ((!localSelectedResumeId || !selectedIsVisible) && visibleResumes.length > 0) {
             const defaultResume = visibleResumes.find((r: any) => r.is_default) || visibleResumes[0];
-            setLocalSelectedResumeId(defaultResume.id);
+            if (defaultResume.id !== localSelectedResumeId) {
+                setLocalSelectedResumeId(defaultResume.id);
+            }
         }
     }, [visibleResumes, localSelectedResumeId]);
 
@@ -309,12 +361,13 @@ const JobInputForm: React.FC = () => {
         setTouched({ jobTitle: true, jobDescription: true });
         if (!validate() || !localSelectedResumeId) return;
 
-        const stateData = location.state as { jobMatchResultId?: number } | null;
-        const jobMatchResultId = stateData?.jobMatchResultId
-            ? Number(stateData.jobMatchResultId)
-            : searchParams.get('jobMatchResultId')
-                ? Number(searchParams.get('jobMatchResultId'))
+        const jobMatchResultId = locationState?.jobMatchResultId
+            ? Number(locationState.jobMatchResultId)
+            : queryJobMatchResultId
+                ? Number(queryJobMatchResultId)
                 : undefined;
+
+        const isTailoredResumeFlow = isFromJobCard && !jobMatchResultId;
 
         const ctx: JobContext = {
             jobTitle: jobTitle.trim(),
@@ -322,6 +375,7 @@ const JobInputForm: React.FC = () => {
             source: isFromJobCard ? 'job-listing' : 'manual',
             jobId: resolvedTrackedJobId || undefined,
             jobMatchResultId: jobMatchResultId || undefined,
+            isTailoredResumeFlow,
         };
         dispatch(setJobContext(ctx));
         dispatch(setSelectedResumeId(localSelectedResumeId));
