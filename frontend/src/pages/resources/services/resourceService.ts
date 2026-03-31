@@ -58,6 +58,16 @@ export interface ListItem {
   url: string | null;
   snapshot: Record<string, any> | null;
   metrics: Record<string, any> | null;
+  companyData?: {
+    logo_url?: string | null;
+    about_company?: string | null;
+    company_size?: number | null;
+    website?: string | null;
+    career_page?: string | null;
+    image_urls?: string[] | null;
+    company_type?: string | null;
+    company_name?: string | null;
+  } | null;
 }
 
 export interface RankingDetail {

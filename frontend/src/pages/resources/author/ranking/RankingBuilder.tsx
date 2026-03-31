@@ -12,7 +12,7 @@ import {
 import { uploadPostVideo, uploadPostFile } from '../../services/cloudinaryService';
 import {
   GripVertical, ArrowUp, ArrowDown, X, Search,
-  Plus, Building2, Loader,
+  Plus, Building2, Loader, FileText,
 } from 'lucide-react';
 import EditorSidebar, { type SidebarData } from '../../../../components/common/EditorSidebar';
 import { useToast } from '../../../../context/ToastContext';
@@ -85,18 +85,18 @@ export default function RankingBuilder() {
   const [thumbnailPreview, setThumbnailPreview] = useState('');
   const [error, setError] = useState('');
   const [loadingEdit, setLoadingEdit] = useState(!!editId);
-  const [insertingVideo, setInsertingVideo] = useState(false);
-  const [insertingFile, setInsertingFile] = useState(false);
+  const [_insertingVideo, setInsertingVideo] = useState(false);
+  const [_insertingFile, _setInsertingFile] = useState(false);
   const [pdfUrl, setPdfUrl] = useState('');
   const [pdfLabel, setPdfLabel] = useState('');
   const [pdfFileName, setPdfFileName] = useState('');
   const [uploadingPdf, setUploadingPdf] = useState(false);
-  const [attachmentModalOpen, setAttachmentModalOpen] = useState(false);
+  const [_attachmentModalOpen, setAttachmentModalOpen] = useState(false);
   const [loadedRankingContent, setLoadedRankingContent] = useState<string>('');
 
   const contentEditorRef = useRef<HTMLDivElement>(null);
-  const inlineVideoRef = useRef<HTMLInputElement>(null);
-  const inlineFileRef = useRef<HTMLInputElement>(null);
+  const _inlineVideoRef = useRef<HTMLInputElement>(null);
+  const _inlineFileRef = useRef<HTMLInputElement>(null);
 
   const searchRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -337,7 +337,7 @@ export default function RankingBuilder() {
     }
   };
 
-  const handleInlineVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const _handleInlineVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setInsertingVideo(true);
@@ -356,7 +356,7 @@ export default function RankingBuilder() {
     e.target.value = '';
   };
 
-  const handleInlineFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const _handleInlineFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     showToast('Uploading file…', 'info');
