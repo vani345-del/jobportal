@@ -2,6 +2,9 @@ import { useNavigate, Link } from 'react-router-dom';
 import { BookOpen, Star, UserPlus, FileText, ArrowRight, Twitter, Facebook, Instagram, Github } from 'lucide-react';
 import type { Post } from '../services/resourceService';
 
+const PAYWALL_GRASS_IMAGE = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1770112924/smallgraces_nfrfoz.png';
+const PAYWALL_PANDA_IMAGE = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1774848194/3749fcb7-353d-4353-b6b1-776beba5e9e3_1_cxmbip.png';
+
 // --- Types ---
 interface Author {
     id: string;
@@ -54,15 +57,15 @@ export function FreshArticlesSidebar({ posts }: { posts: Post[] }) {
             </div>
             <div className="space-y-4">
                 {posts.slice(0, 4).map((p) => (
-                    <Link key={p.id} to={`/resources/articles/${p.slug}`} className="flex gap-3 group items-center">
+                    <Link key={p.id} to={`/resources/articles/${p.slug}`} className="flex gap-4 group items-start">
                         {p.thumbnailUrl ? (
-                            <img src={p.thumbnailUrl} alt="" className="w-16 h-12 rounded-lg object-cover flex-shrink-0" />
+                            <img src={p.thumbnailUrl} alt="" className="w-20 h-16 rounded-lg object-cover shrink-0" />
                         ) : (
-                            <div className="w-16 h-12 rounded-lg bg-gray-50 flex items-center justify-center flex-shrink-0">
-                                <FileText size={16} className="text-gray-300" />
+                            <div className="w-20 h-16 rounded-lg bg-gray-50 flex items-center justify-center shrink-0">
+                                <FileText size={18} className="text-gray-300" />
                             </div>
                         )}
-                        <p className="text-[13px] font-semibold text-gray-700 group-hover:text-[#059669] line-clamp-2 leading-snug transition">
+                        <p className="text-[14px] font-semibold text-gray-700 group-hover:text-panda-green line-clamp-2 leading-snug transition">
                             {p.title}
                         </p>
                     </Link>
@@ -75,7 +78,17 @@ export function FreshArticlesSidebar({ posts }: { posts: Post[] }) {
 /**
  * "Top Creator should follow for Job Contents" Sidebar
  */
-export function TopCreatorsSidebar({ creators, onFollow }: { creators: Author[], onFollow?: (id: string) => void }) {
+export function TopCreatorsSidebar({
+    creators,
+    onFollow,
+    currentUserId,
+    followLoadingId,
+}: {
+    creators: Author[];
+    onFollow?: (id: string) => void;
+    currentUserId?: string | number;
+    followLoadingId?: string | null;
+}) {
     return (
         <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 mt-6">
             <div className="flex items-center gap-2 mb-4">
@@ -86,23 +99,34 @@ export function TopCreatorsSidebar({ creators, onFollow }: { creators: Author[],
             </div>
             <div className="space-y-4">
                 {creators.map((c) => (
+                    (() => {
+                        const isSelf = currentUserId && String(currentUserId) === c.id;
+                        const isLoading = followLoadingId === c.id;
+                        return (
                     <div key={c.id} className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5 min-w-0">
                             <img src={c.avatar || `https://ui-avatars.com/api/?name=${c.first_name}+${c.last_name}&background=random`} alt="" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
                             <div className="min-w-0">
                                 <p className="text-sm font-bold text-gray-800 truncate">{c.first_name} {c.last_name}</p>
                                 <div className="flex items-center gap-2 text-[10px] text-gray-400">
-                                    <span className="flex items-center gap-0.5"><UserPlus size={10} /> {c.followersCount || '2.5k'} Followers</span>
+                                    <span className="flex items-center gap-0.5"><UserPlus size={10} /> {c.followersCount ?? 0} Followers</span>
                                 </div>
                             </div>
                         </div>
-                        <button
-                            onClick={() => onFollow?.(c.id)}
-                            className="px-4 py-1.5 bg-gray-900 text-white text-[11px] font-bold rounded-lg hover:bg-gray-800 transition flex-shrink-0"
-                        >
-                            Follow
-                        </button>
+                        {isSelf ? (
+                            <span className="text-[10px] font-bold text-[#059669] bg-[#ECFDF5] px-2.5 py-1 rounded-full">You</span>
+                        ) : (
+                            <button
+                                onClick={() => onFollow?.(c.id)}
+                                disabled={isLoading}
+                                className="px-4 py-1.5 bg-gray-900 text-white text-[11px] font-bold rounded-lg hover:bg-gray-800 transition flex-shrink-0 disabled:opacity-60"
+                            >
+                                {c.following ? 'Following' : isLoading ? 'Following…' : 'Follow'}
+                            </button>
+                        )}
                     </div>
+                        );
+                    })()
                 ))}
             </div>
         </div>
@@ -193,18 +217,110 @@ export function UpNextCard({ post }: { post: Post }) {
 export function QuickRecapCard({ items }: { items: string[] }) {
     if (!items || items.length === 0) return null;
     return (
-        <div className="bg-[#F8FBFA] rounded-3xl p-8 border border-emerald-100/60 mb-10">
-            <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-                A Quikely Recap 📸
+        <div className="mb-10 rounded-[2rem] border border-[#cfe6db] bg-white/82 p-7 shadow-[0_16px_42px_rgba(34,39,28,0.06)] sm:p-8">
+            <h3 className="mb-5 flex items-center gap-2 text-lg font-black tracking-[-0.02em] text-gray-900 sm:text-xl">
+                A Quick Recap 📸
             </h3>
-            <ul className="space-y-4">
+            <ul className="space-y-3.5">
                 {items.map((item, i) => (
-                    <li key={i} className="flex gap-3 text-[15px] text-gray-700 leading-relaxed font-medium italic">
-                        <span className="w-2 h-2 rounded-full bg-[#059669] mt-2.5 flex-shrink-0" />
+                    <li key={i} className="flex gap-3 text-[15px] font-medium italic leading-7 text-[#4a4f47]">
+                        <span className="mt-2.5 h-2 w-2 flex-shrink-0 rounded-full bg-[#059669]" />
                         {item}
                     </li>
                 ))}
             </ul>
         </div>
+    );
+}
+
+export function ArticleAccessCard({
+    variant,
+    onUpgrade,
+    userName,
+    authorName,
+}: {
+    variant: 'basic' | 'pro';
+    onUpgrade?: () => void;
+    userName?: string;
+    authorName?: string;
+}) {
+    const isBasic = variant === 'basic';
+    const displayName = userName?.trim() || 'Friend';
+    const displayAuthor = authorName?.trim() || 'The author';
+    const bulletPoints = isBasic
+        ? [
+            'Access all member-only career stories on Career Panda',
+            'Read everything on Career Panda, including exclusive stories',
+            'Support the career experts and authors you follow most',
+            'Help build an ad-free, independent career platform',
+        ]
+        : [
+            'Unlock the full article and every Pro-only deep dive',
+            'Access advanced career strategy guides and premium insights',
+            'Keep supporting independent career journalism on Career Panda',
+        ];
+
+    return (
+        <section className="relative overflow-hidden bg-[linear-gradient(180deg,#fffdf7_0%,#fbf6e7_25%,#f1e6ca_100%)] pt-10 text-center sm:pt-14">
+            <div className="pointer-events-none absolute inset-x-8 top-0 h-28 rounded-b-[999px] bg-white/55 blur-3xl" />
+
+            {/* Content — normal flow, always above panda */}
+            <div className="relative z-10 mx-auto max-w-2xl px-6">
+                <h2 className="text-[2rem] font-black leading-[1.1] tracking-[-0.03em] text-[#252525] sm:text-[2.55rem] lg:text-[2.95rem]">
+                    {isBasic ? (
+                        <>{displayName} 👋,{' '}<span className="text-[#10a36a]">become a member</span> to read this story and everything on Career Panda.</>
+                    ) : (
+                        <>Unlock this story with <span className="text-[#10a36a]">Career Panda Pro</span>.</>
+                    )}
+                </h2>
+
+                <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-[#5b5b54] sm:text-base">
+                    {isBasic
+                        ? `${displayAuthor} has placed this story behind our paywall. Become a Career Panda member to unlock full access to career stories, insights, and job tools`
+                        : 'This story is reserved for Pro members. Upgrade to Career Panda Pro to unlock every deep-dive guide, premium insight, and advanced job-search tool.'
+                    }
+                </p>
+
+                <div className="mx-auto mt-8 max-w-[36rem] space-y-3 text-left">
+                    {bulletPoints.map((point) => (
+                        <div key={point} className="flex items-start gap-3 px-1">
+                            <span className="mt-[11px] inline-flex h-3.5 w-3.5 flex-shrink-0 rotate-45 items-center justify-center rounded-[4px] bg-gradient-to-br from-[#30c99d] via-[#18a97e] to-[#088f6a] shadow-[0_6px_14px_rgba(24,169,126,0.28)]" />
+                            <p className="text-[15px] font-medium leading-7 text-[#2f342f]">{point}</p>
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            {/* Button + panda + grass — stacked in flow so button is always above panda */}
+            <div className="mt-8 flex flex-col items-center">
+                <button
+                    type="button"
+                    onClick={onUpgrade}
+                    className="relative z-10 mb-8 inline-flex items-center gap-2 rounded-2xl border border-[#dce6dc] bg-white px-8 py-3.5 text-sm font-black text-[#0f8f68] shadow-[0_12px_28px_rgba(15,143,104,0.14)] transition hover:-translate-y-0.5 hover:bg-[#fcfffe]"
+                >
+                    {isBasic ? 'Upgrade Now 💚' : 'Go Pro Now 🚀'}
+                </button>
+
+                {/* Panda sits on top of grass — both in flow */}
+                <div className="relative w-full">
+                    <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center">
+                        <div className="h-20 w-[240px] rounded-full bg-white/55 blur-3xl sm:w-[300px]" />
+                    </div>
+                    <div className="flex justify-center">
+                        <img
+                            src={PAYWALL_PANDA_IMAGE}
+                            alt="Career Panda membership panda"
+                            className="relative z-[5] w-[150px] sm:w-[185px]"
+                        />
+                    </div>
+                    <img
+                        src={PAYWALL_GRASS_IMAGE}
+                        alt=""
+                        aria-hidden="true"
+                        className="block h-14 w-full object-cover sm:h-20"
+                    />
+                </div>
+            </div>
+        </section>
     );
 }

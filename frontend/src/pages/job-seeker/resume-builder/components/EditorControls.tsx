@@ -469,48 +469,52 @@ const EditorControls: React.FC<EditorControlsProps> = ({
                                 position: 'absolute',
                                 top: 'calc(100% + 6px)',
                                 right: 0,
-                                width: '220px',
+                                width: '320px',
                                 background: 'white',
                                 border: '1px solid #e5e7eb',
-                                borderRadius: '10px',
-                                boxShadow: '0 10px 24px rgba(0, 0, 0, 0.12)',
+                                borderRadius: '14px',
+                                boxShadow: '0 10px 28px rgba(0, 0, 0, 0.14)',
                                 zIndex: 120,
-                                overflow: 'hidden',
+                                padding: '16px',
                             }}
                         >
-                            <button
-                                onClick={() => handleDownload('pdf')}
-                                style={{
-                                    width: '100%',
-                                    textAlign: 'left',
-                                    border: 'none',
-                                    background: '#f0fdf4',
-                                    color: '#065f46',
-                                    padding: '10px 14px',
-                                    cursor: 'pointer',
-                                    fontSize: '13px',
-                                    fontWeight: 600,
-                                }}
-                            >
-                                PDF (Recommended)
-                            </button>
-                            <button
-                                onClick={() => handleDownload('docx')}
-                                style={{
-                                    width: '100%',
-                                    textAlign: 'left',
-                                    border: 'none',
-                                    borderTop: '1px solid #ecfeff',
-                                    background: 'white',
-                                    color: '#1f2937',
-                                    padding: '10px 14px',
-                                    cursor: 'pointer',
-                                    fontSize: '13px',
-                                    fontWeight: 500,
-                                }}
-                            >
-                                DOCX
-                            </button>
+                            <p style={{ fontSize: '11px', fontWeight: 700, color: '#374151', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 12px 0' }}>
+                                Choose Format
+                            </p>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                                {/* PDF Card */}
+                                <div style={{ border: '1px solid #e5e7eb', borderRadius: '10px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'center' }}>
+                                    <div style={{ width: '36px', height: '36px', background: '#fee2e2', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="1.5">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                        </svg>
+                                    </div>
+                                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#111827', textAlign: 'center' }}>Download PDF</span>
+                                    <span style={{ fontSize: '11px', color: '#6b7280', textAlign: 'center', lineHeight: 1.4 }}>Best for sharing — preserves formatting across all devices.</span>
+                                    <button
+                                        onClick={() => handleDownload('pdf')}
+                                        style={{ width: '100%', padding: '8px', background: '#10B981', color: 'white', border: 'none', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                                    >
+                                        Get PDF
+                                    </button>
+                                </div>
+                                {/* DOCX Card */}
+                                <div style={{ border: '1px solid #e5e7eb', borderRadius: '10px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'center' }}>
+                                    <div style={{ width: '36px', height: '36px', background: '#dbeafe', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" strokeWidth="1.5">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                        </svg>
+                                    </div>
+                                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#111827', textAlign: 'center' }}>Download Word</span>
+                                    <span style={{ fontSize: '11px', color: '#6b7280', textAlign: 'center', lineHeight: 1.4 }}>Editable .docx format for manual tweaks in Word or Google Docs.</span>
+                                    <button
+                                        onClick={() => handleDownload('docx')}
+                                        style={{ width: '100%', padding: '8px', background: 'white', color: '#374151', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                                    >
+                                        Get WORD
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     )}
                 </div>

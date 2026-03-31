@@ -15,6 +15,9 @@ export class CreateRankingDto {
   excerpt?: string;
 
   @IsOptional() @IsString()
+  contentHtml?: string;
+
+  @IsOptional() @IsString()
   thumbnailUrl?: string;
 
   @IsOptional() @IsIn(['draft', 'published', 'archived'])
@@ -34,6 +37,12 @@ export class CreateRankingDto {
 
   @IsOptional() @IsArray() @IsString({ each: true })
   tagSlugs?: string[];
+
+  @IsOptional() @IsString()
+  pdfUrl?: string;
+
+  @IsOptional() @IsString()
+  pdfLabel?: string;
 }
 
 export class CreateRankingItemDto {

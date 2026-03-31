@@ -43,7 +43,7 @@ interface CoverLettersApiResponse {
 
 export function transformResumes(resumes: ResumeApiItem[]): DashboardCareerDoc[] {
     return resumes
-        .filter((r) => !r.is_manual)
+        .filter((r) => !r.is_default)
         .map((r) => ({
             id: r.id,
             name: r.file_name || r.headline || 'Untitled Resume',
@@ -52,18 +52,21 @@ export function transformResumes(resumes: ResumeApiItem[]): DashboardCareerDoc[]
             updatedAt: r.updated_on || r.updated_at,
             isDefault: r.is_default,
             atsScore: r.ats_score ?? r.completeness_percent,
+            isUploaded: Boolean(r.is_manual),
         }));
 }
 
 export function transformCoverLetters(letters: CoverLetterApiItem[]): DashboardCareerDoc[] {
-    return letters.map((cl) => ({
-        id: cl.id,
-        name: cl.title || cl.job_title || 'Untitled Cover Letter',
-        type: 'cover-letter' as const,
-        previewText: cl.preview_text,
-        updatedAt: cl.updated_on || cl.updated_at,
-        isDefault: cl.is_default ?? false,
-    }));
+    return letters
+        .filter((cl) => !cl.is_default)
+        .map((cl) => ({
+            id: cl.id,
+            name: cl.title || cl.job_title || 'Untitled Cover Letter',
+            type: 'cover-letter' as const,
+            previewText: cl.preview_text,
+            updatedAt: cl.updated_on || cl.updated_at,
+            isDefault: cl.is_default ?? false,
+        }));
 }
 
 export interface UseCareerDocsResult {

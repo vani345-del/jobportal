@@ -57,12 +57,12 @@ const StepIcon: React.FC<{ active: boolean; done?: boolean; label: string; image
     </div>
 );
 
-const Stepper: React.FC = () => (
-    <div className="flex items-center justify-center gap-0 mb-8">
+const Stepper: React.FC<{ className?: string }> = ({ className = '' }) => (
+    <div className={`flex items-center justify-center gap-0 ${className}`.trim()}>
         <StepIcon active label="Input Details" imageSrc={STEP_IMAGES.inputDetails} />
-        <div className="w-20 sm:w-32 h-0.5 bg-gray-300 mx-1 mt-[-18px]" />
+        <div className="w-20 sm:w-32 h-0.5 bg-gray-300 mx-1 -mt-4.5" />
         <StepIcon active={false} label="Choose Template" imageSrc={STEP_IMAGES.chooseTemplate} />
-        <div className="w-20 sm:w-32 h-0.5 bg-gray-300 mx-1 mt-[-18px]" />
+        <div className="w-20 sm:w-32 h-0.5 bg-gray-300 mx-1 -mt-4.5" />
         <StepIcon active={false} label="AI Analyze" imageSrc={STEP_IMAGES.aiAnalyze} />
     </div>
 );
@@ -240,9 +240,10 @@ const JobInputForm: React.FC = () => {
             } catch (error) {
                 console.warn('Failed to auto-fill optimizer job details from tracked job:', error);
             } finally {
-                if (isMounted) {
-                    setIsHydratingJobContext(false);
-                }
+                // Always clear — guarding with isMounted risks the flag staying true
+                // when React cleans up the effect (due to dep changes) mid-async run.
+                // React 18 silently ignores setState on unmounted components.
+                setIsHydratingJobContext(false);
             }
         };
 
@@ -251,7 +252,7 @@ const JobInputForm: React.FC = () => {
         return () => {
             isMounted = false;
         };
-    }, [queryJobId, queryTrackedJobId, selectedJob, locationState, isFromJobCard, resolvedTrackedJobId, parsedJobId, dispatch, getToken, jobDescription]);
+    }, [queryJobId, queryTrackedJobId, selectedJob, locationState, isFromJobCard, resolvedTrackedJobId, parsedJobId, dispatch, getToken]); // jobDescription intentionally omitted: hydrationAttemptedRef guards re-entry; including it caused a cleanup race that left isHydratingJobContext stuck at true
 
     /* ── After successful upload: switch to uploaded tab and refresh list ── */
     useEffect(() => {
@@ -509,20 +510,23 @@ const JobInputForm: React.FC = () => {
         <div className="min-h-screen bg-[#FDFEFF]">
             <DashboardNavbar />
 
-            <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
-                {/* Back link */}
-                <button
-                    onClick={() => navigate('/resume-builder')}
-                    className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-6 transition-colors"
-                >
-                    <ArrowLeft size={16} /> Back to Resume Builder
-                </button>
+            <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+                {/* Top row: back link + stepper */}
+                <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_auto_1fr] lg:items-start">
+                    <button
+                        onClick={() => navigate('/resume-builder')}
+                        className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 transition-colors shrink-0 lg:justify-self-start lg:pt-1"
+                    >
+                        <ArrowLeft size={16} /> Back to Resume Builder
+                    </button>
 
-                {/* Stepper */}
-                <Stepper />
+                    <div className="w-full lg:col-start-2 lg:max-w-2xl">
+                        <Stepper className="justify-center" />
+                    </div>
+                </div>
 
                 {/* Title */}
-                <div className="text-center mb-8">
+                <div className="text-center mb-6">
                     <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">Job-Optimized Resume Builder</h1>
                     <p className="text-gray-500 mt-1 text-sm sm:text-base">Job-optimized resumes that make your experience shine.</p>
                 </div>
@@ -653,7 +657,7 @@ const JobInputForm: React.FC = () => {
 
                                 {/* Resume cards */}
                                 {!isLoadingResumes && visibleResumes.length > 0 && (
-                                    <div className="space-y-2 flex-1 overflow-y-auto max-h-[320px] pr-1">
+                                    <div className="space-y-2 flex-1 overflow-y-auto max-h-80 pr-1">
                                         {visibleResumes.map((resume: any) => {
                                             const isSelected = localSelectedResumeId === resume.id;
                                             const isDefault = resume.is_default;
@@ -669,7 +673,7 @@ const JobInputForm: React.FC = () => {
                                                             ? 'border-green-500 bg-green-50/60 shadow-sm'
                                                             : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'}`}
                                                 >
-                                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0
+                                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0
                                                 ${isSelected ? 'bg-green-100' : 'bg-gray-100'}`}>
                                                         <FileText size={16} className={isSelected ? 'text-green-600' : 'text-gray-400'} />
                                                     </div>
@@ -679,7 +683,7 @@ const JobInputForm: React.FC = () => {
                                                                 {resume.headline || resume.file_name || 'Untitled Resume'}
                                                             </span>
                                                             {isDefault && (
-                                                                <span className="text-[10px] font-bold text-green-600 bg-green-100 px-1.5 py-0.5 rounded uppercase tracking-wide flex-shrink-0">
+                                                                <span className="text-[10px] font-bold text-green-600 bg-green-100 px-1.5 py-0.5 rounded uppercase tracking-wide shrink-0">
                                                                     DEFAULT
                                                                 </span>
                                                             )}
@@ -689,11 +693,11 @@ const JobInputForm: React.FC = () => {
                                                         </p>
                                                     </div>
                                                     {isSelected && (
-                                                        <CheckCircle size={18} className="text-green-500 flex-shrink-0" />
+                                                        <CheckCircle size={18} className="text-green-500 shrink-0" />
                                                     )}
                                                     <button
                                                         onClick={(e) => { e.stopPropagation(); navigate(`/resume-builder/editor/${resume.id}`); }}
-                                                        className="p-1.5 text-gray-400 hover:text-green-600 rounded-md hover:bg-green-50 transition-colors flex-shrink-0"
+                                                        className="p-1.5 text-gray-400 hover:text-green-600 rounded-md hover:bg-green-50 transition-colors shrink-0"
                                                         title="Edit resume"
                                                     >
                                                         <RefreshCw size={14} />
@@ -710,7 +714,7 @@ const JobInputForm: React.FC = () => {
                                         onClick={() => navigate('/resume-builder/templates')}
                                         className="mt-3 w-full flex items-center gap-3 p-3 rounded-xl border-2 border-dashed border-gray-300 hover:border-green-400 hover:bg-green-50/40 transition-all text-left"
                                     >
-                                        <div className="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center flex-shrink-0">
+                                        <div className="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center shrink-0">
                                             <Plus size={16} className="text-green-600" />
                                         </div>
                                         <div>
@@ -772,7 +776,7 @@ const JobInputForm: React.FC = () => {
                                         {/* Upload error */}
                                         {(fileError || uploadError) && (
                                             <div className="mt-2 flex items-start gap-2 text-sm text-red-600 bg-red-50 rounded-lg p-3">
-                                                <X size={16} className="mt-0.5 flex-shrink-0" />
+                                                <X size={16} className="mt-0.5 shrink-0" />
                                                 <span>{fileError || uploadError}</span>
                                                 <button
                                                     onClick={() => { setFileError(null); dispatch(clearUploadError()); }}
@@ -786,7 +790,7 @@ const JobInputForm: React.FC = () => {
                                         {/* Upload success message */}
                                         {uploadStatus === 'succeeded' && (
                                             <div className="mt-2 flex items-center gap-2 text-sm text-green-700 bg-green-50 rounded-lg p-3">
-                                                <CheckCircle size={16} className="flex-shrink-0" />
+                                                <CheckCircle size={16} className="shrink-0" />
                                                 <span>Resume uploaded and selected successfully!</span>
                                             </div>
                                         )}
@@ -797,7 +801,7 @@ const JobInputForm: React.FC = () => {
                                 {selectedResume && (
                                     <div className="mt-4 bg-gray-50 rounded-lg border border-gray-200 p-4 hidden lg:block">
                                         <div className="text-center">
-                                            <div className="w-full aspect-[3/4] max-h-[220px] bg-white rounded border border-gray-200 flex items-center justify-center overflow-hidden">
+                                            <div className="w-full aspect-3/4 max-h-55 bg-white rounded border border-gray-200 flex items-center justify-center overflow-hidden">
                                                 <div className="text-xs text-gray-400 p-4 text-center">
                                                     <FileText size={32} className="mx-auto text-gray-300 mb-2" />
                                                     <p className="font-medium text-gray-500">{selectedResume.headline || 'Resume Preview'}</p>
@@ -886,7 +890,7 @@ const JobInputForm: React.FC = () => {
                                     </div>
                                     <button
                                         onClick={handleTryExample}
-                                        className="flex-shrink-0 bg-yellow-100 hover:bg-yellow-200 text-yellow-800 text-xs font-bold px-3 py-1.5 rounded-lg transition-colors"
+                                        className="shrink-0 bg-yellow-100 hover:bg-yellow-200 text-yellow-800 text-xs font-bold px-3 py-1.5 rounded-lg transition-colors"
                                     >
                                         Use This
                                     </button>

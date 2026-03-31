@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+﻿import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { createPortal } from 'react-dom';
@@ -9,9 +9,10 @@ import {
   fetchAuthorRankingById,
   type CreateRankingPayload, type RankingItemPayload,
 } from '../../services/authorService';
+import { uploadPostVideo, uploadPostFile } from '../../services/cloudinaryService';
 import {
   GripVertical, ArrowUp, ArrowDown, X, Search,
-  Plus, Building2,
+  Plus, Building2, Loader,
 } from 'lucide-react';
 import EditorSidebar, { type SidebarData } from '../../../../components/common/EditorSidebar';
 import { useToast } from '../../../../context/ToastContext';
@@ -63,6 +64,7 @@ export default function RankingBuilder() {
     listYear: new Date().getFullYear(),
     status: 'draft',
     enableComments: true,
+    subscriptionPlan: 'free',
     excerpt: '',
     thumbnailUrl: '',
     slug: '',
@@ -83,6 +85,18 @@ export default function RankingBuilder() {
   const [thumbnailPreview, setThumbnailPreview] = useState('');
   const [error, setError] = useState('');
   const [loadingEdit, setLoadingEdit] = useState(!!editId);
+  const [insertingVideo, setInsertingVideo] = useState(false);
+  const [insertingFile, setInsertingFile] = useState(false);
+  const [pdfUrl, setPdfUrl] = useState('');
+  const [pdfLabel, setPdfLabel] = useState('');
+  const [pdfFileName, setPdfFileName] = useState('');
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [attachmentModalOpen, setAttachmentModalOpen] = useState(false);
+  const [loadedRankingContent, setLoadedRankingContent] = useState<string>('');
+
+  const contentEditorRef = useRef<HTMLDivElement>(null);
+  const inlineVideoRef = useRef<HTMLInputElement>(null);
+  const inlineFileRef = useRef<HTMLInputElement>(null);
 
   const searchRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -116,10 +130,18 @@ export default function RankingBuilder() {
           thumbnailUrl: post.thumbnailUrl ?? '',
           status: (post.status?.toLowerCase() as any) ?? 'draft',
           enableComments: post.enableComments ?? true,
+          subscriptionPlan: (post as any).subscriptionPlan ?? 'free',
           listYear: post.listPosts?.[0]?.listYear ?? new Date().getFullYear(),
           scope: post.listPosts?.[0]?.scope ?? '',
         });
         if (post.thumbnailUrl) setThumbnailPreview(post.thumbnailUrl);
+        if ((post as any).pdfUrl) { setPdfUrl((post as any).pdfUrl); setPdfFileName((post as any).pdfUrl.split('/').pop() || 'PDF'); }
+        if ((post as any).pdfLabel) setPdfLabel((post as any).pdfLabel);
+
+        // Store contentHtml to be applied after the editor mounts (via useLayoutEffect)
+        if (post.contentHtml) {
+          setLoadedRankingContent(post.contentHtml);
+        }
 
         // Separate terms into categories and tags using taxonomy.code; fall back to hardcoded list
         const coreSlugsSet = new Set(CATEGORIES.map(c => c.slug));
@@ -156,6 +178,13 @@ export default function RankingBuilder() {
       }
     })();
   }, [editId, getToken]);
+
+  // -- Populate contentEditable editor once edit data has loaded ----------------
+  useLayoutEffect(() => {
+    if (!loadingEdit && loadedRankingContent && contentEditorRef.current) {
+      contentEditorRef.current.innerHTML = loadedRankingContent;
+    }
+  }, [loadingEdit, loadedRankingContent]);
 
   // -- Close dropdown on outside click ------------------------------------------
   useEffect(() => {
@@ -223,6 +252,7 @@ export default function RankingBuilder() {
     thumbnailUrl: form.thumbnailUrl || '',
     status: form.status as any,
     enableComments: !!form.enableComments,
+    subscriptionPlan: form.subscriptionPlan ?? 'free',
   };
 
   const handleSidebarChange = (field: keyof SidebarData, value: any) => {
@@ -232,6 +262,10 @@ export default function RankingBuilder() {
     }
     if (field === 'tagSlugs') {
       setTags(value);
+      return;
+    }
+    if (field === 'subscriptionPlan') {
+      setF('subscriptionPlan', value);
       return;
     }
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -303,6 +337,60 @@ export default function RankingBuilder() {
     }
   };
 
+  const handleInlineVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setInsertingVideo(true);
+    showToast('Uploading video…', 'info');
+    try {
+      const url = await uploadPostVideo(file, form.title);
+      contentEditorRef.current?.focus();
+      document.execCommand('insertHTML', false,
+        `<video controls src="${url}" style="max-width:100%;width:100%;border-radius:8px;margin:12px 0;display:block;">Your browser does not support the video tag.</video>`);
+      showToast('Video inserted successfully!', 'success');
+    } catch {
+      setError('Video upload failed');
+      showToast('Video upload failed', 'error');
+    }
+    setInsertingVideo(false);
+    e.target.value = '';
+  };
+
+  const handleInlineFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    showToast('Uploading file…', 'info');
+    try {
+      const { downloadUrl, filename } = await uploadPostFile(file, form.title);
+      const escapedName = filename.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      contentEditorRef.current?.focus();
+      document.execCommand('insertHTML', false,
+        `<div data-type="attachment" contenteditable="false" style="display:flex;align-items:center;gap:12px;padding:14px 18px;background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:10px;margin:14px 0;"><svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#059669' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/><polyline points='10 9 9 9 8 9'/></svg><span style="font-size:13px;font-weight:600;color:#374151;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapedName}</span><a href="${downloadUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:5px;padding:7px 15px;background:#059669;color:white;border-radius:7px;font-size:12px;font-weight:700;text-decoration:none;flex-shrink:0;">&#8595; Download</a></div>`);
+      showToast('File attached successfully!', 'success');
+    } catch {
+      setError('File upload failed');
+      showToast('File upload failed', 'error');
+    }
+    e.target.value = '';
+  };
+
+  const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPdf(true);
+    showToast('Uploading PDF…', 'info');
+    try {
+      const { downloadUrl, filename } = await uploadPostFile(file, form.title || 'guide');
+      setPdfUrl(downloadUrl);
+      setPdfFileName(filename);
+      showToast('PDF uploaded successfully!', 'success');
+    } catch {
+      showToast('PDF upload failed', 'error');
+    }
+    setUploadingPdf(false);
+    e.target.value = '';
+  };
+
   const handlePublish = async (status: 'draft' | 'published') => {
     if (!form.title.trim()) { setError('Title is required'); return; }
     const token = await getToken();
@@ -311,9 +399,10 @@ export default function RankingBuilder() {
     setSavingAction(status === 'published' ? 'publish' : 'draft');
     setError('');
     try {
+      const contentHtml = loadedRankingContent;
       const post = editId
-        ? await updateRanking(editId, { ...form, status, categorySlugs: form.categorySlugs || [], tagSlugs: tags }, token)
-        : await createRanking({ ...form, status, categorySlugs: form.categorySlugs || [], tagSlugs: tags }, token);
+        ? await updateRanking(editId, { ...form, status, contentHtml: contentHtml || undefined, categorySlugs: form.categorySlugs || [], tagSlugs: tags, pdfUrl: pdfUrl || undefined, pdfLabel: pdfLabel.trim() || undefined }, token)
+        : await createRanking({ ...form, status, contentHtml: contentHtml || undefined, categorySlugs: form.categorySlugs || [], tagSlugs: tags, pdfUrl: pdfUrl || undefined, pdfLabel: pdfLabel.trim() || undefined }, token);
       if (items.length > 0) {
         const payload: RankingItemPayload[] = items.map((item) => ({
           postId: post.id,
@@ -345,12 +434,12 @@ export default function RankingBuilder() {
 
   if (loadingEdit) {
     return (
-      <div className="min-h-screen bg-[#F3F1E4]">
-        <DashboardNavbar />
-        <div className="max-w-6xl mx-auto px-4 py-16 text-center text-gray-400">Loading ranking�</div>
+      <div className="min-h-screen bg-[#F3F1E4] flex items-center justify-center">
+        <Loader className="animate-spin text-[#059669]" size={36} />
       </div>
     );
   }
+
 
   return (
     <div className="min-h-screen bg-[#F3F1E4]">
@@ -516,6 +605,7 @@ export default function RankingBuilder() {
                   )}
                 </div>
               </div>
+
             </div>
           </div>
 
@@ -549,6 +639,60 @@ export default function RankingBuilder() {
           </div>
         </div>
       </div>
+      {false && (
+        <div className="fixed inset-0 z-[1050] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setAttachmentModalOpen(false)} />
+          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-gray-100 p-6">
+            <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 flex items-center justify-center">
+                  <FileText size={18} className="text-emerald-600" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900">PDF Attachment</h3>
+                  <p className="text-xs text-gray-400">Attach a downloadable PDF for readers</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setAttachmentModalOpen(false)} className="text-gray-400 hover:text-gray-600 transition">
+                <X size={18} />
+              </button>
+            </div>
+            <label className="text-xs font-semibold text-gray-500 mb-1.5 block">Download Button Label</label>
+            <textarea
+              value={pdfLabel}
+              onChange={(e) => setPdfLabel(e.target.value)}
+              placeholder="e.g. Download full report, View PDF guide, Get the checklist…"
+              rows={3}
+              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 resize-none mb-4 transition"
+            />
+            {pdfUrl ? (
+              <div className="flex items-center gap-3 bg-emerald-50 rounded-xl px-4 py-3 border border-emerald-100 mb-4">
+                <FileText size={18} className="text-emerald-600 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-emerald-600 font-bold mb-0.5">Uploaded Successfully ✓</p>
+                  <span className="text-sm font-semibold text-gray-800 truncate block">{pdfFileName || 'PDF attached'}</span>
+                </div>
+                <a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-600 font-bold hover:underline shrink-0">Preview</a>
+                <button type="button" onClick={() => { setPdfUrl(''); setPdfFileName(''); }} className="text-gray-400 hover:text-red-500 ml-2 transition shrink-0"><X size={14} /></button>
+              </div>
+            ) : (
+              <label className={`flex flex-col items-center justify-center gap-2 h-24 border-2 border-dashed rounded-xl cursor-pointer transition mb-4 ${uploadingPdf ? 'border-gray-200 bg-gray-50 cursor-wait' : 'border-gray-200 hover:border-emerald-400 hover:bg-emerald-50/30'}`}>
+                {uploadingPdf ? (
+                  <><div className="w-6 h-6 border-2 border-emerald-400/30 border-t-emerald-500 rounded-full animate-spin" /><span className="text-xs text-gray-400 font-medium">Uploading…</span></>
+                ) : (
+                  <><FileText size={22} className="text-gray-300" /><span className="text-xs text-gray-400 font-medium">Click to upload PDF</span></>
+                )}
+                <input type="file" accept="application/pdf" className="hidden" onChange={handlePdfUpload} disabled={uploadingPdf} />
+              </label>
+            )}
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setAttachmentModalOpen(false)} className="px-5 py-2 rounded-xl text-sm font-bold bg-gray-900 text-white hover:bg-gray-800 transition">
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

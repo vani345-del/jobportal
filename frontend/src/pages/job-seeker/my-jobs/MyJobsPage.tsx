@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useDispatch } from 'react-redux';
-import { Search, ChevronDown } from 'lucide-react';
+import { Search, ArrowUpDown } from 'lucide-react';
 import type { AppDispatch } from '../../../store';
 import { setActiveTab, type TabType } from '../../../store/slices/myJobsSlice';
 import { useMyJobs } from './hooks/useMyJobs';
@@ -16,6 +16,23 @@ export const MyJobsPage: React.FC = () => {
     const { jobs, summary, status } = useMyJobs(activeTab);
     const { updateStatus, isUpdating } = useJobStatusUpdate();
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const [search, setSearch] = useState('');
+    const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
+
+    const displayedJobs = useMemo(() => {
+        const q = search.toLowerCase().trim();
+        let result = q
+            ? jobs.filter(j =>
+                j.jobTitle.toLowerCase().includes(q) ||
+                j.companyName.toLowerCase().includes(q)
+            )
+            : jobs;
+        return [...result].sort((a, b) => {
+            const at = new Date(a.updatedOn).getTime();
+            const bt = new Date(b.updatedOn).getTime();
+            return sortDir === 'desc' ? bt - at : at - bt;
+        });
+    }, [jobs, search, sortDir]);
 
     const handleTabChange = (tab: TabType) => {
         setActiveTabLocal(tab);
@@ -77,28 +94,22 @@ export const MyJobsPage: React.FC = () => {
                             />
                             <input
                                 type="text"
-                                placeholder="Search by titles, and companies"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Search by job title or company"
                                 className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm
                                            focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400
                                            placeholder:text-gray-400"
                             />
                         </div>
-                        <div className="relative w-full sm:w-auto">
-                            <select
-                                className="appearance-none w-full sm:w-auto pl-4 pr-9 py-2.5 border border-gray-200
-                                           rounded-xl text-sm font-medium text-gray-700
-                                           focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400
-                                           cursor-pointer bg-white"
-                            >
-                                <option>Newest</option>
-                                <option>Oldest</option>
-                                <option>Company A-Z</option>
-                            </select>
-                            <ChevronDown
-                                size={16}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-                            />
-                        </div>
+                        <button
+                            onClick={() => setSortDir(d => d === 'desc' ? 'asc' : 'desc')}
+                            className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-green-500/30 shrink-0 transition-colors"
+                            title={sortDir === 'desc' ? 'Newest first — click for oldest' : 'Oldest first — click for newest'}
+                        >
+                            <ArrowUpDown size={15} className="text-gray-500" />
+                            {sortDir === 'desc' ? 'Newest first' : 'Oldest first'}
+                        </button>
                     </div>
 
                     {/* Loading State */}
@@ -121,16 +132,16 @@ export const MyJobsPage: React.FC = () => {
                     {/* Job Cards */}
                     {status === 'succeeded' && (
                         <>
-                            {jobs.length === 0 ? (
+                            {displayedJobs.length === 0 ? (
                                 <div className="text-center py-16">
                                     <div className="text-5xl mb-3">📭</div>
                                     <p className="text-gray-500 text-sm">
-                                        No jobs found in this section.
+                                        {search ? 'No jobs match your search.' : 'No jobs found in this section.'}
                                     </p>
                                 </div>
                             ) : (
                                 <div className="space-y-4">
-                                    {jobs.map((job) => (
+                                    {displayedJobs.map((job) => (
                                         <MyJobCard
                                             key={job.id}
                                             job={job}

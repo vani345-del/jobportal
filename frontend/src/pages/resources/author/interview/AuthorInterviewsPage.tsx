@@ -281,12 +281,12 @@ export default function AuthorInterviewsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FDFCF7]">
+    <div className="min-h-screen bg-[#F3F1E4]">
       <DashboardNavbar />
 
-      <main className="max-w-[1440px] mx-auto px-6 lg:px-12 py-12 lg:py-16">
+      <main className="max-w-[1440px] mx-auto px-6 lg:px-12 py-8 lg:py-10">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6 mb-16">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6 mb-10">
           <div className="max-w-xl">
             <h1 className="text-4xl font-bold text-[#1F2937] tracking-tight leading-tight mb-4">
               My Interview Prep Guides

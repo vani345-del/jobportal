@@ -6,11 +6,12 @@ import {
   createInterview, updateInterview,
   fetchAuthorPostById, type CreatePostPayload,
 } from '../../services/authorService';
+import { uploadPostVideo, uploadPostFile } from '../../services/cloudinaryService';
 import {
   Image as ImageIcon, X, Plus, Bold, Italic, Underline,
   List, ListOrdered, Link2, Code, ChevronDown, ChevronUp,
   CheckCircle, Trash2, MoveUp, MoveDown, BookOpen,
-  FileText, HelpCircle, Layers,
+  FileText, HelpCircle, Layers, Film, Paperclip,
 } from 'lucide-react';
 import EditorSidebar, { type SidebarData } from '../../../../components/common/EditorSidebar';
 import { useToast } from '../../../../context/ToastContext';
@@ -50,12 +51,14 @@ const CODE_LANGS = ['javascript', 'typescript', 'python', 'java', 'go', 'c++', '
 interface QAItem { id: string; question: string; answer: string; expanded: boolean; }
 interface ContentBlock {
   id: string;
-  type: 'text' | 'code' | 'image';
+  type: 'text' | 'code' | 'image' | 'video' | 'file';
   html?: string;
   language?: string;
   code?: string;
   url?: string;
   alt?: string;
+  filename?: string;
+  downloadUrl?: string;
 }
 interface Topic {
   id: string;
@@ -94,6 +97,11 @@ function chaptersToHtml(chapters: Chapter[]): string {
         if (b.type === 'text') return b.html ?? '';
         if (b.type === 'code') return `<pre><code class="language-${b.language ?? 'text'}">${escapeHtml(b.code ?? '')}</code></pre>`;
         if (b.type === 'image') return `<img src="${b.url}" alt="${b.alt ?? ''}" />`;
+        if (b.type === 'video') return `<video controls src="${b.url}" style="max-width:100%;width:100%;border-radius:8px;margin:12px 0;display:block;">Your browser does not support the video tag.</video>`;
+        if (b.type === 'file') {
+          const name = (b.filename ?? 'Download file').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          return `<div data-type="attachment" style="display:flex;align-items:center;gap:12px;padding:14px 18px;background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:10px;margin:14px 0;"><svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#059669' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/><polyline points='10 9 9 9 8 9'/></svg><span style="font-size:13px;font-weight:600;color:#374151;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</span><a href="${b.downloadUrl ?? b.url}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:5px;padding:7px 15px;background:#059669;color:white;border-radius:7px;font-size:12px;font-weight:700;text-decoration:none;flex-shrink:0;">&#8595; Download</a></div>`;
+        }
         return '';
       }).join('');
       const qaHtml = t.qaItems.length > 0
@@ -287,6 +295,93 @@ function ImageBlockEditor({ block, onChange, onDelete, titleBase }: {
   );
 }
 
+function VideoBlockEditor({ block, onChange, onDelete, titleBase }: {
+  block: ContentBlock; onChange: (b: ContentBlock) => void; onDelete: () => void; titleBase: string;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [err, setErr] = useState('');
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true); setErr('');
+    try {
+      const url = await uploadPostVideo(file, titleBase || 'interview-video');
+      onChange({ ...block, url });
+    } catch (ex: any) { setErr(ex.message ?? 'Video upload failed'); }
+    finally { setUploading(false); }
+  };
+  return (
+    <div className="border border-gray-200 rounded-lg overflow-hidden mb-2">
+      <div className="flex items-center justify-between px-3 py-1.5 bg-orange-50 border-b border-gray-200">
+        <span className="text-[10px] font-bold text-orange-600 uppercase tracking-wide flex items-center gap-1"><Film size={10} /> Video Block</span>
+        <button type="button" onClick={onDelete} className="text-gray-400 hover:text-red-500 transition p-0.5"><X size={12} /></button>
+      </div>
+      <div className="p-3 space-y-2">
+        {block.url ? (
+          <div className="relative">
+            <video controls src={block.url} className="w-full max-h-48 rounded-lg border border-gray-100" />
+            <button type="button" onClick={() => onChange({ ...block, url: '' })}
+              className="absolute top-1.5 right-1.5 bg-white rounded-full p-1 shadow border border-gray-200 hover:bg-red-50"><X size={11} /></button>
+          </div>
+        ) : (
+          <label className={`flex flex-col items-center justify-center h-24 border-2 border-dashed border-gray-200 rounded-lg cursor-pointer hover:border-orange-300 transition ${uploading ? 'opacity-60 cursor-wait' : ''}`}>
+            {uploading
+              ? <div className="w-5 h-5 border-2 border-orange-400/30 border-t-orange-500 rounded-full animate-spin" />
+              : <><Film size={20} className="text-gray-300 mb-1" /><span className="text-xs text-gray-400">Click to upload video</span></>}
+            <input type="file" accept="video/*" disabled={uploading} onChange={handleFile} className="hidden" />
+          </label>
+        )}
+        {err && <p className="text-xs text-red-500">{err}</p>}
+      </div>
+    </div>
+  );
+}
+
+function FileBlockEditor({ block, onChange, onDelete, titleBase }: {
+  block: ContentBlock; onChange: (b: ContentBlock) => void; onDelete: () => void; titleBase: string;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [err, setErr] = useState('');
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true); setErr('');
+    try {
+      const result = await uploadPostFile(file, titleBase || 'interview-file');
+      onChange({ ...block, url: result.url, downloadUrl: result.downloadUrl, filename: result.filename });
+    } catch (ex: any) { setErr(ex.message ?? 'File upload failed'); }
+    finally { setUploading(false); }
+  };
+  return (
+    <div className="border border-gray-200 rounded-lg overflow-hidden mb-2">
+      <div className="flex items-center justify-between px-3 py-1.5 bg-emerald-50 border-b border-gray-200">
+        <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wide flex items-center gap-1"><Paperclip size={10} /> File Attachment</span>
+        <button type="button" onClick={onDelete} className="text-gray-400 hover:text-red-500 transition p-0.5"><X size={12} /></button>
+      </div>
+      <div className="p-3 space-y-2">
+        {block.url ? (
+          <div className="flex items-center gap-3 p-3 bg-emerald-50 rounded-lg border border-emerald-100">
+            <Paperclip size={16} className="text-emerald-600 shrink-0" />
+            <span className="text-xs font-semibold text-gray-700 flex-1 truncate">{block.filename ?? 'Attached file'}</span>
+            <a href={block.downloadUrl ?? block.url} target="_blank" rel="noopener noreferrer"
+              className="text-xs text-emerald-700 font-bold hover:underline">Preview</a>
+            <button type="button" onClick={() => onChange({ ...block, url: '', downloadUrl: '', filename: '' })}
+              className="text-gray-400 hover:text-red-500 p-0.5"><X size={11} /></button>
+          </div>
+        ) : (
+          <label className={`flex flex-col items-center justify-center h-24 border-2 border-dashed border-gray-200 rounded-lg cursor-pointer hover:border-emerald-300 transition ${uploading ? 'opacity-60 cursor-wait' : ''}`}>
+            {uploading
+              ? <div className="w-5 h-5 border-2 border-emerald-400/30 border-t-emerald-500 rounded-full animate-spin" />
+              : <><Paperclip size={20} className="text-gray-300 mb-1" /><span className="text-xs text-gray-400">Click to upload file (PDF, Doc…)</span></>}
+            <input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx" disabled={uploading} onChange={handleFile} className="hidden" />
+          </label>
+        )}
+        {err && <p className="text-xs text-red-500">{err}</p>}
+      </div>
+    </div>
+  );
+}
+
 // ══════════════════════════════════════════════════════════════════════════
 //  TOPIC CARD
 // ══════════════════════════════════════════════════════════════════════════
@@ -338,6 +433,14 @@ function TopicCard({ topic, topicIdx, onChange, onDelete, onMoveUp, onMoveDown, 
               <ImageBlockEditor key={b.id} block={b} titleBase={titleBase}
                 onChange={(nb) => updateBlock(b.id, nb)} onDelete={() => removeBlock(b.id)} />
             );
+            if (b.type === 'video') return (
+              <VideoBlockEditor key={b.id} block={b} titleBase={titleBase}
+                onChange={(nb) => updateBlock(b.id, nb)} onDelete={() => removeBlock(b.id)} />
+            );
+            if (b.type === 'file') return (
+              <FileBlockEditor key={b.id} block={b} titleBase={titleBase}
+                onChange={(nb) => updateBlock(b.id, nb)} onDelete={() => removeBlock(b.id)} />
+            );
             return null;
           })}
           <div className="flex flex-wrap gap-2 mt-2 pb-1">
@@ -352,6 +455,14 @@ function TopicCard({ topic, topicIdx, onChange, onDelete, onMoveUp, onMoveDown, 
             <button type="button" onClick={() => addBlock('image')}
               className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-violet-200 text-violet-600 hover:bg-violet-50 transition">
               <ImageIcon size={11} /> Add Image
+            </button>
+            <button type="button" onClick={() => addBlock('video')}
+              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-orange-200 text-orange-600 hover:bg-orange-50 transition">
+              <Film size={11} /> Add Video
+            </button>
+            <button type="button" onClick={() => addBlock('file')}
+              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition">
+              <Paperclip size={11} /> Add File
             </button>
           </div>
         </div>
@@ -507,6 +618,7 @@ export default function InterviewBuilder() {
   const [form, setForm] = useState<Partial<CreatePostPayload>>({
     title: '', postType: 'interview', status: 'draft',
     enableComments: true,
+    subscriptionPlan: 'free',
     excerpt: '', thumbnailUrl: '', categorySlugs: ['interviews'], tagSlugs: [],
     slug: '',
   });
@@ -518,6 +630,11 @@ export default function InterviewBuilder() {
   const [thumbnailPreview, setThumbnailPreview] = useState('');
   const [error, setError] = useState('');
   const [loadingPost, setLoadingPost] = useState(isEditing);
+  const [pdfUrl, setPdfUrl] = useState('');
+  const [pdfLabel, setPdfLabel] = useState('');
+  const [pdfFileName, setPdfFileName] = useState('');
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [attachmentModalOpen, setAttachmentModalOpen] = useState(false);
 
   const titleRef = useRef<HTMLInputElement>(null);
 
@@ -550,12 +667,15 @@ export default function InterviewBuilder() {
           title: post.title ?? '', postType: 'interview',
           status: (post.status as any) ?? 'draft',
           enableComments: post.enableComments ?? true,
+          subscriptionPlan: (post as any).subscriptionPlan ?? 'free',
           excerpt: post.excerpt ?? '',
           thumbnailUrl: post.thumbnailUrl ?? '',
           categorySlugs: allTermSlugs.filter(s => categorySlugsSet.has(s)),
           tagSlugs: allTermSlugs.filter(s => !categorySlugsSet.has(s)),
         });
         if (post.thumbnailUrl) setThumbnailPreview(post.thumbnailUrl);
+        if ((post as any).pdfUrl) { setPdfUrl((post as any).pdfUrl); setPdfFileName((post as any).pdfLabel || 'Attached PDF'); }
+        if ((post as any).pdfLabel) setPdfLabel((post as any).pdfLabel);
         const cj = (post as any).contentJson;
         if (Array.isArray(cj?.chapters)) {
           setChapters(cj.chapters.map((ch: any) => ({
@@ -595,6 +715,7 @@ export default function InterviewBuilder() {
     thumbnailUrl: form.thumbnailUrl || '',
     status: form.status as any,
     enableComments: !!form.enableComments,
+    subscriptionPlan: form.subscriptionPlan ?? 'free',
   };
 
   const handleSidebarChange = (field: keyof SidebarData, value: any) => {
@@ -642,6 +763,23 @@ export default function InterviewBuilder() {
       })),
     }));
 
+  const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPdf(true);
+    showToast('Uploading PDF…', 'info');
+    try {
+      const { downloadUrl, filename } = await uploadPostFile(file, form.title || 'guide');
+      setPdfUrl(downloadUrl);
+      setPdfFileName(filename);
+      showToast('PDF uploaded successfully!', 'success');
+    } catch {
+      showToast('PDF upload failed', 'error');
+    }
+    setUploadingPdf(false);
+    e.target.value = '';
+  };
+
   const handlePublish = async (status: 'draft' | 'published') => {
     // Read title from DOM ref first (catches browser-autofill that bypasses onChange)
     const titleVal = titleRef.current?.value?.trim() || form.title?.trim();
@@ -664,6 +802,8 @@ export default function InterviewBuilder() {
         postType: 'interview', status, contentHtml, contentJson,
         categorySlugs: form.categorySlugs || [],
         tagSlugs: form.tagSlugs || [],
+        pdfUrl: pdfUrl || undefined,
+        pdfLabel: pdfLabel.trim() || undefined,
       };
       if (isEditing) {
         await updateInterview(parseInt(postId!), payload, token);
@@ -716,12 +856,22 @@ export default function InterviewBuilder() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-sm text-gray-500 mb-6">
-          <span className="cursor-pointer hover:text-gray-800" onClick={() => navigate('/author/resources/interviews')}>
-            Interview Guides
-          </span>
-          <span>/</span>
-          <span className="text-gray-800 font-medium">{isEditing ? 'Edit Guide' : 'Create New Guide'}</span>
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-2 text-sm text-gray-500">
+            <span className="cursor-pointer hover:text-gray-800" onClick={() => navigate('/author/resources/interviews')}>
+              Interview Guides
+            </span>
+            <span>/</span>
+            <span className="text-gray-800 font-medium">{isEditing ? 'Edit Guide' : 'Create New Guide'}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAttachmentModalOpen(true)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${pdfUrl ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}
+          >
+            <FileText size={12} />
+            {pdfUrl ? 'PDF Attached ✓' : 'Add Attachment'}
+          </button>
         </div>
 
         {error && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-xl text-sm border border-red-200">{error}</div>}
@@ -881,6 +1031,60 @@ export default function InterviewBuilder() {
           </div>
         </div>
       </div>
+      {attachmentModalOpen && (
+        <div className="fixed inset-0 z-[1050] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setAttachmentModalOpen(false)} />
+          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-gray-100 p-6">
+            <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 flex items-center justify-center">
+                  <FileText size={18} className="text-emerald-600" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900">PDF Attachment</h3>
+                  <p className="text-xs text-gray-400">Attach a downloadable PDF for readers</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setAttachmentModalOpen(false)} className="text-gray-400 hover:text-gray-600 transition">
+                <X size={18} />
+              </button>
+            </div>
+            <label className="text-xs font-semibold text-gray-500 mb-1.5 block">Download Button Label</label>
+            <textarea
+              value={pdfLabel}
+              onChange={(e) => setPdfLabel(e.target.value)}
+              placeholder="e.g. Download full report, View PDF guide, Get the checklist…"
+              rows={3}
+              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 resize-none mb-4 transition"
+            />
+            {pdfUrl ? (
+              <div className="flex items-center gap-3 bg-emerald-50 rounded-xl px-4 py-3 border border-emerald-100 mb-4">
+                <FileText size={18} className="text-emerald-600 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-emerald-600 font-bold mb-0.5">Uploaded Successfully ✓</p>
+                  <span className="text-sm font-semibold text-gray-800 truncate block">{pdfFileName || 'PDF attached'}</span>
+                </div>
+                <a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-600 font-bold hover:underline shrink-0">Preview</a>
+                <button type="button" onClick={() => { setPdfUrl(''); setPdfFileName(''); }} className="text-gray-400 hover:text-red-500 ml-2 transition shrink-0"><X size={14} /></button>
+              </div>
+            ) : (
+              <label className={`flex flex-col items-center justify-center gap-2 h-24 border-2 border-dashed rounded-xl cursor-pointer transition mb-4 ${uploadingPdf ? 'border-gray-200 bg-gray-50 cursor-wait' : 'border-gray-200 hover:border-emerald-400 hover:bg-emerald-50/30'}`}>
+                {uploadingPdf ? (
+                  <><div className="w-6 h-6 border-2 border-emerald-400/30 border-t-emerald-500 rounded-full animate-spin" /><span className="text-xs text-gray-400 font-medium">Uploading…</span></>
+                ) : (
+                  <><FileText size={22} className="text-gray-300" /><span className="text-xs text-gray-400 font-medium">Click to upload PDF</span></>
+                )}
+                <input type="file" accept="application/pdf" className="hidden" onChange={handlePdfUpload} disabled={uploadingPdf} />
+              </label>
+            )}
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setAttachmentModalOpen(false)} className="px-5 py-2 rounded-xl text-sm font-bold bg-gray-900 text-white hover:bg-gray-800 transition">
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

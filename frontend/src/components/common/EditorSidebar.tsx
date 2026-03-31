@@ -4,6 +4,7 @@ import { fetchPublicTerms } from '../../pages/resources/services/resourceService
 
 // Core category slugs are now derived from the `categories` prop in the component
 export type PostType = 'article' | 'ranking' | 'interview';
+export type SubscriptionPlan = 'free' | 'basic' | 'pro';
 
 export interface SidebarData {
     title: string;
@@ -14,6 +15,7 @@ export interface SidebarData {
     thumbnailUrl: string;
     status: 'draft' | 'published' | 'archived' | 'Draft' | 'Published';
     enableComments: boolean;
+    subscriptionPlan?: SubscriptionPlan;
 }
 
 interface EditorSidebarProps {
@@ -320,6 +322,28 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                     )}
                 </div>
             </div>
+
+            {(postType === 'article' || postType === 'ranking' || postType === 'interview') && (
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+                    <h3 className="font-bold text-gray-900 text-lg mb-2">Subscription Plan</h3>
+                    <p className="text-xs text-gray-500 leading-relaxed mb-4">
+                        Control who can read the full article after it is published.
+                    </p>
+                    <label className="text-sm font-bold text-gray-800 mb-2 block tracking-tight">Plan</label>
+                    <select
+                        value={data.subscriptionPlan ?? 'free'}
+                        onChange={(e) => onChange('subscriptionPlan', e.target.value as SubscriptionPlan)}
+                        className="w-full border border-gray-100 rounded-xl px-4 py-3 text-sm text-gray-700 font-medium focus:outline-none focus:ring-1 focus:ring-panda-green/20 bg-white"
+                    >
+                        <option value="free">Free</option>
+                        <option value="basic">Basic</option>
+                        <option value="pro">Pro</option>
+                    </select>
+                    <p className="mt-3 text-[11px] text-gray-400 leading-relaxed">
+                        Free articles stay public. Basic shows a preview to free readers. Pro stays locked for Pro members only.
+                    </p>
+                </div>
+            )}
 
             {/* SEO Settings */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">

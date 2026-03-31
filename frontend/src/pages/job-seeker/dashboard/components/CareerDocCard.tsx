@@ -216,7 +216,7 @@ export function CareerDocPlaceholderCard({
 
 /* ── Main career doc card ───────────────────────────────────── */
 export default function CareerDocCard(props: DashboardCareerDoc) {
-    const { id, name, type, updatedAt, isDefault, atsScore, isUploaded, previewText } = props as any;
+    const { id, name, type, updatedAt, isDefault, atsScore, isUploaded, previewText } = props;
     const navigate = useNavigate();
     const { getToken } = useAuth();
     const isResume = type === 'resume';
@@ -227,6 +227,8 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
     const [templateHtml, setTemplateHtml] = useState<string | null>(null);
     const [templateType, setTemplateType] = useState<string>('resume');
     const [coverLetterPreviewHtml, setCoverLetterPreviewHtml] = useState<string>('');
+    const [isLoadingTemplate, setIsLoadingTemplate] = useState<boolean>(() => isResume && !isUploaded);
+    const [isLoadingCoverLetter, setIsLoadingCoverLetter] = useState<boolean>(() => !isResume);
     const previewContainerRef = useRef<HTMLDivElement | null>(null);
     const [previewScale, setPreviewScale] = useState(0.22);
 
@@ -234,7 +236,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
         let mounted = true;
 
         const loadResume = async () => {
-            if (!isResume) {
+            if (!isResume || isUploaded) {
                 if (mounted) setResumeDetail(null);
                 return;
             }
@@ -242,6 +244,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
             try {
                 const token = await getToken();
                 if (!token) {
+                    if (mounted) setIsLoadingTemplate(false);
                     return;
                 }
 
@@ -260,20 +263,26 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
         return () => {
             mounted = false;
         };
-    }, [id, isResume, getToken]);
+    }, [id, isResume, isUploaded, getToken]);
 
     useEffect(() => {
         let mounted = true;
 
         const loadTemplate = async () => {
-            if (!isResume || !resumeDetail?.template_id) {
-                if (mounted) setTemplateHtml(null);
+            if (!isResume || isUploaded || !resumeDetail?.template_id) {
+                if (mounted) {
+                    setTemplateHtml(null);
+                    setIsLoadingTemplate(false);
+                }
                 return;
             }
 
             try {
                 const token = await getToken();
-                if (!token) return;
+                if (!token) {
+                    if (mounted) setIsLoadingTemplate(false);
+                    return;
+                }
 
                 const response = await resumeBuilderApi.fetchTemplateById(resumeDetail.template_id, token);
                 const tmpl = response.data?.data;
@@ -283,6 +292,8 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                 }
             } catch {
                 if (mounted) setTemplateHtml(null);
+            } finally {
+                if (mounted) setIsLoadingTemplate(false);
             }
         };
 
@@ -291,20 +302,26 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
         return () => {
             mounted = false;
         };
-    }, [isResume, resumeDetail?.template_id, getToken]);
+    }, [isResume, isUploaded, resumeDetail?.template_id, getToken]);
 
     useEffect(() => {
         let mounted = true;
 
         const loadCoverLetterPreview = async () => {
             if (isResume) {
-                if (mounted) setCoverLetterPreviewHtml('');
+                if (mounted) {
+                    setCoverLetterPreviewHtml('');
+                    setIsLoadingCoverLetter(false);
+                }
                 return;
             }
 
             try {
                 const token = await getToken();
-                if (!token) return;
+                if (!token) {
+                    if (mounted) setIsLoadingCoverLetter(false);
+                    return;
+                }
 
                 const response = await axios.get(getApiUrl(`/api/cover-letters/${id}`), {
                     headers: { Authorization: `Bearer ${token}` },
@@ -323,6 +340,8 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                 }
             } catch {
                 if (mounted) setCoverLetterPreviewHtml('');
+            } finally {
+                if (mounted) setIsLoadingCoverLetter(false);
             }
         };
 
@@ -378,14 +397,14 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                         navigate(route);
                     }
                 }}
-                className="bg-white rounded-xl border border-gray-200 p-3 hover:shadow-md transition-all cursor-pointer"
+                className="bg-white rounded-xl border border-gray-200 p-3 hover:shadow-md transition-all cursor-pointer overflow-hidden"
             >
                 <div className="flex items-center gap-3 mb-2">
                     <h4 className="text-[15px] font-bold text-gray-900 truncate flex-1">
                         {name}
                     </h4>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#e0fbf1] text-[#10b981]">
-                        {(templateType || 'resume').toUpperCase()}
+                        {isUploaded ? 'UPLOADED' : (templateType || 'resume').toUpperCase()}
                     </span>
                 </div>
 
@@ -394,11 +413,21 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                 </p>
 
                 <div ref={previewContainerRef} className="relative mt-3 mx-auto w-full max-w-62.5 aspect-3/4 bg-white rounded-lg border border-gray-200 overflow-hidden">
-                    {renderedHtml ? (
+                    {isLoadingTemplate ? (
+                        <div className="absolute inset-0 flex flex-col gap-2 p-3 animate-pulse">
+                            {Array.from({ length: 8 }).map((_, i) => (
+                                <div
+                                    key={`skel-${id}-${i}`}
+                                    className="h-2 bg-gray-200 rounded-sm"
+                                    style={{ width: `${[90, 75, 85, 60, 80, 70, 88, 65][i] ?? 80}%` }}
+                                />
+                            ))}
+                        </div>
+                    ) : renderedHtml ? (
                         <iframe
                             srcDoc={renderedHtml}
                             title={`${name} Preview`}
-                            sandbox="allow-same-origin allow-scripts"
+                            sandbox="allow-scripts"
                             scrolling="no"
                             className="absolute top-0 left-0 border-none bg-white pointer-events-none"
                             style={{
@@ -411,7 +440,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                         />
                     ) : (
                         <div className="absolute inset-0 p-3 flex flex-col gap-1.5">
-                            {(previewLines.length > 0 ? previewLines : ['Loading resume template...', 'Preparing full resume preview']).map((line, i) => (
+                            {(previewLines.length > 0 ? previewLines : ['Resume preview unavailable']).map((line, i) => (
                                 <p key={`${id}-fallback-${i}`} className="text-xs text-gray-500 truncate">{toSingleLine(line)}</p>
                             ))}
                         </div>
@@ -450,22 +479,36 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
             className="bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer group overflow-hidden flex flex-col"
         >
             <div className="p-3 border-b border-gray-100">
-                <div ref={previewContainerRef} className="relative mx-auto w-full max-w-62.5 aspect-3/4 bg-[#F8F9FA] border border-gray-200 rounded-lg shadow-sm overflow-hidden">
-                    {coverLetterPreviewHtml ? (
-                        <iframe
-                            srcDoc={coverLetterPreviewHtml}
-                            title={`${name} Cover Letter Preview`}
-                            sandbox="allow-same-origin allow-scripts"
-                            scrolling="no"
-                            className="absolute top-0 left-0 border-none bg-white pointer-events-none"
+                <div ref={previewContainerRef} className="relative mx-auto w-full max-w-62.5 aspect-3/4 bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+                    {isLoadingCoverLetter ? (
+                        <div className="absolute inset-0 flex flex-col gap-2 p-3 animate-pulse">
+                            <div className="h-2.5 bg-gray-300 rounded-sm w-1/2 mb-2" />
+                            {Array.from({ length: 7 }).map((_, i) => (
+                                <div
+                                    key={`cl-skel-${id}-${i}`}
+                                    className="h-1.5 bg-gray-200 rounded-sm"
+                                    style={{ width: `${[88, 75, 92, 65, 80, 70, 85][i] ?? 80}%` }}
+                                />
+                            ))}
+                        </div>
+                    ) : coverLetterPreviewHtml ? (
+                        <div
+                            className="absolute top-0 left-0"
                             style={{
                                 width: '793px',
                                 height: '1122px',
                                 transform: `scale(${previewScale})`,
                                 transformOrigin: 'top left',
-                                overflow: 'hidden',
                             }}
-                        />
+                        >
+                            <iframe
+                                srcDoc={coverLetterPreviewHtml}
+                                title={`${name} Cover Letter Preview`}
+                                sandbox="allow-scripts"
+                                scrolling="no"
+                                className="w-full h-full border-none bg-white pointer-events-none"
+                            />
+                        </div>
                     ) : (
                         <div className="absolute inset-0 p-3.5 flex flex-col gap-2">
                             <div className="flex flex-col gap-1 border-b border-gray-100 pb-2 mb-1">

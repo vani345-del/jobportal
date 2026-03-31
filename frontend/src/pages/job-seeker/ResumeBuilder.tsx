@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
-import { Edit2, Trash2, FileText, Download, ArrowRight, Wand2, Plus, Search, Filter } from 'lucide-react';
+import { Edit2, Trash2, FileText, Download, ArrowRight, Wand2, Plus, Search, Filter, Upload, X } from 'lucide-react';
 import {
     fetchUserResumes,
     deleteResume,
@@ -164,6 +164,9 @@ export default function ResumeBuilder() {
     const [scoreSort, setScoreSort] = useState<'none' | 'asc' | 'desc'>('none');
     const [dateSort, setDateSort] = useState<'newest' | 'oldest'>('newest');
     const [downloadingId, setDownloadingId] = useState<number | null>(null);
+    const [uploadModalOpen, setUploadModalOpen] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
+    const [uploadError, setUploadError] = useState<string | null>(null);
 
     // Fetch resumes and templates on mount
     useEffect(() => {
@@ -254,6 +257,32 @@ export default function ResumeBuilder() {
 
     const handleCreate = () => {
         navigate('/resume-builder/templates');
+    };
+
+    const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        e.target.value = '';
+        const maxSize = 5 * 1024 * 1024;
+        if (file.size > maxSize) {
+            setUploadError('File size must be under 5 MB.');
+            return;
+        }
+        setIsUploading(true);
+        setUploadError(null);
+        try {
+            const token = await getToken();
+            if (!token) throw new Error('Authentication required');
+            await resumeBuilderApi.uploadResumeForOptimizer(file, token);
+            dispatch(fetchUserResumes(token));
+            setUploadModalOpen(false);
+            setSuccessMessage('Resume uploaded successfully!');
+            setTimeout(() => setSuccessMessage(null), 3000);
+        } catch (error: any) {
+            setUploadError(error.response?.data?.message || 'Failed to upload. Please try again.');
+        } finally {
+            setIsUploading(false);
+        }
     };
 
     // Filter and sort resumes — includes both builder and uploaded resumes
@@ -547,78 +576,90 @@ export default function ResumeBuilder() {
                 {/* RESUME TABLE DASHBOARD */}
                 <section className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                     <div className="p-6 md:p-8 border-b border-gray-100">
-                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
-                            <div>
+                        {/* 3-column responsive header: heading | filters | search+upload */}
+                        <div className="flex flex-col lg:flex-row lg:items-center gap-4">
+                            {/* Left: Heading */}
+                            <div className="lg:shrink-0">
                                 <h2 className="text-xl md:text-2xl font-bold text-gray-900">My Resumes</h2>
                                 <p className="text-xs md:text-sm text-gray-400 mt-0.5">Builder-created &amp; uploaded resumes</p>
                             </div>
-                            <div className="relative w-full md:w-64">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-                                <input
-                                    type="text"
-                                    placeholder="Search by file name..."
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-1 focus:ring-green-500"
-                                />
-                            </div>
-                        </div>
 
-                        {/* Filter & Sort Controls */}
-                        <div className="flex flex-wrap items-center gap-3">
-                            <Filter size={14} className="text-gray-400 shrink-0" />
+                            {/* Center: Filter & Sort Controls */}
+                            <div className="flex flex-wrap items-center gap-3 lg:flex-1 lg:justify-center">
+                                <Filter size={14} className="text-gray-400 shrink-0" />
 
-                            {/* Status Filter */}
-                            <div className="relative">
-                                <select
-                                    value={statusFilter}
-                                    onChange={(e) => setStatusFilter(e.target.value as 'All' | 'Draft' | 'Completed')}
-                                    className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-3 pr-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm"
-                                >
-                                    <option value="All">All Status</option>
-                                    <option value="Draft">Draft</option>
-                                    <option value="Completed">Completed</option>
-                                </select>
-                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                    </svg>
+                                {/* Status Filter */}
+                                <div className="relative">
+                                    <select
+                                        value={statusFilter}
+                                        onChange={(e) => setStatusFilter(e.target.value as 'All' | 'Draft' | 'Completed')}
+                                        className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-3 pr-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm"
+                                    >
+                                        <option value="All">All Status</option>
+                                        <option value="Draft">Draft</option>
+                                        <option value="Completed">Completed</option>
+                                    </select>
+                                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </div>
+                                </div>
+
+                                {/* Score Sort */}
+                                <div className="relative">
+                                    <select
+                                        value={scoreSort}
+                                        onChange={(e) => setScoreSort(e.target.value as 'none' | 'asc' | 'desc')}
+                                        className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-3 pr-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm"
+                                    >
+                                        <option value="none">Score</option>
+                                        <option value="desc">Score ↓ High</option>
+                                        <option value="asc">Score ↑ Low</option>
+                                    </select>
+                                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </div>
+                                </div>
+
+                                {/* Date Sort */}
+                                <div className="relative">
+                                    <select
+                                        value={dateSort}
+                                        onChange={(e) => setDateSort(e.target.value as 'newest' | 'oldest')}
+                                        className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-3 pr-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm"
+                                    >
+                                        <option value="newest">New Modified</option>
+                                        <option value="oldest">Old Modified</option>
+                                    </select>
+                                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </div>
                                 </div>
                             </div>
 
-                            {/* Score Sort */}
-                            <div className="relative">
-                                <select
-                                    value={scoreSort}
-                                    onChange={(e) => setScoreSort(e.target.value as 'none' | 'asc' | 'desc')}
-                                    className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-3 pr-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm"
-                                >
-                                    <option value="none">Score</option>
-                                    <option value="desc">Score ↓ High</option>
-                                    <option value="asc">Score ↑ Low</option>
-                                </select>
-                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                    </svg>
+                            {/* Right: Search + Upload */}
+                            <div className="flex items-center gap-2 lg:shrink-0">
+                                <div className="relative w-full lg:w-52">
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+                                    <input
+                                        type="text"
+                                        placeholder="Search by file name..."
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-1 focus:ring-green-500"
+                                    />
                                 </div>
-                            </div>
-
-                            {/* Date Sort */}
-                            <div className="relative">
-                                <select
-                                    value={dateSort}
-                                    onChange={(e) => setDateSort(e.target.value as 'newest' | 'oldest')}
-                                    className="appearance-none bg-white border border-gray-300 text-gray-700 py-2 pl-3 pr-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm"
+                                <button
+                                    onClick={() => { setUploadModalOpen(true); setUploadError(null); }}
+                                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-green-500 text-green-600 text-sm font-semibold hover:bg-green-50 transition-colors whitespace-nowrap shrink-0"
                                 >
-                                    <option value="newest">New Modified</option>
-                                    <option value="oldest">Old Modified</option>
-                                </select>
-                                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                    </svg>
-                                </div>
+                                    <Upload size={14} /> Upload
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -781,6 +822,49 @@ export default function ResumeBuilder() {
                 </section>
 
             </main>
+
+            {/* Upload Resume Modal */}
+            {uploadModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/20 p-4">
+                    <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-lg font-bold text-gray-900">Upload Resume</h3>
+                            <button
+                                onClick={() => { setUploadModalOpen(false); setUploadError(null); }}
+                                className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 transition-colors"
+                                disabled={isUploading}
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
+                        <p className="text-sm text-gray-500 mb-4">Upload your existing resume (PDF, DOCX, DOC). Max 5 MB.</p>
+                        {uploadError && (
+                            <div className="mb-3 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-600">{uploadError}</div>
+                        )}
+                        <label className={`flex flex-col items-center justify-center w-full h-36 border-2 border-dashed rounded-xl cursor-pointer transition-colors ${isUploading ? 'border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed' : 'border-green-300 bg-green-50 hover:bg-green-100'}`}>
+                            <input
+                                type="file"
+                                className="hidden"
+                                accept=".pdf,.docx,.doc"
+                                onChange={handleUploadFile}
+                                disabled={isUploading}
+                            />
+                            {isUploading ? (
+                                <div className="flex flex-col items-center gap-2">
+                                    <div className="w-8 h-8 border-2 border-green-500 border-t-transparent rounded-full animate-spin"></div>
+                                    <span className="text-sm text-gray-500">Uploading...</span>
+                                </div>
+                            ) : (
+                                <div className="flex flex-col items-center gap-2 pointer-events-none">
+                                    <Upload size={24} className="text-green-500" />
+                                    <span className="text-sm font-semibold text-green-700">Click to select file</span>
+                                    <span className="text-xs text-gray-400">PDF, DOCX, DOC up to 5 MB</span>
+                                </div>
+                            )}
+                        </label>
+                    </div>
+                </div>
+            )}
 
             {/* Delete Confirmation Modal */}
             {deleteConfirm && (

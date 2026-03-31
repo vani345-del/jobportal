@@ -280,6 +280,22 @@ export const ResumeEditor: React.FC = () => {
     const { canUndo, canRedo, undo, redo, pushState } = useEditHistory(initialContent);
     const { percentage } = useCompletenessCalculator(content);
 
+    // Refs to access latest values inside the unmount cleanup
+    const triggerSaveRef = useRef(triggerSave);
+    const hasUnsavedChangesRef = useRef(hasUnsavedChanges);
+    useEffect(() => { triggerSaveRef.current = triggerSave; }, [triggerSave]);
+    useEffect(() => { hasUnsavedChangesRef.current = hasUnsavedChanges; }, [hasUnsavedChanges]);
+
+    // On navigation-away (component unmount), flush any pending debounced save so changes like
+    // phone number are persisted to the server before leaving the editor.
+    useEffect(() => {
+        return () => {
+            if (hasUnsavedChangesRef.current) {
+                void triggerSaveRef.current();
+            }
+        };
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
     const showToast = useCallback((message: string, type: 'success' | 'error') => {
         toastCounterRef.current += 1;
         setToast({ id: toastCounterRef.current, message, type });
@@ -821,7 +837,7 @@ export const ResumeEditor: React.FC = () => {
         return (
             <div className="flex h-screen items-center justify-center bg-gray-50">
                 <div className="text-center">
-                    <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-gray-200 border-t-indigo-600" />
+                    <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-gray-200 border-t-green-600" />
                     <p className="text-sm text-gray-500">Loading resume...</p>
                 </div>
             </div>

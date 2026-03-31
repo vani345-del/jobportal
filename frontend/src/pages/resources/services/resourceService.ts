@@ -5,6 +5,10 @@ const API_BASE = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
+export type PostSubscriptionPlan = 'free' | 'basic' | 'pro';
+export type ViewerSubscriptionPlan = 'guest' | PostSubscriptionPlan;
+export type ArticleAccessMode = 'full' | 'preview' | 'locked';
+
 export interface PostTerm {
   termId: number;
   postId: number;
@@ -28,6 +32,7 @@ export interface Post {
   excerpt: string | null;
   contentHtml: string | null;
   thumbnailUrl: string | null;
+  subscriptionPlan?: PostSubscriptionPlan | null;
   postType: 'article' | 'ranking' | 'interview';
   status: 'draft' | 'published' | 'archived';
   enableComments: boolean;
@@ -73,6 +78,27 @@ export interface Comment {
   user: { id: number; first_name: string; last_name: string; avatar: string | null };
 }
 
+export interface ArticleAccessState {
+  articlePlan: PostSubscriptionPlan;
+  viewerPlan: ViewerSubscriptionPlan;
+  granted: boolean;
+  mode: ArticleAccessMode;
+  upgradeTarget: PostSubscriptionPlan | null;
+  isAuthor: boolean;
+  isAdmin: boolean;
+  isLoggedIn: boolean;
+}
+
+export interface ArticleDetailResponse {
+  post: Post;
+  access: ArticleAccessState;
+  userSubscription: ViewerSubscriptionPlan | null;
+  liked: boolean;
+  following: boolean;
+  comments: Comment[];
+  followersCount: number;
+}
+
 export interface PostQueryParams {
   page?: number;
   limit?: number;
@@ -103,7 +129,7 @@ export async function fetchArticleBySlug(slug: string, token?: string) {
   const { data } = await axios.get(`${API_BASE}/resources/articles/${slug}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
-  return data.data as { post: Post; liked: boolean; following: boolean; comments: Comment[]; followersCount: number };
+  return data.data as ArticleDetailResponse;
 }
 
 export async function fetchPublicRankings(params: PostQueryParams = {}): Promise<PaginatedResponse<Post>> {

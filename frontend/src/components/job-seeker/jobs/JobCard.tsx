@@ -154,7 +154,7 @@ export default function JobCard({ job }: JobCardProps) {
     const navigate = useNavigate();
 
     // Handler for Create AI Resume button
-    const handleCreateAIResume = async (e: React.MouseEvent) => {
+    const handleCreateAIResume = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
         if (!job || isOpeningResume) return;
@@ -168,17 +168,10 @@ export default function JobCard({ job }: JobCardProps) {
             return;
         }
 
-        // Always fetch fresh myJobs data to get the latest optimizedResumeId
-        let tracked: ReturnType<typeof getTrackedJob> | undefined;
-        try {
-            const token = await getToken();
-            if (token) {
-                const freshJobs = await dispatch(fetchMyJobs({ token })).unwrap();
-                tracked = getTrackedJob(freshJobs);
-            }
-        } catch {
-            tracked = getTrackedJob();
-        }
+        // Use already-loaded tracked data for instant routing — no blocking network fetch.
+        // JobInputForm's checkExistingOptimization handles the case where a resume was
+        // created in a previous session and shows an "Open Existing Resume" banner there.
+        const tracked = getTrackedJob();
 
         if (tracked?.optimizedResumeId) {
             navigate(`/resume-builder/editor/${tracked.optimizedResumeId}`);
@@ -485,7 +478,7 @@ export default function JobCard({ job }: JobCardProps) {
 
     return (
         <>
-            <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6 sm:p-7 flex flex-col md:flex-row gap-8 hover:shadow-lg transition-all duration-300 group">
+            <div className="bg-white rounded-3xl border border-gray-100 p-6 sm:p-7 flex flex-col md:flex-row gap-8 hover:shadow-lg transition-all duration-300 group">
 
                 {/* --- LEFT SECTION: JOB DETAILS --- */}
                 <div className="flex-1 flex flex-col">
@@ -504,7 +497,7 @@ export default function JobCard({ job }: JobCardProps) {
                                     }}
                                 />
                             ) : null}
-                            <div className={`w-full h-full bg-[#EA4335] rounded-[0.75rem] flex items-center justify-center text-white font-black text-2xl italic shadow-inner ${companyLogo ? 'hidden' : ''}`}>
+                            <div className={`w-full h-full bg-[#EA4335] rounded-xl flex items-center justify-center text-white font-black text-2xl italic shadow-inner ${companyLogo ? 'hidden' : ''}`}>
                                 {companyInitial}
                             </div>
                         </div>
@@ -514,7 +507,7 @@ export default function JobCard({ job }: JobCardProps) {
                                     {job.role || "Untitled Role"}
                                 </h3>
                                 {job.posted && (
-                                    <span className="bg-[#DCFCE7] text-[#059669] text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
+                                    <span className="bg-[#DCFCE7] text-panda-green text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
                                         {timeAgo(job.posted)}
                                     </span>
                                 )}
@@ -586,7 +579,7 @@ export default function JobCard({ job }: JobCardProps) {
                         <div className="flex items-center gap-2 sm:gap-3 overflow-hidden flex-nowrap">
                             <button
                                 onClick={handleSaveToggle}
-                                className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${isSaved ? 'bg-[#059669] text-white hover:bg-[#047857]' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100'
+                                className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${isSaved ? 'bg-panda-green text-white hover:bg-[#047857]' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100'
                                     }`}
                             >
                                 <Bookmark size={16} className={isSaved ? 'fill-white' : ''} />
@@ -594,7 +587,7 @@ export default function JobCard({ job }: JobCardProps) {
                             <button
                                 onClick={handleCreateAIResume}
                                 disabled={isOpeningResume}
-                                className={`h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 transition-all ${isOpeningResume ? 'cursor-wait opacity-70' : 'hover:bg-purple-50'}`}
+                                className={`h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 leading-none ${isOpeningResume ? 'cursor-wait opacity-70' : 'hover:bg-purple-50'}`}
                             >
                                 <Star size={16} className="fill-[#8B5CF6]" />
                                 {isOpeningResume ? 'Opening...' : effectiveResumeId ? 'Check Resume' : 'Tailor Resume'}
@@ -602,14 +595,14 @@ export default function JobCard({ job }: JobCardProps) {
                             <button
                                 onClick={handleCoverLetter}
                                 disabled={isOpeningCoverLetter}
-                                className={`h-9 px-3 sm:px-4 rounded-lg border border-[#059669] text-[#059669] text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 shadow-sm ${isOpeningCoverLetter ? 'cursor-wait opacity-70' : 'hover:bg-green-50'}`}
+                                className={`h-9 px-3 sm:px-4 rounded-lg border border-panda-green text-panda-green text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none shadow-sm ${isOpeningCoverLetter ? 'cursor-wait opacity-70' : 'hover:bg-green-50'}`}
                             >
-                                <ChevronRight size={14} className="rotate-[-45deg]" />
-                                <span>{isOpeningCoverLetter ? 'Opening...' : effectiveCoverLetterId ? 'Check Cover Letter' : 'Cover Letter'}</span>
+                                <ChevronRight size={14} className="-rotate-45" />
+                                <span className="whitespace-nowrap">{isOpeningCoverLetter ? 'Opening...' : effectiveCoverLetterId ? 'Check Cover Letter' : 'Cover Letter'}</span>
                             </button>
                             <button
                                 onClick={handleApply}
-                                className="h-9 px-4 sm:px-5 rounded-lg bg-[#059669] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 hover:bg-[#047857] transition-all shadow-sm whitespace-nowrap shrink-0"
+                                className="h-9 px-4 sm:px-5 rounded-lg bg-panda-green text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 hover:bg-[#047857] transition-all shadow-sm whitespace-nowrap shrink-0"
                             >
                                 Apply Now
                                 <ExternalLink size={14} />
@@ -620,7 +613,7 @@ export default function JobCard({ job }: JobCardProps) {
 
                 {/* --- RIGHT SECTION: REAL ATS SCORE CARD --- */}
                 <div
-                    className={`w-full md:w-[150px] rounded-[1.25rem] flex flex-col items-center justify-center p-5 text-center shrink-0 border border-green-50 self-stretch`}
+                    className={`w-full md:w-37.5 rounded-2xl flex flex-col items-center justify-center p-5 text-center shrink-0 border border-green-50 self-stretch`}
                     style={{ background: 'linear-gradient(270deg, #FFFFFF 0%, #BCF9E6 100%)' }}
                 >
                     <p className="text-xs font-bold text-black/80 mb-3 uppercase tracking-wider">ATS Score</p>
@@ -658,7 +651,7 @@ export default function JobCard({ job }: JobCardProps) {
 
                     {showH1b && (
                         <div className="flex items-center gap-1.5 text-gray-700 text-[11px] font-bold bg-white/50 px-2 py-1.5 rounded-md">
-                            <Check size={14} className="text-[#059669]" />
+                            <Check size={14} className="text-panda-green" />
                             <span className="whitespace-nowrap">H1B sponsor likely</span>
                         </div>
                     )}

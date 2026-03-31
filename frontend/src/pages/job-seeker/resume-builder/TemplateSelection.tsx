@@ -308,14 +308,14 @@ export const TemplateSelection: React.FC = () => {
     };
 
     return (
-        <div className={isPopupLayout ? 'min-h-screen bg-black/45 flex items-center justify-center p-4' : 'bg-white min-h-screen'}>
-            <div className={isPopupLayout ? 'w-full max-w-[1600px] max-h-[92vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-gray-200 flex flex-col' : ''}>
+        <div className={isPopupLayout ? 'min-h-screen bg-black/45 flex items-center justify-center p-1 sm:p-3' : 'bg-white min-h-screen'}>
+            <div className={isPopupLayout ? 'w-full max-w-[1600px] max-h-[98vh] sm:max-h-[94vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-gray-200 flex flex-col' : ''}>
                 {!isPopupLayout && <DashboardNavbar />}
 
 
                 {/* Top Header */}
                 <div className="border-b border-gray-200 bg-white">
-                    <div className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-start justify-between">
+                    <div className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-start justify-between">
                         <div className="flex items-start gap-4 flex-1 min-w-0">
                             {/* Image icon */}
                             <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center relative">
@@ -383,7 +383,7 @@ export const TemplateSelection: React.FC = () => {
                     </div>
                 </div>
 
-                <main className="w-full px-4 sm:px-6 lg:px-8 py-4 flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:py-6">
+                <main className="w-full px-4 sm:px-6 lg:px-8 py-3 flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:py-4">
 
                     {!isDefaultPickerMode && defaultTemplateId && (
                         <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

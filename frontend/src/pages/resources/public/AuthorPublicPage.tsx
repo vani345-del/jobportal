@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import Footer from '../../../components/layout/Footer';
+import { useToast } from '../../../context/ToastContext';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -112,12 +113,14 @@ const PAGE_SIZE = 5;
 export default function AuthorPublicPage() {
   const { authorId } = useParams<{ authorId: string }>();
   const { isSignedIn, getToken } = useAuth();
+  const { showToast } = useToast();
 
   const [profile, setProfile]      = useState<PublicAuthorProfile | null>(null);
   const [loading, setLoading]      = useState(true);
   const [error, setError]          = useState<string | null>(null);
   const [activeTab, setActiveTab]  = useState<string | null>(null);
   const [visibleCount, setVisible] = useState(PAGE_SIZE);
+  const [followLoading, setFollowLoading] = useState(false);
 
   useEffect(() => {
     if (!authorId) return;
@@ -138,13 +141,16 @@ export default function AuthorPublicPage() {
   const handleFollow = async () => {
     if (!profile || !isSignedIn) return;
     try {
+      setFollowLoading(true);
       const token = await getToken();
       if (!token) return;
       await followAuthor(profile.id, token);
       setProfile((p) =>
         p ? { ...p, following: !p.following, followersCount: p.followersCount + (p.following ? -1 : 1) } : p,
       );
+      showToast('Follow status updated', 'success');
     } catch { /* ignore */ }
+    finally { setFollowLoading(false); }
   };
 
   // Category tabs derived from posts
@@ -192,8 +198,28 @@ export default function AuthorPublicPage() {
     ? `${profile.firstName?.[0] ?? ''}${profile.lastName?.[0] ?? ''}`.toUpperCase()
     : '?';
 
+  const topSidebarItems = profile
+    ? Array.from(
+        new Map(
+          profile.posts
+            .flatMap((p) => p.postTerms.map((pt) => pt.term))
+            .filter(Boolean)
+            .map((t) => [t!.slug ?? t!.id, t!]),
+        ).values(),
+      )
+        .slice(0, 3)
+        .map((t, i) => ({
+          letter: (t.name || 'A').slice(0, 1).toUpperCase(),
+          name: t.name || 'Category',
+          color: ['bg-blue-500', 'bg-orange-500', 'bg-blue-600'][i % 3],
+          questions: profile.posts.filter((p) => p.postTerms.some((pt) => pt.term?.slug === t.slug)).length,
+        }))
+    : TOP_COMPANIES;
+
+  const sidebarItems = topSidebarItems.length > 0 ? topSidebarItems : TOP_COMPANIES;
+
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#F3F1E4]">
       <DashboardNavbar />
 
       <main className="max-w-5xl mx-auto px-4 py-8">
@@ -255,7 +281,7 @@ export default function AuthorPublicPage() {
                     {/* Follow — dark button matching Figma */}
                     <button
                       onClick={handleFollow}
-                      disabled={!isSignedIn}
+                      disabled={!isSignedIn || followLoading}
                       className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
                         profile.following
                           ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -263,7 +289,7 @@ export default function AuthorPublicPage() {
                       }`}
                     >
                       {!profile.following && <Plus size={14} />}
-                      {isSignedIn ? (profile.following ? 'Following' : 'Follow') : 'Follow'}
+                      {followLoading ? 'Updating…' : isSignedIn ? (profile.following ? 'Following' : 'Follow') : 'Follow'}
                     </button>
                   </div>
 
@@ -373,7 +399,7 @@ export default function AuthorPublicPage() {
                     <h3 className="font-bold text-gray-800 text-sm">Top Companies</h3>
                   </div>
                   <div className="space-y-3">
-                    {TOP_COMPANIES.map((c) => (
+                    {sidebarItems.map((c) => (
                       <Link key={c.name} to="/companies" className="flex items-center gap-3 group">
                         <div className={`w-8 h-8 rounded-lg ${c.color} flex items-center justify-center text-white text-xs font-bold shrink-0`}>
                           {c.letter}

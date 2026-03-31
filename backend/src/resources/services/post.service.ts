@@ -7,7 +7,9 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, ILike, DataSource } from 'typeorm';
-import { Post } from '../entities/post.entity';
+import { JSDOM } from 'jsdom';
+import { User } from '../../users/entities/user.entity';
+import { Post, PostSubscriptionPlan } from '../entities/post.entity';
 import { PostTerm } from '../entities/post-term.entity';
 import { Term } from '../entities/term.entity';
 import { Taxonomy } from '../entities/taxonomy.entity';
@@ -19,9 +21,29 @@ import { UpdatePostDto } from '../dto/update-post.dto';
 import { PostQueryDto } from '../dto/post-query.dto';
 import { CreateCommentDto } from '../dto/create-comment.dto';
 
+export type ViewerSubscriptionPlan = 'guest' | PostSubscriptionPlan;
+export type ArticleAccessMode = 'full' | 'preview' | 'locked';
+
+export interface ArticleAccessState {
+  articlePlan: PostSubscriptionPlan;
+  viewerPlan: ViewerSubscriptionPlan;
+  granted: boolean;
+  mode: ArticleAccessMode;
+  upgradeTarget: PostSubscriptionPlan | null;
+  isAuthor: boolean;
+  isAdmin: boolean;
+  isLoggedIn: boolean;
+}
+
+export interface ArticleReadResult {
+  post: Post;
+  access: ArticleAccessState;
+}
+
 @Injectable()
 export class PostService {
   private readonly logger = new Logger(PostService.name);
+  private readonly articlePreviewTextLimit = 220;
 
   constructor(
     @InjectRepository(Post) private postRepo: Repository<Post>,
@@ -55,6 +77,198 @@ export class PostService {
     const text = noCode.replace(/<[^>]+>/g, ' ');
     const words = text.split(/\s+/).filter(Boolean).length;
     return Math.max(1, Math.ceil(words / wordsPerMinute));
+  }
+
+  private normalizeSubscriptionPlan(plan?: string | null): PostSubscriptionPlan {
+    const normalized = String(plan ?? '').trim().toLowerCase();
+    if (normalized === 'basic') return 'basic';
+    if (normalized === 'pro' || normalized === 'premium') return 'pro';
+    return 'free';
+  }
+
+  private clonePost(post: Post): Post {
+    return Object.assign(new Post(), post);
+  }
+
+  private normalizePostRecord(post: Post): Post {
+    const normalized = this.clonePost(post);
+    normalized.subscriptionPlan = this.normalizeSubscriptionPlan(post.subscriptionPlan);
+    return normalized;
+  }
+
+  private stripPostBodyForListing(post: Post): Post {
+    const stripped = this.normalizePostRecord(post);
+    stripped.contentHtml = null;
+    stripped.contentJson = null;
+    return stripped;
+  }
+
+  private getNodeTextLength(node: Node): number {
+    if (node.nodeType === node.TEXT_NODE) {
+      return node.textContent?.length ?? 0;
+    }
+
+    if (node.nodeType !== node.ELEMENT_NODE) {
+      return 0;
+    }
+
+    let totalLength = 0;
+    for (const child of Array.from(node.childNodes)) {
+      totalLength += this.getNodeTextLength(child);
+    }
+    return totalLength;
+  }
+
+  private cloneUntilTextLimit(sourceParent: Node, targetParent: Node, remaining: { value: number }): void {
+    for (const child of Array.from(sourceParent.childNodes)) {
+      if (remaining.value <= 0) break;
+
+      if (child.nodeType === child.TEXT_NODE) {
+        const text = child.textContent ?? '';
+        if (!text) continue;
+
+        const slice = text.slice(0, remaining.value);
+        if (!slice) continue;
+
+        const ownerDocument = targetParent.ownerDocument ?? sourceParent.ownerDocument;
+        if (!ownerDocument) continue;
+
+        targetParent.appendChild(ownerDocument.createTextNode(slice));
+        remaining.value -= slice.length;
+        continue;
+      }
+
+      if (child.nodeType !== child.ELEMENT_NODE) {
+        continue;
+      }
+
+      const element = child as Element;
+      const tagName = element.tagName.toLowerCase();
+      if (tagName === 'script' || tagName === 'style' || tagName === 'iframe') {
+        continue;
+      }
+
+      const childTextLength = this.getNodeTextLength(element);
+      if (childTextLength === 0) {
+        targetParent.appendChild(element.cloneNode(true));
+        continue;
+      }
+
+      if (childTextLength <= remaining.value) {
+        targetParent.appendChild(element.cloneNode(true));
+        remaining.value -= childTextLength;
+        continue;
+      }
+
+      const shallowClone = element.cloneNode(false);
+      targetParent.appendChild(shallowClone);
+      this.cloneUntilTextLimit(element, shallowClone, remaining);
+      break;
+    }
+  }
+
+  private buildPreviewHtml(html?: string | null): string | null {
+    if (!html) return null;
+
+    const sourceDom = new JSDOM(`<body>${html}</body>`);
+    const sourceBody = sourceDom.window.document.body;
+    const totalTextLength = this.getNodeTextLength(sourceBody);
+
+    if (totalTextLength <= 0) {
+      return html;
+    }
+
+    const previewDom = new JSDOM('<body></body>');
+    const remaining = {
+      value: Math.max(1, Math.min(this.articlePreviewTextLimit, Math.ceil(totalTextLength / 2))),
+    };
+    this.cloneUntilTextLimit(sourceBody, previewDom.window.document.body, remaining);
+
+    return previewDom.window.document.body.innerHTML.trim();
+  }
+
+  private getActiveViewerPlan(user?: User | null): ViewerSubscriptionPlan {
+    if (!user) return 'guest';
+
+    const now = Date.now();
+    const activeSubscription = (user.subscriptions ?? [])
+      .filter((subscription) => {
+        if (!subscription || subscription.status !== 'active') return false;
+        if (!subscription.end_date) return true;
+        return new Date(subscription.end_date).getTime() >= now;
+      })
+      .sort((left, right) => new Date(right.start_date).getTime() - new Date(left.start_date).getTime())[0];
+
+    return this.normalizeSubscriptionPlan(activeSubscription?.subscription?.name);
+  }
+
+  private getPrivilegeFlags(post: Post, user?: User | null): { isAuthor: boolean; isAdmin: boolean } {
+    const roleName = user?.role?.name?.trim().toLowerCase();
+
+    return {
+      isAuthor: !!user && Number(post.authorId) === Number(user.id),
+      isAdmin: roleName === 'admin' || roleName === 'super admin',
+    };
+  }
+
+  private buildArticleAccess(post: Post, user?: User | null): ArticleAccessState {
+    const articlePlan = this.normalizeSubscriptionPlan(post.subscriptionPlan);
+    const viewerPlan = this.getActiveViewerPlan(user);
+    const { isAuthor, isAdmin } = this.getPrivilegeFlags(post, user);
+
+    if (articlePlan === 'free' || isAuthor || isAdmin) {
+      return {
+        articlePlan,
+        viewerPlan,
+        granted: true,
+        mode: 'full',
+        upgradeTarget: null,
+        isAuthor,
+        isAdmin,
+        isLoggedIn: viewerPlan !== 'guest',
+      };
+    }
+
+    if (articlePlan === 'basic') {
+      const granted = viewerPlan === 'basic' || viewerPlan === 'pro';
+      return {
+        articlePlan,
+        viewerPlan,
+        granted,
+        mode: granted ? 'full' : 'preview',
+        upgradeTarget: 'basic',
+        isAuthor,
+        isAdmin,
+        isLoggedIn: viewerPlan !== 'guest',
+      };
+    }
+
+    const granted = viewerPlan === 'pro';
+    return {
+      articlePlan,
+      viewerPlan,
+      granted,
+      mode: granted ? 'full' : 'locked',
+      upgradeTarget: 'pro',
+      isAuthor,
+      isAdmin,
+      isLoggedIn: viewerPlan !== 'guest',
+    };
+  }
+
+  private redactArticleForViewer(post: Post, access: ArticleAccessState): Post {
+    const redacted = this.normalizePostRecord(post);
+
+    if (access.mode === 'full') {
+      return redacted;
+    }
+
+    redacted.contentJson = null;
+    redacted.contentHtml = access.mode === 'preview'
+      ? this.buildPreviewHtml(post.contentHtml)
+      : null;
+
+    return redacted;
   }
 
   private async ensureUniqueSlug(base: string, excludeId?: number): Promise<string> {
@@ -117,8 +331,11 @@ export class PostService {
       postType: dto.postType ?? 'article',
       status: (dto.status ?? 'draft').toLowerCase(),
       enableComments: dto.enableComments ?? true,
+      subscriptionPlan: this.normalizeSubscriptionPlan(dto.subscriptionPlan),
       readTimeMinutes: dto.contentHtml ? this.calcReadTime(dto.contentHtml) : (dto.readTimeMinutes ?? null),
       publishedAt: dto.status?.toLowerCase() === 'published' ? new Date() : null,
+      pdfUrl: dto.pdfUrl ?? null,
+      pdfLabel: dto.pdfLabel ?? null,
     });
     const saved = await this.postRepo.save(post);
 
@@ -154,7 +371,7 @@ export class PostService {
       .take(limit);
 
     const [data, total] = await qb.getManyAndCount();
-    return { data, total };
+    return { data: data.map((post) => this.normalizePostRecord(post)), total };
   }
 
   async getPostById(id: number): Promise<Post> {
@@ -163,7 +380,7 @@ export class PostService {
       relations: ['postTerms', 'postTerms.term', 'postTerms.term.taxonomy', 'author'],
     });
     if (!post) throw new NotFoundException(`Post #${id} not found`);
-    return post;
+    return this.normalizePostRecord(post);
   }
 
   async getPostBySlug(slug: string): Promise<Post> {
@@ -172,7 +389,25 @@ export class PostService {
       relations: ['postTerms', 'postTerms.term', 'postTerms.term.taxonomy', 'author'],
     });
     if (!post) throw new NotFoundException(`Post with slug "${slug}" not found`);
-    return post;
+    return this.normalizePostRecord(post);
+  }
+
+  async getArticleBySlugForViewer(slug: string, viewer?: User | null): Promise<ArticleReadResult> {
+    const post = await this.postRepo.findOne({
+      where: { slug, postType: 'article' },
+      relations: ['postTerms', 'postTerms.term', 'postTerms.term.taxonomy', 'author'],
+    });
+
+    if (!post || post.status !== 'published') {
+      throw new NotFoundException(`Article with slug "${slug}" not found`);
+    }
+
+    const normalizedPost = this.normalizePostRecord(post);
+    const access = this.buildArticleAccess(normalizedPost, viewer);
+    return {
+      post: this.redactArticleForViewer(normalizedPost, access),
+      access,
+    };
   }
 
   async updatePost(authorId: number, id: number, dto: UpdatePostDto): Promise<Post> {
@@ -206,8 +441,13 @@ export class PostService {
       thumbnailUrl: dto.thumbnailUrl ?? post.thumbnailUrl,
       status: (dto.status ? dto.status.toLowerCase() : post.status) as any,
       enableComments: dto.enableComments ?? post.enableComments,
+      subscriptionPlan: dto.subscriptionPlan !== undefined
+        ? this.normalizeSubscriptionPlan(dto.subscriptionPlan)
+        : this.normalizeSubscriptionPlan(post.subscriptionPlan),
       readTimeMinutes,
       publishedAt,
+      pdfUrl: dto.pdfUrl !== undefined ? (dto.pdfUrl ?? null) : post.pdfUrl,
+      pdfLabel: dto.pdfLabel !== undefined ? (dto.pdfLabel ?? null) : post.pdfLabel,
     } as any);
     return this.getPostById(id);
   }
@@ -240,7 +480,7 @@ export class PostService {
     if (authorId) qb.andWhere('p.authorId = :authorId', { authorId });
 
     const [data, total] = await qb.getManyAndCount();
-    return { data, total };
+    return { data: data.map((post) => this.stripPostBodyForListing(post)), total };
   }
 
   // ── Public Terms ────────────────────────────────────────────────────────

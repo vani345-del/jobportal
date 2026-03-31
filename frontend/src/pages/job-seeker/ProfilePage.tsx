@@ -1459,10 +1459,10 @@ export default function ProfilePage() {
                             </div>{/* end left column */}
 
                             {/* -- RIGHT SIDEBAR ----------------------------------- */}
-                            <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-24 self-start flex flex-col gap-4 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+                            <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-24 self-start flex flex-col gap-4 lg:max-h-[calc(100vh-7rem)] lg:min-h-0">
 
                                 {/* PRO Tips Card */}
-                                <div className="bg-gradient-to-br from-[#F0FDF4] to-[#DCFCE7] rounded-2xl border border-[#BBF7D0] shadow-sm p-4">
+                                <div className="bg-gradient-to-br from-[#F0FDF4] to-[#DCFCE7] rounded-2xl border border-[#BBF7D0] shadow-sm p-4 lg:sticky lg:top-24 z-10">
                                     <div className="flex items-center gap-2 mb-2">
                                         <Sparkles size={14} className="text-[#059669]" />
                                         <span className="text-sm font-bold text-gray-900">PRO tips</span>
@@ -1491,7 +1491,7 @@ export default function ProfilePage() {
                                 </div>
 
                                 {/* My Resume Card */}
-                                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
 
                                     {/* Header */}
                                     <div className="flex items-center justify-between px-4 pt-4 pb-2">

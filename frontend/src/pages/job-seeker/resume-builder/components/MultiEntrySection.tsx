@@ -80,6 +80,7 @@ const FieldLabel: React.FC<{ label: string; required?: boolean }> = ({ label, re
         color: '#6b7280',
         marginBottom: '4px',
         marginTop: '12px',
+        background: 'white',
     }}>
         {label}{required && <span style={{ color: '#ef4444' }}>*</span>}
     </label>

@@ -24,10 +24,13 @@ export interface CreatePostPayload {
   postType: 'article' | 'ranking' | 'interview';
   status?: 'draft' | 'published' | 'archived';
   enableComments?: boolean;
+  subscriptionPlan?: 'free' | 'basic' | 'pro';
   year?: number;
   readTimeMinutes?: number;
   tagSlugs?: string[];
   categorySlugs?: string[];
+  pdfUrl?: string;
+  pdfLabel?: string;
 }
 
 export async function fetchAuthorPostById(id: number, token: string): Promise<Post> {
@@ -63,13 +66,17 @@ export interface CreateRankingPayload {
   title: string;
   slug?: string;
   excerpt?: string;
+  contentHtml?: string;
   thumbnailUrl?: string;
   listYear?: number;
   scope?: string;
   status?: 'draft' | 'published' | 'archived';
   enableComments?: boolean;
+  subscriptionPlan?: 'free' | 'basic' | 'pro';
   tagSlugs?: string[];
   categorySlugs?: string[];
+  pdfUrl?: string;
+  pdfLabel?: string;
 }
 
 export interface RankingItemPayload {

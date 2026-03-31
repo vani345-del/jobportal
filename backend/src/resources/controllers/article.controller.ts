@@ -1,27 +1,48 @@
 import {
   Controller, Get, Post, Delete, Body, Param, Query,
-  UseGuards, Req, HttpException, HttpStatus, ParseIntPipe,
-  Optional,
+  UseGuards, Req, Res, HttpException, HttpStatus, ParseIntPipe,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createClerkClient } from '@clerk/clerk-sdk-node';
+import type { Response } from 'express';
 import { PostService } from '../services/post.service';
 import { PostQueryDto } from '../dto/post-query.dto';
 import { CreateCommentDto } from '../dto/create-comment.dto';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
 import { UsersService } from '../../users/users.service';
+import { User } from '../../users/entities/user.entity';
 
 @Controller('resources/articles')
 export class ArticleController {
+  private readonly clerkClient;
+
   constructor(
     private readonly postService: PostService,
     private readonly usersService: UsersService,
-  ) {}
+    configService: ConfigService,
+  ) {
+    this.clerkClient = createClerkClient({
+      secretKey: configService.get<string>('CLERK_SECRET_KEY'),
+    });
+  }
 
-  private async tryGetUser(req: any): Promise<number | null> {
+  private async tryGetUser(req: any): Promise<User | null> {
     try {
-      const clerkId = req?.user?.sub;
-      if (!clerkId) return null;
-      const user = await this.usersService.findByClerkId(clerkId);
-      return user?.id ?? null;
+      const requestUserId = req?.user?.sub;
+      if (requestUserId) {
+        const user = await this.usersService.findByClerkId(requestUserId);
+        return user ?? null;
+      }
+
+      const authHeader = req?.headers?.authorization;
+      if (!authHeader) return null;
+
+      const token = authHeader.split(' ')[1];
+      if (!token) return null;
+
+      const sessionClaims = await this.clerkClient.verifyToken(token);
+      const user = await this.usersService.findByClerkId(sessionClaims.sub);
+      return user ?? null;
     } catch {
       return null;
     }
@@ -48,24 +69,37 @@ export class ArticleController {
   }
 
   @Get(':slug')
-  async getArticle(@Param('slug') slug: string, @Req() req: any) {
+  async getArticle(@Param('slug') slug: string, @Req() req: any, @Res({ passthrough: true }) res: Response) {
     try {
-      const post = await this.postService.getPostBySlug(slug);
-      if (post.status !== 'published') {
-        throw new HttpException({ success: false, message: 'Article not found' }, HttpStatus.NOT_FOUND);
-      }
+      const viewer = await this.tryGetUser(req);
+      const { post, access } = await this.postService.getArticleBySlugForViewer(slug, viewer);
       const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || 'unknown';
       await this.postService.incrementViewCount(post.id, ip);
 
-      const userId = await this.tryGetUser(req);
-      const liked = userId ? await this.postService.getUserLike(userId, post.id) : false;
-      const following = userId ? await this.postService.isFollowing(userId, post.authorId) : false;
+      const viewerId = viewer?.id ?? null;
+      const liked = viewerId ? await this.postService.getUserLike(viewerId, post.id) : false;
+      const following = viewerId ? await this.postService.isFollowing(viewerId, post.authorId) : false;
       const [comments, followersCount] = await Promise.all([
-        this.postService.getComments(post.id),
+        access.mode === 'full' ? this.postService.getComments(post.id) : Promise.resolve([]),
         this.postService.getFollowersCount(post.authorId),
       ]);
 
-      return { success: true, data: { post, liked, following, comments, followersCount } };
+      if (access.mode !== 'full') {
+        res.setHeader('X-Robots-Tag', 'noindex, noarchive, nosnippet');
+      }
+
+      return {
+        success: true,
+        data: {
+          post,
+          access,
+          userSubscription: access.viewerPlan === 'guest' ? null : access.viewerPlan,
+          liked,
+          following,
+          comments,
+          followersCount,
+        },
+      };
     } catch (e) {
       if (e instanceof HttpException) throw e;
       throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);

@@ -161,7 +161,7 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
     const handleCreateAnother = () => {
         if (kind === 'resume') {
             dispatch(resetJobOptimizer());
-            navigate('/resume-builder/job-optimizer/input');
+            navigate('/resume-builder');
             return;
         }
         navigate('/cover-letters/templates');

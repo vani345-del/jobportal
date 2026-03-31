@@ -139,7 +139,7 @@ export default function DashboardNavbar() {
                     </div>
 
                     {/* Desktop Navigation */}
-                    <div className={`hidden lg:flex flex-1 items-center h-full ${isAuthorRoute ? 'justify-center' : 'justify-end'}`}>
+                    <div className="hidden lg:flex flex-1 items-center h-full justify-end">
                         <div className="flex items-center h-full gap-0.5 xl:gap-1">
                             {/* Main nav items (swapped for author routes) */}
                             {activeNavItems.map((item) => {

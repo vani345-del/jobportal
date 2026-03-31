@@ -89,6 +89,7 @@ const PROSE = [
   '[&_strong]:font-bold [&_strong]:text-gray-900',
   '[&_a]:text-panda-green [&_a]:underline [&_a]:font-semibold',
   '[&_img]:rounded-2xl [&_img]:shadow-sm [&_img]:my-4 [&_img]:w-full',
+  '[&_video]:rounded-2xl [&_video]:shadow-sm [&_video]:my-4 [&_video]:w-full [&_video]:max-w-full [&_video]:block',
   '[&_table]:w-full [&_table]:text-sm [&_th]:bg-gray-50 [&_th]:p-3 [&_td]:p-3 [&_td]:border-t [&_td]:border-gray-100',
   '[&_hr]:border-gray-200 [&_hr]:my-6',
 ].join(' ');

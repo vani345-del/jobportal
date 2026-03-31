@@ -314,7 +314,7 @@ export default function AuthorRankingsPage() {
   const commTotalPages = Math.ceil(communityTotal / LIMIT);
 
   return (
-    <div className="min-h-screen bg-[#FDFCF7]">
+    <div className="min-h-screen bg-[#F3F1E4]">
       <DashboardNavbar />
 
       <main className="max-w-[1400px] mx-auto px-6 lg:px-8 py-8 lg:py-10">

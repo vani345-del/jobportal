@@ -137,13 +137,14 @@ export const JobOptimizerSuccess: React.FC = () => {
     }
 
     return (
-        <div className="h-screen flex flex-col bg-[#FDFEFF] overflow-hidden">
+        <div className="min-h-dvh flex flex-col bg-[#FDFEFF] overflow-hidden">
             <DashboardNavbar />
-            <div className="flex-1 flex flex-col items-center justify-center px-4 py-3">
-                <div className="w-full max-w-xl">
+            <main className="flex-1 min-h-0 overflow-hidden px-4 py-2 sm:px-6 sm:py-3 lg:px-8 lg:py-4">
+                <div className="mx-auto flex h-full w-full max-w-5xl items-start justify-center">
+                    <div className="w-full max-w-xl">
                     {/* Success Icon */}
-                    <div className="flex justify-center mb-2">
-                        <div className="w-11 h-11 rounded-full bg-emerald-100 flex items-center justify-center shadow-md shadow-emerald-200/40">
+                    <div className="flex justify-center mb-2 sm:mb-3">
+                        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-emerald-100 flex items-center justify-center shadow-md shadow-emerald-200/40">
                             <svg className="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                             </svg>
@@ -153,14 +154,14 @@ export const JobOptimizerSuccess: React.FC = () => {
                     <h1 className="text-center text-xl sm:text-2xl font-bold text-gray-900 mb-1">
                         Nailed it! Your resume is optimized ⚡
                     </h1>
-                    <p className="text-center text-xs text-gray-500 mb-4">
+                    <p className="text-center text-xs text-gray-500 mb-3 sm:mb-4">
                         Ready to apply for{' '}
                         <span className="font-semibold text-emerald-600">{resume?.headline || 'Professional Resume'}</span>
                     </p>
 
                     {/* Download Cards */}
-                    <div className="grid grid-cols-2 gap-3 mb-4">
-                        <div className="bg-white rounded-xl border border-gray-100 p-3 shadow-sm">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3 sm:mb-4">
+                        <div className="bg-white rounded-xl border border-gray-100 p-3 sm:p-3.5 shadow-sm">
                             <div className="flex justify-center mb-2">
                                 <div className="w-9 h-9 rounded-lg bg-red-50 flex items-center justify-center">
                                     <svg className="w-5 h-5 text-red-500" viewBox="0 0 24 24" fill="currentColor">
@@ -174,7 +175,7 @@ export const JobOptimizerSuccess: React.FC = () => {
                                 {isDownloadingPDF ? 'Downloading...' : 'Get PDF'}
                             </button>
                         </div>
-                        <div className="bg-white rounded-xl border border-gray-100 p-3 shadow-sm relative">
+                        <div className="bg-white rounded-xl border border-gray-100 p-3 sm:p-3.5 shadow-sm relative">
                             <div className="absolute top-2 right-2">
                                 <span className="text-[9px] font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-full">💚 Pro</span>
                             </div>
@@ -202,7 +203,7 @@ export const JobOptimizerSuccess: React.FC = () => {
                     )}
 
                     {/* Action Buttons */}
-                    <div className="grid grid-cols-2 gap-3 mb-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                         <button onClick={handleEditManually} className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-500 text-white font-semibold text-xs hover:bg-emerald-600 transition-all">
                             Edit Manually
                         </button>
@@ -212,7 +213,7 @@ export const JobOptimizerSuccess: React.FC = () => {
                     </div>
 
                     {/* Links row */}
-                    <div className="flex items-center justify-center gap-4 mb-3">
+                    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 mb-3 text-center">
                         <button onClick={() => navigate('/resume-builder/job-optimizer/input')} className="text-xs text-emerald-600 hover:text-emerald-700 font-medium hover:underline">
                             Tailor Another Resume?
                         </button>
@@ -223,7 +224,7 @@ export const JobOptimizerSuccess: React.FC = () => {
                     </div>
 
                     {/* What's Next */}
-                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
+                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 sm:p-3.5">
                         <h3 className="flex items-center gap-1.5 text-sm font-bold text-gray-900 mb-0.5">
                             <span>💡</span> What's Next?
                         </h3>
@@ -234,8 +235,9 @@ export const JobOptimizerSuccess: React.FC = () => {
                             </button>
                         </p>
                     </div>
+                    </div>
                 </div>
-            </div>
+            </main>
 
             {/* Error Modal */}
             {showErrorModal && (

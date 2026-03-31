@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSignIn } from '@clerk/clerk-react';
 
 type Step = 'email' | 'code' | 'newPassword' | 'success';
@@ -7,6 +7,8 @@ type Step = 'email' | 'code' | 'newPassword' | 'success';
 export default function ForgotPassword() {
     const { isLoaded, signIn, setActive } = useSignIn();
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const autoStartedRef = useRef(false);
 
     const [step, setStep] = useState<Step>('email');
     const [email, setEmail] = useState('');
@@ -17,6 +19,38 @@ export default function ForgotPassword() {
     const [showConfirm, setShowConfirm] = useState(false);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        const prefilledEmail = searchParams.get('email') || '';
+        if (prefilledEmail) {
+            setEmail(prefilledEmail);
+        }
+    }, [searchParams]);
+
+    useEffect(() => {
+        if (!isLoaded || autoStartedRef.current) return;
+
+        const shouldAutoStart = searchParams.get('autostart') === '1';
+        const prefilledEmail = searchParams.get('email') || '';
+        if (!shouldAutoStart || !prefilledEmail) return;
+
+        autoStartedRef.current = true;
+        const runAutoStart = async () => {
+            setError('');
+            setLoading(true);
+            try {
+                await signIn.create({ strategy: 'reset_password_email_code', identifier: prefilledEmail });
+                setStep('code');
+            } catch (err: any) {
+                setError(err.errors?.[0]?.message || 'Failed to send reset code.');
+                setStep('email');
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        void runAutoStart();
+    }, [isLoaded, searchParams, signIn]);
 
     const handleSendCode = async (e: React.FormEvent) => {
         e.preventDefault();

@@ -100,6 +100,7 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, activeTab, onStatusCh
 
     /* ── Action buttons ───────────────────────────────────────── */
     const getActionButtons = () => {
+        const stop = (e: React.MouseEvent) => e.stopPropagation();
         switch (activeTab) {
             case 'saved':
                 // Saved tab should only allow initial apply action for pure saved jobs.
@@ -107,7 +108,7 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, activeTab, onStatusCh
                     return (
                         <div className="flex gap-2 flex-wrap">
                             <button
-                                onClick={() => handleStatusChange('applied')}
+                                onClick={(e) => { stop(e); handleStatusChange('applied'); }}
                                 className="px-4 py-2 bg-green-600 text-white rounded-full text-sm font-semibold hover:bg-green-700 transition-colors"
                             >
                                 ✓ Marked as Applied
@@ -122,13 +123,13 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, activeTab, onStatusCh
                     return (
                         <div className="flex gap-2 flex-wrap">
                             <button
-                                onClick={() => handleStatusChange('interviewed')}
+                                onClick={(e) => { stop(e); handleStatusChange('interviewed'); }}
                                 className="px-4 py-2 bg-blue-50 text-blue-600 border border-blue-200 rounded-full text-sm font-semibold hover:bg-blue-100 transition-colors"
                             >
                                 Mark as Interview
                             </button>
                             <button
-                                onClick={() => handleStatusChange('rejected')}
+                                onClick={(e) => { stop(e); handleStatusChange('rejected'); }}
                                 className="px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-full text-sm font-semibold hover:bg-red-100 transition-colors"
                             >
                                 ✗ Marked as Rejected
@@ -143,13 +144,13 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, activeTab, onStatusCh
                     return (
                         <div className="flex gap-2 flex-wrap">
                             <button
-                                onClick={() => handleStatusChange('offered')}
+                                onClick={(e) => { stop(e); handleStatusChange('offered'); }}
                                 className="px-4 py-2 bg-green-600 text-white rounded-full text-sm font-semibold hover:bg-green-700 transition-colors"
                             >
                                 ✓ Mark as Offered
                             </button>
                             <button
-                                onClick={() => handleStatusChange('rejected')}
+                                onClick={(e) => { stop(e); handleStatusChange('rejected'); }}
                                 className="px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-full text-sm font-semibold hover:bg-red-100 transition-colors"
                             >
                                 ✗ Marked as Rejected
@@ -176,7 +177,13 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, activeTab, onStatusCh
 
     return (
         <>
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 hover:shadow-md transition-shadow">
+            <div
+                className="bg-white rounded-2xl border border-gray-100 p-6 hover:shadow-md transition-shadow cursor-pointer"
+                onClick={() => navigate(`/jobs/${encodeId(job.id)}`, { state: { trackedJob: job } })}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') navigate(`/jobs/${encodeId(job.id)}`, { state: { trackedJob: job } }); }}
+            >
                 <div className="flex flex-col md:flex-row gap-5">
                     {/* Company Logo */}
                     <div className="flex-shrink-0">
@@ -210,7 +217,7 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, activeTab, onStatusCh
                             <div className="flex flex-col items-end gap-1 shrink-0">
                                 {getStatusBadge()}
                                 <button
-                                    onClick={() => navigate(`/jobs/${encodeId(job.id)}`, { state: { trackedJob: job } })}
+                                    onClick={(e) => { e.stopPropagation(); navigate(`/jobs/${encodeId(job.id)}`, { state: { trackedJob: job } }); }}
                                     className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 font-medium mt-1"
                                 >
                                     View Details <ChevronRight size={14} />

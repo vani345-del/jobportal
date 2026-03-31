@@ -196,7 +196,7 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
                         color: '#92400e',
                     }}
                 >
-                    ⚠️ Loading an example will replace your current resume content. Your template will be preserved.
+                    ⚠️ This content will be loaded as an example. Your current data will be safely saved in autosave history.
                 </div>
 
                 {/* Actions */}

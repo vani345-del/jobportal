@@ -148,7 +148,7 @@ export default function JobDetailsHeader({
                         {onCreateAIResume && (
                             <button
                                 onClick={onCreateAIResume}
-                                className="h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 hover:bg-purple-50 transition-all"
+                                className="h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 hover:bg-purple-50 transition-all whitespace-nowrap shrink-0 leading-none"
                             >
                                 <Star size={16} className="fill-[#8B5CF6]" />
                                 {optimizedResumeId ? 'Check Resume' : 'Tailor Resume'}
@@ -157,7 +157,7 @@ export default function JobDetailsHeader({
                         <button
                             onClick={onCoverLetter}
                             disabled={isCoverLetterLoading}
-                            className={`h-10 px-5 rounded-xl border border-[#059669] text-[#059669] text-sm font-bold flex items-center gap-2 transition-all ${isCoverLetterLoading ? 'opacity-70 cursor-wait' : 'hover:bg-green-50'}`}
+                            className={`h-10 px-5 rounded-xl border border-[#059669] text-[#059669] text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 leading-none ${isCoverLetterLoading ? 'opacity-70 cursor-wait' : 'hover:bg-green-50'}`}
                         >
                             {isCoverLetterLoading ? (
                                 <span className="inline-flex items-center gap-2">
@@ -167,7 +167,7 @@ export default function JobDetailsHeader({
                             ) : (
                                 <>
                                     <FileText size={16} />
-                                    {coverLetterId ? 'Check Cover Letter' : 'Cover Letter'}
+                                    <span className="whitespace-nowrap">{coverLetterId ? 'Check Cover Letter' : 'Cover Letter'}</span>
                                 </>
                             )}
                         </button>

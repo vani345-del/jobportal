@@ -8,7 +8,8 @@ import type { Post } from '../../services/resourceService';
 import {
   MoreVertical, Eye, Heart, Clock,
   Trash2,
-  Pencil
+  Pencil,
+  MessageCircle
 } from 'lucide-react';
 
 const DEFAULT_IMAGE = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1773031224/Frame_4577_1_1_hwot7d.png';
@@ -140,9 +141,9 @@ function CommunityGridCard({ post }: { post: Post }) {
 // -- Trending Sidebar ------------------------------------------------------
 function TrendingArticles({ posts }: { posts: Post[] }) {
   return (
-    <div className="sticky top-24">
-      <div className="flex items-center gap-2.5 mb-6 h-7"> {/* h-7 matches h2 height for alignment */}
-        <div className="w-6 h-6 rounded-full bg-[#059669]/10 text-[#059669] flex items-center justify-center">
+    <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+      <div className="flex items-center gap-2.5 mb-6">
+        <div className="w-7 h-7 rounded-full bg-[#059669]/10 text-[#059669] flex items-center justify-center">
           <Eye size={14} />
         </div>
         <h3 className="font-semibold text-gray-900 text-[16px]">Trending This Week</h3>
@@ -154,11 +155,21 @@ function TrendingArticles({ posts }: { posts: Post[] }) {
             <h4 className="text-[13px] font-semibold text-gray-800 line-clamp-2 leading-tight group-hover:text-[#059669] transition mb-2">
               {p.title}
             </h4>
-            <div className="flex items-center justify-between text-[11px] text-gray-400">
-              <span className="font-medium text-gray-500">by {p.author?.first_name || 'Author'}</span>
-              <span className="flex items-center gap-1 font-bold">
-                <Eye size={11} /> {fmtNum(p.viewCount)} views
-              </span>
+            <div className="flex items-center justify-between text-[11px] text-gray-500">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-6 h-6 rounded-full bg-gray-100 overflow-hidden flex items-center justify-center text-[9px] font-bold text-gray-600">
+                  {p.author?.avatar ? (
+                    <img src={p.author.avatar} alt="Author" className="w-full h-full object-cover" />
+                  ) : (
+                    `${p.author?.first_name?.[0] || 'A'}${p.author?.last_name?.[0] || ''}`
+                  )}
+                </div>
+                <span className="font-medium text-gray-600 truncate">{p.author?.first_name || 'Author'} {p.author?.last_name || ''}</span>
+              </div>
+              <div className="flex items-center gap-3 text-gray-400">
+                <span className="flex items-center gap-1 font-bold"><Heart size={11} className="text-red-400" /> {fmtNum(p.likeCount)}</span>
+                <span className="flex items-center gap-1 font-bold"><MessageCircle size={11} /> {fmtNum(p.commentCount)}</span>
+              </div>
             </div>
           </div>
         ))}
@@ -248,7 +259,7 @@ export default function AuthorArticlesPage() {
           </button>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 mb-16">
+        <div className="flex flex-col lg:flex-row gap-6 mb-10">
           {/* Main List (70%) */}
           <div className="lg:w-[70%] space-y-8">
             <section>
@@ -305,19 +316,6 @@ export default function AuthorArticlesPage() {
               )}
             </section>
 
-            {/* Community Publish Section */}
-            <section className="pt-8">
-              <h2 className="font-semibold text-gray-900 text-xl tracking-tight mb-8">Community Posts</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-8">
-                {loadingComm ? (
-                  [...Array(6)].map((_, i) => (
-                    <div key={i} className="bg-white rounded-[20px] h-[320px] animate-pulse border border-gray-100" />
-                  ))
-                ) : community.slice(0, 6).map(post => (
-                  <CommunityGridCard key={post.id} post={post} />
-                ))}
-              </div>
-            </section>
           </div>
 
           {/* Sidebar (30%) */}
@@ -325,6 +323,20 @@ export default function AuthorArticlesPage() {
             <TrendingArticles posts={trending.slice(0, 5)} />
           </div>
         </div>
+
+        {/* Community Publish Section */}
+        <section className="pt-2 pb-10">
+          <h2 className="font-semibold text-gray-900 text-xl tracking-tight mb-8">Community Posts</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {loadingComm ? (
+              [...Array(3)].map((_, i) => (
+                <div key={i} className="bg-white rounded-[20px] h-[320px] animate-pulse border border-gray-100" />
+              ))
+            ) : community.slice(0, 3).map(post => (
+              <CommunityGridCard key={post.id} post={post} />
+            ))}
+          </div>
+        </section>
       </main>
 
       {/* Delete Modal */}

@@ -79,6 +79,8 @@ export class InterviewService {
         enableComments: dto.enableComments ?? true,
         readTimeMinutes: dto.contentHtml ? this.calcReadTime(dto.contentHtml) : null,
         publishedAt: dto.status === 'published' ? new Date() : null,
+        pdfUrl: (dto as any).pdfUrl ?? null,
+        pdfLabel: (dto as any).pdfLabel ?? null,
       }),
     );
 
@@ -169,6 +171,8 @@ export class InterviewService {
       thumbnailUrl: dto.thumbnailUrl ?? post.thumbnailUrl,
       status: dto.status ?? post.status,
       enableComments: dto.enableComments ?? post.enableComments,
+      pdfUrl: (dto as any).pdfUrl !== undefined ? ((dto as any).pdfUrl ?? null) : (post as any).pdfUrl,
+      pdfLabel: (dto as any).pdfLabel !== undefined ? ((dto as any).pdfLabel ?? null) : (post as any).pdfLabel,
     });
 
     await this.postRepo.save(post);

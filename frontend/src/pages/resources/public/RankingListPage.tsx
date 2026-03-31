@@ -1,12 +1,35 @@
-﻿import { useEffect, useState, useCallback } from 'react';
+﻿import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchPublicRankings } from '../services/resourceService';
+import { fetchPublicRankings, fetchPublicTerms } from '../services/resourceService';
 import type { Post } from '../services/resourceService';
 import {
-  Search, Eye, Trophy, Star,
+  Search, Eye, Trophy, Star, ChevronDown,
   ArrowUpRight, ChevronLeft, ChevronRight, FileText, TrendingUp
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import Footer from '../../../components/layout/Footer';
+
+// Ranking-specific core category tabs — must match RankingBuilder's CATEGORIES
+const CORE_TABS: { label: string; slug: string | null }[] = [
+  { label: 'All', slug: null },
+  { label: 'Technology', slug: 'technology' },
+  { label: 'Immigration', slug: 'immigration' },
+  { label: 'Consultation', slug: 'consultation' },
+  { label: 'Workspace Culture', slug: 'workspace-culture' },
+];
+const CORE_SLUGS = new Set(CORE_TABS.map(t => t.slug).filter(Boolean));
+
+function Breadcrumb() {
+  return (
+    <nav className="flex items-center gap-2 text-xs text-gray-400 mb-6">
+      <Link to="/" className="hover:text-panda-green transition">Home</Link>
+      <span>&gt;</span>
+      <Link to="/resources" className="hover:text-panda-green transition">Resources</Link>
+      <span>&gt;</span>
+      <span className="text-panda-green font-medium">Rankings</span>
+    </nav>
+  );
+}
 
 function fmtNum(n: number | undefined | null) {
   const val = n ?? 0;
@@ -71,31 +94,47 @@ function RankingGridCard({ post }: { post: Post }) {
 
 function FeaturedCard({ post, size = 'large' }: { post: Post; size?: 'large' | 'small' }) {
   return (
-    <Link to={`/resources/rankings/${post.slug}`} className="relative rounded-2xl overflow-hidden block group h-full">
+    <Link to={`/resources/rankings/${post.slug}`} className="relative rounded-3xl overflow-hidden block group h-full shadow-lg">
       {post.thumbnailUrl ? (
         <img src={post.thumbnailUrl} alt={post.title} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
       ) : (
         <div className="absolute inset-0 bg-linear-to-br from-panda-green to-emerald-400" />
       )}
-      <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/30 to-transparent" />
-      <span className="absolute top-3 left-3 bg-panda-green text-white text-[10px] font-bold px-2.5 py-1 rounded-full border border-white/20">Featured</span>
-      <span className="absolute top-3 right-3 w-8 h-8 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition duration-300">
-        <ArrowUpRight size={16} />
-      </span>
-      <div className="absolute bottom-0 left-0 right-0 p-5">
-        <div className="flex items-center gap-2 mb-2">
-          {post.year && <span className="text-[10px] bg-white/30 text-white px-2 py-0.5 rounded-full backdrop-blur-sm border border-white/10">{post.year}</span>}
-        </div>
-        <h3 className={`font-bold text-white leading-tight ${size === 'large' ? 'text-xl md:text-2xl line-clamp-2' : 'text-base line-clamp-2'}`}>{post.title}</h3>
-        {size === 'large' && post.author && (
-          <div className="flex items-center gap-2 mt-3">
-            <div className="w-7 h-7 rounded-full bg-white/30 text-white text-[10px] font-bold flex items-center justify-center shrink-0 border border-white/20">
-              {post.author.first_name?.[0]}{post.author.last_name?.[0]}
-            </div>
-            <span className="text-xs text-white/90 font-medium">{post.author.first_name} {post.author.last_name}</span>
-            <span className="text-[10px] text-white/60">· {fmtDate(post.publishedAt ?? post.createdOn)}</span>
+
+      {/* Glassy overlay for details */}
+      <div className="absolute inset-x-3 bottom-3 p-4 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex gap-1.5 flex-wrap">
+            {post.year ? (
+              <span className="text-[10px] bg-white text-black px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">{post.year}</span>
+            ) : (
+              <span className="text-[10px] bg-white text-black px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">Ranking</span>
+            )}
           </div>
-        )}
+          {size === 'large' && (
+            <span className="bg-white/90 text-black text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-sm">Featured</span>
+          )}
+        </div>
+
+        <div className="flex justify-between items-end gap-4">
+          <div className="flex-1">
+            <h3 className={`font-bold text-white leading-tight ${size === 'large' ? 'text-xl drop-shadow-sm' : 'text-sm'}`}>{post.title}</h3>
+            {size === 'large' && post.author && (
+              <div className="flex items-center gap-2 mt-3 pt-3 border-t border-white/10">
+                <div className="w-7 h-7 rounded-full bg-white/20 text-white text-[10px] font-bold flex items-center justify-center shrink-0 border border-white/30">
+                  {post.author.first_name?.[0]}{post.author.last_name?.[0]}
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-[11px] font-bold text-white leading-none">{post.author.first_name} {post.author.last_name}</span>
+                  {post.publishedAt && <span className="text-[9px] text-white/70 mt-0.5">{fmtDate(post.publishedAt)}</span>}
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="w-8 h-8 bg-white rounded-full flex items-center justify-center text-black shadow-sm group-hover:bg-panda-green group-hover:text-white transition shrink-0">
+            <ArrowUpRight size={16} />
+          </div>
+        </div>
       </div>
     </Link>
   );
@@ -214,7 +253,40 @@ export default function RankingListPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [activeYear, setActiveYear] = useState('All');
+  const [activeTab, setActiveTab] = useState('All');
+  const [extraCategories, setExtraCategories] = useState<{ id: number; name: string; slug: string }[]>([]);
+  const [moreDropdownOpen, setMoreDropdownOpen] = useState(false);
+  const moreDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Load extra (non-core) ranking categories from DB
+  useEffect(() => {
+    fetchPublicTerms('ranking').then((terms) => {
+      setExtraCategories(terms.filter(t => t.taxonomyCode === 'category' && !CORE_SLUGS.has(t.slug)));
+    }).catch(() => { });
+  }, []);
+
+  // Close "More" dropdown on outside click
+  useEffect(() => {
+    function handler(e: MouseEvent) {
+      if (moreDropdownRef.current && !moreDropdownRef.current.contains(e.target as Node)) {
+        setMoreDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  // Resolve active tab to a slug
+  const activeTabDef = useMemo(() => {
+    const coreMatch = CORE_TABS.find(t => t.label === activeTab);
+    if (coreMatch) return coreMatch;
+    const extraMatch = extraCategories.find(c => c.name === activeTab);
+    if (extraMatch) return { label: extraMatch.name, slug: extraMatch.slug };
+    return CORE_TABS[0];
+  }, [activeTab, extraCategories]);
+
+  // Is the active tab one of the extra categories?
+  const activeIsExtra = !CORE_TABS.some(t => t.label === activeTab) && extraCategories.some(c => c.name === activeTab);
 
   const LIMIT = 9;
 
@@ -222,7 +294,7 @@ export default function RankingListPage() {
     setLoading(true);
     try {
       const [mainRes, sideRes] = await Promise.all([
-        fetchPublicRankings({ page, limit: LIMIT, search: search || undefined }),
+        fetchPublicRankings({ page, limit: LIMIT, search: search || undefined, tag: activeTabDef.slug ?? undefined }),
         fetchPublicRankings({ page: 1, limit: 12 })
       ]);
 
@@ -235,9 +307,9 @@ export default function RankingListPage() {
       setTopChoices([...sideData].sort((a, b) => b.viewCount - a.viewCount).slice(0, 5));
     } catch { /* no-op */ }
     setLoading(false);
-  }, [page, search]);
+  }, [page, search, activeTabDef]);
 
-  useEffect(() => { setPage(1); }, [search]);
+  useEffect(() => { setPage(1); }, [search, activeTab]);
   useEffect(() => { loadData(); }, [loadData]);
 
   const totalPages = Math.ceil(total / LIMIT);
@@ -246,86 +318,125 @@ export default function RankingListPage() {
     <div className="min-h-screen bg-[#F3F1E4]">
       <DashboardNavbar />
 
-      <div className="max-w-360 mx-auto px-4 sm:px-8 lg:px-12 pt-28 pb-10">
+      <div className="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <Breadcrumb />
+
         {/* Page Title & Intro */}
-        <div className="mb-10 lg:mb-12">
-          <div className="inline-flex items-center gap-2 bg-[#ECFDF5] text-panda-green px-4 py-1.5 rounded-full text-xs font-bold mb-4 shadow-sm border border-panda-green/10">
-            <Trophy size={14} /> Official Company Rankings
-          </div>
-          <h1 className="text-3xl lg:text-5xl font-black text-gray-900 leading-[1.1] tracking-tight">
+        <div className="mb-7">
+          <h1 className="text-3xl lg:text-5xl font-bold text-gray-900 leading-tight">
             Top Company Rankings to<br />
             <span className="text-panda-green">Find Your Next Dream Role!</span>
           </h1>
-          <p className="text-gray-500 text-base mt-4 max-w-2xl leading-relaxed">
+          <p className="text-gray-500 text-sm mt-3 max-w-xl leading-relaxed">
             Discover curated company lists, industry comparisons, and career success scores to help you make informed decisions about your future.
           </p>
         </div>
 
-        {/* Featured Section */}
-        {loading ? (
-          <div className="mb-12 grid grid-cols-1 lg:grid-cols-2 gap-6 min-h-100">
-            <div className="bg-white rounded-2xl animate-pulse min-h-75" />
-            <div className="grid grid-rows-2 gap-6">
-              <div className="bg-white rounded-2xl animate-pulse" />
-              <div className="bg-white rounded-2xl animate-pulse" />
-            </div>
-          </div>
-        ) : featured.length > 0 && (
-          <div className="mb-12">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 min-h-100">
-              <div className="min-h-75 lg:min-h-full">
-                <FeaturedCard post={featured[0]} size="large" />
-              </div>
-              <div className="grid grid-rows-2 gap-6 min-h-100">
-                {featured[1] ? <FeaturedCard post={featured[1]} size="small" /> : <div className="bg-gray-100 rounded-3xl" />}
-                {featured[2] ? <FeaturedCard post={featured[2]} size="small" /> : <div className="bg-gray-100 rounded-3xl" />}
-              </div>
-            </div>
-          </div>
-        )}
+        {/* ── Two-column: main content | sidebar ────────────── */}
+        <div className="flex flex-col lg:flex-row lg:items-start gap-8">
 
-        {/* Search & Filter Bar */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-6 py-4 mb-10 flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex gap-2.5 overflow-x-auto scrollbar-hide w-full md:w-auto">
-            {['All', '2025', '2024', '2023'].map((y) => (
-              <button
-                key={y}
-                onClick={() => setActiveYear(y)}
-                className={`px-5 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all ${activeYear === y ? 'bg-panda-green text-white shadow-md' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
-              >
-                {y === 'All' ? 'All Rankings' : y}
-              </button>
-            ))}
-          </div>
-          <div className="relative w-full md:w-87.5">
-            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search companies or rankings..."
-              className="w-full pl-12 pr-5 py-3 border border-gray-100 bg-[#F9FAFB] rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-panda-green/20 focus:border-panda-green transition-all"
-            />
-          </div>
-        </div>
+          {/* ── LEFT: featured hero + filter + rankings grid ── */}
+          <div className="flex-1 min-w-0">
 
-        {/* Main Content & Sidebar */}
-        <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-10">
-          <div>
+            {/* Featured hero */}
             {loading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <>
+                <div className="mb-8 hidden lg:grid lg:grid-cols-[3fr_2fr] gap-4" style={{ height: 460 }}>
+                  <div className="bg-white/50 rounded-3xl animate-pulse" />
+                  <div className="grid grid-rows-2 gap-4">
+                    <div className="bg-white/50 rounded-3xl animate-pulse" />
+                    <div className="bg-white/50 rounded-3xl animate-pulse" />
+                  </div>
+                </div>
+                <div className="mb-6 lg:hidden h-65 bg-white/50 rounded-3xl animate-pulse" />
+              </>
+            ) : featured.length > 0 && (
+              <div className="mb-8">
+                {/* Desktop: 1 large left + 2 stacked right */}
+                <div className="hidden lg:grid lg:grid-cols-[3fr_2fr] gap-4" style={{ height: 460 }}>
+                  <div className="h-full">
+                    <FeaturedCard post={featured[0]} size="large" />
+                  </div>
+                  <div className="grid grid-rows-2 gap-4 h-full">
+                    {featured[1] ? <FeaturedCard post={featured[1]} size="small" /> : <div className="bg-gray-100/50 rounded-3xl" />}
+                    {featured[2] ? <FeaturedCard post={featured[2]} size="small" /> : <div className="bg-gray-100/50 rounded-3xl" />}
+                  </div>
+                </div>
+                {/* Mobile: single hero card */}
+                <div className="lg:hidden h-65 sm:h-80">
+                  <FeaturedCard post={featured[0]} size="large" />
+                </div>
+              </div>
+            )}
+
+            {/* Category Filter Bar */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-4 py-3.5 mb-8">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-0.5 sm:pb-0">
+                  {CORE_TABS.map((t) => (
+                    <button
+                      key={t.label}
+                      onClick={() => setActiveTab(t.label)}
+                      className={`px-5 py-2 rounded-full text-sm font-medium whitespace-nowrap transition ${activeTab === t.label ? 'bg-panda-green text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+
+                  {/* "More" dropdown for extra/custom ranking categories */}
+                  {extraCategories.length > 0 && (
+                    <div className="relative" ref={moreDropdownRef}>
+                      <button
+                        onClick={() => setMoreDropdownOpen(prev => !prev)}
+                        className={`flex items-center gap-1 px-5 py-2 rounded-full text-sm font-medium whitespace-nowrap transition ${activeIsExtra ? 'bg-panda-green text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                      >
+                        {activeIsExtra ? activeTab : 'More'}
+                        <ChevronDown size={13} className={`transition-transform ${moreDropdownOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                      {moreDropdownOpen && (
+                        <div className="absolute left-0 top-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-lg z-30 min-w-40 max-h-56 overflow-y-auto">
+                          {extraCategories.map(cat => (
+                            <button
+                              key={cat.slug}
+                              onClick={() => { setActiveTab(cat.name); setMoreDropdownOpen(false); }}
+                              className={`w-full text-left px-4 py-2.5 text-sm font-medium transition hover:bg-gray-50 ${activeTab === cat.name ? 'text-panda-green font-semibold bg-emerald-50/60' : 'text-gray-700'}`}
+                            >
+                              {cat.name}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="relative w-full sm:w-auto sm:min-w-55 shrink-0">
+                  <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search rankings..."
+                    className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-panda-green/20 focus:border-panda-green transition-all"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Rankings grid */}
+            {loading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {Array.from({ length: 9 }).map((_, i) => (
-                  <div key={i} className="bg-white rounded-2xl h-90 animate-pulse shadow-sm" />
+                  <div key={i} className="bg-white rounded-2xl h-85 animate-pulse" />
                 ))}
               </div>
             ) : rankings.length === 0 ? (
-              <div className="bg-white rounded-3xl p-20 text-center border border-gray-100 shadow-sm">
-                <FileText size={56} className="mx-auto mb-6 text-gray-100" />
-                <p className="font-black text-gray-800 text-2xl">No rankings found</p>
-                <p className="text-gray-400 mt-2">Try adjusting your search terms or filters.</p>
+              <div className="bg-white rounded-2xl p-16 text-center">
+                <FileText size={48} className="mx-auto mb-4 text-gray-200" />
+                <p className="font-semibold text-gray-600 text-lg">No rankings found</p>
+                <p className="text-sm text-gray-400 mt-1">Try adjusting your search or filters.</p>
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                   {rankings.map((post) => (
                     <RankingGridCard key={post.id} post={post} />
                   ))}
@@ -333,9 +444,11 @@ export default function RankingListPage() {
                 <Pagination page={page} totalPages={totalPages} onChange={setPage} />
               </>
             )}
-          </div>
+          </div>{/* end LEFT col */}
 
-          <aside className="space-y-8">
+          {/* ── RIGHT: sidebar ── */}
+          <div className="lg:w-70 xl:w-75 shrink-0 space-y-6">
+            {/* Promo card */}
             <div className="bg-panda-green rounded-3xl p-6 text-white shadow-lg overflow-hidden relative group">
               <div className="absolute -right-8 -bottom-8 opacity-10 group-hover:scale-110 transition-transform duration-500">
                 <Trophy size={160} />
@@ -348,9 +461,12 @@ export default function RankingListPage() {
 
             <FreshRankingsSidebar posts={fresh} />
             <TopEditorChoices posts={topChoices} />
-          </aside>
-        </div>
+          </div>
+
+        </div>{/* end two-column */}
+
       </div>
+      <Footer />
     </div>
   );
 }

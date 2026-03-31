@@ -483,19 +483,23 @@ export class MyJobsService {
      * Get summary counts for user's tracked jobs
      */
     async getSummary(userId: number): Promise<JobSummaryDto> {
-        const [totalTracked, applicationsSubmitted, interviewStage, viewedCount, resumeCount] =
+        const [totalTracked, savedCount, applicationsSubmitted, interviewStage, offeredCount, viewedCount, resumeCount] =
             await Promise.all([
                 this.jobRepository.count({ where: { userId } }),
+                this.jobRepository.count({ where: { userId, saved: true } }),
                 this.jobRepository.count({ where: { userId, applied: true } }),
                 this.jobRepository.count({ where: { userId, interviewed: true, offered: false, rejected: false } }),
+                this.jobRepository.count({ where: { userId, offered: true } }),
                 this.jobRepository.count({ where: { userId, viewed: true } }),
                 this.resumeRepository.count({ where: { user_id: userId } }),
             ]);
 
         return {
             totalTracked,
+            savedCount,
             applicationsSubmitted,
             interviewStage,
+            offeredCount,
             hasResume: resumeCount > 0,
             hasViewedJob: viewedCount > 0,
             hasApplied: applicationsSubmitted > 0,

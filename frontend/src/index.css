@@ -228,3 +228,108 @@ textarea:disabled,
         right: 0 !important;
     }
 }
+
+.article-rich-content h1 {
+    font-size: clamp(1.85rem, 3.7vw, 2.7rem);
+    line-height: 1.08;
+}
+
+.article-rich-content h2 {
+    font-size: clamp(1.45rem, 3vw, 2rem);
+    line-height: 1.12;
+}
+
+.article-rich-content h3 {
+    font-size: clamp(1.15rem, 2.4vw, 1.45rem);
+    line-height: 1.18;
+}
+
+.article-rich-content img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    max-height: 17.5rem;
+    height: auto;
+    margin-left: 0;
+    margin-right: 0;
+    object-fit: cover;
+    border-radius: 0.75rem;
+}
+
+.article-rich-content figure {
+    margin-left: 0;
+    margin-right: 0;
+}
+
+.article-rich-content figure img {
+    margin-bottom: 0;
+}
+
+@media (max-width: 640px) {
+    .article-rich-content img {
+        max-height: 13rem;
+    }
+}
+/* -- TinyMCE editor: remove focus border/outline -- */
+.tox-tinymce,
+.tox-tinymce:focus,
+.tox-tinymce:focus-within,
+.tox-tinymce--focused,
+.tox .tox-edit-area,
+.tox .tox-edit-area:focus,
+.tox .tox-edit-area__iframe:focus {
+    outline: none !important;
+    box-shadow: none !important;
+    border-color: #e5e7eb !important;
+}
+
+/* -- TinyMCE inline attachment cards (public article view) -- */
+.tce-attachment {
+    display: block;
+    margin: 18px 0;
+    border-radius: 14px;
+    border: 1.5px solid #a7f3d0;
+    background: linear-gradient(to right, #f0fdf4, #dcfce7);
+    overflow: hidden;
+}
+.tce-attachment-inner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 20px;
+}
+.tce-attachment-icon {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    background: white;
+    border: 1px solid #a7f3d0;
+}
+.tce-attachment-name {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 600;
+    color: #1f2937;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tce-download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 18px;
+    background: #059669;
+    color: #ffffff !important;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none !important;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+.tce-download-btn:hover { background: #047857; }

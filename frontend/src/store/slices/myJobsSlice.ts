@@ -37,8 +37,10 @@ export interface JobWithDetails {
 
 export interface JobSummary {
     totalTracked: number;
+    savedCount: number;
     applicationsSubmitted: number;
     interviewStage: number;
+    offeredCount: number;
     hasResume: boolean;
     hasViewedJob: boolean;
     hasApplied: boolean;
@@ -60,8 +62,10 @@ const initialState: MyJobsState = {
     jobs: [],
     summary: {
         totalTracked: 0,
+        savedCount: 0,
         applicationsSubmitted: 0,
         interviewStage: 0,
+        offeredCount: 0,
         hasResume: false,
         hasViewedJob: false,
         hasApplied: false,
@@ -261,8 +265,10 @@ function updateSummaryCounts(
 
 function recalculateSummary(state: MyJobsState): void {
     state.summary.totalTracked = state.jobs.length;
+    state.summary.savedCount = state.jobs.filter((j) => j.saved).length;
     state.summary.applicationsSubmitted = state.jobs.filter((j) => j.applied).length;
     state.summary.interviewStage = state.jobs.filter((j) => j.interviewed && !j.offered && !j.rejected).length;
+    state.summary.offeredCount = state.jobs.filter((j) => j.offered).length;
 }
 
 const myJobsSlice = createSlice({

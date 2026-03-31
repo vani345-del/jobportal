@@ -61,13 +61,15 @@ interface CollapsibleSectionProps {
     icon: React.ReactNode;
     defaultOpen?: boolean;
     children: React.ReactNode;
+    headerRight?: React.ReactNode;
 }
 
 const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
     title,
     icon,
     defaultOpen = true,
-    children
+    children,
+    headerRight,
 }) => {
     const [isOpen, setIsOpen] = useState(defaultOpen);
 
@@ -79,37 +81,37 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
             overflow: 'hidden',
             background: '#fff',
         }}>
-            <button
-                onClick={() => setIsOpen(!isOpen)}
-                type="button"
-                style={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '16px 20px',
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontSize: '15px',
-                    fontWeight: 600,
-                    color: '#1f2937',
-                }}
-            >
-                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    {icon}
-                    {title}
-                </span>
-                <svg
-                    width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2"
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px' }}>
+                <button
+                    onClick={() => setIsOpen(!isOpen)}
+                    type="button"
                     style={{
-                        transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.2s ease',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        background: 'transparent',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontSize: '15px',
+                        fontWeight: 600,
+                        color: '#1f2937',
+                        padding: 0,
                     }}
                 >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                </svg>
-            </button>
+                    {icon}
+                    {title}
+                    <svg
+                        width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2"
+                        style={{
+                            transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                            transition: 'transform 0.2s ease',
+                        }}
+                    >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
+                {headerRight && <div onClick={(e) => e.stopPropagation()}>{headerRight}</div>}
+            </div>
             {isOpen && (
                 <div style={{ padding: '0 20px 20px', borderTop: '1px solid #f3f4f6' }}>
                     {children}
@@ -320,8 +322,8 @@ const PersonalInfoForm: React.FC = () => {
     );
 };
 
-// Summary Form Content
-const SummaryForm: React.FC = () => {
+// Summary AI Magic Button — rendered in CollapsibleSection header
+const SummaryAiButton: React.FC = () => {
     const dispatch = useDispatch();
     const summary = useSelector(selectSummary);
     const resumeContent = useSelector(selectResumeContent);
@@ -330,14 +332,117 @@ const SummaryForm: React.FC = () => {
     const [isAiModalOpen, setIsAiModalOpen] = useState(false);
     const { getToken } = useAuth();
 
-    console.log('SummaryForm - Current summary from Redux:', {
-        summary,
-        summaryType: typeof summary,
-        summaryLength: summary?.length,
-    });
+    const handleAIMagic = async (userInstruction?: string) => {
+        const summaryText = summary || '';
+        const trimmedSummary = summaryText.trim();
+
+        if (trimmedSummary.length === 0) {
+            setError('Please enter some text first');
+            setTimeout(() => setError(null), 3000);
+            return;
+        }
+
+        setIsGenerating(true);
+        setError(null);
+
+        try {
+            const clerkToken = await getToken();
+            if (!clerkToken) throw new Error('Authentication required');
+
+            const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+            const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\/$/, '')}/api`;
+
+            const response = await fetch(`${API_URL}/resume-builder/ai/improve-summary`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${clerkToken}`,
+                },
+                body: JSON.stringify({ summary, user_instruction: userInstruction || undefined }),
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.message || 'Failed to generate summary');
+            }
+
+            const data = await response.json();
+            if (data.success && data.data?.improved_summary) {
+                dispatch(updateSummary(data.data.improved_summary));
+                dispatch(setPreviewContent({ ...resumeContent, summary: data.data.improved_summary }));
+            } else {
+                throw new Error('Invalid response from server');
+            }
+        } catch (err: any) {
+            setError(err.message || 'Failed to improve summary');
+            setTimeout(() => setError(null), 5000);
+        } finally {
+            setIsGenerating(false);
+        }
+    };
+
+    return (
+        <>
+            {error && (
+                <span style={{ fontSize: '11px', color: '#dc2626', marginRight: '8px' }}>{error}</span>
+            )}
+            <button
+                type="button"
+                onClick={() => setIsAiModalOpen(true)}
+                disabled={isGenerating}
+                style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '6px 12px',
+                    background: isGenerating ? '#d1d5db' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: isGenerating ? 'not-allowed' : 'pointer',
+                    transition: 'all 0.2s ease',
+                    boxShadow: isGenerating ? 'none' : '0 2px 8px rgba(102, 126, 234, 0.3)',
+                    whiteSpace: 'nowrap',
+                }}
+            >
+                {isGenerating ? (
+                    <>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        <span>Improving...</span>
+                    </>
+                ) : (
+                    <>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                        </svg>
+                        <span>AI Magic</span>
+                    </>
+                )}
+            </button>
+            <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+            <AiInstructionModal
+                isOpen={isAiModalOpen}
+                title="AI Magic"
+                isSubmitting={isGenerating}
+                onClose={() => setIsAiModalOpen(false)}
+                onUseDefault={async () => { setIsAiModalOpen(false); await handleAIMagic(); }}
+                onAskAi={async (instruction) => { setIsAiModalOpen(false); await handleAIMagic(instruction); }}
+            />
+        </>
+    );
+};
+
+// Summary Form Content (textarea only — AI button is in section header)
+const SummaryForm: React.FC = () => {
+    const dispatch = useDispatch();
+    const summary = useSelector(selectSummary);
+    const resumeContent = useSelector(selectResumeContent);
 
     const handleChange = (value: string) => {
-        console.log('SummaryForm - handleChange called with:', value);
         dispatch(updateSummary(value));
         dispatch(setPreviewContent({ ...resumeContent, summary: value }));
     };
@@ -350,154 +455,8 @@ const SummaryForm: React.FC = () => {
         e.target.style.borderColor = '#e5e7eb';
     };
 
-    const handleAIMagic = async (userInstruction?: string) => {
-        console.log('=== AI Magic Button Clicked ===');
-        console.log('Summary value:', summary);
-        console.log('Summary type:', typeof summary);
-        console.log('Summary length:', summary?.length);
-        console.log('Summary trimmed:', summary?.trim());
-        console.log('Summary trimmed length:', summary?.trim().length);
-        console.log('Validation check:', !summary || summary.trim().length === 0);
-
-        // More lenient validation - check if summary exists and has content
-        const summaryText = summary || '';
-        const trimmedSummary = summaryText.trim();
-
-        console.log('Trimmed summary for validation:', trimmedSummary);
-        console.log('Will proceed:', trimmedSummary.length > 0);
-
-        if (trimmedSummary.length === 0) {
-            console.log('Validation failed - no text');
-            setError('Please enter some text first');
-            setTimeout(() => setError(null), 3000);
-            return;
-        }
-
-        console.log('Validation passed - proceeding with AI generation');
-
-        setIsGenerating(true);
-        setError(null);
-
-        try {
-            // Get auth token from Clerk using the hook
-            const clerkToken = await getToken();
-            console.log('Clerk token obtained:', !!clerkToken);
-
-            if (!clerkToken) {
-                throw new Error('Authentication required');
-            }
-
-            // Call AI endpoint
-            const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-            const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\/$/, '')}/api`;
-
-            console.log('Calling API:', `${API_URL}/resume-builder/ai/improve-summary`);
-            console.log('Request body:', { summary, user_instruction: userInstruction || undefined });
-
-            const response = await fetch(`${API_URL}/resume-builder/ai/improve-summary`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${clerkToken}`,
-                },
-                body: JSON.stringify({ summary, user_instruction: userInstruction || undefined }),
-            });
-
-            console.log('Response status:', response.status);
-
-            if (!response.ok) {
-                const errorData = await response.json();
-                console.error('API error:', errorData);
-                throw new Error(errorData.message || 'Failed to generate summary');
-            }
-
-            const data = await response.json();
-            console.log('API response:', data);
-
-            if (data.success && data.data?.improved_summary) {
-                dispatch(updateSummary(data.data.improved_summary));
-                dispatch(setPreviewContent({ ...resumeContent, summary: data.data.improved_summary }));
-            } else {
-                throw new Error('Invalid response from server');
-            }
-        } catch (err: any) {
-            console.error('AI generation error:', err);
-            setError(err.message || 'Failed to improve summary');
-            setTimeout(() => setError(null), 5000);
-        } finally {
-            setIsGenerating(false);
-        }
-    };
-
     return (
         <div style={{ marginTop: '12px' }}>
-            {/* AI Magic Button */}
-            <div style={{ marginBottom: '12px', display: 'flex', justifyContent: 'flex-end' }}>
-                <button
-                    type="button"
-                    onClick={() => setIsAiModalOpen(true)}
-                    disabled={isGenerating}
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '8px 16px',
-                        background: isGenerating ? '#d1d5db' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '8px',
-                        fontSize: '13px',
-                        fontWeight: 600,
-                        cursor: isGenerating ? 'not-allowed' : 'pointer',
-                        transition: 'all 0.2s ease',
-                        boxShadow: isGenerating ? 'none' : '0 2px 8px rgba(102, 126, 234, 0.3)',
-                    }}
-                    onMouseEnter={(e) => {
-                        if (!isGenerating) {
-                            (e.target as HTMLElement).style.transform = 'translateY(-1px)';
-                            (e.target as HTMLElement).style.boxShadow = '0 4px 12px rgba(102, 126, 234, 0.4)';
-                        }
-                    }}
-                    onMouseLeave={(e) => {
-                        if (!isGenerating) {
-                            (e.target as HTMLElement).style.transform = 'translateY(0)';
-                            (e.target as HTMLElement).style.boxShadow = '0 2px 8px rgba(102, 126, 234, 0.3)';
-                        }
-                    }}
-                >
-                    {isGenerating ? (
-                        <>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                            </svg>
-                            <span>Improving...</span>
-                        </>
-                    ) : (
-                        <>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                            </svg>
-                            <span>AI Magic</span>
-                        </>
-                    )}
-                </button>
-            </div>
-
-            {/* Error Message */}
-            {error && (
-                <div style={{
-                    marginBottom: '12px',
-                    padding: '10px 12px',
-                    background: '#fee2e2',
-                    border: '1px solid #fecaca',
-                    borderRadius: '8px',
-                    fontSize: '13px',
-                    color: '#dc2626',
-                }}>
-                    {error}
-                </div>
-            )}
-
             <textarea
                 value={summary}
                 onChange={(e) => handleChange(e.target.value)}
@@ -511,31 +470,6 @@ const SummaryForm: React.FC = () => {
                 placeholder="Write a brief professional summary highlighting your key skills, experience, and career objectives..."
                 onFocus={handleFocus}
                 onBlur={handleBlur}
-            />
-
-            {/* Spin animation */}
-            <style>
-                {`
-                    @keyframes spin {
-                        from { transform: rotate(0deg); }
-                        to { transform: rotate(360deg); }
-                    }
-                `}
-            </style>
-
-            <AiInstructionModal
-                isOpen={isAiModalOpen}
-                title="AI Magic"
-                isSubmitting={isGenerating}
-                onClose={() => setIsAiModalOpen(false)}
-                onUseDefault={async () => {
-                    setIsAiModalOpen(false);
-                    await handleAIMagic();
-                }}
-                onAskAi={async (instruction) => {
-                    setIsAiModalOpen(false);
-                    await handleAIMagic(instruction);
-                }}
             />
         </div>
     );
@@ -561,6 +495,7 @@ const SectionForm: React.FC<SectionFormProps> = ({ sectionType, defaultOpen = tr
                 title="Summary"
                 icon={<SummaryIcon />}
                 defaultOpen={defaultOpen}
+                headerRight={<SummaryAiButton />}
             >
                 <SummaryForm />
             </CollapsibleSection>

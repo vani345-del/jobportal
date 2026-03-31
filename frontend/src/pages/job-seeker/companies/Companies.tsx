@@ -420,6 +420,7 @@ const FeaturedCarousel: React.FC<FeaturedCarouselProps> = ({ companies }) => {
 
 const Companies = () => {
     const dispatch = useDispatch<AppDispatch>();
+    const profileId = useSelector((state: RootState) => state.user.profile?.id);
     const {
         companies,
         featuredCompanies,
@@ -434,12 +435,48 @@ const Companies = () => {
         sortBy,
     } = useSelector((state: RootState) => state.companies);
 
+    const hasRefetchedForProfile = useRef(false);
+
     // Load featured companies and industries on mount
     useEffect(() => {
         dispatch(fetchFeaturedCompanies({ limit: 6 }));
         dispatch(fetchIndustries());
         dispatch(fetchCompanies({ page: 1, limit: 12, sortBy: 'recent' }));
     }, [dispatch]);
+
+    useEffect(() => {
+        if (!profileId || hasRefetchedForProfile.current) return;
+        if (status === 'loading') return;
+        if (companies.length > 0) {
+            hasRefetchedForProfile.current = true;
+            return;
+        }
+
+        hasRefetchedForProfile.current = true;
+        dispatch(fetchCompanies({
+            page: pagination.page || 1,
+            limit: pagination.limit || 12,
+            searchQuery: searchQuery || undefined,
+            industry: selectedIndustry || undefined,
+            location: locationQuery || undefined,
+            jobTitle: jobTitleQuery || undefined,
+            jobDomains: selectedJobFunctions.length ? selectedJobFunctions : undefined,
+            sortBy,
+        }));
+    }, [
+        profileId,
+        status,
+        companies.length,
+        pagination.page,
+        pagination.limit,
+        searchQuery,
+        selectedIndustry,
+        locationQuery,
+        jobTitleQuery,
+        selectedJobFunctions,
+        sortBy,
+        dispatch,
+    ]);
 
     // Unified filter change handler
     const handleFilterChange = (params: {

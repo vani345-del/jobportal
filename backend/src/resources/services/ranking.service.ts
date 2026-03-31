@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { Post } from '../entities/post.entity';
 import { ListPost } from '../entities/list-post.entity';
 import { ListItem } from '../entities/list-item.entity';
@@ -21,7 +22,25 @@ export class RankingService {
     @InjectRepository(PostTerm) private postTermRepo: Repository<PostTerm>,
     @InjectRepository(Term) private termRepo: Repository<Term>,
     @InjectRepository(Taxonomy) private taxonomyRepo: Repository<Taxonomy>,
+    @InjectDataSource() private dataSource: DataSource,
   ) { }
+
+  private async enrichItemsWithCompanyData(items: ListItem[]): Promise<(ListItem & { companyData: any })[]> {
+    const companyIds = items.map(i => i.companyId).filter(Boolean) as number[];
+    if (companyIds.length === 0) return items.map(i => ({ ...i, companyData: null }));
+
+    const companies: any[] = await this.dataSource.query(
+      `SELECT id, company_name, logo_url, about_company, company_size, website, career_page, image_urls, company_type
+       FROM api.companies WHERE id = ANY($1::bigint[])`,
+      [companyIds],
+    );
+
+    const map = new Map<number, any>(companies.map(c => [Number(c.id), c]));
+    return items.map(item => ({
+      ...item,
+      companyData: item.companyId ? (map.get(Number(item.companyId)) ?? null) : null,
+    }));
+  }
 
   private async getOrCreateTerm(slug: string, taxonomyCode: string): Promise<Term> {
     const existing = await this.termRepo.findOne({ where: { slug } });
@@ -84,10 +103,13 @@ export class RankingService {
         slug,
         excerpt: dto.excerpt ?? null,
         thumbnailUrl: dto.thumbnailUrl ?? null,
+        contentHtml: dto.contentHtml ?? null,
         postType: 'ranking',
         status: dto.status ?? 'draft',
         enableComments: dto.enableComments ?? true,
         publishedAt: dto.status === 'published' ? new Date() : null,
+        pdfUrl: dto.pdfUrl ?? null,
+        pdfLabel: dto.pdfLabel ?? null,
       }),
     );
 
@@ -115,7 +137,10 @@ export class RankingService {
     if (dto.slug !== undefined) post.slug = dto.slug;
     if (dto.excerpt !== undefined) post.excerpt = dto.excerpt ?? null;
     if (dto.thumbnailUrl !== undefined) post.thumbnailUrl = dto.thumbnailUrl ?? null;
+    if (dto.contentHtml !== undefined) post.contentHtml = dto.contentHtml ?? null;
     if (dto.enableComments !== undefined) post.enableComments = dto.enableComments;
+    if (dto.pdfUrl !== undefined) (post as any).pdfUrl = dto.pdfUrl ?? null;
+    if (dto.pdfLabel !== undefined) (post as any).pdfLabel = dto.pdfLabel ?? null;
     if (dto.status !== undefined) {
       post.status = dto.status;
       if (dto.status === 'published' && !post.publishedAt) post.publishedAt = new Date();
@@ -168,7 +193,7 @@ export class RankingService {
     return this.listItemRepo.save(items);
   }
 
-  async getRankingWithItems(postId: number): Promise<{ post: Post; items: ListItem[] }> {
+  async getRankingWithItems(postId: number): Promise<{ post: Post; items: any[] }> {
     const post = await this.postRepo.findOne({
       where: { id: postId },
       relations: ['author', 'postTerms', 'postTerms.term', 'postTerms.term.taxonomy'],
@@ -183,10 +208,11 @@ export class RankingService {
       order: { position: 'ASC' },
     });
 
-    return { post, items };
+    const enriched = await this.enrichItemsWithCompanyData(items);
+    return { post, items: enriched };
   }
 
-  async getRankingBySlug(slug: string): Promise<{ post: Post; items: ListItem[] }> {
+  async getRankingBySlug(slug: string): Promise<{ post: Post; items: any[] }> {
     const post = await this.postRepo.findOne({
       where: { slug, postType: 'ranking', status: 'published' },
       relations: ['author', 'postTerms', 'postTerms.term'],

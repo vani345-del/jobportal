@@ -148,6 +148,7 @@ const EditorPanel: React.FC = () => {
     const hiddenSections = useSelector(selectHiddenSections);
     const sectionOrder = useSelector(selectSectionOrder);
     const [draggingKey, setDraggingKey] = useState<string | null>(null);
+    const [dragOverKey, setDragOverKey] = useState<string | null>(null);
 
     const handleHide = (key: string) => dispatch(hideSection(key));
     const handleShow = (key: string) => dispatch(showSection(key));
@@ -196,22 +197,34 @@ const EditorPanel: React.FC = () => {
             <div
                 key={key}
                 draggable
-                onDragStart={() => setDraggingKey(key)}
-                onDragEnd={() => setDraggingKey(null)}
-                onDragOver={(e) => e.preventDefault()}
+                onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; setDraggingKey(key); }}
+                onDragEnd={() => { setDraggingKey(null); setDragOverKey(null); }}
+                onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (dragOverKey !== key) setDragOverKey(key); }}
+                onDragEnter={(e) => { e.preventDefault(); setDragOverKey(key); }}
+                onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOverKey(null); }}
                 onDrop={(e) => {
                     e.preventDefault();
-                    if (draggingKey) {
+                    if (draggingKey && draggingKey !== key) {
                         handleReorder(draggingKey, key);
                     }
                     setDraggingKey(null);
+                    setDragOverKey(null);
                 }}
                 style={{
-                    border: draggingKey === key ? '1px dashed #10B981' : '1px dashed transparent',
+                    border: dragOverKey === key && draggingKey !== key
+                        ? '2px dashed #10B981'
+                        : draggingKey === key
+                            ? '2px dashed #6b7280'
+                            : '2px dashed transparent',
                     borderRadius: '10px',
                     padding: '4px 6px 0',
                     marginBottom: '8px',
-                    transition: 'border-color 0.15s ease',
+                    transition: 'border-color 0.15s ease, opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease',
+                    opacity: draggingKey === key ? 0.45 : 1,
+                    transform: dragOverKey === key && draggingKey !== key ? 'translateY(-2px)' : 'none',
+                    boxShadow: dragOverKey === key && draggingKey !== key ? '0 4px 16px rgba(16,185,129,0.18)' : 'none',
+                    background: dragOverKey === key && draggingKey !== key ? 'rgba(16,185,129,0.04)' : 'transparent',
+                    position: 'relative',
                 }}
             >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2px' }}>

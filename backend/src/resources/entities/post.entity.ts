@@ -16,6 +16,7 @@ import { ListPost } from './list-post.entity';
 
 export type PostType = 'article' | 'ranking' | 'interview';
 export type PostStatus = 'draft' | 'published' | 'archived' | 'Draft' | 'Published';
+export type PostSubscriptionPlan = 'free' | 'basic' | 'pro';
 
 @Entity('posts', { schema: 'cp' })
 export class Post {
@@ -67,6 +68,9 @@ export class Post {
   @Column({ name: 'share_count', type: 'bigint', default: 0, nullable: true })
   shareCount: number;
 
+  @Column({ name: 'subscription_plan', type: 'varchar', length: 20, nullable: true, default: 'free' })
+  subscriptionPlan: PostSubscriptionPlan | null;
+
   @Column({ name: 'access_level_id', type: 'integer', nullable: true })
   accessLevelId: number | null;
 
@@ -87,6 +91,12 @@ export class Post {
 
   @Column({ name: 'published_at', type: 'timestamp', nullable: true })
   publishedAt: Date | null;
+
+  @Column({ name: 'pdf_url', type: 'text', nullable: true })
+  pdfUrl: string | null;
+
+  @Column({ name: 'pdf_label', type: 'varchar', length: 255, nullable: true })
+  pdfLabel: string | null;
 
   @CreateDateColumn({ name: 'created_on', type: 'timestamp' })
   createdOn: Date;

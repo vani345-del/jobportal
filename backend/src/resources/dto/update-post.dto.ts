@@ -39,6 +39,10 @@ export class UpdatePostDto {
   enableComments?: boolean;
 
   @IsOptional()
+  @IsIn(['free', 'basic', 'pro'])
+  subscriptionPlan?: 'free' | 'basic' | 'pro';
+
+  @IsOptional()
   @IsInt()
   year?: number;
 
@@ -60,4 +64,13 @@ export class UpdatePostDto {
   @IsArray()
   @IsString({ each: true })
   tagSlugs?: string[];
+
+  @IsOptional()
+  @IsString()
+  pdfUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  pdfLabel?: string;
 }

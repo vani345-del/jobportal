@@ -107,22 +107,23 @@ const MyVaultPage: React.FC = () => {
             <DashboardNavbar />
 
             <main className="max-w-[1400px] xl:max-w-[1680px] mx-auto px-4 lg:px-8 py-8">
-                <button
-                    onClick={() => navigate('/dashboard')}
-                    className="flex items-center gap-1 text-sm font-semibold text-gray-700 hover:text-gray-900"
-                >
-                    <ChevronLeft size={18} /> Back to Dashboard
-                </button>
-
-                <div className="mt-4 mb-6">
-                    <h1 className="text-4xl font-extrabold text-gray-900">My Vault</h1>
-                    <p className="text-sm text-gray-500 mt-1">Manage your resumes and cover letters in one place.</p>
+                <div className="relative mb-3 flex items-center justify-center min-h-10">
+                    <button
+                        onClick={() => navigate('/dashboard')}
+                        className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center gap-1 text-sm font-semibold text-gray-700 hover:text-gray-900"
+                    >
+                        <ChevronLeft size={18} /> Back to Dashboard
+                    </button>
+                    <div className="text-center">
+                        <h1 className="text-4xl font-extrabold text-gray-900">My Vault</h1>
+                        <p className="text-sm text-gray-500 mt-1">Manage your resumes and cover letters in one place.</p>
+                    </div>
                 </div>
 
                 <section className="bg-white/75 border border-gray-200 rounded-2xl p-4 md:p-6">
                     <div className="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-5">
                         <aside className="bg-white border border-gray-200 rounded-xl p-3">
-                            <p className="text-lg font-bold text-gray-800 mb-3">Our folder</p>
+                            <p className="text-lg font-bold text-gray-800 mb-3">Your Folder</p>
                             <div className="space-y-2">
                                 {folders.map((item) => {
                                     const active = filter === item.key;
