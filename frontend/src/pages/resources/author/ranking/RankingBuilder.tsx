@@ -9,7 +9,7 @@ import {
   fetchAuthorRankingById,
   type CreateRankingPayload, type RankingItemPayload,
 } from '../../services/authorService';
-import { uploadPostVideo, uploadPostFile } from '../../services/cloudinaryService';
+import { uploadPostFile } from '../../services/cloudinaryService';
 import {
   GripVertical, ArrowUp, ArrowDown, X, Search,
   Plus, Building2, Loader, FileText,
@@ -85,8 +85,6 @@ export default function RankingBuilder() {
   const [thumbnailPreview, setThumbnailPreview] = useState('');
   const [error, setError] = useState('');
   const [loadingEdit, setLoadingEdit] = useState(!!editId);
-  const [_insertingVideo, setInsertingVideo] = useState(false);
-  const [_insertingFile, _setInsertingFile] = useState(false);
   const [pdfUrl, setPdfUrl] = useState('');
   const [pdfLabel, setPdfLabel] = useState('');
   const [pdfFileName, setPdfFileName] = useState('');
@@ -95,9 +93,6 @@ export default function RankingBuilder() {
   const [loadedRankingContent, setLoadedRankingContent] = useState<string>('');
 
   const contentEditorRef = useRef<HTMLDivElement>(null);
-  const _inlineVideoRef = useRef<HTMLInputElement>(null);
-  const _inlineFileRef = useRef<HTMLInputElement>(null);
-
   const searchRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -335,43 +330,6 @@ export default function RankingBuilder() {
       setUploading(false);
       URL.revokeObjectURL(localPreview);
     }
-  };
-
-  const _handleInlineVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setInsertingVideo(true);
-    showToast('Uploading video…', 'info');
-    try {
-      const url = await uploadPostVideo(file, form.title);
-      contentEditorRef.current?.focus();
-      document.execCommand('insertHTML', false,
-        `<video controls src="${url}" style="max-width:100%;width:100%;border-radius:8px;margin:12px 0;display:block;">Your browser does not support the video tag.</video>`);
-      showToast('Video inserted successfully!', 'success');
-    } catch {
-      setError('Video upload failed');
-      showToast('Video upload failed', 'error');
-    }
-    setInsertingVideo(false);
-    e.target.value = '';
-  };
-
-  const _handleInlineFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    showToast('Uploading file…', 'info');
-    try {
-      const { downloadUrl, filename } = await uploadPostFile(file, form.title);
-      const escapedName = filename.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      contentEditorRef.current?.focus();
-      document.execCommand('insertHTML', false,
-        `<div data-type="attachment" contenteditable="false" style="display:flex;align-items:center;gap:12px;padding:14px 18px;background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:10px;margin:14px 0;"><svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#059669' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/><polyline points='10 9 9 9 8 9'/></svg><span style="font-size:13px;font-weight:600;color:#374151;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapedName}</span><a href="${downloadUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:5px;padding:7px 15px;background:#059669;color:white;border-radius:7px;font-size:12px;font-weight:700;text-decoration:none;flex-shrink:0;">&#8595; Download</a></div>`);
-      showToast('File attached successfully!', 'success');
-    } catch {
-      setError('File upload failed');
-      showToast('File upload failed', 'error');
-    }
-    e.target.value = '';
   };
 
   const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
