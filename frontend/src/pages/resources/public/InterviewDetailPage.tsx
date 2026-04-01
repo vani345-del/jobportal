@@ -77,6 +77,43 @@ function getSectionHtml(html: string, sections: Section[], idx: number): string 
   return html.substring(tagStart, endPos);
 }
 
+function stripEditorUI(html: string): string {
+  if (!html || typeof DOMParser === 'undefined') return html;
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  doc.querySelectorAll('[data-media-header], [data-delete-btn]').forEach((el) => el.remove());
+  doc.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
+  return doc.body.innerHTML;
+}
+
+function splitPreviewContent(html?: string | null): { leadHtml: string | null; remainingHtml: string | null } {
+  if (!html) {
+    return { leadHtml: null, remainingHtml: null };
+  }
+
+  if (typeof DOMParser === 'undefined') {
+    return { leadHtml: html, remainingHtml: null };
+  }
+
+  const parser = new DOMParser();
+  const parsed = parser.parseFromString(`<body>${html}</body>`, 'text/html');
+  const body = parsed.body;
+  const leadElement = Array.from(body.children).find((element) => {
+    return element.tagName.toLowerCase() === 'p' && element.textContent?.trim();
+  }) ?? Array.from(body.children).find((element) => element.textContent?.trim());
+
+  if (!leadElement) {
+    return { leadHtml: html, remainingHtml: null };
+  }
+
+  const leadHtml = leadElement.outerHTML;
+  leadElement.remove();
+
+  return {
+    leadHtml,
+    remainingHtml: body.innerHTML.trim() || null,
+  };
+}
+
 // ── Prose classes ─────────────────────────────────────────────────────────
 const PROSE = [
   'prose prose-sm max-w-none text-gray-700',
@@ -593,7 +630,6 @@ export default function InterviewDetailPage() {
   const [carouselOffset, setCarouselOffset] = useState(0);
 
   const isFullAccess = access?.mode === 'full';
-  const isPreviewAccess = access?.mode === 'preview';
   const isLockedAccess = access?.mode === 'locked';
 
   const contentRef = useRef<HTMLDivElement>(null);
@@ -607,6 +643,15 @@ export default function InterviewDetailPage() {
   const previewChapterHtml = useMemo(
     () => getSectionHtml(processedHtml, sections, 0),
     [processedHtml, sections],
+  );
+
+  const previewChapterContent = useMemo(
+    () => splitPreviewContent(previewChapterHtml),
+    [previewChapterHtml],
+  );
+
+  const hasPreviewChapterRemainder = Boolean(
+    previewChapterContent.remainingHtml?.replace(/<[^>]+>/g, ' ').trim(),
   );
 
   useEffect(() => {
@@ -817,31 +862,6 @@ export default function InterviewDetailPage() {
 
   const chapCount = sections.length;
 
-  if (isLockedAccess) {
-    return (
-      <div className="min-h-screen bg-[#F3F1E4]">
-        <DashboardNavbar />
-
-        <div className="max-w-295 mx-auto px-4 sm:px-6 lg:px-8 py-10">
-          <div className="max-w-4xl">
-            <h1 className="mb-8 text-center text-[clamp(1.95rem,5vw,3.35rem)] font-extrabold leading-[1.06] tracking-[-0.035em] text-gray-900 lg:text-left">
-              {post.title}
-            </h1>
-          </div>
-
-          <div className="-mx-4 sm:-mx-6 lg:-mx-8 mt-8">
-            <ArticleAccessCard
-              variant="pro"
-              userName={userFirstName}
-              authorName={post.author ? `${post.author.first_name} ${post.author.last_name}`.trim() : undefined}
-              onUpgrade={() => window.location.assign(isSignedIn ? '/pricing' : '/login')}
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-[#F3F1E4]">
       <DashboardNavbar />
@@ -1013,21 +1033,21 @@ export default function InterviewDetailPage() {
               <div className="flex items-center justify-between mb-4">
                 <button
                   onClick={() => selectChapter(Math.max(0, activeChapterIdx - 1))}
-                  disabled={activeChapterIdx === 0 || isPreviewAccess}
+                  disabled={activeChapterIdx === 0 || !isFullAccess}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-30 transition"
                 >
                   <ChevronLeft size={13} /> Prev
                 </button>
                 <span className="text-xs text-gray-400 font-medium">
-                  {isPreviewAccess ? 'Preview Chapter' : `Chapter ${activeChapterIdx + 1} of ${sections.length}`}
+                  {isFullAccess ? `Chapter ${activeChapterIdx + 1} of ${sections.length}` : 'Preview Chapter'}
                 </span>
                 <button
                   onClick={() => {
-                    if (isPreviewAccess) return;
+                    if (!isFullAccess) return;
                     if (activeChapterIdx < sections.length - 1) selectChapter(activeChapterIdx + 1);
                     else if (isFullAccess) setViewMode('mcq');
                   }}
-                  disabled={sections.length === 0 || isPreviewAccess}
+                  disabled={sections.length === 0 || !isFullAccess}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-30 transition"
                 >
                   {activeChapterIdx < sections.length - 1 ? 'Next' : 'Take Quiz'} <ChevronRight size={13} />
@@ -1036,13 +1056,37 @@ export default function InterviewDetailPage() {
 
               {/* Active chapter content */}
               <div ref={contentRef} className="mb-6">
-                <div className={PROSE} dangerouslySetInnerHTML={{ __html: isPreviewAccess ? previewChapterHtml : activeChapterHtml }} />
+                {!isFullAccess ? (
+                  <>
+                    <div className={PROSE}>
+                      <div dangerouslySetInnerHTML={{ __html: stripEditorUI(previewChapterContent.leadHtml ?? previewChapterHtml) }} />
+                    </div>
+                    <div className="relative mt-1 overflow-hidden">
+                      <div className="pointer-events-none max-h-36 overflow-hidden opacity-50 blur-sm">
+                        {hasPreviewChapterRemainder ? (
+                          <div className={PROSE}>
+                            <div dangerouslySetInnerHTML={{ __html: stripEditorUI(previewChapterContent.remainingHtml ?? '') }} />
+                          </div>
+                        ) : (
+                          <div className="space-y-3 pt-2">
+                            <div className="h-4 rounded-full bg-[#b5b09a]" />
+                            <div className="h-4 w-11/12 rounded-full bg-[#b5b09a]" />
+                            <div className="h-4 w-4/5 rounded-full bg-[#b5b09a]" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="absolute inset-x-0 bottom-0 h-14 bg-linear-to-t from-[#F3F1E4] to-transparent" />
+                    </div>
+                  </>
+                ) : (
+                  <div className={PROSE} dangerouslySetInnerHTML={{ __html: activeChapterHtml }} />
+                )}
               </div>
 
-              {isPreviewAccess && (
+              {!isFullAccess && (
                 <div className="-mx-4 sm:-mx-6 lg:-mx-8 mt-2 mb-6">
                   <ArticleAccessCard
-                    variant="basic"
+                    variant={isLockedAccess ? 'pro' : 'basic'}
                     userName={userFirstName}
                     authorName={post.author ? `${post.author.first_name} ${post.author.last_name}`.trim() : undefined}
                     onUpgrade={() => window.location.assign(isSignedIn ? '/pricing' : '/login')}
@@ -1061,19 +1105,22 @@ export default function InterviewDetailPage() {
               {/* Prev / Next footer */}
               <div className="flex items-center justify-between mt-4">
                 <button
-                  onClick={() => selectChapter(Math.max(0, activeChapterIdx - 1))}
-                  disabled={activeChapterIdx === 0 || isPreviewAccess}
+                  onClick={() => {
+                    if (!isFullAccess) return;
+                    selectChapter(Math.max(0, activeChapterIdx - 1));
+                  }}
+                  disabled={activeChapterIdx === 0 || !isFullAccess}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-30 transition"
                 >
                   <ChevronLeft size={14} /> Previous Chapter
                 </button>
                 <button
                   onClick={() => {
-                    if (isPreviewAccess) return;
+                    if (!isFullAccess) return;
                     if (activeChapterIdx < sections.length - 1) selectChapter(activeChapterIdx + 1);
                     else if (isFullAccess) setViewMode('mcq');
                   }}
-                  disabled={sections.length === 0 || isPreviewAccess}
+                  disabled={sections.length === 0 || !isFullAccess}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-panda-green text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-30 transition"
                 >
                   {activeChapterIdx < sections.length - 1 ? 'Next Chapter' : 'Take the Quiz'} <ChevronRight size={14} />

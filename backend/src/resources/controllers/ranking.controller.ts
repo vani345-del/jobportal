@@ -78,9 +78,7 @@ export class RankingController {
 
       const items = access.mode === 'full'
         ? result.items
-        : access.mode === 'preview'
-          ? result.items.slice(0, 2)
-          : [];
+        : result.items.slice(0, 2);
 
       if (access.mode !== 'full') {
         res.setHeader('X-Robots-Tag', 'noindex, noarchive, nosnippet');

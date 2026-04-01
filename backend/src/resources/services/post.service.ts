@@ -264,9 +264,9 @@ export class PostService {
     }
 
     redacted.contentJson = null;
-    redacted.contentHtml = access.mode === 'preview'
-      ? this.buildPreviewHtml(post.contentHtml)
-      : null;
+    // Keep all non-full access responses to a short snippet so UI can show
+    // a real-content preview before the upgrade wall (basic/pro).
+    redacted.contentHtml = this.buildPreviewHtml(post.contentHtml);
 
     return redacted;
   }

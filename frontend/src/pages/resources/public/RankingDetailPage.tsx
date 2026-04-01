@@ -60,7 +60,6 @@ interface RankingDetail {
   contentHtml?: string | null;
 }
 
-
 function CompanyRankingCard({ item }: { item: RankingItem }) {
   const navigate = useNavigate();
   const companyUrl = item.companyId ? `/companies/${encodeId(item.companyId)}` : '#';
@@ -343,29 +342,92 @@ export default function RankingDetailPage() {
     : (ranking.items ?? []);
   const firstChunk = isPreviewAccess ? displayedItems : displayedItems.slice(0, 4);
   const secondChunk = isPreviewAccess ? [] : displayedItems.slice(4);
+  const lockedPreviewItems = (ranking.items ?? []).slice(0, 2);
 
   if (isLockedAccess) {
     return (
       <div className="min-h-screen bg-[#F3F1E4]">
         <DashboardNavbar />
 
-        <div className="max-w-295 mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <main className="max-w-340 mx-auto px-4 sm:px-8 pt-28 pb-4">
           <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.15em] text-gray-400 mb-8">
             <Link to="/resources" className="hover:text-gray-600 transition-colors">Resources</Link>
             <ChevronDown size={10} className="-rotate-90" />
             <span className="text-panda-green">{ranking.title}</span>
           </div>
 
-          <div className="mx-auto max-w-4xl">
-            <h1 className="mb-8 text-center text-[clamp(1.95rem,5vw,3.35rem)] font-extrabold leading-[1.06] tracking-[-0.035em] text-gray-900 lg:text-left">
-              {ranking.title}
+          <div className="mb-12 max-w-5xl">
+            <h1 className="text-3xl lg:text-5xl font-black text-gray-900 leading-[1.1] mb-4">
+              Explore the {ranking.title} hiring <br />
+              now and <span className="text-panda-green decoration-amber-300 underline underline-offset-8">H1B Sponsorship Data</span> opportunities
             </h1>
+            {ranking.authorName && (
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-semibold text-gray-600">{ranking.authorName}</span>
+                <span className="text-xs text-gray-400">{followersCount.toLocaleString()} followers</span>
+                {isSignedIn && ranking.authorId && (
+                  <button
+                    onClick={handleFollow}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition ${following ? 'bg-gray-100 text-gray-600 border-gray-200' : 'bg-panda-green text-white border-panda-green hover:bg-emerald-700'}`}
+                  >
+                    <UserPlus size={11} /> {following ? 'Following' : 'Follow'}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="-mx-4 sm:-mx-6 lg:-mx-8 mt-8">
+          <div className="bg-panda-green rounded-2xl p-8 lg:p-10 mb-16 relative overflow-hidden text-white shadow-2xl shadow-green-900/10">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
+
+            <h2 className="text-3xl lg:text-4xl font-black mb-3">{ranking.title}</h2>
+            <p className="text-emerald-50/80 mb-10 text-sm font-medium">Discover companies <span className="text-white font-black">actively sponsoring H1B visas</span> with detailed filing statistics</p>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 max-w-4xl">
+              <div className="bg-white rounded-xl py-3 px-5 flex items-center justify-between shadow-lg group cursor-pointer hover:bg-emerald-50 transition-colors">
+                <div className="flex flex-col">
+                  <span className="text-[9px] font-black uppercase text-gray-400 tracking-widest mb-0.5">Country</span>
+                  <span className="text-gray-800 text-sm font-black">India</span>
+                </div>
+                <ChevronDown size={16} className="text-panda-green" />
+              </div>
+
+              <div className="bg-white rounded-xl py-3 px-5 flex items-center justify-between shadow-lg group cursor-pointer hover:bg-emerald-50 transition-colors">
+                <div className="flex flex-col">
+                  <span className="text-[9px] font-black uppercase text-gray-400 tracking-widest mb-0.5">Filings</span>
+                  <span className="text-gray-800 text-sm font-black">Most Filings</span>
+                </div>
+                <ChevronDown size={16} className="text-gray-400" />
+              </div>
+
+              <div className="bg-white rounded-xl py-3 px-5 flex items-center justify-between shadow-lg group cursor-pointer hover:bg-emerald-50 transition-colors">
+                <div className="flex flex-col">
+                  <span className="text-[9px] font-black uppercase text-gray-400 tracking-widest mb-0.5">Category</span>
+                  <span className="text-gray-800 text-sm font-black">Filter by Area</span>
+                </div>
+                <ChevronDown size={16} className="text-gray-400" />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 mb-10">
+            <h2 className="text-2xl font-black text-gray-900 uppercase tracking-tight">{ranking.title}</h2>
+            {lockedPreviewItems.length > 0 && (
+              <span className="text-gray-400 font-bold text-xl">({lockedPreviewItems.length})</span>
+            )}
+          </div>
+
+          <div className="max-w-7xl">
+            {lockedPreviewItems.map((item) => (
+              <CompanyRankingCard key={`locked-${item.position}`} item={item} />
+            ))}
+          </div>
+
+          <div className="-mx-4 sm:-mx-8 mt-8">
             <ArticleAccessCard variant="pro" userName={userFirstName} authorName={ranking.authorName} onUpgrade={() => window.location.assign(isSignedIn ? '/pricing' : '/login')} />
           </div>
-        </div>
+
+        </main>
 
         <Footer />
       </div>
