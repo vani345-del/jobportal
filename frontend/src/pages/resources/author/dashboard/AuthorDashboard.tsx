@@ -90,6 +90,7 @@ export default function AuthorDashboard() {
   const [loading, setLoading] = useState(true);
   const [postsPage, setPostsPage] = useState(1);
   const [selectedPostId, setSelectedPostId] = useState<number | null>(null);
+  const [daysFilter, setDaysFilter] = useState<7 | 30 | 90 | 180 | 365 | 0>(30);
   const [postDropdownOpen, setPostDropdownOpen] = useState(false);
   const postDropdownRef = useRef<HTMLDivElement>(null);
   const limit = 5;
@@ -102,7 +103,7 @@ export default function AuthorDashboard() {
           const [m, postsRes, viewStats] = await Promise.all([
             fetchAuthorDashboard(token),
             fetchAuthorPosts({ page: postsPage, limit }, token),
-            fetchAuthorPostViews(token),
+            fetchAuthorPostViews(token, daysFilter || undefined),
           ]);
           setMetrics(m);
           setRecentPosts(postsRes.data ?? []);
@@ -111,7 +112,13 @@ export default function AuthorDashboard() {
       } catch { /* ignore */ }
       setLoading(false);
     })();
-  }, [getToken, postsPage]);
+  }, [getToken, postsPage, daysFilter]);
+
+  useEffect(() => {
+    if (!selectedPostId) return;
+    if (postViewStats.some((p) => p.id === selectedPostId)) return;
+    setSelectedPostId(null);
+  }, [postViewStats, selectedPostId]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -139,6 +146,8 @@ export default function AuthorDashboard() {
   const selectedPostTitle = selectedPostId
     ? postViewStats.find(p => p.id === selectedPostId)?.title ?? 'All Posts'
     : 'All Posts';
+
+  const filteredViewsTotal = postViewStats.reduce((sum, post) => sum + Number(post.viewCount ?? 0), 0);
 
   const statCards = [
     {
@@ -236,6 +245,23 @@ export default function AuthorDashboard() {
                   <ChevronDown size={12} className="text-gray-400" />
                 </div>
 
+                {/* Day-wise filter */}
+                <div className="relative">
+                  <select
+                    value={String(daysFilter)}
+                    onChange={(e) => setDaysFilter(Number(e.target.value) as 7 | 30 | 90 | 180 | 365 | 0)}
+                    className="appearance-none pl-3 pr-8 py-1.5 border border-gray-200 bg-gray-50 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-100 transition cursor-pointer"
+                  >
+                    <option value="7">Last 7 days</option>
+                    <option value="30">Last 30 days</option>
+                    <option value="90">Last 90 days</option>
+                    <option value="180">Last 180 days</option>
+                    <option value="365">Last 365 days</option>
+                    <option value="0">All time</option>
+                  </select>
+                  <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                </div>
+
                 {/* Post selector dropdown */}
                 <div className="relative" ref={postDropdownRef}>
                   <button
@@ -297,7 +323,9 @@ export default function AuthorDashboard() {
               <WorkflowTrendsChart postStats={postViewStats} selectedPostId={selectedPostId} loading={loading} />
             </div>
             <p className="text-[10px] text-gray-400 mt-2 text-center">
-              {postViewStats.length > 0 ? `Showing ${Math.min(postViewStats.length, 20)} posts — total ${fmtNum(metrics?.totalViews ?? 0)} views` : ''}
+              {postViewStats.length > 0
+                ? `Showing ${Math.min(postViewStats.length, 20)} posts${daysFilter ? ` — last ${daysFilter} days` : ' — all time'} — total ${fmtNum(filteredViewsTotal)} views`
+                : ''}
             </p>
           </div>
 

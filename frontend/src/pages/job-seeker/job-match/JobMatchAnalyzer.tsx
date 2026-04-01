@@ -435,7 +435,7 @@ export const JobMatchAnalyzer: React.FC = () => {
                                                 <option value="">— Select a resume —</option>
                                                 {resumes.map(r => (
                                                     <option key={r.id} value={r.id}>
-                                                        {r.file_name || r.headline || `Resume v${r.version}`}
+                                                        {r.is_default ? '[Default] ' : ''}{r.file_name || r.headline || `Resume v${r.version}`}
                                                     </option>
                                                 ))}
                                             </select>

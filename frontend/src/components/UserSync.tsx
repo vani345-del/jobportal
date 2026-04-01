@@ -45,6 +45,14 @@ export default function UserSync() {
 
                     const token = await getToken();
 
+                    const browserTimeZone = (() => {
+                        try {
+                            return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+                        } catch {
+                            return '';
+                        }
+                    })();
+
                     // Read referral code from localStorage (set by ReferralTracker)
                     let referralCode: string | null = null;
                     try {
@@ -53,7 +61,10 @@ export default function UserSync() {
 
                     const response = await axios.post<SyncResponse>(
                         `${API_BASE_URL}/api/auth/sync`,
-                        { referralCode }, // Pass referral code in body as fallback to cookie
+                        {
+                            referralCode,
+                            timeZone: browserTimeZone,
+                        }, // Pass referral + timezone in body (timezone used for both email and social registration sync)
                         {
                             headers: {
                                 Authorization: `Bearer ${token}`,
@@ -124,7 +135,7 @@ export default function UserSync() {
     // Show loading overlay while syncing a new user to prevent flash of dashboard
     if (syncing && !synced) {
         return (
-            <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-gradient-to-br from-[#F3F1E4] to-[#DDFFF4]">
+            <div className="fixed inset-0 z-9999 flex flex-col items-center justify-center bg-linear-to-br from-[#F3F1E4] to-[#DDFFF4]">
                 <div className="w-8 h-8 border-2 border-[#008459] border-t-transparent rounded-full animate-spin mb-3"></div>
                 <p className="text-gray-700 font-medium text-sm">Loading...</p>
             </div>

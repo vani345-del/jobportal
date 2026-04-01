@@ -29,11 +29,11 @@ export default function WelcomeBanner() {
                         📅 Start Journey now!
                     </button>
                 </div>
-                <div className="hidden md:block absolute right-2 bottom-0 h-[120%] w-auto max-w-[30%] pointer-events-none">
+                <div className="hidden md:flex absolute inset-y-0 right-3 w-[32%] max-w-70 items-end justify-end pointer-events-none">
                     <img
                         src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770287090/3panda_yi2zla.png"
                         alt="Pandas"
-                        className="w-full h-full object-contain object-bottom"
+                        className="w-full h-full object-contain object-bottom-right"
                     />
                 </div>
             </div>

@@ -4,12 +4,13 @@ import { useAuth } from '@clerk/clerk-react';
 import type { RootState } from '../../../store';
 import { fetchReferralAnalytics, generateReferralLink, fetchReferralHistory } from '../../../store/slices/referralSlice';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
-import BillingNavigation from '../../../components/billing/BillingNavigation';
 import { Copy, Download, Share2, Wallet, Users, BarChart3, Clock, Loader2 } from 'lucide-react';
+import { useToast } from '../../../context/ToastContext';
 
 export default function ReferralsPage() {
     const dispatch = useDispatch();
     const { getToken } = useAuth();
+    const { showToast } = useToast();
     const { totalEarnings, activeReferrals, conversionRate, bonusTierProgress, referralLink, recentReferrals, linkError, linkLoading } = useSelector((state: RootState) => state.referrals) || { totalEarnings: 0, activeReferrals: 0, conversionRate: 0, bonusTierProgress: 0, referralLink: '', recentReferrals: [], linkError: null, linkLoading: false };
     const [isInitialLoading, setIsInitialLoading] = useState(true);
 
@@ -34,10 +35,17 @@ export default function ReferralsPage() {
         loadData();
     }, [dispatch, getToken]);
 
-    const handleCopyLink = () => {
-        if (referralLink) {
-            navigator.clipboard.writeText(referralLink);
-            alert('Referral link copied!');
+    const handleCopyLink = async () => {
+        if (!referralLink) {
+            showToast('Referral link is not available yet.', 'error');
+            return;
+        }
+
+        try {
+            await navigator.clipboard.writeText(referralLink);
+            showToast('Referral link copied successfully!', 'success');
+        } catch {
+            showToast('Failed to copy referral link. Please try again.', 'error');
         }
     };
 
@@ -56,8 +64,7 @@ export default function ReferralsPage() {
         <div className="min-h-screen bg-[#F3F1E4] font-[Inter,sans-serif]">
             <DashboardNavbar />
 
-            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                <BillingNavigation />
+            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8">
 
                 <div className="flex justify-between items-center mb-8">
                     <div>

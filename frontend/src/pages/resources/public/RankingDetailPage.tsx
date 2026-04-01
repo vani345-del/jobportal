@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '@clerk/clerk-react';
-import { fetchRankingBySlug, followAuthor } from '../services/resourceService';
+import { useAuth, useUser } from '@clerk/clerk-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchCurrentPlan } from '../../../store/slices/billingSlice';
+import { fetchRankingBySlug, followAuthor, type ArticleAccessState } from '../services/resourceService';
 import {
   ArrowUpRight,
   MapPin, Users, Briefcase, FileText,
@@ -11,6 +13,8 @@ import {
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import Footer from '../../../components/layout/Footer';
 import { encodeId } from '../../../utils/idEncoder';
+import { ArticleAccessCard } from './ArticleComponents';
+import type { RootState } from '../../../store';
 
 interface RankingItem {
   position: number;
@@ -180,12 +184,45 @@ function CompanyRankingCard({ item }: { item: RankingItem }) {
 }
 
 export default function RankingDetailPage() {
+  const dispatch = useDispatch();
   const { slug } = useParams<{ slug: string }>();
   const { getToken, isSignedIn } = useAuth();
+  const { user } = useUser();
+  const userFirstName = user?.firstName ?? '';
+  const currentPlanName = useSelector((state: RootState) => state.billing.currentPlan?.name?.toLowerCase() ?? null);
   const [ranking, setRanking] = useState<RankingDetail | null>(null);
+  const [access, setAccess] = useState<ArticleAccessState | null>(null);
   const [loading, setLoading] = useState(true);
   const [following, setFollowing] = useState(false);
   const [followersCount, setFollowersCount] = useState(0);
+
+  const isFullAccess = access?.mode === 'full';
+  const isPreviewAccess = access?.mode === 'preview';
+  const isLockedAccess = access?.mode === 'locked';
+
+  useEffect(() => {
+    if (!isSignedIn) return;
+
+    let cancelled = false;
+
+    const syncPlan = async () => {
+      const token = await getToken();
+      if (!token || cancelled) return;
+      await dispatch(fetchCurrentPlan(token) as any);
+    };
+
+    void syncPlan();
+
+    const handleWindowFocus = () => {
+      void syncPlan();
+    };
+
+    window.addEventListener('focus', handleWindowFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', handleWindowFocus);
+    };
+  }, [dispatch, getToken, isSignedIn]);
 
   useEffect(() => {
     if (!slug) return;
@@ -195,6 +232,7 @@ export default function RankingDetailPage() {
         const token = isSignedIn ? await getToken() : null;
         const res = await fetchRankingBySlug(slug, token ?? undefined);
         const p = res.post;
+        setAccess(res.access ?? null);
         setRanking({
           id: String(p.id),
           slug: p.slug,
@@ -220,10 +258,14 @@ export default function RankingDetailPage() {
         });
         setFollowing(res.following ?? false);
         setFollowersCount(res.followersCount ?? 0);
-      } catch (err) { console.error(err); }
+      } catch (err) {
+        console.error(err);
+        setRanking(null);
+        setAccess(null);
+      }
       setLoading(false);
     })();
-  }, [slug, isSignedIn]);
+  }, [slug, isSignedIn, getToken, currentPlanName]);
 
   // ── SEO: update page title + meta description when ranking loads ──────
   useEffect(() => {
@@ -243,6 +285,30 @@ export default function RankingDetailPage() {
       if (metaDesc) metaDesc.content = prevContent;
     };
   }, [ranking]);
+
+  useEffect(() => {
+    if (!access || access.mode === 'full') return;
+
+    let robotsMeta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    const createdMeta = !robotsMeta;
+
+    if (!robotsMeta) {
+      robotsMeta = document.createElement('meta');
+      robotsMeta.name = 'robots';
+      document.head.appendChild(robotsMeta);
+    }
+
+    const previousRobots = robotsMeta.content;
+    robotsMeta.content = 'noindex, noarchive, nosnippet';
+
+    return () => {
+      if (createdMeta) {
+        robotsMeta?.remove();
+        return;
+      }
+      robotsMeta!.content = previousRobots;
+    };
+  }, [access]);
 
   if (loading) return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -271,6 +337,40 @@ export default function RankingDetailPage() {
       setFollowersCount((c) => c + (wasFollowing ? 1 : -1));
     }
   };
+
+  const displayedItems = isPreviewAccess
+    ? (ranking.items ?? []).slice(0, 2)
+    : (ranking.items ?? []);
+  const firstChunk = isPreviewAccess ? displayedItems : displayedItems.slice(0, 4);
+  const secondChunk = isPreviewAccess ? [] : displayedItems.slice(4);
+
+  if (isLockedAccess) {
+    return (
+      <div className="min-h-screen bg-[#F3F1E4]">
+        <DashboardNavbar />
+
+        <div className="max-w-295 mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.15em] text-gray-400 mb-8">
+            <Link to="/resources" className="hover:text-gray-600 transition-colors">Resources</Link>
+            <ChevronDown size={10} className="-rotate-90" />
+            <span className="text-panda-green">{ranking.title}</span>
+          </div>
+
+          <div className="mx-auto max-w-4xl">
+            <h1 className="mb-8 text-center text-[clamp(1.95rem,5vw,3.35rem)] font-extrabold leading-[1.06] tracking-[-0.035em] text-gray-900 lg:text-left">
+              {ranking.title}
+            </h1>
+          </div>
+
+          <div className="-mx-4 sm:-mx-6 lg:-mx-8 mt-8">
+            <ArticleAccessCard variant="pro" userName={userFirstName} authorName={ranking.authorName} onUpgrade={() => window.location.assign(isSignedIn ? '/pricing' : '/login')} />
+          </div>
+        </div>
+
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F3F1E4]">
@@ -343,49 +443,62 @@ export default function RankingDetailPage() {
         {/* List Header */}
         <div className="flex items-center gap-3 mb-10">
           <h2 className="text-2xl font-black text-gray-900 uppercase tracking-tight">{ranking.title}</h2>
-          {ranking.items && ranking.items.length > 0 && (
-            <span className="text-gray-400 font-bold text-xl">({ranking.items.length})</span>
+          {displayedItems.length > 0 && (
+            <span className="text-gray-400 font-bold text-xl">({displayedItems.length})</span>
           )}
         </div>
 
         {/* Rankings List */}
         <div className="max-w-7xl">
-          {ranking.items?.slice(0, 4).map((item) => (
+          {firstChunk.map((item) => (
             <CompanyRankingCard key={item.position} item={item} />
           ))}
 
           {/* In-list ATS Banner */}
-          <div
-            className="rounded-3xl p-8 my-12 border border-[#BDE0BD]/30 flex flex-col md:flex-row items-center gap-10 shadow-sm relative overflow-hidden"
-            style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #D0EDE4 100%)' }}
-          >
-            <div className="absolute top-0 right-0 w-32 h-32 bg-panda-green/5 rounded-full blur-2xl -translate-y-1/2 translate-x-1/2" />
+          {isFullAccess && secondChunk.length > 0 && (
+            <div
+              className="rounded-3xl p-8 my-12 border border-[#BDE0BD]/30 flex flex-col md:flex-row items-center gap-10 shadow-sm relative overflow-hidden"
+              style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #D0EDE4 100%)' }}
+            >
+              <div className="absolute top-0 right-0 w-32 h-32 bg-panda-green/5 rounded-full blur-2xl -translate-y-1/2 translate-x-1/2" />
 
-            <div className="shrink-0 relative w-44 h-32 flex items-center justify-center overflow-hidden">
-              <img
-                src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772795425/Frame_1335_segzpk.png"
-                alt="ATS Score Check"
-                className="w-full h-full object-contain"
-              />
+              <div className="shrink-0 relative w-44 h-32 flex items-center justify-center overflow-hidden">
+                <img
+                  src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772795425/Frame_1335_segzpk.png"
+                  alt="ATS Score Check"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+
+              <div className="flex-1 text-center md:text-left">
+                <h3 className="text-2xl font-black text-gray-900 mb-2 leading-tight">Quickly Test your resume fit before applying <br /> to leading companies.</h3>
+                <p className="text-gray-500 text-sm font-medium">Make your professional profile stand out for recruiters and landing the roles in leading tech companies.</p>
+              </div>
+
+              <button className="px-8 py-3.5 bg-[#111827] text-white rounded-xl text-xs font-black flex items-center gap-2 hover:bg-panda-green transition-all shadow-xl shadow-gray-200">
+                <FileText size={16} /> Check ATS Score
+              </button>
             </div>
+          )}
 
-            <div className="flex-1 text-center md:text-left">
-              <h3 className="text-2xl font-black text-gray-900 mb-2 leading-tight">Quickly Test your resume fit before applying <br /> to leading companies.</h3>
-              <p className="text-gray-500 text-sm font-medium">Make your professional profile stand out for recruiters and landing the roles in leading tech companies.</p>
-            </div>
-
-            <button className="px-8 py-3.5 bg-[#111827] text-white rounded-xl text-xs font-black flex items-center gap-2 hover:bg-panda-green transition-all shadow-xl shadow-gray-200">
-              <FileText size={16} /> Check ATS Score
-            </button>
-          </div>
-
-          {ranking.items?.slice(4).map((item) => (
+          {secondChunk.map((item) => (
             <CompanyRankingCard key={item.position} item={item} />
           ))}
         </div>
 
+        {isPreviewAccess && (
+          <div className="-mx-4 sm:-mx-8 mt-2">
+            <ArticleAccessCard
+              variant="basic"
+              userName={userFirstName}
+              authorName={ranking.authorName}
+              onUpgrade={() => window.location.assign(isSignedIn ? '/pricing' : '/login')}
+            />
+          </div>
+        )}
+
         {/* Additional Content (videos, files, rich text) */}
-        {ranking.contentHtml && (
+        {ranking.contentHtml && (isFullAccess || isPreviewAccess) && (
           <div
             className="mt-16 prose prose-sm max-w-none text-gray-700 [&_video]:rounded-2xl [&_video]:shadow-sm [&_video]:my-4 [&_video]:w-full [&_video]:max-w-full [&_video]:block [&_img]:rounded-2xl [&_img]:shadow-sm [&_img]:my-4 [&_img]:max-w-full"
             dangerouslySetInnerHTML={{ __html: ranking.contentHtml }}
@@ -393,6 +506,7 @@ export default function RankingDetailPage() {
         )}
 
         {/* Footer Banner */}
+        {isFullAccess && (
         <div
           className="mt-10 border border-gray-100 rounded-[40px] p-8 md:p-12 shadow-2xl shadow-gray-200/50 flex flex-col md:flex-row items-center gap-10 relative overflow-hidden group"
           style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #CDF4FF 100%)' }}
@@ -428,6 +542,7 @@ export default function RankingDetailPage() {
             Explore Jobs Now! <ArrowUpRight size={20} />
           </button>
         </div>
+        )}
       </main>
       <Footer />
     </div>

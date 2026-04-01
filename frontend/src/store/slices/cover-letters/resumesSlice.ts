@@ -10,6 +10,8 @@ export interface Resume {
     user_id: number;
     headline: string;
     is_manual: boolean;
+    is_default?: boolean;
+    resume_origin?: 'system_placeholder' | 'user_builder' | 'user_upload' | 'ai_generated';
     template_id: number | null;
     status: 'draft' | 'saved' | 'completed' | string;
     file_name: string | null;
@@ -43,7 +45,7 @@ export const fetchResumes = createAsyncThunk(
                 headers: { Authorization: `Bearer ${token}` }
             });
             const resumes: Resume[] = response.data.data || [];
-            return resumes.filter((resume) => ['saved', 'completed'].includes(String(resume.status || '').toLowerCase()));
+            return resumes;
         } catch (error: any) {
             return rejectWithValue(
                 error.response?.data?.message || 'Failed to fetch resumes'

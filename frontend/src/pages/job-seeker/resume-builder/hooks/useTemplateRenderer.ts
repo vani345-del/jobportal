@@ -121,7 +121,7 @@ const renderExperiences = (experiences: Experience[]): string => {
             : `${formatDate(exp.start_date)} - ${formatDate(exp.end_date)}`;
 
         return `
-            <div class="experience-item">
+            <div class="experience-item" data-resume-item="experience">
                 <div class="experience-header">
                     <strong>${sanitizeUserInput(exp.role)}</strong>
                     <span class="company">${sanitizeUserInput(exp.company)}</span>
@@ -145,7 +145,7 @@ const renderEducations = (educations: Education[]): string => {
         const dateRange = start && end ? `${start} - ${end}` : start || end || '';
 
         return `
-            <div class="education-item">
+            <div class="education-item" data-resume-item="education">
                 <div class="education-header">
                     <strong>${sanitizeUserInput(edu.degree)}</strong>
                     <span class="field">${sanitizeUserInput(edu.field_of_study)}</span>
@@ -202,7 +202,7 @@ const renderSkills = (skills: StructuredSkill[]): string => {
 
         if (skillNames) {
             htmlFragments.push(`
-                <div class="skill-category-group">
+                <div class="skill-category-group" data-resume-item="skill-category">
                     <span class="skill-category-inline"><strong>${escapeHtml(category)}:</strong> ${skillNames}</span>
                 </div>
             `);
@@ -224,7 +224,7 @@ const renderProjects = (projects: Project[]): string => {
             : '';
 
         return `
-            <div class="project-item">
+            <div class="project-item" data-resume-item="project">
                 <div class="project-header">
                     <strong>${sanitizeUserInput(project.name)}</strong>
                     ${project.url ? `<a href="${sanitizeUserInput(project.url)}" class="project-link">${sanitizeUserInput(project.url)}</a>` : ''}
@@ -250,7 +250,7 @@ const renderCertifications = (certifications: Certification[]): string => {
                 : '';
 
         return `
-            <div class="certification-item">
+            <div class="certification-item" data-resume-item="certification">
                 <div class="certification-header">
                     <strong>${sanitizeUserInput(cert.name)}</strong>
                 </div>
@@ -271,7 +271,7 @@ const renderPublications = (publications: Publication[]): string => {
 
     return publications.map(pub => {
         return `
-            <div class="publication-item">
+            <div class="publication-item" data-resume-item="publication">
                 <div class="publication-header">
                     <strong>${sanitizeUserInput(pub.title)}</strong>
                 </div>
@@ -320,13 +320,20 @@ const getPreviewStyles = (selectedFont?: string): string => {
             }
             body {
                 font-family: ${fontFamily};
-                line-height: 1.6;
-                color: #333;
+                line-height: 1.4;
+                color: #1f2937;
+                font-size: 11pt;
                 margin: 0;
-                padding: 20px;
+                padding: 0;
+            }
+            section {
+                margin: 0 0 12px;
+            }
+            section:last-child {
+                margin-bottom: 0;
             }
             .experience-item, .education-item, .project-item, .certification-item {
-                margin-bottom: 16px;
+                margin-bottom: 12px;
             }
             .experience-header, .education-header, .project-header, .certification-header {
                 display: flex;
@@ -410,7 +417,7 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 color: #666;
             }
             .publication-item {
-                margin-bottom: 16px;
+                margin-bottom: 12px;
             }
             .publication-header {
                 display: flex;
@@ -433,6 +440,28 @@ const getPreviewStyles = (selectedFont?: string): string => {
             }
             .publication-description {
                 margin-top: 4px;
+            }
+            [data-resume-item],
+            .experience-item,
+            .education-item,
+            .project-item,
+            .certification-item,
+            .publication-item,
+            .skill-category-group {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            h1, h2, h3, h4 {
+                break-after: avoid-page;
+                page-break-after: avoid;
+            }
+            ul, ol, .description-list {
+                break-inside: auto;
+                page-break-inside: auto;
+            }
+            li {
+                break-inside: avoid-page;
+                page-break-inside: avoid;
             }
         </style>
     `;

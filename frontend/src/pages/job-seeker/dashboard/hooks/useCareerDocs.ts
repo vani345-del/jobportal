@@ -9,6 +9,8 @@ interface ResumeApiItem {
     headline?: string;
     file_name?: string;
     is_manual?: boolean;
+    resume_origin?: string;
+    status?: string;
     preview_text?: string;
     is_default: boolean;
     version: number;
@@ -41,9 +43,18 @@ interface CoverLettersApiResponse {
     data: CoverLetterApiItem[];
 }
 
-export function transformResumes(resumes: ResumeApiItem[]): DashboardCareerDoc[] {
+interface TransformResumesOptions {
+    includeDefaultResumes?: boolean;
+}
+
+export function transformResumes(
+    resumes: ResumeApiItem[],
+    options: TransformResumesOptions = {},
+): DashboardCareerDoc[] {
+    const includeDefaultResumes = options.includeDefaultResumes === true;
+
     return resumes
-        .filter((r) => !r.is_default)
+        .filter((r) => includeDefaultResumes || !r.is_default)
         .map((r) => ({
             id: r.id,
             name: r.file_name || r.headline || 'Untitled Resume',
@@ -53,6 +64,9 @@ export function transformResumes(resumes: ResumeApiItem[]): DashboardCareerDoc[]
             isDefault: r.is_default,
             atsScore: r.ats_score ?? r.completeness_percent,
             isUploaded: Boolean(r.is_manual),
+            resumeStatus: r.status,
+            resumeOrigin: r.resume_origin,
+            completenessPercent: r.completeness_percent,
         }));
 }
 
@@ -76,8 +90,13 @@ export interface UseCareerDocsResult {
     retry: () => void;
 }
 
-export function useCareerDocs(): UseCareerDocsResult {
+interface UseCareerDocsOptions {
+    includeDefaultResumes?: boolean;
+}
+
+export function useCareerDocs(options: UseCareerDocsOptions = {}): UseCareerDocsResult {
     const { getToken } = useAuth();
+    const includeDefaultResumes = options.includeDefaultResumes === true;
 
     const [data, setData] = useState<DashboardCareerDoc[] | null>(null);
     const [loading, setLoading] = useState<boolean>(false);
@@ -114,7 +133,10 @@ export function useCareerDocs(): UseCareerDocsResult {
             .then((res) => {
                 const body = res.data;
                 if (body && body.success === false) return { ok: true as const, value: [] };
-                return { ok: true as const, value: transformResumes(body?.data ?? []) };
+                return {
+                    ok: true as const,
+                    value: transformResumes(body?.data ?? [], { includeDefaultResumes }),
+                };
             })
             .catch(() => ({ ok: false as const }));
 
@@ -139,7 +161,7 @@ export function useCareerDocs(): UseCareerDocsResult {
 
         setData([...resumes, ...coverLetters]);
         setLoading(false);
-    }, [getToken]);
+    }, [getToken, includeDefaultResumes]);
 
     useEffect(() => {
         fetchDocs();

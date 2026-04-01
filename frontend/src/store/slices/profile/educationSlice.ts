@@ -5,6 +5,22 @@ import { getApiUrl, API_ENDPOINTS } from '../../../config/api';
 
 const API_URL = getApiUrl(API_ENDPOINTS.profile.educations);
 
+type FetchEducationsArgs = string | { token: string; resumeId?: number | null };
+
+const resolveFetchArgs = (args: FetchEducationsArgs): { token: string; resumeId?: number } => {
+    if (typeof args === 'string') {
+        return { token: args };
+    }
+
+    const token = args?.token || '';
+    const resumeId = Number(args?.resumeId);
+    if (Number.isFinite(resumeId) && resumeId > 0) {
+        return { token, resumeId };
+    }
+
+    return { token };
+};
+
 // Helper function: camelCase to snake_case
 const toSnakeCase = (obj: any) => {
     const snakeCaseObj: any = {};
@@ -19,6 +35,12 @@ const toSnakeCase = (obj: any) => {
 const toCamelCase = (obj: any): Education => {
     const camelCaseObj: any = {};
     for (const key in obj) {
+        if (key === 'field_of_study') {
+            const value = obj[key];
+            camelCaseObj.fieldOfStudy = typeof value === 'object' && value !== null ? value.name : value;
+            continue;
+        }
+
         const camelKey = key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
         camelCaseObj[camelKey] = obj[key];
     }
@@ -26,13 +48,41 @@ const toCamelCase = (obj: any): Education => {
 };
 
 // Async thunks
-export const fetchEducations = createAsyncThunk('education/fetchEducations', async (token: string, { rejectWithValue }) => {
+export const fetchEducations = createAsyncThunk('education/fetchEducations', async (args: FetchEducationsArgs, { rejectWithValue }) => {
+    const { token, resumeId } = resolveFetchArgs(args);
+    const url = resumeId ? `${API_URL}?resume_id=${resumeId}` : API_URL;
+
     try {
-        const response = await axios.get(API_URL, {
+        console.log('[EducationSlice][Debug] fetchEducations:start', {
+            resumeId: resumeId ?? null,
+            url,
+        });
+
+        const response = await axios.get(url, {
             headers: { Authorization: `Bearer ${token}` }
         });
-        return response.data.map(toCamelCase);
+        const mappedRows = response.data.map(toCamelCase);
+
+        console.log('[EducationSlice][Debug] fetchEducations:success', {
+            resumeId: resumeId ?? null,
+            rawCount: Array.isArray(response.data) ? response.data.length : 0,
+            mappedCount: mappedRows.length,
+            firstRow: mappedRows[0]
+                ? {
+                    id: mappedRows[0].id,
+                    schoolName: mappedRows[0].schoolName,
+                    startDate: mappedRows[0].startDate,
+                    fieldOfStudy: mappedRows[0].fieldOfStudy,
+                }
+                : null,
+        });
+
+        return mappedRows;
     } catch (error: any) {
+        console.error('[EducationSlice][Debug] fetchEducations:error', {
+            resumeId: resumeId ?? null,
+            message: error.response?.data || error.message,
+        });
         return rejectWithValue(error.response?.data || 'Failed to fetch educations');
     }
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { fetchAuthorPosts, deletePost } from '../../services/authorService';
@@ -23,14 +23,29 @@ const STATUS_BADGE: Record<string, string> = {
   archived: 'bg-red-100   text-red-600',
 };
 
-function timeAgo(dateStr: string) {
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const m = Math.floor(diff / 60000);
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  const d = Math.floor(h / 24);
-  return `${d} day${d > 1 ? 's' : ''} ago`;
+function timeAgo(dateStr?: string | null) {
+  if (!dateStr) return 'just now';
+
+  const parsed = Date.parse(dateStr);
+  if (Number.isNaN(parsed)) return 'just now';
+
+  // Clamp future timestamps so UI never shows negative "ago" values.
+  const diffMs = Math.max(0, Date.now() - parsed);
+  const minutes = Math.floor(diffMs / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} day${days !== 1 ? 's' : ''} ago`;
+
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} month${months !== 1 ? 's' : ''} ago`;
+
+  const years = Math.floor(days / 365);
+  return `${years} year${years !== 1 ? 's' : ''} ago`;
 }
 
 function fmtNum(n: number | undefined | null) {
@@ -48,6 +63,7 @@ function getEditUrl(post: Post) {
 // ── Component ─────────────────────────────────────────────────────────────────
 export default function ContentLibrary() {
   const { getToken } = useAuth();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   const [posts, setPosts] = useState<Post[]>([]);
@@ -264,7 +280,16 @@ export default function ContentLibrary() {
               {posts.map((post) => (
                 <div
                   key={post.id}
-                  className="grid grid-cols-[2fr_120px_80px_90px_85px_100px_80px] gap-2 px-5 py-3.5 items-center hover:bg-gray-50/60 transition group"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => navigate(getEditUrl(post))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      navigate(getEditUrl(post));
+                    }
+                  }}
+                  className="grid grid-cols-[2fr_120px_80px_90px_85px_100px_80px] gap-2 px-5 py-3.5 items-center hover:bg-gray-50/60 transition group cursor-pointer"
                 >
                   {/* Title + meta */}
                   <div className="flex items-start gap-3 min-w-0">
@@ -272,7 +297,11 @@ export default function ContentLibrary() {
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-gray-800 truncate leading-snug">{post.title}</p>
                       <p className="text-[11px] text-gray-400 mt-0.5 truncate">
-                        {fmtNum(post.viewCount ?? 0)} views &nbsp;·&nbsp; Updated {timeAgo(post.updatedOn)}
+                        {fmtNum(post.viewCount ?? 0)} views &nbsp;·&nbsp; {post.status?.toLowerCase() === 'published' ? 'Published' : 'Updated'} {timeAgo(
+                          post.status?.toLowerCase() === 'published'
+                            ? (post.publishedAt ?? post.updatedOn ?? post.createdOn)
+                            : (post.updatedOn ?? post.createdOn),
+                        )}
                       </p>
                     </div>
                   </div>
@@ -306,7 +335,11 @@ export default function ContentLibrary() {
                   </span>
 
                   {/* Action */}
-                  <div className="flex items-center justify-end gap-1 relative">
+                  <div
+                    className="flex items-center justify-end gap-1 relative"
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  >
                     <Link
                       to={getEditUrl(post)}
                       className="flex items-center gap-1 text-xs text-gray-500 hover:text-[#059669] px-2 py-1 rounded-lg hover:bg-green-50 transition"
@@ -323,7 +356,7 @@ export default function ContentLibrary() {
                       {openMenu === post.id && (
                         <div className="absolute right-0 top-8 bg-white rounded-xl shadow-xl border border-gray-100 py-1.5 w-32 z-20">
                           <button
-                            onClick={() => { setDeleteConfirm(post); setOpenMenu(null); }}
+                            onClick={(e) => { e.stopPropagation(); setDeleteConfirm(post); setOpenMenu(null); }}
                             className="flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 w-full text-left font-medium transition-colors"
                           >
                             <Trash2 size={13} /> Delete

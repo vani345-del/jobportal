@@ -73,6 +73,8 @@ export interface ListItem {
 export interface RankingDetail {
   post: Post;
   items: ListItem[];
+  access: ArticleAccessState;
+  userSubscription: ViewerSubscriptionPlan | null;
   liked?: boolean;
   following?: boolean;
   followersCount?: number;
@@ -159,11 +161,21 @@ export async function fetchPublicInterviews(params: PostQueryParams = {}): Promi
   return data;
 }
 
-export async function fetchInterviewBySlug(slug: string, token?: string): Promise<{ post: Post; comments: Comment[]; liked: boolean; following: boolean; followersCount: number }> {
+export interface InterviewDetailResponse {
+  post: Post;
+  access: ArticleAccessState;
+  userSubscription: ViewerSubscriptionPlan | null;
+  comments: Comment[];
+  liked: boolean;
+  following: boolean;
+  followersCount: number;
+}
+
+export async function fetchInterviewBySlug(slug: string, token?: string): Promise<InterviewDetailResponse> {
   const { data } = await axios.get(`${API_BASE}/resources/interviews/${slug}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
-  return data.data;
+  return data.data as InterviewDetailResponse;
 }
 
 export async function downloadInterviewPdf(slug: string): Promise<void> {

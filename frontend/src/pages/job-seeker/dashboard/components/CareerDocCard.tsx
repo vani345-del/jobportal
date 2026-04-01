@@ -237,8 +237,15 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
 
         const loadResume = async () => {
             if (!isResume || isUploaded) {
-                if (mounted) setResumeDetail(null);
+                if (mounted) {
+                    setResumeDetail(null);
+                    setIsLoadingTemplate(false);
+                }
                 return;
+            }
+
+            if (mounted) {
+                setIsLoadingTemplate(true);
             }
 
             try {
@@ -254,7 +261,10 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                     setResumeDetail(payload);
                 }
             } catch {
-                if (mounted) setResumeDetail(null);
+                if (mounted) {
+                    setResumeDetail(null);
+                    setIsLoadingTemplate(false);
+                }
             }
         };
 
@@ -269,12 +279,32 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
         let mounted = true;
 
         const loadTemplate = async () => {
-            if (!isResume || isUploaded || !resumeDetail?.template_id) {
+            if (!isResume || isUploaded) {
                 if (mounted) {
                     setTemplateHtml(null);
                     setIsLoadingTemplate(false);
                 }
                 return;
+            }
+
+            // Wait until resume details are loaded before deciding preview readiness.
+            if (!resumeDetail) {
+                if (mounted) {
+                    setIsLoadingTemplate(true);
+                }
+                return;
+            }
+
+            if (!resumeDetail.template_id) {
+                if (mounted) {
+                    setTemplateHtml(null);
+                    setIsLoadingTemplate(false);
+                }
+                return;
+            }
+
+            if (mounted) {
+                setIsLoadingTemplate(true);
             }
 
             try {

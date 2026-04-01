@@ -59,7 +59,7 @@ const AiInstructionModal: React.FC<AiInstructionModalProps> = ({
                 <div style={{ padding: '16px 18px', borderBottom: '1px solid #f3f4f6' }}>
                     <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#111827' }}>{title}</h3>
                     <p style={{ margin: '6px 0 0', fontSize: '13px', color: '#6b7280' }}>
-                        Do you have specific instructions? (Optional)
+                        Add custom instructions. If your section description is empty, this text will be used as the AI input.
                     </p>
                 </div>
 

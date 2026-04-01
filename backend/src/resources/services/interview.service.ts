@@ -1,7 +1,7 @@
 import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Post } from '../entities/post.entity';
+import { Post, PostSubscriptionPlan } from '../entities/post.entity';
 import { PostTerm } from '../entities/post-term.entity';
 import { Term } from '../entities/term.entity';
 import { CreatePostDto } from '../dto/create-post.dto';
@@ -41,6 +41,13 @@ export class InterviewService {
     return Math.max(1, Math.ceil(words / wordsPerMinute));
   }
 
+  private normalizeSubscriptionPlan(plan?: string | null): PostSubscriptionPlan {
+    const normalized = String(plan ?? '').trim().toLowerCase();
+    if (normalized === 'basic') return 'basic';
+    if (normalized === 'pro' || normalized === 'premium') return 'pro';
+    return 'free';
+  }
+
   private async ensureUniqueSlug(base: string, excludeId?: number): Promise<string> {
     let slug = base;
     let counter = 1;
@@ -77,6 +84,7 @@ export class InterviewService {
         postType: 'interview',
         status: dto.status ?? 'draft',
         enableComments: dto.enableComments ?? true,
+        subscriptionPlan: this.normalizeSubscriptionPlan(dto.subscriptionPlan),
         readTimeMinutes: dto.contentHtml ? this.calcReadTime(dto.contentHtml) : null,
         publishedAt: dto.status === 'published' ? new Date() : null,
         pdfUrl: (dto as any).pdfUrl ?? null,
@@ -171,6 +179,9 @@ export class InterviewService {
       thumbnailUrl: dto.thumbnailUrl ?? post.thumbnailUrl,
       status: dto.status ?? post.status,
       enableComments: dto.enableComments ?? post.enableComments,
+      subscriptionPlan: dto.subscriptionPlan !== undefined
+        ? this.normalizeSubscriptionPlan(dto.subscriptionPlan)
+        : this.normalizeSubscriptionPlan(post.subscriptionPlan),
       pdfUrl: (dto as any).pdfUrl !== undefined ? ((dto as any).pdfUrl ?? null) : (post as any).pdfUrl,
       pdfLabel: (dto as any).pdfLabel !== undefined ? ((dto as any).pdfLabel ?? null) : (post as any).pdfLabel,
     });

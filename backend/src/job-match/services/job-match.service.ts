@@ -16,6 +16,7 @@ import { JobMatchAiService } from './job-match-ai.service';
 @Injectable()
 export class JobMatchService {
     private readonly logger = new Logger(JobMatchService.name);
+    private static readonly MIN_SYSTEM_RESUME_COMPLETENESS_FOR_DEFAULT = 90;
 
     constructor(
         @InjectRepository(JobMatchResult)
@@ -202,10 +203,21 @@ export class JobMatchService {
     }
 
     async getResumesForUser(userId: number): Promise<Resume[]> {
-        return this.resumeRepo.find({
+        const resumes = await this.resumeRepo.find({
             where: { user_id: userId },
             order: { is_default: 'DESC' },
             take: 50,
+        });
+
+        return resumes.filter((resume) => {
+            const origin = String((resume as any)?.resume_origin || '').trim().toLowerCase();
+            const isSystemGenerated = origin === 'system_placeholder' || origin === 'system_generated';
+            if (!isSystemGenerated) {
+                return true;
+            }
+
+            return Boolean(resume.is_default)
+                && Number(resume.completeness_percent || 0) >= JobMatchService.MIN_SYSTEM_RESUME_COMPLETENESS_FOR_DEFAULT;
         });
     }
 

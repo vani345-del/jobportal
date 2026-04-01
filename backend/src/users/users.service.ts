@@ -185,15 +185,17 @@ export class UsersService {
                         console.log('Subscription saved for user:', user.id);
                     }
 
-                    // Create default resume immediately to prevent race conditions
+                    // Create system placeholder resume (non-default) immediately to prevent race conditions
+                    // User must explicitly set a default via setDefaultResume endpoint
                     const defaultResume = this.resumeRepository.create({
                         user_id: user.id,
-                        is_default: true,
+                        is_default: false,
                         headline: 'My Resume',
-                        version: 1
+                        version: 1,
+                        resume_origin: 'system_placeholder'
                     });
                     await this.resumeRepository.save(defaultResume);
-                    console.log('Default resume created for new user:', user.id);
+                    console.log('System placeholder resume created for new user:', user.id);
 
                     console.log('New user, subscription, and resume transaction complete.');
                 } catch (error) {
@@ -266,12 +268,13 @@ export class UsersService {
             // Check if existing user has any resumes
             const resumeCount = await this.resumeRepository.count({ where: { user_id: user.id } });
             if (resumeCount === 0) {
-                console.log('Existing user has no resume. Creating default resume.');
+                console.log('Existing user has no resume. Creating system placeholder.');
                 const defaultResume = this.resumeRepository.create({
                     user_id: user.id,
-                    is_default: true,
+                    is_default: false,
                     headline: 'My Resume',
-                    version: 1
+                    version: 1,
+                    resume_origin: 'system_placeholder'
                 });
                 await this.resumeRepository.save(defaultResume);
             }
@@ -335,9 +338,40 @@ export class UsersService {
         return user;
     }
 
+    private normalizeIanaTimeZone(value: unknown): string {
+        if (typeof value !== 'string') return '';
+        const raw = value.trim();
+        if (!raw) return '';
+
+        try {
+            const formatter = new Intl.DateTimeFormat('en-US', { timeZone: raw });
+            return formatter.resolvedOptions().timeZone || raw;
+        } catch {
+            return '';
+        }
+    }
+
+    async saveUserTimeZoneById(userId: number, timeZoneInput?: string): Promise<void> {
+        const normalized = this.normalizeIanaTimeZone(timeZoneInput);
+        if (!normalized || !Number.isFinite(Number(userId))) return;
+        await this.persistOnboardingIntentAndTimeZone(userId, { timeZone: normalized });
+    }
+
+    async saveUserTimeZoneByClerkId(clerkId: string, timeZoneInput?: string): Promise<void> {
+        const normalized = this.normalizeIanaTimeZone(timeZoneInput);
+        if (!normalized) return;
+
+        const user = await this.usersRepository.findOne({ where: { clerk_user_id: clerkId } });
+        if (!user) return;
+
+        await this.persistOnboardingIntentAndTimeZone(user.id, { timeZone: normalized });
+    }
+
     private async persistOnboardingIntentAndTimeZone(userId: number, payload: any): Promise<void> {
         const jobIntent = typeof payload?.jobIntent === 'string' ? payload.jobIntent.trim() : '';
-        const timeZone = typeof payload?.timeZone === 'string' ? payload.timeZone.trim() : '';
+        const timeZone = this.normalizeIanaTimeZone(
+            payload?.timeZone ?? payload?.timezone ?? payload?.time_zone,
+        );
         const hasExplicitIntentBooleans =
             typeof payload?.isActivelyLooking === 'boolean'
             || typeof payload?.isExploringOpportunities === 'boolean'

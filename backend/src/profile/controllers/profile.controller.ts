@@ -67,28 +67,26 @@ export class ProfileController {
         });
 
         if (resumes.length === 0) {
-            console.log(`No resumes found for user ${userId}, creating default.`);
-            const newResume = this.resumeRepository.create({
-                user_id: userId,
-                is_default: true,
-                headline: 'My Resume',
-                version: 1
-            });
-            return this.resumeRepository.save(newResume);
+            throw new Error('No resume found. User must create a resume first.');
         }
 
-        // Always honour the explicit is_default flag — profile data belongs to the
-        // default resume and must never be overridden by a resume-builder resume.
+        // Return explicitly selected default resume if it exists
         const defaultResume = resumes.find((item) => item.is_default);
         if (defaultResume) {
             return defaultResume;
         }
 
-        // No default set yet — mark the first resume as default and return it.
-        const first = resumes[0];
-        first.is_default = true;
-        await this.resumeRepository.save(first);
-        return first;
+        // No explicit default selected. Use system placeholder as fallback for profile data entry.
+        // This allows users to fill profile before explicitly selecting a default.
+        const systemPlaceholder = resumes.find((r) => r.resume_origin === 'system_placeholder');
+        if (systemPlaceholder) {
+            console.log(`Using system placeholder resume ${systemPlaceholder.id} for user ${userId} (no default selected).`);
+            return systemPlaceholder;
+        }
+
+        // Fallback: no default and no system placeholder. Use first resume (should not happen in normal flow).
+        console.log(`No default resume found for user ${userId}. Using first available resume as fallback.`);
+        return resumes[0];
     }
 
     // ===== EXPERIENCE ENDPOINTS =====
@@ -210,13 +208,47 @@ export class ProfileController {
     }
 
     @Get('educations')
-    async findAllEducations(@Req() req: any) {
+    async findAllEducations(@Req() req: any, @Query('resume_id') resumeIdQuery?: string) {
         const clerkId = req.user.sub;
         const user = await this.usersService.findByClerkId(clerkId);
         if (!user) throw new Error('User not found');
-        const resume = await this.getResumeForUser(user.id);
 
-        return this.educationService.findAllByResume(resume.id);
+        console.log('[ProfileController][EducationDebug] fetch requested', {
+            userId: user.id,
+            resumeIdQuery: resumeIdQuery || null,
+        });
+
+        const requestedResumeId = Number(resumeIdQuery);
+        if (Number.isFinite(requestedResumeId) && requestedResumeId > 0) {
+            const requestedResume = await this.resumeRepository.findOne({
+                where: { id: requestedResumeId, user_id: user.id },
+            });
+
+            if (requestedResume) {
+                const rows = await this.educationService.findAllByResume(requestedResume.id);
+                console.log('[ProfileController][EducationDebug] using requested resume', {
+                    userId: user.id,
+                    resumeId: requestedResume.id,
+                    count: rows.length,
+                });
+                return rows;
+            }
+
+            console.log('[ProfileController][EducationDebug] requested resume not found for user', {
+                userId: user.id,
+                requestedResumeId,
+            });
+        }
+
+        const resume = await this.getResumeForUser(user.id);
+        const rows = await this.educationService.findAllByResume(resume.id);
+        console.log('[ProfileController][EducationDebug] using resolved resume fallback', {
+            userId: user.id,
+            resumeId: resume.id,
+            count: rows.length,
+        });
+
+        return rows;
     }
 
     @Get('educations/:id')

@@ -127,9 +127,13 @@ const JobInputForm: React.FC = () => {
     const [resolvedTrackedJobId, setResolvedTrackedJobId] = useState<number | null>(
         hasTrackedJobId ? trackedJobIdFromQuery : null
     );
+    const [lastHydratedTrackedJobId, setLastHydratedTrackedJobId] = useState<number | null>(
+        hasTrackedJobId ? trackedJobIdFromQuery : null
+    );
     const [existingOptimization, setExistingOptimization] = useState<ExistingOptimizationInfo | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const hydrationAttemptedRef = useRef<string | null>(null);
+    const hydrationRunIdRef = useRef(0);
     const runStateResetRef = useRef(false);
     const initialTabSyncRef = useRef(false);
     const decodedJobId = decodeId(searchParams.get('jobId'));
@@ -161,6 +165,7 @@ const JobInputForm: React.FC = () => {
     /* ── Auto-fill from location.state / Redux / tracked cp.jobs row ── */
     useEffect(() => {
         hydrationAttemptedRef.current = null;
+        setLastHydratedTrackedJobId(hasTrackedJobId ? trackedJobIdFromQuery : null);
     }, [location.search]);
 
     // Prevent stale optimization completion from previous flow from skipping directly to download.
@@ -174,6 +179,9 @@ const JobInputForm: React.FC = () => {
         let isMounted = true;
 
         const hydrate = async () => {
+            const runId = ++hydrationRunIdRef.current;
+            let hydratedTrackedId: number | null = null;
+
             const stateTitle = locationState?.jobTitle || '';
             const stateDesc = locationState?.jobDescription || '';
             const stateResumeId = locationState?.resumeId;
@@ -196,7 +204,12 @@ const JobInputForm: React.FC = () => {
 
             // For job-card entry: resolve cp.jobs tracking id, then hydrate missing fields from cp.jobs.
             const needsTrackingResolution = isFromJobCard && (!resolvedTrackedJobId || !jobDescription.trim());
-            if (!needsTrackingResolution) return;
+            if (!needsTrackingResolution) {
+                if (hydrationRunIdRef.current === runId) {
+                    setIsHydratingJobContext(false);
+                }
+                return;
+            }
 
             const hydrationKey = `${queryJobId || ''}:${queryTrackedJobId || ''}:${resolvedTrackedJobId || ''}`;
             if (hydrationAttemptedRef.current === hydrationKey) {
@@ -220,6 +233,8 @@ const JobInputForm: React.FC = () => {
 
                 if (!trackedId) return;
 
+                hydratedTrackedId = trackedId;
+
                 if (isMounted) {
                     setResolvedTrackedJobId(trackedId);
                 }
@@ -240,10 +255,14 @@ const JobInputForm: React.FC = () => {
             } catch (error) {
                 console.warn('Failed to auto-fill optimizer job details from tracked job:', error);
             } finally {
-                // Always clear — guarding with isMounted risks the flag staying true
-                // when React cleans up the effect (due to dep changes) mid-async run.
-                // React 18 silently ignores setState on unmounted components.
-                setIsHydratingJobContext(false);
+                // Only the latest hydration run can transition loading flags.
+                // This prevents stale runs from causing a brief missing-description flash.
+                if (hydrationRunIdRef.current === runId) {
+                    if (hydratedTrackedId) {
+                        setLastHydratedTrackedJobId(hydratedTrackedId);
+                    }
+                    setIsHydratingJobContext(false);
+                }
             }
         };
 
@@ -280,8 +299,7 @@ const JobInputForm: React.FC = () => {
 
     const savedResumes = useMemo(
         () => resumes.filter((r: any) =>
-            r.is_manual !== true &&
-            (r.status === 'saved' || r.status === 'completed' || r.status === 'downloaded')
+            r.is_manual !== true
         ),
         [resumes]
     );
@@ -319,8 +337,9 @@ const JobInputForm: React.FC = () => {
     useEffect(() => {
         const selectedIsVisible = visibleResumes.some((r: any) => r.id === localSelectedResumeId);
         if ((!localSelectedResumeId || !selectedIsVisible) && visibleResumes.length > 0) {
-            const defaultResume = visibleResumes.find((r: any) => r.is_default) || visibleResumes[0];
-            if (defaultResume.id !== localSelectedResumeId) {
+                const defaultResume = visibleResumes.find((r: any) => r.is_default);
+                // Only auto-select if an explicit default exists. Otherwise, require user selection.
+                if (defaultResume && defaultResume.id !== localSelectedResumeId) {
                 setLocalSelectedResumeId(defaultResume.id);
             }
         }
@@ -499,8 +518,23 @@ const JobInputForm: React.FC = () => {
     }, [handleFileUpload]);
 
     const selectedResume = resumes.find((r: any) => r.id === localSelectedResumeId);
-    const shouldShowBlockingHydrationLoader = isFromJobCard && isHydratingJobContext && !jobDescription.trim();
-    const shouldShowMissingDescriptionError = isFromJobCard && !isHydratingJobContext && !jobDescription.trim();
+    const hasHydrationAttempted = hydrationAttemptedRef.current !== null;
+    const hasPendingHydrationForResolvedTrackedJob =
+        isFromJobCard &&
+        hasHydrationAttempted &&
+        !!resolvedTrackedJobId &&
+        !jobDescription.trim() &&
+        lastHydratedTrackedJobId !== resolvedTrackedJobId;
+    const shouldShowBlockingHydrationLoader =
+        isFromJobCard &&
+        !jobDescription.trim() &&
+        (isHydratingJobContext || hasPendingHydrationForResolvedTrackedJob);
+    const shouldShowMissingDescriptionError =
+        isFromJobCard &&
+        hasHydrationAttempted &&
+        !isHydratingJobContext &&
+        !hasPendingHydrationForResolvedTrackedJob &&
+        !jobDescription.trim();
     const formatDate = (d: string) => {
         const dt = new Date(d);
         return dt.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });

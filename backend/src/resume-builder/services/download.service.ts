@@ -392,6 +392,87 @@ export class DownloadService {
 
             await new Promise(resolve => setTimeout(resolve, 500));
 
+            // Insert dynamic page-break markers before export so headings stay with content
+            // and item blocks avoid splitting across page boundaries.
+            const printablePageHeightPx = 1123 - (Math.round((10 / 25.4) * 96) * 2);
+            await page.evaluate((pageHeightPx: number) => {
+                const itemSelector = [
+                    '[data-resume-item]',
+                    '.experience-item',
+                    '.education-item',
+                    '.project-item',
+                    '.certification-item',
+                    '.publication-item',
+                    '.skill-category-group',
+                ].join(', ');
+                const sectionLikeSelector = 'section, [data-section], [data-resume-section], .resume-section';
+
+                const getTop = (el: Element): number => el.getBoundingClientRect().top + window.scrollY;
+                const getBottom = (el: Element): number => el.getBoundingClientRect().bottom + window.scrollY;
+
+                const findSectionLikeBlocks = (): Element[] => {
+                    const sections = Array.from(document.querySelectorAll(sectionLikeSelector));
+                    if (sections.length > 0) {
+                        return sections;
+                    }
+
+                    const body = document.body;
+                    if (!body || body.children.length !== 1) {
+                        return [];
+                    }
+
+                    const wrapper = body.firstElementChild as HTMLElement | null;
+                    if (!wrapper || wrapper.children.length <= 1) {
+                        return [];
+                    }
+
+                    return Array.from(wrapper.children).filter((child) => {
+                        const hasHeading = Array.from(child.children).some((node) => /^H[1-4]$/.test(node.tagName));
+                        const hasItems = Boolean(child.querySelector(itemSelector));
+                        return hasHeading || hasItems;
+                    });
+                };
+
+                const sections = findSectionLikeBlocks();
+                sections.forEach((section) => {
+                    const heading = section.querySelector('h1, h2, h3, h4');
+                    const sectionItems = Array.from(section.querySelectorAll(itemSelector)).filter((item) => {
+                        const nearestSectionLike = item.closest(sectionLikeSelector);
+                        return nearestSectionLike ? nearestSectionLike === section : true;
+                    });
+
+                    // Keep heading with at least one item when possible.
+                    if (heading && sectionItems.length > 0) {
+                        const headingTop = getTop(heading);
+                        const firstItemBottom = getBottom(sectionItems[0]);
+                        const yInPage = headingTop % pageHeightPx;
+                        const remaining = pageHeightPx - yInPage;
+                        const required = firstItemBottom - headingTop;
+
+                        if (required > remaining && yInPage > 80) {
+                            section.classList.add('force-page-break-before');
+                        }
+                    }
+
+                    // Keep each item together where feasible.
+                    sectionItems.forEach((item) => {
+                        const itemTop = getTop(item);
+                        const itemBottom = getBottom(item);
+                        const itemHeight = itemBottom - itemTop;
+
+                        if (itemHeight > pageHeightPx * 0.92) {
+                            return;
+                        }
+
+                        const yInPage = itemTop % pageHeightPx;
+                        const remaining = pageHeightPx - yInPage;
+                        if (remaining < itemHeight && yInPage > 120) {
+                            item.classList.add('force-page-break-before');
+                        }
+                    });
+                });
+            }, printablePageHeightPx);
+
             this.logger.log('Page content loaded, generating PDF...');
 
             const pdf = await page.pdf({

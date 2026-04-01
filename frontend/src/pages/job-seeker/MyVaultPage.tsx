@@ -6,6 +6,7 @@ import DashboardNavbar from '../../components/layout/DashboardNavbar';
 import { useCareerDocs } from './dashboard/hooks/useCareerDocs';
 import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
 import type { DashboardCareerDoc } from './dashboard/types';
+import { isEligibleCareerResume } from './dashboard/utils/resumeVisibility';
 
 type FilterKey = 'all' | 'resume' | 'cover-letter';
 
@@ -34,13 +35,16 @@ const labelForType = (type: DashboardCareerDoc['type']) => {
 const MyVaultPage: React.FC = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
-    const { data, loading, error, retry } = useCareerDocs();
+    const { data, loading, error, retry } = useCareerDocs({ includeDefaultResumes: true });
     const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
     const [filter, setFilter] = useState<FilterKey>('all');
     const [query, setQuery] = useState('');
 
-    const allDocs = data ?? [];
+    const allDocs = useMemo(
+        () => (data ?? []).filter((doc) => doc.type === 'cover-letter' || isEligibleCareerResume(doc)),
+        [data],
+    );
     const resumeCount = allDocs.filter((d) => d.type === 'resume').length;
     const coverLetterCount = allDocs.filter((d) => d.type === 'cover-letter').length;
 

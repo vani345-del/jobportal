@@ -26,6 +26,9 @@ export class CreateRankingDto {
   @IsOptional() @IsBoolean()
   enableComments?: boolean;
 
+  @IsOptional() @IsIn(['free', 'basic', 'pro'])
+  subscriptionPlan?: 'free' | 'basic' | 'pro';
+
   @IsOptional() @IsNumber()
   listYear?: number;
 

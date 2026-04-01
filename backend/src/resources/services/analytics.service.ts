@@ -103,20 +103,50 @@ export class AnalyticsService {
     }
   }
 
-  async getAuthorPostViewStats(authorId: number): Promise<{ id: number; title: string; postType: string; viewCount: number; slug: string; status: string }[]> {
+  async getAuthorPostViewStats(
+    authorId: number,
+    days?: number,
+  ): Promise<{
+    id: number;
+    title: string;
+    postType: string;
+    viewCount: number;
+    slug: string;
+    status: string;
+    createdOn: Date;
+    updatedOn: Date;
+    publishedAt: Date | null;
+  }[]> {
     try {
       const posts = await this.postRepo.find({
         where: { authorId },
-        select: ['id', 'title', 'postType', 'viewCount', 'slug', 'status'],
+        select: ['id', 'title', 'postType', 'viewCount', 'slug', 'status', 'createdOn', 'updatedOn', 'publishedAt'],
         order: { viewCount: 'DESC' },
       });
-      return posts.map((p) => ({
+
+      const normalizedDays = Number(days);
+      const sinceEpoch = Number.isFinite(normalizedDays) && normalizedDays > 0
+        ? Date.now() - normalizedDays * 24 * 60 * 60 * 1000
+        : null;
+
+      const filteredPosts = sinceEpoch === null
+        ? posts
+        : posts.filter((p) => {
+            const referenceDate = p.publishedAt ?? p.updatedOn ?? p.createdOn;
+            if (!referenceDate) return false;
+            return new Date(referenceDate).getTime() >= sinceEpoch;
+          });
+
+      return filteredPosts.map((p) => ({
         id: p.id,
         title: p.title,
         postType: p.postType,
         viewCount: Number(p.viewCount ?? 0),
         slug: p.slug,
         status: p.status,
+        createdOn: p.createdOn,
+        updatedOn: p.updatedOn,
+        publishedAt: p.publishedAt,
       }));
     } catch (error) {
       this.logger.error('Error getting post view stats', error);

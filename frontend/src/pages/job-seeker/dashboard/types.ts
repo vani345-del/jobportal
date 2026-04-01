@@ -47,6 +47,9 @@ export interface DashboardCareerDoc {
     atsScore?: number;
     previewText?: string;
     isUploaded?: boolean;
+    resumeStatus?: string;
+    resumeOrigin?: string;
+    completenessPercent?: number;
 }
 
 export type FetchStatus = 'idle' | 'loading' | 'succeeded' | 'failed';

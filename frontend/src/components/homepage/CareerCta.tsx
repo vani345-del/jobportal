@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import headpanda from '../../assets/homepage/headpanda.png';
 
 const grass = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770112922/grass_s8tbce.png";
@@ -33,6 +33,9 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
     const { isLoaded, isSignedIn, getToken } = useAuth();
     const [currentPlan, setCurrentPlan] = useState<any>(null);
     const [loadingPlanId, setLoadingPlanId] = useState<number | null>(null);
+    const compactViewportRef = useRef<HTMLDivElement | null>(null);
+    const compactContentRef = useRef<HTMLDivElement | null>(null);
+    const [compactScale, setCompactScale] = useState(1);
 
     useEffect(() => {
         const fetchPlan = async () => {
@@ -57,6 +60,38 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
         };
         fetchPlan();
     }, [isSignedIn, getToken]);
+
+    useEffect(() => {
+        if (!compact) return;
+
+        const updateCompactScale = () => {
+            const viewport = compactViewportRef.current;
+            const content = compactContentRef.current;
+            if (!viewport || !content) return;
+
+            const availableWidth = Math.max(viewport.clientWidth - 8, 1);
+            const availableHeight = Math.max(viewport.clientHeight - 8, 1);
+            const contentWidth = content.scrollWidth;
+            const contentHeight = content.scrollHeight;
+            if (!contentWidth || !contentHeight) return;
+
+            const nextScale = Math.min(
+                1,
+                availableWidth / contentWidth,
+                availableHeight / contentHeight,
+            );
+
+            setCompactScale(nextScale);
+        };
+
+        const rafId = window.requestAnimationFrame(updateCompactScale);
+        window.addEventListener('resize', updateCompactScale);
+
+        return () => {
+            window.cancelAnimationFrame(rafId);
+            window.removeEventListener('resize', updateCompactScale);
+        };
+    }, [compact]);
 
     const handleUpgrade = async (planId: number, planName: string, planPrice: string) => {
         if (!isLoaded) return;
@@ -96,6 +131,117 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
             <div className="w-full py-20 flex justify-center items-center">
                 <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#2563EB] border-t-transparent"></div>
             </div>
+        );
+    }
+
+    if (compact) {
+        const freeFeatures = ['Basic Resume Builder', '3 Job Applications/month', 'ATS Score Check (1/week)', 'Community Support'];
+        const basicFeatures = ['Advanced Resume Builder', 'Unlimited Job Applications', 'Unlimited ATS Checks', 'Cover Letter Generator', 'Priority Support', 'Interview Prep Tools'];
+        const premiumFeatures = ['Everything in Basic', '1-on-1 Consultation (2/month)', 'Attorney Consultation', 'Salary Negotiation Guide', 'Referral Network Access', 'Tax Filing Assistance', 'Dedicated Account Manager'];
+
+        return (
+            <section className="h-full w-full relative overflow-hidden" style={{ background: 'linear-gradient(360deg, #FFFFFF 0%, #B3EBFA 100%)' }}>
+                <div ref={compactViewportRef} className="relative z-20 h-full w-full overflow-hidden px-2 sm:px-3">
+                    <div className="h-full w-full flex items-start justify-center pt-2 sm:pt-3">
+                        <div className="origin-top will-change-transform" style={{ transform: `scale(${compactScale})` }}>
+                            <div ref={compactContentRef} className="w-[820px] max-w-[820px]">
+                                <h2 className="font-semibold tracking-[-0.01em] text-[#0F1729] text-[clamp(1.1rem,2.2vw,2.2rem)] leading-[1.15] mb-2 text-center">
+                                    "Scale fast, pay calm. Panda<br />
+                                    hates <span className="text-[#10B981]">pricing surprises.</span>
+                                </h2>
+                                <p className="text-[#64748B] text-sm mb-5 text-center max-w-[560px] mx-auto">
+                                    Choose the plan that fits your career goals
+                                </p>
+
+                                <div className="grid grid-cols-3 gap-4 items-end w-full">
+                                    <div className="bg-white rounded-[18px] p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full min-h-[300px] border border-transparent">
+                                        <h3 className="text-lg font-bold text-[#0F1729] mb-2">Free</h3>
+                                        <div className="flex items-baseline gap-1 mb-1.5">
+                                            <span className="text-4xl font-bold text-[#0F1729]">$0</span>
+                                            <span className="text-[#64748B] text-xs">/month</span>
+                                        </div>
+                                        <p className="text-[#64748B] text-xs mb-4">Perfect for getting started</p>
+                                        <ul className="space-y-2 mb-4 text-left w-full pl-1.5">
+                                            {freeFeatures.map((item, i) => (
+                                                <li key={i} className="flex items-start gap-2 text-xs text-[#334155] leading-tight">
+                                                    <svg className="w-3.5 h-3.5 text-[#2563EB] shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                                    <span>{item}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                        <button
+                                            onClick={() => navigate(isSignedIn ? '/dashboard' : '/signup')}
+                                            className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-2 rounded-lg transition-colors mt-auto shadow-lg shadow-blue-200 text-xs"
+                                        >
+                                            {isSignedIn ? 'Go to Dashboard' : 'Get Started Free'}
+                                        </button>
+                                    </div>
+
+                                    <div className="relative z-10 w-full pt-8.5">
+                                        <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-[86px] z-10">
+                                            <img src={headpanda} alt="Panda" className="w-full h-auto drop-shadow-md" />
+                                        </div>
+                                        <div className="absolute top-6 left-1/2 -translate-x-1/2 bg-white text-[#2563EB] text-[10px] font-bold px-3 py-0.5 rounded-full shadow-md z-40 flex items-center gap-1 border border-blue-50">
+                                            <span className="text-yellow-400">🔥</span> Most Popular
+                                        </div>
+                                        <div className="bg-[#2563EB] rounded-[20px] p-4 shadow-2xl flex flex-col items-center text-center w-full min-h-[340px] border border-[#2563EB] text-white relative overflow-hidden">
+                                            <h3 className="text-lg font-bold mb-2 relative z-10">Basic</h3>
+                                            <div className="flex items-baseline gap-1 mb-1.5 relative z-10">
+                                                <span className="text-4xl font-bold">$9.99</span>
+                                                <span className="text-white/70 text-xs">/month</span>
+                                            </div>
+                                            <p className="text-white/70 text-xs mb-4 relative z-10">Great for active job seekers</p>
+                                            <ul className="space-y-2 mb-4 text-left w-full pl-1.5 relative z-10">
+                                                {basicFeatures.map((item, i) => (
+                                                    <li key={i} className="flex items-start gap-2 text-xs leading-tight">
+                                                        <svg className="w-3.5 h-3.5 text-[#F97316] shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+                                                        <span>{item}</span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                            <button
+                                                onClick={() => handleUpgrade(2, 'Basic', '9.99')}
+                                                disabled={loadingPlanId !== null}
+                                                className="w-full bg-[#F97316] hover:bg-orange-600 text-white font-bold py-2 rounded-lg transition-colors mt-auto shadow-lg shadow-orange-900/20 relative z-10 text-xs disabled:opacity-70 disabled:cursor-not-allowed"
+                                            >
+                                                {loadingPlanId === 2 ? 'Processing...' : (isSignedIn ? 'Upgrade Now' : 'Start Free Trial')}
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-white rounded-[18px] p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full min-h-[340px] border border-transparent">
+                                        <h3 className="text-lg font-bold text-[#0F1729] mb-2">Premium</h3>
+                                        <div className="flex items-baseline gap-1 mb-1.5">
+                                            <span className="text-4xl font-bold text-[#0F1729]">$19.99</span>
+                                            <span className="text-[#64748B] text-xs">/month</span>
+                                        </div>
+                                        <p className="text-[#64748B] text-xs mb-4">For serious career growth</p>
+                                        <ul className="space-y-2 mb-4 text-left w-full pl-1.5">
+                                            {premiumFeatures.map((item, i) => (
+                                                <li key={i} className="flex items-start gap-2 text-xs text-[#334155] leading-tight">
+                                                    <svg className="w-3.5 h-3.5 text-[#2563EB] shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                                    <span>{item}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                        <button
+                                            onClick={() => handleUpgrade(3, 'Premium', '19.99')}
+                                            disabled={loadingPlanId !== null}
+                                            className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-2 rounded-lg transition-colors mt-auto shadow-lg shadow-blue-200 text-xs disabled:opacity-70 disabled:cursor-not-allowed"
+                                        >
+                                            {loadingPlanId === 3 ? 'Processing...' : (isSignedIn ? 'Upgrade Now' : 'Get Started')}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="w-full h-12 -mt-1 pointer-events-none overflow-hidden">
+                                    <img src={grass} alt="Grass Field" className="w-full h-full object-cover object-center" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
         );
     }
 

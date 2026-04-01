@@ -142,7 +142,7 @@ export const TemplateSelection: React.FC = () => {
             /*
             if (!resumes || resumes.length === 0) return;
 
-            const bestResume = resumes.find(r => r.is_default) || resumes[0];
+            const bestResume = resumes.find(r => r.is_default);
             if (!bestResume) return;
 
             const token = await getToken();

@@ -171,6 +171,7 @@ export class ResumeBuilderController {
                     completeness_percent: resume.completeness_percent,
                     is_default: resume.is_default,
                     is_manual: resume.is_manual,
+                    resume_origin: resume.resume_origin,
                     is_version: resume.is_version,
                     template_id: resume.template_id,
                     version: resume.version,

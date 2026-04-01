@@ -15,7 +15,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import type { Multer } from 'multer';
 import { Resume } from '../../profile/entities/resume.entity';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
@@ -76,7 +76,6 @@ export class ResumesController {
             const resumes = await this.resumeRepo.find({
                 where: {
                     user_id: user.id,
-                    status: In(['saved', 'completed']),
                     is_version: false,
                 },
                 select: [
@@ -84,6 +83,9 @@ export class ResumesController {
                     'user_id',
                     'headline',
                     'is_manual',
+                    'is_default',
+                    'resume_origin',
+                    'completeness_percent',
                     'template_id',
                     'status',
                     'file_name',
@@ -91,18 +93,30 @@ export class ResumesController {
                     'parsed_text',
                     'created_on',
                 ],
-                order: { created_on: 'DESC' },
+                order: { is_default: 'DESC', created_on: 'DESC' },
             });
 
-            this.logger.log(`Found ${resumes.length} resumes for user ${user.id}`);
+            const visibleResumes = resumes.filter((resume) => {
+                const origin = String((resume as any)?.resume_origin || '').trim().toLowerCase();
+                const isSystemGenerated = origin === 'system_placeholder' || origin === 'system_generated';
+                if (!isSystemGenerated) {
+                    return true;
+                }
+
+                return Boolean(resume.is_default) && Number(resume.completeness_percent || 0) >= 90;
+            });
+
+            this.logger.log(`Found ${visibleResumes.length} visible resumes for user ${user.id}`);
 
             return {
                 success: true,
-                data: resumes.map((resume) => ({
+                data: visibleResumes.map((resume) => ({
                     id: resume.id,
                     user_id: resume.user_id,
                     headline: resume.headline,
                     is_manual: resume.is_manual,
+                    is_default: resume.is_default,
+                    resume_origin: resume.resume_origin,
                     template_id: resume.template_id,
                     status: resume.status,
                     file_name: resume.file_name,
@@ -211,16 +225,13 @@ export class ResumesController {
                 parsing_failed: parsedData.parsingFailed,
                 completeness_percent: 100,
                 version: 1,
+                resume_origin: 'user_upload'
             });
 
             await this.resumeRepo.save(resume);
 
-            // Set is_default=true if this is the user's only resume
-            const count = await this.resumeRepo.count({ where: { user_id: user.id } });
-            if (count === 1) {
-                resume.is_default = true;
-                await this.resumeRepo.save(resume);
-            }
+            // Do not auto-set as default. User must explicitly set via setDefaultResume endpoint.
+            // This ensures default selection is always explicit user action.
 
             return {
                 success: true,

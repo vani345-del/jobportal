@@ -4,7 +4,6 @@ import { useAuth } from '@clerk/clerk-react';
 import type { RootState } from '../../../store';
 import { fetchCurrentPlan, fetchInvoices, fetchUsage, resetBilling } from '../../../store/slices/billingSlice';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
-import BillingNavigation from '../../../components/billing/BillingNavigation';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Download, ChevronLeft } from 'lucide-react';
 
@@ -95,13 +94,11 @@ export default function BillingPage() {
         <div className="min-h-screen bg-[#F3F1E4] font-[Inter,sans-serif]">
             <DashboardNavbar />
 
-            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                <Link to="/profile" className="flex items-center text-sm font-medium text-gray-700 hover:text-gray-900 mb-8">
+            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8">
+                <Link to="/profile" className="flex items-center text-sm font-medium text-gray-700 hover:text-gray-900 mb-4">
                     <ChevronLeft className="w-4 h-4 mr-1" />
                     Back to Profile
                 </Link>
-
-                <BillingNavigation />
 
                 <div className="mb-8">
                     <h1 className="text-3xl font-bold text-gray-900 mb-2">Billing</h1>

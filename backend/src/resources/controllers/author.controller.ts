@@ -38,10 +38,12 @@ export class AuthorController {
   // ── Dashboard ──────────────────────────────────────────────────────────────
 
   @Get('resources/dashboard/post-views')
-  async getPostViews(@Req() req: any) {
+  async getPostViews(@Req() req: any, @Query('days') days?: string) {
     try {
       const user = await this.resolveUser(req);
-      const data = await this.analyticsService.getAuthorPostViewStats(user.id);
+      const parsedDays = Number(days);
+      const daysFilter = Number.isFinite(parsedDays) && parsedDays > 0 ? parsedDays : undefined;
+      const data = await this.analyticsService.getAuthorPostViewStats(user.id, daysFilter);
       return { success: true, data };
     } catch (e) {
       if (e instanceof HttpException) throw e;

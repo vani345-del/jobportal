@@ -454,12 +454,24 @@ export const ResumeSelection: React.FC = () => {
                                                 }}>
                                                     {/* Header: name left */}
                                                     <div style={{ padding: '14px 16px 8px' }}>
-                                                        <span style={{
-                                                            fontSize: '15px', fontWeight: 700, color: '#111827',
-                                                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block',
-                                                        }}>
-                                                            {name}
-                                                        </span>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                                                            <span style={{
+                                                                fontSize: '15px', fontWeight: 700, color: '#111827',
+                                                                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block',
+                                                                minWidth: 0,
+                                                            }}>
+                                                                {name}
+                                                            </span>
+                                                            {resume.is_default && (
+                                                                <span style={{
+                                                                    fontSize: '10px', fontWeight: 700, color: '#047857', background: '#d1fae5',
+                                                                    padding: '2px 8px', borderRadius: '999px', textTransform: 'uppercase', letterSpacing: '0.04em',
+                                                                    flexShrink: 0,
+                                                                }}>
+                                                                    Default
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     </div>
                                                     {/* Preview toggle row */}
                                                     <div style={{ padding: '0 16px 14px' }}>
@@ -525,9 +537,16 @@ export const ResumeSelection: React.FC = () => {
                                                 className={`bg-white rounded-xl border p-3 transition-all cursor-pointer ${resume.id === selectedResumeId ? 'border-[#10B981] shadow-md' : 'border-gray-200 hover:shadow-md'}`}
                                                 onClick={() => handleResumeSelect(resume.id)}
                                             >
-                                                <h4 className="text-[15px] font-bold text-gray-900 truncate">
-                                                    {resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
-                                                </h4>
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <h4 className="text-[15px] font-bold text-gray-900 truncate min-w-0">
+                                                        {resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Resume'}
+                                                    </h4>
+                                                    {resume.is_default && (
+                                                        <span className="shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded uppercase tracking-wide">
+                                                            Default
+                                                        </span>
+                                                    )}
+                                                </div>
 
                                                 <div
                                                     className="relative mt-3 mx-auto w-full max-w-62.5 aspect-3/4 bg-white rounded-lg border border-gray-200 overflow-hidden"
@@ -631,7 +650,14 @@ export const ResumeSelection: React.FC = () => {
                                                         </svg>
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <p className="text-sm font-semibold text-gray-800 truncate">{resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Uploaded Resume'}</p>
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <p className="text-sm font-semibold text-gray-800 truncate">{resume.file_name?.replace(/\.[^/.]+$/, '') || resume.headline || 'Uploaded Resume'}</p>
+                                                            {resume.is_default && (
+                                                                <span className="shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded uppercase tracking-wide">
+                                                                    Default
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                         {resume.file_name && <p className="text-xs text-gray-400 truncate">{resume.file_name}</p>}
                                                     </div>
                                                 </div>

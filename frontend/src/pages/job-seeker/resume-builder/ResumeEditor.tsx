@@ -867,7 +867,7 @@ export const ResumeEditor: React.FC = () => {
     }
 
     return (
-        <div className="resume-editor min-h-screen bg-white">
+        <div className="resume-editor bg-white" style={{ height: '100dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <DashboardNavbar />
 
             {/* Header Bar - Matching Cover Letter Editor */}
@@ -875,8 +875,7 @@ export const ResumeEditor: React.FC = () => {
                 background: 'white',
                 borderBottom: '1px solid #e5e7eb',
                 padding: '12px 24px',
-                position: 'sticky',
-                top: 0,
+                position: 'relative',
                 zIndex: 50,
                 width: '100%',
             }}>
@@ -1204,33 +1203,6 @@ export const ResumeEditor: React.FC = () => {
                                     >
                                         <p style={{ fontSize: '13px', fontWeight: 700, color: '#111827', margin: '0 0 8px 0' }}>File type</p>
 
-                                        {/* Selected format display */}
-                                        <div style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '10px',
-                                            padding: '10px 12px',
-                                            border: '1px solid #d1d5db',
-                                            borderRadius: '8px',
-                                            background: '#f9fafb',
-                                            marginBottom: '12px',
-                                        }}>
-                                            <div style={{ width: '28px', height: '28px', background: selectedDownloadFormat === 'pdf' ? '#fee2e2' : '#dbeafe', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={selectedDownloadFormat === 'pdf' ? '#ef4444' : '#3b82f6'} strokeWidth="1.5">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                                                </svg>
-                                            </div>
-                                            <span style={{ fontSize: '13px', fontWeight: 600, color: '#111827', flex: 1 }}>
-                                                {selectedDownloadFormat === 'pdf' ? 'PDF Standard' : 'Word (DOCX)'}
-                                            </span>
-                                            {selectedDownloadFormat === 'pdf' && (
-                                                <span style={{ fontSize: '11px', fontWeight: 600, color: 'white', background: '#10B981', padding: '1px 7px', borderRadius: '20px' }}>Suggested</span>
-                                            )}
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2">
-                                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
-                                            </svg>
-                                        </div>
-
                                         {/* PDF Option */}
                                         <button
                                             onClick={() => setSelectedDownloadFormat('pdf')}
@@ -1365,7 +1337,7 @@ export const ResumeEditor: React.FC = () => {
             )}
 
             {/* Editor Layout — Two Column (Matching Cover Letter Editor) */}
-            <div style={{ width: '100%', height: 'calc(100vh - 65px)', overflow: 'hidden' }}>
+            <div style={{ width: '100%', flex: 1, minHeight: 0, overflow: 'hidden' }}>
                 <div className="editor-layout" style={{
                     display: 'grid',
                     gridTemplateColumns: '1fr 1fr',

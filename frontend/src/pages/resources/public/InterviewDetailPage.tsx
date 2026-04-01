@@ -1,16 +1,20 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { useAuth } from '@clerk/clerk-react';
+import { useAuth, useUser } from '@clerk/clerk-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchCurrentPlan } from '../../../store/slices/billingSlice';
 import {
   fetchInterviewBySlug, toggleLike, addComment, fetchPublicInterviews, downloadInterviewPdf, followAuthor,
 } from '../services/resourceService';
-import type { Post, Comment } from '../services/resourceService';
+import type { Post, Comment, ArticleAccessState } from '../services/resourceService';
 import {
-  Code2, Heart, Eye, Lock, Clock, MessageSquare,
+  Code2, Heart, Eye, Clock, MessageSquare,
   CheckCircle, XCircle, ChevronDown, ChevronUp,
   Send, User, Download, Link2, Home, ChevronLeft, ChevronRight, ClipboardList, MoreHorizontal, UserPlus,
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import { ArticleAccessCard } from './ArticleComponents';
+import type { RootState } from '../../../store';
 
 function fmtNum(n: number) {
   if (n >= 1_000) return (n / 1_000).toFixed(1) + 'k';
@@ -308,7 +312,7 @@ function CommentItem({
 
       {/* Nested replies */}
       {replies.length > 0 && (
-        <div className="mt-3 pl-[52px] space-y-3">
+        <div className="mt-3 pl-13 space-y-3">
           {replies.map((reply) => {
             const rName = reply.user ? `${reply.user.first_name} ${reply.user.last_name}`.trim() : 'Anonymous';
             const rInitials = reply.user
@@ -564,10 +568,15 @@ function AccordionSidebar({
 
 // ── Main Page ─────────────────────────────────────────────────────────────
 export default function InterviewDetailPage() {
+  const dispatch = useDispatch();
   const { slug } = useParams<{ slug: string }>();
   const { getToken, isSignedIn } = useAuth();
+  const { user } = useUser();
+  const userFirstName = user?.firstName ?? '';
+  const currentPlanName = useSelector((state: RootState) => state.billing.currentPlan?.name?.toLowerCase() ?? null);
 
   const [post, setPost] = useState<Post | null>(null);
+  const [access, setAccess] = useState<ArticleAccessState | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const [related, setRelated] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
@@ -583,6 +592,10 @@ export default function InterviewDetailPage() {
   const [viewMode, setViewMode] = useState<'chapter' | 'mcq'>('chapter');
   const [carouselOffset, setCarouselOffset] = useState(0);
 
+  const isFullAccess = access?.mode === 'full';
+  const isPreviewAccess = access?.mode === 'preview';
+  const isLockedAccess = access?.mode === 'locked';
+
   const contentRef = useRef<HTMLDivElement>(null);
   const mcqList: MCQItemData[] = (post as any)?.contentJson?.mcqs ?? [];
 
@@ -590,6 +603,35 @@ export default function InterviewDetailPage() {
     () => getSectionHtml(processedHtml, sections, activeChapterIdx),
     [processedHtml, sections, activeChapterIdx],
   );
+
+  const previewChapterHtml = useMemo(
+    () => getSectionHtml(processedHtml, sections, 0),
+    [processedHtml, sections],
+  );
+
+  useEffect(() => {
+    if (!isSignedIn) return;
+
+    let cancelled = false;
+
+    const syncPlan = async () => {
+      const token = await getToken();
+      if (!token || cancelled) return;
+      await dispatch(fetchCurrentPlan(token) as any);
+    };
+
+    void syncPlan();
+
+    const handleWindowFocus = () => {
+      void syncPlan();
+    };
+
+    window.addEventListener('focus', handleWindowFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', handleWindowFocus);
+    };
+  }, [dispatch, getToken, isSignedIn]);
 
   useEffect(() => {
     if (!slug) return;
@@ -599,6 +641,7 @@ export default function InterviewDetailPage() {
         const token = isSignedIn ? (await getToken() ?? undefined) : undefined;
         const res = await fetchInterviewBySlug(slug, token);
         setPost(res.post);
+        setAccess(res.access ?? null);
         setComments(res.comments ?? []);
         setLiked((res as any).liked ?? false);
         setLikeCount(Number(res.post.likeCount ?? 0));
@@ -610,10 +653,13 @@ export default function InterviewDetailPage() {
         const withIds = addHeadingIds(html);
         setProcessedHtml(withIds);
         setSections(parseSections(withIds));
-      } catch {/* no-op */ }
+      } catch {
+        setPost(null);
+        setAccess(null);
+      }
       setLoading(false);
     })();
-  }, [slug, isSignedIn, getToken]);
+  }, [slug, isSignedIn, getToken, currentPlanName]);
 
   // ── SEO: update page title + meta description when post loads ──────
   useEffect(() => {
@@ -633,6 +679,30 @@ export default function InterviewDetailPage() {
       if (metaDesc) metaDesc.content = prevContent;
     };
   }, [post]);
+
+  useEffect(() => {
+    if (!access || access.mode === 'full') return;
+
+    let robotsMeta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    const createdMeta = !robotsMeta;
+
+    if (!robotsMeta) {
+      robotsMeta = document.createElement('meta');
+      robotsMeta.name = 'robots';
+      document.head.appendChild(robotsMeta);
+    }
+
+    const previousRobots = robotsMeta.content;
+    robotsMeta.content = 'noindex, noarchive, nosnippet';
+
+    return () => {
+      if (createdMeta) {
+        robotsMeta?.remove();
+        return;
+      }
+      robotsMeta!.content = previousRobots;
+    };
+  }, [access]);
 
   // Enhance code blocks: language label + copy button (re-run on chapter change)
   useEffect(() => {
@@ -685,7 +755,7 @@ export default function InterviewDetailPage() {
   };
 
   const handleLike = async () => {
-    if (!post || !isSignedIn) return;
+    if (!post || !isSignedIn || !isFullAccess) return;
     // Optimistic update — flip immediately so user sees instant feedback
     const wasLiked = liked;
     setLiked(!wasLiked);
@@ -717,7 +787,7 @@ export default function InterviewDetailPage() {
   };
 
   const handleComment = async () => {
-    if (!post || !commentText.trim() || !isSignedIn) return;
+    if (!post || !commentText.trim() || !isSignedIn || !isFullAccess) return;
     const token = await getToken();
     if (!token) return;
     setSubmittingComment(true);
@@ -745,8 +815,32 @@ export default function InterviewDetailPage() {
     </div>
   );
 
-  const isPro = false;
   const chapCount = sections.length;
+
+  if (isLockedAccess) {
+    return (
+      <div className="min-h-screen bg-[#F3F1E4]">
+        <DashboardNavbar />
+
+        <div className="max-w-295 mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <div className="max-w-4xl">
+            <h1 className="mb-8 text-center text-[clamp(1.95rem,5vw,3.35rem)] font-extrabold leading-[1.06] tracking-[-0.035em] text-gray-900 lg:text-left">
+              {post.title}
+            </h1>
+          </div>
+
+          <div className="-mx-4 sm:-mx-6 lg:-mx-8 mt-8">
+            <ArticleAccessCard
+              variant="pro"
+              userName={userFirstName}
+              authorName={post.author ? `${post.author.first_name} ${post.author.last_name}`.trim() : undefined}
+              onUpgrade={() => window.location.assign(isSignedIn ? '/pricing' : '/login')}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F3F1E4]">
@@ -877,7 +971,7 @@ export default function InterviewDetailPage() {
               {isSignedIn && (
                 <button
                   onClick={handleFollow}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${following ? 'bg-white/20 text-white' : 'bg-white text-[#059669] hover:bg-emerald-50'}`}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${following ? 'bg-white/20 text-white' : 'bg-white text-panda-green hover:bg-emerald-50'}`}
                 >
                   <UserPlus size={11} /> {following ? 'Following' : 'Follow'}
                 </button>
@@ -896,31 +990,15 @@ export default function InterviewDetailPage() {
           activeChapterIdx={activeChapterIdx}
           viewMode={viewMode}
           onSelectChapter={selectChapter}
-          onSelectMCQ={() => setViewMode('mcq')}
-          hasMcqs={!isPro && mcqList.length > 0}
+          onSelectMCQ={() => { if (isFullAccess) setViewMode('mcq'); }}
+          hasMcqs={isFullAccess && mcqList.length > 0}
           mcqCount={mcqList.length}
         />
 
         {/* Main */}
         <main className="flex-1 min-w-0">
 
-          {isPro ? (
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8 mb-5 relative overflow-hidden">
-              <div className={`${PROSE} line-clamp-12`} dangerouslySetInnerHTML={{ __html: processedHtml }} />
-              <div className="absolute inset-x-0 bottom-0 h-32 bg-linear-to-t from-white to-transparent" />
-              <div className="mt-10 text-center pt-4 border-t border-gray-100">
-                <Lock size={28} className="text-amber-400 mx-auto mb-3" />
-                <p className="font-black text-gray-800 mb-1">Pro Content</p>
-                <p className="text-sm text-gray-500 mb-5">Sign in to unlock the full guide</p>
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-2 bg-panda-green text-white px-6 py-2.5 rounded-xl font-bold text-sm hover:bg-emerald-700 transition"
-                >
-                  Sign In to Unlock
-                </Link>
-              </div>
-            </div>
-          ) : viewMode === 'mcq' ? (
+          {viewMode === 'mcq' && isFullAccess ? (
             /* ── MCQ view ── */
             <>
               <PromoCardJobs />
@@ -935,20 +1013,21 @@ export default function InterviewDetailPage() {
               <div className="flex items-center justify-between mb-4">
                 <button
                   onClick={() => selectChapter(Math.max(0, activeChapterIdx - 1))}
-                  disabled={activeChapterIdx === 0}
+                  disabled={activeChapterIdx === 0 || isPreviewAccess}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-30 transition"
                 >
                   <ChevronLeft size={13} /> Prev
                 </button>
                 <span className="text-xs text-gray-400 font-medium">
-                  Chapter {activeChapterIdx + 1} of {sections.length}
+                  {isPreviewAccess ? 'Preview Chapter' : `Chapter ${activeChapterIdx + 1} of ${sections.length}`}
                 </span>
                 <button
                   onClick={() => {
+                    if (isPreviewAccess) return;
                     if (activeChapterIdx < sections.length - 1) selectChapter(activeChapterIdx + 1);
-                    else setViewMode('mcq');
+                    else if (isFullAccess) setViewMode('mcq');
                   }}
-                  disabled={sections.length === 0}
+                  disabled={sections.length === 0 || isPreviewAccess}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-30 transition"
                 >
                   {activeChapterIdx < sections.length - 1 ? 'Next' : 'Take Quiz'} <ChevronRight size={13} />
@@ -957,8 +1036,19 @@ export default function InterviewDetailPage() {
 
               {/* Active chapter content */}
               <div ref={contentRef} className="mb-6">
-                <div className={PROSE} dangerouslySetInnerHTML={{ __html: activeChapterHtml }} />
+                <div className={PROSE} dangerouslySetInnerHTML={{ __html: isPreviewAccess ? previewChapterHtml : activeChapterHtml }} />
               </div>
+
+              {isPreviewAccess && (
+                <div className="-mx-4 sm:-mx-6 lg:-mx-8 mt-2 mb-6">
+                  <ArticleAccessCard
+                    variant="basic"
+                    userName={userFirstName}
+                    authorName={post.author ? `${post.author.first_name} ${post.author.last_name}`.trim() : undefined}
+                    onUpgrade={() => window.location.assign(isSignedIn ? '/pricing' : '/login')}
+                  />
+                </div>
+              )}
 
               {/* Compulsory Promo Cards Container */}
               <div className="space-y-4">
@@ -972,17 +1062,18 @@ export default function InterviewDetailPage() {
               <div className="flex items-center justify-between mt-4">
                 <button
                   onClick={() => selectChapter(Math.max(0, activeChapterIdx - 1))}
-                  disabled={activeChapterIdx === 0}
+                  disabled={activeChapterIdx === 0 || isPreviewAccess}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-30 transition"
                 >
                   <ChevronLeft size={14} /> Previous Chapter
                 </button>
                 <button
                   onClick={() => {
+                    if (isPreviewAccess) return;
                     if (activeChapterIdx < sections.length - 1) selectChapter(activeChapterIdx + 1);
-                    else setViewMode('mcq');
+                    else if (isFullAccess) setViewMode('mcq');
                   }}
-                  disabled={sections.length === 0}
+                  disabled={sections.length === 0 || isPreviewAccess}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-panda-green text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-30 transition"
                 >
                   {activeChapterIdx < sections.length - 1 ? 'Next Chapter' : 'Take the Quiz'} <ChevronRight size={14} />
@@ -992,7 +1083,7 @@ export default function InterviewDetailPage() {
           )}
 
           {/* Comments */}
-          {post.enableComments && (
+          {post.enableComments && isFullAccess && (
             <div className="rounded-2xl p-6 mb-5">
               <div className="flex items-center justify-between mb-5">
                 <h2 className="font-black text-gray-900 text-lg flex items-center gap-2">

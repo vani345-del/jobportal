@@ -2,9 +2,10 @@ import { useCareerDocs } from '../hooks/useCareerDocs';
 import SectionHeader from './SectionHeader';
 import SectionError from './SectionError';
 import CareerDocCard, { CareerDocPlaceholderCard } from './CareerDocCard';
+import { isEligibleCareerResume } from '../utils/resumeVisibility';
 
 export default function CareerDocsSection() {
-    const { data, loading, error, retry } = useCareerDocs();
+    const { data, loading, error, retry } = useCareerDocs({ includeDefaultResumes: true });
 
     const byRecent = (a: { updatedAt?: string }, b: { updatedAt?: string }) => {
         const at = new Date(a.updatedAt || 0).getTime();
@@ -13,7 +14,7 @@ export default function CareerDocsSection() {
     };
 
     const resumes = (data ?? [])
-        .filter((d) => d.type === 'resume')
+        .filter(isEligibleCareerResume)
         .sort(byRecent)
         .slice(0, 4);
     const coverLetters = (data ?? [])

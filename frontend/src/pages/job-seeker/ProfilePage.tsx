@@ -7,7 +7,7 @@ import ProfileForm from '../../components/job-seeker/profile/ProfileForm';
 import ProfileProgressBar from '../../components/job-seeker/profile/ProfileProgressBar';
 import { generateResumePdf } from '../../services/resumePdfService';
 import logo from '../../assets/CareerPanda-final-logo.png';
-import { Plus, GraduationCap, User, X, MapPin, FileText, Download, ChevronRight, Sparkles, ExternalLink } from 'lucide-react';
+import { Plus, GraduationCap, User, X, MapPin, FileText, Download, ChevronRight, Sparkles, ExternalLink, CalendarDays } from 'lucide-react';
 import { FiEdit } from "react-icons/fi";
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
@@ -18,9 +18,11 @@ import { fetchCertifications } from '../../store/slices/profile/certificationSli
 import { fetchPublications } from '../../store/slices/profile/publicationSlice';
 import type { RootState, AppDispatch } from '../../store';
 import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
+import { useToast } from '../../context/ToastContext';
 
 const RAW_API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const RESUME_API = RAW_API.endsWith('/api') ? RAW_API : `${RAW_API.replace(/\/$/, '')}/api`;
+const MIN_PROFILE_COMPLETION_FOR_DOWNLOAD = 90;
 
 
 // --- INTERNAL COMPONENTS ---
@@ -409,6 +411,8 @@ function ProfileSection({
     action,
     className = ""
 }: ProfileSectionProps) {
+    const isExperienceSection = title.trim().toLowerCase() === 'experience';
+
     // Determine if we should show the standard empty state
     // If isEmpty is explicitly true, OR if we have an illustration but no children, treat as empty state
     const showStandardEmpty = (isEmpty === true) || (!!illustration && !children);
@@ -443,6 +447,13 @@ function ProfileSection({
                             className="w-full h-full object-contain"
                         />
                     </div>
+
+                    {isExperienceSection && (
+                        <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                            <CalendarDays size={13} />
+                            <span>Experience Timeline</span>
+                        </div>
+                    )}
 
                     <p className="text-[#1E293B] text-sm md:text-base lg:text-lg mb-3 md:mb-4 lg:mb-5 max-w-[200px] md:max-w-md lg:max-w-lg leading-relaxed transition-all" style={{ fontFamily: 'Plus Jakarta Sans', fontWeight: 500 }}>
                         {description}
@@ -533,12 +544,15 @@ export default function ProfilePage() {
     }, [experiences, projects]);
     const isLoading = status === 'loading';
     const { getToken, isSignedIn } = useAuth();
+    const { showToast } = useToast();
     const [activeModal, setActiveModal] = useState<string | null>(null);
     const [defaultResume, setDefaultResume] = useState<any>(null);
     const navigate = useNavigate();
     const [isCreatingResume, setIsCreatingResume] = useState(false);
     const [resumeAutoCreated, setResumeAutoCreated] = useState(false);
     const [uploadedResumes, setUploadedResumes] = useState<any[]>([]);
+    const [systemPlaceholderResume, setSystemPlaceholderResume] = useState<any>(null);
+    const [resumesLoaded, setResumesLoaded] = useState(false);
     const [settingDefaultId, setSettingDefaultId] = useState<number | null>(null);
     const [isDownloadingResume, setIsDownloadingResume] = useState(false);
     const [workAuthorizations, setWorkAuthorizations] = useState<any[]>([]);
@@ -562,14 +576,60 @@ export default function ProfilePage() {
     };
 
     // Download resume as PDF
+    const resolveDownloadTemplateId = async (token: string): Promise<number | null> => {
+        const profileTemplateView = profile as ({ default_resume_template_id?: number | null; defaultResumeTemplateId?: number | null } | null);
+        const profileDefaultTemplateId = Number(profileTemplateView?.default_resume_template_id || profileTemplateView?.defaultResumeTemplateId || 0);
+        if (profileDefaultTemplateId > 0) {
+            return profileDefaultTemplateId;
+        }
+
+        try {
+            const defaultTemplateRes = await resumeBuilderApi.fetchDefaultTemplate(token);
+            const defaultTemplateId = Number(defaultTemplateRes.data?.data?.default_resume_template_id || 0);
+            if (defaultTemplateId > 0) {
+                return defaultTemplateId;
+            }
+        } catch {
+            // Fall through to first template fallback.
+        }
+
+        const templatesRes = await resumeBuilderApi.fetchTemplates(token);
+        const templates = templatesRes.data?.data || [];
+        const firstTemplateId = Number(templates[0]?.id || 0);
+        if (firstTemplateId <= 0) {
+            return null;
+        }
+
+        try {
+            await resumeBuilderApi.setDefaultTemplate(firstTemplateId, token);
+            dispatch(fetchUserProfile({ token }));
+        } catch {
+            // Even if persisting default fails, continue download with selected first template.
+        }
+
+        return firstTemplateId;
+    };
+
     const handleDownloadResume = async () => {
         try {
+            if (completionPercent < MIN_PROFILE_COMPLETION_FOR_DOWNLOAD) {
+                alert(`Complete your profile to ${MIN_PROFILE_COMPLETION_FOR_DOWNLOAD}% to download resume.`);
+                return;
+            }
+
             setIsDownloadingResume(true);
 
             // Ensure all data is loaded
             if (!profile || !experiences || !educations || !projects || !certifications) {
                 throw new Error('Profile data not fully loaded');
             }
+
+            const token = await getAuthToken();
+            if (!token) {
+                throw new Error('Authentication required');
+            }
+
+            const templateId = await resolveDownloadTemplateId(token);
 
             // Generate and download PDF
             await generateResumePdf({
@@ -579,6 +639,9 @@ export default function ProfilePage() {
                 projects: projects || [],
                 certifications: certifications || [],
                 skills: profileSkills || [],
+            }, {
+                token,
+                templateId,
             });
         } catch (error) {
             console.error('Resume download failed:', error);
@@ -589,12 +652,27 @@ export default function ProfilePage() {
     };
 
     const aboutText = profile?.about || '';
-    // About is always from cp.users.about — fall back to default resume about for display only
-    const defaultResumeAbout = ((profile as any)?.resumes?.find((resume: any) => resume?.is_default)?.about) || '';
-    const displayAboutText = aboutText || defaultResumeAbout;
+    const profileResumes = ((profile as any)?.resumes || []) as any[];
+    const placeholderProfileResume = profileResumes.find((resume: any) => resume?.resume_origin === 'system_placeholder') || systemPlaceholderResume || null;
+    const activeProfileResume = profileResumes.find((resume: any) => resume?.is_default) || placeholderProfileResume;
+    const activeResumeOrigin = String(activeProfileResume?.resume_origin || '').toLowerCase();
+    const looksLikeSystemGeneratedDefault = !activeResumeOrigin
+        && !activeProfileResume?.is_manual
+        && !activeProfileResume?.file_name
+        && String(activeProfileResume?.headline || '').trim().toLowerCase() === 'my resume'
+        && String(activeProfileResume?.status || '').trim().toLowerCase() === 'draft'
+        && Number(activeProfileResume?.completeness_percent || 0) === 0;
+    const shouldPrioritizeDefaultResumeAbout =
+        activeResumeOrigin === 'system_placeholder'
+        || activeResumeOrigin === 'system_generated'
+        || looksLikeSystemGeneratedDefault;
+    const displayAboutText = shouldPrioritizeDefaultResumeAbout
+        ? (activeProfileResume?.about || aboutText || placeholderProfileResume?.about || '')
+        : (aboutText || activeProfileResume?.about || placeholderProfileResume?.about || '');
 
-    const profileSkills = ((profile as any)?.resumes?.find((resume: any) => resume?.is_default)?.profile_skills
-        ?? (profile as any)?.resumes?.[0]?.profile_skills) || [];
+    const profileSkills = (activeProfileResume?.profile_skills && activeProfileResume.profile_skills.length > 0)
+        ? activeProfileResume.profile_skills
+        : (placeholderProfileResume?.profile_skills || []);
     const hasAboutData = Boolean((displayAboutText || '').trim()) || profileSkills.length > 0;
 
     useEffect(() => {
@@ -644,6 +722,25 @@ export default function ProfilePage() {
     };
     const completionPercent = computeCompleteness();
 
+    const isSystemGeneratedResume = (resume: any): boolean => {
+        const origin = String(resume?.resume_origin || '').toLowerCase();
+        if (origin === 'system_placeholder' || origin === 'system_generated') {
+            return true;
+        }
+
+        // Fallback for environments where resume_origin is not returned yet.
+        const headline = String(resume?.headline || '').trim().toLowerCase();
+        const status = String(resume?.status || '').trim().toLowerCase();
+        const completeness = Number(resume?.completeness_percent || 0);
+        const hasManualFile = Boolean(resume?.is_manual) || Boolean(resume?.file_name);
+
+        return !origin
+            && !hasManualFile
+            && headline === 'my resume'
+            && status === 'draft'
+            && completeness === 0;
+    };
+
     // -- Load default resume + platform resumes ------------------------------
     const refreshResumes = async () => {
         const token = await getAuthToken();
@@ -651,21 +748,29 @@ export default function ProfilePage() {
         try {
             const res = await resumeBuilderApi.fetchUserResumes(token);
             const resumes: any[] = res.data?.data || [];
+
             const def = resumes.find((r: any) => r.is_default) || null;
+            const placeholder = resumes.find((r: any) => isSystemGeneratedResume(r)) || null;
             setDefaultResume(def);
-            // Show only platform-created (not manual) and completed resumes, excluding the current default
-            setUploadedResumes(
-                resumes.filter((r: any) =>
-                    !r.is_manual &&
-                    !r.is_default &&
-                    (r.status === 'completed' || r.status === 'downloaded' || r.completeness_percent === 100)
-                )
-            );
+            setSystemPlaceholderResume(placeholder);
+            const selectableResumes = resumes.filter((r: any) => {
+                if (r.is_manual) return false;
+                if (r.is_default) return false;
+                if (isSystemGeneratedResume(r)) return false;
+                return true;
+            });
+            setUploadedResumes(selectableResumes);
         } catch { /* silent */ }
+        finally {
+            setResumesLoaded(true);
+        }
     };
 
     useEffect(() => {
-        if (!isLoading) refreshResumes();
+        if (!isLoading) {
+            setResumesLoaded(false);
+            refreshResumes();
+        }
     }, [isLoading, isSignedIn]);
 
 
@@ -675,25 +780,62 @@ export default function ProfilePage() {
         try {
             const token = await getAuthToken();
             if (!token) return;
+
+            console.log('[ProfilePage][EducationDebug] setDefault:start', { resumeId });
+
             await resumeBuilderApi.setDefaultResume(resumeId, token);
             await refreshResumes();
+            showToast('Default resume updated successfully.', 'success');
+
+            console.log('[ProfilePage][EducationDebug] setDefault:dispatch-refresh', {
+                resumeId,
+                educationFetchResumeId: resumeId,
+            });
+
             // Re-fetch profile so the left-side form reflects the new default resume data
             dispatch(fetchUserProfile({ token }));
             dispatch(fetchExperiences(token));
-            dispatch(fetchEducations(token));
+            dispatch(fetchEducations({ token, resumeId }));
             dispatch(fetchCertifications(token));
             dispatch(fetchPublications(token));
             const { fetchProjects } = await import('../../store/slices/profile/projectSlice');
             dispatch(fetchProjects(token));
-        } catch { /* silent */ } finally {
+        } catch (error) {
+            const rawMessage = (error as any)?.response?.data?.message || (error as any)?.message || 'Failed to set default resume.';
+            const message = /system-generated|system generated|complet/i.test(String(rawMessage))
+                ? 'Resume should be completed at least 90% before setting it as default.'
+                : rawMessage;
+            console.error('[ProfilePage][EducationDebug] setDefault:error', {
+                resumeId,
+                message: (error as any)?.response?.data || (error as any)?.message || 'unknown error',
+            });
+            showToast(message, 'error');
+        } finally {
             setSettingDefaultId(null);
         }
     };
 
+    useEffect(() => {
+        const snapshot = (educations || []).map((edu: any) => ({
+            id: edu.id,
+            schoolName: edu.schoolName || edu.school_name || null,
+            startDate: edu.startDate || edu.start_date || null,
+            endDate: edu.endDate || edu.end_date || null,
+        }));
+
+        console.log('[ProfilePage][EducationDebug] education-state-updated', {
+            defaultResumeId: defaultResume?.id || null,
+            count: snapshot.length,
+            items: snapshot,
+        });
+    }, [educations, defaultResume?.id]);
+
     // -- Auto-create default resume when profile hits 100% -------------------
     useEffect(() => {
         if (completionPercent < 100) return;
+        if (!resumesLoaded) return;
         if (defaultResume || isCreatingResume || resumeAutoCreated) return;
+        if (uploadedResumes.length > 0) return;
         if (!profile?.first_name) return;
         const autoCreate = async () => {
             setIsCreatingResume(true);
@@ -704,14 +846,35 @@ export default function ProfilePage() {
                     { headline: `${profile.first_name}${profile.last_name ? ' ' + profile.last_name : ''}'s Resume`, is_manual: false } as any,
                     token
                 );
-                setDefaultResume(res.data?.data || null);
+                const newResume = res.data?.data;
+                if (newResume?.id) {
+                    await resumeBuilderApi.setDefaultResume(newResume.id, token);
+                    await refreshResumes();
+                    dispatch(fetchUserProfile({ token }));
+                }
                 setResumeAutoCreated(true);
             } catch { /* silent */ } finally {
                 setIsCreatingResume(false);
             }
         };
         autoCreate();
-    }, [completionPercent, defaultResume, profile]);
+    }, [completionPercent, defaultResume, profile, resumesLoaded, uploadedResumes.length]);
+
+    const sidebarSelectableResumes = (() => {
+        const base = [...uploadedResumes];
+
+        if (
+            systemPlaceholderResume
+            && (!defaultResume || defaultResume.id !== systemPlaceholderResume.id)
+            && !base.some((resume) => resume.id === systemPlaceholderResume.id)
+        ) {
+            base.unshift(systemPlaceholderResume);
+        }
+
+        return base;
+    })();
+
+    const isSystemDefaultResume = isSystemGeneratedResume(defaultResume);
 
     // Derived Data
     // Toast & Navigation
@@ -723,7 +886,7 @@ export default function ProfilePage() {
             // Ensure about + skills are populated from resume data
             setEditingItem({
                 ...profile,
-                about: aboutText,
+                about: displayAboutText,
                 profile_skills: profileSkills,
             });
         } else if (section === 'profile') {
@@ -1137,15 +1300,28 @@ export default function ProfilePage() {
                                             </button>
                                         </div>
                                         <div className="space-y-3">
-                                            {educations.map((edu: any) => {
+                                            {educations.map((edu: any, index: number) => {
                                                 const startDateRaw = edu.startDate || edu.start_date;
                                                 const endDateRaw = edu.endDate || edu.end_date;
-                                                if (!startDateRaw) return null;
-                                                const startDate = new Date(startDateRaw);
-                                                const endDate = endDateRaw ? new Date(endDateRaw) : null;
+
+                                                const formatMaybeDate = (value?: string) => {
+                                                    if (!value) return null;
+                                                    const parsed = new Date(value);
+                                                    if (Number.isNaN(parsed.getTime())) return null;
+                                                    return parsed.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+                                                };
+
+                                                const startDateLabel = formatMaybeDate(startDateRaw);
+                                                const endDateLabel = formatMaybeDate(endDateRaw);
+                                                const dateRangeLabel = startDateLabel
+                                                    ? `${startDateLabel} - ${endDateLabel || 'Present'}`
+                                                    : (endDateLabel ? `Until ${endDateLabel}` : 'Date not specified');
+
+                                                const degreeLabel = edu.degree || 'Degree not specified';
+                                                const fieldOfStudyLabel = edu.fieldOfStudy || edu.field_of_study || 'Field of Study not specified';
 
                                                 return (
-                                                    <div key={edu.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
+                                                    <div key={edu.id || `edu-${index}`} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
                                                         <button
                                                             onClick={() => handleOpenModal('education', edu)}
                                                             className="absolute top-4 right-4 p-2 text-[#059669] hover:bg-green-50 rounded-full transition-colors border border-transparent hover:border-green-100"
@@ -1155,7 +1331,7 @@ export default function ProfilePage() {
                                                         </button>
 
                                                         <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0F1729] mb-1">{edu.schoolName || edu.school_name}</h4>
-                                                        <p className="text-sm md:text-lg 2xl:text-2xl text-gray-800 font-medium mb-2">{edu.degree} in {edu.fieldOfStudy || edu.field_of_study}</p>
+                                                        <p className="text-sm md:text-lg 2xl:text-2xl text-gray-800 font-medium mb-2">{degreeLabel} in {fieldOfStudyLabel}</p>
 
                                                         {edu.location && (
                                                             <div className="flex items-center gap-1 text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
@@ -1166,8 +1342,7 @@ export default function ProfilePage() {
 
                                                         <div className="flex items-center gap-2 mb-2">
                                                             <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
-                                                                {startDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })} - {' '}
-                                                                {endDate ? endDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Present'}
+                                                                {dateRangeLabel}
                                                             </p>
                                                         </div>
 
@@ -1509,8 +1684,8 @@ export default function ProfilePage() {
 
                                     <div className="px-3 pb-3 flex flex-col gap-2">
 
-                                        {/* -- Auto-generated default resume (only when 100% complete) -- */}
-                                        {completionPercent === 100 && !defaultResume && isCreatingResume && (
+                                        {/* -- Auto-generated default resume (only when 100% complete and no eligible resume exists) -- */}
+                                        {completionPercent === 100 && !defaultResume && uploadedResumes.length === 0 && isCreatingResume && (
                                             <div className="flex items-center gap-2 p-2 rounded-xl border border-[#D1FAE5] bg-[#F0FDF4]">
                                                 <span className="inline-block w-4 h-4 border-2 border-[#059669] border-t-transparent rounded-full animate-spin shrink-0" />
                                                 <p className="text-[10px] text-[#059669] font-medium">Creating your default resume</p>
@@ -1526,6 +1701,14 @@ export default function ProfilePage() {
                                                     <div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${completionPercent}%` }} />
                                                 </div>
                                                 <p className="text-[10px] text-amber-500 mt-0.5 text-right">{completionPercent}% complete</p>
+                                            </div>
+                                        )}
+
+                                        {!defaultResume && sidebarSelectableResumes.length > 0 && (
+                                            <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-100">
+                                                <p className="text-[10px] text-emerald-700 font-medium">
+                                                    Choose one of your resumes below to make it your default resume.
+                                                </p>
                                             </div>
                                         )}
 
@@ -1550,67 +1733,78 @@ export default function ProfilePage() {
                                                         <p className="text-xs font-bold text-gray-900 truncate leading-tight">
                                                             {defaultResume.headline || 'Professional Default resume'}
                                                         </p>
-                                                        <p className="text-[10px] text-gray-400 mt-0.5">Auto-generate by your profile</p>
+                                                        <p className="text-[10px] text-gray-400 mt-0.5">
+                                                            {isSystemDefaultResume
+                                                                ? 'System-generated default resume used for profile data'
+                                                                : 'Explicitly selected as your default resume'}
+                                                        </p>
                                                         <p className="text-[10px] text-[#059669] mt-0.5 flex items-center gap-0.5">
                                                             <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></svg>
                                                             Last Synced just Now
                                                         </p>
                                                     </div>
                                                 </div>
-                                                <div className="px-2.5 pb-2.5 space-y-1.5">
-                                                    <button
-                                                        onClick={handleDownloadResume}
-                                                        disabled={isDownloadingResume || completionPercent < 100}
-                                                        className={`w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-bold text-white transition-colors ${completionPercent === 100
-                                                            ? 'bg-[#059669] hover:bg-[#047857]'
-                                                            : 'bg-gray-300 cursor-not-allowed'
-                                                            }`}
-                                                        title={completionPercent < 100 ? 'Complete your profile to 100% to download' : 'Download resume'}
-                                                    >
-                                                        <Download size={11} /> {isDownloadingResume ? 'Downloading...' : 'Download'}
-                                                    </button>
-                                                    <button
-                                                        onClick={() => navigate(`/resume-builder/success/${defaultResume.id}`)}
-                                                        className="w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-bold text-[#059669] bg-[#F0FDF4] hover:bg-[#D1FAE5] transition-colors border border-[#D1FAE5]"
-                                                    >
-                                                        Customize Resume
-                                                    </button>
-                                                </div>
+                                                {isSystemDefaultResume && (
+                                                    <div className="px-2.5 pb-2.5 space-y-1.5">
+                                                        <button
+                                                            onClick={handleDownloadResume}
+                                                            disabled={isDownloadingResume || completionPercent < MIN_PROFILE_COMPLETION_FOR_DOWNLOAD}
+                                                            className={`w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-bold text-white transition-colors ${completionPercent >= MIN_PROFILE_COMPLETION_FOR_DOWNLOAD
+                                                                ? 'bg-[#059669] hover:bg-[#047857]'
+                                                                : 'bg-gray-300 cursor-not-allowed'
+                                                                }`}
+                                                            title={completionPercent < MIN_PROFILE_COMPLETION_FOR_DOWNLOAD ? `Complete your profile to ${MIN_PROFILE_COMPLETION_FOR_DOWNLOAD}% to download` : 'Download resume'}
+                                                        >
+                                                            <Download size={11} /> {isDownloadingResume ? 'Downloading...' : 'Download'}
+                                                        </button>
+                                                        <button
+                                                            onClick={() => navigate(`/resume-builder/success/${defaultResume.id}`)}
+                                                            className="w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-bold text-[#059669] bg-[#F0FDF4] hover:bg-[#D1FAE5] transition-colors border border-[#D1FAE5]"
+                                                        >
+                                                            Customize Resume
+                                                        </button>
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
 
-                                        {/* -- Platform-created completed resume cards -- */}
-                                        {uploadedResumes.map((resume) => (
-                                            <div key={resume.id} className="rounded-xl border border-gray-200 overflow-hidden">
-                                                <div className="p-2.5 flex gap-2.5">
-                                                    {/* Resume icon */}
-                                                    <div className="w-9 h-10 rounded border border-green-100 bg-green-50 shrink-0 flex items-center justify-center">
-                                                        <FileText size={18} className="text-[#059669]" />
-                                                    </div>
-                                                    <div className="flex-1 min-w-0">
-                                                        <p className="text-xs font-semibold text-gray-900 truncate leading-tight">{resume.headline || 'Resume'}</p>
-                                                        {resume.created_at && (
-                                                            <p className="text-[10px] text-gray-400 mt-0.5">
-                                                                Created on {new Date(resume.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                        {/* -- Non-default, non-manual resume cards (includes system-generated) -- */}
+                                        {sidebarSelectableResumes.map((resume) => {
+                                            const isSystemResume = isSystemGeneratedResume(resume);
+                                            return (
+                                                <div key={resume.id} className="rounded-xl border border-gray-200 overflow-hidden">
+                                                    <div className="p-2.5 flex gap-2.5">
+                                                        {/* Resume icon */}
+                                                        <div className="w-9 h-10 rounded border border-green-100 bg-green-50 shrink-0 flex items-center justify-center">
+                                                            <FileText size={18} className="text-[#059669]" />
+                                                        </div>
+                                                        <div className="flex-1 min-w-0">
+                                                            <p className="text-xs font-semibold text-gray-900 truncate leading-tight">{resume.headline || 'Resume'}</p>
+                                                            {isSystemResume ? (
+                                                                <p className="text-[10px] text-amber-700 mt-0.5">System-generated resume from your profile</p>
+                                                            ) : resume.created_at ? (
+                                                                <p className="text-[10px] text-gray-400 mt-0.5">
+                                                                    Created on {new Date(resume.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                                                </p>
+                                                            ) : null}
+                                                            <p className="text-[10px] text-[#059669] mt-0.5 flex items-center gap-0.5">
+                                                                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></svg>
+                                                                Last Synced just Now
                                                             </p>
-                                                        )}
-                                                        <p className="text-[10px] text-[#059669] mt-0.5 flex items-center gap-0.5">
-                                                            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></svg>
-                                                            Last Synced just Now
-                                                        </p>
+                                                        </div>
+                                                    </div>
+                                                    <div className="px-2.5 pb-2.5 flex justify-end">
+                                                        <button
+                                                            onClick={() => handleSetDefault(resume.id)}
+                                                            disabled={settingDefaultId === resume.id}
+                                                            className="text-[11px] font-semibold text-[#059669] hover:underline disabled:opacity-50"
+                                                        >
+                                                            {settingDefaultId === resume.id ? 'Setting...' : 'Set as Default'}
+                                                        </button>
                                                     </div>
                                                 </div>
-                                                <div className="px-2.5 pb-2.5 flex justify-end">
-                                                    <button
-                                                        onClick={() => handleSetDefault(resume.id)}
-                                                        disabled={settingDefaultId === resume.id}
-                                                        className="text-[11px] font-semibold text-[#059669] hover:underline disabled:opacity-50"
-                                                    >
-                                                        {settingDefaultId === resume.id ? 'Setting...' : 'Set as Default'}
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        ))}{/* end uploadedResumes.map */}
+                                            );
+                                        })}{/* end sidebarSelectableResumes.map */}
 
 
                                     </div>{/* end px-3 pb-3 */}

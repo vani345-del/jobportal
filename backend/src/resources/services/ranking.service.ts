@@ -2,7 +2,7 @@ import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nest
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
-import { Post } from '../entities/post.entity';
+import { Post, PostSubscriptionPlan } from '../entities/post.entity';
 import { ListPost } from '../entities/list-post.entity';
 import { ListItem } from '../entities/list-item.entity';
 import { PostTerm } from '../entities/post-term.entity';
@@ -51,6 +51,13 @@ export class RankingService {
     }
     const name = slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
     return this.termRepo.save(this.termRepo.create({ slug, name, taxonomyId: taxonomy.id }));
+  }
+
+  private normalizeSubscriptionPlan(plan?: string | null): PostSubscriptionPlan {
+    const normalized = String(plan ?? '').trim().toLowerCase();
+    if (normalized === 'basic') return 'basic';
+    if (normalized === 'pro' || normalized === 'premium') return 'pro';
+    return 'free';
   }
 
   private async syncPostTerms(postId: number, categorySlugs: string[], tagSlugs: string[]): Promise<void> {
@@ -107,6 +114,7 @@ export class RankingService {
         postType: 'ranking',
         status: dto.status ?? 'draft',
         enableComments: dto.enableComments ?? true,
+        subscriptionPlan: this.normalizeSubscriptionPlan(dto.subscriptionPlan),
         publishedAt: dto.status === 'published' ? new Date() : null,
         pdfUrl: dto.pdfUrl ?? null,
         pdfLabel: dto.pdfLabel ?? null,
@@ -139,6 +147,9 @@ export class RankingService {
     if (dto.thumbnailUrl !== undefined) post.thumbnailUrl = dto.thumbnailUrl ?? null;
     if (dto.contentHtml !== undefined) post.contentHtml = dto.contentHtml ?? null;
     if (dto.enableComments !== undefined) post.enableComments = dto.enableComments;
+    if (dto.subscriptionPlan !== undefined) {
+      post.subscriptionPlan = this.normalizeSubscriptionPlan(dto.subscriptionPlan);
+    }
     if (dto.pdfUrl !== undefined) (post as any).pdfUrl = dto.pdfUrl ?? null;
     if (dto.pdfLabel !== undefined) (post as any).pdfLabel = dto.pdfLabel ?? null;
     if (dto.status !== undefined) {

@@ -22,13 +22,31 @@ import type { AppDispatch } from '../../store';
 import TemplatePreviewCard from './resume-builder/components/TemplatePreviewCard';
 import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
 
-// Helper function to determine resume status
-const getResumeStatus = (resume: Resume): 'Active' | 'Tailored' | 'Completed' | 'Draft' => {
+// Helper function to determine resume status for My Resumes table.
+// We intentionally keep only two states in the UI: Draft and Completed.
+const getResumeStatus = (resume: Resume): 'Completed' | 'Draft' => {
+    const normalizedStatus = String(resume.status || '').toLowerCase();
+
     if (resume.is_manual) return 'Completed';
-    if (resume.is_default) return 'Active';
-    if (resume.status === 'completed' || resume.status === 'downloaded') return 'Completed';
-    if (resume.completeness_percent >= 100) return 'Tailored';
+    if (normalizedStatus === 'completed' || normalizedStatus === 'downloaded') return 'Completed';
+    if ((resume.completeness_percent || 0) >= 100) return 'Completed';
+
     return 'Draft';
+};
+
+const isSystemGeneratedResume = (resume: Resume): boolean => {
+    const origin = String((resume as any).resume_origin || '').trim().toLowerCase();
+    if (origin === 'system_placeholder' || origin === 'system_generated') {
+        return true;
+    }
+
+    // Legacy fallback when resume_origin is absent.
+    const headline = String(resume.headline || '').trim().toLowerCase();
+    const status = String(resume.status || '').trim().toLowerCase();
+    const completeness = Number(resume.completeness_percent || 0);
+    const hasManualFile = Boolean(resume.is_manual) || Boolean(resume.file_name);
+
+    return !origin && !hasManualFile && headline === 'my resume' && status === 'draft' && completeness === 0;
 };
 
 // Helper function to get ATS label from score
@@ -290,15 +308,20 @@ export default function ResumeBuilder() {
         .filter((resume) => {
             // Always exclude version resumes
             if (resume.is_version) return false;
-            // Show only completed/saved resumes
+
+            // Hide system-generated placeholders from My Resumes section.
+            if (isSystemGeneratedResume(resume)) return false;
+
+            // Keep only Draft/Completed-family backend states in this section.
             const st = (resume.status || '').toLowerCase();
             if (resume.is_manual) {
-                // Manual uploads: show completed or saved
-                if (st !== 'completed' && st !== 'saved' && st !== 'downloaded') return false;
+                // Manual uploads are effectively completed docs in this table.
+                if (st && st !== 'completed' && st !== 'saved' && st !== 'downloaded') return false;
             } else {
-                // Builder resumes: show completed/downloaded
-                if (st !== 'completed' && st !== 'downloaded') return false;
+                // Builder resumes can be draft or completed.
+                if (st && st !== 'draft' && st !== 'saved' && st !== 'completed' && st !== 'downloaded') return false;
             }
+
             // Search by file name or headline
             const searchLower = searchQuery.toLowerCase();
             const fileName = (resume.file_name || resume.headline || '').toLowerCase();
@@ -308,7 +331,7 @@ export default function ResumeBuilder() {
             if (statusFilter === 'All') return true;
             const s = getResumeStatus(resume);
             if (statusFilter === 'Draft') return s === 'Draft';
-            if (statusFilter === 'Completed') return s === 'Completed' || s === 'Active' || s === 'Tailored';
+            if (statusFilter === 'Completed') return s === 'Completed';
             return true;
         })
         .sort((a, b) => {
@@ -747,14 +770,9 @@ export default function ResumeBuilder() {
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     <span className={`px-3 py-1 rounded-full text-xs md:text-sm font-semibold border 
-                                                ${status === 'Active' ? 'bg-green-50 text-green-600 border-green-100' :
-                                                            status === 'Tailored' ? 'bg-blue-50 text-blue-600 border-blue-100' :
-                                                                status === 'Completed' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
-                                                                    'bg-gray-100 text-gray-600 border-gray-200'}`}>
-                                                        {status === 'Active' && '● Active'}
-                                                        {status === 'Tailored' && 'Tailored'}
-                                                        {status === 'Completed' && '✓ Completed'}
-                                                        {status === 'Draft' && 'Draft'}
+                                                ${status === 'Completed' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
+                                                            'bg-gray-100 text-gray-600 border-gray-200'}`}>
+                                                        {status === 'Completed' ? '✓ Completed' : 'Draft'}
                                                     </span>
                                                 </td>
                                                 <td className="px-6 py-4 text-sm md:text-base text-gray-500">
@@ -813,7 +831,7 @@ export default function ResumeBuilder() {
 
                     {/* Pagination / Footer */}
                     <div className="p-4 border-t border-gray-100 text-xs md:text-sm text-gray-500 flex justify-between items-center">
-                        <span>Showing {filteredResumes.length} of {resumes.filter(r => !r.is_version).length} resumes</span>
+                        <span>Showing {filteredResumes.length} of {resumes.filter(r => !r.is_version && !isSystemGeneratedResume(r)).length} resumes</span>
                         <div className="flex gap-1">
                             <button className="px-3 py-1 border border-gray-200 rounded hover:bg-gray-50">Previous</button>
                             <button className="px-3 py-1 border border-gray-200 rounded hover:bg-gray-50">Next</button>

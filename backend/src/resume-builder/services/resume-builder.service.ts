@@ -31,6 +31,7 @@ import { User } from '../../users/entities/user.entity';
 @Injectable()
 export class ResumeBuilderService {
     private readonly logger = new Logger(ResumeBuilderService.name);
+    private static readonly MIN_SYSTEM_RESUME_COMPLETENESS_FOR_DEFAULT = 90;
 
     constructor(
         @InjectRepository(Resume)
@@ -62,9 +63,29 @@ export class ResumeBuilderService {
         private completenessService: CompletenessService,
     ) { }
 
+    private isSystemGeneratedResume(resume: Resume): boolean {
+        const origin = String((resume as any)?.resume_origin || '').trim().toLowerCase();
+        return origin === 'system_placeholder' || origin === 'system_generated';
+    }
+
+    private isSystemResumeEligibleForDefault(resume: Resume): boolean {
+        const completeness = Number(resume?.completeness_percent || 0);
+        return completeness >= ResumeBuilderService.MIN_SYSTEM_RESUME_COMPLETENESS_FOR_DEFAULT;
+    }
+
+    private shouldExposeResumeInSelector(resume: Resume): boolean {
+        if (!this.isSystemGeneratedResume(resume)) {
+            return true;
+        }
+
+        // System-generated resumes are hidden from selectors unless explicitly default
+        // and sufficiently complete.
+        return Boolean(resume.is_default) && this.isSystemResumeEligibleForDefault(resume);
+    }
+
     /**
      * Create a new resume
-     * Sets is_default=false and is_manual=true for new resumes
+     * Sets is_default=false and resume_origin=user_builder for new user-created resumes
      * Sets created_on timestamp automatically via TypeORM
      * Clones data from the user's default resume if it exists
      */
@@ -81,6 +102,7 @@ export class ResumeBuilderService {
             version: 1,
             completeness_percent: 0,
             template_id: dto.template_id,
+            resume_origin: 'user_builder'
         } as any);
 
         const savedResume = await this.resumeRepo.save(resume);
@@ -115,9 +137,11 @@ export class ResumeBuilderService {
             order: { updated_on: 'DESC' },
         });
 
+        const visibleResumes = resumes.filter((resume) => this.shouldExposeResumeInSelector(resume));
+
         // Map resumes to include template names
         const resumesWithTemplates = await Promise.all(
-            resumes.map(async (resume) => {
+            visibleResumes.map(async (resume) => {
                 let templateName = 'No Template';
 
                 // Get template ID from new field
@@ -142,6 +166,7 @@ export class ResumeBuilderService {
                     status: resume.status || 'draft',
                     is_manual: resume.is_manual || false,
                     is_default: resume.is_default || false,
+                    resume_origin: resume.resume_origin || 'user_builder',
                     file_name: resume.file_name || null,
                 };
             })
@@ -638,6 +663,7 @@ export class ResumeBuilderService {
             is_manual: false,
             version: 1,
             completeness_percent: workingResume.completeness_percent,
+            resume_origin: workingResume.resume_origin
         } as any);
 
         const savedVersion = await this.resumeRepo.save(versionRow);
@@ -878,11 +904,18 @@ export class ResumeBuilderService {
 
     /**
      * Delete a resume
+     * If the deleted resume is the default, clears the default state without auto-promoting another resume.
+     * User must explicitly set a new default via setDefaultResume endpoint.
      */
     async deleteResume(userId: number, resumeId: number): Promise<void> {
         const resume = await this.getResumeById(userId, resumeId);
 
         this.logger.log(`Deleting resume ${resumeId} for user ${userId}`);
+
+        // If deleting the default resume, clear default state but do not auto-promote
+        if (resume.is_default) {
+            this.logger.log(`Resume ${resumeId} is the default. Default state will be cleared. User must set a new default.`);
+        }
 
         // Delete related entities first
         await this.experienceRepo.delete({ resume_id: resumeId });
@@ -1405,9 +1438,22 @@ export class ResumeBuilderService {
     async setDefaultResume(userId: number, resumeId: number): Promise<Resume> {
         const resume = await this.getResumeById(userId, resumeId);
 
+        const isSystemGenerated = this.isSystemGeneratedResume(resume);
+        if (isSystemGenerated && !this.isSystemResumeEligibleForDefault(resume)) {
+            throw new BadRequestException(
+                `Resume should be completed at least ${ResumeBuilderService.MIN_SYSTEM_RESUME_COMPLETENESS_FOR_DEFAULT}% before setting it as default.`,
+            );
+        }
+
+        // If a system-generated resume is now eligible and selected as default,
+        // move it out of draft state to keep status aligned with policy.
+        if (isSystemGenerated && String(resume.status || '').toLowerCase() === 'draft') {
+            resume.status = 'completed';
+        }
+
         this.logger.log(`Setting resume ${resumeId} as default for user ${userId}`);
 
-        // Unset all other defaults for this user
+        // Unset all other defaults for this user (transactional)
         await this.resumeRepo
             .createQueryBuilder()
             .update(Resume)
@@ -1419,10 +1465,9 @@ export class ResumeBuilderService {
         resume.is_default = true;
         await this.resumeRepo.save(resume);
 
-        // Sync resume about to cp.users.about so profile page displays it
-        if (resume.about !== undefined && resume.about !== null) {
-            await this.userRepo.update(userId, { about: resume.about });
-        }
+        // Always sync selected resume about to cp.users.about so profile page
+        // does not keep stale content from a previously default resume.
+        await this.userRepo.update(userId, { about: resume.about ?? null });
 
         // Return the resume with full relations
         return this.getResumeById(userId, resumeId);

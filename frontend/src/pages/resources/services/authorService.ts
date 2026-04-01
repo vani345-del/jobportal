@@ -178,10 +178,14 @@ export interface PostViewStat {
   viewCount: number;
   slug: string;
   status: string;
+  createdOn?: string;
+  updatedOn?: string;
+  publishedAt?: string | null;
 }
 
-export async function fetchAuthorPostViews(token: string): Promise<PostViewStat[]> {
+export async function fetchAuthorPostViews(token: string, days?: number): Promise<PostViewStat[]> {
   const { data } = await axios.get(`${API_BASE}/author/resources/dashboard/post-views`, {
+    params: days && days > 0 ? { days } : undefined,
     headers: { Authorization: `Bearer ${token}` },
   });
   return data.data as PostViewStat[];

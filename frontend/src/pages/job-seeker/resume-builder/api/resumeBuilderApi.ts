@@ -154,6 +154,7 @@ export interface Resume {
     profile_skills: any[];
     created_at: string;
     updated_at: string;
+        resume_origin?: 'system_placeholder' | 'user_builder' | 'user_upload' | 'ai_generated';
     user?: {
         first_name?: string;
         last_name?: string;
@@ -209,6 +210,7 @@ export interface ResumeListItem {
     file_name?: string;
     is_default?: boolean;
     is_manual?: boolean;
+    resume_origin?: 'system_placeholder' | 'user_builder' | 'user_upload' | 'ai_generated';
     file_size?: number;
 }
 

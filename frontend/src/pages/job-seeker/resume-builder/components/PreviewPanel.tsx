@@ -34,6 +34,20 @@ import { resumeBuilderApi } from '../api/resumeBuilderApi';
  */
 const A4_WIDTH = 794;
 const A4_HEIGHT = 1123;
+const MM_TO_PX = 96 / 25.4;
+const PAGE_MARGIN_MM = 10;
+const PAGE_MARGIN_PX = Math.round(PAGE_MARGIN_MM * MM_TO_PX);
+const A4_CONTENT_HEIGHT = A4_HEIGHT - (PAGE_MARGIN_PX * 2);
+
+const RESUME_ITEM_SELECTOR = [
+    '[data-resume-item]',
+    '.experience-item',
+    '.education-item',
+    '.project-item',
+    '.certification-item',
+    '.publication-item',
+    '.skill-category-group',
+].join(', ');
 
 interface FontOption {
     value: string;
@@ -182,7 +196,9 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
     const containerRef = useRef<HTMLDivElement>(null);
+    const iframeRef = useRef<HTMLIFrameElement>(null);
     const [scale, setScale] = useState(1);
+    const [iframeHeight, setIframeHeight] = useState<number>(A4_HEIGHT);
     const [isAtsCardVisible, setIsAtsCardVisible] = useState(true);
     const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
     const [isFontPickerOpen, setIsFontPickerOpen] = useState(false);
@@ -234,6 +250,10 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         renderedHtmlLength: renderedHtml?.length,
         renderedHtmlPreview: renderedHtml?.substring(0, 200),
     });
+
+    useEffect(() => {
+        setIframeHeight(A4_HEIGHT);
+    }, [renderedHtml, selectedFont, hiddenSections, sectionOrder]);
 
     /**
      * Calculate the scale factor to fit A4 document in the container
@@ -342,6 +362,502 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         return () => resizeObserver.disconnect();
     }, [calculateScale]);
 
+    const paginateIframeDocument = useCallback((doc: Document): number => {
+        const styleId = 'cp-resume-pagination-styles';
+        const existingStyle = doc.getElementById(styleId);
+        if (!existingStyle) {
+            const style = doc.createElement('style');
+            style.id = styleId;
+            style.textContent = `
+                html, body {
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: #f3f1e4 !important;
+                    overflow: hidden !important;
+                }
+                .cp-resume-pages-root {
+                    width: ${A4_WIDTH}px;
+                    margin: 0 auto;
+                    padding: 16px 0 24px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 24px;
+                }
+                .cp-resume-page {
+                    width: ${A4_WIDTH}px;
+                    height: ${A4_HEIGHT}px;
+                    background: #ffffff;
+                    border-radius: 4px;
+                    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12);
+                    position: relative;
+                    overflow: hidden;
+                }
+                .cp-resume-page-content {
+                    position: absolute;
+                    top: ${PAGE_MARGIN_PX}px;
+                    left: ${PAGE_MARGIN_PX}px;
+                    right: ${PAGE_MARGIN_PX}px;
+                    height: ${A4_CONTENT_HEIGHT}px;
+                    overflow: hidden;
+                }
+                .cp-oversized-item {
+                    break-inside: auto !important;
+                    page-break-inside: auto !important;
+                }
+                .cp-section-fragment {
+                    margin: 0 0 12px;
+                }
+                .cp-section-fragment:last-child {
+                    margin-bottom: 0;
+                }
+                .cp-fallback-slice {
+                    position: relative;
+                    width: 100%;
+                }
+            `;
+            doc.head.appendChild(style);
+        }
+
+        const body = doc.body;
+        if (!body) {
+            return A4_HEIGHT;
+        }
+
+        type PaginatedBody = HTMLBodyElement & { __cpSourceHtml?: string };
+        const cachedBody = body as PaginatedBody;
+        if (!cachedBody.__cpSourceHtml) {
+            cachedBody.__cpSourceHtml = body.innerHTML;
+        }
+        body.innerHTML = cachedBody.__cpSourceHtml;
+
+        const sectionLikeSelector = 'section, [data-section], [data-resume-section], .resume-section';
+        const allSections = Array.from(body.querySelectorAll(sectionLikeSelector)) as HTMLElement[];
+        const sectionParent = allSections.length > 0 ? allSections[0].parentElement : null;
+        const hasSingleSectionParent = Boolean(
+            sectionParent && allSections.every((section) => section.parentElement === sectionParent),
+        );
+
+        // Fallback for legacy templates: if there are no <section>-like nodes and body has
+        // one main wrapper, paginate its children instead of treating the whole resume as one block.
+        const bodySingleContainer = body.children.length === 1
+            ? (body.firstElementChild as HTMLElement | null)
+            : null;
+        const shouldUseBodySingleContainer = Boolean(
+            bodySingleContainer
+            && bodySingleContainer.children.length > 1
+            && (allSections.length === 0 || !hasSingleSectionParent),
+        );
+
+        let flowTemplate: HTMLElement | null = null;
+        let sourceBlocks: HTMLElement[] = [];
+
+        if (hasSingleSectionParent && sectionParent) {
+            flowTemplate = sectionParent !== body ? (sectionParent.cloneNode(false) as HTMLElement) : null;
+            sourceBlocks = Array.from(sectionParent.children).map((el) => el.cloneNode(true) as HTMLElement);
+        } else if (shouldUseBodySingleContainer && bodySingleContainer) {
+            flowTemplate = bodySingleContainer.cloneNode(false) as HTMLElement;
+            sourceBlocks = Array.from(bodySingleContainer.children).map((el) => el.cloneNode(true) as HTMLElement);
+        } else if (allSections.length > 0) {
+            // If sections are spread across multiple wrappers, paginate by sections directly
+            // instead of treating the entire wrapper tree as one unsplittable block.
+            sourceBlocks = allSections.map((section) => section.cloneNode(true) as HTMLElement);
+        } else {
+            const bodyChildren = Array.from(body.children) as HTMLElement[];
+            if (bodyChildren.length === 1) {
+                const loneContainer = bodyChildren[0];
+                const nestedChildren = Array.from(loneContainer.children) as HTMLElement[];
+                if (nestedChildren.length > 1) {
+                    flowTemplate = loneContainer.cloneNode(false) as HTMLElement;
+                    sourceBlocks = nestedChildren.map((el) => el.cloneNode(true) as HTMLElement);
+                } else {
+                    sourceBlocks = [loneContainer.cloneNode(true) as HTMLElement];
+                }
+            } else {
+                sourceBlocks = bodyChildren.map((el) => el.cloneNode(true) as HTMLElement);
+            }
+        }
+
+        if (sourceBlocks.length === 0) {
+            sourceBlocks = Array.from(body.children).map((el) => el.cloneNode(true) as HTMLElement);
+        }
+
+        const pagesRoot = doc.createElement('div');
+        pagesRoot.className = 'cp-resume-pages-root';
+
+        // Attach pages root before measurements so scrollHeight/clientHeight are reliable.
+        body.innerHTML = '';
+        body.appendChild(pagesRoot);
+
+        const createPageElements = () => {
+            const pageEl = doc.createElement('div');
+            pageEl.className = 'cp-resume-page';
+
+            const contentEl = doc.createElement('div');
+            contentEl.className = 'cp-resume-page-content';
+
+            pageEl.appendChild(contentEl);
+            return { pageEl, contentEl };
+        };
+
+        let currentPage = createPageElements();
+        pagesRoot.appendChild(currentPage.pageEl);
+
+        let currentFlowContainer: HTMLElement = currentPage.contentEl;
+        const attachFlowContainerToCurrentPage = () => {
+            if (flowTemplate) {
+                const shell = flowTemplate.cloneNode(false) as HTMLElement;
+                currentPage.contentEl.appendChild(shell);
+                currentFlowContainer = shell;
+                return;
+            }
+            currentFlowContainer = currentPage.contentEl;
+        };
+
+        attachFlowContainerToCurrentPage();
+
+        const startNewPage = () => {
+            currentPage = createPageElements();
+            pagesRoot.appendChild(currentPage.pageEl);
+            attachFlowContainerToCurrentPage();
+        };
+
+        const isCurrentPageEmpty = () => currentFlowContainer.childElementCount === 0;
+
+        const isPageOverflowing = () => currentPage.contentEl.scrollHeight > currentPage.contentEl.clientHeight + 1;
+
+        const canFitCandidate = (candidate: HTMLElement) => {
+            const probe = candidate.cloneNode(true) as HTMLElement;
+            currentFlowContainer.appendChild(probe);
+            const fits = !isPageOverflowing();
+            currentFlowContainer.removeChild(probe);
+            return fits;
+        };
+
+        const buildSectionShell = (sectionSource: HTMLElement, includeHeading: boolean) => {
+            const marker = 'data-cp-item-target';
+            const shell = sectionSource.cloneNode(true) as HTMLElement;
+            shell.classList.add('cp-section-fragment');
+
+            const shellItems = Array.from(shell.querySelectorAll(RESUME_ITEM_SELECTOR)) as HTMLElement[];
+            const sharedParent = shellItems.length > 0
+                ? shellItems.every((item) => item.parentElement === shellItems[0].parentElement)
+                    ? shellItems[0].parentElement as HTMLElement | null
+                    : null
+                : null;
+
+            if (sharedParent && sharedParent !== shell) {
+                sharedParent.setAttribute(marker, 'true');
+            }
+
+            shellItems.forEach((item) => item.remove());
+
+            if (!includeHeading) {
+                shell.querySelectorAll('h1, h2, h3, h4').forEach((heading) => heading.remove());
+            }
+
+            const itemTarget = (shell.querySelector(`[${marker}="true"]`) as HTMLElement | null) ?? shell;
+            itemTarget.removeAttribute(marker);
+
+            return { shell, itemTarget };
+        };
+
+        const appendAtomicBlock = (block: HTMLElement) => {
+            if (canFitCandidate(block)) {
+                currentFlowContainer.appendChild(block);
+                return;
+            }
+
+            if (!isCurrentPageEmpty()) {
+                startNewPage();
+                if (canFitCandidate(block)) {
+                    currentFlowContainer.appendChild(block);
+                    return;
+                }
+            }
+
+            // If block is still too large for an empty page, split by direct child elements.
+            const directChildren = Array.from(block.children) as HTMLElement[];
+            if (directChildren.length > 1) {
+                let blockShell = block.cloneNode(false) as HTMLElement;
+                currentFlowContainer.appendChild(blockShell);
+
+                directChildren.forEach((childSource) => {
+                    const child = childSource.cloneNode(true) as HTMLElement;
+                    blockShell.appendChild(child);
+
+                    if (isPageOverflowing()) {
+                        blockShell.removeChild(child);
+
+                        startNewPage();
+                        blockShell = block.cloneNode(false) as HTMLElement;
+                        currentFlowContainer.appendChild(blockShell);
+                        blockShell.appendChild(child);
+
+                        if (isPageOverflowing()) {
+                            child.classList.add('cp-oversized-item');
+                        }
+                    }
+                });
+
+                return;
+            }
+
+            currentFlowContainer.appendChild(block);
+            if (isPageOverflowing()) {
+                block.classList.add('cp-oversized-item');
+            }
+        };
+
+        const appendOversizedItem = (
+            item: HTMLElement,
+            sectionSource: HTMLElement,
+            initialTarget: HTMLElement,
+        ): HTMLElement => {
+            let target = initialTarget;
+            const listCandidates = Array.from(item.querySelectorAll('ul, ol, .description-list')) as HTMLElement[];
+            const listIndex = listCandidates.findIndex((list) =>
+                Array.from(list.children).some((child) => (child as HTMLElement).tagName.toLowerCase() === 'li')
+            );
+
+            if (listIndex === -1) {
+                target.appendChild(item);
+                if (isPageOverflowing()) {
+                    item.classList.add('cp-oversized-item');
+                }
+                return target;
+            }
+
+            const bullets = Array.from(listCandidates[listIndex].children)
+                .filter((child) => (child as HTMLElement).tagName.toLowerCase() === 'li')
+                .map((child) => child.cloneNode(true) as HTMLElement);
+
+            if (bullets.length === 0) {
+                target.appendChild(item);
+                if (isPageOverflowing()) {
+                    item.classList.add('cp-oversized-item');
+                }
+                return target;
+            }
+
+            let cursor = 0;
+
+            while (cursor < bullets.length) {
+                const chunk = item.cloneNode(true) as HTMLElement;
+                const chunkLists = Array.from(chunk.querySelectorAll('ul, ol, .description-list')) as HTMLElement[];
+                chunkLists.forEach((list) => {
+                    while (list.firstChild) {
+                        list.removeChild(list.firstChild);
+                    }
+                });
+
+                const chunkList = chunkLists[listIndex];
+                target.appendChild(chunk);
+
+                if (!chunkList) {
+                    chunk.classList.add('cp-oversized-item');
+                    return target;
+                }
+
+                let addedInChunk = 0;
+                while (cursor < bullets.length) {
+                    const nextBullet = bullets[cursor].cloneNode(true) as HTMLElement;
+                    chunkList.appendChild(nextBullet);
+                    if (isPageOverflowing()) {
+                        chunkList.removeChild(nextBullet);
+                        break;
+                    }
+                    cursor += 1;
+                    addedInChunk += 1;
+                }
+
+                if (addedInChunk === 0 && cursor < bullets.length) {
+                    chunkList.appendChild(bullets[cursor].cloneNode(true));
+                    cursor += 1;
+                }
+
+                if (isPageOverflowing()) {
+                    chunk.classList.add('cp-oversized-item');
+                }
+
+                if (cursor < bullets.length) {
+                    startNewPage();
+                    const continuation = buildSectionShell(sectionSource, false);
+                    currentPage.contentEl.appendChild(continuation.shell);
+                    target = continuation.itemTarget;
+                }
+            }
+
+            return target;
+        };
+
+        const paginateSection = (sectionSource: HTMLElement) => {
+            const sourceItems = Array.from(sectionSource.querySelectorAll(RESUME_ITEM_SELECTOR)) as HTMLElement[];
+            if (sourceItems.length === 0) {
+                appendAtomicBlock(sectionSource);
+                return;
+            }
+
+            const startSection = buildSectionShell(sectionSource, true);
+            const firstItem = sourceItems[0].cloneNode(true) as HTMLElement;
+            startSection.itemTarget.appendChild(firstItem);
+
+            if (!canFitCandidate(startSection.shell) && !isCurrentPageEmpty()) {
+                startNewPage();
+            }
+
+            let currentTarget = startSection.itemTarget;
+            currentFlowContainer.appendChild(startSection.shell);
+
+            if (isPageOverflowing()) {
+                startSection.itemTarget.removeChild(firstItem);
+                currentTarget = appendOversizedItem(firstItem, sectionSource, startSection.itemTarget);
+            }
+
+            for (let index = 1; index < sourceItems.length; index += 1) {
+                const item = sourceItems[index].cloneNode(true) as HTMLElement;
+                currentTarget.appendChild(item);
+
+                if (isPageOverflowing()) {
+                    currentTarget.removeChild(item);
+
+                    startNewPage();
+                    const continuation = buildSectionShell(sectionSource, false);
+                    currentFlowContainer.appendChild(continuation.shell);
+                    currentTarget = continuation.itemTarget;
+
+                    currentTarget.appendChild(item);
+                    if (isPageOverflowing()) {
+                        currentTarget.removeChild(item);
+                        currentTarget = appendOversizedItem(item, sectionSource, currentTarget);
+                    }
+                }
+            }
+        };
+
+        const isSectionLikeBlock = (block: HTMLElement) => {
+            if (block.matches(sectionLikeSelector)) {
+                return true;
+            }
+
+            const hasDirectHeading = Array.from(block.children).some((child) => /^H[1-4]$/.test(child.tagName));
+            const hasResumeItems = Boolean(block.querySelector(RESUME_ITEM_SELECTOR));
+
+            // Some templates render section wrappers without direct headings.
+            // If block contains resume items, still treat it as paginatable.
+            return hasDirectHeading || hasResumeItems;
+        };
+
+        sourceBlocks.forEach((block) => {
+            if (isSectionLikeBlock(block)) {
+                paginateSection(block);
+                return;
+            }
+            appendAtomicBlock(block);
+        });
+
+        const applySinglePageOverflowSlicingFallback = (): number | null => {
+            if (pagesRoot.children.length !== 1) {
+                return null;
+            }
+
+            const firstPage = pagesRoot.firstElementChild as HTMLElement | null;
+            const firstContent = firstPage?.querySelector('.cp-resume-page-content') as HTMLElement | null;
+            if (!firstContent) {
+                return null;
+            }
+
+            const viewportHeight = firstContent.clientHeight;
+            const contentHeight = firstContent.scrollHeight;
+            if (!viewportHeight || contentHeight <= viewportHeight + 1) {
+                return null;
+            }
+
+            const fallbackPageCount = Math.ceil(contentHeight / viewportHeight);
+            if (fallbackPageCount <= 1) {
+                return null;
+            }
+
+            const sliceChildren = Array.from(firstContent.children).map((node) => node.cloneNode(true) as HTMLElement);
+            if (sliceChildren.length === 0) {
+                return null;
+            }
+
+            pagesRoot.innerHTML = '';
+
+            for (let pageIndex = 0; pageIndex < fallbackPageCount; pageIndex += 1) {
+                const { pageEl, contentEl } = createPageElements();
+                const slice = doc.createElement('div');
+                slice.className = 'cp-fallback-slice';
+                slice.style.top = `${-(pageIndex * viewportHeight)}px`;
+
+                sliceChildren.forEach((child) => {
+                    slice.appendChild(child.cloneNode(true));
+                });
+
+                contentEl.appendChild(slice);
+                pagesRoot.appendChild(pageEl);
+            }
+
+            return fallbackPageCount;
+        };
+
+        const fallbackPageCount = applySinglePageOverflowSlicingFallback();
+
+        const pageCount = pagesRoot.querySelectorAll('.cp-resume-page').length;
+        const firstPageContent = pagesRoot.querySelector('.cp-resume-page-content') as HTMLElement | null;
+        const firstPageOverflow = firstPageContent
+            ? Math.max(firstPageContent.scrollHeight - firstPageContent.clientHeight, 0)
+            : 0;
+
+        if (pageCount === 1 && firstPageOverflow > 1) {
+            console.warn('[ResumePreviewPagination] Single-page overflow remains after pagination', {
+                sectionCount: allSections.length,
+                sourceBlockCount: sourceBlocks.length,
+                hasSingleSectionParent,
+                shouldUseBodySingleContainer,
+                firstPageOverflow,
+            });
+        } else {
+            console.debug('[ResumePreviewPagination] Pagination complete', {
+                sectionCount: allSections.length,
+                sourceBlockCount: sourceBlocks.length,
+                hasSingleSectionParent,
+                shouldUseBodySingleContainer,
+                pageCount,
+                fallbackPageCount,
+                firstPageOverflow,
+            });
+        }
+
+        const totalHeight = Math.max(pagesRoot.scrollHeight, A4_HEIGHT);
+        return totalHeight;
+    }, []);
+
+    const handleIframeLoad = useCallback(() => {
+        const iframeDoc = iframeRef.current?.contentDocument;
+        if (!iframeDoc) {
+            return;
+        }
+
+        const runPagination = () => {
+            const height = paginateIframeDocument(iframeDoc);
+            setIframeHeight(Math.max(height, A4_HEIGHT));
+        };
+
+        runPagination();
+        window.setTimeout(runPagination, 250);
+
+        if (iframeDoc.fonts?.ready) {
+            iframeDoc.fonts.ready
+                .then(() => {
+                    runPagination();
+                })
+                .catch(() => {
+                    // Ignore font readiness failures and keep current pagination.
+                });
+        }
+    }, [paginateIframeDocument]);
+
     /**
      * Generate the complete HTML document for the iframe.
      * Includes font styling and proper document structure.
@@ -365,11 +881,15 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 body, * {
                     font-family: ${fontFamily} !important;
                 }
-                body {
+                html, body {
                     margin: 0;
+                    padding: 0;
                     box-sizing: border-box;
-                    background: white;
+                }
+                body {
+                    background: #F3F1E4;
                     min-height: 100%;
+                    overflow: hidden;
                 }
             </style>
         `;
@@ -860,10 +1380,10 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     minHeight: A4_HEIGHT,
                     transform: `scale(${scale})`,
                     transformOrigin: 'top center',
-                    backgroundColor: 'white',
-                    boxShadow: '0 4px 24px rgba(0, 0, 0, 0.12)',
-                    borderRadius: '4px',
-                    overflow: 'hidden',
+                    backgroundColor: 'transparent',
+                    boxShadow: 'none',
+                    borderRadius: 0,
+                    overflow: 'visible',
                     flexShrink: 0,
                     position: 'relative',
                 }}>
@@ -891,15 +1411,19 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     )}
 
                     <iframe
+                        ref={iframeRef}
                         srcDoc={getIframeContent()}
                         title="Resume Preview"
                         sandbox="allow-scripts allow-same-origin"
+                        scrolling="no"
+                        onLoad={handleIframeLoad}
                         style={{
                             width: '100%',
-                            height: '100%',
+                            height: `${iframeHeight}px`,
                             minHeight: A4_HEIGHT + 'px',
                             border: 'none',
                             display: 'block',
+                            overflow: 'hidden',
                         }}
                     />
                 </div>

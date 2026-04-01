@@ -22,10 +22,32 @@ beforeEach(() => {
 describe('transformResumes', () => {
     it('maps snake_case resume fields to camelCase DashboardCareerDoc', () => {
         const result = transformResumes([
-            { id: 1, headline: 'My Resume', file_name: 'resume.pdf', is_default: true, version: 1, ats_score: 85, updated_on: '2025-01-01' },
+            {
+                id: 1,
+                headline: 'My Resume',
+                file_name: 'resume.pdf',
+                is_default: false,
+                version: 1,
+                ats_score: 85,
+                updated_on: '2025-01-01',
+                status: 'completed',
+                resume_origin: 'user_builder',
+                completeness_percent: 100,
+            },
         ]);
         expect(result).toEqual([
-            { id: 1, name: 'My Resume', type: 'resume', updatedAt: '2025-01-01', isDefault: true, atsScore: 85 },
+            expect.objectContaining({
+                id: 1,
+                name: 'resume.pdf',
+                type: 'resume',
+                updatedAt: '2025-01-01',
+                isDefault: false,
+                atsScore: 85,
+                isUploaded: false,
+                resumeStatus: 'completed',
+                resumeOrigin: 'user_builder',
+                completenessPercent: 100,
+            }),
         ]);
     });
 
@@ -37,6 +59,20 @@ describe('transformResumes', () => {
     it('falls back to "Untitled Resume" when both are missing', () => {
         const result = transformResumes([{ id: 3, is_default: false, version: 1 }]);
         expect(result[0].name).toBe('Untitled Resume');
+    });
+
+    it('includes default resumes when includeDefaultResumes is enabled', () => {
+        const result = transformResumes(
+            [{ id: 4, is_default: true, version: 1, headline: 'Default Resume' }],
+            { includeDefaultResumes: true },
+        );
+
+        expect(result).toHaveLength(1);
+        expect(result[0]).toEqual(expect.objectContaining({
+            id: 4,
+            isDefault: true,
+            name: 'Default Resume',
+        }));
     });
 });
 
@@ -60,7 +96,7 @@ describe('useCareerDocs', () => {
     it('fetches resumes and cover letters concurrently and merges them', async () => {
         mockGetToken.mockResolvedValue('token123');
         mockedAxios.get
-            .mockResolvedValueOnce({ data: { success: true, data: [{ id: 1, headline: 'Resume', is_default: true, version: 1, ats_score: 90 }] } })
+            .mockResolvedValueOnce({ data: { success: true, data: [{ id: 1, headline: 'Resume', is_default: false, version: 1, ats_score: 90 }] } })
             .mockResolvedValueOnce({ data: { success: true, data: [{ id: 2, title: 'CL', is_default: false }] } });
 
         const { result } = renderHook(() => useCareerDocs());

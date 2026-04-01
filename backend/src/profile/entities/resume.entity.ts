@@ -89,6 +89,11 @@ export class Resume {
     @Column({ name: 'parsing_failed', default: false, nullable: true })
     parsing_failed: boolean;
 
+    // Resume origin marker: system_placeholder | user_builder | user_upload | ai_generated
+    // Determines eligibility for default selection and UI rendering rules
+    @Column({ name: 'resume_origin', type: 'varchar', length: 50, default: 'user_builder' })
+    resume_origin: 'system_placeholder' | 'user_builder' | 'user_upload' | 'ai_generated';
+
     // Version control columns
     @Column({ name: 'is_version', type: 'boolean', default: false })
     is_version: boolean;

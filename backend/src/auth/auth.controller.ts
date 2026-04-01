@@ -6,6 +6,19 @@ import { ClerkAuthGuard } from './guards/clerk-auth.guard';
 export class AuthController {
   constructor(private usersService: UsersService) { }
 
+  private extractClientTimeZone(req: any, body: any): string {
+    const bodyValue = body?.timeZone ?? body?.timezone ?? body?.time_zone;
+    const headerValue = req?.headers?.['x-timezone'] ?? req?.headers?.['x-time-zone'];
+
+    if (typeof bodyValue === 'string') return bodyValue.trim();
+    if (typeof headerValue === 'string') return headerValue.trim();
+    if (Array.isArray(headerValue) && typeof headerValue[0] === 'string') {
+      return headerValue[0].trim();
+    }
+
+    return '';
+  }
+
   private extractSocialFlags(clerkUser: any): { is_google: boolean; is_linkedin: boolean } {
     const providers: string[] = [];
     const addProvider = (value: any) => {
@@ -67,6 +80,7 @@ export class AuthController {
 
       // Extract referral code: cookie takes priority, body is fallback (for localStorage-stored codes)
       const referralCode = req.cookies?.careerpanda_ref || body?.referralCode || null;
+      const clientTimeZone = this.extractClientTimeZone(req, body);
       const socialFlags = this.extractSocialFlags(clerkUser);
 
       console.log('[AuthController] Cookie check:', {
@@ -99,6 +113,10 @@ export class AuthController {
         referralCode,
         socialFlags,
       );
+
+      if (clientTimeZone) {
+        await this.usersService.saveUserTimeZoneById(user.id, clientTimeZone);
+      }
 
       console.log('[AuthController] User synced successfully:', {
         userId: user.id,
@@ -168,6 +186,7 @@ export class AuthController {
 
     // Retry referral attribution at onboarding completion in case initial /auth/sync missed it.
     const referralCode = req.cookies?.careerpanda_ref || body?.referralCode || null;
+    const clientTimeZone = this.extractClientTimeZone(req, body);
     const socialFlags = this.extractSocialFlags(clerkUser);
 
     const user = await this.usersService.completeOnboarding(
@@ -177,6 +196,10 @@ export class AuthController {
       contactNumber,
       socialFlags,
     );
+
+    if (clientTimeZone) {
+      await this.usersService.saveUserTimeZoneById(user.id, clientTimeZone);
+    }
 
     if (referralCode) {
       await this.usersService.createReferralAttributionForUser(user.id, referralCode);

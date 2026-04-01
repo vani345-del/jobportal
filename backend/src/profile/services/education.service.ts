@@ -33,6 +33,7 @@ export class EducationService {
   async findAllByResume(resumeId: number): Promise<Education[]> {
     return this.educationRepository.find({
       where: { resume_id: resumeId },
+      relations: ['field_of_study'],
       order: { start_date: 'DESC' },
     });
   }

@@ -1038,7 +1038,14 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
         if (sectionType !== 'experience' && sectionType !== 'projects' && sectionType !== 'education') return;
         const entry = entries[index] as Record<string, any>;
         const trimmedDescription = ((entry.description as string) || '').trim();
-        if (!trimmedDescription) { alert('Please enter some text in the description first.'); return; }
+        const trimmedInstruction = (userInstruction || '').trim();
+        const effectiveDescription = trimmedDescription || trimmedInstruction;
+        const effectiveInstruction = trimmedDescription ? trimmedInstruction : undefined;
+
+        if (!effectiveDescription) {
+            alert('Please enter description text in the section, or type your prompt in the AI popup.');
+            return;
+        }
         const fieldKey = `${index}-${fieldName}`;
         setGeneratingFields(prev => ({ ...prev, [fieldKey]: true }));
         try {
@@ -1049,13 +1056,13 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
             let response: Response;
             if (sectionType === 'experience') {
                 const expEntry = entry as Experience;
-                response = await fetch(`${API_URL}/resume-builder/ai/improve-experience`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: trimmedDescription, role: expEntry.role, company: expEntry.company, user_instruction: userInstruction || undefined }) });
+                response = await fetch(`${API_URL}/resume-builder/ai/improve-experience`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: effectiveDescription, role: expEntry.role, company: expEntry.company, user_instruction: effectiveInstruction }) });
             } else if (sectionType === 'education') {
                 const eduEntry = entry as Education;
-                response = await fetch(`${API_URL}/resume-builder/ai/improve-education`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: trimmedDescription, degree: eduEntry.degree, institution: eduEntry.institution, user_instruction: userInstruction || undefined }) });
+                response = await fetch(`${API_URL}/resume-builder/ai/improve-education`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: effectiveDescription, degree: eduEntry.degree, institution: eduEntry.institution, user_instruction: effectiveInstruction }) });
             } else {
                 const projEntry = entry as Project;
-                response = await fetch(`${API_URL}/resume-builder/ai/improve-project`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: trimmedDescription, project_name: projEntry.name, user_instruction: userInstruction || undefined }) });
+                response = await fetch(`${API_URL}/resume-builder/ai/improve-project`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${clerkToken}` }, body: JSON.stringify({ description: effectiveDescription, project_name: projEntry.name, user_instruction: effectiveInstruction }) });
             }
             if (!response.ok) { const err = await response.json(); throw new Error(err.message || 'Failed'); }
             const data = await response.json();

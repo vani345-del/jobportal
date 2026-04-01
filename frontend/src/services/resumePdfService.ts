@@ -12,15 +12,35 @@ interface ResumePdfData {
     skills: any[];
 }
 
+interface ResumePdfOptions {
+    token?: string;
+    templateId?: number | null;
+}
+
 const RAW_API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const API_URL = RAW_API.endsWith('/api') ? RAW_API : `${RAW_API.replace(/\/$/, '')}/api`;
 
 /**
  * Fetch the first resume template from database
  */
-const fetchResumeTemplate = async (): Promise<any> => {
+const fetchResumeTemplate = async (options: ResumePdfOptions = {}): Promise<any> => {
     try {
-        const response = await fetch(`${API_URL}/resume-builder/templates`);
+        const headers = options.token ? { Authorization: `Bearer ${options.token}` } : undefined;
+
+        if (options.templateId && options.templateId > 0) {
+            const templateByIdResponse = await fetch(`${API_URL}/resume-builder/templates/${options.templateId}`, {
+                headers,
+            });
+
+            if (templateByIdResponse.ok) {
+                const templateByIdResult = await templateByIdResponse.json();
+                if (templateByIdResult?.data?.html_code) {
+                    return templateByIdResult.data;
+                }
+            }
+        }
+
+        const response = await fetch(`${API_URL}/resume-builder/templates`, { headers });
         if (!response.ok) throw new Error('Failed to fetch templates');
         
         const result = await response.json();
@@ -191,10 +211,10 @@ const formatCertifications = (certifications: any[]): string => {
 /**
  * Generate and download resume using template from database
  */
-export const generateResumePdf = async (data: ResumePdfData): Promise<void> => {
+export const generateResumePdf = async (data: ResumePdfData, options: ResumePdfOptions = {}): Promise<void> => {
     try {
-        // Fetch the first template from database
-        const template = await fetchResumeTemplate();
+        // Fetch requested template, or fallback to first template from database.
+        const template = await fetchResumeTemplate(options);
         
         let htmlContent: string;
         

@@ -581,7 +581,8 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             file_name: generatedFileName,
             pdf_path: null, // AI-generated resumes don't have a pre-existing PDF
             parsed_text: null, // AI-generated resumes don't need source parsed text
-        } as any);
+                resume_origin: 'ai_generated',
+            } as any);
 
         const savedResume = await this.resumeRepository.save(resume);
         const savedResumeEntity = Array.isArray(savedResume) ? savedResume[0] : savedResume;

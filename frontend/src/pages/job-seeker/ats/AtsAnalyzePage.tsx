@@ -30,6 +30,10 @@ export const AtsAnalyzePage: React.FC = () => {
     const fileRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
+        window.scrollTo({ top: 0, behavior: "auto" });
+    }, []);
+
+    useEffect(() => {
         const load = async () => {
             try {
                 setLoadingResumes(true);
@@ -66,6 +70,7 @@ export const AtsAnalyzePage: React.FC = () => {
                 file_name: up.file_name,
                 is_default: up.is_default,
                 is_manual: true,
+                resume_origin: 'user_upload',
                 file_size: up.file_size,
             };
             setResumes(prev => [newItem, ...prev]);
@@ -100,32 +105,32 @@ export const AtsAnalyzePage: React.FC = () => {
 
     // Uploaded/manual resumes for the Upload tab
     const manualResumes = resumes.filter(r => r.is_manual);
-    // Platform-created resumes for the Saved tab (exclude manual; default only if 100%)
-    const savedResumes = resumes.filter(r => !r.is_manual && (!r.is_default || r.completeness_percent === 100));
+    // Show all non-manual resumes in Saved tab so default resume is always visible regardless of status.
+    const savedResumes = resumes.filter(r => !r.is_manual);
 
     return (
         <div className="min-h-screen bg-[#F6F5EE] font-['Plus_Jakarta_Sans',sans-serif]">
             <DashboardNavbar />
 
-            <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-6 space-y-5 md:space-y-6">
 
                 {/* Header */}
-                <div className="flex items-center gap-3">
+                <div className="bg-white/70 border border-[#EAE8DD] rounded-2xl px-4 py-4 md:px-6 md:py-5 shadow-sm flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                     <button
                         onClick={() => navigate('/ats-check')}
-                        className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-gray-800 transition-colors"
+                        className="inline-flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-gray-800 transition-colors shrink-0 w-fit"
                     >
                         <ChevronLeft size={16} /> Back to ATS Check
                     </button>
-                </div>
 
-                <div className="text-center">
-                    <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900">
-                        Panda-Powered <span className="text-emerald-600">Resume Score</span> 🐼
-                    </h1>
-                    <p className="text-sm text-gray-600 mt-2 max-w-lg mx-auto">
-                        Let Panda take a peek! AI scans your resume for keywords, formatting, and content quality.
-                    </p>
+                    <div className="md:text-right md:max-w-[70%]">
+                        <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-gray-900 leading-tight">
+                            Panda-Powered <span className="text-emerald-600">Resume Score</span> 🐼
+                        </h1>
+                        <p className="text-sm text-gray-600 mt-1.5 max-w-lg md:ml-auto leading-relaxed">
+                            Let Panda take a peek! AI scans your resume for keywords, formatting, and content quality.
+                        </p>
+                    </div>
                 </div>
 
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden max-w-3xl mx-auto">
@@ -182,13 +187,20 @@ export const AtsAnalyzePage: React.FC = () => {
                                         <div className="space-y-2">
                                             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Previously Uploaded</p>
                                             {manualResumes.map(r => (
-                                                <button key={r.id} type="button" onClick={() => { setSelectedId(r.id); setUploadedFile({ id: r.id, name: r.file_name || r.headline }); }}
+                                                <button key={r.id} type="button" onClick={() => { setSelectedId(r.id); setUploadedFile(null); }}
                                                     className={`w-full text-left rounded-xl border-2 px-4 py-3 flex items-center gap-4 transition-all ${selectedId === r.id ? "border-emerald-500 bg-emerald-50 shadow-sm" : "border-gray-100 bg-white hover:border-gray-300 hover:bg-gray-50"}`}>
                                                     <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-red-50 text-red-500">
                                                         <FileText size={20} />
                                                     </div>
                                                     <div className="flex-1 min-w-0">
-                                                        <p className="text-sm font-bold text-gray-900 truncate">{r.file_name || r.headline || "Uploaded Resume"}</p>
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <p className="text-sm font-bold text-gray-900 truncate">{r.file_name || r.headline || "Uploaded Resume"}</p>
+                                                            {r.is_default && (
+                                                                <span className="shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded uppercase tracking-wide">
+                                                                    Default
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                         <p className="text-xs text-gray-500 font-medium mt-0.5">Uploaded {fmtDate(r.created_on)}</p>
                                                     </div>
                                                     {selectedId === r.id && (
@@ -217,7 +229,14 @@ export const AtsAnalyzePage: React.FC = () => {
                                                 <FileText size={20} />
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-bold text-gray-900 truncate">{r.file_name || r.headline || "Resume"}</p>
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <p className="text-sm font-bold text-gray-900 truncate">{r.file_name || r.headline || "Resume"}</p>
+                                                    {r.is_default && (
+                                                        <span className="shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded uppercase tracking-wide">
+                                                            Default
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 <div className="flex items-center gap-2 mt-1">
                                                     <p className="text-xs text-gray-500 font-medium tracking-wide">Updated {fmtDate(r.updated_on)}</p>
                                                     <span className="text-gray-300 mx-1">•</span>

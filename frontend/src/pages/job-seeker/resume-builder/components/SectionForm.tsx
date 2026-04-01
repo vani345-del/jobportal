@@ -335,9 +335,12 @@ const SummaryAiButton: React.FC = () => {
     const handleAIMagic = async (userInstruction?: string) => {
         const summaryText = summary || '';
         const trimmedSummary = summaryText.trim();
+        const trimmedInstruction = (userInstruction || '').trim();
+        const effectiveSummary = trimmedSummary || trimmedInstruction;
+        const effectiveInstruction = trimmedSummary ? trimmedInstruction : undefined;
 
-        if (trimmedSummary.length === 0) {
-            setError('Please enter some text first');
+        if (effectiveSummary.length === 0) {
+            setError('Please enter summary text, or type your prompt in the AI popup.');
             setTimeout(() => setError(null), 3000);
             return;
         }
@@ -358,7 +361,7 @@ const SummaryAiButton: React.FC = () => {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${clerkToken}`,
                 },
-                body: JSON.stringify({ summary, user_instruction: userInstruction || undefined }),
+                body: JSON.stringify({ summary: effectiveSummary, user_instruction: effectiveInstruction }),
             });
 
             if (!response.ok) {

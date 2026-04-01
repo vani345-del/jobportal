@@ -392,14 +392,18 @@ export class PostService {
     return this.normalizePostRecord(post);
   }
 
-  async getArticleBySlugForViewer(slug: string, viewer?: User | null): Promise<ArticleReadResult> {
+  async getPostBySlugForViewer(
+    slug: string,
+    postType: 'article' | 'ranking' | 'interview',
+    viewer?: User | null,
+  ): Promise<ArticleReadResult> {
     const post = await this.postRepo.findOne({
-      where: { slug, postType: 'article' },
+      where: { slug, postType },
       relations: ['postTerms', 'postTerms.term', 'postTerms.term.taxonomy', 'author'],
     });
 
     if (!post || post.status !== 'published') {
-      throw new NotFoundException(`Article with slug "${slug}" not found`);
+      throw new NotFoundException(`${postType} with slug "${slug}" not found`);
     }
 
     const normalizedPost = this.normalizePostRecord(post);
@@ -408,6 +412,10 @@ export class PostService {
       post: this.redactArticleForViewer(normalizedPost, access),
       access,
     };
+  }
+
+  async getArticleBySlugForViewer(slug: string, viewer?: User | null): Promise<ArticleReadResult> {
+    return this.getPostBySlugForViewer(slug, 'article', viewer);
   }
 
   async updatePost(authorId: number, id: number, dto: UpdatePostDto): Promise<Post> {

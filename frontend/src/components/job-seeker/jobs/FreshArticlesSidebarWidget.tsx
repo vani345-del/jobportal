@@ -1,28 +1,39 @@
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { FileText } from 'lucide-react';
+import { fetchPublicArticles } from '../../../pages/resources/services/resourceService';
+import type { Post } from '../../../pages/resources/services/resourceService';
+
 export function FreshArticlesSidebarWidget() {
-    const navigate = useNavigate();
-    const articles = [
-        {
-            image: "https://res.cloudinary.com/dinjlr7se/image/upload/v1771601399/Frame_310_4_dekwpc.png",
-            title: "How to Make Your LinkedIn Work for You, Not Just Your Resume"
-        },
-        {
-            image: "https://res.cloudinary.com/dinjlr7se/image/upload/v1771600997/Frame_310_1_habfhg.png",
-            title: "The Power of Mentors in Shaping Your Career"
-        },
-        {
-            image: "https://res.cloudinary.com/dinjlr7se/image/upload/v1771601096/Frame_310_3_steuo6.png",
-            title: "How to Bounce Back from Rejection in Your Job Search"
-        },
-        {
-            image: "https://res.cloudinary.com/dinjlr7se/image/upload/v1771601100/Frame_310_2_ucw82u.png",
-            title: "Upskilling: The Secret Weapon for Career Growth"
-        },
-        {
-            image: "https://res.cloudinary.com/dinjlr7se/image/upload/v1771600912/Frame_310_abo2gz.png",
-            title: "How to Make Your LinkedIn Work for You, Not Just Your Resume"
-        }
-    ];
+    const [articles, setArticles] = useState<Post[]>([]);
+
+    useEffect(() => {
+        let mounted = true;
+
+        const loadLatestArticles = async () => {
+            try {
+                const response = await fetchPublicArticles({
+                    page: 1,
+                    limit: 5,
+                    sortBy: 'latest',
+                    postType: 'article',
+                    status: 'published',
+                });
+
+                if (!mounted) return;
+                setArticles((response.data ?? []).slice(0, 5));
+            } catch {
+                if (!mounted) return;
+                setArticles([]);
+            }
+        };
+
+        loadLatestArticles();
+
+        return () => {
+            mounted = false;
+        };
+    }, []);
 
     return (
         <div
@@ -36,19 +47,25 @@ export function FreshArticlesSidebarWidget() {
 
             {/* Cards List */}
             <div className="space-y-4">
-                {articles.map((article, index) => (
-                    <div
-                        key={index}
+                {articles.map((article) => (
+                    <Link
+                        key={article.id}
+                        to={`/resources/articles/${article.slug}`}
                         className="bg-white rounded-[1.2rem] p-4 flex gap-4 border border-white/50 shadow-sm hover:shadow-md transition-all cursor-pointer group/card"
-                        onClick={() => navigate('/resources/articles')}
                     >
                         {/* Left Side: Image */}
                         <div className="w-[100px] h-full shrink-0 overflow-hidden rounded-lg">
-                            <img
-                                src={article.image}
-                                alt={`Article ${index + 1}`}
-                                className="w-full h-full object-cover group-hover/card:scale-110 transition-transform duration-700"
-                            />
+                            {article.thumbnailUrl ? (
+                                <img
+                                    src={article.thumbnailUrl}
+                                    alt={article.title}
+                                    className="w-full h-full object-cover group-hover/card:scale-110 transition-transform duration-700"
+                                />
+                            ) : (
+                                <div className="w-full h-full bg-[#ECFDF5] flex items-center justify-center">
+                                    <FileText size={20} className="text-[#059669]" />
+                                </div>
+                            )}
                         </div>
 
                         {/* Right Side: Text Information */}
@@ -57,8 +74,12 @@ export function FreshArticlesSidebarWidget() {
                                 {article.title}
                             </h4>
                         </div>
-                    </div>
+                    </Link>
                 ))}
+
+                {articles.length === 0 && (
+                    <p className="text-sm text-gray-500 text-center py-2">No articles yet.</p>
+                )}
             </div>
         </div>
     );
