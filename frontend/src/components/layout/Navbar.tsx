@@ -258,16 +258,6 @@ function NavLink({ to, children }: NavLinkProps): React.JSX.Element {
     </Link>
   );
 }
-
-function NavItem({ label }: NavItemProps): React.JSX.Element {
-  return (
-    <div
-      className="
-        flex items-center gap-1
-        font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal
-        text-[#65758B]
-        hover:text-[#0F1729]
-        cursor-pointer whitespace-nowrap
         transition-colors
       "
     >

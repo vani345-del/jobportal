@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useAuth } from '@clerk/clerk-react';
 import Navbar from '../../../components/layout/Navbar';
 import Footer from '../../../components/layout/Footer';
 import CompanyLogos from '../../../components/homepage/CompanyLogos';
@@ -13,6 +14,7 @@ import {
 import type { AppDispatch } from '../../../store';
 
 const AtsScoreCheckerPage = () => {
+  const { getToken } = useAuth();
   const dispatch = useDispatch<AppDispatch>();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   
@@ -27,10 +29,14 @@ const AtsScoreCheckerPage = () => {
   }, []);
 
   useEffect(() => {
-    if (templatesStatus === 'idle') {
-      dispatch(fetchResumeTemplates());
-    }
-  }, [dispatch, templatesStatus]);
+    const loadTemplates = async () => {
+      if (templatesStatus === 'idle') {
+        const token = await getToken();
+        dispatch(fetchResumeTemplates(token || ''));
+      }
+    };
+    loadTemplates();
+  }, [dispatch, getToken, templatesStatus]);
 
   const atsFaqs = [
     {
