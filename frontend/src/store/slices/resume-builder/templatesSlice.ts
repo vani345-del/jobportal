@@ -22,7 +22,7 @@ const CACHE_DURATION = 60 * 60 * 1000;
 
 export const fetchResumeTemplates = createAsyncThunk(
     'resumeTemplates/fetchTemplates',
-    async (token: string, { rejectWithValue, getState }) => {
+    async (token: string | undefined, { rejectWithValue, getState }) => {
         try {
             const state = getState() as { resumeTemplates: TemplatesState };
             const now = Date.now();

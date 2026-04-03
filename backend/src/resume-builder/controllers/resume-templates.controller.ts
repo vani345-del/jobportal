@@ -22,7 +22,6 @@ import { UsersService } from '../../users/users.service';
 import { SetDefaultTemplateDto } from '../dto/set-default-template.dto';
 
 @Controller('resume-builder/templates')
-@UseGuards(ClerkAuthGuard)
 export class ResumeTemplatesController {
     constructor(
         @InjectRepository(ResumeTemplate)
@@ -35,6 +34,7 @@ export class ResumeTemplatesController {
      * GET /api/resume-builder/templates/default
      */
     @Get('default')
+    @UseGuards(ClerkAuthGuard)
     async getDefaultTemplate(@Req() req: any) {
         const clerkUserId = req.user?.sub;
         if (!clerkUserId) {
@@ -59,6 +59,7 @@ export class ResumeTemplatesController {
      * PUT /api/resume-builder/templates/default
      */
     @Put('default')
+    @UseGuards(ClerkAuthGuard)
     async setDefaultTemplate(@Req() req: any, @Body() dto: SetDefaultTemplateDto) {
         const clerkUserId = req.user?.sub;
         if (!clerkUserId) {

@@ -17,7 +17,7 @@ import Footer from '../../../components/layout/Footer';
 import type { AppDispatch } from '../../../store';
 
 export default function AiResumeBuilderLanding() {
-  const { getToken } = useAuth();
+  const { getToken, isSignedIn } = useAuth();
   const dispatch = useDispatch<AppDispatch>();
 
   const templates = useSelector(selectResumeTemplates);
@@ -28,14 +28,17 @@ export default function AiResumeBuilderLanding() {
 
   useEffect(() => {
     const loadTemplates = async () => {
-      // Even if public, wait for token to be available if logged in, 
-      // or dispatch without if we decide your backend allows public read
-      const token = await getToken();
-      // Try to fetch anyway depending on your unauthenticated route policies
-      dispatch(fetchResumeTemplates(token || ''));
+      // For public landing page, fetch templates without authentication
+      // Only include token if user is signed in
+      let token: string | undefined;
+      if (isSignedIn) {
+        const fetchedToken = await getToken();
+        token = fetchedToken ?? undefined;
+      }
+      dispatch(fetchResumeTemplates(token));
     };
     loadTemplates();
-  }, [dispatch, getToken]);
+  }, [dispatch, getToken, isSignedIn]);
 
   const processedTemplates = templates
     .filter(t => {
@@ -94,7 +97,7 @@ export default function AiResumeBuilderLanding() {
             </div>
 
             {/* Main Resume Card Image */}
-            <div className="relative z-20 w-full rounded-t-xl bg-white shadow-[0_20px_40px_rgba(0,0,0,0.06)] border border-gray-100 border-b-0 overflow-hidden max-h-[250px] sm:max-h-[350px] lg:max-h-[450px] xl:max-h-[500px]">
+            <div className="relative z-10 w-full rounded-t-xl bg-white shadow-[0_20px_40px_rgba(0,0,0,0.06)] border border-gray-100 border-b-0 overflow-hidden max-h-[250px] sm:max-h-[350px] lg:max-h-[450px] xl:max-h-[500px]">
               <img 
                 src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775109381/Group_2_e28zae.png" 
                 alt="Resume UI Base" 
@@ -102,8 +105,8 @@ export default function AiResumeBuilderLanding() {
               />
             </div>
 
-            {/* Left Floating Card (Hidden on mobile) */}
-            <div className="hidden sm:block absolute top-[20%] left-[-15%] lg:left-[-25%] w-[30%] lg:w-[40%] max-w-[200px] z-10">
+            {/* Left Floating Card (Hidden on mobile) - Above main image */}
+            <div className="hidden sm:block absolute top-[20%] left-[-15%] lg:left-[-25%] w-[30%] lg:w-[40%] max-w-[200px] z-30">
               <img 
                 src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770091684/3rows_iw6isr.png" 
                 alt="Left Floating Sections" 
@@ -111,8 +114,8 @@ export default function AiResumeBuilderLanding() {
               />
             </div>
 
-            {/* Right Editor Toolbar */}
-            <div className="hidden sm:block absolute top-[15%] right-[-20%] lg:right-[-35%] w-[55%] lg:w-[75%] max-w-[350px] z-10">
+            {/* Right Editor Toolbar - Above main image */}
+            <div className="hidden sm:block absolute top-[15%] right-[-20%] lg:right-[-35%] w-[55%] lg:w-[75%] max-w-[350px] z-30">
               <img 
                 src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/textbar_avi2vh.png" 
                 alt="Text Editor Toolbar" 

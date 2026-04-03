@@ -11,10 +11,11 @@ import {
   selectResumeTemplates, 
   selectResumeTemplatesStatus 
 } from '../../../store/slices/resume-builder/templatesSlice';
+import TemplatePreviewCard from '../../job-seeker/resume-builder/components/TemplatePreviewCard';
 import type { AppDispatch } from '../../../store';
 
 const AtsScoreCheckerPage = () => {
-  const { getToken } = useAuth();
+  const { getToken, isSignedIn } = useAuth();
   const dispatch = useDispatch<AppDispatch>();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   
@@ -31,12 +32,18 @@ const AtsScoreCheckerPage = () => {
   useEffect(() => {
     const loadTemplates = async () => {
       if (templatesStatus === 'idle') {
-        const token = await getToken();
-        dispatch(fetchResumeTemplates(token || ''));
+        // For public landing page, fetch templates without authentication
+        // Only include token if user is signed in
+        let token: string | undefined;
+        if (isSignedIn) {
+          const fetchedToken = await getToken();
+          token = fetchedToken ?? undefined;
+        }
+        dispatch(fetchResumeTemplates(token));
       }
     };
     loadTemplates();
-  }, [dispatch, getToken, templatesStatus]);
+  }, [dispatch, getToken, isSignedIn, templatesStatus]);
 
   const atsFaqs = [
     {
@@ -66,28 +73,28 @@ const AtsScoreCheckerPage = () => {
   ];
 
   return (
-    <div className="min-h-screen w-full bg-[#F3F1E4] text-[#000000] selection:bg-gray-800 selection:text-white overflow-x-hidden flex flex-col">
+    <div className="min-h-screen bg-[#F3F1E4] text-[#000000] selection:bg-gray-800 selection:text-white overflow-x-hidden flex flex-col">
       <Navbar />
 
       {/* Hero Section with ATS Preview UI */}
-      <section className="w-full py-6 md:py-12 lg:py-16 px-4 md:px-8 lg:px-12">
-        <div className="max-w-7xl mx-auto flex flex-col items-center text-center">
-          
+      <section className="relative w-full pt-2 sm:pt-3 md:pt-4 flex flex-col items-center justify-start pb-0 px-4 md:px-8 lg:px-12"> 
+        <div className="max-w-[1400px] w-full px-4 sm:px-6 lg:px-8 mx-auto flex flex-col items-center text-center z-10 relative">
+
           {/* Badge */}
-          <div className="inline-flex items-center gap-2 md:gap-2.5 rounded-full border border-gray-200/50 bg-[#A6A6A633] px-3 py-1.5 md:px-4 md:py-2 mb-2 md:mb-3 shadow-sm">
+          <div className="inline-flex items-center gap-2 md:gap-2.5 rounded-full border border-gray-200/50 bg-[#A6A6A633] px-3 py-1.5 md:px-4 md:py-2 mb-1 md:mb-2 shadow-sm">
             <div className="flex -space-x-2">
               <img className="w-5 h-5 rounded-full border-2 border-white object-cover" src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/man_pvrvbi.jpg" alt="Professional 1" />
               <img className="w-5 h-5 rounded-full border-2 border-white object-cover" src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/100_ustzr3.jpg" alt="Professional 2" />
               <img className="w-5 h-5 rounded-full border-2 border-white object-cover" src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027345/100_1_k6l9gy.jpg" alt="Professional 3" />
             </div>
-            <span className="text-xs md:text-sm font-medium text-gray-800">
+            <span className="text-xs md:text-sm font-medium text-gray-800">     
               Trusted by 100+ Global professionals
             </span>
           </div>
 
           {/* Headline */}
-          <h1 
-            className="font-bold text-3xl md:text-4xl lg:text-5xl xl:text-6xl leading-tight mb-3 md:mb-4 max-w-4xl text-[#111827]"
+          <h1
+            className="font-bold text-3xl md:text-4xl lg:text-5xl xl:text-6xl leading-tight mb-2 md:mb-3 max-w-4xl text-[#111827]"
             style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
             Beat the ATS & Land Your Dream Job
@@ -95,7 +102,7 @@ const AtsScoreCheckerPage = () => {
 
           {/* Subheading */}
           <p 
-            className="text-sm md:text-base lg:text-lg leading-relaxed text-[#6B7280] max-w-3xl mb-8 md:mb-12 lg:mb-16"
+            className="text-sm md:text-base lg:text-lg leading-relaxed text-[#6B7280] max-w-3xl mb-4 md:mb-6 lg:mb-8"
             style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
             Get your resume ATS-ready with our AI-powered score checker. Instantly see how your resume performs and get actionable feedback to increase your chances.
@@ -103,134 +110,177 @@ const AtsScoreCheckerPage = () => {
 
           {/* ATS Preview Card - UI Based */}
           <div className="relative w-full max-w-4xl mx-auto">
-            
+
             {/* Floating Score Card (Left) - Hidden on mobile */}
             <div className="hidden md:block absolute left-0 top-1/2 -translate-y-1/2 -translate-x-8 lg:-translate-x-16 z-20">
-              <div className="bg-[#F3F4F6] rounded-xl md:rounded-2xl p-4 md:p-6 shadow-lg">
+              <div className="bg-[#F3F4F6] rounded-xl md:rounded-2xl p-3 md:p-4 shadow-lg">
                 <div className="flex flex-col items-center">
                   {/* Circular Score */}
-                  <div className="relative w-24 h-24 lg:w-32 lg:h-32 mb-3">
-                    <svg className="w-full h-full transform -rotate-90">
+                  <div className="relative w-20 h-20 lg:w-24 lg:h-24 mb-2">     
+                    <svg className="w-full h-full transform -rotate-90">        
                       <circle cx="50%" cy="50%" r="40%" stroke="#E5E7EB" strokeWidth="8" fill="none" />
-                      <circle cx="50%" cy="50%" r="40%" stroke="#FACC15" strokeWidth="8" fill="none" 
-                        strokeDasharray="251" strokeDashoffset="63" strokeLinecap="round" 
+                      <circle cx="50%" cy="50%" r="40%" stroke="#FACC15" strokeWidth="8" fill="none"
+                        strokeDasharray="251" strokeDashoffset="63" strokeLinecap="round"
                         className="transition-all duration-1000" />
                     </svg>
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-2xl lg:text-3xl font-bold text-[#111827]">75%</span>
+                      <span className="text-xl lg:text-2xl font-bold text-[#111827]">75%</span>
                     </div>
                   </div>
-                  <div className="text-center">
-                    <p className="text-sm font-bold text-[#111827] mb-1">SCORE</p>
-                    <p className="text-xs text-[#6B7280]">A little bit more Boss!</p>
-                    <p className="text-xs text-[#6B7280]">Your resume got a makfg beating by few</p>
-                    <div className="flex items-center gap-1 mt-2 text-[10px] text-[#DC2626]">
+                  <div className="text-center mb-2">
+                    <p className="text-xs font-bold text-[#111827] mb-0.5">SCORE</p>
+                    <p className="text-[10px] text-[#FACC15] font-semibold">A little bit more Boss! 🐼</p>
+                    <p className="text-[10px] text-[#6B7280]">Your resume got a panda review! A few<br/>tweaks can make it shine. ✨</p>
+                    <div className="flex items-center gap-1 mt-1 text-[10px] text-[#DC2626] justify-center">
                       <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                         <path d="M10 2a.75.75 0 01.75.75v5.59l1.95-2.1a.75.75 0 111.1 1.02l-3.25 3.5a.75.75 0 01-1.1 0L6.2 7.26a.75.75 0 111.1-1.02l1.95 2.1V2.75A.75.75 0 0110 2z"/>
                       </svg>
                       <span>DEXTER.SDE.PDF</span>
                     </div>
                   </div>
+
+                  {/* Metrics */}
+                  <div className="w-full space-y-1.5 mb-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-[#374151]">Content Quality</span>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] font-bold text-[#111827]">72%</span>
+                        <svg className="w-2.5 h-2.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-[#374151]">Section Structure</span>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] font-bold text-[#111827]">84%</span>
+                        <svg className="w-2.5 h-2.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-[#374151]">ATS Compatibility</span>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] font-bold text-[#111827]">55%</span>
+                        <svg className="w-2.5 h-2.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-[#374151]">Job Alignment</span>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] font-bold text-[#111827]">40%</span>
+                        <svg className="w-2.5 h-2.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Buttons */}
+                  <button 
+                    className="w-full text-white font-semibold text-[10px] px-3 py-1.5 rounded-lg mb-1 shadow-md"
+                    style={{ background: 'linear-gradient(360deg, #22C55E 0%, #059669 51.8%)' }}
+                  >
+                    ✨ Optimize My Resume
+                  </button>
+                  <button className="w-full text-[#374151] font-medium text-[10px] px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50">
+                    🔄 Re- Analysis
+                  </button>
                 </div>
               </div>
             </div>
 
             {/* Main Resume Panel */}
-            <div className="bg-white rounded-xl md:rounded-2xl p-6 md:p-8 lg:p-10 shadow-xl relative z-10">
-              
+            <div className="bg-white rounded-xl md:rounded-2xl p-4 md:p-6 lg:p-8 shadow-xl relative z-10">
+
               {/* Header */}
-              <div className="mb-6">
-                <h2 className="text-2xl md:text-3xl lg:text-4xl font-bold text-[#111827] mb-3" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+              <div className="mb-4">
+                <h2 className="text-xl md:text-2xl lg:text-3xl font-bold text-[#111827] mb-2" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>       
                   Resume Index
                 </h2>
-                <p className="text-sm md:text-base text-panda-green font-medium mb-2">
-                  <span className="font-bold">Impressive result!</span> Your resume is performing at a high level and clearly highlights your strengths.
+                <p className="text-xs md:text-sm text-panda-green font-medium mb-1">
+                  <span className="font-bold">Impressive result!</span> Your resume is performing at a high level and clearly highlights your strengths.        
                 </p>
-                <p className="text-sm md:text-base text-[#6B7280]">
+                <p className="text-xs md:text-sm text-[#6B7280]">
                   Keep it updated with new skills, achievements, and experiences as your career moves forward to ensure it always reflects your best professional self.
                 </p>
               </div>
 
               {/* Overall Progress Bar */}
-              <div className="mb-6">
-                <div className="relative w-full h-8 bg-gray-200 rounded-full overflow-hidden">
+              <div className="mb-4">
+                <div className="relative w-full h-6 bg-gray-200 rounded-full overflow-hidden">
                   <div className="absolute inset-0 bg-[#FACC15] rounded-full" style={{ width: '75%' }}></div>
-                  <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
-                    <span className="text-2xl">🐼</span>
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                    <span className="text-lg">🐼</span>
                   </div>
                 </div>
-                <div className="mt-3 text-center">
-                  <p className="text-lg font-bold text-[#111827]">Great news! 🐼</p>
-                  <p className="text-sm text-[#6B7280]">
-                    Panda understood 75% of your resume using smart ATS magic. Just a few tweaks, and Panda will catch it all! ✨
+                <div className="mt-2 text-center">
+                  <p className="text-sm font-bold text-[#111827]">Great news! 🐼</p>
+                  <p className="text-xs text-[#6B7280]">
+                    Panda understood 75% of your resume using smart ATS magic. Just a few tweaks, and Panda will catch it all! 🚀
                   </p>
                 </div>
               </div>
 
               {/* Must-Have Sections */}
-              <div className="mb-6">
-                <h3 className="text-lg font-bold text-[#111827] mb-4" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+              <div className="mb-4">
+                <h3 className="text-sm font-bold text-[#111827] mb-2" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                   Must-Have Sections
                 </h3>
-                
+
                 {/* Contact Information */}
-                <div className="mb-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm md:text-base text-[#374151] font-medium">Contact Information</span>
+                <div className="mb-2">
+                  <div className="flex items-center justify-between mb-1">      
+                    <span className="text-xs md:text-sm text-[#374151] font-medium">Contact Information</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm md:text-base font-bold text-[#111827]">100%</span>
-                      <span className="bg-emerald-100 text-emerald-700 text-xs font-medium px-2 py-1 rounded">No issues</span>
+                      <span className="text-xs md:text-sm font-bold text-[#111827]">100%</span>
+                      <span className="bg-emerald-100 text-emerald-700 text-[10px] font-medium px-1.5 py-0.5 rounded">No issues</span>
                     </div>
                   </div>
-                  <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
                     <div className="h-full bg-emerald-500 rounded-full" style={{ width: '100%' }}></div>
                   </div>
                 </div>
 
                 {/* Spelling Grammar */}
-                <div className="mb-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm md:text-base text-[#374151] font-medium">Spelling, Grammar & Readability</span>
+                <div className="mb-2">
+                  <div className="flex items-center justify-between mb-1">      
+                    <span className="text-xs md:text-sm text-[#374151] font-medium">Spelling, Grammar & Readability</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm md:text-base font-bold text-[#111827]">73%</span>
+                      <span className="text-xs md:text-sm font-bold text-[#111827]">73%</span>
                     </div>
                   </div>
-                  <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
                     <div className="h-full bg-yellow-400 rounded-full" style={{ width: '73%' }}></div>
                   </div>
                 </div>
               </div>
 
               {/* Section Scores */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                  <span className="text-sm font-medium text-[#374151]">Content Quality</span>
-                  <span className="text-sm font-bold text-yellow-600">72%</span>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-4">      
+                <div className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                  <span className="text-xs font-medium text-[#374151]">Content Quality</span>
+                  <span className="text-xs font-bold text-yellow-600">72%</span>
                 </div>
-                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                  <span className="text-sm font-medium text-[#374151]">Section Structure</span>
-                  <span className="text-sm font-bold text-emerald-600">84%</span>
+                <div className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                  <span className="text-xs font-medium text-[#374151]">Section Structure</span>
+                  <span className="text-xs font-bold text-emerald-600">84%</span>
                 </div>
-                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                  <span className="text-sm font-medium text-[#374151]">ATS Compatibility</span>
-                  <span className="text-sm font-bold text-yellow-600">55%</span>
+                <div className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                  <span className="text-xs font-medium text-[#374151]">ATS Compatibility</span>
+                  <span className="text-xs font-bold text-yellow-600">55%</span>
                 </div>
-                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                  <span className="text-sm font-medium text-[#374151]">Job Alignment</span>
-                  <span className="text-sm font-bold text-yellow-600">40%</span>
+                <div className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                  <span className="text-xs font-medium text-[#374151]">Job Alignment</span>
+                  <span className="text-xs font-bold text-yellow-600">40%</span>
                 </div>
               </div>
 
               {/* Action Buttons */}
-              <div className="flex flex-wrap gap-3 justify-center">
-                <button className="bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-sm md:text-base px-6 py-3 rounded-lg transition-colors flex items-center gap-2">
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <div className="flex flex-wrap gap-2 justify-center">
+                <button className="bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-xs md:text-sm px-4 py-2 rounded-lg transition-colors flex items-center gap-2">
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                   </svg>
                   Optimize My Resume
                 </button>
-                <button className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium text-sm md:text-base px-6 py-3 rounded-lg transition-colors flex items-center gap-2">
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <button className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium text-xs md:text-sm px-4 py-2 rounded-lg transition-colors flex items-center gap-2">
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                   </svg>
                   Re - Analysis
@@ -238,16 +288,13 @@ const AtsScoreCheckerPage = () => {
               </div>
             </div>
 
-            {/* Panda Indicator (Right) - Hidden on mobile */}
+            {/* Panda Image (Right) - Hidden on mobile */}
             <div className="hidden md:block absolute right-0 top-1/4 translate-x-8 lg:translate-x-16 z-20">
-              <div className="relative">
-                <div className="w-20 h-20 lg:w-24 lg:h-24 rounded-full bg-emerald-100 border-4 border-emerald-500 flex items-center justify-center">
-                  <span className="text-4xl lg:text-5xl">👑</span>
-                </div>
-                <div className="absolute -bottom-2 -right-2 w-12 h-12 rounded-full bg-white border-2 border-emerald-500 flex items-center justify-center">
-                  <span className="text-2xl">🐼</span>
-                </div>
-              </div>
+              <img 
+                src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775139352/Adobe_Express_-_file_22_1_cl77uy.png" 
+                alt="CareerPanda" 
+                className="w-28 lg:w-36 h-auto object-contain"
+              />
             </div>
 
           </div>
@@ -291,11 +338,11 @@ const AtsScoreCheckerPage = () => {
             
             {/* Left Card - Resume with Pencil */}
             <div className="bg-[#D1FAE5] rounded-xl md:rounded-2xl p-6 md:p-8 text-center hover:shadow-lg transition-shadow duration-300 relative overflow-hidden">
-              <div className="relative w-full h-[200px] mb-4 flex items-center justify-center">
+              <div className="relative w-full h-[100px] mb-4 flex items-center justify-center">
                 <img 
                   src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/resume1_st4j0i.png" 
                   alt="Resume Template"
-                  className="w-[70%] h-auto object-contain drop-shadow-lg"
+                  className="w-[35%] h-auto object-contain drop-shadow-lg"
                 />
                 <div className="absolute bottom-2 left-8 w-12 h-12 bg-[#3B82F6] rounded-full flex items-center justify-center transform -rotate-12">
                   <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
@@ -370,11 +417,11 @@ const AtsScoreCheckerPage = () => {
 
             {/* Right Card - Resume with Score Check */}
             <div className="bg-[#D1FAE5] rounded-xl md:rounded-2xl p-6 md:p-8 text-center hover:shadow-lg transition-shadow duration-300 relative overflow-hidden">
-              <div className="relative w-full h-[200px] mb-4 flex items-center justify-center">
+              <div className="relative w-full h-[100px] mb-4 flex items-center justify-center">
                 <img 
                   src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/resume1_st4j0i.png" 
                   alt="Resume Template"
-                  className="w-[70%] h-auto object-contain drop-shadow-lg"
+                  className="w-[35%] h-auto object-contain drop-shadow-lg"
                 />
                 <div className="absolute top-2 right-8 bg-white rounded-full p-3 shadow-lg">
                   <div className="relative w-16 h-16">
@@ -424,7 +471,7 @@ const AtsScoreCheckerPage = () => {
 
       {/* Resume Templates Section */}
       <section className="w-full py-8 md:py-12 lg:py-16 px-4 md:px-8 lg:px-12 bg-[#059669]">
-        <div className="max-w-[1280px] mx-auto">
+        <div className="max-w-[1400px] xl:max-w-[1600px] mx-auto">
           
           {/* Section Header */}
           <div className="text-center mb-8 md:mb-12 lg:mb-14">
@@ -442,76 +489,21 @@ const AtsScoreCheckerPage = () => {
             </p>
           </div>
 
-          {/* Templates Carousel */}
-          <div className="relative">
-            {/* Navigation Arrows */}
-            <button className="hidden lg:flex absolute left-0 top-1/2 -translate-y-1/2 -translate-x-12 w-12 h-12 bg-white rounded-full items-center justify-center shadow-lg hover:bg-gray-100 transition-colors z-10">
-              <svg className="w-6 h-6 text-[#111827]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-            </button>
-            <button className="hidden lg:flex absolute right-0 top-1/2 -translate-y-1/2 translate-x-12 w-12 h-12 bg-white rounded-full items-center justify-center shadow-lg hover:bg-gray-100 transition-colors z-10">
-              <svg className="w-6 h-6 text-[#111827]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
-            </button>
-
-            {/* Templates Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5 lg:gap-6">
-              {templatesStatus === 'loading' && (
-                <div className="col-span-full text-center py-12">
-                  <div className="inline-block w-8 h-8 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
-                </div>
-              )}
-              
-              {templatesStatus === 'succeeded' && templates.slice(0, 4).map((template) => {
-                // Map custom_tag to badge color
-                const getBadgeColor = (tag: string) => {
-                  const lowerTag = tag?.toLowerCase() || '';
-                  if (lowerTag.includes('classic')) return 'bg-emerald-100 text-emerald-700';
-                  if (lowerTag.includes('technical') || lowerTag.includes('tech')) return 'bg-orange-100 text-orange-700';
-                  if (lowerTag.includes('modern')) return 'bg-blue-100 text-blue-700';
-                  if (lowerTag.includes('minimal')) return 'bg-gray-100 text-gray-700';
-                  return 'bg-emerald-100 text-emerald-700'; // default
-                };
-
-                return (
-                  <div 
-                    key={template.id}
-                    className="bg-white rounded-xl md:rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 group"
-                  >
-                    {/* Template Preview */}
-                    <div className="aspect-[8.5/11] bg-gray-50 p-4 relative overflow-hidden">
-                      {/* Render actual template HTML scaled down */}
-                      <div 
-                        className="w-full h-full overflow-hidden scale-[0.25] origin-top-left pointer-events-none"
-                        style={{ width: '400%', height: '400%' }}
-                        dangerouslySetInnerHTML={{ __html: template.html_code || '' }}
-                      />
-
-                      {/* Badge */}
-                      <div className={`absolute top-3 right-3 ${getBadgeColor(template.custom_tag)} text-xs font-bold px-2 py-1 rounded uppercase`}>
-                        {template.custom_tag || 'Classic'}
-                      </div>
-                    </div>
-
-                    {/* Template Info */}
-                    <div className="p-4 text-center">
-                      <h4 className="font-bold text-base md:text-lg text-[#111827] mb-2" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-                        {template.template_name}
-                      </h4>
-                      <button 
-                        className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-sm px-4 py-2 rounded-lg transition-colors"
-                        onClick={() => window.location.href = '/resume-builder/select-template'}
-                      >
-                        Use Template
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+          {templatesStatus === 'loading' ? (
+            <div className="flex justify-center py-16">
+              <div className="h-10 w-10 animate-spin rounded-full border-4 border-white border-t-transparent"></div>
             </div>
-          </div>
+          ) : templatesStatus === 'succeeded' && templates.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+              {templates.slice(0, 6).map((template) => (
+                <TemplatePreviewCard key={template.id} template={template} />
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-xl bg-white/10 border border-white/20 p-16 text-center text-white/80">
+              No templates could be loaded. Please try again later.
+            </div>
+          )}
 
         </div>
       </section>

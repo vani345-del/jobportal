@@ -235,12 +235,14 @@ export interface VersionListItem {
 
 export const resumeBuilderApi = {
     // Templates
-    fetchTemplates: async (token: string) => {
+    fetchTemplates: async (token?: string) => {
+        const headers: Record<string, string> = {};
+        if (token) {
+            headers.Authorization = `Bearer ${token}`;
+        }
         return await resumeApi.get<{ success: boolean; data: ResumeTemplate[] }>(
             `${API_URL}/resume-builder/templates`,
-            {
-                headers: { Authorization: `Bearer ${token}` }
-            }
+            token ? { headers } : {}
         );
     },
 
