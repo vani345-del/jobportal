@@ -1,35 +1,29 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import Navbar from '../components/layout/Navbar';
-import Footer from '../components/layout/Footer';
-import CompanyLogos from '../components/homepage/CompanyLogos';
-import AtsScanner from '../components/homepage/AtsScanner';
-import smallGrass from '../assets/homepage/smallgraces.png';
+import Navbar from '../../../components/layout/Navbar';
+import Footer from '../../../components/layout/Footer';
+import CompanyLogos from '../../../components/homepage/CompanyLogos';
+import AtsScanner from '../../../components/homepage/AtsScanner';
+import smallGrass from '../../../assets/homepage/smallgraces.png';
 import { 
   fetchResumeTemplates, 
   selectResumeTemplates, 
   selectResumeTemplatesStatus 
-} from '../store/slices/resume-builder/templatesSlice';
-import type { AppDispatch } from '../store';
+} from '../../../store/slices/resume-builder/templatesSlice';
+import type { AppDispatch } from '../../../store';
 
 const AtsScoreCheckerPage = () => {
   const dispatch = useDispatch<AppDispatch>();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const [viewportReady, setViewportReady] = useState(false);
   
   // Fetch templates on mount
   const templates = useSelector(selectResumeTemplates);
   const templatesStatus = useSelector(selectResumeTemplatesStatus);
 
-  // Ensure proper viewport detection on mount and route changes
-  useEffect(() => {
-    // Force viewport recalculation
-    const timer = setTimeout(() => {
-      setViewportReady(true);
-      window.dispatchEvent(new Event('resize'));
-    }, 0);
-
-    return () => clearTimeout(timer);
+  // Force immediate layout calculation on mount
+  useLayoutEffect(() => {
+    // Trigger layout recalculation
+    document.body.offsetHeight;
   }, []);
 
   useEffect(() => {
@@ -65,56 +59,48 @@ const AtsScoreCheckerPage = () => {
     }
   ];
 
-  if (!viewportReady) {
-    return (
-      <div className="min-h-screen w-full bg-[#F3F1E4]">
-        <Navbar />
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen w-full bg-[#F3F1E4] text-[#000000] selection:bg-gray-800 selection:text-white overflow-x-hidden flex flex-col">
       <Navbar />
 
       {/* Hero Section with ATS Preview UI */}
-      <section className="w-full py-[clamp(1.5rem,4vw,3rem)] px-[clamp(1rem,4vw,3rem)]">
-        <div className="max-w-[1280px] mx-auto flex flex-col items-center text-center">
+      <section className="w-full py-6 md:py-12 lg:py-16 px-4 md:px-8 lg:px-12">
+        <div className="max-w-7xl mx-auto flex flex-col items-center text-center">
           
           {/* Badge */}
-          <div className="inline-flex items-center gap-[clamp(0.4rem,1vw,0.6rem)] rounded-full border border-gray-200/50 bg-[#A6A6A633] px-[clamp(0.75rem,2vw,1rem)] py-[clamp(0.35rem,0.8vw,0.45rem)] mb-[clamp(0.5rem,1.2vw,0.75rem)] shadow-sm">
+          <div className="inline-flex items-center gap-2 md:gap-2.5 rounded-full border border-gray-200/50 bg-[#A6A6A633] px-3 py-1.5 md:px-4 md:py-2 mb-2 md:mb-3 shadow-sm">
             <div className="flex -space-x-2">
               <img className="w-5 h-5 rounded-full border-2 border-white object-cover" src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/man_pvrvbi.jpg" alt="Professional 1" />
               <img className="w-5 h-5 rounded-full border-2 border-white object-cover" src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/100_ustzr3.jpg" alt="Professional 2" />
               <img className="w-5 h-5 rounded-full border-2 border-white object-cover" src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027345/100_1_k6l9gy.jpg" alt="Professional 3" />
             </div>
-            <span className="text-[clamp(0.7rem,1.2vw,0.8rem)] font-medium text-gray-800">
+            <span className="text-xs md:text-sm font-medium text-gray-800">
               Trusted by 100+ Global professionals
             </span>
           </div>
 
           {/* Headline */}
           <h1 
-            className="font-bold text-[clamp(1.75rem,4vw,2.5rem)] leading-[1.2] mb-[clamp(0.75rem,2vw,1rem)] max-w-[850px] text-[#111827]"
+            className="font-bold text-3xl md:text-4xl lg:text-5xl xl:text-6xl leading-tight mb-3 md:mb-4 max-w-4xl text-[#111827]"
             style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
-            Unlock Your Potential with One-on-One Guidance
+            Beat the ATS & Land Your Dream Job
           </h1>
 
           {/* Subheading */}
           <p 
-            className="text-[clamp(0.9rem,1.5vw,1rem)] leading-[1.6] text-[#6B7280] max-w-[700px] mb-[clamp(2rem,5vw,3rem)]"
+            className="text-sm md:text-base lg:text-lg leading-relaxed text-[#6B7280] max-w-3xl mb-8 md:mb-12 lg:mb-16"
             style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
-            Get personalized guidance from experts to grow faster, gain clarity, and achieve your goals.
+            Get your resume ATS-ready with our AI-powered score checker. Instantly see how your resume performs and get actionable feedback to increase your chances.
           </p>
 
           {/* ATS Preview Card - UI Based */}
-          <div className="relative w-full max-w-[900px] mx-auto">
+          <div className="relative w-full max-w-4xl mx-auto">
             
             {/* Floating Score Card (Left) - Hidden on mobile */}
             <div className="hidden md:block absolute left-0 top-1/2 -translate-y-1/2 -translate-x-8 lg:-translate-x-16 z-20">
-              <div className="bg-[#F3F4F6] rounded-[clamp(0.75rem,1vw,1rem)] p-[clamp(1rem,2vw,1.5rem)] shadow-lg">
+              <div className="bg-[#F3F4F6] rounded-xl md:rounded-2xl p-4 md:p-6 shadow-lg">
                 <div className="flex flex-col items-center">
                   {/* Circular Score */}
                   <div className="relative w-24 h-24 lg:w-32 lg:h-32 mb-3">
@@ -144,17 +130,17 @@ const AtsScoreCheckerPage = () => {
             </div>
 
             {/* Main Resume Panel */}
-            <div className="bg-white rounded-[clamp(0.75rem,1vw,1rem)] p-[clamp(1.5rem,3vw,2.5rem)] shadow-xl relative z-10">
+            <div className="bg-white rounded-xl md:rounded-2xl p-6 md:p-8 lg:p-10 shadow-xl relative z-10">
               
               {/* Header */}
               <div className="mb-6">
-                <h2 className="text-[clamp(1.5rem,3vw,2rem)] font-bold text-[#111827] mb-3" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                <h2 className="text-2xl md:text-3xl lg:text-4xl font-bold text-[#111827] mb-3" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                   Resume Index
                 </h2>
-                <p className="text-[clamp(0.85rem,1.3vw,0.95rem)] text-[#059669] font-medium mb-2">
+                <p className="text-sm md:text-base text-panda-green font-medium mb-2">
                   <span className="font-bold">Impressive result!</span> Your resume is performing at a high level and clearly highlights your strengths.
                 </p>
-                <p className="text-[clamp(0.8rem,1.2vw,0.9rem)] text-[#6B7280]">
+                <p className="text-sm md:text-base text-[#6B7280]">
                   Keep it updated with new skills, achievements, and experiences as your career moves forward to ensure it always reflects your best professional self.
                 </p>
               </div>
@@ -184,9 +170,9 @@ const AtsScoreCheckerPage = () => {
                 {/* Contact Information */}
                 <div className="mb-4">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[clamp(0.85rem,1.3vw,0.95rem)] text-[#374151] font-medium">Contact Information</span>
+                    <span className="text-sm md:text-base text-[#374151] font-medium">Contact Information</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-[clamp(0.85rem,1.3vw,0.95rem)] font-bold text-[#111827]">100%</span>
+                      <span className="text-sm md:text-base font-bold text-[#111827]">100%</span>
                       <span className="bg-emerald-100 text-emerald-700 text-xs font-medium px-2 py-1 rounded">No issues</span>
                     </div>
                   </div>
@@ -198,9 +184,9 @@ const AtsScoreCheckerPage = () => {
                 {/* Spelling Grammar */}
                 <div className="mb-4">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[clamp(0.85rem,1.3vw,0.95rem)] text-[#374151] font-medium">Spelling, Grammar & Readability</span>
+                    <span className="text-sm md:text-base text-[#374151] font-medium">Spelling, Grammar & Readability</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-[clamp(0.85rem,1.3vw,0.95rem)] font-bold text-[#111827]">73%</span>
+                      <span className="text-sm md:text-base font-bold text-[#111827]">73%</span>
                     </div>
                   </div>
                   <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
@@ -231,13 +217,13 @@ const AtsScoreCheckerPage = () => {
 
               {/* Action Buttons */}
               <div className="flex flex-wrap gap-3 justify-center">
-                <button className="bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-[clamp(0.85rem,1.3vw,0.95rem)] px-6 py-3 rounded-lg transition-colors flex items-center gap-2">
+                <button className="bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-sm md:text-base px-6 py-3 rounded-lg transition-colors flex items-center gap-2">
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                   </svg>
                   Optimize My Resume
                 </button>
-                <button className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium text-[clamp(0.85rem,1.3vw,0.95rem)] px-6 py-3 rounded-lg transition-colors flex items-center gap-2">
+                <button className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium text-sm md:text-base px-6 py-3 rounded-lg transition-colors flex items-center gap-2">
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                   </svg>
@@ -267,19 +253,19 @@ const AtsScoreCheckerPage = () => {
       <CompanyLogos />
 
       {/* Why CareerPanda Section */}
-      <section className="w-full py-[clamp(2rem,5vw,4rem)] px-[clamp(1rem,4vw,3rem)] bg-[#F3F1E4]">
+      <section className="w-full py-8 md:py-12 lg:py-16 px-4 md:px-8 lg:px-12 bg-[#F3F1E4]">
         <div className="max-w-[1280px] mx-auto">
           
           {/* Section Header */}
-          <div className="text-center mb-[clamp(2rem,5vw,3.5rem)]">
+          <div className="text-center mb-8 md:mb-12 lg:mb-14">
             {/* Badge */}
-            <div className="inline-flex items-center gap-2 bg-[#1e293b] text-white text-[clamp(0.7rem,1.2vw,0.85rem)] font-semibold px-[clamp(0.75rem,2vw,1rem)] py-[clamp(0.4rem,1vw,0.5rem)] rounded-full mb-[clamp(0.75rem,2vw,1.25rem)] shadow-md">
+            <div className="inline-flex items-center gap-2 bg-[#1e293b] text-white text-xs md:text-sm font-semibold px-3 md:px-4 py-2 md:py-2.5 rounded-full mb-3 md:mb-4 lg:mb-5 shadow-md">
               <span>Why Careerpanda</span>
             </div>
 
             {/* Headline */}
             <h2 
-              className="font-bold text-[clamp(1.8rem,4.5vw,2.8rem)] leading-[1.2] mb-[clamp(0.75rem,2vw,1rem)] text-[#0F1729]"
+              className="font-bold text-3xl md:text-4xl lg:text-5xl leading-[1.2] mb-3 md:mb-4 text-[#0F1729]"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               Make Your Resume a Rockstar with CareerPanda!
@@ -287,7 +273,7 @@ const AtsScoreCheckerPage = () => {
 
             {/* Subheading */}
             <p 
-              className="text-[clamp(0.9rem,1.5vw,1rem)] text-[#64748B] max-w-[650px] mx-auto"
+              className="text-base md:text-lg text-[#64748B] max-w-[650px] mx-auto"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               Stand out, get noticed, and let recruiters do a double-take.
@@ -295,10 +281,10 @@ const AtsScoreCheckerPage = () => {
           </div>
 
           {/* Three Cards Grid - Matching Figma */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[clamp(1.5rem,3vw,2rem)] mb-[clamp(2rem,4vw,3rem)]">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 mb-8 md:mb-10 lg:mb-12">
             
             {/* Left Card - Resume with Pencil */}
-            <div className="bg-[#D1FAE5] rounded-[clamp(0.75rem,1.5vw,1rem)] p-[clamp(1.5rem,3vw,2rem)] text-center hover:shadow-lg transition-shadow duration-300 relative overflow-hidden">
+            <div className="bg-[#D1FAE5] rounded-xl md:rounded-2xl p-6 md:p-8 text-center hover:shadow-lg transition-shadow duration-300 relative overflow-hidden">
               <div className="relative w-full h-[200px] mb-4 flex items-center justify-center">
                 <img 
                   src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/resume1_st4j0i.png" 
@@ -312,13 +298,13 @@ const AtsScoreCheckerPage = () => {
                 </div>
               </div>
               <h3 
-                className="font-bold text-[clamp(1.1rem,2vw,1.3rem)] leading-[1.3] mb-[clamp(0.75rem,1.5vw,1rem)] text-[#0F1729]"
+                className="font-bold text-lg md:text-xl lg:text-2xl leading-[1.3] mb-3 md:mb-4 text-[#0F1729]"
                 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
               >
                 Snag the Head Start, Panda-Style!
               </h3>
               <p 
-                className="text-[clamp(0.85rem,1.3vw,0.95rem)] leading-[1.6] text-[#475569]"
+                className="text-sm md:text-base leading-[1.6] text-[#475569]"
                 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
               >
                 Skip the boring writing, save time, and let our ATS-friendly content do the heavy lifting.
@@ -326,7 +312,7 @@ const AtsScoreCheckerPage = () => {
             </div>
 
             {/* Middle Card - Grammar & Readability with Button */}
-            <div className="bg-[#D1FAE5] rounded-[clamp(0.75rem,1.5vw,1rem)] p-[clamp(1.5rem,3vw,2rem)] text-center hover:shadow-lg transition-shadow duration-300">
+            <div className="bg-[#D1FAE5] rounded-xl md:rounded-2xl p-6 md:p-8 text-center hover:shadow-lg transition-shadow duration-300">
               <div className="relative w-full bg-white rounded-lg p-6 mb-4 shadow-sm">
                 <div className="flex items-center justify-between mb-3">
                   <h4 className="text-[#0F1729] font-bold text-sm">Grammar & Readability</h4>
@@ -363,13 +349,13 @@ const AtsScoreCheckerPage = () => {
               </div>
 
               <h3 
-                className="font-bold text-[clamp(1.1rem,2vw,1.3rem)] leading-[1.3] mb-[clamp(0.75rem,1.5vw,1rem)] text-[#0F1729]"
+                className="font-bold text-lg md:text-xl lg:text-2xl leading-[1.3] mb-3 md:mb-4 text-[#0F1729]"
                 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
               >
                 Let AI Be Your Brainy Buddy!
               </h3>
               <p 
-                className="text-[clamp(0.85rem,1.3vw,0.95rem)] leading-[1.6] text-[#475569]"
+                className="text-sm md:text-base leading-[1.6] text-[#475569]"
                 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
               >
                 Spark ideas, find the perfect words, and show off your achievements like a pro.
@@ -377,7 +363,7 @@ const AtsScoreCheckerPage = () => {
             </div>
 
             {/* Right Card - Resume with Score Check */}
-            <div className="bg-[#D1FAE5] rounded-[clamp(0.75rem,1.5vw,1rem)] p-[clamp(1.5rem,3vw,2rem)] text-center hover:shadow-lg transition-shadow duration-300 relative overflow-hidden">
+            <div className="bg-[#D1FAE5] rounded-xl md:rounded-2xl p-6 md:p-8 text-center hover:shadow-lg transition-shadow duration-300 relative overflow-hidden">
               <div className="relative w-full h-[200px] mb-4 flex items-center justify-center">
                 <img 
                   src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/resume1_st4j0i.png" 
@@ -398,13 +384,13 @@ const AtsScoreCheckerPage = () => {
                 </div>
               </div>
               <h3 
-                className="font-bold text-[clamp(1.1rem,2vw,1.3rem)] leading-[1.3] mb-[clamp(0.75rem,1.5vw,1rem)] text-[#0F1729]"
+                className="font-bold text-lg md:text-xl lg:text-2xl leading-[1.3] mb-3 md:mb-4 text-[#0F1729]"
                 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
               >
                 Get Spotted, Get Hired!
               </h3>
               <p 
-                className="text-[clamp(0.85rem,1.3vw,0.95rem)] leading-[1.6] text-[#475569]"
+                className="text-sm md:text-base leading-[1.6] text-[#475569]"
                 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
               >
                 Your CareerPanda resume slips through robot gatekeepers and winks straight at recruiters.
@@ -416,7 +402,7 @@ const AtsScoreCheckerPage = () => {
           {/* CTA Button */}
           <div className="text-center">
             <button 
-              className="bg-[#111827] text-white font-medium text-[clamp(0.9rem,1.5vw,1.05rem)] px-[clamp(1.5rem,3vw,2rem)] py-[clamp(0.7rem,1.5vw,0.85rem)] rounded-lg hover:bg-black transition-all duration-300 shadow-md inline-flex items-center gap-2"
+              className="bg-[#111827] text-white font-medium text-base md:text-lg px-6 md:px-8 py-3 md:py-3.5 rounded-lg hover:bg-black transition-all duration-300 shadow-md inline-flex items-center gap-2"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               <span>🐼</span>
@@ -431,19 +417,19 @@ const AtsScoreCheckerPage = () => {
       <AtsScanner bgColor="bg-[#F3F1E4]" hideRightColumn={false} />
 
       {/* Resume Templates Section */}
-      <section className="w-full py-[clamp(2rem,5vw,4rem)] px-[clamp(1rem,4vw,3rem)] bg-[#059669]">
+      <section className="w-full py-8 md:py-12 lg:py-16 px-4 md:px-8 lg:px-12 bg-[#059669]">
         <div className="max-w-[1280px] mx-auto">
           
           {/* Section Header */}
-          <div className="text-center mb-[clamp(2rem,5vw,3.5rem)]">
+          <div className="text-center mb-8 md:mb-12 lg:mb-14">
             <h2 
-              className="font-bold text-[clamp(1.8rem,4.5vw,2.8rem)] leading-[1.2] mb-[clamp(0.75rem,2vw,1rem)] text-white"
+              className="font-bold text-3xl md:text-4xl lg:text-5xl leading-[1.2] mb-3 md:mb-4 text-white"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               Pick Your Perfect Panda-<span className="text-[#FDE68A]">Approved</span><br />Resume!
             </h2>
             <p 
-              className="text-[clamp(0.9rem,1.5vw,1rem)] text-white/90 max-w-[700px] mx-auto"
+              className="text-base md:text-lg text-white/90 max-w-[700px] mx-auto"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               10+ ATS-friendly templates, perfectly formatted, and ready to charm both robots and recruiters. 🤖🔥
@@ -465,7 +451,7 @@ const AtsScoreCheckerPage = () => {
             </button>
 
             {/* Templates Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[clamp(1rem,2vw,1.5rem)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5 lg:gap-6">
               {templatesStatus === 'loading' && (
                 <div className="col-span-full text-center py-12">
                   <div className="inline-block w-8 h-8 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
@@ -486,7 +472,7 @@ const AtsScoreCheckerPage = () => {
                 return (
                   <div 
                     key={template.id}
-                    className="bg-white rounded-[clamp(0.75rem,1vw,1rem)] overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 group"
+                    className="bg-white rounded-xl md:rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 group"
                   >
                     {/* Template Preview */}
                     <div className="aspect-[8.5/11] bg-gray-50 p-4 relative overflow-hidden">
@@ -505,7 +491,7 @@ const AtsScoreCheckerPage = () => {
 
                     {/* Template Info */}
                     <div className="p-4 text-center">
-                      <h4 className="font-bold text-[clamp(0.95rem,1.5vw,1.1rem)] text-[#111827] mb-2" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                      <h4 className="font-bold text-base md:text-lg text-[#111827] mb-2" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                         {template.template_name}
                       </h4>
                       <button 
@@ -525,24 +511,24 @@ const AtsScoreCheckerPage = () => {
       </section>
 
       {/* Success Stories Section (Reused from Homepage with custom content) */}
-      <section className="w-full py-[clamp(2rem,5vw,4rem)] px-[clamp(1rem,4vw,3rem)] bg-[#F3F1E4]">
+      <section className="w-full py-8 md:py-12 lg:py-16 px-4 md:px-8 lg:px-12 bg-[#F3F1E4]">
         <div className="max-w-[1400px] mx-auto">
           
           {/* Section Header */}
-          <div className="text-center mb-[clamp(2rem,5vw,3.5rem)]">
+          <div className="text-center mb-8 md:mb-12 lg:mb-14">
             {/* Badge */}
-            <div className="inline-flex items-center gap-2 bg-[#1e293b] text-white text-[clamp(0.7rem,1.2vw,0.85rem)] font-semibold px-[clamp(0.75rem,2vw,1rem)] py-[clamp(0.4rem,1vw,0.5rem)] rounded-full mb-[clamp(0.75rem,2vw,1.25rem)] shadow-md">
+            <div className="inline-flex items-center gap-2 bg-[#1e293b] text-white text-xs md:text-sm font-semibold px-3 md:px-4 py-2 md:py-2.5 rounded-full mb-3 md:mb-4 lg:mb-5 shadow-md">
               <span>Testimonial</span>
             </div>
 
             <h2 
-              className="font-bold text-[clamp(1.8rem,4.5vw,2.8rem)] leading-[1.2] mb-[clamp(0.75rem,2vw,1rem)] text-[#0F1729]"
+              className="font-bold text-3xl md:text-4xl lg:text-5xl leading-[1.2] mb-3 md:mb-4 text-[#0F1729]"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               Success Stories Fueled by<br />Our Resources
             </h2>
             <p 
-              className="text-[clamp(0.9rem,1.5vw,1rem)] text-[#64748B] max-w-[750px] mx-auto"
+              className="text-base md:text-lg text-[#64748B] max-w-[750px] mx-auto"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               Real users. Real improvements. Panda's ATS scan delivers clear insights that help resumes pass filters and catch recruiter attention.
@@ -550,7 +536,7 @@ const AtsScoreCheckerPage = () => {
           </div>
 
           {/* Testimonials Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-[clamp(1rem,2vw,1.5rem)]">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5 lg:gap-6">
             {[
               {
                 text: "Panda's ATS scan showed me exactly what recruiters were missing. I updated my resume in one day and started getting interview calls.",
@@ -583,7 +569,7 @@ const AtsScoreCheckerPage = () => {
             ].map((testimonial, idx) => (
               <div 
                 key={idx}
-                className="bg-white rounded-[clamp(0.75rem,1vw,1rem)] p-[clamp(1.25rem,2.5vw,1.75rem)] border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-300"
+                className="bg-white rounded-xl md:rounded-2xl p-5 md:p-6 lg:p-7 border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-300"
               >
                 {/* Stars */}
                 <div className="flex gap-1 mb-3">
@@ -601,7 +587,7 @@ const AtsScoreCheckerPage = () => {
 
                 {/* Testimonial Text */}
                 <p 
-                  className="text-[clamp(0.85rem,1.3vw,0.95rem)] leading-[1.6] text-[#374151] mb-4"
+                  className="text-sm md:text-base leading-[1.6] text-[#374151] mb-4"
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                 >
                   {testimonial.text}
@@ -627,26 +613,26 @@ const AtsScoreCheckerPage = () => {
       </section>
 
       {/* FAQ Section */}
-      <section className="w-full py-[clamp(2rem,5vw,4rem)] px-[clamp(1rem,4vw,3rem)] bg-[#F3F1E4] relative overflow-hidden">
+      <section className="w-full py-8 md:py-12 lg:py-16 px-4 md:px-8 lg:px-12 bg-[#F3F1E4] relative overflow-hidden">
         <div className="max-w-[1280px] mx-auto">
           
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-[clamp(2rem,5vw,4rem)] items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 md:gap-12 lg:gap-16 items-start">
             
             {/* Left: Panda Image & Title */}
             <div className="text-center lg:text-left">
               {/* Badge */}
-              <div className="inline-flex items-center gap-2 bg-[#1e293b] text-white text-[clamp(0.7rem,1.2vw,0.85rem)] font-semibold px-[clamp(0.75rem,2vw,1rem)] py-[clamp(0.4rem,1vw,0.5rem)] rounded-full mb-[clamp(0.75rem,2vw,1.25rem)] shadow-md">
+              <div className="inline-flex items-center gap-2 bg-[#1e293b] text-white text-xs md:text-sm font-semibold px-3 md:px-4 py-2 md:py-2.5 rounded-full mb-3 md:mb-4 lg:mb-5 shadow-md">
                 <span>FAQ's</span>
               </div>
 
               <h2 
-                className="font-bold text-[clamp(1.8rem,4vw,2.5rem)] leading-[1.2] mb-[clamp(0.75rem,2vw,1rem)] text-[#0F1729]"
+                className="font-bold text-3xl md:text-4xl lg:text-5xl leading-[1.2] mb-3 md:mb-4 text-[#0F1729]"
                 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
               >
                 Explore Our Key<br />Services Offered
               </h2>
               <p 
-                className="text-[clamp(0.85rem,1.3vw,0.95rem)] text-[#64748B] mb-[clamp(1.5rem,3vw,2.5rem)]"
+                className="text-sm md:text-base text-[#64748B] mb-6 md:mb-8 lg:mb-10"
                 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
               >
                 Check out how our tailored services can help you succeed in your career.
@@ -667,14 +653,14 @@ const AtsScoreCheckerPage = () => {
               {atsFaqs.map((faq, idx) => (
                 <div 
                   key={idx}
-                  className="bg-white rounded-[clamp(0.75rem,1vw,1rem)] border border-gray-200 overflow-hidden transition-all duration-300"
+                  className="bg-white rounded-xl md:rounded-2xl border border-gray-200 overflow-hidden transition-all duration-300"
                 >
                   <button
                     onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                    className="w-full flex items-center justify-between p-[clamp(1rem,2vw,1.25rem)] text-left hover:bg-gray-50 transition-colors"
+                    className="w-full flex items-center justify-between p-4 md:p-5 text-left hover:bg-gray-50 transition-colors"
                   >
                     <span 
-                      className="font-medium text-[clamp(0.9rem,1.4vw,1rem)] text-[#111827] pr-4"
+                      className="font-medium text-base md:text-lg text-[#111827] pr-4"
                       style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                     >
                       {faq.question}
@@ -690,9 +676,9 @@ const AtsScoreCheckerPage = () => {
                   </button>
                   
                   {openFaq === idx && (
-                    <div className="px-[clamp(1rem,2vw,1.25rem)] pb-[clamp(1rem,2vw,1.25rem)] pt-0">
+                    <div className="px-4 md:px-5 pb-4 md:pb-5 pt-0">
                       <p 
-                        className="text-[clamp(0.85rem,1.3vw,0.95rem)] leading-[1.6] text-[#6B7280]"
+                        className="text-sm md:text-base leading-[1.6] text-[#6B7280]"
                         style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                       >
                         {faq.answer}

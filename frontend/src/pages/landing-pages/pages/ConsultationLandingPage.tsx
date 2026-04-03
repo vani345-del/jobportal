@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import Navbar from '../../components/layout/Navbar';
-import Footer from '../../components/layout/Footer';
-import CompanyLogos from '../../components/homepage/CompanyLogos';
-import smallGrass from '../../assets/homepage/smallgraces.png';
+import Navbar from '../../../components/layout/Navbar';
+import Footer from '../../../components/layout/Footer';
+import CompanyLogos from '../../../components/homepage/CompanyLogos';
+import smallGrass from '../../../assets/homepage/smallgraces.png';
 
 const ConsultationLandingPage = () => {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -198,7 +198,7 @@ const ConsultationLandingPage = () => {
                 </span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
               </button>
-              <button className="flex items-center justify-between bg-white border border-[#E5E7EB] rounded-md px-4 py-2 text-sm text-[#4B5563] font-medium shadow-sm w-full sm:w-[160px]">
+              <button className="flex items-center justify-between bg-white border border-[#E5E7EB] rounded-md px-4 py-2 text-sm text-[#4B5563] font-medium shadowsm w-full sm:w-[160px]">
                 <span className="flex items-center gap-2">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
                   Sort By Rating
@@ -319,7 +319,7 @@ const ConsultationLandingPage = () => {
 
           {/* Subheading */}
           <p className="text-[#6B7280] text-[clamp(0.9rem,1.5vw,1rem)] leading-[1.6] max-w-[700px] mt-[clamp(0.5rem,1.5vw,1rem)] mx-auto" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-            Get tailored Consultation, curated resources, and career guidance designed specifically for your Career discipline â€” helping you build the right skills, gain clarity
+            Get tailored Consultation, curated resources, and career guidance designed specifically for your Career discipline â€" helping you build the right skills, gain clarity
           </p>
 
           {/* 4 Cards Grid */}

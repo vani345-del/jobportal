@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchPublicArticles, fetchPublicTerms } from '../services/resourceService';
-import type { Post } from '../services/resourceService';
+import { fetchPublicArticles, fetchPublicTerms } from '../../resources/services/resourceService';
+import type { Post } from '../../resources/services/resourceService';
 import {
   Search, Eye, Heart, Clock, FileText, BookOpen, Star,
   ArrowUpRight, ChevronLeft, ChevronRight, ChevronDown,

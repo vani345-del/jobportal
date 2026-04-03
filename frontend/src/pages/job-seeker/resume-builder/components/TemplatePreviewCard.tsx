@@ -36,25 +36,29 @@ const TemplatePreviewCard: React.FC<TemplatePreviewCardProps> = ({ template }) =
     return (
         <div className="group relative bg-white border border-gray-200 shadow-sm hover:shadow-lg transition-all flex flex-col overflow-hidden w-full" style={{ aspectRatio: '793 / 1122' }}>
 
-            {/* Preview Container */}
-            <div className="absolute inset-0 bg-white overflow-hidden">
+            {/* Preview Container with Padding */}
+            <div className="absolute inset-0 bg-white overflow-hidden p-4">
                 <iframe
                     srcDoc={renderedHtml}
                     title={template.template_name}
                     sandbox="allow-scripts"
                     scrolling="no"
-                    className="absolute top-0 left-0 border-none bg-white origin-top-left pointer-events-none"
+                    className="absolute border-none bg-white origin-top-left pointer-events-none"
                     style={{
                         width: '793px',
                         height: '1122px',
                         transformOrigin: 'top left',
                         overflow: 'hidden',
+                        top: '16px',
+                        left: '16px',
                     }}
                     onLoad={(e) => {
                         const iframe = e.target as HTMLIFrameElement;
                         const container = iframe.parentElement;
                         if (container) {
-                            const scale = container.clientWidth / 793;
+                            // Account for 16px padding on each side (32px total)
+                            const availableWidth = container.clientWidth - 32;
+                            const scale = availableWidth / 793;
                             iframe.style.transform = `scale(${scale})`;
                         }
                     }}

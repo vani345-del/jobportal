@@ -8,8 +8,7 @@ import {
   selectResumeTemplates, 
   selectResumeTemplatesStatus 
 } from '../../../store/slices/resume-builder/templatesSlice';
-import TemplatePreviewCard from '../resume-builder/components/TemplatePreviewCard';
-import AtsScanner from '../../../components/homepage/AtsScanner';
+import TemplatePreviewCard from '../../job-seeker/resume-builder/components/TemplatePreviewCard';
 import ResumeUploadProcess from '../../../components/homepage/ResumeUploadProcess';
 import SuccessStories from '../../../components/homepage/SuccessStories';
 import CareerCta from '../../../components/homepage/CareerCta';
@@ -74,7 +73,7 @@ export default function AiResumeBuilderLanding() {
 
           {/* Headline */}
           <h1 className="font-['Plus_Jakarta_Sans'] font-bold text-[28px] sm:text-[36px] lg:text-[46px] xl:text-[54px] leading-[1.1] tracking-normal mb-2 max-w-[800px] text-[#0F1729]">
-            Let’s Build Your Dream <br className="hidden lg:block"/> Resume Toget<span className="text-[#388e3c]">her</span>
+            Let's Build Your Dream <br className="hidden lg:block"/> Resume Toget<span className="text-[#388e3c]">her</span>
           </h1>
 
           {/* Subheading */}
@@ -128,7 +127,7 @@ export default function AiResumeBuilderLanding() {
       {/* Company Logos Section */}
       <CompanyLogos />
 
-      {/* TEMPLATES GRID INJECTED FROM RESUME BUILDER */}
+      {/* TEMPLATES GRID */}
       <section className="w-full max-w-[1400px] xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 z-20 relative">
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-8">
             <div>
@@ -189,18 +188,15 @@ export default function AiResumeBuilderLanding() {
         )}
       </section>
 
-      {/* Resume Upload / 3 Steps Animation (Start by uploading your existing resume...) */}
+      {/* Resume Upload / 3 Steps */}
       <ResumeUploadProcess />
 
-      {/* Right side falling panda (simulating the one from CommunityHub on homepage) */}
-      <div className="relative w-full max-w-[1400px] xl:max-w-[1600px] mx-auto z-20">
-          <div className="absolute -top-12 md:-top-16 lg:-top-20 right-4 md:right-[15%] lg:right-[10%] xl:right-[15%] w-24 md:w-32 lg:w-40 z-10 animate-swing origin-top">
-              <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770110178/leftfallingpanda_gpnh1d.png" alt="Panda hanging" className="w-full h-auto drop-shadow-md" />
-          </div>
-      </div>
-
-      {/* Success Stories */}
-      <div className="mt-8 lg:mt-12">
+      {/* Success Stories with Panda */}
+      <div className="relative mt-8 lg:mt-12">
+        {/* Right side hanging panda */}
+        <div className="absolute -top-8 md:-top-12 lg:-top-16 right-0 md:right-2 lg:right-4 xl:right-6 w-32 md:w-40 lg:w-48 xl:w-56 z-30 animate-swing origin-top">
+            <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770110178/leftfallingpanda_gpnh1d.png" alt="Panda hanging" className="w-full h-auto drop-shadow-md" />
+        </div>
         <SuccessStories />
       </div>
 
@@ -209,7 +205,7 @@ export default function AiResumeBuilderLanding() {
         <CareerCta />
       </div>
 
-      {/* FAQ Section (Replaces Services Grid) */}
+      {/* FAQ Section */}
       <div className="mt-8 lg:mt-12">
         <FaqSection />
       </div>

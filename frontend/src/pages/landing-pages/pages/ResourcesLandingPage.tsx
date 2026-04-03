@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import Navbar from '../../components/layout/Navbar';
-import Footer from '../../components/layout/Footer';
-import CompanyLogos from '../../components/homepage/CompanyLogos';
-import SuccessStories from '../../components/homepage/SuccessStories';
-import smallGrass from '../../assets/homepage/smallgraces.png';
+import Navbar from '../../../components/layout/Navbar';
+import Footer from '../../../components/layout/Footer';
+import CompanyLogos from '../../../components/homepage/CompanyLogos';
+import SuccessStories from '../../../components/homepage/SuccessStories';
+import smallGrass from '../../../assets/homepage/smallgraces.png';
 
 const ResourcesPage = () => {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
