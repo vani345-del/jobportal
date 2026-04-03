@@ -27,6 +27,7 @@ import BillingPage from './pages/job-seeker/billing/BillingPage'
 import ReferralsPage from './pages/job-seeker/referrals/ReferralsPage'
 import PaymentCallbackPage from './pages/job-seeker/billing/PaymentCallbackPage'
 import PlaceholderPage from './pages/job-seeker/PlaceholderPage'
+import ConsultationLandingPage from './pages/consultation/ConsultationLandingPage'
 import JobPage from './pages/job-seeker/jobs/JobPage'
 import JobDetailsPage from './pages/job-seeker/jobs/JobDetailsPage'
 import MyJobs from './pages/job-seeker/MyJobs'
@@ -35,6 +36,7 @@ import CompanyDetails from './pages/job-seeker/companies/CompanyDetails'
 import AddSalary from './pages/job-seeker/companies/AddSalary'
 import AddBenefits from './pages/job-seeker/companies/AddBenefits'
 import CareerHub from './pages/job-seeker/CareerHub'
+import AiResumeBuilderLanding from './pages/job-seeker/resume-landing/AiResumeBuilderLanding'
 import AtsLandingPage from './pages/job-seeker/ats/AtsLandingPage'
 import AtsAnalyzePage from './pages/job-seeker/ats/AtsAnalyzePage'
 import AtsGeneratingPage from './pages/job-seeker/ats/AtsGeneratingPage'
@@ -75,6 +77,8 @@ import AuthorProfile from './pages/resources/author/profile/AuthorProfile'
 
 // Resources — Public pages
 import ResourcesHubPage from './pages/resources/public/ResourcesHubPage'
+import ResourcesPage from './pages/resources/ResourcesPage'
+import AtsScoreCheckerPage from './pages/AtsScoreCheckerPage'
 import ArticleListPage from './pages/resources/public/ArticleListPage'
 import ArticleDetailPage from './pages/resources/public/ArticleDetailPage'
 import AuthorPublicPage from './pages/resources/public/AuthorPublicPage'
@@ -127,6 +131,7 @@ export default function App() {
               <Route path="/career-hub" element={<ProtectedRoute><CareerHub /></ProtectedRoute>} />
 
               {/* Resources — public (no auth required to browse, auth needed for like/comment) */}
+              <Route path="/resources-landing" element={<ResourcesPage />} />
               <Route path="/resources" element={<ResourcesHubPage />} />
               <Route path="/resources/articles" element={<ArticleListPage />} />
               <Route path="/resources/articles/:slug" element={<ArticleDetailPage />} />
@@ -150,7 +155,10 @@ export default function App() {
               <Route path="/author/resources/interviews/edit/:postId" element={<ProtectedRoute><InterviewBuilder /></ProtectedRoute>} />
               <Route path="/author/resources/profile" element={<ProtectedRoute><AuthorProfile /></ProtectedRoute>} />
               {SHOW_SUCCESS_STORIES && <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />}
+              
               <Route path="/resume-builder" element={<ProtectedRoute><ResumeBuilder /></ProtectedRoute>} />
+              <Route path="/ai-resume-builder" element={<AiResumeBuilderLanding />} />
+              
               <Route path="/resume-builder/templates" element={<ProtectedRoute><TemplateSelection /></ProtectedRoute>} />
               <Route path="/resume-builder/editor/:id" element={<ProtectedRoute><ResumeEditor /></ProtectedRoute>} />
               <Route path="/resume-builder/success/:id" element={<ProtectedRoute><ResumeSuccess /></ProtectedRoute>} />
@@ -162,10 +170,11 @@ export default function App() {
               <Route path="/resume-builder/job-optimizer/success/:id" element={<ProtectedRoute><JobOptimizerSuccess /></ProtectedRoute>} />
               <Route path="/notifications" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
               <Route path="/ats-check" element={<ProtectedRoute><AtsLandingPage /></ProtectedRoute>} />
+              <Route path="/ats-score-checker" element={<AtsScoreCheckerPage />} />
               <Route path="/ats-check/analyze" element={<ProtectedRoute><AtsAnalyzePage /></ProtectedRoute>} />
               <Route path="/ats-check/generating" element={<ProtectedRoute><AtsGeneratingPage /></ProtectedRoute>} />
               <Route path="/ats-check/report/:resumeId" element={<ProtectedRoute><AtsReportPage /></ProtectedRoute>} />
-              <Route path="/consultation" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
+              <Route path="/consultation" element={<ConsultationLandingPage />} />
 
               {/* Cover Letter Routes */}
               <Route path="/cover-letters" element={<ProtectedRoute><AIGeneratedCoverLetter /></ProtectedRoute>} />
@@ -202,3 +211,4 @@ export default function App() {
     </BrowserRouter>
   )
 }
+

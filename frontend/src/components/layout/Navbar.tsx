@@ -21,7 +21,7 @@ export default function Navbar(): React.JSX.Element {
   }, [isMenuOpen]);
 
   return (
-    <nav className="sticky top-0 z-50 w-full h-[64px] lg:h-[80px] xl:h-[90px] 2xl:h-[100px] bg-white/80 backdrop-blur-md border-b border-[#E1E7EF]">
+    <nav className="sticky top-0 z-50 w-full h-[64px] lg:h-[80px] xl:h-[90px] 2xl:h-[100px] bg-white border-b border-[#E1E7EF]">
       <div className="max-w-[1400px] xl:max-w-[1800px] 2xl:max-w-[2200px] mx-auto px-4 lg:px-8 xl:px-12 2xl:px-16 flex h-full items-center justify-between gap-4 xl:gap-6 2xl:gap-8">
 
         {/* LEFT: LOGO */}
@@ -38,10 +38,10 @@ export default function Navbar(): React.JSX.Element {
         {/* CENTER: NAV LINKS — HIDDEN ON MOBILE/TABLET, VISIBLE ON LARGE+ */}
         <div className="hidden lg:flex flex-1 justify-center items-center gap-4 xl:gap-6 2xl:gap-8 min-w-0">
           <NavLink to="/">Home</NavLink>
-          <NavItem label="AI Builder" />
-          <NavLink to="/consultation">Consult</NavLink>
-          <NavItem label="Resources" />
-          <NavLink to="/ats-check">ATS Check</NavLink>
+          <NavLink to="/ai-resume-builder">AI Resume Builder</NavLink>
+          <NavLink to="/consultation">Consultation</NavLink>
+          <NavLink to="/resources-landing">Resources</NavLink>
+          <NavLink to="/ats-score-checker">ATS Score Checker</NavLink>
           <NavLink to="/blog">Blog</NavLink>
         </div>
 
@@ -146,37 +146,39 @@ export default function Navbar(): React.JSX.Element {
             {/* Navigation Links */}
             <Link
               to="/"
-              className="text-base font-medium text-[#0F1729] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#0F1729] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Home
             </Link>
 
-            <div className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors flex items-center justify-between">
-              <span>AI Resume Builder</span>
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </div>
+            <Link
+              to="/ai-resume-builder"
+              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              onClick={() => setIsMenuOpen(false)}
+            >
+              AI Resume Builder
+            </Link>
 
             <Link
               to="/consultation"
-              className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Consultation
             </Link>
 
-            <div className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors flex items-center justify-between">
-              <span>Resources</span>
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </div>
+            <Link
+              to="/resources-landing"
+              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              onClick={() => setIsMenuOpen(false)}
+            >
+              Resources
+            </Link>
 
             <Link
-              to="/ats-check"
-              className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              to="/ats-score-checker"
+              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               ATS Score Checker
@@ -184,7 +186,7 @@ export default function Navbar(): React.JSX.Element {
 
             <Link
               to="/blog"
-              className="text-base font-medium text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Blog
@@ -245,8 +247,8 @@ function NavLink({ to, children }: NavLinkProps): React.JSX.Element {
     <Link
       to={to}
       className="
-        text-sm xl:text-base 2xl:text-lg
-        font-medium text-[#65758B]
+        font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal
+        text-[#65758B]
         hover:text-[#0F1729]
         whitespace-nowrap
         transition-colors
@@ -262,15 +264,15 @@ function NavItem({ label }: NavItemProps): React.JSX.Element {
     <div
       className="
         flex items-center gap-1
-        text-sm xl:text-base 2xl:text-lg
-        font-medium text-[#65758B]
+        font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal
+        text-[#65758B]
         hover:text-[#0F1729]
         cursor-pointer whitespace-nowrap
         transition-colors
       "
     >
       <span>{label}</span>
-      <svg className="w-4 h-4 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
       </svg>
     </div>

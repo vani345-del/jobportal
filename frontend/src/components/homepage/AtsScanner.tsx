@@ -4,7 +4,12 @@ const magicStick = "https://res.cloudinary.com/dinjlr7se/image/upload/v177037494
 const magicIcon = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770374949/magicicon_gdcrdh.png";
 const pandaButtonIcon = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770374948/pandabuttinicon_jdmqxe.png";
 
-export default function AtsScanner() {
+interface AtsScannerProps {
+    bgColor?: string;
+    hideRightColumn?: boolean;
+}
+
+export default function AtsScanner({ bgColor = "bg-[#f8f7f2]", hideRightColumn = false }: AtsScannerProps) {
     const [openIndex, setOpenIndex] = useState(0);
     const [fixedItems, setFixedItems] = useState<number[]>([]);
 
@@ -60,7 +65,7 @@ export default function AtsScanner() {
     ];
 
     return (
-        <section className="w-full bg-[#f8f7f2] py-12 md:py-16 lg:py-20 xl:py-24 2xl:py-32 min-[2560px]:py-48 px-4 md:px-8 lg:px-10 xl:px-12 2xl:px-16 min-[2560px]:px-24">
+        <section className={`w-full ${bgColor} py-12 md:py-16 lg:py-20 xl:py-24 2xl:py-32 min-[2560px]:py-48 px-4 md:px-8 lg:px-10 xl:px-12 2xl:px-16 min-[2560px]:px-24`}>
             <div className="container-responsive mx-auto max-w-[1240px] xl:max-w-[1400px] 2xl:max-w-[1800px] min-[2560px]:max-w-[2600px]">
 
                 {/* Header Section */}
@@ -72,12 +77,12 @@ export default function AtsScanner() {
                         </div>
                     </div>
 
-                    <h2 className="font-semibold tracking-[-0.01em] text-[#0F1729] text-[clamp(1.15rem,3vw,3.2rem)] 2xl:text-[clamp(3.5rem,4vw,6rem)] leading-[1.125] mb-3 lg:mb-4 xl:mb-5 2xl:mb-6 min-[2560px]:mb-10">
+                    <h2 className={`font-semibold tracking-[-0.01em] ${bgColor === 'bg-[#f8f7f2]' || bgColor === 'bg-[#F3F1E4]' ? 'text-[#0F1729]' : 'text-white'} text-[clamp(1.15rem,3vw,3.2rem)] 2xl:text-[clamp(3.5rem,4vw,6rem)] leading-[1.125] mb-3 lg:mb-4 xl:mb-5 2xl:mb-6 min-[2560px]:mb-10`}>
                         Check your resume's ATS score<br />
                         with Panda's <span className="text-[#10B981]">smart scan</span> 🐼
                     </h2>
 
-                    <p className="text-[#64748B] text-sm md:text-base lg:text-lg xl:text-xl 2xl:text-3xl min-[2560px]:text-5xl max-w-xl lg:max-w-2xl xl:max-w-3xl 2xl:max-w-4xl min-[2560px]:max-w-6xl text-center px-4 leading-relaxed">
+                    <p className={`${bgColor === 'bg-[#f8f7f2]' || bgColor === 'bg-[#F3F1E4]' ? 'text-[#64748B]' : 'text-emerald-50'} text-sm md:text-base lg:text-lg xl:text-xl 2xl:text-3xl min-[2560px]:text-5xl max-w-xl lg:max-w-2xl xl:max-w-3xl 2xl:max-w-4xl min-[2560px]:max-w-6xl text-center px-4 leading-relaxed`}>
                         Personalized AI coaching to scale your career canopy. Stop wandering the woods. Step into a smarter ecosystem
                     </p>
                 </div>
@@ -86,7 +91,7 @@ export default function AtsScanner() {
                 <div className="bg-white rounded-[20px] md:rounded-[24px] lg:rounded-[28px] xl:rounded-[32px] 2xl:rounded-[40px] min-[2560px]:rounded-[56px] p-6 md:p-8 lg:p-10 xl:p-12 2xl:p-16 min-[2560px]:p-24 shadow-sm border border-gray-100 flex flex-col lg:flex-row gap-8 lg:gap-10 xl:gap-12 2xl:gap-16 min-[2560px]:gap-24">
 
                     {/* Left Column: Graphics & Score */}
-                    <div className="lg:w-[45%] flex flex-col items-center shrink-0">
+                      <div className={`${hideRightColumn ? 'w-full lg:w-3/5 mx-auto' : 'lg:w-[45%]'} flex flex-col items-center shrink-0`}>
                         <div className="relative w-full max-w-[240px] md:max-w-[280px] lg:max-w-[300px] xl:max-w-[340px] 2xl:max-w-[420px] min-[2560px]:max-w-[600px] aspect-square flex items-center justify-center mb-6 lg:mb-7 xl:mb-8 2xl:mb-10 min-[2560px]:mb-16 mt-6 lg:mt-0">
                             {/* Speech Bubble */}
                             {/* Speech Bubble */}
@@ -171,8 +176,9 @@ export default function AtsScanner() {
                     </div>
 
                     {/* Right Column: Accordion */}
-                    <div className="lg:w-[55%] pt-2 lg:pt-3 xl:pt-4 2xl:pt-6 min-[2560px]:pt-10 w-full">
-                        <div className="flex items-center gap-3 lg:gap-4 xl:gap-5 2xl:gap-6 min-[2560px]:gap-10 mb-6 lg:mb-7 xl:mb-8 2xl:mb-10 min-[2560px]:mb-16">
+                    {!hideRightColumn && (
+                        <div className="lg:w-[55%] pt-2 lg:pt-3 xl:pt-4 2xl:pt-6 min-[2560px]:pt-10 w-full">
+                            <div className="flex items-center gap-3 lg:gap-4 xl:gap-5 2xl:gap-6 min-[2560px]:gap-10 mb-6 lg:mb-7 xl:mb-8 2xl:mb-10 min-[2560px]:mb-16">
                             <div className="relative w-10 h-10 lg:w-11 lg:h-11 xl:w-12 xl:h-12 2xl:w-14 2xl:h-14 min-[2560px]:w-20 min-[2560px]:h-20 flex-shrink-0 bg-[#FDE047] rounded-full flex items-center justify-center border-2 border-white shadow-sm">
                                 <img src={headpanda} alt="Panda" className="w-8 h-8 lg:w-9 lg:h-9 xl:w-10 xl:h-10 2xl:w-12 2xl:h-12 min-[2560px]:w-18 min-[2560px]:h-18 object-contain translate-y-0.5" />
                                 <div className="absolute -bottom-1 -right-1 bg-[#EF4444] text-white rounded-full p-0.5 lg:p-0.75 xl:p-1 2xl:p-1.5 min-[2560px]:p-2.5 border-2 border-white shadow-sm flex items-center justify-center w-4 h-4 lg:w-4.5 lg:h-4.5 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6 min-[2560px]:w-10 min-[2560px]:h-10">
@@ -297,7 +303,8 @@ export default function AtsScanner() {
                                 </div>
                             </div>
                         </div>
-                    </div>
+                        </div>
+                    )}
 
                 </div>
             </div>
