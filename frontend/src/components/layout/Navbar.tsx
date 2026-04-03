@@ -8,10 +8,6 @@ interface NavLinkProps {
   children: React.ReactNode;
 }
 
-interface NavItemProps {
-  label: string;
-}
-
 export default function Navbar(): React.JSX.Element {
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
   const { signOut } = useAuth();
