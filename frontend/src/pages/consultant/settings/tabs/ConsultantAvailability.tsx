@@ -21,28 +21,8 @@ interface AvailabilitySlot {
   end_time: string;
 }
 
-const DEFAULT_SLOT_MINUTES = 60;
+const DEFAULT_WINDOW_MINUTES = 60;
 const SLOT_TIME_STEP_MINUTES = 5;
-
-const deriveSlotMinutesFromServices = (
-  services: Array<{ duration_min?: number; buffer_min?: number }>,
-) => {
-  const windows = services
-    .map((service) => {
-      const duration = Number(service.duration_min || 0);
-      const buffer = Number(service.buffer_min || 0);
-      const total = duration + Math.max(0, buffer);
-      return Number.isFinite(total) && total > 0 ? total : 0;
-    })
-    .filter((minutes) => minutes > 0);
-
-  if (!windows.length) {
-    return DEFAULT_SLOT_MINUTES;
-  }
-
-  // Use the largest configured window so all offered services fit in a slot.
-  return Math.max(...windows);
-};
 
 const toMinutes = (time: string): number | null => {
   const [h, m] = time.split(':').map(Number);
@@ -76,6 +56,23 @@ const addMinutes = (time: string, minutes: number) => {
   return fromMinutes(total);
 };
 
+const roundUpMinutesToStep = (minutes: number) =>
+  Math.ceil(minutes / SLOT_TIME_STEP_MINUTES) * SLOT_TIME_STEP_MINUTES;
+
+const normalizeTimeToStep = (time: string): string | null => {
+  const minutes = toMinutes(time);
+  if (minutes === null) {
+    return null;
+  }
+
+  const rounded = roundUpMinutesToStep(minutes);
+  if (rounded >= 24 * 60) {
+    return null;
+  }
+
+  return fromMinutes(rounded);
+};
+
 const getWindowStart = () => dayjs().startOf('day');
 
 const getWindowEnd = () => dayjs().add(6, 'day').endOf('day');
@@ -83,21 +80,13 @@ const getWindowEnd = () => dayjs().add(6, 'day').endOf('day');
 const isWithinWeeklyWindow = (date: Dayjs) =>
   !date.isBefore(getWindowStart(), 'day') && !date.isAfter(getWindowEnd(), 'day');
 
-const getLatestStartTime = (slotLengthMinutes: number): string | null => {
-  const latestStartMinutes = 24 * 60 - slotLengthMinutes;
-  if (latestStartMinutes <= 0) {
-    return null;
-  }
-  return fromMinutes(latestStartMinutes);
-};
-
 const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack }) => {
   const [currentMonth, setCurrentMonth] = useState(dayjs().startOf('month'));
   const [selectedDate, setSelectedDate] = useState(dayjs().format('YYYY-MM-DD'));
   const [availability, setAvailability] = useState<Record<string, AvailabilitySlot[]>>({});
-  const [slotMinutes, setSlotMinutes] = useState(DEFAULT_SLOT_MINUTES);
   const [slotModalDate, setSlotModalDate] = useState<string | null>(null);
   const [slotModalStartTime, setSlotModalStartTime] = useState('09:00');
+  const [slotModalEndTime, setSlotModalEndTime] = useState('10:00');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +95,6 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
     () => Intl.DateTimeFormat().resolvedOptions().timeZone,
     [],
   );
-  const latestStartTime = useMemo(() => getLatestStartTime(slotMinutes), [slotMinutes]);
 
   const getMinimumStartTimeForDate = (date: string): string | null => {
     const day = dayjs(date);
@@ -118,11 +106,10 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       return '00:00';
     }
 
-    const now = dayjs();
-    const nowMinutes = now.hour() * 60 + now.minute();
-    const roundedMinutes =
-      Math.ceil((nowMinutes + 1) / SLOT_TIME_STEP_MINUTES) *
-      SLOT_TIME_STEP_MINUTES;
+    const nowPlusOneMinute = dayjs().add(1, 'minute');
+    const nowMinutes =
+      nowPlusOneMinute.hour() * 60 + nowPlusOneMinute.minute();
+    const roundedMinutes = roundUpMinutesToStep(nowMinutes);
 
     if (roundedMinutes >= 24 * 60) {
       return null;
@@ -171,13 +158,9 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       });
 
       const slots: any[] = response.data.availability || [];
-      const services: Array<{ duration_min?: number; buffer_min?: number }> =
-        response.data.services || [];
       const grouped: Record<string, AvailabilitySlot[]> = {};
       const windowStart = getWindowStart();
       const windowEnd = getWindowEnd();
-
-      setSlotMinutes(deriveSlotMinutesFromServices(services));
 
       slots.forEach((slot) => {
         const slotStart = dayjs(slot.start_time);
@@ -231,10 +214,6 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
         return `No remaining slot window is available on ${day.format('MMM D')}.`;
       }
 
-      if (!latestStartTime) {
-        return 'Slot duration configuration is invalid for this day.';
-      }
-
       for (const slot of sortSlotsByStart(slots)) {
         const startMinutes = toMinutes(slot.start_time);
         const endMinutes = toMinutes(slot.end_time);
@@ -247,10 +226,6 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
           return 'End time must be after start time.';
         }
 
-        if (endMinutes - startMinutes !== slotMinutes) {
-          return `Each slot must be exactly ${slotMinutes} minutes (service duration + buffer).`;
-        }
-
         const slotDateTime = dayjs(`${date}T${slot.start_time}`);
         if (!slotDateTime.isValid()) {
           return 'One or more slots have invalid date/time values.';
@@ -261,7 +236,6 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
         }
 
         const minStartMinutes = toMinutes(minimumStart);
-        const latestStartMinutes = toMinutes(latestStartTime);
 
         if (
           minStartMinutes !== null &&
@@ -269,10 +243,6 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
           startMinutes < minStartMinutes
         ) {
           return 'Consultants cannot add past time slots. Please choose an upcoming time.';
-        }
-
-        if (latestStartMinutes !== null && startMinutes > latestStartMinutes) {
-          return `Slot start time must be on or before ${latestStartTime}.`;
         }
       }
 
@@ -331,7 +301,7 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
     }
 
     const minimumStart = getMinimumStartTimeForDate(date);
-    if (!minimumStart || !latestStartTime) {
+    if (!minimumStart) {
       setError('No remaining time is available for this day.');
       return;
     }
@@ -351,19 +321,29 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       }
     }
 
-    const suggestedStartMinutes = toMinutes(suggestedStart);
-    const latestStartMinutes = toMinutes(latestStartTime);
+    const normalizedSuggestedStart = normalizeTimeToStep(suggestedStart);
+    if (!normalizedSuggestedStart) {
+      setError('No remaining time is available for this day.');
+      return;
+    }
+
+    const suggestedStartMinutes = toMinutes(normalizedSuggestedStart);
+    const defaultEnd = addMinutes(normalizedSuggestedStart, DEFAULT_WINDOW_MINUTES);
+    const suggestedEnd = defaultEnd || '23:59';
+    const suggestedEndMinutes = toMinutes(suggestedEnd);
+
     if (
       suggestedStartMinutes === null ||
-      latestStartMinutes === null ||
-      suggestedStartMinutes > latestStartMinutes
+      suggestedEndMinutes === null ||
+      suggestedEndMinutes <= suggestedStartMinutes
     ) {
       setError('No remaining time is available for this day.');
       return;
     }
 
     setSlotModalDate(date);
-    setSlotModalStartTime(suggestedStart);
+    setSlotModalStartTime(normalizedSuggestedStart);
+    setSlotModalEndTime(suggestedEnd);
     setError(null);
   };
 
@@ -372,20 +352,27 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
   };
 
   const confirmAddSlot = () => {
-    if (!slotModalDate || !latestStartTime) {
+    if (!slotModalDate) {
+      return;
+    }
+
+    const normalizedStart = normalizeTimeToStep(slotModalStartTime);
+    const normalizedEnd = normalizeTimeToStep(slotModalEndTime);
+    if (!normalizedStart || !normalizedEnd) {
+      setError('Invalid slot time selected.');
       return;
     }
 
     const minimumStart = getMinimumStartTimeForDate(slotModalDate);
     const minMinutes = minimumStart ? toMinutes(minimumStart) : null;
-    const latestMinutes = toMinutes(latestStartTime);
-    const startMinutes = toMinutes(slotModalStartTime);
+    const startMinutes = toMinutes(normalizedStart);
+    const endMinutes = toMinutes(normalizedEnd);
 
     if (
       minimumStart === null ||
       minMinutes === null ||
-      latestMinutes === null ||
-      startMinutes === null
+      startMinutes === null ||
+      endMinutes === null
     ) {
       setError('No remaining time is available for this day.');
       return;
@@ -396,20 +383,14 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       return;
     }
 
-    if (startMinutes > latestMinutes) {
-      setError(`Slot start time must be on or before ${latestStartTime}.`);
-      return;
-    }
-
-    const endTime = addMinutes(slotModalStartTime, slotMinutes);
-    if (!endTime) {
-      setError(`Slot end time must stay within the same day. Latest start is ${latestStartTime}.`);
+    if (endMinutes <= startMinutes) {
+      setError('End time must be after start time.');
       return;
     }
 
     const newSlot: AvailabilitySlot = {
-      start_time: slotModalStartTime,
-      end_time: endTime,
+      start_time: normalizedStart,
+      end_time: normalizedEnd,
     };
 
     const updatedForDay = sortSlotsByStart([
@@ -444,38 +425,42 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
   };
 
   const updateSlot = (date: string, index: number, startTime: string) => {
+    const current = (availability[date] || [])[index];
+    if (!current) {
+      return;
+    }
+
+    updateSlotRange(date, index, startTime, current.end_time);
+  };
+
+  const updateSlotRange = (
+    date: string,
+    index: number,
+    startTime: string,
+    endTime: string,
+  ) => {
     const minimumStart = getMinimumStartTimeForDate(date);
-    if (!minimumStart || !latestStartTime) {
+    if (!minimumStart) {
       setError('No remaining time is available for this day.');
       return;
     }
 
     const startMinutes = toMinutes(startTime);
+    const endMinutes = toMinutes(endTime);
     const minMinutes = toMinutes(minimumStart);
-    const latestMinutes = toMinutes(latestStartTime);
 
     if (
       startMinutes === null ||
+      endMinutes === null ||
       minMinutes === null ||
-      latestMinutes === null
+      endMinutes <= startMinutes
     ) {
-      setError('Invalid slot time selected.');
+      setError('End time must be after start time.');
       return;
     }
 
     if (startMinutes < minMinutes) {
       setError('Consultants cannot add past time slots. Please choose an upcoming time.');
-      return;
-    }
-
-    if (startMinutes > latestMinutes) {
-      setError(`Slot start time must be on or before ${latestStartTime}.`);
-      return;
-    }
-
-    const endTime = addMinutes(startTime, slotMinutes);
-    if (!endTime) {
-      setError(`Slot end time must stay within the same day. Latest start is ${latestStartTime}.`);
       return;
     }
 
@@ -512,7 +497,6 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
   const modalMinimumStartTime = slotModalDate
     ? getMinimumStartTimeForDate(slotModalDate)
     : null;
-  const modalEndTime = addMinutes(slotModalStartTime, slotMinutes);
 
   if (loading) {
     return (
@@ -599,6 +583,9 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
             <p className="text-[#6B7280] text-[11px] mt-1 font-medium">
               Times are shown in {userTimeZone} and saved in UTC.
             </p>
+            <p className="text-[#6B7280] text-[11px] mt-1 font-medium">
+              Set availability windows (for example 09:00-12:00). User slots are auto-divided by each service duration + buffer.
+            </p>
           </div>
           <div className="flex items-center gap-4">
             {error && (
@@ -637,12 +624,24 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
                             value={slot.start_time}
                             onChange={(e) => updateSlot(dateStr, sIdx, e.target.value)}
                             min={getMinimumStartTimeForDate(dateStr) || undefined}
-                            max={latestStartTime || undefined}
                             step={SLOT_TIME_STEP_MINUTES * 60}
                             className="bg-transparent border-none text-white focus:outline-none cursor-pointer [color-scheme:dark]"
                           />
                           <span>-</span>
-                          <span>{slot.end_time}</span>
+                          <input
+                            type="time"
+                            value={slot.end_time}
+                            onChange={(e) =>
+                              updateSlotRange(
+                                dateStr,
+                                sIdx,
+                                slot.start_time,
+                                e.target.value,
+                              )
+                            }
+                            step={SLOT_TIME_STEP_MINUTES * 60}
+                            className="bg-transparent border-none text-white focus:outline-none cursor-pointer [color-scheme:dark]"
+                          />
                           <button
                             onClick={() => removeSlot(dateStr, sIdx)}
                             className="ml-1 hover:text-red-200 transition-colors"
@@ -734,14 +733,26 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
             <div className="p-5 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
-                  Start Time
+                  Availability Start
                 </label>
                 <input
                   type="time"
                   value={slotModalStartTime}
                   onChange={(e) => setSlotModalStartTime(e.target.value)}
                   min={modalMinimumStartTime || undefined}
-                  max={latestStartTime || undefined}
+                  step={SLOT_TIME_STEP_MINUTES * 60}
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm font-semibold text-[#1E1E4B]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
+                  Availability End
+                </label>
+                <input
+                  type="time"
+                  value={slotModalEndTime}
+                  onChange={(e) => setSlotModalEndTime(e.target.value)}
                   step={SLOT_TIME_STEP_MINUTES * 60}
                   className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm font-semibold text-[#1E1E4B]"
                 />
@@ -749,10 +760,10 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
 
               <div className="rounded-xl bg-[#F5F7FA] border border-gray-100 px-3.5 py-3 text-xs text-gray-600">
                 <p>
-                  Slot length: <span className="font-bold text-[#1E1E4B]">{slotMinutes} minutes</span>
+                  Example: Set 09:00-12:00 as one availability window.
                 </p>
                 <p className="mt-1">
-                  End time: <span className="font-bold text-[#1E1E4B]">{modalEndTime || '--:--'}</span>
+                  Users will see divided booking slots based on service duration + buffer.
                 </p>
               </div>
             </div>
