@@ -1,6 +1,5 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
-import { viteStaticCopy } from 'vite-plugin-static-copy'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -16,14 +15,6 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
-      viteStaticCopy({
-        targets: [
-          {
-            src: 'node_modules/tinymce/**',
-            dest: 'tinymce',
-          },
-        ],
-      }),
     ],
     // Define the env variables to be sure they are injected
     define: {

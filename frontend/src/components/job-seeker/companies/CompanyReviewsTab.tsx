@@ -7,6 +7,7 @@ import type { AppDispatch, RootState } from '../../../store';
 import { fetchCompanyReviews } from '../../../store/slices/companiesSlice';
 import { useParams } from 'react-router-dom';
 import { decodeId } from '../../../utils/idEncoder';
+import { formatUtcToLocal } from '../../../lib/dateTime';
 
 interface CompanyReviewsTabProps {
     companyName: string;
@@ -162,7 +163,7 @@ const CompanyReviewsTab: React.FC<CompanyReviewsTabProps> = ({ companyName, logo
         employmentStatus: review.employment_status === 'current' ? 'Current' : 'Former',
         tenure: review.tenure || 'N/A', // Make sure tenure is stored/mapped
         location: review.work_location || 'N/A',
-        date: new Date(review.created_on).toLocaleDateString(),
+        date: formatUtcToLocal(review.created_on, { format: 'MMM D, YYYY', fallback: '' }),
         isRecommended: review.recommend_company === 1,
         isAnonymous: review.is_anonymous ?? true,
         pros: review.pros,

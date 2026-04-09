@@ -6,6 +6,7 @@ import { fetchReferralAnalytics, generateReferralLink, fetchReferralHistory } fr
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { Copy, Download, Share2, Wallet, Users, BarChart3, Clock, Loader2 } from 'lucide-react';
 import { useToast } from '../../../context/ToastContext';
+import { formatUtcToLocal } from '../../../lib/dateTime';
 
 export default function ReferralsPage() {
     const dispatch = useDispatch();
@@ -237,7 +238,7 @@ export default function ReferralsPage() {
                                                             {ref.status}
                                                         </span>
                                                     </td>
-                                                    <td className="px-4 py-3 text-gray-500">{new Date(ref.created_on).toLocaleDateString()}</td>
+                                                    <td className="px-4 py-3 text-gray-500">{formatUtcToLocal(ref.created_on, { format: 'MMM D, YYYY', fallback: '' })}</td>
                                                     <td className="px-4 py-3 font-medium text-gray-900">
                                                         {ref.status === 'Subscribed' ? `$${Number(ref.commission_amount).toFixed(2)}` : '--'}
                                                     </td>

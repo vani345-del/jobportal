@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import Footer from '../../../components/layout/Footer';
+import { formatUtcToLocal } from '../../../lib/dateTime';
 
 function Breadcrumb() {
   return (
@@ -38,7 +39,7 @@ function fmtNum(n: number) {
 }
 
 function fmtDate(d: string) {
-  return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return formatUtcToLocal(d, { format: 'MMM D, YYYY', fallback: '' });
 }
 
 function tagColor() {

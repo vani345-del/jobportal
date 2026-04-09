@@ -11,6 +11,7 @@ import {
   Pencil,
   MessageCircle
 } from 'lucide-react';
+import { formatUtcToLocal } from '../../../../lib/dateTime';
 
 const DEFAULT_IMAGE = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1773031224/Frame_4577_1_1_hwot7d.png';
 
@@ -129,7 +130,7 @@ function CommunityGridCard({ post }: { post: Post }) {
               {post.author?.first_name} {post.author?.last_name}
             </span>
             <span className="text-[10px] text-gray-400 font-medium">
-              {new Date(post.publishedAt || post.createdOn).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+              {formatUtcToLocal(post.publishedAt || post.createdOn, { format: 'MMM D, YYYY', fallback: '' })}
             </span>
           </div>
         </div>

@@ -15,7 +15,9 @@ import { UsersModule } from '../../users/users.module';
 import { Industry } from '../../profile/entities/industry.entity';
 import { JobRole } from '../../profile/entities/job-role.entity';
 
-const isSchedulerEnabled = process.env.ENABLE_SCHEDULER === 'true';
+const isSchedulerEnabled =
+  process.env.ENABLE_SCHEDULER === 'true' &&
+  process.env.JOB_FETCH_ENABLED === 'true';
 
 @Module({
   imports: [

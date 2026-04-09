@@ -7,10 +7,11 @@ import { atsApi, type AtsSummaryItem } from '../../../services/atsApi';
 import { resumeBuilderApi, type Resume } from '../resume-builder/api/resumeBuilderApi';
 import { useTemplateRenderer } from '../resume-builder/hooks/useTemplateRenderer';
 import type { ResumeContent } from '../resume-builder/types';
+import { formatUtcToLocal } from '../../../lib/dateTime';
 
 const formatDate = (iso?: string) => {
     if (!iso) return '';
-    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    return formatUtcToLocal(iso, { format: 'MMM D, YYYY', fallback: '' });
 };
 
 const getScoreColor = (score: number) => {

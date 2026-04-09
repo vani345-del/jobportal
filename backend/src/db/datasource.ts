@@ -47,10 +47,22 @@ import { JobMatchResult } from '../job-match/entities/job-match-result.entity';
 import { ReportJob } from '../report-job/entities/report-job.entity';
 import { ConfigKey } from '../config/entities/config-key.entity';
 import { Transaction } from '../billing/entities/transaction.entity';
+import { ConsultantApplication } from '../users/entities/consultant-application.entity';
+import { ServiceCategory } from '../consultation/entities/service-category.entity';
+import { ConsultationService as MasterConsultationService } from '../consultation/entities/consultation-service.entity';
+import { ConsultantProfile } from '../consultation/entities/consultant-profile.entity';
+import { ConsultantService } from '../consultation/entities/consultant-service.entity';
+import { ConsultantAvailability } from '../consultation/entities/consultant-availability.entity';
+import { UserConsultation } from '../consultation/entities/user-consultation.entity';
+import { ConsultationFeedback } from '../consultation/entities/consultation-feedback.entity';
+import { RefundRequest } from '../consultation/entities/refund-request.entity';
+import { WithdrawalRequest } from '../consultation/entities/withdrawal-request.entity';
 
 config();
 
 const isProduction = process.env.NODE_ENV === 'production';
+const enableQueryLogging =
+  (process.env.TYPEORM_LOGGING || '').trim().toLowerCase() === 'true';
 
 console.log('--- Database Connection Debug ---');
 console.log('NODE_ENV:', process.env.NODE_ENV);
@@ -122,9 +134,20 @@ export const connectionSource = new DataSource({
     ReportJob,
     ConfigKey,
     Transaction,
+    ConsultantApplication,
+    ServiceCategory,
+    MasterConsultationService,
+    ConsultantProfile,
+    ConsultantService,
+    ConsultantAvailability,
+    UserConsultation,
+    ConsultationFeedback,
+    RefundRequest,
+    WithdrawalRequest,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development
-  logging: !isProduction, // Detailed logs only in development
+  // Keep query logging opt-in to avoid very noisy startup logs in local watch mode.
+  logging: isProduction ? false : enableQueryLogging,
   ssl: isProduction ? { rejectUnauthorized: false } : false, // Enable SSL for Railway production
 });

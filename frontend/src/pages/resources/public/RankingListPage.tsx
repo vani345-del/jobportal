@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import Footer from '../../../components/layout/Footer';
+import { formatUtcToLocal } from '../../../lib/dateTime';
 
 // Ranking-specific core category tabs — must match RankingBuilder's CATEGORIES
 const CORE_TABS: { label: string; slug: string | null }[] = [
@@ -39,7 +40,7 @@ function fmtNum(n: number | undefined | null) {
 }
 
 function fmtDate(d: string) {
-  return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return formatUtcToLocal(d, { format: 'MMM D, YYYY', fallback: '' });
 }
 
 function RankingGridCard({ post }: { post: Post }) {

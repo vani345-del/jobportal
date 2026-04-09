@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "declaration": false,
+    "incremental": true,
+    "tsBuildInfoFile": "./tsconfig.dev.tsbuildinfo",
+    "sourceMap": false
+  }
+}

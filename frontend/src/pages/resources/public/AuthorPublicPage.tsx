@@ -14,6 +14,7 @@ import {
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import Footer from '../../../components/layout/Footer';
 import { useToast } from '../../../context/ToastContext';
+import { formatRelativeTime } from '../../../lib/dateTime';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -21,20 +22,6 @@ function fmtNum(n: number) {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
   if (n >= 1_000) return (n / 1_000).toFixed(1) + 'k';
   return String(n);
-}
-
-function timeAgo(d: string) {
-  const diff = Date.now() - new Date(d).getTime();
-  const days = Math.floor(diff / 86_400_000);
-  if (days === 0) return 'Today';
-  if (days === 1) return '1 day ago';
-  if (days < 7) return `${days} days ago`;
-  const weeks = Math.floor(days / 7);
-  if (weeks === 1) return '1 week ago';
-  if (weeks < 4) return `${weeks} weeks ago`;
-  const months = Math.floor(days / 30);
-  if (months === 1) return '1 month ago';
-  return `${months} months ago`;
 }
 
 // ── Horizontal article row ────────────────────────────────────────────────────
@@ -84,7 +71,7 @@ function ArticleRow({ post }: { post: Post }) {
         )}
         <div className="flex items-center justify-between">
           <span className="text-[11px] text-gray-400">
-            Published {timeAgo(post.publishedAt ?? post.updatedOn)}
+            Published {formatRelativeTime(post.publishedAt ?? post.updatedOn, { style: 'long' })}
           </span>
           <Link
             to={`/resources/articles/${post.slug}`}

@@ -4,6 +4,54 @@ import { AppModule } from './app.module';
 import * as express from 'express';
 import cookieParser from 'cookie-parser';
 
+const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/;
+const HAS_ZONE_PATTERN = /(Z|[+-]\d{2}:?\d{2})$/i;
+
+function normalizeTimestampString(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) {
+    return input;
+  }
+
+  const isoLike = trimmed.replace(' ', 'T');
+  if (!TIMESTAMP_PATTERN.test(isoLike)) {
+    return input;
+  }
+
+  const millisecondPrecision = isoLike.replace(/(\.\d{3})\d+/, '$1');
+  const normalizedOffset = millisecondPrecision.replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
+
+  if (HAS_ZONE_PATTERN.test(normalizedOffset)) {
+    return normalizedOffset;
+  }
+
+  return `${normalizedOffset}Z`;
+}
+
+function normalizeTimestampPayload(payload: unknown): unknown {
+  if (payload instanceof Date) {
+    return payload.toISOString();
+  }
+
+  if (typeof payload === 'string') {
+    return normalizeTimestampString(payload);
+  }
+
+  if (Array.isArray(payload)) {
+    return payload.map((item) => normalizeTimestampPayload(item));
+  }
+
+  if (payload && typeof payload === 'object') {
+    const entries = Object.entries(payload as Record<string, unknown>).map(([key, value]) => [
+      key,
+      normalizeTimestampPayload(value),
+    ]);
+    return Object.fromEntries(entries);
+  }
+
+  return payload;
+}
+
 async function bootstrap() {
   // Disable built-in body parser so we can set our own 10mb limit
   const app = await NestFactory.create(AppModule, { bodyParser: false });
@@ -14,6 +62,13 @@ async function bootstrap() {
 
   // Enable cookie parser to read cookies from requests
   app.use(cookieParser());
+
+  // Normalize timestamp-like response values so clients always receive explicit UTC offsets.
+  app.use((_req, res, next) => {
+    const originalJson = res.json.bind(res);
+    res.json = ((body: unknown) => originalJson(normalizeTimestampPayload(body))) as typeof res.json;
+    next();
+  });
 
   // Enable global validation pipe with transformation
   app.useGlobalPipes(

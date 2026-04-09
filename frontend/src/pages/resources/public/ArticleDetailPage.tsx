@@ -26,6 +26,7 @@ import {
 } from './ArticleComponents';
 import { useToast } from '../../../context/ToastContext';
 import type { RootState } from '../../../store';
+import { formatUtcToLocal } from '../../../lib/dateTime';
 
 interface Comment {
   id: string;
@@ -577,7 +578,7 @@ export default function ArticleDetailPage() {
               <Clock size={13} className="text-panda-green" /> {article.readTimeMinutes || 5} mins Read
             </span>
             <span className="text-xs font-semibold text-[#666257]">
-              {article.publishedAt ? new Date(article.publishedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Feb 13, 2025'}
+              {formatUtcToLocal(article.publishedAt, { format: 'MMM D, YYYY', fallback: 'Feb 13, 2025' })}
             </span>
           </div>
         </div>

@@ -5,6 +5,7 @@ import type { JobWithDetails, TabType } from '../../../../store/slices/myJobsSli
 import { ConfirmationPopup } from './ConfirmationPopup';
 import { normalizeLogoUrl } from '../../../../lib/logoUrl';
 import { encodeId } from '../../../../utils/idEncoder';
+import { formatUtcToLocal } from '../../../../lib/dateTime';
 
 interface MyJobCardProps {
     job: JobWithDetails;
@@ -169,7 +170,7 @@ export const MyJobCard: React.FC<MyJobCardProps> = ({ job, activeTab, onStatusCh
     const location = [job.city, job.state].filter(Boolean).join(', ');
     const jobMode = job.jobMode || 'Full-Time';
     const savedDate = job.savedDate
-        ? new Date(job.savedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        ? formatUtcToLocal(job.savedDate, { format: 'MMM D, YYYY', fallback: '' })
         : '';
     const safeLogo = normalizeLogoUrl(
         job.companyLogoUrl || (job as any).company_logo_url || (job as any).logo || (job as any).company?.logo_url || (job as any).company?.logoUrl || ''

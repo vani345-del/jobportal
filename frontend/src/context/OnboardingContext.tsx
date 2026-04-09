@@ -100,7 +100,10 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
                 }
             );
             const payload = response.data?.data || response.data;
-            const backendCompleted = payload?.user?.onboardingCompleted === true;
+            const appStatus = payload?.user?.applicationStatus;
+            // Consultant applicants (PENDING/APPROVED) don't need onboarding — treat them as completed
+            const isConsultantApplicant = appStatus === 'PENDING' || appStatus === 'APPROVED';
+            const backendCompleted = isConsultantApplicant || payload?.user?.onboardingCompleted === true;
             // Trust backend over localStorage — update both directions
             localStorage.setItem('onboardingCompleted', String(backendCompleted));
             setIsOnboardingCompleted(backendCompleted);

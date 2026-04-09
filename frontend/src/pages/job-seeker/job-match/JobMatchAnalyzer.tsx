@@ -16,6 +16,7 @@ import {
     setSelectedResumeId,
 } from '../../../store/slices/jobMatchSlice';
 import type { SavedJob, ResumeItem } from '../../../services/jobMatchApi';
+import { formatUtcToLocal } from '../../../lib/dateTime';
 
 // ─── Tab ─────────────────────────────────────────────────────────────────────
 
@@ -23,7 +24,7 @@ type TabKey = 'paste' | 'saved';
 
 const formatDate = (iso?: string | null) => {
     if (!iso) return '';
-    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    return formatUtcToLocal(iso, { format: 'MMM D, YYYY', fallback: '' });
 };
 
 // ─── Saved Job Card ──────────────────────────────────────────────────────────
@@ -558,7 +559,7 @@ const RecentMatchesPreview: React.FC<{ navigate: ReturnType<typeof useNavigate> 
                             <p className="text-xs text-gray-500 mb-3">{item.companyName || '—'}</p>
                             <div className="flex items-center justify-between">
                                 <span className="text-[10px] text-gray-400">
-                                    {item.createdOn ? new Date(item.createdOn).toLocaleDateString() : ''}
+                                    {item.createdOn ? formatUtcToLocal(item.createdOn, { format: 'MMM D, YYYY', fallback: '' }) : ''}
                                 </span>
                                 <button
                                     onClick={() => navigate(`/job-match/results/${item.id}`)}

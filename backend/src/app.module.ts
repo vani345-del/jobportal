@@ -1,4 +1,8 @@
-import 'dotenv/config';
+import * as dotenv from 'dotenv';
+import * as path from 'path';
+
+// Ensure backend/.env is loaded even when the process starts from a different cwd.
+dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -22,6 +26,13 @@ import { BillingModule } from './billing/billing.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { ReportJobModule } from './report-job/report-job.module';
 import { getBullConfig } from './config/bull.config';
+import { AdminModule } from './admin/admin.module';
+import { ConsultationModule } from './consultation/consultation.module';
+import { GoogleCalendarModule } from './google-calendar/google-calendar.module';
+
+const isJobQueueEnabled =
+  process.env.ENABLE_SCHEDULER === 'true' &&
+  process.env.JOB_FETCH_ENABLED === 'true';
 
 @Module({
   imports: [
@@ -33,7 +44,7 @@ import { getBullConfig } from './config/bull.config';
       ttl: 60000, // 1 minute
       limit: 1000, // 1000 requests per minute
     }]),
-    ...(process.env.ENABLE_SCHEDULER === 'true'
+    ...(isJobQueueEnabled
       ? [
         BullModule.forRootAsync({
           imports: [ConfigModule],
@@ -56,6 +67,9 @@ import { getBullConfig } from './config/bull.config';
     BillingModule,
     SubscriptionsModule,
     ReportJobModule,
+    AdminModule,
+    ConsultationModule,
+    GoogleCalendarModule,
   ],
   controllers: [AppController],
   providers: [AppService],

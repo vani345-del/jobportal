@@ -14,10 +14,11 @@ import {
 import { resumeBuilderApi, type Resume } from './api/resumeBuilderApi';
 import type { ResumeContent } from './types';
 import type { AppDispatch } from '../../../store';
+import { formatUtcToLocal } from '../../../lib/dateTime';
 
 const formatDate = (s?: string) => {
     if (!s) return '';
-    return new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return formatUtcToLocal(s, { format: 'MMM D, YYYY', fallback: '' });
 };
 
 const mapResumeToContent = (resume: Resume | null, fallbackName: string): ResumeContent | null => {

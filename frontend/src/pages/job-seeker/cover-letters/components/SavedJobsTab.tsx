@@ -10,6 +10,7 @@ import {
     selectMyJobsStatus,
 } from '../../../../store/slices/myJobsSlice';
 import type { JobWithDetails } from '../../../../store/slices/myJobsSlice';
+import { formatUtcToLocal } from '../../../../lib/dateTime';
 
 interface SavedJobsTabProps {
     onJobSelect: (job: JobWithDetails) => void;
@@ -20,7 +21,7 @@ interface SavedJobsTabProps {
 
 const formatDate = (iso?: string | null) => {
     if (!iso) return '';
-    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    return formatUtcToLocal(iso, { format: 'MMM D, YYYY', fallback: '' });
 };
 
 const SavedJobCard: React.FC<{

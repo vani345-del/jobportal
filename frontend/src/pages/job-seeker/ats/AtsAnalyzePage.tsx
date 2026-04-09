@@ -5,6 +5,7 @@ import { ChevronLeft, Upload, FileText, Zap, CheckCircle } from "lucide-react";
 import DashboardNavbar from "../../../components/layout/DashboardNavbar";
 
 import { resumeBuilderApi, type ResumeListItem } from "../resume-builder/api/resumeBuilderApi";
+import { formatUtcToLocal } from '../../../lib/dateTime';
 
 const ALLOWED_TYPES = [
     "application/pdf",
@@ -14,7 +15,7 @@ const ALLOWED_TYPES = [
 const MAX_SIZE = 5 * 1024 * 1024;
 
 const fmt = (bytes?: number) => bytes ? (bytes / (1024 * 1024)).toFixed(1) + " MB" : "";
-const fmtDate = (iso?: string) => iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : "";
+const fmtDate = (iso?: string) => iso ? formatUtcToLocal(iso, { format: 'MMM DD, YYYY', fallback: '' }) : "";
 
 export const AtsAnalyzePage: React.FC = () => {
     const navigate = useNavigate();

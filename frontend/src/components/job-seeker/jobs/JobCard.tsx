@@ -22,6 +22,7 @@ import { normalizeLogoUrl } from "../../../lib/logoUrl";
 import { useToast } from "../../../context/ToastContext";
 import { encodeId } from '../../../utils/idEncoder';
 import { setAutoPopulatedJobDetails, setContextTrackedJobId, setEntryPointSource } from '../../../store/slices/cover-letters/wizardSlice';
+import { formatRelativeTime } from '../../../lib/dateTime';
 
 interface JobCardProps {
     job: any;
@@ -251,33 +252,8 @@ export default function JobCard({ job }: JobCardProps) {
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
 
-    const timeAgo = (dateStr?: string | Date | number) => {
-        if (!dateStr) return 'Recently posted';
-
-        if (typeof dateStr === 'string' && /^(Today|Recently posted|\d+[dwmo]\sago)$/.test(dateStr)) {
-            return dateStr;
-        }
-
-        let date = new Date(dateStr);
-        if (typeof dateStr === 'string' && !isNaN(Number(dateStr))) {
-            date = new Date(Number(dateStr));
-        } else if (typeof dateStr === 'number') {
-            date = new Date(dateStr);
-        }
-
-        if (isNaN(date.getTime())) return 'Recently posted';
-
-        const diff = Math.max(0, Date.now() - date.getTime());
-        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-        if (isNaN(days)) return 'Recently posted';
-        if (days <= 0) return 'Today';
-        if (days === 1) return '1d ago';
-        if (days < 7) return `${days}d ago`;
-        const weeks = Math.floor(days / 7);
-        if (weeks < 4) return `${weeks}w ago`;
-        const months = Math.floor(days / 30);
-        return `${months}mo ago`;
-    };
+    const timeAgo = (dateStr?: string | Date | number) =>
+        formatRelativeTime(dateStr, { style: 'short', fallback: 'Recently posted' });
 
     // Safely extract company name and logo
     const companyName = typeof job.company === 'object'

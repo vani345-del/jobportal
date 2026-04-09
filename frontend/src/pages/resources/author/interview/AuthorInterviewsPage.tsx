@@ -9,6 +9,7 @@ import {
   MoreVertical, Eye, Heart,
   Trash2, ChevronLeft, ChevronRight, Pencil, BookOpen, Clock, MessageSquare
 } from 'lucide-react';
+import { formatUtcToLocal } from '../../../../lib/dateTime';
 
 const DEFAULT_IMAGE = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1773031224/Frame_4577_1_1_hwot7d.png';
 const LIMIT = 10;
@@ -131,7 +132,7 @@ function CommunityInterviewCard({ post }: { post: Post }) {
             </span>
           </div>
           <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-            {new Date(post.publishedAt || post.createdOn).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+            {formatUtcToLocal(post.publishedAt || post.createdOn, { format: 'MMM YYYY', fallback: '' })}
           </span>
         </div>
 

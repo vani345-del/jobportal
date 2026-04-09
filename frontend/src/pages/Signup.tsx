@@ -290,6 +290,10 @@ export default function Signup() {
                         <p className="mt-6 text-center text-[14px] font-medium text-gray-500 font-jakarta">
                             Already Have Account? <Link to="/login" className="text-[#008459] font-bold hover:underline">Log In</Link>
                         </p>
+                        <p className="mt-3 text-center text-[13px] text-gray-400 font-jakarta">
+                            Applying as a Consultant?{' '}
+                            <Link to="/signup/consultant" className="text-[#008459] font-semibold hover:underline">Apply here →</Link>
+                        </p>
                     </div>
                 </div>
             </div>

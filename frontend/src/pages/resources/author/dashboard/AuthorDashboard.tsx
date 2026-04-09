@@ -8,6 +8,7 @@ import {
   ChevronRight, ArrowUpRight, ArrowDownRight,
   BarChart2, ThumbsUp, ChevronDown, Plus,
 } from 'lucide-react';
+import { formatUtcToLocal } from '../../../../lib/dateTime';
 
 
 // ── Workflow Trends Bar Chart ─────────────────────────────────────────────
@@ -370,7 +371,7 @@ export default function AuthorDashboard() {
                       <span className={`text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest ${STATUS_STYLE[post.status] ?? 'bg-gray-100 text-gray-500'}`}>
                         {post.status}
                       </span>
-                      <p className="text-[10px] text-gray-400">{new Date(post.createdOn).toLocaleDateString()}</p>
+                      <p className="text-[10px] text-gray-400">{formatUtcToLocal(post.createdOn, { format: 'MMM D, YYYY', fallback: '' })}</p>
                     </div>
                   </div>
                 ))}

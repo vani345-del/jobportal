@@ -4,6 +4,7 @@ import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { fetchStudentHub, fetchApplicationHistory } from '../../services/analyticsService';
 import { Users, Briefcase, TrendingUp, Activity } from 'lucide-react';
+import { formatUtcToLocal } from '../../../../lib/dateTime';
 
 type Tab = 'students' | 'applications';
 
@@ -180,7 +181,7 @@ export default function StudentHubDashboard() {
                       </div>
                     </td>
                     <td className="px-5 py-4 text-gray-700">{s.applicationCount}</td>
-                    <td className="px-5 py-4 text-gray-400">{s.lastSeen ? new Date(s.lastSeen).toLocaleDateString() : '—'}</td>
+                    <td className="px-5 py-4 text-gray-400">{s.lastSeen ? formatUtcToLocal(s.lastSeen, { format: 'MMM D, YYYY', fallback: '—' }) : '—'}</td>
                     <td className="px-5 py-4">
                       <Link to={`/author/resources/student-hub/${s.userId}`} className="text-[#059669] font-medium text-xs hover:underline">View Details</Link>
                     </td>
@@ -233,7 +234,7 @@ export default function StudentHubDashboard() {
                         {a.status.charAt(0).toUpperCase() + a.status.slice(1)}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-gray-400">{a.appliedDate ? new Date(a.appliedDate).toLocaleDateString() : '—'}</td>
+                    <td className="px-5 py-4 text-gray-400">{a.appliedDate ? formatUtcToLocal(a.appliedDate, { format: 'MMM D, YYYY', fallback: '—' }) : '—'}</td>
                   </tr>
                 ))}
                 {sliced.length === 0 && (

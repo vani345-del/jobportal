@@ -15,6 +15,7 @@ import {
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { ArticleAccessCard } from './ArticleComponents';
 import type { RootState } from '../../../store';
+import { formatUtcToLocal } from '../../../lib/dateTime';
 
 function fmtNum(n: number) {
   if (n >= 1_000) return (n / 1_000).toFixed(1) + 'k';
@@ -271,8 +272,9 @@ function CommentItem({
   const initials = comment.user
     ? `${comment.user.first_name?.[0] ?? ''}${comment.user.last_name?.[0] ?? ''}`.toUpperCase()
     : '?';
-  const date = new Date(comment.createdOn).toLocaleDateString('en-US', {
-    month: 'short', day: 'numeric', year: 'numeric',
+  const date = formatUtcToLocal(comment.createdOn, {
+    format: 'MMM D, YYYY',
+    fallback: 'Just now',
   });
 
   const handleSubmitReply = async () => {
@@ -355,8 +357,9 @@ function CommentItem({
             const rInitials = reply.user
               ? `${reply.user.first_name?.[0] ?? ''}${reply.user.last_name?.[0] ?? ''}`.toUpperCase()
               : '?';
-            const rDate = new Date(reply.createdOn).toLocaleDateString('en-US', {
-              month: 'short', day: 'numeric', year: 'numeric',
+            const rDate = formatUtcToLocal(reply.createdOn, {
+              format: 'MMM D, YYYY',
+              fallback: 'Just now',
             });
             return (
               <div key={reply.id} className="flex gap-3 border-l-2 border-emerald-100 pl-4">
@@ -947,7 +950,7 @@ export default function InterviewDetailPage() {
           <div className="flex flex-wrap items-center gap-3">
             {post.publishedAt && (
               <span className="text-xs text-emerald-200 font-medium">
-                {new Date(post.publishedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                {formatUtcToLocal(post.publishedAt, { format: 'MMM D, YYYY', fallback: '' })}
               </span>
             )}
             <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs text-white font-semibold">

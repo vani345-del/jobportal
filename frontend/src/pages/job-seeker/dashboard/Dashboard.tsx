@@ -1,5 +1,6 @@
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import WelcomeBanner from './components/WelcomeBanner';
+import ConsultantStatusBanner from './components/ConsultantStatusBanner';
 import Timeline from './components/Timeline';
 import ToolsGrid from './components/ToolsGrid';
 import CareerDocsSection from './components/CareerDocsSection';
@@ -13,6 +14,7 @@ export default function Dashboard() {
             <DashboardNavbar />
 
             <main className="max-w-[1400px] xl:max-w-[1800px] mx-auto px-4 lg:px-8 py-6 md:py-8 space-y-8 md:space-y-10">
+                <ConsultantStatusBanner />
                 <WelcomeBanner />
                 <Timeline />
                 <ToolsGrid />

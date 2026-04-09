@@ -11,6 +11,7 @@ import {
     setSelectedHistoryId,
 } from '../../../store/slices/jobMatchSlice';
 import type { JobMatchResult } from '../../../services/jobMatchApi';
+import { formatUtcToLocal } from '../../../lib/dateTime';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -35,7 +36,7 @@ const getMatchLabel = (score: number) => {
 
 const formatDate = (iso?: string | null) => {
     if (!iso) return '—';
-    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    return formatUtcToLocal(iso, { format: 'MMM D, YYYY', fallback: '—' });
 };
 
 // ─── Mini Score Ring ─────────────────────────────────────────────────────────

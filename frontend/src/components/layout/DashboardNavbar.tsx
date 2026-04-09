@@ -27,6 +27,12 @@ import {
     Settings,
     RefreshCcw,
     MessageSquare,
+    Shield,
+    Megaphone,
+    CircleDollarSign,
+    Wallet,
+    Calendar,
+    UserCheck,
 } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import logo from '../../assets/CareerPanda-final-logo.png';
@@ -44,10 +50,22 @@ export default function DashboardNavbar() {
     const { signOut } = useAuth();
     const [isProfileOpen, setIsProfileOpen] = useState(false);
 
-    const isActive = (path: string) =>
-        location.pathname === path || location.pathname.startsWith(`${path}/`);
+    const isActive = (path: string) => {
+        if (path === '/consultation-booking') {
+            return (
+                location.pathname.startsWith('/consultation-booking') ||
+                location.pathname.startsWith('/consultation')
+            );
+        }
+
+        return location.pathname === path || location.pathname.startsWith(`${path}/`);
+    };
     const isAuthor = localStorage.getItem('userRole') === 'author';
+    const isAdmin = localStorage.getItem('userRole') === 'admin' || localStorage.getItem('userRole') === 'super admin';
+    const isConsultant = localStorage.getItem('userRole') === 'consultant';
     const isAuthorRoute = location.pathname.startsWith('/author/resources');
+    const isAdminRoute = location.pathname.startsWith('/admin');
+    const isConsultantRoute = location.pathname.startsWith('/consultant/profile');
     const isCareerHubActive = ['/job-match', '/ats-check', '/cover-letters'].some(isActive);
     const isResourcesActive = ['/resources'].some(
         (p) => isActive(p) && !location.pathname.startsWith('/author/resources')
@@ -93,10 +111,26 @@ export default function DashboardNavbar() {
         { label: 'Interviews', path: '/author/resources/interviews', icon: MessageCircleQuestion },
     ];
 
-    const activeNavItems = isAuthorRoute ? authorNavItems : navItemsBefore;
+    const adminNavItems = [
+        { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutGrid },
+        { label: 'User Manage', path: '/admin/users', icon: Users2 },
+        { label: 'Approval', path: '/admin/approvals', icon: ClipboardCheck },
+        { label: 'Campaign', path: '/admin/campaigns', icon: Megaphone },
+        { label: 'Finance', path: '/admin/finance', icon: CircleDollarSign },
+    ];
+
+    const consultantNavItems = [
+        { label: 'Dashboard', path: '/consultant/profile/dashboard', icon: LayoutGrid },
+        { label: 'Services', path: '/consultant/profile/expertise', icon: UserCheck },
+        { label: 'Calendar', path: '/consultant/profile/calendar', icon: Calendar },
+        { label: 'Earnings', path: '/consultant/profile/earnings', icon: Wallet },
+        { label: 'Settings', path: '/consultant/profile/settings', icon: Settings },
+    ];
+
+    const activeNavItems = isConsultantRoute ? consultantNavItems : (isAdminRoute ? adminNavItems : (isAuthorRoute ? authorNavItems : navItemsBefore));
 
     const navItemsAfter = [
-        { label: 'Consultation', path: '/consultation', icon: MessageSquare },
+        { label: 'Consultation', path: '/consultation-booking', icon: MessageSquare },
         ...(SHOW_SUCCESS_STORIES ? [{ label: 'Success Stories', path: '/success-stories', icon: Star }] : []),
     ];
 
@@ -116,7 +150,7 @@ export default function DashboardNavbar() {
         navigate('/');
     };
 
-    const allMobileItems = isAuthorRoute ? authorNavItems : [...navItemsBefore, ...navItemsAfter];
+    const allMobileItems = isConsultantRoute ? consultantNavItems : (isAdminRoute ? adminNavItems : (isAuthorRoute ? authorNavItems : [...navItemsBefore, ...navItemsAfter]));
 
     useEffect(() => {
         document.body.style.overflow = isMenuOpen ? 'hidden' : 'auto';
@@ -129,7 +163,7 @@ export default function DashboardNavbar() {
 
                     {/* Logo */}
                     <div className="flex-shrink-0 flex items-center gap-2">
-                        <Link to={isAuthorRoute ? '/author/resources/dashboard' : '/dashboard'}>
+                        <Link to={isConsultantRoute ? '/consultant/profile/dashboard' : (isAdminRoute ? '/admin/dashboard' : (isAuthorRoute ? '/author/resources/dashboard' : '/dashboard'))}>
                             <img
                                 src={logo}
                                 alt="Career Panda"
@@ -163,7 +197,7 @@ export default function DashboardNavbar() {
                             })}
 
                             {/* Career Hub dropdown — only on job-seeker routes */}
-                            {!isAuthorRoute && (
+                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && (
                                 <div ref={careerHubRef} className="relative flex items-center h-full">
                                     <button
                                         type="button"
@@ -210,7 +244,7 @@ export default function DashboardNavbar() {
                             )}
 
                             {/* Resources dropdown — only on job-seeker routes */}
-                            {!isAuthorRoute && (
+                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && (
                                 <div ref={resourcesRef} className="relative flex items-center h-full">
                                     <button
                                         type="button"
@@ -257,7 +291,7 @@ export default function DashboardNavbar() {
                             )}
 
                             {/* Items after Resources — only on job-seeker routes */}
-                            {!isAuthorRoute && navItemsAfter.map((item) => {
+                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && navItemsAfter.map((item) => {
                                 const active = isActive(item.path);
                                 const Icon = item.icon;
                                 return (
@@ -334,7 +368,48 @@ export default function DashboardNavbar() {
                                         );
                                     })}
                                     <div className="my-1 border-t border-gray-100" />
-                                    {isAuthor && (
+                                    {/* Admin Mode Switching */}
+                                    {isAdmin && (
+                                        <Link
+                                            to={isAdminRoute ? '/dashboard' : '/admin/dashboard'}
+                                            onClick={() => setIsProfileOpen(false)}
+                                            className="flex items-center gap-3 px-4 py-2.5 text-sm text-purple-600 hover:bg-purple-50 transition-colors"
+                                        >
+                                            {isAdminRoute ? (
+                                                <>
+                                                    <Briefcase className="w-4 h-4 text-purple-500" />
+                                                    Switch to Job Seeker
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Shield className="w-4 h-4 text-purple-500" />
+                                                    Switch to Admin Mode
+                                                </>
+                                            )}
+                                        </Link>
+                                    )}
+                                    {/* Consultant Mode Switching */}
+                                    {isConsultant && !isAdminRoute && (
+                                        <Link
+                                            to={isConsultantRoute ? '/dashboard' : '/consultant/profile/dashboard'}
+                                            onClick={() => setIsProfileOpen(false)}
+                                            className="flex items-center gap-3 px-4 py-2.5 text-sm text-teal-600 hover:bg-teal-50 transition-colors"
+                                        >
+                                            {isConsultantRoute ? (
+                                                <>
+                                                    <Briefcase className="w-4 h-4 text-teal-500" />
+                                                    Switch to Job Seeker
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <UserCheck className="w-4 h-4 text-teal-500" />
+                                                    Switch to Consultant Mode
+                                                </>
+                                            )}
+                                        </Link>
+                                    )}
+                                    {/* Author Mode Switching */}
+                                    {isAuthor && !isAdminRoute && (
                                         <Link
                                             to={isAuthorRoute ? '/dashboard' : '/author/resources/dashboard'}
                                             onClick={() => setIsProfileOpen(false)}
@@ -412,8 +487,46 @@ export default function DashboardNavbar() {
                                         {item.label}
                                     </Link>
                                 ))}
-                                {/* Switch Mode — only for authors */}
-                                {isAuthor && (
+                                {/* Switch Mode — for admin, consultants and authors */}
+                                {isAdmin && (
+                                    <Link
+                                        to={isAdminRoute ? '/dashboard' : '/admin/dashboard'}
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-purple-600 hover:bg-purple-50 transition-colors"
+                                    >
+                                        {isAdminRoute ? (
+                                            <>
+                                                <Briefcase size={20} />
+                                                Switch to Job Seeker
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Shield size={20} />
+                                                Switch to Admin Mode
+                                            </>
+                                        )}
+                                    </Link>
+                                )}
+                                {isConsultant && !isAdminRoute && (
+                                    <Link
+                                        to={isConsultantRoute ? '/dashboard' : '/consultant/profile/dashboard'}
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-teal-600 hover:bg-teal-50 transition-colors"
+                                    >
+                                        {isConsultantRoute ? (
+                                            <>
+                                                <Briefcase size={20} />
+                                                Switch to Job Seeker
+                                            </>
+                                        ) : (
+                                            <>
+                                                <UserCheck size={20} />
+                                                Switch to Consultant Mode
+                                            </>
+                                        )}
+                                    </Link>
+                                )}
+                                {isAuthor && !isAdminRoute && (
                                     <Link
                                         to={isAuthorRoute ? '/dashboard' : '/author/resources/dashboard'}
                                         onClick={() => setIsMenuOpen(false)}
@@ -441,8 +554,8 @@ export default function DashboardNavbar() {
                                 </button>
                             </div>
 
-                            {/* Resources section in mobile menu — only on job-seeker routes */}
-                            {!isAuthorRoute && (
+                                {/* Resources section in mobile menu — only on job-seeker routes */}
+                                {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && (
                                 <div className="mt-2 border-t border-gray-100 pt-3">
                                     <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
                                         Resources
@@ -467,7 +580,7 @@ export default function DashboardNavbar() {
                             )}
 
                             {/* Career Hub section in mobile menu — only on job-seeker routes */}
-                            {!isAuthorRoute && (
+                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && (
                                 <div className="mt-2 border-t border-gray-100 pt-3">
                                     <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
                                         Career Hub

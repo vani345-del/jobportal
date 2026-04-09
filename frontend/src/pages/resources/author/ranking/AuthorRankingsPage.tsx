@@ -9,6 +9,7 @@ import {
   MoreVertical, Eye, Heart, Trophy,
   Trash2, Pencil, List
 } from 'lucide-react';
+import { formatUtcToLocal } from '../../../../lib/dateTime';
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 
@@ -169,7 +170,7 @@ function CommunityRankingCard({ post }: { post: Post }) {
                 {post.author?.first_name} {post.author?.last_name}
               </span>
               <span className="text-[10px] text-gray-400 font-medium whitespace-nowrap">
-                {new Date(post.publishedAt || post.createdOn).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                {formatUtcToLocal(post.publishedAt || post.createdOn, { format: 'MMM D, YYYY', fallback: '' })}
               </span>
             </div>
           </div>

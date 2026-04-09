@@ -4,6 +4,7 @@ import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { fetchAuthorPosts, deletePost } from '../../services/authorService';
 import type { Post } from '../../services/resourceService';
+import { formatRelativeTime } from '../../../../lib/dateTime';
 import {
   Plus, MoreVertical, Eye, Heart, MessageSquare,
   Edit, Trash2, FileText, Search, Clock,
@@ -22,31 +23,6 @@ const STATUS_BADGE: Record<string, string> = {
   draft: 'bg-gray-100  text-gray-500',
   archived: 'bg-red-100   text-red-600',
 };
-
-function timeAgo(dateStr?: string | null) {
-  if (!dateStr) return 'just now';
-
-  const parsed = Date.parse(dateStr);
-  if (Number.isNaN(parsed)) return 'just now';
-
-  // Clamp future timestamps so UI never shows negative "ago" values.
-  const diffMs = Math.max(0, Date.now() - parsed);
-  const minutes = Math.floor(diffMs / 60000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes}m ago`;
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days} day${days !== 1 ? 's' : ''} ago`;
-
-  const months = Math.floor(days / 30);
-  if (months < 12) return `${months} month${months !== 1 ? 's' : ''} ago`;
-
-  const years = Math.floor(days / 365);
-  return `${years} year${years !== 1 ? 's' : ''} ago`;
-}
 
 function fmtNum(n: number | undefined | null) {
   const val = n ?? 0;
@@ -297,10 +273,11 @@ export default function ContentLibrary() {
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-gray-800 truncate leading-snug">{post.title}</p>
                       <p className="text-[11px] text-gray-400 mt-0.5 truncate">
-                        {fmtNum(post.viewCount ?? 0)} views &nbsp;·&nbsp; {post.status?.toLowerCase() === 'published' ? 'Published' : 'Updated'} {timeAgo(
+                        {fmtNum(post.viewCount ?? 0)} views &nbsp;·&nbsp; {post.status?.toLowerCase() === 'published' ? 'Published' : 'Updated'} {formatRelativeTime(
                           post.status?.toLowerCase() === 'published'
                             ? (post.publishedAt ?? post.updatedOn ?? post.createdOn)
                             : (post.updatedOn ?? post.createdOn),
+                          { style: 'long', fallback: 'just now' },
                         )}
                       </p>
                     </div>

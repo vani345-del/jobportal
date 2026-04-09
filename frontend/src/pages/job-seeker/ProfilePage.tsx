@@ -19,6 +19,7 @@ import { fetchPublications } from '../../store/slices/profile/publicationSlice';
 import type { RootState, AppDispatch } from '../../store';
 import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
 import { useToast } from '../../context/ToastContext';
+import { formatUtcToLocal } from '../../lib/dateTime';
 
 const RAW_API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const RESUME_API = RAW_API.endsWith('/api') ? RAW_API : `${RAW_API.replace(/\/$/, '')}/api`;
@@ -1784,7 +1785,7 @@ export default function ProfilePage() {
                                                                 <p className="text-[10px] text-amber-700 mt-0.5">System-generated resume from your profile</p>
                                                             ) : resume.created_at ? (
                                                                 <p className="text-[10px] text-gray-400 mt-0.5">
-                                                                    Created on {new Date(resume.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                                                    Created on {formatUtcToLocal(resume.created_at, { format: 'DD MMM, YYYY', fallback: '' })}
                                                                 </p>
                                                             ) : null}
                                                             <p className="text-[10px] text-[#059669] mt-0.5 flex items-center gap-0.5">

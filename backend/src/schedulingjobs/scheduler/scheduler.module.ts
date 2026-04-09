@@ -4,7 +4,9 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { SchedulerService } from './scheduler.service';
 import { NoopSchedulerService } from './noop-scheduler.service';
 
-const isSchedulerEnabled = process.env.ENABLE_SCHEDULER === 'true';
+const isSchedulerEnabled =
+  process.env.ENABLE_SCHEDULER === 'true' &&
+  process.env.JOB_FETCH_ENABLED === 'true';
 
 @Module({
   imports: [

@@ -6,6 +6,7 @@ import { Search, Filter, PlayCircle } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import type { AppDispatch, RootState } from '../../../store';
 import { fetchJobMatchHistory } from '../../../store/slices/jobMatchSlice';
+import { formatUtcToLocal } from '../../../lib/dateTime';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -54,7 +55,7 @@ function ScoreGauge({ score }: { score: number }) {
 // --- Helpers ---
 const formatDate = (iso?: string | null) => {
     if (!iso) return '—';
-    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    return formatUtcToLocal(iso, { format: 'MMM D, YYYY', fallback: '—' });
 };
 
 const getMatchBadge = (score: number): { label: string; className: string } => {

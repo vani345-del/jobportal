@@ -14,6 +14,7 @@ interface SyncResponse {
         role: string;
         subscription: string;
         onboardingCompleted: boolean;
+        applicationStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
     };
     isNewUser: boolean;
     token: string;
@@ -55,8 +56,10 @@ export default function UserSync() {
 
                     // Read referral code from localStorage (set by ReferralTracker)
                     let referralCode: string | null = null;
+                    let consultantInviteToken: string | null = null;
                     try {
                         referralCode = localStorage.getItem('careerpanda_ref');
+                        consultantInviteToken = localStorage.getItem('consultant_invite_token');
                     } catch { /* ignore */ }
 
                     const response = await axios.post<SyncResponse>(
@@ -64,6 +67,7 @@ export default function UserSync() {
                         {
                             referralCode,
                             timeZone: browserTimeZone,
+                            consultantInviteToken,
                         }, // Pass referral + timezone in body (timezone used for both email and social registration sync)
                         {
                             headers: {
@@ -93,6 +97,7 @@ export default function UserSync() {
                             role: userData.role,
                             subscription: userData.subscription,
                             onboardingCompleted: userData.onboardingCompleted,
+                            applicationStatus: userData.applicationStatus ?? null,
                         }));
                     }
 
@@ -109,13 +114,46 @@ export default function UserSync() {
 
                     // Check if we should redirect to onboarding
                     const isOnboardingRoute = location.pathname.startsWith('/onboarding');
+                    const isConsultantSignupRoute = location.pathname.startsWith('/signup/consultant');
+                    const isPendingVerificationRoute = location.pathname === '/pending-verification';
+                    const isDashboardRoute = location.pathname === '/dashboard';
+                    const isConsultantDashboardRoute = location.pathname.startsWith('/consultant/profile');
+                    const isConsultationRoute = location.pathname.startsWith('/consultation');
+                    const isConsultantRole = userData?.role === 'consultant';
+                    const hasPendingApplication = userData?.applicationStatus === 'PENDING';
+                    const isApprovedConsultant =
+                        isConsultantRole &&
+                        (
+                            userData?.applicationStatus === 'APPROVED'
+                            || userData?.applicationStatus == null
+                        );
                     const needsOnboarding = userData
-                        ? userData.onboardingCompleted !== true
+                        ? userData.onboardingCompleted !== true && !isConsultantRole
                         : Boolean(isNewUser);
 
-                    if (needsOnboarding && !isOnboardingRoute) {
+                    if (isApprovedConsultant && !isConsultantDashboardRoute && !isConsultationRoute) {
+                        // Admin-invited or approved consultant: send straight to consultant dashboard
+                        console.log('[UserSync] Approved consultant — redirecting to consultant dashboard');
+                        localStorage.removeItem('consultant_invite_token'); // clean up
+                        navigate('/consultant/profile/dashboard', { replace: true });
+                    } else if (
+                        needsOnboarding &&
+                        !hasPendingApplication &&
+                        !isOnboardingRoute &&
+                        !isConsultantSignupRoute &&
+                        !isPendingVerificationRoute
+                    ) {
                         console.log('[UserSync] Redirecting to onboarding step 1');
                         navigate('/onboarding/step-1', { replace: true });
+                    } else if (
+                        hasPendingApplication &&
+                        userData?.role !== 'consultant' &&
+                        !isPendingVerificationRoute &&
+                        !isConsultantSignupRoute &&
+                        !isDashboardRoute
+                    ) {
+                        console.log('[UserSync] Redirecting to pending-verification');
+                        navigate('/pending-verification', { replace: true });
                     }
                 } catch (error) {
                     console.error('[UserSync] Sync error:', error);

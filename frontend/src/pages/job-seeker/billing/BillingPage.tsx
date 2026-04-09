@@ -6,6 +6,7 @@ import { fetchCurrentPlan, fetchInvoices, fetchUsage, resetBilling } from '../..
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Download, ChevronLeft } from 'lucide-react';
+import { formatUtcToLocal } from '../../../lib/dateTime';
 
 export default function BillingPage() {
     const dispatch = useDispatch();
@@ -131,7 +132,7 @@ export default function BillingPage() {
                                     <div className="bg-[#009A6C] h-2.5 rounded-full transition-all duration-500" style={{ width: `${resumePercent}%` }}></div>
                                 </div>
                                 {currentPlan?.end_date && (
-                                    <p className="text-xs text-gray-500 mt-2">Plan expires on: {new Date(currentPlan.end_date).toLocaleDateString()}</p>
+                                    <p className="text-xs text-gray-500 mt-2">Plan expires on: {formatUtcToLocal(currentPlan.end_date, { format: 'MMM D, YYYY', fallback: '' })}</p>
                                 )}
                             </div>
                         </div>
@@ -208,7 +209,7 @@ export default function BillingPage() {
                                                     <span className="font-medium text-gray-900 capitalize">{inv.subscription?.name || 'Plan'}</span>
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-4 text-gray-500">{new Date(inv.created_at).toLocaleDateString()}</td>
+                                            <td className="px-6 py-4 text-gray-500">{formatUtcToLocal(inv.created_at, { format: 'MMM D, YYYY', fallback: '' })}</td>
                                             <td className="px-6 py-4 transition-all">
                                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${inv.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
                                                     }`}>

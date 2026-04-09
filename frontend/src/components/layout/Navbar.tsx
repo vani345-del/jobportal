@@ -35,7 +35,7 @@ export default function Navbar(): React.JSX.Element {
         <div className="hidden lg:flex flex-1 justify-center items-center gap-4 xl:gap-6 2xl:gap-8 min-w-0">
           <NavLink to="/">Home</NavLink>
           <NavLink to="/ai-resume-builder">AI Resume Builder</NavLink>
-          <NavLink to="/consultation">Consultation</NavLink>
+          <NavLink to="/consultation-landing">Consultation</NavLink>
           <NavLink to="/resources-landing">Resources</NavLink>
           <NavLink to="/ats-score-checker">ATS Score Checker</NavLink>
           <NavLink to="/blog">Blog</NavLink>
@@ -157,7 +157,7 @@ export default function Navbar(): React.JSX.Element {
             </Link>
 
             <Link
-              to="/consultation"
+              to="/consultation-landing"
               className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >

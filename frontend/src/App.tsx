@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { useEffect } from 'react'
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import VerifyEmail from './pages/VerifyEmail'
@@ -18,6 +19,7 @@ import SSOCallback from './pages/SSOCallback'
 import UserSync from './components/UserSync'
 import RequireOnboardingGuard from './components/guards/RequireOnboardingGuard'
 import OnboardingGuard from './components/guards/OnboardingGuard'
+import AdminGuard from './components/guards/AdminGuard'
 import ProfilePage from './pages/job-seeker/ProfilePage'
 import MyVaultPage from './pages/job-seeker/MyVaultPage'
 import AccountSettings from './pages/job-seeker/AccountSettings'
@@ -72,6 +74,46 @@ import AuthorRankingsPage from './pages/resources/author/ranking/AuthorRankingsP
 import AuthorInterviewsPage from './pages/resources/author/interview/AuthorInterviewsPage'
 import AuthorProfile from './pages/resources/author/profile/AuthorProfile'
 
+// Admin pages
+import AdminDashboard from './pages/admin/dashboard/AdminDashboard'
+import UserManagement from './pages/admin/users/UserManagement'
+import AdminConsultantDetails from './pages/admin/users/ConsultantDetails'
+import AdminServiceEnrolled from './pages/admin/users/ServiceEnrolled'
+import Approvals from './pages/admin/approvals/Approvals'
+import Campaigns from './pages/admin/campaigns/Campaigns'
+import Finance from './pages/admin/finance/Finance'
+import AddService from './pages/admin/services/AddService'
+import ActiveService from './pages/admin/services/ActiveService'
+
+// Consultant pages
+import ConsultantDashboard from './pages/consultant/dashboard/ConsultantDashboard'
+import ConsultantGuard from './components/guards/ConsultantGuard'
+import {
+  ConsultantExpertise,
+  ConsultantServiceDetails,
+  ConsultantServiceEnrollment,
+  ConsultantServiceEnrollStep,
+  ConsultantServiceRequestPending,
+} from './pages/consultant/expertise'
+import {
+  ConsultantEarnings,
+} from './pages/consultant/ConsultantPlaceholders'
+import ConsultantCalendar from './pages/consultant/dashboard/ConsultantCalendar'
+import ConsultantScheduledDetails from './pages/consultant/dashboard/ConsultantScheduledDetails'
+import ConsultantFeedback from './pages/consultant/dashboard/ConsultantFeedback'
+import ConsultantSettings from './pages/consultant/settings/ConsultantSettings'
+import ConsultantList from './pages/consultation/booking/consultant-list/ConsultantList'
+import SessionDetails from './pages/consultation/booking/session-details/SessionDetails'
+import ConsultationProfileDetails from './pages/consultation/booking/consultant-details/ConsultantDetails'
+import ConsultationPaymentCallback from './pages/consultation/booking/payment-callback/ConsultationPaymentCallback'
+import ConsultationSuccess from './pages/consultation/booking/booked-successfully/BookedSuccessfully'
+import ConsultationFeedback from './pages/consultation/booking/review/ConsultationReview'
+import ConsultationThankYou from './pages/consultation/booking/review/ThankYouFeedback'
+import ConsultationServices from './pages/consultation/booking/services/ConsultationServices'
+import ConsultationServiceDetail from './pages/consultation/booking/service-detail/ConsultationServiceDetail'
+import ConsultationCheckout from './pages/consultation/booking/checkout/ConsultationCheckout'
+import ConsultationInvoiceRedirect from './pages/consultation/booking/invoice/ConsultationInvoiceRedirect'
+
 // Resources — Public pages
 import ResourcesHubPage from './pages/resources/public/ResourcesHubPage'
 import ArticleDetailPage from './pages/resources/public/ArticleDetailPage'
@@ -81,6 +123,10 @@ import RankingDetailPage from './pages/resources/public/RankingDetailPage'
 import InterviewListPage from './pages/resources/public/InterviewListPage'
 import InterviewDetailPage from './pages/resources/public/InterviewDetailPage'
 import ReferralTracker from './components/ReferralTracker'
+import ConsultantSignup from './pages/signup-roles/ConsultantSignup'
+import ConsultantVerifyEmail from './pages/signup-roles/ConsultantVerifyEmail'
+import ConsultantInfo from './pages/signup-roles/ConsultantInfo'
+import PendingVerification from './pages/PendingVerification'
 import {
   HomeLandingPage,
   AiResumeBuilderLandingPage,
@@ -92,9 +138,21 @@ import {
 
 const SHOW_SUCCESS_STORIES = false
 
+function RouteScrollToTop() {
+  const { pathname, hash } = useLocation()
+
+  useEffect(() => {
+    if (hash) return
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  }, [pathname, hash])
+
+  return null
+}
+
 export default function App() {
   return (
     <BrowserRouter>
+      <RouteScrollToTop />
       <ReferralTracker />
       <SSOProvider>
         <UserSync />
@@ -156,6 +214,32 @@ export default function App() {
               <Route path="/author/resources/interviews/new" element={<ProtectedRoute><InterviewBuilder /></ProtectedRoute>} />
               <Route path="/author/resources/interviews/edit/:postId" element={<ProtectedRoute><InterviewBuilder /></ProtectedRoute>} />
               <Route path="/author/resources/profile" element={<ProtectedRoute><AuthorProfile /></ProtectedRoute>} />
+              
+              {/* Admin Routes — Protected with AdminGuard */}
+              <Route path="/admin/dashboard" element={<ProtectedRoute><AdminGuard><AdminDashboard /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/users" element={<ProtectedRoute><AdminGuard><UserManagement /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/users/:consultantId" element={<ProtectedRoute><AdminGuard><AdminConsultantDetails /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/users/:consultantId/services" element={<ProtectedRoute><AdminGuard><AdminServiceEnrolled /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/services/details/:id" element={<ProtectedRoute><AdminGuard><ActiveService /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/services/add" element={<ProtectedRoute><AdminGuard><AddService /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/services/edit/:id" element={<ProtectedRoute><AdminGuard><AddService /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/approvals" element={<ProtectedRoute><AdminGuard><Approvals /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/campaigns" element={<ProtectedRoute><AdminGuard><Campaigns /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/finance" element={<ProtectedRoute><AdminGuard><Finance /></AdminGuard></ProtectedRoute>} />
+
+              {/* Consultant Routes — Protected with ConsultantGuard (APPROVED role only) */}
+              <Route path="/consultant/profile/dashboard" element={<ProtectedRoute><ConsultantGuard><ConsultantDashboard /></ConsultantGuard></ProtectedRoute>} />
+              <Route path="/consultant/profile/expertise" element={<ProtectedRoute><ConsultantGuard><ConsultantExpertise /></ConsultantGuard></ProtectedRoute>} />
+              <Route path="/consultant/profile/expertise/:id" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceDetails /></ConsultantGuard></ProtectedRoute>} />
+              <Route path="/consultant/profile/expertise/enroll" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceEnrollment /></ConsultantGuard></ProtectedRoute>} />
+              <Route path="/consultant/profile/expertise/enroll/:id" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceEnrollStep /></ConsultantGuard></ProtectedRoute>} />
+              <Route path="/consultant/profile/expertise/request-pending" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceRequestPending /></ConsultantGuard></ProtectedRoute>} />
+              <Route path="/consultant/profile/earnings" element={<ProtectedRoute><ConsultantGuard><ConsultantEarnings /></ConsultantGuard></ProtectedRoute>} />
+              <Route path="/consultant/profile/settings" element={<ProtectedRoute><ConsultantGuard><ConsultantSettings /></ConsultantGuard></ProtectedRoute>} />
+              <Route path="/consultant/profile/calendar" element={<ProtectedRoute><ConsultantGuard><ConsultantCalendar /></ConsultantGuard></ProtectedRoute>} />
+              <Route path="/consultant/profile/scheduled" element={<ProtectedRoute><ConsultantGuard><ConsultantScheduledDetails /></ConsultantGuard></ProtectedRoute>} />
+              <Route path="/consultant/profile/feedback" element={<ProtectedRoute><ConsultantGuard><ConsultantFeedback /></ConsultantGuard></ProtectedRoute>} />
+
               {SHOW_SUCCESS_STORIES && <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />}
               
               <Route path="/resume-builder" element={<ProtectedRoute><ResumeBuilder /></ProtectedRoute>} />
@@ -176,7 +260,25 @@ export default function App() {
               <Route path="/ats-check/analyze" element={<ProtectedRoute><AtsAnalyzePage /></ProtectedRoute>} />
               <Route path="/ats-check/generating" element={<ProtectedRoute><AtsGeneratingPage /></ProtectedRoute>} />
               <Route path="/ats-check/report/:resumeId" element={<ProtectedRoute><AtsReportPage /></ProtectedRoute>} />
-              <Route path="/consultation" element={<ConsultationLandingPage />} />
+              <Route path="/consultation" element={<ProtectedRoute><ConsultantList /></ProtectedRoute>} />
+              <Route path="/consultation-booking" element={<ProtectedRoute><ConsultantList /></ProtectedRoute>} />
+              <Route path="/consultation/home" element={<ProtectedRoute><ConsultantList /></ProtectedRoute>} />
+              <Route path="/consultation/services" element={<ProtectedRoute><ConsultationServices /></ProtectedRoute>} />
+              <Route path="/consultation/service/:id" element={<ProtectedRoute><ConsultationServiceDetail /></ProtectedRoute>} />
+              <Route path="/consultation/profile/:id" element={<ProtectedRoute><ConsultationProfileDetails /></ProtectedRoute>} />
+              <Route path="/consultation/checkout" element={<ProtectedRoute><ConsultationCheckout /></ProtectedRoute>} />
+              <Route path="/consultation/payment-success" element={<ProtectedRoute><ConsultationPaymentCallback /></ProtectedRoute>} />
+              <Route path="/consultation/success" element={<ProtectedRoute><ConsultationSuccess /></ProtectedRoute>} />
+              <Route path="/consultation/feedback/:id" element={<ProtectedRoute><ConsultationFeedback /></ProtectedRoute>} />
+              <Route path="/consultation/thank-you" element={<ProtectedRoute><ConsultationThankYou /></ProtectedRoute>} />
+              <Route path="/consultation/session/:id" element={<ProtectedRoute><SessionDetails /></ProtectedRoute>} />
+              <Route path="/consultation/session/:id/invoice" element={<ProtectedRoute><ConsultationInvoiceRedirect /></ProtectedRoute>} />
+
+              {/* Legacy consultation URLs kept as aliases to avoid broken links */}
+              <Route path="/consultation/:id" element={<ProtectedRoute><ConsultationProfileDetails /></ProtectedRoute>} />
+              <Route path="/consultation/booked-successfully" element={<ProtectedRoute><ConsultationSuccess /></ProtectedRoute>} />
+              <Route path="/consultation/review/:id" element={<ProtectedRoute><ConsultationFeedback /></ProtectedRoute>} />
+              <Route path="/consultation/review/success" element={<ProtectedRoute><ConsultationThankYou /></ProtectedRoute>} />
 
               {/* Cover Letter Routes */}
               <Route path="/cover-letters" element={<ProtectedRoute><AIGeneratedCoverLetter /></ProtectedRoute>} />
@@ -198,10 +300,15 @@ export default function App() {
               {/* Public Marketing/Auth Routes */}
               <Route path="/features" element={<HomeLandingPage />} />
               <Route path="/about" element={<HomeLandingPage />} />
+              <Route path="/consultation-landing" element={<ConsultationLandingPage />} />
               <Route path="/blog" element={<BlogLandingPage />} />
               <Route path="/sso-callback" element={<SSOCallback />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Signup />} />
+              <Route path="/signup/consultant" element={<ConsultantSignup />} />
+              <Route path="/signup/consultant/verify" element={<ConsultantVerifyEmail />} />
+              <Route path="/signup/consultant/info" element={<ConsultantInfo />} />
+              <Route path="/pending-verification" element={<ProtectedRoute><PendingVerification /></ProtectedRoute>} />
               <Route path="/verify-email" element={<VerifyEmail />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
