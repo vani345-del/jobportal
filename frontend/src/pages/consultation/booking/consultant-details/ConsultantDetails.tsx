@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import { useAuth } from "@clerk/clerk-react";
 import { getApiUrl } from "../../../../config/api";
 import {
   ArrowLeft,
@@ -20,7 +21,11 @@ import {
   Calendar,
 } from "lucide-react";
 import DashboardNavbar from "../../../../components/layout/DashboardNavbar";
-import { formatUtcToLocal } from '../../../../lib/dateTime';
+import {
+  formatUtcToLocal,
+  getViewerTimeZone,
+  parseUtcTimestamp,
+} from '../../../../lib/dateTime';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -144,6 +149,8 @@ function formatSlotRange(startIso?: string, endIso?: string): string {
 export default function ConsultantDetails() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const { getToken } = useAuth();
+  const viewerTimeZone = useMemo(() => getViewerTimeZone('UTC'), []);
 
   const [consultant, setConsultant] = useState<ConsultantData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -156,6 +163,7 @@ export default function ConsultantDetails() {
     null,
   );
   const [visibleReviews, setVisibleReviews] = useState(5);
+  const [bookingLoading, setBookingLoading] = useState(false);
 
   const [bookingError, setBookingError] = useState("");
 
@@ -219,12 +227,14 @@ export default function ConsultantDetails() {
     >();
 
     availableSlots.forEach((slot) => {
-      const start = new Date(slot.start_time);
-      if (!Number.isFinite(start.getTime())) return;
+      const parsed = parseUtcTimestamp(slot.start_time);
+      if (!parsed) return;
 
-      const dateStr = toLocalDateKey(start);
-      const day = start.toLocaleDateString("en-US", { weekday: "short" });
-      const dateNum = start.getDate().toString();
+      const localStart = parsed.tz(viewerTimeZone);
+      const startDate = localStart.toDate();
+      const dateStr = toLocalDateKey(startDate);
+      const day = startDate.toLocaleDateString("en-US", { weekday: "short" });
+      const dateNum = startDate.getDate().toString();
 
       if (!map.has(dateStr)) {
         map.set(dateStr, {
@@ -239,7 +249,7 @@ export default function ConsultantDetails() {
     });
 
     return map;
-  }, [availableSlots]);
+  }, [availableSlots, viewerTimeZone]);
 
   const availableDates = useMemo(() => {
     const today = new Date();
@@ -318,7 +328,7 @@ export default function ConsultantDetails() {
     : [];
 
   // ── Booking ────────────────────────────────────────────────────────────────
-  const handleBooking = () => {
+  const handleBooking = async () => {
     if (!consultant) {
       setBookingError("Consultant data is not available. Please refresh and try again.");
       return;
@@ -337,23 +347,42 @@ export default function ConsultantDetails() {
     const price = currentPkg?.pricing ?? 0;
     setBookingError("");
 
-    navigate('/consultation/checkout', {
-      state: {
-        consultantId: consultant.id,
-        consultantServiceId: Number(selectedPackage),
-        consultantName: name,
-        consultantRole: role,
-        consultantAvatar: avatar,
-        serviceTitle: currentPkg?.title || currentPkg?.service || 'Consultation',
-        amount: price,
-        currency: currentPkg?.currency || 'USD',
-        durationMin,
-        scheduledAt: selectedTime.start_time,
-        timeZone:
-          selectedTime.time_zone ||
-          Intl.DateTimeFormat().resolvedOptions().timeZone,
-      },
-    });
+    try {
+      setBookingLoading(true);
+      const token = await getToken();
+
+      const response = await axios.post(
+        getApiUrl('/api/consultations/book/checkout-session'),
+        {
+          consultant_service_id: Number(selectedPackage),
+          scheduled_at: selectedTime.start_time,
+          duration_min: durationMin,
+          paid_amount: price,
+          currency: currentPkg?.currency || 'USD',
+          time_zone:
+            selectedTime.time_zone ||
+            Intl.DateTimeFormat().resolvedOptions().timeZone,
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      if (response.data?.url) {
+        window.location.href = response.data.url;
+        return;
+      }
+
+      throw new Error('Missing checkout URL');
+    } catch (error: any) {
+      console.error('Failed to initialize checkout:', error);
+      setBookingError(
+        error?.response?.data?.message ||
+          'Unable to initialize payment right now. Please try again.',
+      );
+    } finally {
+      setBookingLoading(false);
+    }
   };
 
   // ── Loading / Not found ────────────────────────────────────────────────────
@@ -809,20 +838,20 @@ export default function ConsultantDetails() {
                           {[...currentDaySlots]
                             .sort(
                               (a, b) =>
-                                new Date(a.start_time).getTime() -
-                                new Date(b.start_time).getTime(),
+                                (parseUtcTimestamp(a.start_time)?.valueOf() ?? 0) -
+                                (parseUtcTimestamp(b.start_time)?.valueOf() ?? 0),
                             )
                             .map((t, i) => {
                               const isActive = selectedTime?.id === t.id;
-                              const startTime = new Date(t.start_time);
-                              if (!Number.isFinite(startTime.getTime())) {
+                              const parsedStart = parseUtcTimestamp(t.start_time);
+                              if (!parsedStart) {
                                 return null;
                               }
-                              const now = new Date();
+                              const startTimeMs = parsedStart.valueOf();
+                              const nowMs = Date.now();
 
                               const isPast =
-                                startTime.getTime() <
-                                now.getTime() + 2 * 60_000;
+                                startTimeMs < nowMs + 2 * 60_000;
                               const isDisabled = isPast;
 
                               const formattedTime = formatSlotRange(
@@ -862,17 +891,24 @@ export default function ConsultantDetails() {
                   )}
                   <button
                     onClick={handleBooking}
-                    disabled={availableDates.length === 0}
+                    disabled={availableDates.length === 0 || bookingLoading}
                     className="w-full bg-[#00966D] hover:bg-[#007F5C] text-white font-bold py-3.5 rounded-xl flex items-center justify-center gap-2.5 transition-all shadow-md text-[14px] group active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <>
-                      Confirm Booking
-                      <ChevronRight
-                        size={18}
-                        strokeWidth={3}
-                        className="transition-transform group-hover:translate-x-1"
-                      />
-                    </>
+                    {bookingLoading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Redirecting to Payment...
+                      </>
+                    ) : (
+                      <>
+                        Confirm Booking
+                        <ChevronRight
+                          size={18}
+                          strokeWidth={3}
+                          className="transition-transform group-hover:translate-x-1"
+                        />
+                      </>
+                    )}
                   </button>
                   <p className="text-center text-[10px] text-gray-400 font-medium mt-3">
                     Free cancellation up to 24 hours before the session.

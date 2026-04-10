@@ -36,6 +36,11 @@ interface ConsultantReview {
     };
 }
 
+const getInitial = (name?: string) => {
+    const value = String(name || '').trim();
+    return value ? value.charAt(0).toUpperCase() : 'S';
+};
+
 export default function ConsultantFeedback() {
     const { getToken } = useAuth();
     const [searchParams] = useSearchParams();
@@ -210,14 +215,17 @@ export default function ConsultantFeedback() {
                                             }`}
                                         >
                                             <div className="flex items-start gap-3">
-                                                <img
-                                                    src={
-                                                        review.user?.avatar ||
-                                                        `https://api.dicebear.com/7.x/avataaars/svg?seed=${userName}`
-                                                    }
-                                                    alt={userName}
-                                                    className="w-10 h-10 rounded-xl object-cover border border-slate-100"
-                                                />
+                                                {review.user?.avatar ? (
+                                                    <img
+                                                        src={review.user.avatar}
+                                                        alt={userName}
+                                                        className="w-10 h-10 rounded-xl object-cover border border-slate-100"
+                                                    />
+                                                ) : (
+                                                    <div className="w-10 h-10 rounded-xl border border-slate-100 bg-emerald-100 text-emerald-700 font-bold text-sm flex items-center justify-center">
+                                                        {getInitial(review.user?.first_name || userName)}
+                                                    </div>
+                                                )}
                                                 <div className="min-w-0 flex-1">
                                                     <div className="flex items-center justify-between gap-2">
                                                         <p className="font-semibold text-sm text-slate-900 truncate">{userName}</p>
@@ -260,14 +268,17 @@ export default function ConsultantFeedback() {
                                 <>
                                     <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
                                         <div className="flex items-center gap-4">
-                                            <img
-                                                src={
-                                                    selectedReview.user?.avatar ||
-                                                    `https://api.dicebear.com/7.x/avataaars/svg?seed=${selectedReview.user?.first_name || 'student'}`
-                                                }
-                                                alt="Student"
-                                                className="w-20 h-20 rounded-2xl object-cover border border-slate-100"
-                                            />
+                                            {selectedReview.user?.avatar ? (
+                                                <img
+                                                    src={selectedReview.user.avatar}
+                                                    alt="Student"
+                                                    className="w-20 h-20 rounded-2xl object-cover border border-slate-100"
+                                                />
+                                            ) : (
+                                                <div className="w-20 h-20 rounded-2xl border border-slate-100 bg-emerald-100 text-emerald-700 font-bold text-2xl flex items-center justify-center">
+                                                    {getInitial(selectedReview.user?.first_name)}
+                                                </div>
+                                            )}
                                             <div>
                                                 <h3 className="text-2xl font-bold text-slate-900">
                                                     {`${selectedReview.user?.first_name || ''} ${selectedReview.user?.last_name || ''}`.trim() || 'Student'}

@@ -11,6 +11,7 @@ import axios from 'axios';
 import { useAuth } from '@clerk/clerk-react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { getApiUrl } from '../../../../config/api';
+import { getViewerTimeZone, parseUtcTimestamp } from '../../../../lib/dateTime';
 
 interface ConsultantAvailabilityProps {
   onBack?: () => void;
@@ -77,6 +78,8 @@ const getWindowStart = () => dayjs().startOf('day');
 
 const getWindowEnd = () => dayjs().add(6, 'day').endOf('day');
 
+const getTodayDateKey = () => dayjs().format('YYYY-MM-DD');
+
 const isWithinWeeklyWindow = (date: Dayjs) =>
   !date.isBefore(getWindowStart(), 'day') && !date.isAfter(getWindowEnd(), 'day');
 
@@ -91,10 +94,7 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { getToken } = useAuth();
-  const userTimeZone = useMemo(
-    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
-    [],
-  );
+  const userTimeZone = useMemo(() => getViewerTimeZone('UTC'), []);
 
   const getMinimumStartTimeForDate = (date: string): string | null => {
     const day = dayjs(date);
@@ -102,20 +102,52 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       return null;
     }
 
-    if (!day.isSame(dayjs(), 'day')) {
+    if (date !== getTodayDateKey()) {
       return '00:00';
     }
 
-    const nowPlusOneMinute = dayjs().add(1, 'minute');
-    const nowMinutes =
-      nowPlusOneMinute.hour() * 60 + nowPlusOneMinute.minute();
-    const roundedMinutes = roundUpMinutesToStep(nowMinutes);
+    const now = dayjs();
+    const nowMinutes = now.hour() * 60 + now.minute();
+    const hasPartialMinute = now.second() > 0 || now.millisecond() > 0;
+    const effectiveNowMinutes = hasPartialMinute ? nowMinutes + 1 : nowMinutes;
+    const roundedMinutes = roundUpMinutesToStep(effectiveNowMinutes);
 
     if (roundedMinutes >= 24 * 60) {
       return null;
     }
 
     return fromMinutes(roundedMinutes);
+  };
+
+  const getAvailabilityForSave = () => {
+    const todayKey = getTodayDateKey();
+    const sanitized: Record<string, AvailabilitySlot[]> = {};
+
+    Object.entries(availability).forEach(([date, slots]) => {
+      const minimumStart = getMinimumStartTimeForDate(date);
+      const minMinutes = minimumStart ? toMinutes(minimumStart) : null;
+
+      sanitized[date] = slots.filter((slot) => {
+        if (date !== todayKey || minMinutes === null) {
+          return true;
+        }
+
+        const startMinutes = toMinutes(slot.start_time);
+        if (startMinutes === null) {
+          return true;
+        }
+
+        return startMinutes >= minMinutes;
+      });
+    });
+
+    Object.keys(sanitized).forEach((date) => {
+      if (!sanitized[date].length) {
+        delete sanitized[date];
+      }
+    });
+
+    return sanitized;
   };
 
   const sortSlotsByStart = (slots: AvailabilitySlot[]) => {
@@ -163,9 +195,16 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       const windowEnd = getWindowEnd();
 
       slots.forEach((slot) => {
-        const slotStart = dayjs(slot.start_time);
+        const slotStartUtc = parseUtcTimestamp(slot.start_time);
+        const slotEndUtc = parseUtcTimestamp(slot.end_time);
+        if (!slotStartUtc || !slotEndUtc) {
+          return;
+        }
+
+        const slotStart = slotStartUtc.tz(userTimeZone);
+        const slotEnd = slotEndUtc.tz(userTimeZone);
+
         if (
-          !slotStart.isValid() ||
           slotStart.isBefore(windowStart) ||
           slotStart.isAfter(windowEnd)
         ) {
@@ -175,8 +214,8 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
         const dateKey = slotStart.format('YYYY-MM-DD');
         if (!grouped[dateKey]) grouped[dateKey] = [];
         grouped[dateKey].push({
-          start_time: dayjs(slot.start_time).format('HH:mm'),
-          end_time: dayjs(slot.end_time).format('HH:mm'),
+          start_time: slotStart.format('HH:mm'),
+          end_time: slotEnd.format('HH:mm'),
         });
       });
 
@@ -200,10 +239,10 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
     }
   }, [selectedDate]);
 
-  const validateSlots = () => {
-    const now = dayjs();
+  const validateSlots = (slotsByDate: Record<string, AvailabilitySlot[]>) => {
+    const todayKey = getTodayDateKey();
 
-    for (const [date, slots] of Object.entries(availability)) {
+    for (const [date, slots] of Object.entries(slotsByDate)) {
       const day = dayjs(date);
       if (!day.isValid() || !isWithinWeeklyWindow(day)) {
         return 'Availability can only be set for today and the next 6 days.';
@@ -226,22 +265,9 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
           return 'End time must be after start time.';
         }
 
-        const slotDateTime = dayjs(`${date}T${slot.start_time}`);
-        if (!slotDateTime.isValid()) {
-          return 'One or more slots have invalid date/time values.';
-        }
-
-        if (!slotDateTime.isAfter(now)) {
-          return 'Consultants cannot add past time slots. Please choose an upcoming time.';
-        }
-
         const minStartMinutes = toMinutes(minimumStart);
 
-        if (
-          minStartMinutes !== null &&
-          day.isSame(now, 'day') &&
-          startMinutes < minStartMinutes
-        ) {
+        if (minStartMinutes !== null && date === todayKey && startMinutes < minStartMinutes) {
           return 'Consultants cannot add past time slots. Please choose an upcoming time.';
         }
       }
@@ -255,7 +281,8 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
   };
 
   const handleSave = async () => {
-    const validationError = validateSlots();
+    const availabilityForSave = getAvailabilityForSave();
+    const validationError = validateSlots(availabilityForSave);
     if (validationError) {
       setError(validationError);
       return;
@@ -266,7 +293,7 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       const token = await getToken();
 
       const slotsToSave: any[] = [];
-      Object.entries(availability).forEach(([date, slots]) => {
+      Object.entries(availabilityForSave).forEach(([date, slots]) => {
         slots.forEach((slot) => {
           slotsToSave.push({
             start_time: dayjs(`${date}T${slot.start_time}`).toISOString(),
@@ -281,6 +308,8 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
         { slots: slotsToSave },
         { headers: { Authorization: `Bearer ${token}` } },
       );
+
+      setAvailability(availabilityForSave);
 
       setError(null);
       if (onBack) onBack();
@@ -367,6 +396,7 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
     const minMinutes = minimumStart ? toMinutes(minimumStart) : null;
     const startMinutes = toMinutes(normalizedStart);
     const endMinutes = toMinutes(normalizedEnd);
+    const todayKey = getTodayDateKey();
 
     if (
       minimumStart === null ||
@@ -378,7 +408,7 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       return;
     }
 
-    if (startMinutes < minMinutes) {
+    if (slotModalDate === todayKey && startMinutes < minMinutes) {
       setError('Consultants cannot add past time slots. Please choose an upcoming time.');
       return;
     }
@@ -448,6 +478,7 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
     const startMinutes = toMinutes(startTime);
     const endMinutes = toMinutes(endTime);
     const minMinutes = toMinutes(minimumStart);
+    const todayKey = getTodayDateKey();
 
     if (
       startMinutes === null ||
@@ -459,7 +490,7 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       return;
     }
 
-    if (startMinutes < minMinutes) {
+    if (date === todayKey && startMinutes < minMinutes) {
       setError('Consultants cannot add past time slots. Please choose an upcoming time.');
       return;
     }

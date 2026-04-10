@@ -114,6 +114,7 @@ export default function DashboardNavbar() {
     const adminNavItems = [
         { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutGrid },
         { label: 'User Manage', path: '/admin/users', icon: Users2 },
+        { label: 'Meetings', path: '/admin/meetings', icon: Calendar },
         { label: 'Approval', path: '/admin/approvals', icon: ClipboardCheck },
         { label: 'Campaign', path: '/admin/campaigns', icon: Megaphone },
         { label: 'Finance', path: '/admin/finance', icon: CircleDollarSign },

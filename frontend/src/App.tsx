@@ -82,6 +82,7 @@ import AdminServiceEnrolled from './pages/admin/users/ServiceEnrolled'
 import Approvals from './pages/admin/approvals/Approvals'
 import Campaigns from './pages/admin/campaigns/Campaigns'
 import Finance from './pages/admin/finance/Finance'
+import AdminMeetings from './pages/admin/meetings/AdminMeetings'
 import AddService from './pages/admin/services/AddService'
 import ActiveService from './pages/admin/services/ActiveService'
 
@@ -95,9 +96,7 @@ import {
   ConsultantServiceEnrollStep,
   ConsultantServiceRequestPending,
 } from './pages/consultant/expertise'
-import {
-  ConsultantEarnings,
-} from './pages/consultant/ConsultantPlaceholders'
+import ConsultantEarnings from './pages/consultant/dashboard/ConsultantEarnings'
 import ConsultantCalendar from './pages/consultant/dashboard/ConsultantCalendar'
 import ConsultantScheduledDetails from './pages/consultant/dashboard/ConsultantScheduledDetails'
 import ConsultantFeedback from './pages/consultant/dashboard/ConsultantFeedback'
@@ -111,7 +110,6 @@ import ConsultationFeedback from './pages/consultation/booking/review/Consultati
 import ConsultationThankYou from './pages/consultation/booking/review/ThankYouFeedback'
 import ConsultationServices from './pages/consultation/booking/services/ConsultationServices'
 import ConsultationServiceDetail from './pages/consultation/booking/service-detail/ConsultationServiceDetail'
-import ConsultationCheckout from './pages/consultation/booking/checkout/ConsultationCheckout'
 import ConsultationInvoiceRedirect from './pages/consultation/booking/invoice/ConsultationInvoiceRedirect'
 
 // Resources — Public pages
@@ -226,6 +224,7 @@ export default function App() {
               <Route path="/admin/approvals" element={<ProtectedRoute><AdminGuard><Approvals /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/campaigns" element={<ProtectedRoute><AdminGuard><Campaigns /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/finance" element={<ProtectedRoute><AdminGuard><Finance /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/meetings" element={<ProtectedRoute><AdminGuard><AdminMeetings /></AdminGuard></ProtectedRoute>} />
 
               {/* Consultant Routes — Protected with ConsultantGuard (APPROVED role only) */}
               <Route path="/consultant/profile/dashboard" element={<ProtectedRoute><ConsultantGuard><ConsultantDashboard /></ConsultantGuard></ProtectedRoute>} />
@@ -266,7 +265,6 @@ export default function App() {
               <Route path="/consultation/services" element={<ProtectedRoute><ConsultationServices /></ProtectedRoute>} />
               <Route path="/consultation/service/:id" element={<ProtectedRoute><ConsultationServiceDetail /></ProtectedRoute>} />
               <Route path="/consultation/profile/:id" element={<ProtectedRoute><ConsultationProfileDetails /></ProtectedRoute>} />
-              <Route path="/consultation/checkout" element={<ProtectedRoute><ConsultationCheckout /></ProtectedRoute>} />
               <Route path="/consultation/payment-success" element={<ProtectedRoute><ConsultationPaymentCallback /></ProtectedRoute>} />
               <Route path="/consultation/success" element={<ProtectedRoute><ConsultationSuccess /></ProtectedRoute>} />
               <Route path="/consultation/feedback/:id" element={<ProtectedRoute><ConsultationFeedback /></ProtectedRoute>} />

@@ -90,4 +90,9 @@ export const API_ENDPOINTS = {
         adminUserSessions: '/api/consultations/admin/users/:id/sessions',
         adminUserProfile: '/api/consultations/admin/users/:id/profile',
     },
+    googleCalendar: {
+        adminStatus: '/api/google-calendar/admin/status',
+        adminConnectUrl: '/api/google-calendar/admin/connect-url',
+        adminDisconnect: '/api/google-calendar/admin/disconnect',
+    },
 } as const;

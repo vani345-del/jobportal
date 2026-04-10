@@ -3,6 +3,8 @@ import { DataSource } from 'typeorm';
 import { google, calendar_v3 } from 'googleapis';
 import { OAuth2Client } from 'google-auth-library';
 
+type MeetingMode = 'admin' | 'consultant';
+
 export interface GoogleMeetResult {
   meetLink: string;
   calendarEventId: string;
@@ -11,6 +13,11 @@ export interface GoogleMeetResult {
 @Injectable()
 export class GoogleCalendarService {
   private readonly logger = new Logger(GoogleCalendarService.name);
+  private static readonly ADMIN_REFRESH_TOKEN_KEY =
+    'CONSULTATION_ADMIN_GOOGLE_REFRESH_TOKEN';
+  private static readonly MEETING_MODE_KEY = 'CONSULTATION_MEETING_MODE';
+  private static readonly ADMIN_ATTENDEE_EMAIL_KEY =
+    'CONSULTATION_ADMIN_ATTENDEE_EMAIL';
 
   constructor(private readonly dataSource: DataSource) {}
 
@@ -24,6 +31,63 @@ export class GoogleCalendarService {
     );
 
     return rows?.[0]?.value ?? null;
+  }
+
+  private async setConfigValue(
+    key: string,
+    value: string | null,
+    description?: string,
+  ): Promise<void> {
+    await this.dataSource.query(
+      `
+      INSERT INTO md.config_keys (key, value, description, created_on, updated_on)
+      VALUES ($1, $2, $3, NOW(), NOW())
+      ON CONFLICT (key)
+      DO UPDATE SET value = EXCLUDED.value, updated_on = NOW(), description = COALESCE(EXCLUDED.description, md.config_keys.description)
+      `,
+      [key, value, description ?? null],
+    );
+  }
+
+  private async getMeetingMode(): Promise<MeetingMode> {
+    const configured = (
+      (await this.getConfigValue(GoogleCalendarService.MEETING_MODE_KEY)) ||
+      'consultant'
+    )
+      .trim()
+      .toLowerCase();
+
+    return configured === 'admin' ? 'admin' : 'consultant';
+  }
+
+  async isAdminMeetingMode(): Promise<boolean> {
+    return (await this.getMeetingMode()) === 'admin';
+  }
+
+  private normalizeEmail(email: string | null | undefined): string | null {
+    const normalized = (email || '').trim().toLowerCase();
+    return normalized || null;
+  }
+
+  async getAdminAttendeeEmail(): Promise<string | null> {
+    return this.normalizeEmail(
+      await this.getConfigValue(GoogleCalendarService.ADMIN_ATTENDEE_EMAIL_KEY),
+    );
+  }
+
+  private async getAdminRefreshToken(): Promise<string | null> {
+    const token = await this.getConfigValue(
+      GoogleCalendarService.ADMIN_REFRESH_TOKEN_KEY,
+    );
+    return token?.trim() || null;
+  }
+
+  private async setAdminRefreshToken(token: string | null): Promise<void> {
+    await this.setConfigValue(
+      GoogleCalendarService.ADMIN_REFRESH_TOKEN_KEY,
+      token,
+      'Google OAuth refresh token used for admin-owned consultation meeting creation.',
+    );
   }
 
   private async getOAuthCredentials(): Promise<{
@@ -133,6 +197,40 @@ export class GoogleCalendarService {
     });
   }
 
+  async getConsultantAuthorizationUrl(
+    consultantUserId: number,
+    redirectUriOverride?: string,
+  ): Promise<string> {
+    await this.ensureConsultantProfile(consultantUserId);
+
+    const oauth2Client = await this.buildOAuthClient(redirectUriOverride);
+    return oauth2Client.generateAuthUrl({
+      access_type: 'offline',
+      scope: [
+        'https://www.googleapis.com/auth/calendar.events',
+        'https://www.googleapis.com/auth/calendar',
+      ],
+      prompt: 'consent',
+      state: `consultant:${consultantUserId}`,
+    });
+  }
+
+  async getAdminAuthorizationUrl(
+    adminUserId: number,
+    redirectUriOverride?: string,
+  ): Promise<string> {
+    const oauth2Client = await this.buildOAuthClient(redirectUriOverride);
+    return oauth2Client.generateAuthUrl({
+      access_type: 'offline',
+      scope: [
+        'https://www.googleapis.com/auth/calendar.events',
+        'https://www.googleapis.com/auth/calendar',
+      ],
+      prompt: 'consent',
+      state: `admin:${adminUserId}`,
+    });
+  }
+
   async handleOAuthCallback(
     code: string,
     consultantUserId: number,
@@ -167,6 +265,33 @@ export class GoogleCalendarService {
       `,
       [consultantUserId, tokens.refresh_token],
     );
+  }
+
+  async handleAdminOAuthCallback(
+    code: string,
+    _adminUserId: number,
+    redirectUriOverride?: string,
+  ): Promise<void> {
+    const oauth2Client = await this.buildOAuthClient(redirectUriOverride);
+
+    let tokens: any;
+    try {
+      const result = await oauth2Client.getToken(code);
+      tokens = result.tokens;
+    } catch (err) {
+      this.logger.error('Failed to exchange admin Google OAuth code', err);
+      throw new BadRequestException(
+        'Failed to exchange authorization code with Google. Please try connecting again.',
+      );
+    }
+
+    if (!tokens.refresh_token) {
+      throw new BadRequestException(
+        'Google did not return a refresh token. Revoke prior access and connect again.',
+      );
+    }
+
+    await this.setAdminRefreshToken(tokens.refresh_token);
   }
 
   async disconnectGoogleCalendar(consultantUserId: number): Promise<void> {
@@ -208,6 +333,23 @@ export class GoogleCalendarService {
     );
   }
 
+  async disconnectAdminGoogleCalendar(): Promise<void> {
+    const refreshToken = await this.getAdminRefreshToken();
+
+    if (refreshToken) {
+      try {
+        const oauth2Client = await this.buildOAuthClient();
+        await oauth2Client.revokeToken(refreshToken);
+      } catch (err: any) {
+        this.logger.warn(
+          `Could not revoke admin Google token: ${err?.message}`,
+        );
+      }
+    }
+
+    await this.setAdminRefreshToken(null);
+  }
+
   async isGoogleConnected(consultantUserId: number): Promise<boolean> {
     const rows = await this.dataSource.query(
       `
@@ -222,16 +364,13 @@ export class GoogleCalendarService {
     return Boolean(rows?.[0]?.google_refresh_token);
   }
 
-  async createMeetingForBooking(params: {
-    consultantUserId: number;
-    bookingId: number;
-    title: string;
-    description: string;
-    scheduledAt: Date;
-    durationMin: number;
-    attendeeEmails: string[];
-    timeZone?: string;
-  }): Promise<GoogleMeetResult | null> {
+  async isAdminGoogleConnected(): Promise<boolean> {
+    return Boolean(await this.getAdminRefreshToken());
+  }
+
+  private async getConsultantRefreshToken(
+    consultantUserId: number,
+  ): Promise<string | null> {
     const rows = await this.dataSource.query(
       `
       SELECT google_refresh_token
@@ -239,14 +378,24 @@ export class GoogleCalendarService {
       WHERE consultant_id = $1
       LIMIT 1
       `,
-      [params.consultantUserId],
+      [consultantUserId],
     );
 
-    const refreshToken = rows?.[0]?.google_refresh_token;
-    if (!refreshToken) {
-      return null;
-    }
+    return rows?.[0]?.google_refresh_token || null;
+  }
 
+  private async createMeetingWithRefreshToken(
+    refreshToken: string,
+    params: {
+      bookingId: number;
+      title: string;
+      description: string;
+      scheduledAt: Date;
+      durationMin: number;
+      attendeeEmails: string[];
+      timeZone?: string;
+    },
+  ): Promise<GoogleMeetResult | null> {
     const oauth2Client = await this.buildOAuthClient();
     oauth2Client.setCredentials({ refresh_token: refreshToken });
 
@@ -257,6 +406,13 @@ export class GoogleCalendarService {
 
     const startTime = new Date(params.scheduledAt);
     const endTime = new Date(startTime.getTime() + params.durationMin * 60 * 1000);
+    const normalizedAttendees = Array.from(
+      new Set(
+        params.attendeeEmails
+          .map((email) => this.normalizeEmail(email))
+          .filter((email): email is string => Boolean(email)),
+      ),
+    );
 
     const event: calendar_v3.Schema$Event = {
       summary: params.title,
@@ -269,7 +425,7 @@ export class GoogleCalendarService {
         dateTime: endTime.toISOString(),
         timeZone: params.timeZone || 'UTC',
       },
-      attendees: params.attendeeEmails.map((email) => ({ email })),
+      attendees: normalizedAttendees.map((email) => ({ email })),
       conferenceData: {
         createRequest: {
           requestId: `careerpanda-booking-${params.bookingId}-${Date.now()}`,
@@ -285,39 +441,97 @@ export class GoogleCalendarService {
       },
     };
 
-    try {
-      const response = await calendar.events.insert({
-        calendarId: 'primary',
-        requestBody: event,
-        conferenceDataVersion: 1,
-        sendUpdates: 'all',
-      });
+    const response = await calendar.events.insert({
+      calendarId: 'primary',
+      requestBody: event,
+      conferenceDataVersion: 1,
+      sendUpdates: 'all',
+    });
 
-      const createdEvent = response.data;
-      const meetLink =
-        createdEvent.hangoutLink || createdEvent.conferenceData?.entryPoints?.[0]?.uri;
+    const createdEvent = response.data;
+    const meetLink =
+      createdEvent.hangoutLink || createdEvent.conferenceData?.entryPoints?.[0]?.uri;
 
-      if (!meetLink) {
-        return null;
-      }
-
-      return {
-        meetLink,
-        calendarEventId: createdEvent.id || '',
-      };
-    } catch (err: any) {
-      this.logger.error(`Failed to create Google Calendar event: ${err?.message}`);
-      if (err?.code === 401 || err?.status === 401) {
-        await this.dataSource.query(
-          `
-          UPDATE cp.consultant_profiles
-          SET google_refresh_token = NULL, updated_on = NOW()
-          WHERE consultant_id = $1
-          `,
-          [params.consultantUserId],
-        );
-      }
+    if (!meetLink) {
       return null;
     }
+
+    return {
+      meetLink,
+      calendarEventId: createdEvent.id || '',
+    };
+  }
+
+  async createMeetingForBooking(params: {
+    consultantUserId: number;
+    bookingId: number;
+    title: string;
+    description: string;
+    scheduledAt: Date;
+    durationMin: number;
+    attendeeEmails: string[];
+    timeZone?: string;
+  }): Promise<GoogleMeetResult | null> {
+    const meetingMode = await this.getMeetingMode();
+
+    const adminRefreshToken = await this.getAdminRefreshToken();
+    const consultantRefreshToken = await this.getConsultantRefreshToken(
+      params.consultantUserId,
+    );
+    const adminAttendeeEmail = await this.getAdminAttendeeEmail();
+    const attendeeEmails = [...params.attendeeEmails];
+
+    if (adminAttendeeEmail) {
+      attendeeEmails.push(adminAttendeeEmail);
+    }
+
+    const tokenAttempts:
+      Array<{ source: 'admin' | 'consultant'; token: string | null }> =
+      meetingMode === 'admin'
+        ? [
+            { source: 'admin', token: adminRefreshToken },
+            { source: 'consultant', token: consultantRefreshToken },
+          ]
+        : [
+            { source: 'consultant', token: consultantRefreshToken },
+            { source: 'admin', token: adminRefreshToken },
+          ];
+
+    for (const attempt of tokenAttempts) {
+      if (!attempt.token) {
+        continue;
+      }
+
+      try {
+        return await this.createMeetingWithRefreshToken(attempt.token, {
+          ...params,
+          attendeeEmails,
+        });
+      } catch (err: any) {
+        this.logger.error(
+          `Failed to create ${attempt.source}-owned Google Calendar event for booking #${params.bookingId}: ${err?.message}`,
+        );
+
+        if (err?.code === 401 || err?.status === 401) {
+          if (attempt.source === 'admin') {
+            await this.setAdminRefreshToken(null);
+          } else {
+            await this.dataSource.query(
+              `
+              UPDATE cp.consultant_profiles
+              SET google_refresh_token = NULL, updated_on = NOW()
+              WHERE consultant_id = $1
+              `,
+              [params.consultantUserId],
+            );
+          }
+        }
+      }
+    }
+
+    this.logger.warn(
+      `No Google Meet link could be generated for booking #${params.bookingId}. meetingMode=${meetingMode}, adminToken=${Boolean(adminRefreshToken)}, consultantToken=${Boolean(consultantRefreshToken)}.`,
+    );
+    return null;
   }
 }

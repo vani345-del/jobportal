@@ -11,10 +11,6 @@ export class UpdateConsultationStatusDto {
   reason?: string;
 
   @IsOptional()
-  @IsString()
-  meeting_link?: string;
-
-  @IsOptional()
   @Type(() => Date)
   @IsDate()
   scheduled_at?: Date;

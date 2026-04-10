@@ -70,12 +70,18 @@ export class GoogleCalendarController {
   @UseGuards(ClerkAuthGuard, RolesGuard)
   @Roles('consultant')
   async connectUrl(@Req() req: any) {
+    if (await this.googleCalendarService.isAdminMeetingMode()) {
+      throw new BadRequestException(
+        'Consultant Google Calendar connection is disabled. Meetings are managed by admin.',
+      );
+    }
+
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
 
     try {
       const callbackUrl = await this.resolveGoogleCallbackUrl(req);
-      const url = await this.googleCalendarService.getAuthorizationUrl(
+      const url = await this.googleCalendarService.getConsultantAuthorizationUrl(
         user.id,
         callbackUrl,
       );
@@ -93,18 +99,75 @@ export class GoogleCalendarController {
   @UseGuards(ClerkAuthGuard, RolesGuard)
   @Roles('consultant')
   async connect(@Req() req: any, @Res() res: Response) {
+    if (await this.googleCalendarService.isAdminMeetingMode()) {
+      return res.status(400).json({
+        message:
+          'Consultant Google Calendar connection is disabled. Meetings are managed by admin.',
+      });
+    }
+
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
 
     try {
       const callbackUrl = await this.resolveGoogleCallbackUrl(req);
-      const url = await this.googleCalendarService.getAuthorizationUrl(
+      const url = await this.googleCalendarService.getConsultantAuthorizationUrl(
         user.id,
         callbackUrl,
       );
       return res.redirect(url);
     } catch (err) {
       this.logger.error('Failed to generate Google auth URL', err);
+      if (err instanceof BadRequestException) {
+        return res.status(400).json({ message: err.message });
+      }
+
+      return res.status(500).json({
+        message:
+          'Could not initiate Google Calendar connection. Please try again later.',
+      });
+    }
+  }
+
+  @Get('admin/connect-url')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async adminConnectUrl(@Req() req: any) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+
+    try {
+      const callbackUrl = await this.resolveGoogleCallbackUrl(req);
+      const url = await this.googleCalendarService.getAdminAuthorizationUrl(
+        user.id,
+        callbackUrl,
+      );
+      return { url };
+    } catch (err) {
+      this.logger.error('Failed to generate admin Google auth URL', err);
+      if (err instanceof BadRequestException) throw err;
+      throw new InternalServerErrorException(
+        'Could not initiate Google Calendar connection. Please try again later.',
+      );
+    }
+  }
+
+  @Get('admin/connect')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async adminConnect(@Req() req: any, @Res() res: Response) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+
+    try {
+      const callbackUrl = await this.resolveGoogleCallbackUrl(req);
+      const url = await this.googleCalendarService.getAdminAuthorizationUrl(
+        user.id,
+        callbackUrl,
+      );
+      return res.redirect(url);
+    } catch (err) {
+      this.logger.error('Failed to generate admin Google auth URL', err);
       if (err instanceof BadRequestException) {
         return res.status(400).json({ message: err.message });
       }
@@ -124,6 +187,12 @@ export class GoogleCalendarController {
     @Query('error') error: string,
     @Res() res: Response,
   ) {
+    const stateValue = String(state || '');
+    const [stateRole, stateIdRaw] = stateValue.includes(':')
+      ? stateValue.split(':', 2)
+      : ['consultant', stateValue];
+    const isAdminState = stateRole === 'admin';
+
     let frontendUrl = (process.env.FRONTEND_URL || '').trim();
 
     try {
@@ -144,7 +213,9 @@ export class GoogleCalendarController {
       );
     }
 
-    const settingsUrl = `${frontendUrl}/consultant/profile/settings`;
+    const settingsUrl = isAdminState
+      ? `${frontendUrl}/admin/dashboard`
+      : `${frontendUrl}/consultant/profile/settings`;
 
     if (error) {
       this.logger.warn(`Google OAuth denied/error for state=${state}: ${error}`);
@@ -159,8 +230,8 @@ export class GoogleCalendarController {
       );
     }
 
-    const consultantUserId = Number.parseInt(state, 10);
-    if (Number.isNaN(consultantUserId)) {
+    const userIdFromState = Number.parseInt(stateIdRaw || '', 10);
+    if (Number.isNaN(userIdFromState)) {
       return res.redirect(
         `${settingsUrl}?google_calendar=error&reason=invalid_state`,
       );
@@ -168,15 +239,23 @@ export class GoogleCalendarController {
 
     try {
       const callbackUrl = await this.resolveGoogleCallbackUrl(req);
-      await this.googleCalendarService.handleOAuthCallback(
-        code,
-        consultantUserId,
-        callbackUrl,
-      );
+      if (isAdminState) {
+        await this.googleCalendarService.handleAdminOAuthCallback(
+          code,
+          userIdFromState,
+          callbackUrl,
+        );
+      } else {
+        await this.googleCalendarService.handleOAuthCallback(
+          code,
+          userIdFromState,
+          callbackUrl,
+        );
+      }
       return res.redirect(`${settingsUrl}?google_calendar=connected`);
     } catch (err: any) {
       this.logger.error(
-        `Failed to complete Google OAuth for consultant user_id=${consultantUserId}`,
+        `Failed to complete Google OAuth for role=${stateRole} user_id=${userIdFromState}`,
         err,
       );
       return res.redirect(
@@ -191,6 +270,15 @@ export class GoogleCalendarController {
   @UseGuards(ClerkAuthGuard, RolesGuard)
   @Roles('consultant')
   async status(@Req() req: any) {
+    if (await this.googleCalendarService.isAdminMeetingMode()) {
+      return {
+        connected: false,
+        disabled: true,
+        message:
+          'Consultant Google Calendar connection is disabled. Meetings are managed by admin.',
+      };
+    }
+
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
 
@@ -202,6 +290,12 @@ export class GoogleCalendarController {
   @UseGuards(ClerkAuthGuard, RolesGuard)
   @Roles('consultant')
   async disconnect(@Req() req: any) {
+    if (await this.googleCalendarService.isAdminMeetingMode()) {
+      throw new BadRequestException(
+        'Consultant Google Calendar connection is disabled. Meetings are managed by admin.',
+      );
+    }
+
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
 
@@ -209,6 +303,25 @@ export class GoogleCalendarController {
     return {
       success: true,
       message: 'Google Calendar disconnected successfully.',
+    };
+  }
+
+  @Get('admin/status')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async adminStatus() {
+    const connected = await this.googleCalendarService.isAdminGoogleConnected();
+    return { connected, mode: 'admin' };
+  }
+
+  @Post('admin/disconnect')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async adminDisconnect() {
+    await this.googleCalendarService.disconnectAdminGoogleCalendar();
+    return {
+      success: true,
+      message: 'Admin Google Calendar disconnected successfully.',
     };
   }
 }

@@ -16,7 +16,11 @@ import { useAuth } from "@clerk/clerk-react";
 import { getApiUrl } from "../../../../config/api";
 import DashboardNavbar from "../../../../components/layout/DashboardNavbar";
 import dayjs from "dayjs";
-import { formatUtcToLocal } from '../../../../lib/dateTime';
+import {
+  formatUtcToLocal,
+  getViewerTimeZone,
+  parseUtcTimestamp,
+} from '../../../../lib/dateTime';
 
 // --- Types ---
 type ModalType = "none" | "reschedule" | "cancel";
@@ -71,6 +75,8 @@ const formatSlotRange = (startIso?: string, endIso?: string) => {
   return startLabel || endLabel || "";
 };
 
+const viewerTimeZone = getViewerTimeZone('UTC');
+
 interface SessionData {
   id: number;
   consultant: {
@@ -93,6 +99,12 @@ interface SessionData {
   notes_for_consultant?: string;
   rescheduled_reason?: string;
   consultant_id: number;
+  has_feedback?: boolean;
+  user_feedback?: {
+    id: number;
+    rating: number;
+    feedback?: string;
+  } | null;
 }
 
 const RescheduleModal = ({
@@ -140,11 +152,17 @@ const RescheduleModal = ({
           const dates = Array.from(
             new Set(
               slots.map((slot: any) => {
-                const start = new Date(slot.start_time);
-                return toLocalDateKey(start);
+                const parsed = parseUtcTimestamp(slot.start_time);
+                if (!parsed) {
+                  return '';
+                }
+
+                return toLocalDateKey(parsed.tz(viewerTimeZone).toDate());
               }),
             ),
-          ).sort() as string[];
+          )
+            .filter((dateKey) => Boolean(dateKey))
+            .sort() as string[];
           if (dates.length > 0) {
             setSelectedDate(dates[0]);
           } else {
@@ -162,8 +180,9 @@ const RescheduleModal = ({
 
   const uniqueDatesMap = new Map<string, { fullDate: string; day: string; date: string; slots: any[] }>();
   availableSlots.forEach((slot: any) => {
-    const start = new Date(slot.start_time);
-    if (!Number.isFinite(start.getTime())) return;
+    const parsed = parseUtcTimestamp(slot.start_time);
+    if (!parsed) return;
+    const start = parsed.tz(viewerTimeZone).toDate();
 
     const dateStr = toLocalDateKey(start);
     if (!uniqueDatesMap.has(dateStr)) {
@@ -259,10 +278,12 @@ const RescheduleModal = ({
               <div className="grid grid-cols-3 gap-2">
                 {currentDaySlots.map((slot: any, i: number) => {
                   const isActive = selectedSlot?.id === slot.id;
-                    const startTime = new Date(slot.start_time);
-                    const now = new Date();
+                    const parsedStart = parseUtcTimestamp(slot.start_time);
+                    if (!parsedStart) {
+                      return null;
+                    }
 
-                    const isPast = startTime.getTime() < now.getTime() + 2 * 60_000;
+                    const isPast = parsedStart.valueOf() < Date.now() + 2 * 60_000;
                     const isDisabled = isPast;
 
                     const time = formatSlotRange(slot.start_time, slot.end_time);
@@ -542,6 +563,24 @@ export default function SessionDetails() {
                             Cancel
                           </button>
                         </>
+                      )}
+
+                      {session.status === ConsultationStatus.COMPLETED && (
+                        <div className="flex items-center gap-3 bg-[#F4FDF7] text-[#065F46] px-6 py-3 rounded-xl border border-[#D1FADF] font-semibold w-full justify-between">
+                          <span>This consultation is completed. Please share your feedback.</span>
+                          <button
+                            onClick={() =>
+                              navigate(
+                                session.has_feedback
+                                  ? `/consultation/feedback/${session.id}?mode=view`
+                                  : `/consultation/feedback/${session.id}`,
+                              )
+                            }
+                            className="bg-[#00A859] hover:bg-[#00904C] text-white px-5 py-2 rounded-lg font-bold transition-colors"
+                          >
+                            {session.has_feedback ? 'View Feedback' : 'Give Review'}
+                          </button>
+                        </div>
                       )}
                       
                       {session.status === ConsultationStatus.RESCHEDULE_REQUESTED && (

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { API_ENDPOINTS, getApiUrl } from '../../../config/api';
+import { formatUtcToLocal, parseUtcTimestamp } from '../../../lib/dateTime';
 
 interface ConsultantSession {
     id: number;
@@ -19,6 +20,13 @@ interface ConsultantSession {
     status: number;
     student_name: string;
     service_name: string;
+}
+
+interface SessionLayout extends ConsultantSession {
+    start: Date;
+    end: Date;
+    laneIndex: number;
+    laneCount: number;
 }
 
 const STATUS = {
@@ -85,6 +93,81 @@ const statusLabel = (status: number) => {
 
 const formatHourLabel = (hour: number) => {
     return `${hour % 12 || 12}${hour < 12 ? 'AM' : 'PM'}`;
+};
+
+const getSessionTimes = (session: ConsultantSession) => {
+    const start = parseUtcTimestamp(session.scheduled_at)?.toDate();
+    if (!start) {
+        return null;
+    }
+
+    const end = new Date(start.getTime() + session.duration_min * 60000);
+    return { start, end };
+};
+
+const buildDayLayouts = (daySessions: ConsultantSession[]): SessionLayout[] => {
+    const sorted = [...daySessions]
+        .map((session) => {
+            const times = getSessionTimes(session);
+            if (!times) {
+                return null;
+            }
+
+            return {
+                ...session,
+                start: times.start,
+                end: times.end,
+                laneIndex: 0,
+                laneCount: 1,
+            } as SessionLayout;
+        })
+        .filter((session): session is SessionLayout => Boolean(session))
+        .sort((a, b) => a.start.getTime() - b.start.getTime());
+
+    const laneEndTimes: number[] = [];
+    const activeLayouts: SessionLayout[] = [];
+
+    const overlaps = (a: SessionLayout, b: SessionLayout) => {
+        return a.start.getTime() < b.end.getTime() && a.end.getTime() > b.start.getTime();
+    };
+
+    sorted.forEach((session) => {
+        for (let i = activeLayouts.length - 1; i >= 0; i -= 1) {
+            if (activeLayouts[i].end.getTime() <= session.start.getTime()) {
+                activeLayouts.splice(i, 1);
+            }
+        }
+
+        let laneIndex = laneEndTimes.findIndex((endTime) => endTime <= session.start.getTime());
+        if (laneIndex === -1) {
+            laneIndex = laneEndTimes.length;
+            laneEndTimes.push(session.end.getTime());
+        } else {
+            laneEndTimes[laneIndex] = session.end.getTime();
+        }
+
+        session.laneIndex = laneIndex;
+        activeLayouts.push(session);
+    });
+
+    const overlapGroups: SessionLayout[][] = [];
+    sorted.forEach((session) => {
+        const group = overlapGroups.find((items) => items.some((item) => overlaps(item, session)));
+        if (group) {
+            group.push(session);
+        } else {
+            overlapGroups.push([session]);
+        }
+    });
+
+    overlapGroups.forEach((group) => {
+        const laneCount = Math.max(...group.map((item) => item.laneIndex)) + 1;
+        group.forEach((item) => {
+            item.laneCount = laneCount;
+        });
+    });
+
+    return sorted;
 };
 
 export default function ConsultantCalendar() {
@@ -157,7 +240,10 @@ export default function ConsultantCalendar() {
     const appointmentMap = useMemo(() => {
         const map = new Map<string, ConsultantSession[]>();
         filteredSessions.forEach((session) => {
-            const when = new Date(session.scheduled_at);
+            const when = parseUtcTimestamp(session.scheduled_at)?.toDate();
+            if (!when) {
+                return;
+            }
             const key = toDateKey(when);
             const list = map.get(key) || [];
             list.push(session);
@@ -172,6 +258,16 @@ export default function ConsultantCalendar() {
 
         return map;
     }, [filteredSessions]);
+
+    const appointmentLayoutMap = useMemo(() => {
+        const map = new Map<string, SessionLayout[]>();
+
+        appointmentMap.forEach((daySessions, key) => {
+            map.set(key, buildDayLayouts(daySessions));
+        });
+
+        return map;
+    }, [appointmentMap]);
 
     const monthStats = useMemo(() => {
         const allKeys = new Set<string>();
@@ -307,7 +403,7 @@ export default function ConsultantCalendar() {
 
                             <div className="overflow-x-auto">
                                 <div className="min-w-210 rounded-[10px] border border-[#ECEEE5] overflow-hidden">
-                                    <div className="grid grid-cols-[52px_repeat(5,minmax(0,1fr))] border-b border-[#ECEEE5] bg-[#FBFCFA]">
+                                    <div className="grid grid-cols-[64px_repeat(5,minmax(0,1fr))] border-b border-[#ECEEE5] bg-[#FBFCFA]">
                                         <div className="h-14 border-r border-[#ECEEE5]" />
                                         {weekDays.map((day) => (
                                             <button
@@ -332,14 +428,14 @@ export default function ConsultantCalendar() {
                                         ))}
                                     </div>
 
-                                    <div className="grid grid-cols-[52px_repeat(5,minmax(0,1fr))]">
+                                    <div className="grid grid-cols-[64px_repeat(5,minmax(0,1fr))]">
                                         <div className="border-r border-[#ECEEE5] bg-[#FAFBF8]">
                                             {Array.from({ length: END_HOUR - START_HOUR + 1 }).map((_, index) => {
                                                 const hour = START_HOUR + index;
                                                 return (
                                                     <div
                                                         key={hour}
-                                                        className="h-12 pr-2 text-[9px] font-medium text-slate-400 border-b border-[#F0F1EC] text-right"
+                                                        className="h-12 pr-3 text-[10px] font-semibold text-slate-500 border-b border-[#F0F1EC] text-right flex items-start justify-end pt-0.5"
                                                     >
                                                         {formatHourLabel(hour)}
                                                     </div>
@@ -349,7 +445,7 @@ export default function ConsultantCalendar() {
 
                                         {weekDays.map((day) => {
                                             const key = toDateKey(day);
-                                            const daySessions = appointmentMap.get(key) || [];
+                                            const daySessions = appointmentLayoutMap.get(key) || [];
                                             const gridHeight = (END_HOUR - START_HOUR + 1) * HOUR_HEIGHT;
 
                                             return (
@@ -362,14 +458,19 @@ export default function ConsultantCalendar() {
                                                     ))}
 
                                                     {daySessions.map((session) => {
-                                                        const start = new Date(session.scheduled_at);
-                                                        const end = new Date(start.getTime() + session.duration_min * 60000);
+                                                        const start = session.start;
+                                                        const end = session.end;
                                                         const hour = start.getHours();
                                                         const minutes = start.getMinutes();
                                                         const rawTop = (hour - START_HOUR + minutes / 60) * HOUR_HEIGHT;
-                                                        const rawHeight = Math.max(56, (session.duration_min / 60) * HOUR_HEIGHT);
+                                                        const rawHeight = Math.max(64, (session.duration_min / 60) * HOUR_HEIGHT);
                                                         const top = Math.max(2, Math.min(rawTop, gridHeight - 52));
                                                         const height = Math.max(52, Math.min(rawHeight, gridHeight - top - 2));
+                                                        const laneGap = 6;
+                                                        const laneWidth = Math.max(100 / Math.max(session.laneCount, 1), 33);
+                                                        const leftPercent = Math.min(session.laneIndex * laneWidth, 100 - laneWidth);
+                                                        const cardWidth = Math.max(laneWidth - laneGap, 32);
+                                                        const compactCard = session.laneCount >= 3 || cardWidth < 42 || height < 70;
 
                                                         if (top > gridHeight) {
                                                             return null;
@@ -381,20 +482,25 @@ export default function ConsultantCalendar() {
                                                             <Link
                                                                 key={session.id}
                                                                 to={`/consultant/profile/scheduled?id=${session.id}`}
-                                                                className={`absolute left-1.5 right-1.5 rounded-md px-2 py-1.5 shadow-[0_2px_8px_rgba(15,23,42,0.08)] transition-transform hover:scale-[1.01] ${statusCardClass(session.status)}`}
-                                                                style={{ top: `${top}px`, minHeight: `${height}px` }}
+                                                                className={`absolute rounded-md px-2 py-1.5 shadow-[0_2px_8px_rgba(15,23,42,0.08)] transition-transform hover:scale-[1.01] ${statusCardClass(session.status)}`}
+                                                                style={{
+                                                                    top: `${top}px`,
+                                                                    left: `${leftPercent}%`,
+                                                                    width: `calc(${cardWidth}% - ${laneGap}px)`,
+                                                                    minHeight: `${height}px`,
+                                                                    zIndex: session.laneIndex + 1,
+                                                                }}
                                                             >
-                                                                <div className="flex items-center gap-1.5 mb-1">
+                                                                <div className="flex items-center gap-1.5 mb-1 min-w-0">
                                                                     <span className="w-3.5 h-3.5 rounded-full bg-white/90 text-[#065F46] text-[8px] font-bold inline-flex items-center justify-center">
                                                                         {session.student_name.charAt(0).toUpperCase()}
                                                                     </span>
-                                                                    <p className="text-[9px] font-semibold truncate">{session.student_name}</p>
+                                                                    <p className="text-[9px] font-semibold truncate min-w-0">{session.student_name}</p>
                                                                 </div>
-                                                                <p className="text-[8px] leading-tight opacity-90 truncate">{session.service_name}</p>
-                                                                <p className="text-[8px] mt-1 font-medium opacity-90">
-                                                                    {start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                                <p className="text-[8px] mt-1 font-semibold opacity-95 bg-white/20 rounded px-1 py-0.5 inline-block max-w-full truncate">
+                                                                    {formatUtcToLocal(session.scheduled_at, { format: 'hh:mm A', fallback: '' })}
                                                                     {' '}-{' '}
-                                                                    {end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                                    {formatUtcToLocal(end.toISOString(), { format: 'hh:mm A', fallback: '' })}
                                                                 </p>
 
                                                                 {cancelled && (
@@ -403,11 +509,21 @@ export default function ConsultantCalendar() {
                                                                     </div>
                                                                 )}
 
-                                                                {!cancelled && (
+                                                                {!cancelled && !compactCard && (
                                                                     <p className="text-[8px] mt-1 uppercase tracking-wide font-semibold opacity-90 truncate">
                                                                         {statusLabel(session.status)}
                                                                     </p>
                                                                 )}
+
+                                                                <div className="mt-1 bg-white text-slate-900 border border-white/70 rounded px-1 py-0.5">
+                                                                    <p
+                                                                        className={`leading-tight truncate min-w-0 font-semibold ${
+                                                                            compactCard ? 'text-[7px]' : 'text-[8px]'
+                                                                        }`}
+                                                                    >
+                                                                        {session.service_name}
+                                                                    </p>
+                                                                </div>
                                                             </Link>
                                                         );
                                                     })}

@@ -92,56 +92,67 @@ export class ConsultationService {
     return Number(parsed.toFixed(2));
   }
 
-  private async resolveAdminWalletUserId(
-    fallbackUserId?: number,
-  ): Promise<number> {
+  private async resolveAdminWalletUserId(): Promise<number> {
     const configKeys = [
       'CONSULTATION_ADMIN_WALLET_USER_ID',
       'ADMIN_WALLET_USER_ID',
     ];
 
+    let hasConfiguredWalletKey = false;
+
     for (const key of configKeys) {
       const config = await this.configKeyRepo.findOne({ where: { key } });
-      const candidate = Number(config?.value);
-
-      if (!Number.isFinite(candidate) || candidate <= 0) {
+      const rawValue = String(config?.value || '').trim();
+      if (!rawValue) {
         continue;
       }
 
-      const user = await this.userRepo.findOne({ where: { id: candidate } });
-      if (user) {
-        return user.id;
+      hasConfiguredWalletKey = true;
+      const candidate = Number(rawValue);
+
+      if (!Number.isFinite(candidate) || candidate <= 0) {
+        this.logger.warn(
+          `Config key ${key} must be a positive numeric user id. Received: ${rawValue}. Trying next fallback.`,
+        );
+        continue;
+      }
+
+      const existingRows = await this.userRepo.query(
+        `SELECT id FROM cp.users WHERE id = $1 LIMIT 1`,
+        [candidate],
+      );
+
+      if (existingRows?.length) {
+        return Number(existingRows[0].id);
       }
 
       this.logger.warn(
-        `Config key ${key} points to missing user_id=${candidate}. Falling back to admin role lookup.`,
+        `Config key ${key} points to missing user_id=${candidate}. Trying next fallback.`,
+      );
+    }
+
+    if (hasConfiguredWalletKey) {
+      this.logger.warn(
+        'Admin wallet config is present but invalid. Falling back to admin role lookup.',
       );
     }
 
     const adminUser = await this.userRepo
       .createQueryBuilder('user')
       .innerJoin('user.role', 'role')
-      .where('LOWER(role.name) = :roleName', { roleName: 'admin' })
-      .orderBy('user.id', 'ASC')
+      .where('LOWER(role.name) IN (:...roleNames)', {
+        roleNames: ['admin', 'super admin', 'super_admin'],
+      })
+      .orderBy('user.id', 'DESC')
+      .addOrderBy('user.created_at', 'DESC')
       .getOne();
 
     if (adminUser?.id) {
       return adminUser.id;
     }
 
-    const fallback = Number(fallbackUserId);
-    if (Number.isFinite(fallback) && fallback > 0) {
-      const fallbackUser = await this.userRepo.findOne({ where: { id: fallback } });
-      if (fallbackUser) {
-        this.logger.warn(
-          `No admin wallet user configured; using fallback user_id=${fallbackUser.id} for transaction ledger entries.`,
-        );
-        return fallbackUser.id;
-      }
-    }
-
     throw new BadRequestException(
-      'No valid wallet user is available for consultation transactions. Configure ADMIN_WALLET_USER_ID or create an admin user.',
+      'No admin wallet user is configured. Set CONSULTATION_ADMIN_WALLET_USER_ID or ADMIN_WALLET_USER_ID to the exact admin user id.',
     );
   }
 
@@ -179,6 +190,44 @@ export class ConsultationService {
     const safeDuration = this.getSafeDurationMinutes(durationMin, 50);
     const safeBuffer = this.getSafeBufferMinutes(bufferMin, 10);
     return safeDuration + safeBuffer;
+  }
+
+  private getEffectiveDurationMinutes(
+    consultantDuration: number | null | undefined,
+    defaultDuration: number | null | undefined,
+    fallback = 50,
+  ): number {
+    const normalizedDefault = this.getSafeDurationMinutes(defaultDuration, fallback);
+    if (consultantDuration === null || consultantDuration === undefined) {
+      return normalizedDefault;
+    }
+
+    const normalizedConsultant = this.getSafeDurationMinutes(
+      consultantDuration,
+      normalizedDefault,
+    );
+
+    // Never allow consultant override to go below admin-defined default.
+    return Math.max(normalizedConsultant, normalizedDefault);
+  }
+
+  private getEffectiveBufferMinutes(
+    consultantBuffer: number | null | undefined,
+    defaultBuffer: number | null | undefined,
+    fallback = 10,
+  ): number {
+    const normalizedDefault = this.getSafeBufferMinutes(defaultBuffer, fallback);
+    if (consultantBuffer === null || consultantBuffer === undefined) {
+      return normalizedDefault;
+    }
+
+    const normalizedConsultant = this.getSafeBufferMinutes(
+      consultantBuffer,
+      normalizedDefault,
+    );
+
+    // Never allow consultant override to go below admin-defined default.
+    return Math.max(normalizedConsultant, normalizedDefault);
   }
 
   private toDateOnlyInTimeZone(date: Date, timeZone?: string): string {
@@ -367,6 +416,45 @@ export class ConsultationService {
     });
   }
 
+  private async hasUserOverlappingBooking(options: {
+    userId: number;
+    startTime: Date;
+    durationMin: number;
+    excludeBookingId?: number;
+  }): Promise<boolean> {
+    const newStart = new Date(options.startTime).getTime();
+    const newDuration = this.getSafeDurationMinutes(options.durationMin, 50);
+    const newEnd = newStart + newDuration * 60 * 1000;
+
+    if (!Number.isFinite(newStart) || !Number.isFinite(newEnd)) {
+      throw new BadRequestException('Invalid booking window');
+    }
+
+    const existingBookingsRaw = await this.userConsultationRepo.find({
+      where: {
+        user_id: options.userId,
+        status: In([
+          ConsultationStatus.ACCEPTED,
+          ConsultationStatus.PENDING,
+          ConsultationStatus.RESCHEDULED,
+          ConsultationStatus.RESCHEDULE_REQUESTED,
+        ]),
+      },
+    });
+
+    const existingBookings = existingBookingsRaw.filter((booking) =>
+      this.isBookingSlotBlocked(booking, options.excludeBookingId),
+    );
+
+    return existingBookings.some((booking) => {
+      const bookingStart = new Date(booking.scheduled_at).getTime();
+      const bookingEnd =
+        bookingStart + this.getSafeDurationMinutes(booking.duration_min, 50) * 60 * 1000;
+
+      return newStart < bookingEnd && newEnd > bookingStart;
+    });
+  }
+
   private async resolveConsultantServiceForBooking(
     consultantProfileId: number,
     masterServiceId: number,
@@ -465,13 +553,14 @@ export class ConsultationService {
       throw new NotFoundException('Consultant service not found');
     }
 
-    const safeDuration = this.getSafeDurationMinutes(
-      consultantService.duration_min ??
-        consultantService.service?.default_duration_minutes,
+    const safeDuration = this.getEffectiveDurationMinutes(
+      consultantService.duration_min,
+      consultantService.service?.default_duration_minutes,
       50,
     );
-    const safeBuffer = this.getSafeBufferMinutes(
-      consultantService.buffer_min ?? consultantService.service?.default_buffer_time,
+    const safeBuffer = this.getEffectiveBufferMinutes(
+      consultantService.buffer_min,
+      consultantService.service?.default_buffer_time,
       10,
     );
 
@@ -520,12 +609,14 @@ export class ConsultationService {
       throw new NotFoundException('Service not found');
     }
 
-    const safeDuration = this.getSafeDurationMinutes(
-      consultantService?.duration_min ?? masterService.default_duration_minutes,
+    const safeDuration = this.getEffectiveDurationMinutes(
+      consultantService?.duration_min,
+      masterService.default_duration_minutes,
       50,
     );
-    const safeBuffer = this.getSafeBufferMinutes(
-      consultantService?.buffer_min ?? masterService.default_buffer_time,
+    const safeBuffer = this.getEffectiveBufferMinutes(
+      consultantService?.buffer_min,
+      masterService.default_buffer_time,
       10,
     );
 
@@ -858,9 +949,7 @@ export class ConsultationService {
 
     const adminDebitMarker = `session-earning-admin:${consultation.id}`;
     const consultantCreditMarker = `session-earning-consultant:${consultation.id}`;
-    const adminWalletUserId = await this.resolveAdminWalletUserId(
-      consultation.user_id,
-    );
+    const adminWalletUserId = await this.resolveAdminWalletUserId();
 
     const existingAdminDebit = await this.transactionRepo.findOne({
       where: {
@@ -1462,6 +1551,17 @@ export class ConsultationService {
     });
     if (!masterService) throw new NotFoundException('Service not found');
 
+    const effectiveDurationMin = this.getEffectiveDurationMinutes(
+      dto.duration_min,
+      masterService.default_duration_minutes,
+      50,
+    );
+    const effectiveBufferMin = this.getEffectiveBufferMinutes(
+      dto.buffer_min,
+      masterService.default_buffer_time,
+      10,
+    );
+
     const entity = this.consultantServiceRepo.create({
       consultant_id: profile.id,
       category_id: dto.category_id,
@@ -1470,8 +1570,8 @@ export class ConsultationService {
       description: dto.description,
       pricing: dto.pricing,
       currency: dto.currency,
-      duration_min: dto.duration_min ?? masterService.default_duration_minutes,
-      buffer_min: dto.buffer_min ?? masterService.default_buffer_time,
+      duration_min: effectiveDurationMin,
+      buffer_min: effectiveBufferMin,
       commision_percentage: dto.commision_percentage,
       is_active: false, // Explicitly set to false for approval flow
       status: 'PENDING',
@@ -1563,9 +1663,19 @@ export class ConsultationService {
     return user;
   }
 
+  private async resolveAdminWalletEmail(adminWalletUserId: number): Promise<string | null> {
+    const adminUser = await this.userRepo.findOne({
+      where: { id: adminWalletUserId },
+      select: ['id', 'email'],
+    });
+
+    const email = String(adminUser?.email || '').trim().toLowerCase();
+    return email || null;
+  }
+
   async bookConsultation(userId: number, dto: BookConsultationDto) {
     const user = await this.ensureUser(userId);
-    const adminWalletUserId = await this.resolveAdminWalletUserId(user.id);
+    const adminWalletUserId = await this.resolveAdminWalletUserId();
 
     const consultantService = await this.consultantServiceRepo.findOne({
       where: { id: dto.consultant_service_id, is_active: true },
@@ -1575,14 +1685,14 @@ export class ConsultationService {
       throw new NotFoundException('Consultant service not found');
 
     const scheduledAt = new Date(dto.scheduled_at);
-    const effectiveDurationMin = this.getSafeDurationMinutes(
-      consultantService.duration_min ??
-        consultantService.service?.default_duration_minutes ??
-        dto.duration_min,
+    const effectiveDurationMin = this.getEffectiveDurationMinutes(
+      consultantService.duration_min ?? dto.duration_min,
+      consultantService.service?.default_duration_minutes,
       50,
     );
-    const effectiveBufferMin = this.getSafeBufferMinutes(
-      consultantService.buffer_min ?? consultantService.service?.default_buffer_time,
+    const effectiveBufferMin = this.getEffectiveBufferMinutes(
+      consultantService.buffer_min,
+      consultantService.service?.default_buffer_time,
       10,
     );
 
@@ -1602,6 +1712,18 @@ export class ConsultationService {
     if (isOverlap) {
       throw new BadRequestException(
         'The selected time slot is already booked.',
+      );
+    }
+
+    const userHasOverlap = await this.hasUserOverlappingBooking({
+      userId: user.id,
+      startTime: scheduledAt,
+      durationMin: effectiveDurationMin,
+    });
+
+    if (userHasOverlap) {
+      throw new BadRequestException(
+        'You already have another consultation booked in this time window.',
       );
     }
 
@@ -1634,7 +1756,6 @@ export class ConsultationService {
       time_zone: dto.time_zone,
       currency: dto.currency,
       status: ConsultationStatus.PENDING,
-      meeting_link: dto.meeting_link,
       notes_from_user: dto.notes_from_user,
       requested_on: new Date(),
     });
@@ -1667,14 +1788,14 @@ export class ConsultationService {
       throw new NotFoundException('Consultant service not found');
 
     const scheduledAt = new Date(dto.scheduled_at);
-    const effectiveDurationMin = this.getSafeDurationMinutes(
-      consultantService.duration_min ??
-        consultantService.service?.default_duration_minutes ??
-        dto.duration_min,
+    const effectiveDurationMin = this.getEffectiveDurationMinutes(
+      consultantService.duration_min ?? dto.duration_min,
+      consultantService.service?.default_duration_minutes,
       50,
     );
-    const effectiveBufferMin = this.getSafeBufferMinutes(
-      consultantService.buffer_min ?? consultantService.service?.default_buffer_time,
+    const effectiveBufferMin = this.getEffectiveBufferMinutes(
+      consultantService.buffer_min,
+      consultantService.service?.default_buffer_time,
       10,
     );
 
@@ -1697,6 +1818,18 @@ export class ConsultationService {
       );
     }
 
+    const userHasOverlap = await this.hasUserOverlappingBooking({
+      userId: user.id,
+      startTime: scheduledAt,
+      durationMin: effectiveDurationMin,
+    });
+
+    if (userHasOverlap) {
+      throw new BadRequestException(
+        'You already have another consultation booked in this time window.',
+      );
+    }
+
     const booking = this.userConsultationRepo.create({
       user_id: user.id,
       consultant_id: consultantService.consultant_id,
@@ -1707,7 +1840,6 @@ export class ConsultationService {
       time_zone: dto.time_zone,
       currency: dto.currency,
       status: ConsultationStatus.PENDING,
-      meeting_link: dto.meeting_link,
       notes_from_user: dto.notes_from_user,
       requested_on: new Date(),
     });
@@ -1766,7 +1898,7 @@ export class ConsultationService {
 
   async verifyPayment(userId: number, bookingId: number, sessionId: string) {
     await this.ensureUser(userId);
-    const adminWalletUserId = await this.resolveAdminWalletUserId(userId);
+    const adminWalletUserId = await this.resolveAdminWalletUserId();
 
     const booking = await this.userConsultationRepo.findOne({
       where: { id: bookingId, user_id: userId },
@@ -1806,15 +1938,14 @@ export class ConsultationService {
         booking.service_id,
       );
 
-    const effectiveDurationMin = this.getSafeDurationMinutes(
-      booking.duration_min ||
-        consultantServiceForBooking?.duration_min ||
-        consultantServiceForBooking?.service?.default_duration_minutes,
+    const effectiveDurationMin = this.getEffectiveDurationMinutes(
+      booking.duration_min || consultantServiceForBooking?.duration_min,
+      consultantServiceForBooking?.service?.default_duration_minutes,
       50,
     );
-    const effectiveBufferMin = this.getSafeBufferMinutes(
-      consultantServiceForBooking?.buffer_min ??
-        consultantServiceForBooking?.service?.default_buffer_time,
+    const effectiveBufferMin = this.getEffectiveBufferMinutes(
+      consultantServiceForBooking?.buffer_min,
+      consultantServiceForBooking?.service?.default_buffer_time,
       10,
     );
 
@@ -1836,6 +1967,19 @@ export class ConsultationService {
       // Ideally we would trigger a refund here since they already paid but the slot is gone
       throw new BadRequestException(
         'The selected time slot was booked by another user during your payment. Please contact support for a refund.',
+      );
+    }
+
+    const userHasOverlap = await this.hasUserOverlappingBooking({
+      userId,
+      startTime: new Date(booking.scheduled_at),
+      durationMin: effectiveDurationMin,
+      excludeBookingId: booking.id,
+    });
+
+    if (userHasOverlap) {
+      throw new BadRequestException(
+        'You already have another consultation booked in this time window.',
       );
     }
 
@@ -1892,6 +2036,8 @@ export class ConsultationService {
       const attendeeEmails: string[] = [];
       if (jobSeeker?.email) attendeeEmails.push(jobSeeker.email);
       if (consultantUser?.email) attendeeEmails.push(consultantUser.email);
+      const adminWalletEmail = await this.resolveAdminWalletEmail(adminWalletUserId);
+      if (adminWalletEmail) attendeeEmails.push(adminWalletEmail);
 
       const meetResult =
         await this.googleCalendarService.createMeetingForBooking({
@@ -1950,11 +2096,13 @@ export class ConsultationService {
   async getUserConsultations(userId: number) {
     await this.ensureUser(userId);
     await this.updateOverdueSessions(undefined, userId);
-    return this.userConsultationRepo.find({
+    const consultations = await this.userConsultationRepo.find({
       where: { user_id: userId },
       relations: ['consultant', 'consultant.consultant', 'service'],
       order: { scheduled_at: 'DESC' },
     });
+
+    return this.attachFeedbackStateForUserConsultations(userId, consultations);
   }
 
   async getConsultationByIdForUser(userId: number, id: number) {
@@ -1964,7 +2112,57 @@ export class ConsultationService {
       relations: ['consultant', 'consultant.consultant', 'service'],
     });
     if (!consultation) throw new NotFoundException('Consultation not found');
-    return consultation;
+
+    return this.attachFeedbackStateForUserConsultation(userId, consultation);
+  }
+
+  private async attachFeedbackStateForUserConsultations(
+    userId: number,
+    consultations: UserConsultation[],
+  ) {
+    if (!consultations.length) {
+      return consultations;
+    }
+
+    const consultationIds = consultations.map((item) => Number(item.id));
+    const feedbackRows = await this.feedbackRepo.find({
+      where: {
+        user_id: userId,
+        user_consultation_id: In(consultationIds),
+      },
+    });
+
+    const feedbackByConsultationId = new Map<number, ConsultationFeedback>();
+    feedbackRows.forEach((feedback) => {
+      feedbackByConsultationId.set(Number(feedback.user_consultation_id), feedback);
+    });
+
+    return consultations.map((consultation) => {
+      const review = feedbackByConsultationId.get(Number(consultation.id)) || null;
+      return {
+        ...consultation,
+        has_feedback: Boolean(review),
+        user_feedback: review,
+      };
+    });
+  }
+
+  private async attachFeedbackStateForUserConsultation(
+    userId: number,
+    consultation: UserConsultation,
+  ) {
+    const review = await this.feedbackRepo.findOne({
+      where: {
+        user_id: userId,
+        user_consultation_id: consultation.id,
+      },
+    });
+
+    return {
+      ...consultation,
+      has_feedback: Boolean(review),
+      user_feedback: review || null,
+    };
   }
 
   async updateUserNote(
@@ -2091,9 +2289,9 @@ export class ConsultationService {
           consultantServiceForSession?.duration_min,
         50,
       );
-      const nextBufferMin = this.getSafeBufferMinutes(
-        consultantServiceForSession?.buffer_min ??
-          consultantServiceForSession?.service?.default_buffer_time,
+      const nextBufferMin = this.getEffectiveBufferMinutes(
+        consultantServiceForSession?.buffer_min,
+        consultantServiceForSession?.service?.default_buffer_time,
         10,
       );
 
@@ -2120,6 +2318,19 @@ export class ConsultationService {
           );
         }
 
+        const userHasOverlap = await this.hasUserOverlappingBooking({
+          userId: consultation.user_id,
+          startTime: nextScheduledAt,
+          durationMin: nextDurationMin,
+          excludeBookingId: consultation.id,
+        });
+
+        if (userHasOverlap) {
+          throw new BadRequestException(
+            'The user already has another consultation booked in this time window.',
+          );
+        }
+
         consultation.scheduled_at = nextScheduledAt;
       }
       if (dto.duration_min) {
@@ -2127,10 +2338,6 @@ export class ConsultationService {
       }
     } else if (dto.status === ConsultationStatus.COMPLETED) {
       consultation.completed_on = now;
-    }
-
-    if (dto.meeting_link) {
-      consultation.meeting_link = dto.meeting_link;
     }
 
     const savedConsultation = await this.userConsultationRepo.save(consultation);
@@ -2186,9 +2393,9 @@ export class ConsultationService {
         consultation.duration_min ?? consultantServiceForSession?.duration_min,
         50,
       );
-      const nextBufferMin = this.getSafeBufferMinutes(
-        consultantServiceForSession?.buffer_min ??
-          consultantServiceForSession?.service?.default_buffer_time,
+      const nextBufferMin = this.getEffectiveBufferMinutes(
+        consultantServiceForSession?.buffer_min,
+        consultantServiceForSession?.service?.default_buffer_time,
         10,
       );
 
@@ -2208,6 +2415,19 @@ export class ConsultationService {
 
       if (hasOverlap) {
         throw new BadRequestException('The selected time slot is already booked.');
+      }
+
+      const userHasOverlap = await this.hasUserOverlappingBooking({
+        userId,
+        startTime: nextScheduledAt,
+        durationMin: nextDurationMin,
+        excludeBookingId: consultation.id,
+      });
+
+      if (userHasOverlap) {
+        throw new BadRequestException(
+          'You already have another consultation booked in this time window.',
+        );
       }
 
       consultation.scheduled_at = nextScheduledAt;
@@ -2249,6 +2469,12 @@ export class ConsultationService {
       where: { id: consultationId, user_id: userId },
     });
     if (!consultation) throw new NotFoundException('Consultation not found');
+
+    if (consultation.status !== ConsultationStatus.COMPLETED) {
+      throw new BadRequestException(
+        'Feedback can only be submitted after the consultation is completed.',
+      );
+    }
 
     const profile = await this.consultantProfileRepo.findOne({
       where: { id: consultation.consultant_id },
@@ -2644,9 +2870,9 @@ export class ConsultationService {
         consultantServiceForSession?.duration_min,
       50,
     );
-    const nextBufferMin = this.getSafeBufferMinutes(
-      consultantServiceForSession?.buffer_min ??
-        consultantServiceForSession?.service?.default_buffer_time,
+    const nextBufferMin = this.getEffectiveBufferMinutes(
+      consultantServiceForSession?.buffer_min,
+      consultantServiceForSession?.service?.default_buffer_time,
       10,
     );
 
@@ -2670,6 +2896,19 @@ export class ConsultationService {
 
       if (hasOverlap) {
         throw new BadRequestException('The selected time slot is already booked.');
+      }
+
+      const userHasOverlap = await this.hasUserOverlappingBooking({
+        userId: consultation.user_id,
+        startTime: nextScheduledAt,
+        durationMin: nextDurationMin,
+        excludeBookingId: consultation.id,
+      });
+
+      if (userHasOverlap) {
+        throw new BadRequestException(
+          'The user already has another consultation booked in this time window.',
+        );
       }
 
       consultation.scheduled_at = nextScheduledAt;

@@ -327,6 +327,20 @@ export default function ConsultantList() {
                       >
                         {session.meeting_link ? <><Video size={16} /> Meeting Link</> : <><Lock size={16} /> Link Pending</>}
                       </button>
+                    ) : session.status === STATUS.COMPLETED ? (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(
+                            session.has_feedback
+                              ? `/consultation/feedback/${session.id}?mode=view`
+                              : `/consultation/feedback/${session.id}`,
+                          );
+                        }}
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-[#00A859] hover:bg-[#00904C] text-white text-sm font-medium rounded-lg transition-colors"
+                      >
+                        <Star size={16} /> {session.has_feedback ? 'View Feedback' : 'Give Review'}
+                      </button>
                     ) : (
                       <button 
                         onClick={(e) => e.stopPropagation()}
@@ -722,10 +736,25 @@ export default function ConsultantList() {
                      <td className="px-6 py-4 text-gray-600">{formatUtcToLocal(session.scheduled_at, { format: 'MMM D, YYYY', fallback: '' })}</td>
                      <td className="px-6 py-4 text-right">
                        <button 
-                         onClick={() => navigate(`/consultation/feedback/${session.id}`)}
+                         onClick={() => {
+                           if (session.status === STATUS.COMPLETED) {
+                             navigate(
+                               session.has_feedback
+                                 ? `/consultation/feedback/${session.id}?mode=view`
+                                 : `/consultation/feedback/${session.id}`,
+                             );
+                             return;
+                           }
+
+                           navigate(`/consultation/session/${session.id}`);
+                         }}
                          className="inline-flex items-center gap-1.5 text-[#00A859] font-medium hover:underline text-sm"
                        >
-                         {session.status === STATUS.COMPLETED ? 'Leave Review' : 'View Details'} <FileText size={14} />
+                         {session.status === STATUS.COMPLETED
+                           ? session.has_feedback
+                             ? 'View Feedback'
+                             : 'Give Review'
+                           : 'View Details'} <FileText size={14} />
                        </button>
                      </td>
                    </tr>

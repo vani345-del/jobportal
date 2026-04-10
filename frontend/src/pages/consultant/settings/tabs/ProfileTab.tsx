@@ -10,13 +10,9 @@ import {
   AlertCircle,
   CheckCircle2,
   Camera,
-  Video,
-  Link2,
-  Link2Off,
 } from 'lucide-react';
 import axios from 'axios';
 import { useAuth } from '@clerk/clerk-react';
-import { useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { getApiUrl } from '../../../../config/api';
 import WorkExperienceModal from '../modals/WorkExperienceModal';
@@ -28,7 +24,6 @@ interface ProfileTabProps {
 
 const ProfileTab: React.FC<ProfileTabProps> = ({ onShowAvailability }) => {
   const { getToken } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
 
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<any>(null);
@@ -46,107 +41,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ onShowAvailability }) => {
   const [isAvatarUploading, setIsAvatarUploading] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
-  const [googleConnected, setGoogleConnected] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
-  const [googleStatus, setGoogleStatus] = useState<'idle' | 'success' | 'error'>('idle');
-  const [googleStatusMsg, setGoogleStatusMsg] = useState('');
-
   useEffect(() => {
     fetchProfile();
-    fetchGoogleStatus();
   }, []);
-
-  useEffect(() => {
-    const gcalParam = searchParams.get('google_calendar');
-    const reason = searchParams.get('reason');
-
-    if (gcalParam === 'connected') {
-      setGoogleConnected(true);
-      setGoogleStatus('success');
-      setGoogleStatusMsg('Google Calendar connected successfully!');
-      const next = new URLSearchParams(searchParams);
-      next.delete('google_calendar');
-      next.delete('reason');
-      setSearchParams(next, { replace: true });
-      return;
-    }
-
-    if (gcalParam === 'error') {
-      setGoogleStatus('error');
-      setGoogleStatusMsg(
-        reason ? decodeURIComponent(reason) : 'Failed to connect Google Calendar. Please try again.',
-      );
-      const next = new URLSearchParams(searchParams);
-      next.delete('google_calendar');
-      next.delete('reason');
-      setSearchParams(next, { replace: true });
-    }
-  }, []);
-
-  const fetchGoogleStatus = async () => {
-    try {
-      const token = await getToken();
-      const res = await axios.get(getApiUrl('/api/google-calendar/status'), {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setGoogleConnected(Boolean(res.data.connected));
-    } catch {
-      setGoogleConnected(false);
-    }
-  };
-
-  const handleGoogleConnect = async () => {
-    try {
-      setGoogleLoading(true);
-      setGoogleStatus('idle');
-      const token = await getToken();
-      const res = await axios.get(getApiUrl('/api/google-calendar/connect-url'), {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (!res.data?.url) {
-        throw new Error('No redirect URL returned from server.');
-      }
-
-      window.location.href = res.data.url;
-    } catch (err: any) {
-      setGoogleStatus('error');
-      setGoogleStatusMsg(
-        err.response?.data?.message || 'Could not initiate Google Calendar connection. Please try again.',
-      );
-      setGoogleLoading(false);
-    }
-  };
-
-  const handleGoogleDisconnect = async () => {
-    if (
-      !window.confirm(
-        'Are you sure you want to disconnect your Google Calendar? New bookings will not automatically get a Google Meet link.',
-      )
-    ) {
-      return;
-    }
-
-    try {
-      setGoogleLoading(true);
-      setGoogleStatus('idle');
-      const token = await getToken();
-      await axios.post(
-        getApiUrl('/api/google-calendar/disconnect'),
-        {},
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-
-      setGoogleConnected(false);
-      setGoogleStatus('success');
-      setGoogleStatusMsg('Google Calendar disconnected.');
-    } catch (err: any) {
-      setGoogleStatus('error');
-      setGoogleStatusMsg(err.response?.data?.message || 'Failed to disconnect. Please try again.');
-    } finally {
-      setGoogleLoading(false);
-    }
-  };
 
   const fetchProfile = async () => {
     try {
@@ -473,71 +370,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ onShowAvailability }) => {
             />
           </div>
         </form>
-      </section>
-
-      <section className="bg-white rounded-[20px] p-8 shadow-sm border border-gray-100">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#E8F5E9] flex items-center justify-center">
-              <Video className="w-5 h-5 text-[#009A66]" />
-            </div>
-            <div>
-              <h2 className="text-[22px] font-bold text-gray-900 mb-0.5">Google Calendar & Meet</h2>
-              <p className="text-gray-500 text-[14px]">
-                Connect your Google account so a Google Meet link is automatically generated for every confirmed booking.
-              </p>
-            </div>
-          </div>
-
-          {googleConnected ? (
-            <button
-              onClick={handleGoogleDisconnect}
-              disabled={googleLoading}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl border-2 border-red-200 text-red-500 font-bold text-sm hover:bg-red-50 transition-all transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-            >
-              {googleLoading ? <Loader2 size={16} className="animate-spin" /> : <Link2Off size={16} />}
-              Disconnect
-            </button>
-          ) : (
-            <button
-              onClick={handleGoogleConnect}
-              disabled={googleLoading}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-bold text-sm shadow-lg shadow-emerald-100 hover:opacity-90 transition-all transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap bg-[#009A66]"
-            >
-              {googleLoading ? <Loader2 size={16} className="animate-spin" /> : <Link2 size={16} />}
-              Connect Google Calendar
-            </button>
-          )}
-        </div>
-
-        <div className="mt-4 flex items-center gap-3">
-          <div
-            className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold ${
-              googleConnected ? 'bg-[#E8F5E9] text-[#009A66]' : 'bg-gray-100 text-gray-500'
-            }`}
-          >
-            <span className={`w-2 h-2 rounded-full ${googleConnected ? 'bg-[#009A66]' : 'bg-gray-400'}`} />
-            {googleConnected ? 'Connected' : 'Not connected'}
-          </div>
-          {googleConnected && (
-            <span className="text-gray-400 text-sm">
-              Google Meet links will be auto-generated for all new confirmed bookings.
-            </span>
-          )}
-        </div>
-
-        {googleStatus === 'success' && (
-          <div className="mt-4 flex items-center gap-2 bg-emerald-50 border border-emerald-100 text-emerald-700 px-4 py-3 rounded-xl text-sm font-medium">
-            <CheckCircle2 size={16} />
-            {googleStatusMsg}
-          </div>
-        )}
-        {googleStatus === 'error' && (
-          <div className="mt-4 flex items-center gap-2 bg-red-50 border border-red-100 text-red-600 px-4 py-3 rounded-xl text-sm font-medium">
-            <AlertCircle size={16} />
-            {googleStatusMsg}
-          </div>
-        )}
       </section>
 
       <section>

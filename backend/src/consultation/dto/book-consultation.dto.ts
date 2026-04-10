@@ -29,10 +29,6 @@ export class BookConsultationDto {
 
   @IsOptional()
   @IsString()
-  meeting_link?: string;
-
-  @IsOptional()
-  @IsString()
   notes_from_user?: string;
 
   @IsOptional()

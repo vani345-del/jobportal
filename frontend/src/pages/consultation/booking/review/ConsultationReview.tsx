@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '@clerk/clerk-react';
 import { getApiUrl } from '../../../../config/api';
@@ -12,6 +12,13 @@ import {
 
 interface SessionData {
   id: number | string;
+  status: number;
+  has_feedback?: boolean;
+  user_feedback?: {
+    id: number;
+    rating: number;
+    feedback?: string;
+  } | null;
   consultant: {
     consultant: {
       first_name: string;
@@ -24,10 +31,20 @@ interface SessionData {
   };
 }
 
+const SESSION_STATUS = {
+  COMPLETED: 6,
+} as const;
+
+const getInitial = (name?: string) => {
+  const value = String(name || '').trim();
+  return value ? value.charAt(0).toUpperCase() : 'C';
+};
+
 const ConsultationReview: React.FC = () => {
   const navigate = useNavigate();
   const { getToken } = useAuth();
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
   
   const [session, setSession] = useState<SessionData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,6 +52,7 @@ const ConsultationReview: React.FC = () => {
   const [rating, setRating] = useState(5);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [review, setReview] = useState('');
+  const [readOnlyMode, setReadOnlyMode] = useState(false);
 
   useEffect(() => {
     const fetchSession = async () => {
@@ -43,7 +61,16 @@ const ConsultationReview: React.FC = () => {
         const response = await axios.get(getApiUrl(`/api/consultations/my-sessions/${id}`), {
           headers: { Authorization: `Bearer ${token}` }
         });
-        setSession(response.data || null);
+        const sessionData = response.data || null;
+        setSession(sessionData);
+
+        if (sessionData?.user_feedback) {
+          setRating(Number(sessionData.user_feedback.rating || 5));
+          setReview(String(sessionData.user_feedback.feedback || ''));
+        }
+
+        const requestedView = searchParams.get('mode') === 'view';
+        setReadOnlyMode(Boolean(requestedView && sessionData?.has_feedback));
       } catch (error) {
         console.error('Error fetching session details:', error);
       } finally {
@@ -52,7 +79,7 @@ const ConsultationReview: React.FC = () => {
     };
 
     if (id) fetchSession();
-  }, [id, getToken]);
+  }, [id, getToken, searchParams]);
 
   const tags = [
     "Expert Advice", 
@@ -70,6 +97,7 @@ const ConsultationReview: React.FC = () => {
 
   const handleSubmit = async () => {
     if (!id) return;
+    if (readOnlyMode) return;
     const trimmedReview = review.trim();
     const hasWrittenReview = trimmedReview.length > 0;
     const hasQuickTags = selectedTags.length > 0;
@@ -133,6 +161,27 @@ const ConsultationReview: React.FC = () => {
   }
 
   const consultantName = `${session.consultant.consultant.first_name} ${session.consultant.consultant.last_name}`;
+  const isCompletedSession = Number(session.status) === SESSION_STATUS.COMPLETED;
+
+  if (!isCompletedSession) {
+    return (
+      <div className="min-h-screen bg-[#F9F8F4] flex flex-col items-center justify-center p-4">
+        <h2 className="text-2xl font-bold text-gray-900 mb-4 text-center">
+          Feedback is available after session completion
+        </h2>
+        <p className="text-gray-500 text-sm mb-6 text-center max-w-md">
+          You can submit or view feedback once this consultation is marked as completed.
+        </p>
+        <button
+          type="button"
+          onClick={() => navigate(`/consultation/session/${session.id}`)}
+          className="bg-[#00A859] text-white font-bold px-5 py-2.5 rounded-lg hover:bg-[#00904C]"
+        >
+          Back to Session
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F9F8F4] font-sans text-slate-800 p-4 md:p-8">
@@ -147,13 +196,19 @@ const ConsultationReview: React.FC = () => {
       <main className="max-w-3xl mx-auto flex flex-col items-center">
         {/* Profile Section */}
         <div className="relative mb-6">
-          <div className="w-24 h-24 rounded-full border-4 border-white shadow-md overflow-hidden bg-slate-200">
-            <img 
-              src={session.consultant.consultant.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${session.consultant.consultant.first_name}`} 
-              alt={consultantName}
-              className="w-full h-full object-cover"
-            />
-          </div>
+          {session.consultant.consultant.avatar ? (
+            <div className="w-24 h-24 rounded-full border-4 border-white shadow-md overflow-hidden bg-slate-200">
+              <img
+                src={session.consultant.consultant.avatar}
+                alt={consultantName}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          ) : (
+            <div className="w-24 h-24 rounded-full border-4 border-white shadow-md bg-emerald-100 text-emerald-700 flex items-center justify-center text-3xl font-bold">
+              {getInitial(session.consultant.consultant.first_name)}
+            </div>
+          )}
           {/* Badge Icon */}
           <div className="absolute bottom-1 right-1 bg-[#00A859] rounded-full p-1.5 border-2 border-white shadow-sm flex items-center justify-center">
             <CheckCircle2 className="w-3.5 h-3.5 text-white" />
@@ -161,7 +216,7 @@ const ConsultationReview: React.FC = () => {
         </div>
 
         <h1 className="text-2xl md:text-3xl font-bold mb-3 text-center text-gray-900">
-          Rate Your Consultation with {consultantName}
+          {readOnlyMode ? 'Your Consultation Feedback for' : 'Rate Your Consultation with'} {consultantName}
         </h1>
         <p className="text-gray-500 max-w-md mx-auto text-sm text-center leading-relaxed mb-10">
           Your feedback helps {session.consultant.consultant.first_name} improve and assists other mentees in finding the right mentor for their career journey.
@@ -179,8 +234,10 @@ const ConsultationReview: React.FC = () => {
               {[1, 2, 3, 4, 5].map((star) => (
                 <button 
                   key={star} 
+                  type="button"
                   onClick={() => setRating(star)}
-                  className="transition-all transform active:scale-90 hover:scale-110"
+                  disabled={readOnlyMode}
+                  className={`transition-all transform active:scale-90 hover:scale-110 ${readOnlyMode ? 'cursor-default' : ''}`}
                 >
                   <Star 
                     className={`w-12 h-12 transition-colors ${star <= rating ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-gray-200'}`} 
@@ -202,7 +259,9 @@ const ConsultationReview: React.FC = () => {
                 return (
                   <button
                     key={tag}
+                    type="button"
                     onClick={() => toggleTag(tag)}
+                    disabled={readOnlyMode}
                     className={`px-6 py-3 rounded-full text-xs font-bold border-2 transition-all ${
                       isSelected 
                         ? 'bg-[#EBF7EF] border-[#00A859] text-[#00A859]' 
@@ -226,6 +285,7 @@ const ConsultationReview: React.FC = () => {
               placeholder={`Share your experience working with ${session.consultant.consultant.first_name}. What was most helpful?`}
               value={review}
               onChange={(e) => setReview(e.target.value)}
+              readOnly={readOnlyMode}
             />
             <div className="flex justify-between mt-3 px-1">
               <p className="text-[10px] text-gray-400 font-medium">
@@ -238,18 +298,29 @@ const ConsultationReview: React.FC = () => {
           </div>
 
           {/* Submit Button */}
-          <button 
-            onClick={handleSubmit}
-            disabled={submitting || (review.trim().length === 0 && selectedTags.length === 0)}
-            className="w-full bg-[#00A859] hover:bg-[#00904C] text-white font-bold py-4 rounded-xl transition-all shadow-lg shadow-green-100 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {submitting ? (
-              <>
-                <Loader2 size={20} className="animate-spin" />
-                Submitting Review...
-              </>
-            ) : 'Submit Review'}
-          </button>
+          {readOnlyMode ? (
+            <button
+              type="button"
+              onClick={() => setReadOnlyMode(false)}
+              className="w-full bg-white border-2 border-[#00A859] text-[#00A859] font-bold py-4 rounded-xl transition-all"
+            >
+              Edit Feedback
+            </button>
+          ) : (
+            <button 
+              type="button"
+              onClick={handleSubmit}
+              disabled={submitting || (review.trim().length === 0 && selectedTags.length === 0)}
+              className="w-full bg-[#00A859] hover:bg-[#00904C] text-white font-bold py-4 rounded-xl transition-all shadow-lg shadow-green-100 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 size={20} className="animate-spin" />
+                  Submitting Review...
+                </>
+              ) : session.has_feedback ? 'Update Review' : 'Submit Review'}
+            </button>
+          )}
         </div>
 
         {/* Footer Disclaimer */}
