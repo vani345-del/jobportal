@@ -295,37 +295,28 @@ export default function ConsultantEarnings() {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-[#F3F1E4] font-sans text-gray-800">
+            <div className="min-h-screen bg-[#EEF4ED]">
                 <DashboardNavbar />
-                <div className="h-[70vh] flex items-center justify-center">
-                    <Loader2 className="w-10 h-10 animate-spin text-[#0A8F63]" />
-                </div>
+                <main className="mx-auto w-full max-w-300 px-4 py-6 sm:px-6 lg:px-8">
+                    <div className="h-40 rounded-xl border border-[#E6EADF] bg-white shadow-sm flex items-center justify-center text-slate-500">
+                        Loading earnings...
+                    </div>
+                </main>
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-[#F3F1E4] pb-10 font-sans text-gray-800">
+        <div className="min-h-screen bg-[#EEF4ED]">
             <DashboardNavbar />
-
-            <main className="max-w-335 mx-auto px-4 sm:px-6 lg:px-8 pt-7">
-                <div className="flex items-start justify-between gap-4 mb-4">
-                    <div>
-                        <h1 className="text-3xl font-bold text-slate-900">Earnings and Referral Program</h1>
-                        <p className="text-sm text-slate-500 mt-1">Track your income and grow your network</p>
-                    </div>
-                    <span className="inline-flex items-center rounded-full px-3 py-1 text-[10px] font-bold tracking-wide uppercase bg-emerald-100 text-emerald-700 border border-emerald-200 h-fit mt-1">
-                        Live Sync Active
-                    </span>
-                </div>
-
+            <main className="mx-auto w-full max-w-300 px-4 py-6 sm:px-6 lg:px-8">
                 <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-5">
                     <div className="bg-white rounded-xl p-4 border border-[#E8ECE4] shadow-sm min-h-29.5">
                         <div className="flex items-center justify-between h-full">
                             <div>
-                                <p className="text-sm text-slate-500">Available Balance</p>
+                                <p className="text-sm text-emerald-600 font-semibold">Available Balance</p>
                                 <p className="text-[40px] leading-none font-bold text-slate-800 mt-1">${availableBalance.toFixed(0)}</p>
-                                <p className="text-[11px] text-emerald-600 mt-1">+22% | vs last month</p>
+                                <p className="text-[11px] text-slate-500 mt-1">Ready to withdraw</p>
                             </div>
                             <div className="w-11 h-11 rounded-full bg-emerald-600 text-white inline-flex items-center justify-center shrink-0">
                                 <Wallet className="w-5 h-5" />
@@ -336,7 +327,7 @@ export default function ConsultantEarnings() {
                     <div className="bg-white rounded-xl p-4 border border-[#E8ECE4] shadow-sm min-h-29.5">
                         <div className="flex items-center justify-between h-full">
                             <div>
-                                <p className="text-sm text-blue-600 font-semibold">Total Earned</p>
+                                <p className="text-sm text-sky-600 font-semibold">Total Earned</p>
                                 <p className="text-[40px] leading-none font-bold text-slate-800 mt-1">${totalEarned.toFixed(0)}</p>
                                 <p className="text-[11px] text-slate-500 mt-1">For All Time</p>
                             </div>
@@ -373,152 +364,153 @@ export default function ConsultantEarnings() {
                     </div>
                 </section>
 
-                <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 mb-4">
-                    <div className="lg:col-span-8 rounded-xl border border-[#C7EAD8] px-6 py-3" style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #CCFFEF 100%)' }}>
-                        <div className="flex items-center justify-between gap-4">
-                            <div>
-                                <h2 className="text-2xl font-bold text-slate-800">Ready to withdraw?</h2>
-                                <p className="text-base text-slate-700 mt-1 leading-tight">You have ${availableBalance.toFixed(0)} available for withdrawal</p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setModalOpen(true)}
-                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm shrink-0"
-                            >
-                                <Wallet className="w-4 h-4" /> Withdraw Now
-                            </button>
-                        </div>
-                    </div>
-
-                    <aside className="lg:col-span-4 rounded-xl border border-[#C7EAD8] p-4" style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #CCFFEF 100%)' }}>
-                        <div className="flex items-start gap-3">
-                            <div className="w-11 h-11 rounded-xl bg-white border border-emerald-200 inline-flex items-center justify-center shrink-0 overflow-hidden">
-                                <img
-                                    src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775816249/present_17284188_1_szx92t.png"
-                                    alt="Referral gift"
-                                    className="w-8 h-8 object-contain"
-                                />
-                            </div>
-                            <div>
-                                <h3 className="text-2xl font-bold text-slate-800">Your Referral Code</h3>
-                                <p className="text-xs text-slate-500 mt-1">Share & earn $75 per referral</p>
-                            </div>
-                        </div>
-
-                        <div className="mt-3 rounded-lg bg-white border border-emerald-300 px-3 py-2 flex items-center justify-between">
-                            <span className="font-semibold text-sm text-slate-700">{referralCode || 'Generating...'}</span>
-                            <button type="button" onClick={copyReferralCode} className="text-slate-500 hover:text-slate-700">
-                                <Copy className="w-4 h-4" />
-                            </button>
-                        </div>
-
-                        <button
-                            type="button"
-                            onClick={copyReferralLink}
-                            className="mt-2 w-full rounded-lg bg-white border border-emerald-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-emerald-50 inline-flex items-center justify-center gap-2"
-                        >
-                            Copy Referral Link <Share2 className="w-4 h-4" />
-                        </button>
-                    </aside>
-                </section>
-
                 <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-                    <div className="lg:col-span-8 bg-white rounded-xl border border-[#E6EADF] shadow-sm overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead className="bg-[#F8FAF7] text-[10px] uppercase tracking-wide text-slate-400">
-                                    <tr>
-                                        <th className="px-5 py-3 text-left">Job Details</th>
-                                        <th className="px-5 py-3 text-left">Posted</th>
-                                        <th className="px-5 py-3 text-left">Topic Consulted</th>
-                                        <th className="px-5 py-3 text-right">Activity</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-[#EEF1EA]">
-                                    {activityRows.slice(0, activityLimit).length === 0 ? (
-                                        <tr>
-                                            <td colSpan={4} className="px-5 py-10 text-center text-slate-400">
-                                                No activity to show yet.
-                                            </td>
-                                        </tr>
-                                    ) : (
-                                        activityRows.slice(0, activityLimit).map((row) => (
-                                            <tr key={row.id}>
-                                                <td className="px-5 py-3">
-                                                    <p className="font-semibold text-slate-800">{row.title}</p>
-                                                    <p className="text-xs text-slate-500">{row.subtitle}</p>
-                                                </td>
-                                                <td className="px-5 py-3 text-slate-600">
-                                                    {formatUtcToLocal(row.postedOn, { format: 'MMM D, YY', fallback: '-' })}
-                                                </td>
-                                                <td className="px-5 py-3">
-                                                    <span className={`inline-flex px-3 py-1 rounded-full text-[11px] font-medium ${row.topic === 'Referral' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>
-                                                        {row.topic}
-                                                    </span>
-                                                </td>
-                                                <td className="px-5 py-3 text-right font-semibold text-emerald-600">
-                                                    ${Number(row.amount || 0).toFixed(2)}
-                                                </td>
-                                            </tr>
-                                        ))
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-
-                        {activityRows.length > activityLimit && (
-                            <div className="px-5 py-4 border-t border-[#EEF1EA] flex justify-center">
+                    <div className="lg:col-span-8 space-y-3.5">
+                        <div className="h-26 rounded-xl border border-[#C7EAD8] px-6 py-2.5 flex items-center" style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #CCFFEF 100%)' }}>
+                            <div className="w-full flex items-center justify-between gap-4">
+                                <div>
+                                    <h2 className="text-2xl leading-tight font-bold text-slate-800">Ready to withdraw?</h2>
+                                    <p className="text-base text-slate-700 mt-1 leading-tight">You have ${availableBalance.toFixed(0)} available for withdrawal</p>
+                                </div>
                                 <button
                                     type="button"
-                                    onClick={() => setActivityLimit((prev) => prev + 6)}
-                                    className="px-8 h-11 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                                    onClick={() => setModalOpen(true)}
+                                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm shrink-0"
                                 >
-                                    Load More
+                                    <Wallet className="w-4 h-4" /> Withdraw Now
                                 </button>
                             </div>
-                        )}
+                        </div>
+
+                        <div className="bg-white rounded-xl border border-[#E6EADF] shadow-sm overflow-hidden">
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <thead className="bg-[#F8FAF7] text-[10px] uppercase tracking-wide text-slate-400">
+                                        <tr>
+                                            <th className="px-5 py-3 text-left">Job Details</th>
+                                            <th className="px-5 py-3 text-left">Posted</th>
+                                            <th className="px-5 py-3 text-left">Topic Consulted</th>
+                                            <th className="px-5 py-3 text-right">Activity</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[#EEF1EA]">
+                                        {activityRows.slice(0, activityLimit).length === 0 ? (
+                                            <tr>
+                                                <td colSpan={4} className="px-5 py-10 text-center text-slate-400">
+                                                    No activity to show yet.
+                                                </td>
+                                            </tr>
+                                        ) : (
+                                            activityRows.slice(0, activityLimit).map((row) => (
+                                                <tr key={row.id}>
+                                                    <td className="px-5 py-3">
+                                                        <p className="font-semibold text-slate-800">{row.title}</p>
+                                                        <p className="text-xs text-slate-500">{row.subtitle}</p>
+                                                    </td>
+                                                    <td className="px-5 py-3 text-slate-600">
+                                                        {formatUtcToLocal(row.postedOn, { format: 'MMM D, YY', fallback: '-' })}
+                                                    </td>
+                                                    <td className="px-5 py-3">
+                                                        <span className={`inline-flex px-3 py-1 rounded-full text-[11px] font-medium ${row.topic === 'Referral' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>
+                                                            {row.topic}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-5 py-3 text-right font-semibold text-emerald-600">
+                                                        ${Number(row.amount || 0).toFixed(2)}
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {activityRows.length > activityLimit && (
+                                <div className="px-5 py-4 border-t border-[#EEF1EA] flex justify-center">
+                                    <button
+                                        type="button"
+                                        onClick={() => setActivityLimit((prev) => prev + 6)}
+                                        className="px-8 h-11 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                                    >
+                                        Load More
+                                    </button>
+                                </div>
+                            )}
+                        </div>
                     </div>
 
-                    <aside className="lg:col-span-4 space-y-4">
-                        <div className="bg-white rounded-xl border border-[#E6EADF] shadow-sm p-4">
-                            <div className="flex items-center justify-between mb-1">
-                                <h3 className="text-xl font-bold text-slate-800">Your Referrals</h3>
-                                <span className="text-3xl leading-none font-bold text-emerald-600">{referralProgress.toFixed(0)}%</span>
+                    <div className="lg:col-span-4 space-y-4">
+                        <aside className="rounded-xl border border-[#C7EAD8] p-4" style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #CCFFEF 100%)' }}>
+                            <div className="flex items-start gap-3">
+                                <div className="w-11 h-11 rounded-xl bg-white border border-emerald-200 inline-flex items-center justify-center shrink-0 overflow-hidden">
+                                    <img
+                                        src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775816249/present_17284188_1_szx92t.png"
+                                        alt="Referral gift"
+                                        className="w-8 h-8 object-contain"
+                                    />
+                                </div>
+                                <div>
+                                    <h3 className="text-2xl font-bold text-slate-800">Your Referral Code</h3>
+                                    <p className="text-xs text-slate-500 mt-1">Share & earn $75 per referral</p>
+                                </div>
                             </div>
-                            <p className="text-xs text-slate-500 mb-3">{Number(referralAnalytics.activeReferrals || 0)} of 10 referrals</p>
-                            <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden mb-2">
-                                <div className="h-full bg-emerald-500" style={{ width: `${referralProgress}%` }} />
-                            </div>
-                            <p className="text-[11px] text-slate-500">Reach 10 referrals to unlock consultant bonus status.</p>
 
-                            <div className="mt-3 space-y-3">
-                                {referralHistory.slice(0, 3).map((item) => {
-                                    const fullName = `${item.referred_user?.first_name || ''} ${item.referred_user?.last_name || ''}`.trim() || item.referred_user?.email || 'Referral';
-                                    return (
-                                        <div key={item.id} className="flex items-start justify-between border-t border-[#EEF1EA] pt-3">
-                                            <div>
-                                                <p className="font-medium text-slate-800">{fullName}</p>
-                                                <p className="text-xs text-slate-500">
-                                                    {formatUtcToLocal(item.created_on, { format: 'MMM D, YYYY', fallback: '-' })}
-                                                </p>
-                                            </div>
-                                            <div className="text-right">
-                                                <span className={`inline-flex px-2 py-0.5 text-[10px] rounded-full ${item.status === 'active' || item.status === 'Subscribed' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
-                                                    {item.status === 'Subscribed' ? 'Active' : item.status}
-                                                </span>
-                                                <p className="text-sm font-semibold text-slate-700 mt-1">${Number(item.commission_amount || 0).toFixed(2)}</p>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                                {referralHistory.length === 0 && (
-                                    <p className="text-sm text-slate-500">No referral activity yet.</p>
-                                )}
+                            <div className="mt-3 rounded-lg bg-white border border-emerald-300 px-3 py-2 flex items-center justify-between">
+                                <span className="font-semibold text-sm text-slate-700">{referralCode || 'Generating...'}</span>
+                                <button type="button" onClick={copyReferralCode} className="text-slate-500 hover:text-slate-700">
+                                    <Copy className="w-4 h-4" />
+                                </button>
                             </div>
-                        </div>
-                    </aside>
+
+                            <button
+                                type="button"
+                                onClick={copyReferralLink}
+                                className="mt-2 w-full rounded-lg bg-white border border-emerald-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-emerald-50 inline-flex items-center justify-center gap-2"
+                            >
+                                Copy Referral Link <Share2 className="w-4 h-4" />
+                            </button>
+                        </aside>
+
+                        <aside className="space-y-4">
+                            <div className="bg-white rounded-xl border border-[#E6EADF] shadow-sm p-4">
+                                <div className="flex items-center justify-between mb-1">
+                                    <h3 className="text-xl font-bold text-slate-800">Your Referrals</h3>
+                                    <span className="text-3xl leading-none font-bold text-emerald-600">{referralProgress.toFixed(0)}%</span>
+                                </div>
+                                <p className="text-xs text-slate-500 mb-3">{Number(referralAnalytics.activeReferrals || 0)} of 10 referrals</p>
+                                <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden mb-2">
+                                    <div className="h-full bg-emerald-500" style={{ width: `${referralProgress}%` }} />
+                                </div>
+                                <p className="text-[11px] text-slate-500">Reach 10 referrals to unlock consultant bonus status.</p>
+
+                                <div className="mt-3 space-y-3">
+                                    {referralHistory.slice(0, 3).map((item) => {
+                                        const fullName = `${item.referred_user?.first_name || ''} ${item.referred_user?.last_name || ''}`.trim() || item.referred_user?.email || 'Referral';
+                                        return (
+                                            <div key={item.id} className="flex items-start justify-between border-t border-[#EEF1EA] pt-3">
+                                                <div>
+                                                    <p className="font-medium text-slate-800">{fullName}</p>
+                                                    <p className="text-xs text-slate-500">
+                                                        {formatUtcToLocal(item.created_on, { format: 'MMM D, YYYY', fallback: '-' })}
+                                                    </p>
+                                                </div>
+                                                <div className="text-right">
+                                                    <span className={`inline-flex px-2 py-0.5 text-[10px] rounded-full ${item.status === 'active' || item.status === 'Subscribed' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                                                        {item.status === 'Subscribed' ? 'Active' : item.status}
+                                                    </span>
+                                                    <p className="text-sm font-semibold text-slate-700 mt-1">${Number(item.commission_amount || 0).toFixed(2)}</p>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                    {referralHistory.length === 0 && (
+                                        <p className="text-sm text-slate-500">No referral activity yet.</p>
+                                    )}
+                                </div>
+                            </div>
+                        </aside>
+                    </div>
                 </section>
-
             </main>
 
             {modalOpen && (
