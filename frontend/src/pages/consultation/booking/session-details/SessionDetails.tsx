@@ -13,7 +13,7 @@ import {
 import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "@clerk/clerk-react";
-import { getApiUrl } from "../../../../config/api";
+import { API_ENDPOINTS, getApiUrl } from "../../../../config/api";
 import DashboardNavbar from "../../../../components/layout/DashboardNavbar";
 import dayjs from "dayjs";
 import {
@@ -21,6 +21,7 @@ import {
   getViewerTimeZone,
   parseUtcTimestamp,
 } from '../../../../lib/dateTime';
+import { useToast } from '../../../../context/ToastContext';
 
 // --- Types ---
 type ModalType = "none" | "reschedule" | "cancel";
@@ -76,6 +77,7 @@ const formatSlotRange = (startIso?: string, endIso?: string) => {
 };
 
 const viewerTimeZone = getViewerTimeZone('UTC');
+const PANDA_IMAGE_URL = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1775272557/articles/post-1775272554461-1775272554461.png';
 
 interface SessionData {
   id: number;
@@ -126,6 +128,7 @@ const RescheduleModal = ({
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedSlot, setSelectedSlot] = useState<any>(null);
   const { getToken } = useAuth();
+  const { showToast } = useToast();
 
   useEffect(() => {
     if (consultantId && serviceId) {
@@ -210,22 +213,26 @@ const RescheduleModal = ({
 
   const handleConfirm = async () => {
     if (!selectedSlot) {
-      alert("Please select a time slot.");
+      showToast('Please select a time slot.', 'error');
       return;
     }
     try {
       setLoading(true);
       const token = await getToken();
-      await axios.patch(
-        getApiUrl(`/api/consultations/my-sessions/${sessionId}/reschedule-request`),
-        { scheduled_at: selectedSlot.start_time },
-        { headers: { Authorization: `Bearer ${token}` } }
+      await axios.post(
+        getApiUrl(API_ENDPOINTS.consultations.userReschedule),
+        {
+          consultation_booking_id: sessionId,
+          scheduled_at: selectedSlot.start_time,
+        },
+        { headers: { Authorization: `Bearer ${token}` } },
       );
+      showToast('Reschedule successful', 'success');
       onSuccess();
       onClose();
     } catch (err) {
       console.error("Failed to request reschedule", err);
-      alert("Failed to request reschedule. Please try again.");
+      showToast('Failed to reschedule session. Please try again.', 'error');
     } finally {
       setLoading(false);
     }
@@ -239,7 +246,7 @@ const RescheduleModal = ({
         </button>
         <h2 className="text-xl font-bold text-gray-900 mb-1">Select New Slot</h2>
         <p className="text-gray-500 text-xs mb-6">
-          Pick a new time for your consultation. The consultant will need to approve this.
+          Pick a new time for your consultation.
         </p>
         
         {fetchingSlots ? (
@@ -338,22 +345,34 @@ const CancelModal = ({
 }) => {
   const [loading, setLoading] = useState(false);
   const [reason, setReason] = useState("");
+  const [submitted, setSubmitted] = useState(false);
   const { getToken } = useAuth();
+  const { showToast } = useToast();
 
   const handleConfirm = async () => {
+    const normalizedReason = reason.trim();
+    if (!normalizedReason) {
+      showToast('Reason is required to request a refund.', 'error');
+      return;
+    }
+
     try {
       setLoading(true);
       const token = await getToken();
-      await axios.patch(
-        getApiUrl(`/api/consultations/my-sessions/${sessionId}/cancel`),
-        {},
-        { params: { reason }, headers: { Authorization: `Bearer ${token}` } }
+      await axios.post(
+        getApiUrl(API_ENDPOINTS.consultations.userRequestRefund),
+        {
+          consultation_booking_id: sessionId,
+          refund_reason: normalizedReason,
+        },
+        { headers: { Authorization: `Bearer ${token}` } },
       );
+      setSubmitted(true);
+      showToast('Refund request submitted', 'success');
       onSuccess();
-      onClose();
     } catch (err) {
-      console.error("Failed to cancel", err);
-      alert("Failed to cancel session.");
+      console.error('Failed to request refund', err);
+      showToast('Failed to submit refund request.', 'error');
     } finally {
       setLoading(false);
     }
@@ -362,39 +381,56 @@ const CancelModal = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
       <div className="bg-white rounded-[32px] p-8 max-w-lg w-full shadow-2xl relative">
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600" disabled={loading}>
           <X size={20} />
         </button>
-        <h2 className="text-xl font-bold text-gray-900 mb-2">Cancel Consultation</h2>
-        <p className="text-gray-500 text-sm mb-8">
-          Are you sure you want to cancel this session?
-        </p>
 
-        <div className="mb-6">
-          <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
-            Reason (Optional)
-          </label>
-          <textarea
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Help us understand why..."
-            className="w-full h-24 bg-gray-50 border border-gray-100 rounded-xl p-4 text-sm outline-none focus:border-red-500 resize-none"
-          />
-        </div>
+        {!submitted ? (
+          <>
+            <h2 className="text-xl font-bold text-gray-900 mb-2">Cancel Consultation</h2>
+            <p className="text-gray-500 text-sm mb-8">
+              Submit a refund request for this cancellation. A reason is required.
+            </p>
 
-        <div className="grid grid-cols-2 gap-4">
-          <button onClick={onClose} className="bg-gray-100 text-gray-800 py-3 rounded-xl font-bold hover:bg-gray-200 transition-colors">
-            Go Back
-          </button>
-          <button
-            onClick={handleConfirm}
-            disabled={loading}
-            className="bg-red-600 text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-red-700 transition-all shadow-lg shadow-red-100"
-          >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            Confirm Cancel
-          </button>
-        </div>
+            <div className="mb-6">
+              <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
+                Reason*
+              </label>
+              <textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Explain why you need a refund"
+                className="w-full h-24 bg-gray-50 border border-gray-100 rounded-xl p-4 text-sm outline-none focus:border-red-500 resize-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <button onClick={onClose} className="bg-gray-100 text-gray-800 py-3 rounded-xl font-bold hover:bg-gray-200 transition-colors" disabled={loading}>
+                Go Back
+              </button>
+              <button
+                onClick={handleConfirm}
+                disabled={loading || !reason.trim()}
+                className="bg-red-600 text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-red-700 transition-all shadow-lg shadow-red-100 disabled:opacity-60"
+              >
+                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                Request Refund
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="text-center py-4">
+            <img src={PANDA_IMAGE_URL} alt="CareerPanda" className="w-24 h-24 mx-auto object-contain" />
+            <h3 className="text-lg font-bold text-gray-900 mt-2">Refund request submitted</h3>
+            <p className="text-sm text-gray-500 mt-2 mb-6">Admin will review your request within 1-2 days.</p>
+            <button
+              onClick={onClose}
+              className="bg-[#00A859] text-white px-6 py-2.5 rounded-xl font-semibold hover:bg-[#00904C] transition-colors"
+            >
+              Close
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -493,7 +529,10 @@ export default function SessionDetails() {
                     </div>
                     <div className={`absolute -bottom-2 left-1/2 -translate-x-1/2 text-white text-[10px] font-bold px-4 py-1.5 rounded-lg shadow-md whitespace-nowrap border-2 border-white z-10 ${
                       session.status === ConsultationStatus.CANCELLED ? "bg-red-500" : 
-                      session.status === ConsultationStatus.RESCHEDULE_REQUESTED ? "bg-amber-500" : "bg-[#00A859]"
+                      session.status === ConsultationStatus.RESCHEDULE_REQUESTED ||
+                      session.status === ConsultationStatus.REFUND_REQUESTED
+                        ? "bg-amber-500"
+                        : "bg-[#00A859]"
                     }`}>
                       {ConsultationStatusLabels[session.status] || "CONFIRMED"}
                     </div>
@@ -534,7 +573,8 @@ export default function SessionDetails() {
                     </div>
 
                     <div className="mt-6 flex items-center gap-4">
-                      {session.status === ConsultationStatus.ACCEPTED && (
+                      {(session.status === ConsultationStatus.ACCEPTED ||
+                        session.status === ConsultationStatus.RESCHEDULED) && (
                         <>
                           {session.meeting_link ? (
                             <a
@@ -554,7 +594,7 @@ export default function SessionDetails() {
                             onClick={() => setActiveModal("reschedule")}
                             className="bg-[#EDF1F5] hover:bg-[#E2E8F0] text-[#1a1a1a] px-8 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-colors"
                           >
-                            <RefreshCcw className="w-4 h-4" /> Request Reschedule
+                            <RefreshCcw className="w-4 h-4" /> Reschedule
                           </button>
                           <button
                             onClick={() => setActiveModal("cancel")}
@@ -587,6 +627,13 @@ export default function SessionDetails() {
                         <div className="flex items-center gap-3 bg-amber-50 text-amber-700 px-6 py-3 rounded-xl border border-amber-100 font-bold w-full">
                           <Info className="w-4 h-4 shrink-0" />
                           Reschedule request sent. Awaiting consultant's response.
+                        </div>
+                      )}
+
+                      {session.status === ConsultationStatus.REFUND_REQUESTED && (
+                        <div className="flex items-center gap-3 bg-amber-50 text-amber-700 px-6 py-3 rounded-xl border border-amber-100 font-bold w-full">
+                          <Info className="w-4 h-4 shrink-0" />
+                          Refund request submitted. Admin will review your request within 1-2 days.
                         </div>
                       )}
 

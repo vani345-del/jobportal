@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { getApiUrl } from '../../../../config/api';
+import { API_ENDPOINTS, getApiUrl } from '../../../../config/api';
 import {
   Search,
   ChevronDown,
@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import { formatUtcToLocal, parseUtcTimestamp } from '../../../../lib/dateTime';
+import { useToast } from '../../../../context/ToastContext';
 
 import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 
@@ -82,6 +83,7 @@ function ServiceCardIcon({
 export default function ConsultantList() {
   const navigate = useNavigate();
   const { getToken } = useAuth();
+  const { showToast } = useToast();
   const [consultants, setConsultants] = useState<any[]>([]);
   const [topMentors, setTopMentors] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
@@ -127,7 +129,7 @@ export default function ConsultantList() {
         try {
           const token = await getToken();
           if (token) {
-            const sessionsResponse = await axios.get(getApiUrl('/api/consultations/my-sessions'), {
+            const sessionsResponse = await axios.get(getApiUrl(API_ENDPOINTS.consultations.userSessions), {
                headers: { Authorization: `Bearer ${token}` }
             });
             setMySessions(sessionsResponse.data);
@@ -178,6 +180,7 @@ export default function ConsultantList() {
      RESCHEDULED: 5,
      COMPLETED: 6,
      REFUND_REQUESTED: 7,
+      RESCHEDULE_REQUESTED: 8,
   };
 
   const toUtcMs = (value: unknown) => parseUtcTimestamp(value)?.valueOf() ?? Number.NaN;
@@ -187,7 +190,12 @@ export default function ConsultantList() {
   const upcomingSessions = mySessions.filter(s => 
     (s.status === STATUS.ACCEPTED || s.status === STATUS.RESCHEDULED) && toUtcMs(s.scheduled_at) >= nowMs
   );
-  const pendingSessions = mySessions.filter(s => s.status === STATUS.PENDING);
+  const pendingSessions = mySessions.filter(
+    (s) =>
+      s.status === STATUS.PENDING ||
+      s.status === STATUS.REFUND_REQUESTED ||
+      s.status === STATUS.RESCHEDULE_REQUESTED,
+  );
   const completedSessions = mySessions.filter(s => s.status === STATUS.COMPLETED);
   const pastSessions = mySessions.filter(s => 
     s.status === STATUS.COMPLETED || s.status === STATUS.CANCELLED || toUtcMs(s.scheduled_at) < nowMs
@@ -209,23 +217,74 @@ export default function ConsultantList() {
 
 
   const [openPopoverId, setOpenPopoverId] = useState<number | null>(null);
+  const [refundSession, setRefundSession] = useState<any | null>(null);
+  const [refundReason, setRefundReason] = useState('');
+  const [requestingRefund, setRequestingRefund] = useState(false);
+  const [refundSubmitted, setRefundSubmitted] = useState(false);
 
   const handleReschedule = (sessionId: number) => {
     navigate(`/consultation/session/${sessionId}?action=reschedule`);
   };
 
-  const handleCancel = async (sessionId: number) => {
-    if (!window.confirm("Are you sure you want to cancel this session?")) return;
+  const openRefundRequestModal = (session: any) => {
+    setRefundSession(session);
+    setRefundReason('');
+    setRefundSubmitted(false);
+    setRequestingRefund(false);
+    setOpenPopoverId(null);
+  };
+
+  const closeRefundRequestModal = () => {
+    if (requestingRefund) return;
+    setRefundSession(null);
+    setRefundReason('');
+    setRefundSubmitted(false);
+  };
+
+  const submitRefundRequest = async () => {
+    if (!refundSession?.id) {
+      return;
+    }
+
+    const normalizedReason = refundReason.trim();
+    if (!normalizedReason) {
+      showToast('Please enter a reason before requesting refund.', 'error');
+      return;
+    }
+
     try {
+      setRequestingRefund(true);
       const token = await getToken();
-      await axios.patch(getApiUrl(`/api/consultations/my-sessions/${sessionId}/cancel`), {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      alert("Session cancelled.");
-      window.location.reload();
+      await axios.post(
+        getApiUrl(API_ENDPOINTS.consultations.userRequestRefund),
+        {
+          consultation_booking_id: refundSession.id,
+          refund_reason: normalizedReason,
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      setMySessions((prev) =>
+        prev.map((session) =>
+          session.id === refundSession.id
+            ? {
+                ...session,
+                status: STATUS.REFUND_REQUESTED,
+                cancelled_reason: normalizedReason,
+              }
+            : session,
+        ),
+      );
+
+      setRefundSubmitted(true);
+      showToast('Refund request submitted', 'success');
     } catch (err) {
-      console.error("Failed to cancel session", err);
-      alert("Failed to cancel session.");
+      console.error('Failed to request refund', err);
+      showToast('Failed to submit refund request.', 'error');
+    } finally {
+      setRequestingRefund(false);
     }
   };
 
@@ -236,6 +295,82 @@ export default function ConsultantList() {
       {/* Popover Backdrop to close when clicking outside */}
       {openPopoverId && (
         <div className="fixed inset-0 z-40" onClick={() => setOpenPopoverId(null)} />
+      )}
+
+      {refundSession && (
+        <div
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] p-4 flex items-center justify-center"
+          onClick={closeRefundRequestModal}
+        >
+          <div
+            className="w-full max-w-[520px] rounded-3xl bg-white shadow-2xl border border-gray-100 p-6 sm:p-7"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {!refundSubmitted ? (
+              <>
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-2xl font-bold text-gray-900">Cancel + Request Refund</h2>
+                  <button
+                    onClick={closeRefundRequestModal}
+                    disabled={requestingRefund}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+
+                <p className="text-sm text-gray-500 mb-5">
+                  Tell us why you need to cancel this consultation. This reason is required and will be reviewed by admin.
+                </p>
+
+                <label className="block text-[11px] font-bold uppercase tracking-wide text-gray-400 mb-2">
+                  Reason*
+                </label>
+                <textarea
+                  value={refundReason}
+                  onChange={(event) => setRefundReason(event.target.value)}
+                  placeholder="Please provide your cancellation and refund reason"
+                  className="w-full h-32 rounded-2xl border border-gray-200 p-4 text-sm outline-none focus:border-[#00A859] focus:ring-2 focus:ring-[#00A859]/10 resize-none"
+                />
+
+                <div className="mt-6 grid grid-cols-2 gap-3">
+                  <button
+                    onClick={closeRefundRequestModal}
+                    disabled={requestingRefund}
+                    className="rounded-xl border border-gray-200 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                  >
+                    Go Back
+                  </button>
+                  <button
+                    onClick={submitRefundRequest}
+                    disabled={requestingRefund || !refundReason.trim()}
+                    className="rounded-xl bg-[#00A859] py-3 text-sm font-semibold text-white hover:bg-[#00904C] disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {requestingRefund ? 'Submitting...' : 'Request Refund'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="text-center py-2">
+                <img
+                  src={PANDA_IMAGE_URL}
+                  alt="CareerPanda"
+                  className="w-28 h-28 mx-auto object-contain"
+                />
+                <h3 className="text-xl font-bold text-gray-900 mt-2 mb-2">Refund request submitted</h3>
+                <p className="text-sm text-gray-500 mb-6">
+                  Admin will review your request within 1–2 days.
+                </p>
+                <button
+                  onClick={closeRefundRequestModal}
+                  className="inline-flex items-center justify-center rounded-xl bg-[#00A859] px-7 py-3 text-sm font-semibold text-white hover:bg-[#00904C]"
+                >
+                  Close
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       <main className="max-w-[1440px] mx-auto px-6 py-8">
@@ -355,7 +490,7 @@ export default function ConsultantList() {
                       <div className="relative">
                         <button 
                           onClick={(e) => { e.stopPropagation(); setOpenPopoverId(openPopoverId === session.id ? null : session.id); }}
-                          className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 hidden sm:block"
+                          className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100"
                         >
                           <MoreVertical size={20} />
                         </button>
@@ -373,7 +508,7 @@ export default function ConsultantList() {
                               Reschedule
                             </button>
                             <button 
-                              onClick={() => { handleCancel(session.id); setOpenPopoverId(null); }}
+                              onClick={() => openRefundRequestModal(session)}
                               className="w-full text-left px-4 py-3 hover:bg-red-50 text-red-600 flex items-center gap-2"
                             >
                               <X size={16} />

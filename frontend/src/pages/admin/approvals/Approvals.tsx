@@ -1,595 +1,935 @@
-﻿import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@clerk/clerk-react';
 import axios from 'axios';
-import { API_BASE_URL } from '../../../config/api';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Ban,
+  CheckCircle2,
+  ChevronDown,
+  Clock3,
+  Eye,
+  Filter,
+  Loader2,
+  RefreshCcw,
+  Search,
+  X,
+} from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import { API_ENDPOINTS, getApiUrl } from '../../../config/api';
 import { useToast } from '../../../context/ToastContext';
-import { parseUtcTimestamp } from '../../../lib/dateTime';
+import { formatUtcToLocal, parseUtcTimestamp } from '../../../lib/dateTime';
 
-type AppStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
-type PriorityFilter = 'High' | 'Medium' | 'Low';
+type ApprovalTab = 'all' | 'pending' | 'history';
+type HistoryStatusFilter = 'ALL' | 'APPROVED' | 'REJECTED' | 'RESCHEDULED';
+type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'RESCHEDULED';
+type ActionLoading = 'approve' | 'deny' | 'reschedule' | null;
 
-const LINKEDIN_ICON_URL =
-  'https://res.cloudinary.com/dinjlr7se/image/upload/v1775629200/Group_wfhtxi.png';
-const WEBSITE_ICON_URL =
-  'https://res.cloudinary.com/dinjlr7se/image/upload/v1775629200/Frame_3545_gdhrwj.png';
-
-interface ApplicationUser {
+interface AdminSession {
   id: number;
-  first_name: string;
-  last_name: string;
-  email: string;
-  avatar: string | null;
-  linkedin_url: string | null;
-  current_position?: string | null;
-  current_company?: string | null;
-}
-
-interface ConsultantApp {
-  id: number;
-  status: AppStatus;
-  experience: string | null;
-  credentials: string | null;
-  linkedin_url: string | null;
-  portfolio_url: string | null;
-  admin_remarks: string | null;
-  admin_notes?: string | null;
-  created_at: string;
-  updated_at?: string;
-  user: ApplicationUser | null;
-}
-
-function timeAgo(value: string | number | null | undefined): string {
-  const parsed = parseUtcTimestamp(value);
-  if (!parsed) return 'Just now';
-
-  const diffMs = Date.now() - parsed.valueOf();
-  if (diffMs <= 0) return 'Just now';
-
-  const seconds = Math.floor(diffMs / 1000);
-  if (seconds < 60) {
-    return `${seconds} sec${seconds === 1 ? '' : 's'} ago`;
-  }
-
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) {
-    return `${minutes} min${minutes === 1 ? '' : 's'} ago`;
-  }
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) {
-    return `${hours} hour${hours === 1 ? '' : 's'} ago`;
-  }
-
-  const days = Math.floor(hours / 24);
-  if (days < 7) {
-    return `${days} day${days === 1 ? '' : 's'} ago`;
-  }
-
-  const weeks = Math.floor(days / 7);
-  if (weeks < 4) {
-    return `${weeks} week${weeks === 1 ? '' : 's'} ago`;
-  }
-
-  const months = Math.floor(days / 30);
-  if (months < 12) {
-    return `${months} month${months === 1 ? '' : 's'} ago`;
-  }
-
-  const years = Math.floor(days / 365);
-  return `${years} year${years === 1 ? '' : 's'} ago`;
-}
-
-function getPriorityForApplication(app: ConsultantApp): PriorityFilter {
-  if (app.status === 'PENDING') return 'High';
-  if (app.status === 'REJECTED') return 'Medium';
-  return 'Low';
-}
-
-function getPriorityChipClass(priority: PriorityFilter): string {
-  if (priority === 'High') return 'bg-red-50 text-red-600 border border-red-100';
-  if (priority === 'Medium') return 'bg-amber-50 text-amber-600 border border-amber-100';
-  return 'bg-emerald-50 text-emerald-700 border border-emerald-100';
-}
-
-function getStatusChipClass(status: AppStatus): string {
-  if (status === 'PENDING') return 'bg-yellow-50 text-yellow-700 border border-yellow-100';
-  if (status === 'APPROVED') return 'bg-green-50 text-green-700 border border-green-100';
-  return 'bg-red-50 text-red-700 border border-red-100';
-}
-
-function deriveRoleLabel(app: ConsultantApp): string {
-  const explicitRole = app.user?.current_position?.trim();
-  if (explicitRole) return explicitRole;
-
-  const exp = (app.experience || '').toLowerCase();
-  if (exp.includes('recruit')) return 'Recruiter';
-  if (exp.includes('engineer')) return 'Engineer';
-  if (exp.includes('manager')) return 'Manager';
-  return 'Consultant';
-}
-
-function getExperienceText(app: ConsultantApp): string {
-  const value = app.experience?.trim();
-  if (value) return value;
-  return 'No experience details submitted yet.';
-}
-
-function getWebsiteLabel(url: string): string {
-  return url.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
-}
-
-function InitialsAvatar({
-  firstName,
-  lastName,
-  size = 'md',
-}: {
-  firstName: string;
-  lastName: string;
-  size?: 'sm' | 'md';
-}) {
-  const initials = `${firstName?.[0] ?? ''}${lastName?.[0] ?? ''}`.toUpperCase() || '?';
-  const sz = size === 'sm' ? 'w-8 h-8 text-xs' : 'w-12 h-12 text-sm';
-  return (
-    <div
-      className={`${sz} rounded-full bg-[#008459] flex items-center justify-center text-white font-bold flex-shrink-0`}
-    >
-      {initials}
-    </div>
-  );
-}
-
-function ExternalLinkIcon() {
-  return (
-    <svg className="w-3.5 h-3.5 text-[#4B5563]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5h5m0 0v5m0-5L10 14" />
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M14 10v6a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h6"
-      />
-    </svg>
-  );
-}
-
-function AdminNotesPanel({
-  app,
-  onNoteSaved,
-}: {
-  app: ConsultantApp;
-  onNoteSaved: (id: number, note: string) => void;
-}) {
-  const { getToken } = useAuth();
-  const [noteText, setNoteText] = useState('');
-  const [saving, setSaving] = useState(false);
-  const storedNote = app.admin_notes ?? app.admin_remarks ?? '';
-
-  const handlePost = async () => {
-    const trimmed = noteText.trim();
-    if (!trimmed) return;
-
-    setSaving(true);
-    try {
-      const token = await getToken();
-      await axios.patch(
-        `${API_BASE_URL}/api/admin/consultant-applications/${app.id}/notes`,
-        {
-          adminNotes: trimmed,
-          adminRemarks: trimmed,
-        },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-      onNoteSaved(app.id, trimmed);
-      setNoteText('');
-    } catch (e) {
-      console.error('Failed to save note', e);
-    } finally {
-      setSaving(false);
-    }
+  consultant_id: number;
+  service_id: number;
+  scheduled_at: string;
+  duration_min: number;
+  status: number;
+  paid_amount: number | string;
+  user?: {
+    first_name?: string;
+    last_name?: string;
+    email?: string;
   };
-
-  return (
-    <div className="w-full md:w-[300px] md:min-w-[300px] md:border-l border-gray-100 md:pl-5 flex flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <span className="text-[12px] font-bold text-gray-800 font-jakarta">Admin Notes</span>
-        <span className="text-[9px] text-gray-400 font-jakarta whitespace-nowrap">Internal Use Only</span>
-      </div>
-
-      {storedNote ? (
-        <div className="bg-gray-50 rounded-xl px-2.5 py-2 text-[11px] text-gray-600 font-jakarta leading-relaxed border border-gray-100 h-[52px] overflow-y-auto">
-          {storedNote}
-        </div>
-      ) : (
-        <p className="text-[10px] text-gray-400 font-jakarta">No previous notes.</p>
-      )}
-
-      <textarea
-        rows={5}
-        placeholder="Add Internal Notes..."
-        value={noteText}
-        onChange={(e) => setNoteText(e.target.value)}
-        className="w-full h-[132px] px-3 py-2 text-[12px] border border-gray-200 rounded-xl resize-none focus:outline-none focus:border-[#008459] font-jakarta text-gray-700 placeholder-gray-300"
-      />
-
-      <button
-        onClick={handlePost}
-        disabled={saving || !noteText.trim()}
-        className="w-full py-2 rounded-xl bg-[#008459] text-white text-[12px] font-semibold font-jakarta hover:opacity-90 disabled:opacity-40 transition-all"
-      >
-        {saving ? 'Saving...' : 'Post Notes'}
-      </button>
-    </div>
-  );
+  consultant?: {
+    consultant?: {
+      first_name?: string;
+      last_name?: string;
+      email?: string;
+    };
+  };
+  service?: {
+    service?: string;
+    title?: string;
+  };
 }
+
+interface TimelineItem {
+  key: string;
+  label: string;
+  timestamp: string;
+  description: string;
+}
+
+interface RefundRequestRecord {
+  id: number;
+  case_id: string;
+  status: RequestStatus;
+  status_code: number;
+  refund_type: string;
+  refund_reason: string;
+  requested_on: string;
+  updated_on: string;
+  consultation: {
+    id: number;
+    scheduled_at: string;
+    duration_min: number;
+    status: number;
+    paid_amount: number;
+    service?: {
+      id: number;
+      title: string;
+    };
+  } | null;
+  student: {
+    name: string;
+    email: string | null;
+  };
+  consultant: {
+    profile_id: number;
+    name: string;
+    current_position: string | null;
+  };
+  timeline: TimelineItem[];
+}
+
+interface ApiCollectionResponse<T> {
+  data?: T[];
+}
+
+interface SlotItem {
+  id: string;
+  start_time: string;
+  end_time: string;
+}
+
+const SESSION_STATUS_LABELS: Record<number, string> = {
+  1: 'Pending',
+  2: 'Scheduled',
+  3: 'Rejected',
+  4: 'Cancelled',
+  5: 'Rescheduled',
+  6: 'Completed',
+  7: 'Refund Requested',
+  8: 'Reschedule Requested',
+};
+
+const sessionStatusChip = (status: number) => {
+  if (status === 6) return 'bg-emerald-50 text-emerald-700 border border-emerald-100';
+  if (status === 2 || status === 5) return 'bg-sky-50 text-sky-700 border border-sky-100';
+  if (status === 4 || status === 3) return 'bg-rose-50 text-rose-700 border border-rose-100';
+  if (status === 7 || status === 8 || status === 1) {
+    return 'bg-amber-50 text-amber-700 border border-amber-100';
+  }
+  return 'bg-slate-100 text-slate-700 border border-slate-200';
+};
+
+const requestStatusChip = (status: RequestStatus) => {
+  if (status === 'APPROVED') return 'bg-emerald-50 text-emerald-700 border border-emerald-100';
+  if (status === 'REJECTED') return 'bg-rose-50 text-rose-700 border border-rose-100';
+  if (status === 'RESCHEDULED') return 'bg-sky-50 text-sky-700 border border-sky-100';
+  return 'bg-amber-50 text-amber-700 border border-amber-100';
+};
+
+const asDateKey = (iso: string) => {
+  const parsed = parseUtcTimestamp(iso)?.toDate();
+  if (!parsed) return '';
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, '0');
+  const d = String(parsed.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+const getStudentName = (session: AdminSession) => {
+  const first = session.user?.first_name || '';
+  const last = session.user?.last_name || '';
+  const full = `${first} ${last}`.trim();
+  return full || 'Student';
+};
+
+const getConsultantName = (session: AdminSession) => {
+  const first = session.consultant?.consultant?.first_name || '';
+  const last = session.consultant?.consultant?.last_name || '';
+  const full = `${first} ${last}`.trim();
+  return full || 'Consultant';
+};
+
+const getServiceName = (session: AdminSession) => {
+  return session.service?.service || session.service?.title || 'Consultation';
+};
 
 export default function Approvals() {
   const { getToken } = useAuth();
   const { showToast } = useToast();
-  const [applications, setApplications] = useState<ConsultantApp[]>([]);
+
+  const [activeTab, setActiveTab] = useState<ApprovalTab>('all');
   const [loading, setLoading] = useState(true);
-  const [priorityFilter, setPriorityFilter] = useState<PriorityFilter | null>(null);
-  const [activeTab, setActiveTab] = useState<'profile' | 'article' | 'consultation'>('profile');
+  const [searchValue, setSearchValue] = useState('');
 
-  const [rejectModal, setRejectModal] = useState<{ open: boolean; appId: number | null; remarks: string }>({
-    open: false,
-    appId: null,
-    remarks: '',
-  });
-  const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const [sessions, setSessions] = useState<AdminSession[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<RefundRequestRecord[]>([]);
+  const [historyRequests, setHistoryRequests] = useState<RefundRequestRecord[]>([]);
 
-  const fetchApplications = useCallback(async () => {
+  const [historyStatus, setHistoryStatus] = useState<HistoryStatusFilter>('ALL');
+  const [historyDate, setHistoryDate] = useState('');
+
+  const [selectedSession, setSelectedSession] = useState<AdminSession | null>(null);
+  const [selectedRequest, setSelectedRequest] = useState<RefundRequestRecord | null>(null);
+
+  const [rescheduleRequest, setRescheduleRequest] = useState<RefundRequestRecord | null>(null);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [availableSlots, setAvailableSlots] = useState<SlotItem[]>([]);
+  const [selectedSlotDate, setSelectedSlotDate] = useState('');
+  const [selectedSlot, setSelectedSlot] = useState('');
+
+  const [actionLoading, setActionLoading] = useState<ActionLoading>(null);
+
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const token = await getToken();
-      const res = await axios.get<ConsultantApp[]>(`${API_BASE_URL}/api/admin/consultant-applications`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setApplications(res.data);
-    } catch (err) {
-      console.error('Failed to fetch applications:', err);
+      const headers = { Authorization: `Bearer ${token}` };
+
+      const [sessionsRes, pendingRes, historyRes] = await Promise.all([
+        axios.get<ApiCollectionResponse<AdminSession>>(
+          getApiUrl(API_ENDPOINTS.consultations.adminSessions),
+          {
+            headers,
+            params: {
+              search: searchValue.trim() || undefined,
+              limit: 200,
+              page: 1,
+            },
+          },
+        ),
+        axios.get<ApiCollectionResponse<RefundRequestRecord>>(
+          getApiUrl(API_ENDPOINTS.consultations.adminRefundRequests),
+          {
+            headers,
+            params: {
+              status: 'pending',
+              search: searchValue.trim() || undefined,
+              limit: 200,
+              page: 1,
+            },
+          },
+        ),
+        axios.get<ApiCollectionResponse<RefundRequestRecord>>(
+          getApiUrl(API_ENDPOINTS.consultations.adminRefundRequests),
+          {
+            headers,
+            params: {
+              status: historyStatus === 'ALL' ? undefined : historyStatus.toLowerCase(),
+              date: historyDate || undefined,
+              search: searchValue.trim() || undefined,
+              limit: 200,
+              page: 1,
+            },
+          },
+        ),
+      ]);
+
+      setSessions(Array.isArray(sessionsRes.data?.data) ? sessionsRes.data.data : []);
+      setPendingRequests(Array.isArray(pendingRes.data?.data) ? pendingRes.data.data : []);
+      setHistoryRequests(Array.isArray(historyRes.data?.data) ? historyRes.data.data : []);
+    } catch (error) {
+      console.error('[AdminApprovals] failed to load consultation approval data', error);
+      showToast('Failed to load approval data.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [getToken]);
+  }, [getToken, historyDate, historyStatus, searchValue, showToast]);
 
   useEffect(() => {
-    fetchApplications();
-  }, [fetchApplications]);
+    fetchData();
+  }, [fetchData]);
 
-  const handleApprove = async (id: number) => {
-    setActionLoading(id);
+  const tabs = [
+    { key: 'all' as const, label: 'All Sessions', count: sessions.length },
+    { key: 'pending' as const, label: 'Pending Requests', count: pendingRequests.length },
+    { key: 'history' as const, label: 'Approval History', count: historyRequests.length },
+  ];
+
+  const groupedSlots = useMemo(() => {
+    const map = new Map<string, SlotItem[]>();
+
+    availableSlots.forEach((slot) => {
+      const key = asDateKey(slot.start_time);
+      if (!key) return;
+      const prev = map.get(key) || [];
+      prev.push(slot);
+      map.set(key, prev);
+    });
+
+    return map;
+  }, [availableSlots]);
+
+  const slotDates = useMemo(() => Array.from(groupedSlots.keys()).sort(), [groupedSlots]);
+  const slotsForActiveDate = selectedSlotDate ? groupedSlots.get(selectedSlotDate) || [] : [];
+
+  const openReschedulePicker = async (request: RefundRequestRecord) => {
+    if (!request.consultation?.id) {
+      showToast('Consultation details are missing for this request.', 'error');
+      return;
+    }
+
+    const consultantProfileId = Number(request.consultant?.profile_id || 0);
+    const serviceId = Number(request.consultation?.service?.id || 0);
+
+    if (!consultantProfileId || !serviceId) {
+      showToast('Unable to load slots for this request.', 'error');
+      return;
+    }
+
+    setRescheduleRequest(request);
+    setLoadingSlots(true);
+    setAvailableSlots([]);
+    setSelectedSlot('');
+    setSelectedSlotDate('');
+
+    try {
+      const response = await axios.get(
+        getApiUrl(
+          `/api/consultations/consultants/${consultantProfileId}/services/${serviceId}/available-slots`,
+        ),
+        {
+          params: {
+            excludeBookingId: request.consultation.id,
+          },
+        },
+      );
+
+      const slots = Array.isArray(response.data?.slots) ? (response.data.slots as SlotItem[]) : [];
+      setAvailableSlots(slots);
+
+      if (slots.length > 0) {
+        const firstDate = asDateKey(slots[0].start_time);
+        setSelectedSlotDate(firstDate);
+        setSelectedSlot(slots[0].start_time);
+      }
+    } catch (error) {
+      console.error('[AdminApprovals] failed to load available slots', error);
+      showToast('Failed to load slots.', 'error');
+    } finally {
+      setLoadingSlots(false);
+    }
+  };
+
+  const closeReschedulePicker = () => {
+    if (actionLoading === 'reschedule') return;
+    setRescheduleRequest(null);
+    setAvailableSlots([]);
+    setSelectedSlotDate('');
+    setSelectedSlot('');
+  };
+
+  const handleApprove = async () => {
+    if (!selectedRequest) return;
+
+    setActionLoading('approve');
     try {
       const token = await getToken();
-      await axios.patch(
-        `${API_BASE_URL}/api/admin/consultant-applications/${id}/approve`,
-        {},
+      await axios.post(
+        getApiUrl(API_ENDPOINTS.consultations.adminRefundApprove),
+        { request_id: selectedRequest.id },
         { headers: { Authorization: `Bearer ${token}` } },
       );
-      setApplications((prev) => prev.map((a) => (a.id === id ? { ...a, status: 'APPROVED' as AppStatus } : a)));
-      showToast('Approved successfully.', 'success');
-    } catch (err) {
-      console.error('Approve failed:', err);
-      showToast('Failed to approve application.', 'error');
+
+      showToast('Refund approved', 'success');
+      setSelectedRequest(null);
+      await fetchData();
+    } catch (error) {
+      console.error('[AdminApprovals] failed to approve refund', error);
+      showToast('Failed to approve refund.', 'error');
     } finally {
       setActionLoading(null);
     }
   };
 
-  const handleRejectSubmit = async () => {
-    if (!rejectModal.appId) return;
+  const handleDeny = async () => {
+    if (!selectedRequest) return;
 
-    setActionLoading(rejectModal.appId);
+    setActionLoading('deny');
     try {
       const token = await getToken();
-      await axios.patch(
-        `${API_BASE_URL}/api/admin/consultant-applications/${rejectModal.appId}/reject`,
+      await axios.post(
+        getApiUrl(API_ENDPOINTS.consultations.adminRefundDeny),
+        { request_id: selectedRequest.id },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      showToast('Request denied', 'success');
+      setSelectedRequest(null);
+      await fetchData();
+    } catch (error) {
+      console.error('[AdminApprovals] failed to deny request', error);
+      showToast('Failed to deny request.', 'error');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleConfirmReschedule = async () => {
+    if (!rescheduleRequest?.id || !selectedSlot) return;
+
+    setActionLoading('reschedule');
+    try {
+      const token = await getToken();
+      await axios.post(
+        getApiUrl(API_ENDPOINTS.consultations.adminRefundReschedule),
         {
-          adminNotes: rejectModal.remarks,
-          adminRemarks: rejectModal.remarks,
+          request_id: rescheduleRequest.id,
+          scheduled_at: selectedSlot,
         },
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
-      setApplications((prev) =>
-        prev.map((a) =>
-          a.id === rejectModal.appId
-            ? {
-                ...a,
-                status: 'REJECTED' as AppStatus,
-                admin_remarks: rejectModal.remarks,
-                admin_notes: rejectModal.remarks,
-              }
-            : a,
-        ),
-      );
-
-      setRejectModal({ open: false, appId: null, remarks: '' });
-    } catch (err) {
-      console.error('Reject failed:', err);
+      showToast('Session rescheduled', 'success');
+      closeReschedulePicker();
+      setSelectedRequest(null);
+      await fetchData();
+    } catch (error) {
+      console.error('[AdminApprovals] failed to reschedule request', error);
+      showToast('Failed to reschedule request.', 'error');
     } finally {
       setActionLoading(null);
     }
   };
 
-  const handleNoteSaved = (id: number, note: string) => {
-    setApplications((prev) =>
-      prev.map((a) =>
-        a.id === id
-          ? {
-              ...a,
-              admin_remarks: note,
-              admin_notes: note,
-            }
-          : a,
-      ),
-    );
-  };
-
-  const pendingCount = applications.filter((a) => a.status === 'PENDING').length;
-
-  const displayed = useMemo(() => {
-    return applications.filter((app) => {
-      if (!priorityFilter) return true;
-      return getPriorityForApplication(app) === priorityFilter;
-    });
-  }, [applications, priorityFilter]);
-
-  const tabs = [
-    { key: 'profile', label: 'Profile Approvals', count: pendingCount },
-    { key: 'article', label: 'Article Management', count: 0 },
-    { key: 'consultation', label: 'Consultation Manage', count: 0 },
-  ] as const;
-
-  const priorities: PriorityFilter[] = ['High', 'Medium', 'Low'];
-
-  const priorityFilterStyles: Record<PriorityFilter, string> = {
-    High: 'text-red-600 font-bold',
-    Medium: 'text-yellow-600 font-bold',
-    Low: 'text-green-600 font-bold',
-  };
-
   return (
-    <div className="min-h-screen" style={{ background: '#F3F1E4' }}>
+    <div className="min-h-screen bg-[#F3F1E4]">
       <DashboardNavbar />
 
-      <div className="max-w-[1340px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6">
-          <h1 className="text-[28px] font-bold text-gray-900 font-jakarta">Verification Center</h1>
-          <p className="text-[13px] text-gray-500 mt-1 font-jakarta">Manage profile approvals and content quality</p>
-        </div>
+      <main className="max-w-330 mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <section className="mb-6">
+          <h1 className="text-[42px] leading-tight font-bold text-[#1F2937] font-jakarta">Verification Center</h1>
+          <p className="text-sm text-slate-500 mt-1 font-jakarta">Manage consultation approvals and refund quality.</p>
+        </section>
 
-        <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
-          <div className="flex gap-2 bg-white rounded-xl p-1 shadow-sm flex-wrap">
-            {tabs.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-semibold transition-all font-jakarta ${
-                  activeTab === tab.key ? 'bg-[#008459] text-white shadow-sm' : 'text-gray-500 hover:text-gray-700'
+        <section className="mb-5 flex flex-wrap items-center gap-2 rounded-xl bg-white p-1 shadow-sm border border-[#EBECF0] max-w-145">
+          {tabs.map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors font-jakarta ${
+                activeTab === tab.key ? 'bg-[#00A16A] text-white' : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              {tab.label}
+              <span
+                className={`ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  activeTab === tab.key ? 'bg-white/20 text-white' : 'bg-[#E8F7F0] text-[#00A16A]'
                 }`}
               >
-                {tab.label}
-                {tab.count > 0 && (
-                  <span
-                    className={`text-[11px] rounded-full px-1.5 py-0.5 font-bold ${
-                      activeTab === tab.key ? 'bg-white/20 text-white' : 'bg-[#008459]/10 text-[#008459]'
-                    }`}
+                {tab.count}
+              </span>
+            </button>
+          ))}
+        </section>
+
+        <section className="mb-6 grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-3 items-center">
+          <div className="relative max-w-105">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
+            <input
+              value={searchValue}
+              onChange={(event) => setSearchValue(event.target.value)}
+              placeholder="Search students, consultants, or tags..."
+              className="w-full h-10 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-[#00A16A]"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap justify-start lg:justify-end">
+            {activeTab === 'history' && (
+              <>
+                <div className="relative">
+                  <select
+                    value={historyStatus}
+                    onChange={(event) => setHistoryStatus(event.target.value as HistoryStatusFilter)}
+                    className="h-10 rounded-lg border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-700 appearance-none"
                   >
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
+                    <option value="ALL">All Status</option>
+                    <option value="APPROVED">Approved</option>
+                    <option value="REJECTED">Denied</option>
+                    <option value="RESCHEDULED">Rescheduled</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-[13px] text-gray-500 font-jakarta font-medium">Priority Filter :</span>
-            {priorities.map((p) => (
-              <button
-                key={p}
-                onClick={() => setPriorityFilter(priorityFilter === p ? null : p)}
-                className={`text-[13px] font-semibold font-jakarta px-1 transition-all border-b-2 ${
-                  priorityFilter === p ? `${priorityFilterStyles[p]} border-current` : 'text-gray-400 border-transparent hover:text-gray-600'
-                }`}
-              >
-                {p}
-              </button>
-            ))}
+                <input
+                  type="date"
+                  value={historyDate}
+                  onChange={(event) => setHistoryDate(event.target.value)}
+                  className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700"
+                />
+              </>
+            )}
+
+            <button
+              onClick={fetchData}
+              className="h-10 px-4 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-slate-600 inline-flex items-center gap-2"
+            >
+              <Filter className="w-4 h-4" />
+              Refresh
+            </button>
+          </div>
+        </section>
+
+        <section className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+          {loading ? (
+            <div className="h-72 flex items-center justify-center">
+              <Loader2 className="w-8 h-8 animate-spin text-[#00A16A]" />
+            </div>
+          ) : (
+            <>
+              {activeTab === 'all' && (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm">
+                    <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] tracking-wide">
+                      <tr>
+                        <th className="text-left px-5 py-3">Student Name</th>
+                        <th className="text-left px-5 py-3">Consultant</th>
+                        <th className="text-left px-5 py-3">Date & Time</th>
+                        <th className="text-left px-5 py-3">Status</th>
+                        <th className="text-right px-5 py-3">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {sessions.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="px-5 py-10 text-center text-slate-400">
+                            No sessions found.
+                          </td>
+                        </tr>
+                      )}
+
+                      {sessions.map((session) => (
+                        <tr key={session.id} className="hover:bg-slate-50/70">
+                          <td className="px-5 py-3 font-semibold text-slate-900">{getStudentName(session)}</td>
+                          <td className="px-5 py-3 text-slate-700">{getConsultantName(session)}</td>
+                          <td className="px-5 py-3 text-slate-700">
+                            {formatUtcToLocal(session.scheduled_at, {
+                              format: 'MMM D, YYYY, hh:mm A',
+                              fallback: '-',
+                            })}
+                          </td>
+                          <td className="px-5 py-3">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide ${sessionStatusChip(
+                                Number(session.status || 0),
+                              )}`}
+                            >
+                              {SESSION_STATUS_LABELS[Number(session.status || 0)] || 'Unknown'}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3 text-right">
+                            <button
+                              onClick={() => setSelectedSession(session)}
+                              className="inline-flex items-center gap-1.5 text-[#00A16A] font-semibold hover:underline"
+                            >
+                              <Eye className="w-4 h-4" />
+                              View Details
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {activeTab === 'pending' && (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm">
+                    <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] tracking-wide">
+                      <tr>
+                        <th className="text-left px-5 py-3">Case ID</th>
+                        <th className="text-left px-5 py-3">Student</th>
+                        <th className="text-left px-5 py-3">Consultant</th>
+                        <th className="text-left px-5 py-3">Requested On</th>
+                        <th className="text-left px-5 py-3">Type</th>
+                        <th className="text-left px-5 py-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pendingRequests.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                            No pending requests.
+                          </td>
+                        </tr>
+                      )}
+
+                      {pendingRequests.map((request) => (
+                        <tr
+                          key={request.id}
+                          className="hover:bg-slate-50/70 cursor-pointer"
+                          onClick={() => setSelectedRequest(request)}
+                        >
+                          <td className="px-5 py-3 font-semibold text-slate-900">{request.case_id}</td>
+                          <td className="px-5 py-3 text-slate-700">{request.student.name}</td>
+                          <td className="px-5 py-3 text-slate-700">{request.consultant.name}</td>
+                          <td className="px-5 py-3 text-slate-700">
+                            {formatUtcToLocal(request.requested_on, {
+                              format: 'MMM D, YYYY, hh:mm A',
+                              fallback: '-',
+                            })}
+                          </td>
+                          <td className="px-5 py-3 text-slate-700">{request.refund_type}</td>
+                          <td className="px-5 py-3">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide ${requestStatusChip(
+                                request.status,
+                              )}`}
+                            >
+                              {request.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {activeTab === 'history' && (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm">
+                    <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] tracking-wide">
+                      <tr>
+                        <th className="text-left px-5 py-3">Case ID</th>
+                        <th className="text-left px-5 py-3">Student</th>
+                        <th className="text-left px-5 py-3">Action Date</th>
+                        <th className="text-left px-5 py-3">Type</th>
+                        <th className="text-left px-5 py-3">Status</th>
+                        <th className="text-right px-5 py-3">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {historyRequests.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                            No approval history found.
+                          </td>
+                        </tr>
+                      )}
+
+                      {historyRequests.map((request) => (
+                        <tr key={request.id} className="hover:bg-slate-50/70">
+                          <td className="px-5 py-3 font-semibold text-slate-900">{request.case_id}</td>
+                          <td className="px-5 py-3 text-slate-700">{request.student.name}</td>
+                          <td className="px-5 py-3 text-slate-700">
+                            {formatUtcToLocal(request.updated_on || request.requested_on, {
+                              format: 'MMM D, YYYY, hh:mm A',
+                              fallback: '-',
+                            })}
+                          </td>
+                          <td className="px-5 py-3 text-slate-700">{request.refund_type}</td>
+                          <td className="px-5 py-3">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide ${requestStatusChip(
+                                request.status,
+                              )}`}
+                            >
+                              {request.status}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3 text-right">
+                            <button
+                              onClick={() => setSelectedRequest(request)}
+                              className="inline-flex items-center gap-1.5 text-[#00A16A] font-semibold hover:underline"
+                            >
+                              <Eye className="w-4 h-4" />
+                              View Details
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </main>
+
+      {selectedSession && (
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] p-4 flex items-center justify-center">
+          <div className="w-full max-w-xl rounded-2xl bg-white shadow-2xl border border-slate-100 p-6 relative">
+            <button
+              onClick={() => setSelectedSession(null)}
+              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h3 className="text-xl font-bold text-slate-900 mb-4">Session Details</h3>
+
+            <div className="space-y-3 text-sm text-slate-700">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Student</span>
+                <span className="font-semibold">{getStudentName(selectedSession)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Consultant</span>
+                <span className="font-semibold">{getConsultantName(selectedSession)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Service</span>
+                <span className="font-semibold">{getServiceName(selectedSession)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Date & Time</span>
+                <span className="font-semibold">
+                  {formatUtcToLocal(selectedSession.scheduled_at, {
+                    format: 'MMM D, YYYY, hh:mm A',
+                    fallback: '-',
+                  })}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Duration</span>
+                <span className="font-semibold">{selectedSession.duration_min} mins</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Status</span>
+                <span className="font-semibold">
+                  {SESSION_STATUS_LABELS[Number(selectedSession.status || 0)] || 'Unknown'}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
+      )}
 
-        {activeTab === 'profile' && (
-          <>
-            {loading ? (
-              <div className="flex justify-center py-20">
-                <div className="w-8 h-8 border-2 border-[#008459] border-t-transparent rounded-full animate-spin" />
+      {selectedRequest && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] p-4 flex items-center justify-center">
+          <div className="w-full max-w-5xl rounded-3xl bg-white shadow-2xl border border-slate-100 p-6 md:p-7 relative transition-all duration-200">
+            <button
+              onClick={() => setSelectedRequest(null)}
+              className="absolute right-5 top-5 text-slate-400 hover:text-slate-600"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h2 className="text-2xl font-bold text-slate-900 mb-1">Requests for Reschedule or Refund</h2>
+            <p className="text-sm text-slate-500 mb-6">Manage pending disputes and session modifications with clear oversight.</p>
+
+            <div className="rounded-xl border border-dashed border-[#3B82F6] p-4 mb-6">
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div>
+                  <p className="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">Case ID</p>
+                  <p className="text-lg font-bold text-slate-900">{selectedRequest.case_id}</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Requested by {selectedRequest.student.name} -{' '}
+                    {formatUtcToLocal(selectedRequest.requested_on, {
+                      format: 'MMM D, YYYY, hh:mm A',
+                      fallback: '-',
+                    })}
+                  </p>
+                </div>
+                <span
+                  className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide ${requestStatusChip(
+                    selectedRequest.status,
+                  )}`}
+                >
+                  {selectedRequest.status}
+                </span>
               </div>
-            ) : displayed.length === 0 ? (
-              <div className="bg-white rounded-2xl p-12 text-center shadow-sm">
-                <p className="text-gray-400 font-jakarta text-sm">No applications found.</p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5 mb-6">
+              <div className="rounded-2xl border border-slate-100 p-4 bg-[#FAFBFC]">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-2">Chat / Reason</p>
+                <p className="text-sm text-slate-700 leading-relaxed">{selectedRequest.refund_reason || 'No additional reason shared.'}</p>
               </div>
-            ) : (
-              <div className="space-y-4">
-                {displayed.map((app) => {
-                  const priority = getPriorityForApplication(app);
-                  const roleLabel = deriveRoleLabel(app);
-                  const linkedinUrl = app.linkedin_url || app.user?.linkedin_url;
-                  const activityTimestamp = app.updated_at || app.created_at;
-                  const activityAgoText = timeAgo(activityTimestamp);
-                  const fullName = `${app.user?.first_name || ''} ${app.user?.last_name || ''}`.trim() || 'Consultant';
-                  const savedCompanyName = app.user?.current_company?.trim() || '';
-                  const rawCredentials = app.credentials?.trim() || '';
-                  const companyName = savedCompanyName || rawCredentials || null;
-                  const credentialsText =
-                    rawCredentials && rawCredentials.toLowerCase() !== (companyName || '').toLowerCase()
-                      ? rawCredentials
-                      : null;
 
-                  return (
-                    <div key={app.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                      <div className="p-5 xl:p-6 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_300px] gap-5 items-start">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start gap-3">
-                            {app.user?.avatar ? (
-                              <img src={app.user.avatar} alt={fullName} className="w-12 h-12 rounded-full object-cover flex-shrink-0" />
-                            ) : (
-                              <InitialsAvatar firstName={app.user?.first_name ?? ''} lastName={app.user?.last_name ?? ''} />
-                            )}
+              <div className="rounded-2xl border border-slate-100 p-4 bg-white">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">Session Info</p>
+                <div className="space-y-2 text-sm text-slate-700">
+                  <p>
+                    <span className="text-slate-500">Student:</span> {selectedRequest.student.name}
+                  </p>
+                  <p>
+                    <span className="text-slate-500">Consultant:</span> {selectedRequest.consultant.name}
+                  </p>
+                  <p>
+                    <span className="text-slate-500">Service:</span> {selectedRequest.consultation?.service?.title || 'Consultation'}
+                  </p>
+                  <p>
+                    <span className="text-slate-500">Date:</span>{' '}
+                    {selectedRequest.consultation
+                      ? formatUtcToLocal(selectedRequest.consultation.scheduled_at, {
+                          format: 'MMM D, YYYY, hh:mm A',
+                          fallback: '-',
+                        })
+                      : '-'}
+                  </p>
+                </div>
+              </div>
+            </div>
 
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap md:flex-nowrap">
-                                <h3 className="font-bold text-[16px] text-gray-900 font-jakarta">{fullName}</h3>
-                                <span className="text-[11px] bg-[#F0FBF6] text-[#008459] border border-[#008459]/20 rounded-full px-2.5 py-0.5 font-jakarta font-semibold whitespace-nowrap">
-                                  {roleLabel}
-                                </span>
-                                <span className="text-[12px] text-gray-400 font-jakarta whitespace-nowrap">
-                                  {activityAgoText}
-                                </span>
-                                <span
-                                  className={`text-[11px] font-bold font-jakarta px-2 py-0.5 rounded-full whitespace-nowrap ${getPriorityChipClass(
-                                    priority,
-                                  )}`}
-                                >
-                                  {priority} Priority
-                                </span>
-                                <span
-                                  className={`text-[11px] font-bold font-jakarta px-2 py-0.5 rounded-full whitespace-nowrap ${getStatusChipClass(
-                                    app.status,
-                                  )}`}
-                                >
-                                  {app.status}
-                                </span>
-                              </div>
-
-                              {companyName && (
-                                <p className="mt-1 text-[12px] text-gray-500 font-jakarta">{companyName}</p>
-                              )}
-
-                              <p className="mt-3 text-[15px] text-gray-600 font-jakarta font-medium leading-6">{getExperienceText(app)}</p>
-
-                              {credentialsText && (
-                                <div className="mt-3 rounded-xl bg-[#F3F5F8] border border-[#E7ECF2] px-3 py-2.5 flex items-center gap-2">
-                                  <div className="w-5 h-5 rounded-full bg-[#E6F7ED] flex items-center justify-center">
-                                    <svg className="w-3 h-3 text-[#008459]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                                    </svg>
-                                  </div>
-                                  <span className="text-[12px] text-gray-600 font-jakarta">{credentialsText}</span>
-                                </div>
-                              )}
-
-                              <div className="flex gap-3 mt-3 flex-wrap">
-                                {linkedinUrl && (
-                                  <a
-                                    href={linkedinUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex items-center gap-2 bg-white border border-[#DFE5EC] rounded-xl px-3 py-2 text-[12px] font-semibold text-gray-700 font-jakarta hover:bg-gray-50 transition-all"
-                                  >
-                                    <img src={LINKEDIN_ICON_URL} alt="LinkedIn" className="w-5 h-5 object-contain" />
-                                    <span className="whitespace-nowrap">LinkedIn Profile</span>
-                                    <ExternalLinkIcon />
-                                  </a>
-                                )}
-
-                                {app.portfolio_url && (
-                                  <a
-                                    href={app.portfolio_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex items-center gap-2 bg-white border border-[#DFE5EC] rounded-xl px-3 py-2 text-[12px] font-semibold text-gray-700 font-jakarta hover:bg-gray-50 transition-all"
-                                  >
-                                    <img src={WEBSITE_ICON_URL} alt="Website" className="w-5 h-5 object-contain" />
-                                    <span className="whitespace-nowrap">Portfolio Site</span>
-                                    <span className="text-[10px] text-gray-400 font-normal max-w-[120px] truncate">
-                                      {getWebsiteLabel(app.portfolio_url)}
-                                    </span>
-                                    <ExternalLinkIcon />
-                                  </a>
-                                )}
-                              </div>
-
-                              <div className="flex gap-3 mt-4 pt-4 border-t border-gray-100">
-                                <button
-                                  onClick={() => handleApprove(app.id)}
-                                  disabled={app.status === 'APPROVED' || actionLoading === app.id}
-                                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-[#008459] text-white text-[13px] font-bold rounded-lg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-jakarta"
-                                >
-                                  {actionLoading === app.id ? (
-                                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                  ) : (
-                                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                                    </svg>
-                                  )}
-                                  {app.status === 'APPROVED' ? 'Approved' : 'Approve'}
-                                </button>
-
-                                <button
-                                  onClick={() =>
-                                    setRejectModal({
-                                      open: true,
-                                      appId: app.id,
-                                      remarks: app.admin_notes ?? app.admin_remarks ?? '',
-                                    })
-                                  }
-                                  disabled={app.status === 'REJECTED' || actionLoading === app.id}
-                                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 border-2 border-red-300 text-red-500 text-[13px] font-bold rounded-lg hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-jakarta"
-                                >
-                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <circle cx="12" cy="12" r="9" strokeWidth={2.5} />
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 9l6 6M15 9l-6 6" />
-                                  </svg>
-                                  {app.status === 'REJECTED' ? 'Rejected' : 'Reject'}
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        <AdminNotesPanel app={app} onNoteSaved={handleNoteSaved} />
+            <div className="rounded-2xl border border-slate-100 p-4 mb-6 bg-white">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">System Activity Timeline</p>
+              <div className="space-y-3">
+                {selectedRequest.timeline?.length ? (
+                  selectedRequest.timeline.map((item) => (
+                    <div key={item.key} className="flex items-start gap-3">
+                      <div className="w-7 h-7 rounded-full bg-[#E8F7F0] text-[#00A16A] flex items-center justify-center shrink-0 mt-0.5">
+                        <Clock3 className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-slate-800">{item.label}</p>
+                        <p className="text-xs text-slate-500">
+                          {formatUtcToLocal(item.timestamp, {
+                            format: 'MMM D, YYYY, hh:mm A',
+                            fallback: '-',
+                          })}
+                        </p>
+                        <p className="text-xs text-slate-600 mt-0.5">{item.description}</p>
                       </div>
                     </div>
-                  );
-                })}
+                  ))
+                ) : (
+                  <p className="text-sm text-slate-400">No timeline entries available.</p>
+                )}
+              </div>
+            </div>
+
+            {selectedRequest.status === 'PENDING' && (
+              <div className="flex flex-wrap items-center gap-3 justify-end">
+                <button
+                  onClick={handleDeny}
+                  disabled={Boolean(actionLoading)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {actionLoading === 'deny' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Ban className="w-4 h-4" />}
+                  Deny
+                </button>
+
+                <button
+                  onClick={() => openReschedulePicker(selectedRequest)}
+                  disabled={Boolean(actionLoading)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-60"
+                >
+                  <RefreshCcw className="w-4 h-4" />
+                  Reschedule
+                </button>
+
+                <button
+                  onClick={handleApprove}
+                  disabled={Boolean(actionLoading)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#00A16A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#008A59] disabled:opacity-60"
+                >
+                  {actionLoading === 'approve' ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                  Approve Refund
+                </button>
               </div>
             )}
-          </>
-        )}
-
-        {(activeTab === 'article' || activeTab === 'consultation') && (
-          <div className="bg-white rounded-2xl p-12 text-center shadow-sm">
-            <p className="text-gray-400 font-jakarta text-sm">Coming soon.</p>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {rejectModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-[420px] shadow-xl">
-            <h3 className="text-lg font-bold text-gray-900 mb-1 font-jakarta">Reject Application</h3>
-            <p className="text-sm text-gray-500 mb-4 font-jakarta">Optionally provide a reason. The applicant may see this.</p>
-            <textarea
-              rows={4}
-              value={rejectModal.remarks}
-              onChange={(e) => setRejectModal((prev) => ({ ...prev, remarks: e.target.value }))}
-              placeholder="Enter rejection reason (optional)..."
-              className="w-full px-3.5 py-3 border border-gray-200 rounded-xl text-sm text-gray-700 focus:outline-none focus:border-red-400 focus:ring-2 focus:ring-red-400/10 transition-all resize-none font-jakarta"
-            />
-            <div className="flex gap-2 mt-4">
+      {rescheduleRequest && (
+        <div className="fixed inset-0 z-60 bg-black/45 backdrop-blur-[1px] p-4 flex items-center justify-center">
+          <div className="w-full max-w-3xl rounded-3xl bg-white shadow-2xl border border-slate-100 p-6 md:p-7 transition-all duration-200">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-xl font-bold text-slate-900">Reschedule Session</h3>
               <button
-                onClick={() => setRejectModal({ open: false, appId: null, remarks: '' })}
-                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-all font-jakarta"
+                onClick={closeReschedulePicker}
+                className="text-slate-400 hover:text-slate-600"
+                disabled={actionLoading === 'reschedule'}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-sm text-slate-500 mb-5">Select a new slot for {rescheduleRequest.student.name}. Already booked slots are unavailable.</p>
+
+            {loadingSlots ? (
+              <div className="h-52 flex items-center justify-center">
+                <Loader2 className="w-7 h-7 animate-spin text-[#00A16A]" />
+              </div>
+            ) : slotDates.length === 0 ? (
+              <div className="rounded-xl bg-slate-50 border border-slate-100 p-5 text-sm text-slate-500">
+                No available slots found for this consultant.
+              </div>
+            ) : (
+              <>
+                <div className="mb-5">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-2">Available Dates</p>
+                  <div className="flex flex-wrap gap-2">
+                    {slotDates.map((dateKey) => (
+                      <button
+                        key={dateKey}
+                        onClick={() => {
+                          setSelectedSlotDate(dateKey);
+                          const firstSlot = (groupedSlots.get(dateKey) || [])[0];
+                          if (firstSlot) {
+                            setSelectedSlot(firstSlot.start_time);
+                          }
+                        }}
+                        className={`px-3 py-2 rounded-lg text-sm border transition-colors ${
+                          selectedSlotDate === dateKey
+                            ? 'bg-[#00A16A] text-white border-[#00A16A]'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        {formatUtcToLocal(`${dateKey}T00:00:00Z`, {
+                          format: 'ddd, MMM D',
+                          fallback: dateKey,
+                        })}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mb-6">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-2">Available Times</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {slotsForActiveDate.map((slot) => {
+                      const isPast = (parseUtcTimestamp(slot.start_time)?.valueOf() || 0) <= Date.now();
+                      const active = selectedSlot === slot.start_time;
+
+                      return (
+                        <button
+                          key={slot.id}
+                          onClick={() => !isPast && setSelectedSlot(slot.start_time)}
+                          disabled={isPast}
+                          className={`rounded-lg px-3 py-2 text-sm font-semibold border transition-colors ${
+                            isPast
+                              ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed'
+                              : active
+                                ? 'bg-[#E8F7F0] text-[#00A16A] border-[#00A16A]'
+                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          {formatUtcToLocal(slot.start_time, {
+                            format: 'hh:mm A',
+                            fallback: '--',
+                          })}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+
+            <div className="flex items-center justify-end gap-3">
+              <button
+                onClick={closeReschedulePicker}
+                disabled={actionLoading === 'reschedule'}
+                className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 disabled:opacity-60"
               >
                 Cancel
               </button>
               <button
-                onClick={handleRejectSubmit}
-                disabled={actionLoading !== null}
-                className="flex-1 py-2.5 rounded-xl bg-red-500 text-white text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition-all font-jakarta"
+                onClick={handleConfirmReschedule}
+                disabled={
+                  actionLoading === 'reschedule' ||
+                  loadingSlots ||
+                  slotDates.length === 0 ||
+                  !selectedSlot
+                }
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#00A16A] text-white font-semibold hover:bg-[#008A59] disabled:opacity-60"
               >
-                {actionLoading !== null ? 'Rejecting...' : 'Confirm Reject'}
+                {actionLoading === 'reschedule' && <Loader2 className="w-4 h-4 animate-spin" />}
+                Confirm Reschedule
               </button>
             </div>
           </div>

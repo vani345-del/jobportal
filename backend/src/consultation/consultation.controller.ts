@@ -34,6 +34,10 @@ import { UpdateConsultationServiceDto } from './dto/update-consultation-service.
 import { UpdateConsultantServiceDto } from './dto/update-consultant-service.dto';
 import { GetConsultantsDto } from './dto/get-consultants.dto';
 import { ConsultantServiceStatus } from './entities/consultant-service.entity';
+import { UserRescheduleDto } from './dto/user-reschedule.dto';
+import { UserRequestRefundDto } from './dto/user-request-refund.dto';
+import { AdminRefundActionDto } from './dto/admin-refund-action.dto';
+import { AdminRefundRescheduleDto } from './dto/admin-refund-reschedule.dto';
 
 @Controller('consultations')
 export class ConsultationController {
@@ -422,6 +426,45 @@ export class ConsultationController {
   }
 
   @UseGuards(ClerkAuthGuard)
+  @Get('user/sessions')
+  async getUserSessionsAlias(@Req() req: any) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.consultationService.getUserConsultations(user.id);
+  }
+
+  @UseGuards(ClerkAuthGuard)
+  @Post('user/reschedule')
+  async rescheduleUserSession(
+    @Req() req: any,
+    @Body() dto: UserRescheduleDto,
+  ) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.consultationService.requestRescheduleAsUser(
+      user.id,
+      dto.consultation_booking_id,
+      dto.reason,
+      dto.scheduled_at,
+    );
+  }
+
+  @UseGuards(ClerkAuthGuard)
+  @Post('user/request-refund')
+  async requestRefundAlias(
+    @Req() req: any,
+    @Body() dto: UserRequestRefundDto,
+  ) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+
+    return this.consultationService.requestRefund(user.id, dto.consultation_booking_id, {
+      refund_reason: dto.refund_reason,
+      refund_type: 'REFUND',
+    });
+  }
+
+  @UseGuards(ClerkAuthGuard)
   @Patch('my-sessions/:id/reschedule-request')
   async requestReschedule(
     @Req() req: any,
@@ -555,6 +598,77 @@ export class ConsultationController {
     @Query('endDate') endDate?: string,
   ) {
     return this.consultationService.listAllSessionsAdmin({ search, status, page, limit, startDate, endDate });
+  }
+
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  @Get('admin/refund-requests')
+  async listRefundRequestsAdmin(
+    @Query('status') status?: string,
+    @Query('date') date?: string,
+    @Query('search') search?: string,
+    @Query('page', new ParseIntPipe({ optional: true })) page?: number,
+    @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
+  ) {
+    return this.consultationService.listAdminRefundRequests({
+      status,
+      date,
+      search,
+      page,
+      limit,
+    });
+  }
+
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  @Post('admin/refund/approve')
+  async approveRefundRequestAdmin(
+    @Req() req: any,
+    @Body() dto: AdminRefundActionDto,
+  ) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+
+    return this.consultationService.approveRefundRequest(
+      user.id,
+      dto.request_id,
+      dto.reason,
+    );
+  }
+
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  @Post('admin/refund/deny')
+  async denyRefundRequestAdmin(
+    @Req() req: any,
+    @Body() dto: AdminRefundActionDto,
+  ) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+
+    return this.consultationService.denyRefundRequest(
+      user.id,
+      dto.request_id,
+      dto.reason,
+    );
+  }
+
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  @Post('admin/refund/reschedule')
+  async rescheduleRefundRequestAdmin(
+    @Req() req: any,
+    @Body() dto: AdminRefundRescheduleDto,
+  ) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+
+    return this.consultationService.rescheduleRefundRequest(
+      user.id,
+      dto.request_id,
+      dto.scheduled_at,
+      dto.reason,
+    );
   }
 
   @UseGuards(ClerkAuthGuard, RolesGuard)

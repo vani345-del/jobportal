@@ -58,6 +58,8 @@ export class ConsultationService {
   private static readonly SERVICE_TYPE_SESSION_EARNING = 'SESSION_EARNING';
   private static readonly PAYMENT_MODE_INTERNAL = 'INTERNAL';
   private static readonly PAYMENT_MODE_STRIPE = 'STRIPE';
+  private static readonly REFUND_TYPE_REFUND = 'REFUND';
+  private static readonly REFUND_TYPE_RESCHEDULE = 'RESCHEDULE';
 
   constructor(
     @InjectRepository(ServiceCategory)
@@ -162,6 +164,216 @@ export class ConsultationService {
   ): string {
     const normalized = String(mode || '').trim().toUpperCase();
     return normalized || fallback;
+  }
+
+  private normalizeRefundType(
+    refundType: string | null | undefined,
+    fallback = ConsultationService.REFUND_TYPE_REFUND,
+  ): string {
+    const normalized = String(refundType || '').trim().toUpperCase();
+    if (!normalized) {
+      return fallback;
+    }
+
+    if (normalized === 'FULL' || normalized === 'CONSULTATION') {
+      return ConsultationService.REFUND_TYPE_REFUND;
+    }
+
+    return normalized;
+  }
+
+  private mapRefundRequestStatusToLabel(
+    status: number | null | undefined,
+  ): 'PENDING' | 'APPROVED' | 'REJECTED' | 'RESCHEDULED' {
+    const normalized = Number(status || 0);
+
+    if (normalized === RefundRequestStatus.APPROVED) {
+      return 'APPROVED';
+    }
+    if (normalized === RefundRequestStatus.REJECTED) {
+      return 'REJECTED';
+    }
+    if (normalized === RefundRequestStatus.RESCHEDULED) {
+      return 'RESCHEDULED';
+    }
+
+    return 'PENDING';
+  }
+
+  private mapRefundRequestStatusToCode(status: number | null | undefined): number {
+    const normalized = Number(status || 0);
+
+    if (normalized === RefundRequestStatus.APPROVED) {
+      return 1;
+    }
+    if (normalized === RefundRequestStatus.REJECTED) {
+      return 2;
+    }
+    if (normalized === RefundRequestStatus.RESCHEDULED) {
+      return 3;
+    }
+
+    return 0;
+  }
+
+  private resolveRefundStatusFilters(status?: string): number[] | undefined {
+    const normalized = String(status || '').trim().toUpperCase();
+    if (!normalized) {
+      return undefined;
+    }
+
+    if (normalized === 'PENDING' || normalized === '0') {
+      return [RefundRequestStatus.PENDING];
+    }
+
+    if (normalized === 'APPROVED' || normalized === '1') {
+      return [RefundRequestStatus.APPROVED];
+    }
+
+    if (normalized === 'REJECTED' || normalized === '2' || normalized === 'DENIED') {
+      return [RefundRequestStatus.REJECTED];
+    }
+
+    if (normalized === 'RESCHEDULED' || normalized === '3' || normalized === 'RESCHEDULE') {
+      return [RefundRequestStatus.RESCHEDULED];
+    }
+
+    return undefined;
+  }
+
+  private formatAdminRefundRequest(request: RefundRequest) {
+    const consultation = request.consultation_booking;
+    const student = consultation?.user;
+    const consultantProfile = consultation?.consultant;
+    const consultantUser = consultantProfile?.consultant;
+    const service = consultation?.service;
+
+    const studentName = `${student?.first_name || ''} ${student?.last_name || ''}`.trim();
+    const consultantName = `${consultantUser?.first_name || ''} ${consultantUser?.last_name || ''}`.trim();
+    const statusLabel = this.mapRefundRequestStatusToLabel(request.status);
+
+    const timeline = [
+      {
+        key: 'request-submitted',
+        label: 'Request submitted',
+        timestamp: request.requested_on || request.created_on,
+        description: `${this.normalizeRefundType(request.refund_type)} request was submitted by the student.`,
+      },
+      {
+        key: 'session-created',
+        label: 'Session scheduled',
+        timestamp: consultation?.scheduled_at || null,
+        description: 'Original consultation slot currently attached to this request.',
+      },
+      {
+        key: 'last-updated',
+        label: 'Last activity',
+        timestamp: request.updated_on || request.created_on,
+        description: `Current request status: ${statusLabel}.`,
+      },
+    ].filter((item) => Boolean(item.timestamp));
+
+    return {
+      id: Number(request.id),
+      case_id: `REQ-${Number(request.id)}`,
+      status: statusLabel,
+      status_code: this.mapRefundRequestStatusToCode(request.status),
+      refund_type: this.normalizeRefundType(request.refund_type),
+      refund_reason: request.refund_reason || consultation?.cancelled_reason || '',
+      requested_on: request.requested_on,
+      created_on: request.created_on,
+      updated_on: request.updated_on,
+      requested_by: Number(request.requested_by || 0),
+      refunded_by: request.refunded_by ? Number(request.refunded_by) : null,
+      consultation: consultation
+        ? {
+            id: Number(consultation.id),
+            scheduled_at: consultation.scheduled_at,
+            duration_min: consultation.duration_min,
+            status: Number(consultation.status),
+            paid_amount: Number(consultation.paid_amount || 0),
+            currency: consultation.currency,
+            cancelled_reason: consultation.cancelled_reason,
+            rescheduled_reason: consultation.rescheduled_reason,
+            service: {
+              id: Number(service?.id || 0),
+              title: service?.service || 'Consultation',
+            },
+          }
+        : null,
+      student: {
+        id: Number(student?.id || 0),
+        name: studentName || 'Student',
+        email: student?.email || null,
+        avatar: student?.avatar || null,
+      },
+      consultant: {
+        id: Number(consultantUser?.id || 0),
+        profile_id: Number(consultantProfile?.id || 0),
+        name: consultantName || 'Consultant',
+        email: consultantUser?.email || null,
+        avatar: consultantUser?.avatar || null,
+        current_position: consultantUser?.current_position || null,
+      },
+      timeline,
+    };
+  }
+
+  private async tryRefundPayment(transactionId?: number | null) {
+    if (!transactionId) {
+      return {
+        attempted: false,
+        succeeded: false,
+        message: 'No transaction linked to this request.',
+      };
+    }
+
+    const transaction = await this.transactionRepo.findOne({
+      where: { id: transactionId },
+    });
+
+    if (!transaction?.payment_id) {
+      return {
+        attempted: false,
+        succeeded: false,
+        message: 'Transaction does not include a Stripe payment reference.',
+      };
+    }
+
+    const paymentId = String(transaction.payment_id).trim();
+    if (!paymentId.startsWith('pi_')) {
+      return {
+        attempted: false,
+        succeeded: false,
+        message: 'Payment is not a Stripe payment intent. Automatic refund skipped.',
+      };
+    }
+
+    try {
+      const secretKey = await this.getStripeSecretKey();
+      const stripe = new Stripe(secretKey);
+
+      await stripe.refunds.create({
+        payment_intent: paymentId,
+        reason: 'requested_by_customer',
+      });
+
+      return {
+        attempted: true,
+        succeeded: true,
+        message: 'Stripe refund triggered successfully.',
+      };
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to trigger Stripe refund for transaction #${transactionId}: ${error?.message || 'Unknown error'}`,
+      );
+
+      return {
+        attempted: true,
+        succeeded: false,
+        message: error?.message || 'Failed to trigger Stripe refund.',
+      };
+    }
   }
 
   private getSafeDurationMinutes(
@@ -2380,61 +2592,120 @@ export class ConsultationService {
     });
     if (!consultation) throw new NotFoundException('Consultation not found');
 
-    if (scheduled_at) {
-      const nextScheduledAt = new Date(scheduled_at);
-
-      const consultantServiceForSession =
-        await this.resolveConsultantServiceForBooking(
-          consultation.consultant_id,
-          consultation.service_id,
-        );
-
-      const nextDurationMin = this.getSafeDurationMinutes(
-        consultation.duration_min ?? consultantServiceForSession?.duration_min,
-        50,
-      );
-      const nextBufferMin = this.getEffectiveBufferMinutes(
-        consultantServiceForSession?.buffer_min,
-        consultantServiceForSession?.service?.default_buffer_time,
-        10,
-      );
-
-      await this.ensureSlotMatchesAvailability({
-        consultantProfileId: consultation.consultant_id,
-        scheduledAt: nextScheduledAt,
-        durationMin: nextDurationMin,
-        bufferMin: nextBufferMin,
-      });
-
-      const hasOverlap = await this.hasOverlappingBooking({
-        consultantProfileId: consultation.consultant_id,
-        startTime: nextScheduledAt,
-        durationMin: nextDurationMin,
-        excludeBookingId: consultation.id,
-      });
-
-      if (hasOverlap) {
-        throw new BadRequestException('The selected time slot is already booked.');
-      }
-
-      const userHasOverlap = await this.hasUserOverlappingBooking({
-        userId,
-        startTime: nextScheduledAt,
-        durationMin: nextDurationMin,
-        excludeBookingId: consultation.id,
-      });
-
-      if (userHasOverlap) {
-        throw new BadRequestException(
-          'You already have another consultation booked in this time window.',
-        );
-      }
-
-      consultation.scheduled_at = nextScheduledAt;
+    if (!scheduled_at) {
+      throw new BadRequestException('scheduled_at is required for rescheduling.');
     }
-    consultation.status = ConsultationStatus.RESCHEDULE_REQUESTED;
-    consultation.rescheduled_reason = reason ?? '';
-    return this.userConsultationRepo.save(consultation);
+
+    const disallowedStatuses = [
+      ConsultationStatus.CANCELLED,
+      ConsultationStatus.COMPLETED,
+      ConsultationStatus.REJECTED,
+    ];
+
+    if (disallowedStatuses.includes(Number(consultation.status) as ConsultationStatus)) {
+      throw new BadRequestException('This consultation can no longer be rescheduled.');
+    }
+
+    const nextScheduledAt = new Date(scheduled_at);
+
+    const consultantServiceForSession =
+      await this.resolveConsultantServiceForBooking(
+        consultation.consultant_id,
+        consultation.service_id,
+      );
+
+    const nextDurationMin = this.getSafeDurationMinutes(
+      consultation.duration_min ?? consultantServiceForSession?.duration_min,
+      50,
+    );
+    const nextBufferMin = this.getEffectiveBufferMinutes(
+      consultantServiceForSession?.buffer_min,
+      consultantServiceForSession?.service?.default_buffer_time,
+      10,
+    );
+
+    await this.ensureSlotMatchesAvailability({
+      consultantProfileId: consultation.consultant_id,
+      scheduledAt: nextScheduledAt,
+      durationMin: nextDurationMin,
+      bufferMin: nextBufferMin,
+    });
+
+    const hasOverlap = await this.hasOverlappingBooking({
+      consultantProfileId: consultation.consultant_id,
+      startTime: nextScheduledAt,
+      durationMin: nextDurationMin,
+      excludeBookingId: consultation.id,
+    });
+
+    if (hasOverlap) {
+      throw new BadRequestException('The selected time slot is already booked.');
+    }
+
+    const userHasOverlap = await this.hasUserOverlappingBooking({
+      userId,
+      startTime: nextScheduledAt,
+      durationMin: nextDurationMin,
+      excludeBookingId: consultation.id,
+    });
+
+    if (userHasOverlap) {
+      throw new BadRequestException(
+        'You already have another consultation booked in this time window.',
+      );
+    }
+
+    const pendingRefundRequest = await this.refundRequestRepo.findOne({
+      where: {
+        consultation_booking_id: consultation.id,
+        status: RefundRequestStatus.PENDING,
+      },
+      order: { created_on: 'DESC' },
+    });
+
+    if (pendingRefundRequest && this.normalizeRefundType(pendingRefundRequest.refund_type) === ConsultationService.REFUND_TYPE_REFUND) {
+      throw new BadRequestException(
+        'This consultation has a pending refund request and cannot be rescheduled.',
+      );
+    }
+
+    consultation.scheduled_at = nextScheduledAt;
+    consultation.status = ConsultationStatus.RESCHEDULED;
+    consultation.rescheduled_on = new Date();
+    consultation.rescheduled_reason =
+      reason?.trim() || 'Session rescheduled by the student';
+
+    const savedConsultation = await this.userConsultationRepo.save(consultation);
+
+    const existingRescheduleRecord = await this.refundRequestRepo.findOne({
+      where: {
+        consultation_booking_id: consultation.id,
+        requested_by: userId,
+        refund_type: ConsultationService.REFUND_TYPE_RESCHEDULE,
+      },
+      order: { created_on: 'DESC' },
+    });
+
+    const now = new Date();
+    const rescheduleRecord = existingRescheduleRecord || this.refundRequestRepo.create();
+    rescheduleRecord.consultation_booking_id = consultation.id;
+    rescheduleRecord.transaction_id = consultation.transaction_id;
+    rescheduleRecord.requested_by = userId;
+    rescheduleRecord.refund_reason = consultation.rescheduled_reason;
+    rescheduleRecord.refund_type = ConsultationService.REFUND_TYPE_RESCHEDULE;
+    rescheduleRecord.status = RefundRequestStatus.APPROVED;
+    rescheduleRecord.requested_on = existingRescheduleRecord?.requested_on || now;
+    rescheduleRecord.refunded_by = null;
+
+    const savedRescheduleRecord = await this.refundRequestRepo.save(rescheduleRecord);
+
+    return {
+      consultation: savedConsultation,
+      request: this.formatAdminRefundRequest({
+        ...savedRescheduleRecord,
+        consultation_booking: savedConsultation,
+      } as RefundRequest),
+    };
   }
 
   async cancelConsultationAsUser(
@@ -2538,13 +2809,36 @@ export class ConsultationService {
     });
     if (!consultation) throw new NotFoundException('Consultation not found');
 
+    const normalizedRefundType = this.normalizeRefundType(
+      dto.refund_type,
+      ConsultationService.REFUND_TYPE_REFUND,
+    );
+    const normalizedReason = String(dto.refund_reason || '').trim();
+
+    if (
+      normalizedRefundType === ConsultationService.REFUND_TYPE_REFUND &&
+      !normalizedReason
+    ) {
+      throw new BadRequestException('Refund reason is required.');
+    }
+
     const existing = await this.refundRequestRepo.findOne({
       where: {
         consultation_booking_id: consultation.id,
         requested_by: userId,
+        refund_type: normalizedRefundType,
       },
+      order: { created_on: 'DESC' },
     });
-    if (existing) {
+
+    if (
+      existing &&
+      [
+        RefundRequestStatus.PENDING,
+        RefundRequestStatus.APPROVED,
+        RefundRequestStatus.RESCHEDULED,
+      ].includes(Number(existing.status) as RefundRequestStatus)
+    ) {
       throw new BadRequestException('Refund request already exists');
     }
 
@@ -2552,16 +2846,220 @@ export class ConsultationService {
       consultation_booking_id: consultation.id,
       transaction_id: consultation.transaction_id,
       requested_by: userId,
-      refund_reason: dto.refund_reason,
+      refund_reason: normalizedReason,
       status: RefundRequestStatus.PENDING,
-      refund_type: dto.refund_type,
+      refund_type: normalizedRefundType,
       requested_on: new Date(),
     });
 
     const result = await this.refundRequestRepo.save(entity);
     consultation.status = ConsultationStatus.REFUND_REQUESTED;
+    consultation.cancelled_reason = normalizedReason || consultation.cancelled_reason;
     await this.userConsultationRepo.save(consultation);
-    return result;
+
+    return {
+      ...result,
+      status_code: this.mapRefundRequestStatusToCode(result.status),
+      status_label: this.mapRefundRequestStatusToLabel(result.status),
+      refund_type: normalizedRefundType,
+    };
+  }
+
+  private async getRefundRequestForAdminById(requestId: number): Promise<RefundRequest> {
+    const request = await this.refundRequestRepo.findOne({
+      where: { id: requestId },
+      relations: [
+        'consultation_booking',
+        'consultation_booking.user',
+        'consultation_booking.consultant',
+        'consultation_booking.consultant.consultant',
+        'consultation_booking.service',
+        'requested_by_user',
+        'refunded_by_user',
+      ],
+    });
+
+    if (!request) {
+      throw new NotFoundException('Refund request not found');
+    }
+
+    return request;
+  }
+
+  async listAdminRefundRequests(
+    query: {
+      status?: string;
+      date?: string;
+      search?: string;
+      page?: number;
+      limit?: number;
+    } = {},
+  ) {
+    const { status, date, search, page = 1, limit = 10 } = query;
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 10));
+    const skip = (safePage - 1) * safeLimit;
+
+    const queryBuilder = this.refundRequestRepo
+      .createQueryBuilder('rr')
+      .leftJoinAndSelect('rr.consultation_booking', 'booking')
+      .leftJoinAndSelect('booking.user', 'student')
+      .leftJoinAndSelect('booking.consultant', 'consultant_profile')
+      .leftJoinAndSelect('consultant_profile.consultant', 'consultant_user')
+      .leftJoinAndSelect('booking.service', 'service')
+      .leftJoinAndSelect('rr.requested_by_user', 'requested_by_user')
+      .leftJoinAndSelect('rr.refunded_by_user', 'refunded_by_user')
+      .orderBy('rr.requested_on', 'DESC')
+      .addOrderBy('rr.created_on', 'DESC')
+      .skip(skip)
+      .take(safeLimit);
+
+    const statusFilters = this.resolveRefundStatusFilters(status);
+    if (statusFilters?.length) {
+      queryBuilder.andWhere('rr.status IN (:...statusFilters)', { statusFilters });
+    }
+
+    if (date) {
+      queryBuilder.andWhere('DATE(rr.requested_on) = DATE(:date)', { date });
+    }
+
+    const normalizedSearch = String(search || '').trim();
+    if (normalizedSearch) {
+      queryBuilder.andWhere(
+        `(
+          student.first_name ILIKE :search OR
+          student.last_name ILIKE :search OR
+          student.email ILIKE :search OR
+          consultant_user.first_name ILIKE :search OR
+          consultant_user.last_name ILIKE :search OR
+          service.service ILIKE :search OR
+          rr.refund_reason ILIKE :search
+        )`,
+        { search: `%${normalizedSearch}%` },
+      );
+    }
+
+    const [data, total] = await queryBuilder.getManyAndCount();
+
+    return {
+      data: data.map((row) => this.formatAdminRefundRequest(row)),
+      meta: {
+        total,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.ceil(total / safeLimit) || 1,
+      },
+    };
+  }
+
+  async approveRefundRequest(adminUserId: number, requestId: number, reason?: string) {
+    const refundRequest = await this.getRefundRequestForAdminById(requestId);
+
+    if (Number(refundRequest.status) !== RefundRequestStatus.PENDING) {
+      throw new BadRequestException('Only pending requests can be approved.');
+    }
+
+    const consultation = refundRequest.consultation_booking;
+    if (!consultation) {
+      throw new NotFoundException('Consultation booking was not found for this request.');
+    }
+
+    const now = new Date();
+
+    consultation.status = ConsultationStatus.CANCELLED;
+    consultation.cancelled_on = now;
+    consultation.cancelled_by = adminUserId;
+    consultation.cancelled_reason =
+      String(reason || '').trim() ||
+      String(refundRequest.refund_reason || '').trim() ||
+      consultation.cancelled_reason ||
+      'Refund approved by admin';
+
+    refundRequest.status = RefundRequestStatus.APPROVED;
+    refundRequest.refunded_by = adminUserId;
+
+    await this.userConsultationRepo.save(consultation);
+    await this.refundRequestRepo.save(refundRequest);
+
+    const paymentRefund = await this.tryRefundPayment(
+      refundRequest.transaction_id || consultation.transaction_id,
+    );
+
+    const saved = await this.getRefundRequestForAdminById(requestId);
+    return {
+      request: this.formatAdminRefundRequest(saved),
+      payment_refund: paymentRefund,
+    };
+  }
+
+  async denyRefundRequest(adminUserId: number, requestId: number, reason?: string) {
+    const refundRequest = await this.getRefundRequestForAdminById(requestId);
+
+    if (Number(refundRequest.status) !== RefundRequestStatus.PENDING) {
+      throw new BadRequestException('Only pending requests can be denied.');
+    }
+
+    const consultation = refundRequest.consultation_booking;
+    if (!consultation) {
+      throw new NotFoundException('Consultation booking was not found for this request.');
+    }
+
+    const normalizedReason = String(reason || '').trim();
+
+    refundRequest.status = RefundRequestStatus.REJECTED;
+    refundRequest.refunded_by = adminUserId;
+    if (normalizedReason) {
+      refundRequest.refund_reason = normalizedReason;
+    }
+
+    if (consultation.status === ConsultationStatus.REFUND_REQUESTED) {
+      consultation.status = ConsultationStatus.ACCEPTED;
+      consultation.cancelled_reason = normalizedReason || consultation.cancelled_reason;
+      await this.userConsultationRepo.save(consultation);
+    }
+
+    await this.refundRequestRepo.save(refundRequest);
+
+    const saved = await this.getRefundRequestForAdminById(requestId);
+    return {
+      request: this.formatAdminRefundRequest(saved),
+    };
+  }
+
+  async rescheduleRefundRequest(
+    adminUserId: number,
+    requestId: number,
+    scheduledAt: string,
+    reason?: string,
+  ) {
+    const refundRequest = await this.getRefundRequestForAdminById(requestId);
+
+    if (Number(refundRequest.status) !== RefundRequestStatus.PENDING) {
+      throw new BadRequestException('Only pending requests can be rescheduled.');
+    }
+
+    const consultation = refundRequest.consultation_booking;
+    if (!consultation) {
+      throw new NotFoundException('Consultation booking was not found for this request.');
+    }
+
+    await this.processRescheduleAdmin(consultation.id, {
+      status: ConsultationStatus.RESCHEDULED,
+      scheduled_at: new Date(scheduledAt),
+      reason:
+        String(reason || '').trim() ||
+        String(refundRequest.refund_reason || '').trim() ||
+        'Rescheduled by admin',
+    });
+
+    refundRequest.status = RefundRequestStatus.RESCHEDULED;
+    refundRequest.refunded_by = adminUserId;
+    await this.refundRequestRepo.save(refundRequest);
+
+    const saved = await this.getRefundRequestForAdminById(requestId);
+    return {
+      request: this.formatAdminRefundRequest(saved),
+    };
   }
 
   async createWithdrawalRequest(

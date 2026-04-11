@@ -15,6 +15,7 @@ export enum RefundRequestStatus {
   PENDING = 1,
   APPROVED = 2,
   REJECTED = 3,
+  RESCHEDULED = 4,
 }
 
 @Entity({ name: 'refund_requests', schema: 'cp' })
