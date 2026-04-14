@@ -407,8 +407,6 @@ export default function Approvals() {
   const [allFeedbacks, setAllFeedbacks] = useState<AdminFeedback[]>([]);
   const [feedbackLoading, setFeedbackLoading] = useState(false);
   const [selectedFeedbackConsultantId, setSelectedFeedbackConsultantId] = useState<number | null>(null);
-  const [feedbackReplyInputs, setFeedbackReplyInputs] = useState<Record<number, string>>({});
-  const [feedbackReplyLoading, setFeedbackReplyLoading] = useState<Record<number, boolean>>({});
   const [feedbackDisplayCount, setFeedbackDisplayCount] = useState(5);
   const [feedbackRatingFilter, setFeedbackRatingFilter] = useState<number | null>(null);
 
@@ -519,28 +517,6 @@ export default function Approvals() {
       setFeedbackLoading(false);
     }
   }, [getToken, selectedFeedbackConsultantId]);
-
-  const handlePostFeedbackReply = async (feedbackId: number) => {
-    const reply = (feedbackReplyInputs[feedbackId] || '').trim();
-    if (!reply) return;
-
-    setFeedbackReplyLoading((prev) => ({ ...prev, [feedbackId]: true }));
-    try {
-      const token = await getToken();
-      await axios.patch(
-        getApiUrl(API_ENDPOINTS.consultations.adminFeedbackRespond.replace(':id', String(feedbackId))),
-        { response: reply },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-      setFeedbackReplyInputs((prev) => ({ ...prev, [feedbackId]: '' }));
-      await fetchFeedbacks();
-    } catch (error) {
-      console.error('[AdminApprovals] failed to post feedback reply', error);
-      showToast('Failed to post reply.', 'error');
-    } finally {
-      setFeedbackReplyLoading((prev) => ({ ...prev, [feedbackId]: false }));
-    }
-  };
 
   // ── Profile Approval Actions ───────────────────────────────────────────────
 
@@ -1642,7 +1618,7 @@ export default function Approvals() {
                 <div>
                   <h2 className="text-[20px] font-bold text-slate-900 font-jakarta">Consultant Feedback</h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    View all consultant feedback from students and post admin replies.
+                    View all consultant feedback from students.
                   </p>
                 </div>
                 <button
@@ -1804,9 +1780,6 @@ export default function Approvals() {
                                 const studentName = `${fb.user?.first_name || ''} ${fb.user?.last_name || ''}`.trim() || 'Student';
                                 const studentInitials = getAvatarInitials(fb.user?.first_name, fb.user?.last_name);
                                 const stars = Math.round(Number(fb.rating || 0));
-                                const hasReply = Boolean(fb.response);
-                                const replyText = feedbackReplyInputs[fb.id] ?? '';
-                                const isReplying = feedbackReplyLoading[fb.id];
                                 const feedbackDate = formatUtcToLocal(fb.created_on, {
                                   format: 'MMM D, YYYY',
                                   fallback: '',
@@ -1853,46 +1826,6 @@ export default function Approvals() {
                                         {fb.feedback}
                                       </p>
                                     )}
-
-                                    {/* Existing reply */}
-                                    {hasReply && (
-                                      <div className="rounded-xl border border-[#D1FAE5] bg-[#F0FDF9] p-3 mb-3">
-                                        <p className="text-[10px] font-bold uppercase tracking-wide text-[#059669] mb-1 flex items-center gap-1">
-                                          <MessageSquare className="w-3 h-3" />
-                                          Admin Reply
-                                        </p>
-                                        <p className="text-xs text-slate-700 leading-relaxed">{fb.response}</p>
-                                        {fb.responded_on && (
-                                          <p className="text-[10px] text-slate-400 mt-1">
-                                            {formatUtcToLocal(fb.responded_on, { format: 'MMM D, YYYY', fallback: '' })}
-                                          </p>
-                                        )}
-                                      </div>
-                                    )}
-
-                                    {/* Reply input */}
-                                    <div className="flex gap-2 mt-2">
-                                      <input
-                                        value={replyText}
-                                        onChange={(e) =>
-                                          setFeedbackReplyInputs((prev) => ({ ...prev, [fb.id]: e.target.value }))
-                                        }
-                                        placeholder={hasReply ? 'Update reply...' : 'Type your reply here...'}
-                                        className="flex-1 h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-[#00A16A] placeholder:text-slate-400"
-                                      />
-                                      <button
-                                        onClick={() => handlePostFeedbackReply(fb.id)}
-                                        disabled={isReplying || !replyText.trim()}
-                                        className="h-9 px-4 rounded-lg bg-[#00A16A] text-white text-xs font-semibold hover:bg-[#008A59] disabled:opacity-50 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-1.5"
-                                      >
-                                        {isReplying ? (
-                                          <Loader2 className="w-3 h-3 animate-spin" />
-                                        ) : (
-                                          <MessageSquare className="w-3 h-3" />
-                                        )}
-                                        {hasReply ? 'Update' : 'Post Reply'}
-                                      </button>
-                                    </div>
                                   </div>
                                 );
                               })}
