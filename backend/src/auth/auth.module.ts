@@ -11,12 +11,12 @@ import { UserWorkAuthorization } from '../profile/entities/user-work-authorizati
 import { UserWorkAuthSummary } from '../profile/entities/user-work-auth-summary.entity';
 import { UserTargetRole } from '../profile/entities/user-target-role.entity';
 import { UserTargetCompany } from '../profile/entities/user-target-company.entity';
-import { ConsultantApplication } from '../users/entities/consultant-application.entity';
+import { ProfileRequest } from '../users/entities/profile-request.entity';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/entities/role.entity';
 
 @Module({
-  imports: [ConfigModule, UsersModule, TypeOrmModule.forFeature([WorkAuthorizationType, UserWorkAuthorization, UserWorkAuthSummary, UserTargetRole, UserTargetCompany, ConsultantApplication, User, Role])],
+  imports: [ConfigModule, UsersModule, TypeOrmModule.forFeature([WorkAuthorizationType, UserWorkAuthorization, UserWorkAuthSummary, UserTargetRole, UserTargetCompany, ProfileRequest, User, Role])],
   providers: [ClerkAuthGuard, RolesGuard, SubscriptionGuard],
   controllers: [AuthController],
   exports: [ClerkAuthGuard, RolesGuard, SubscriptionGuard],

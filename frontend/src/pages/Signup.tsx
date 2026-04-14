@@ -292,7 +292,7 @@ export default function Signup() {
                         </p>
                         <p className="mt-3 text-center text-[13px] text-gray-400 font-jakarta">
                             Applying as a Consultant?{' '}
-                            <Link to="/signup/consultant" className="text-[#008459] font-semibold hover:underline">Apply here →</Link>
+                            <Link to="/profile/register" className="text-[#008459] font-semibold hover:underline">Apply here →</Link>
                         </p>
                     </div>
                 </div>

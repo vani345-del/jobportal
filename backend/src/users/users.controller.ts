@@ -97,4 +97,29 @@ export class UsersController {
         console.log('TEST: Mapped response:', JSON.stringify(mapped, null, 2));
         return mapped;
     }
+
+    @Get('notification-preferences')
+    @UseGuards(ClerkAuthGuard)
+    async getNotificationPreferences(@Req() req: any) {
+        const clerkId = req.user.sub;
+        const user = await this.usersService.findByClerkId(clerkId);
+        if (!user) return null;
+        return this.usersService.getNotificationPreferences(user.id);
+    }
+
+    @Patch('notification-preferences')
+    @UseGuards(ClerkAuthGuard)
+    async updateNotificationPreferences(@Req() req: any, @Body() body: any) {
+        const clerkId = req.user.sub;
+        const user = await this.usersService.findByClerkId(clerkId);
+        if (!user) return null;
+        const allowed = ['email_notifications', 'weekly_reports', 'consultation_alerts', 'marketing_emails'];
+        const updates: Record<string, boolean> = {};
+        for (const key of allowed) {
+            if (typeof body[key] === 'boolean') {
+                updates[key] = body[key];
+            }
+        }
+        return this.usersService.updateNotificationPreferences(user.id, updates as any);
+    }
 }

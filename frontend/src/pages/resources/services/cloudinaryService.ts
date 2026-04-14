@@ -191,3 +191,155 @@ export async function uploadPostFile(file: File, titleHint?: string): Promise<{ 
 
   return { url: secureUrl, downloadUrl, filename };
 }
+
+/**
+ * Uploads a user's consultation resume (PDF, DOC, or DOCX) to Cloudinary under
+ * the `user-consultant_resumes/` folder using raw resource type.
+ *
+ * @param file - The resume file selected by the user
+ * @returns    - The secure CDN URL of the uploaded file
+ */
+export async function uploadConsultationResume(file: File): Promise<string> {
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
+  const apiKey = import.meta.env.VITE_CLOUDINARY_API_KEY as string;
+  const apiSecret = import.meta.env.VITE_CLOUDINARY_API_SECRET as string;
+  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string;
+
+  if (!cloudName) throw new Error('Cloudinary is not configured. Set VITE_CLOUDINARY_CLOUD_NAME.');
+
+  const allowedExtensions = new Set(['pdf', 'doc', 'docx']);
+  const allowedMimeTypes = new Set([
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ]);
+
+  const extension = (file.name.split('.').pop() || '').toLowerCase();
+  const isAllowedType =
+    allowedExtensions.has(extension) || allowedMimeTypes.has(file.type);
+
+  if (!isAllowedType) {
+    throw new Error('Only PDF, DOC, and DOCX files are allowed.');
+  }
+
+  const folder = 'user-consultant_resumes';
+  const uniqueId = `consultation-resume-${Date.now()}.${extension || 'pdf'}`;
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('folder', folder);
+  formData.append('public_id', uniqueId);
+
+  if (apiKey && apiSecret) {
+    const timestamp = Math.round(Date.now() / 1000).toString();
+    // For raw/upload endpoint, sign only params Cloudinary includes in canonical string.
+    const paramsToSign = `folder=${folder}&public_id=${uniqueId}&timestamp=${timestamp}`;
+
+    const encoder = new TextEncoder();
+    const data = encoder.encode(paramsToSign + apiSecret);
+    const hashBuffer = await crypto.subtle.digest('SHA-1', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const signature = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+
+    formData.append('api_key', apiKey);
+    formData.append('timestamp', timestamp);
+    formData.append('signature', signature);
+  } else if (uploadPreset) {
+    formData.append('upload_preset', uploadPreset);
+  } else {
+    throw new Error('Cloudinary credentials not configured. Set API key/secret or upload preset.');
+  }
+
+  const res = await fetch(
+    `https://api.cloudinary.com/v1_1/${cloudName}/raw/upload`,
+    { method: 'POST', body: formData },
+  );
+
+  if (!res.ok) {
+    const errorBody = await res.text().catch(() => '');
+    console.error('Cloudinary resume upload error:', res.status, errorBody);
+    throw new Error(`Cloudinary upload failed (HTTP ${res.status})`);
+  }
+
+  const json = await res.json();
+  const secureUrl: string = json.secure_url ?? json.url;
+  if (!secureUrl) throw new Error('No URL returned from Cloudinary');
+
+  return secureUrl;
+}
+
+/**
+ * Uploads profile-request resume files (PDF, DOC, DOCX) to Cloudinary
+ * under the `profile_request_resumes/` folder as raw files.
+ *
+ * @param file - The selected resume file
+ * @returns    - The secure CDN URL
+ */
+export async function uploadProfileRequestResume(file: File): Promise<string> {
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
+  const apiKey = import.meta.env.VITE_CLOUDINARY_API_KEY as string;
+  const apiSecret = import.meta.env.VITE_CLOUDINARY_API_SECRET as string;
+  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string;
+
+  if (!cloudName) {
+    throw new Error('Cloudinary is not configured. Set VITE_CLOUDINARY_CLOUD_NAME.');
+  }
+
+  const allowedExtensions = new Set(['pdf', 'doc', 'docx']);
+  const allowedMimeTypes = new Set([
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ]);
+
+  const extension = (file.name.split('.').pop() || '').toLowerCase();
+  const isAllowedType = allowedExtensions.has(extension) || allowedMimeTypes.has(file.type);
+  if (!isAllowedType) {
+    throw new Error('Only PDF, DOC, and DOCX files are allowed.');
+  }
+
+  const folder = 'profile_request_resumes';
+  const uniqueId = `profile-request-resume-${Date.now()}`;
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('folder', folder);
+  formData.append('public_id', uniqueId);
+
+  if (apiKey && apiSecret) {
+    const timestamp = Math.round(Date.now() / 1000).toString();
+    // For raw/upload endpoint, sign only params Cloudinary includes in canonical string.
+    const paramsToSign = `folder=${folder}&public_id=${uniqueId}&timestamp=${timestamp}`;
+
+    const encoder = new TextEncoder();
+    const data = encoder.encode(paramsToSign + apiSecret);
+    const hashBuffer = await crypto.subtle.digest('SHA-1', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const signature = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+
+    formData.append('api_key', apiKey);
+    formData.append('timestamp', timestamp);
+    formData.append('signature', signature);
+  } else if (uploadPreset) {
+    formData.append('upload_preset', uploadPreset);
+  } else {
+    throw new Error('Cloudinary credentials not configured. Set API key/secret or upload preset.');
+  }
+
+  const res = await fetch(
+    `https://api.cloudinary.com/v1_1/${cloudName}/raw/upload`,
+    { method: 'POST', body: formData },
+  );
+
+  if (!res.ok) {
+    const errorBody = await res.text().catch(() => '');
+    console.error('Cloudinary profile-request resume upload error:', res.status, errorBody);
+    throw new Error(`Cloudinary upload failed (HTTP ${res.status})`);
+  }
+
+  const json = await res.json();
+  const secureUrl: string = json.secure_url ?? json.url;
+  if (!secureUrl) throw new Error('No URL returned from Cloudinary');
+
+  return secureUrl;
+}

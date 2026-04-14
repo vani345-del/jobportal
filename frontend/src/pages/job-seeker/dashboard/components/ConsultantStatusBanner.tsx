@@ -17,6 +17,9 @@ export default function ConsultantStatusBanner() {
     const applicationStatus = useSelector(
         (state: RootState) => (state.user.profile as any)?.applicationStatus as string | null | undefined,
     );
+    const applicationProfileType = useSelector(
+        (state: RootState) => Number((state.user.profile as any)?.applicationProfileType || localStorage.getItem('selectedProfileType') || 0),
+    );
     const profile = useSelector((state: RootState) => state.user.profile);
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -45,6 +48,7 @@ export default function ConsultantStatusBanner() {
                         subscription: userData.subscription,
                         onboardingCompleted: userData.onboardingCompleted,
                         applicationStatus: userData.applicationStatus ?? null,
+                        applicationProfileType: userData.applicationProfileType ?? null,
                     }));
                 }
             } catch {
@@ -62,6 +66,12 @@ export default function ConsultantStatusBanner() {
     if (applicationStatus !== 'PENDING' && applicationStatus !== 'REJECTED') return null;
 
     const isPending = applicationStatus === 'PENDING';
+    const roleLabelMap: Record<number, string> = {
+        1: 'Consultant',
+        2: 'Author',
+        3: 'Recruiter',
+    };
+    const roleLabel = roleLabelMap[applicationProfileType] || 'Profile';
 
     return (
         <div
@@ -75,7 +85,7 @@ export default function ConsultantStatusBanner() {
                 <div className="shrink-0">
                     <img
                         src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775284249/Adobe_Express_-_file_45_1_bursjy.png"
-                        alt="Consultant application status"
+                        alt="Profile request status"
                         className="w-20 h-20 object-contain"
                     />
                 </div>
@@ -91,10 +101,10 @@ export default function ConsultantStatusBanner() {
                                 </span>
                             </div>
                             <h3 className="text-[16px] font-bold text-gray-900 font-jakarta mb-1">
-                                🐼 Your Consultant Application is Under Review
+                                🐼 Your {roleLabel} Request is Under Review
                             </h3>
                             <p className="text-[13px] text-gray-600 font-jakarta leading-relaxed">
-                                Our team is reviewing your application. This usually takes <strong>1–3 business days</strong>.
+                                Our team is reviewing your request. This usually takes <strong>1–3 business days</strong>.
                                 We'll send you an email as soon as a decision is made — no action needed right now.
                             </p>
                         </>
@@ -107,10 +117,10 @@ export default function ConsultantStatusBanner() {
                                 </span>
                             </div>
                             <h3 className="text-[16px] font-bold text-gray-900 font-jakarta mb-1">
-                                Consultant Application Not Approved
+                                {roleLabel} Request Not Approved
                             </h3>
                             <p className="text-[13px] text-gray-600 font-jakarta leading-relaxed">
-                                Unfortunately your application wasn't approved at this time. You can still use CareerPanda as a job seeker.
+                                Unfortunately your request wasn't approved at this time. You can still use CareerPanda as a job seeker.
                                 If you believe this is a mistake, please contact our support team.
                             </p>
                         </>
@@ -132,7 +142,7 @@ export default function ConsultantStatusBanner() {
                         </div>
                     ) : (
                         <button
-                            onClick={() => navigate('/signup/consultant')}
+                            onClick={() => navigate('/profile/register')}
                             className="px-4 py-2.5 rounded-xl text-white font-semibold text-[13px] font-jakarta transition-all hover:opacity-90 whitespace-nowrap"
                             style={{ backgroundColor: '#008459' }}
                         >
@@ -162,7 +172,7 @@ export default function ConsultantStatusBanner() {
                     <span className="text-gray-300 hidden sm:inline">→</span>
                     <span className="flex items-center gap-1.5 text-gray-400">
                         <span className="w-5 h-5 rounded-full bg-gray-100 text-gray-400 flex items-center justify-center font-bold text-[10px]">4</span>
-                        Consultant access unlocked
+                        Role access unlocked
                     </span>
                 </div>
             )}

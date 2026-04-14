@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "@clerk/clerk-react";
 import { getApiUrl } from "../../../../config/api";
-import { uploadPostImage } from "../../../../pages/resources/services/cloudinaryService";
+import { uploadConsultationResume } from '../../../../pages/resources/services/cloudinaryService';
 import { formatUtcToLocal, parseUtcTimestamp } from '../../../../lib/dateTime';
 import {
   ArrowLeft,
@@ -14,7 +14,6 @@ import {
   Video,
   FileText,
   Check,
-  Circle,
   ExternalLink,
 } from "lucide-react";
 
@@ -85,18 +84,23 @@ const BookedSuccessfully: React.FC = () => {
 
     try {
       setUploading(true);
-      const url = await uploadPostImage(file, "resume");
+      const url = await uploadConsultationResume(file);
 
       const token = await getToken();
-      await axios.patch(
-        getApiUrl(`/api/consultations/my-sessions/${booking.id}/note`),
+      const response = await axios.patch(
+        getApiUrl(`/api/consultations/my-sessions/${booking.id}/resume`),
         {
-          noteUrl: url,
+          resumeUrl: url,
         },
         {
           headers: { Authorization: `Bearer ${token}` },
         },
       );
+
+      if (!response?.data?.resume_url) {
+        throw new Error('Resume uploaded to storage but failed to save in database.');
+      }
+
       setUploadSuccess(true);
     } catch (err) {
       console.error("Failed to upload resume", err);
@@ -108,20 +112,27 @@ const BookedSuccessfully: React.FC = () => {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-[#F9F8F4] font-sans text-slate-800 p-4 md:p-8">
-      {/* Header / Navigation */}
-      <nav className="max-w-4xl mx-auto mb-12">
-        <Link
-          to="/consultation"
-          className="flex items-center text-[#00A859] font-bold hover:opacity-80 transition-opacity"
-        >
-          <ArrowLeft className="w-5 h-5 mr-2" />
-          Go to Consultation Hub
-        </Link>
-      </nav>
+  const hasResumeUploaded = uploadSuccess || Boolean(booking?.resume_url);
+  const totalSteps = 2;
+  const currentStep = hasResumeUploaded ? 2 : 1;
+  const progressPercent = ((currentStep - 1) / (totalSteps - 1)) * 100;
 
-      <main className="max-w-3xl mx-auto flex flex-col items-center">
+  return (
+    <div className="min-h-screen bg-[#F9F8F4] font-sans text-slate-800">
+      <main className="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6 md:pt-5 md:pb-8">
+        <div className="max-w-3xl mx-auto">
+          {/* Header / Navigation */}
+          <nav className="mb-6 md:mb-8 w-full flex justify-start">
+            <Link
+              to="/consultation"
+              className="inline-flex items-center text-[#00A859] font-bold hover:opacity-80 transition-opacity"
+            >
+              <ArrowLeft className="w-5 h-5 mr-2" />
+              Go to Consultation Hub
+            </Link>
+          </nav>
+
+          <section className="flex flex-col items-center">
         {/* Success Icon and Title */}
         <div className="mb-10 text-center">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-[#E6F7ED] rounded-full mb-6">
@@ -286,29 +297,27 @@ const BookedSuccessfully: React.FC = () => {
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-xl font-bold text-gray-900">Next Steps</h2>
             <span className="bg-[#EBF4FF] text-[#2563EB] text-[10px] font-bold px-3 py-1 rounded-md uppercase tracking-wider">
-              Step 2 of 3
+              Step {currentStep} of {totalSteps}
             </span>
           </div>
 
           <p className="text-gray-500 mb-10 text-lg">
-            Prepare for your session by uploading your resume so Marcus can
-            review it beforehand.
+            {hasResumeUploaded
+              ? "Great! Your resume is uploaded and shared with your consultant."
+              : "Prepare for your session by uploading your resume so your consultant can review it beforehand."}
           </p>
 
           {/* Progress Bar Container */}
           <div className="relative mb-8 px-2">
-            {/* Background Line */}
-            <div className="absolute top-1.5 left-0 w-full h-1.5 bg-gray-100 rounded-full" />
+            <div className="absolute top-1.5 left-2 right-2 h-1.5 bg-gray-100 rounded-full">
+              <div
+                className="h-full bg-[#00A859] rounded-full transition-all duration-500"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
 
-            {/* Active Progress Line */}
-            <div
-              className="absolute top-1.5 left-0 h-1.5 bg-[#00A859] rounded-full transition-all duration-500"
-              style={{ width: "60%" }}
-            />
-
-            {/* Step Indicators */}
             <div className="relative flex justify-between">
-              <div className="flex flex-col items-start translate-x-[-8px]">
+              <div className="flex flex-col items-start w-24">
                 <div className="w-4 h-4 rounded-full bg-[#00A859] border-2 border-[#00A859] flex items-center justify-center z-10 shadow-sm">
                   <Check className="w-2.5 h-2.5 text-white stroke-[4]" />
                 </div>
@@ -322,22 +331,24 @@ const BookedSuccessfully: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex flex-col items-center">
-                <div className="w-4 h-4 rounded-full bg-[#00A859] border-2 border-white ring-4 ring-[#E6F7ED] z-10 shadow-sm" />
+              <div className="flex flex-col items-end w-32">
+                {hasResumeUploaded ? (
+                  <div className="w-4 h-4 rounded-full bg-[#00A859] border-2 border-[#00A859] flex items-center justify-center z-10 shadow-sm">
+                    <Check className="w-2.5 h-2.5 text-white stroke-[4]" />
+                  </div>
+                ) : (
+                  <div className="w-4 h-4 rounded-full bg-white border-2 border-[#00A859] ring-4 ring-[#E6F7ED] z-10 shadow-sm" />
+                )}
                 <div className="mt-4 flex items-center gap-2">
-                  <div className="w-5 h-5 flex items-center justify-center border-2 border-[#00A859] rounded-full bg-white" />
-                  <span className="text-[11px] font-bold text-[#00A859] uppercase tracking-tight">
-                    Resume
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex flex-col items-end translate-x-[8px]">
-                <div className="w-4 h-4 rounded-full bg-white border-2 border-gray-200 z-10 shadow-sm" />
-                <div className="mt-4 flex items-center gap-2">
-                  <Circle className="w-5 h-5 text-gray-300 stroke-[1.5]" />
-                  <span className="text-[11px] font-bold text-gray-400 uppercase tracking-tight">
-                    Join Call
+                  {hasResumeUploaded ? (
+                    <div className="w-5 h-5 flex items-center justify-center border border-[#00A859] rounded-full bg-[#E6F7ED]">
+                      <Check className="w-3 h-3 text-[#00A859] stroke-[3]" />
+                    </div>
+                  ) : (
+                    <div className="w-5 h-5 flex items-center justify-center border-2 border-[#00A859] rounded-full bg-white" />
+                  )}
+                  <span className="text-[11px] font-bold uppercase tracking-tight text-[#00A859]">
+                    Resume Uploaded
                   </span>
                 </div>
               </div>
@@ -345,7 +356,7 @@ const BookedSuccessfully: React.FC = () => {
           </div>
 
           <div className="flex justify-end pt-8">
-            {uploadSuccess || booking?.notes_from_user ? (
+            {hasResumeUploaded ? (
               <div className="flex items-center gap-2 text-[#00A859] font-bold px-6 py-4 bg-[#E6F7ED] border border-[#00A859]/20 rounded-xl shadow-sm">
                 <CheckCircle2 size={20} /> Resume Uploaded!
               </div>
@@ -362,6 +373,8 @@ const BookedSuccessfully: React.FC = () => {
               </label>
             )}
           </div>
+        </div>
+          </section>
         </div>
       </main>
     </div>

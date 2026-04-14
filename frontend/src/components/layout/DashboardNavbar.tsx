@@ -14,7 +14,6 @@ import {
     BookOpen,
     Trophy,
     Code2,
-    Bell,
     User,
     Menu,
     X,
@@ -36,6 +35,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import logo from '../../assets/CareerPanda-final-logo.png';
+import NotificationDropdown from '../notifications/NotificationDropdown';
 
 export default function DashboardNavbar() {
     const SHOW_SUCCESS_STORIES = false;
@@ -60,12 +60,17 @@ export default function DashboardNavbar() {
 
         return location.pathname === path || location.pathname.startsWith(`${path}/`);
     };
-    const isAuthor = localStorage.getItem('userRole') === 'author';
-    const isAdmin = localStorage.getItem('userRole') === 'admin' || localStorage.getItem('userRole') === 'super admin';
-    const isConsultant = localStorage.getItem('userRole') === 'consultant';
+    const currentRole = String(localStorage.getItem('userRole') || '').trim().toLowerCase();
+    const isJobSeeker = currentRole === 'job seeker';
+    const isAuthor = currentRole === 'author';
+    const isAdmin = currentRole === 'admin' || currentRole === 'super admin' || currentRole === 'superadmin';
+    const isConsultant = currentRole === 'consultant';
+    const isRecruiter = currentRole === 'recruiter';
     const isAuthorRoute = location.pathname.startsWith('/author/resources');
     const isAdminRoute = location.pathname.startsWith('/admin');
     const isConsultantRoute = location.pathname.startsWith('/consultant/profile');
+    const isRecruiterRoute = location.pathname.startsWith('/recruiter');
+    const shouldShowRoleApplyActions = !isAdminRoute && isJobSeeker;
     const isCareerHubActive = ['/job-match', '/ats-check', '/cover-letters'].some(isActive);
     const isResourcesActive = ['/resources'].some(
         (p) => isActive(p) && !location.pathname.startsWith('/author/resources')
@@ -128,7 +133,21 @@ export default function DashboardNavbar() {
         { label: 'Settings', path: '/consultant/profile/settings', icon: Settings },
     ];
 
-    const activeNavItems = isConsultantRoute ? consultantNavItems : (isAdminRoute ? adminNavItems : (isAuthorRoute ? authorNavItems : navItemsBefore));
+    const recruiterNavItems = [
+        { label: 'Dashboard', path: '/recruiter/dashboard', icon: LayoutGrid },
+        { label: 'Jobs', path: '/jobs', icon: Briefcase },
+        { label: 'Companies', path: '/companies', icon: Building2 },
+    ];
+
+    const activeNavItems = isConsultantRoute
+        ? consultantNavItems
+        : isAdminRoute
+            ? adminNavItems
+            : isAuthorRoute
+                ? authorNavItems
+                : isRecruiterRoute
+                    ? recruiterNavItems
+                    : navItemsBefore;
 
     const navItemsAfter = [
         { label: 'Consultation', path: '/consultation-booking', icon: MessageSquare },
@@ -151,20 +170,46 @@ export default function DashboardNavbar() {
         navigate('/');
     };
 
-    const allMobileItems = isConsultantRoute ? consultantNavItems : (isAdminRoute ? adminNavItems : (isAuthorRoute ? authorNavItems : [...navItemsBefore, ...navItemsAfter]));
+    const handleApplyRole = (profileType: 1 | 2 | 3, roleLabel: string) => {
+        localStorage.setItem('selectedProfileType', String(profileType));
+        localStorage.setItem('selectedProfileRoleName', roleLabel);
+        setIsProfileOpen(false);
+        setIsMenuOpen(false);
+        navigate('/profile/info');
+    };
+
+    const allMobileItems = isConsultantRoute
+        ? consultantNavItems
+        : isAdminRoute
+            ? adminNavItems
+            : isAuthorRoute
+                ? authorNavItems
+                : isRecruiterRoute
+                    ? recruiterNavItems
+                    : [...navItemsBefore, ...navItemsAfter];
 
     useEffect(() => {
         document.body.style.overflow = isMenuOpen ? 'hidden' : 'auto';
     }, [isMenuOpen]);
 
     return (
-        <nav className="sticky top-0 z-[9999] w-full bg-white border-b border-gray-200 shadow-sm overflow-visible">
+        <nav className="sticky top-0 z-[9999] w-full bg-white/80 backdrop-blur-md border-b border-gray-200 shadow-sm overflow-visible">
             <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex items-center justify-between h-20">
 
                     {/* Logo */}
                     <div className="flex-shrink-0 flex items-center gap-2">
-                        <Link to={isConsultantRoute ? '/consultant/profile/dashboard' : (isAdminRoute ? '/admin/dashboard' : (isAuthorRoute ? '/author/resources/dashboard' : '/dashboard'))}>
+                        <Link to={
+                            isConsultantRoute
+                                ? '/consultant/profile/dashboard'
+                                : isAdminRoute
+                                    ? '/admin/dashboard'
+                                    : isAuthorRoute
+                                        ? '/author/resources/dashboard'
+                                        : isRecruiterRoute
+                                            ? '/recruiter/dashboard'
+                                            : '/dashboard'
+                        }>
                             <img
                                 src={logo}
                                 alt="Career Panda"
@@ -198,7 +243,7 @@ export default function DashboardNavbar() {
                             })}
 
                             {/* Career Hub dropdown — only on job-seeker routes */}
-                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && (
+                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && (
                                 <div ref={careerHubRef} className="relative flex items-center h-full">
                                     <button
                                         type="button"
@@ -245,7 +290,7 @@ export default function DashboardNavbar() {
                             )}
 
                             {/* Resources dropdown — only on job-seeker routes */}
-                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && (
+                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && (
                                 <div ref={resourcesRef} className="relative flex items-center h-full">
                                     <button
                                         type="button"
@@ -292,7 +337,7 @@ export default function DashboardNavbar() {
                             )}
 
                             {/* Items after Resources — only on job-seeker routes */}
-                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && navItemsAfter.map((item) => {
+                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && navItemsAfter.map((item) => {
                                 const active = isActive(item.path);
                                 const Icon = item.icon;
                                 return (
@@ -317,18 +362,7 @@ export default function DashboardNavbar() {
                     {/* Desktop Right Side — Notification + Profile */}
                     <div className="hidden lg:flex items-center h-full gap-0.5 xl:gap-1">
                         {/* Notification — all users */}
-                        <Link
-                            to="/notifications"
-                            className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
-                                ${isActive('/notifications') ? 'text-[#059669]' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
-                        >
-                            <Bell size={18} strokeWidth={isActive('/notifications') ? 2.5 : 2}
-                                className={`mb-0.5 transition-transform group-hover:scale-110 ${isActive('/notifications') ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
-                            />
-                            <span className={`text-[10px] font-medium whitespace-nowrap ${isActive('/notifications') ? 'font-bold' : ''}`}>
-                                Notification
-                            </span>
-                        </Link>
+                        <NotificationDropdown />
 
                         {/* Profile Dropdown */}
                         <div ref={profileRef} className="relative flex items-center h-full ml-2">
@@ -428,6 +462,53 @@ export default function DashboardNavbar() {
                                                 </>
                                             )}
                                         </Link>
+                                    )}
+                                    {/* Recruiter Mode Switching */}
+                                    {isRecruiter && !isAdminRoute && (
+                                        <Link
+                                            to={isRecruiterRoute ? '/dashboard' : '/recruiter/dashboard'}
+                                            onClick={() => setIsProfileOpen(false)}
+                                            className="flex items-center gap-3 px-4 py-2.5 text-sm text-cyan-700 hover:bg-cyan-50 transition-colors"
+                                        >
+                                            {isRecruiterRoute ? (
+                                                <>
+                                                    <Briefcase className="w-4 h-4 text-cyan-600" />
+                                                    Switch to Job Seeker
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Building2 className="w-4 h-4 text-cyan-600" />
+                                                    Switch to Recruiter Mode
+                                                </>
+                                            )}
+                                        </Link>
+                                    )}
+
+                                    {shouldShowRoleApplyActions && (
+                                        <>
+                                            <div className="my-1 border-t border-gray-100" />
+                                            <button
+                                                onClick={() => handleApplyRole(1, 'Consultant')}
+                                                className="w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-teal-600 hover:bg-teal-50 transition-colors"
+                                            >
+                                                <UserCheck className="w-4 h-4 text-teal-500" />
+                                                Apply as Consultant
+                                            </button>
+                                            <button
+                                                onClick={() => handleApplyRole(2, 'Author')}
+                                                className="w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-emerald-600 hover:bg-emerald-50 transition-colors"
+                                            >
+                                                <PenSquare className="w-4 h-4 text-emerald-500" />
+                                                Apply as Author
+                                            </button>
+                                            <button
+                                                onClick={() => handleApplyRole(3, 'Recruiter')}
+                                                className="w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-cyan-700 hover:bg-cyan-50 transition-colors"
+                                            >
+                                                <Building2 className="w-4 h-4 text-cyan-600" />
+                                                Apply as Recruiter
+                                            </button>
+                                        </>
                                     )}
                                     <button
                                         onClick={handleLogOut}
@@ -546,6 +627,51 @@ export default function DashboardNavbar() {
                                         )}
                                     </Link>
                                 )}
+                                {isRecruiter && !isAdminRoute && (
+                                    <Link
+                                        to={isRecruiterRoute ? '/dashboard' : '/recruiter/dashboard'}
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-cyan-700 hover:bg-cyan-50 transition-colors"
+                                    >
+                                        {isRecruiterRoute ? (
+                                            <>
+                                                <Briefcase size={20} />
+                                                Switch to Job Seeker
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Building2 size={20} />
+                                                Switch to Recruiter Mode
+                                            </>
+                                        )}
+                                    </Link>
+                                )}
+
+                                {shouldShowRoleApplyActions && (
+                                    <>
+                                        <button
+                                            onClick={() => handleApplyRole(1, 'Consultant')}
+                                            className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-teal-600 hover:bg-teal-50 transition-colors"
+                                        >
+                                            <UserCheck size={20} />
+                                            Apply as Consultant
+                                        </button>
+                                        <button
+                                            onClick={() => handleApplyRole(2, 'Author')}
+                                            className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-emerald-600 hover:bg-emerald-50 transition-colors"
+                                        >
+                                            <PenSquare size={20} />
+                                            Apply as Author
+                                        </button>
+                                        <button
+                                            onClick={() => handleApplyRole(3, 'Recruiter')}
+                                            className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-cyan-700 hover:bg-cyan-50 transition-colors"
+                                        >
+                                            <Building2 size={20} />
+                                            Apply as Recruiter
+                                        </button>
+                                    </>
+                                )}
                                 <button
                                     onClick={handleLogOut}
                                     className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-red-600 hover:bg-red-50 transition-colors"
@@ -556,7 +682,7 @@ export default function DashboardNavbar() {
                             </div>
 
                                 {/* Resources section in mobile menu — only on job-seeker routes */}
-                                {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && (
+                                {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && (
                                 <div className="mt-2 border-t border-gray-100 pt-3">
                                     <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
                                         Resources
@@ -581,7 +707,7 @@ export default function DashboardNavbar() {
                             )}
 
                             {/* Career Hub section in mobile menu — only on job-seeker routes */}
-                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && (
+                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && (
                                 <div className="mt-2 border-t border-gray-100 pt-3">
                                     <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
                                         Career Hub

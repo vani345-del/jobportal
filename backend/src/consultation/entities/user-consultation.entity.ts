@@ -80,6 +80,9 @@ export class UserConsultation {
   @Column({ type: 'text', nullable: true })
   meeting_link: string;
 
+  @Column({ type: 'text', nullable: true, select: false, insert: false, update: false })
+  event_id: string | null;
+
   @Column({ type: 'text', nullable: true })
   notes_from_user: string;
 
@@ -119,6 +122,15 @@ export class UserConsultation {
 
   @Column({ type: 'bigint', nullable: true })
   rescheduled_id: number | null;
+
+  @Column({ type: 'text', nullable: true, select: false, insert: false, update: false })
+  resume_url: string | null;
+
+  @Column({ type: 'text', nullable: true, select: false, insert: false, update: false })
+  consultant_message: string | null;
+
+  @Column({ type: 'text', nullable: true, select: false, insert: false, update: false })
+  user_admin_request: string | null;
 
   @CreateDateColumn()
   created_on: Date;

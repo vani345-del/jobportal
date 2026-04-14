@@ -7,6 +7,7 @@ import { uploadPostImage } from '../../services/cloudinaryService';
 import { Home, ChevronRight } from 'lucide-react';
 import EditorSidebar, { type SidebarData, type SubscriptionPlan } from '../../../../components/common/EditorSidebar';
 import ArticleRichEditor from '../../../../components/common/ArticleRichEditor';
+import ArticleReviewSubmissionModal from '../../../../components/common/ArticleReviewSubmissionModal';
 import { useToast } from '../../../../context/ToastContext';
 
 const CATEGORIES: { label: string; slug: string }[] = [
@@ -35,6 +36,7 @@ export default function CreatePost() {
   const [saving, setSaving] = useState(false);
   const [savingAction, setSavingAction] = useState<'publish' | 'draft' | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [showReviewModal, setShowReviewModal] = useState(false);
   const [error, setError] = useState('');
 
   // TinyMCE editor content
@@ -93,7 +95,7 @@ export default function CreatePost() {
       };
       await createPost(payload, token);
       if (status === 'published') {
-        showToast('Post published successfully!', 'success');
+        showToast('Article submitted for admin review.', 'success');
       } else {
         showToast('Draft saved successfully!', 'success');
       }
@@ -114,6 +116,7 @@ export default function CreatePost() {
     tagSlugs: tags,
     thumbnailUrl: thumbnailPreview,
     status: 'draft',
+    reviewStatus: 'none',
     enableComments,
     subscriptionPlan,
   };
@@ -198,13 +201,25 @@ export default function CreatePost() {
               postType="article"
               categories={CATEGORIES}
               onChange={handleSidebarChange}
-              onPublish={() => handleSave('published')}
+              onPublish={() => setShowReviewModal(true)}
               onSaveDraft={() => handleSave('draft')}
               onFileChange={handleFileChange}
             />
           </div>
         </div>
       </div>
+
+      <ArticleReviewSubmissionModal
+        open={showReviewModal}
+        loading={savingAction === 'publish' && saving}
+        onClose={() => {
+          if (!saving) setShowReviewModal(false);
+        }}
+        onConfirm={() => {
+          setShowReviewModal(false);
+          void handleSave('published');
+        }}
+      />
 
     </div>
   );

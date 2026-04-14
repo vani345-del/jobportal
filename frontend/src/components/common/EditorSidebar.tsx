@@ -14,6 +14,7 @@ export interface SidebarData {
     tagSlugs: string[];
     thumbnailUrl: string;
     status: 'draft' | 'published' | 'archived' | 'Draft' | 'Published';
+    reviewStatus?: 'none' | 'in_review' | 'approved' | 'rejected' | string;
     enableComments: boolean;
     subscriptionPlan?: SubscriptionPlan;
 }
@@ -32,6 +33,7 @@ interface EditorSidebarProps {
     onSaveDraft: (status: 'draft' | 'Draft') => void;
     onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     customTopSection?: React.ReactNode;
+    reviewLocked?: boolean;
 }
 
 const EditorSidebar: React.FC<EditorSidebarProps> = ({
@@ -47,7 +49,8 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
     onPublish,
     onSaveDraft,
     onFileChange,
-    customTopSection
+    customTopSection,
+    reviewLocked,
 }) => {
     const [newTag, setNewTag] = React.useState('');
     const [newCategory, setNewCategory] = React.useState('');
@@ -55,6 +58,9 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
     const [customDropdownOpen, setCustomDropdownOpen] = React.useState(false);
     const customDropdownRef = React.useRef<HTMLDivElement>(null);
     const [slugManuallyEdited, setSlugManuallyEdited] = React.useState(false);
+
+    const normalizedReviewStatus = String(data.reviewStatus || 'none').toLowerCase();
+    const isModerationLocked = reviewLocked ?? (normalizedReviewStatus === 'in_review' || normalizedReviewStatus === 'rejected');
 
     // Derive core slugs from the passed categories prop (type-specific)
     const coreSlugSet = React.useMemo(() => new Set(categories.map(c => c.slug)), [categories]);
@@ -95,6 +101,7 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
     }, [categories, extraDbCategories]);
 
     const toggleCategory = (slug: string) => {
+        if (isModerationLocked) return;
         const selected = data.categories ?? [];
         const next = selected.includes(slug)
             ? selected.filter((c) => c !== slug)
@@ -103,6 +110,7 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
     };
 
     const addCustomCategory = () => {
+        if (isModerationLocked) return;
         const slug = newCategory.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
         if (!slug) return;
         const selected = data.categories ?? [];
@@ -116,6 +124,7 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
     };
 
     const addTag = () => {
+        if (isModerationLocked) return;
         const slug = newTag.trim().toLowerCase().replace(/\s+/g, '-');
         if (!slug || data.tagSlugs.includes(slug)) {
             setNewTag('');
@@ -126,10 +135,17 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
     };
 
     const removeTag = (t: string) => {
+        if (isModerationLocked) return;
         onChange('tagSlugs', data.tagSlugs.filter((x) => x !== t));
     };
 
-    const displayStatus = (data.status || 'Draft').toUpperCase();
+    const displayStatus = normalizedReviewStatus === 'in_review'
+        ? 'IN REVIEW'
+        : normalizedReviewStatus === 'rejected'
+            ? 'REJECTED'
+            : normalizedReviewStatus === 'approved'
+                ? 'APPROVED'
+                : (data.status || 'Draft').toUpperCase();
 
     return (
         <div className="flex flex-col gap-5 lg:sticky lg:top-24">
@@ -137,7 +153,7 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
             {/* Featured Image - Moved to top as per Figma Creation view */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
                 <label className="text-sm font-bold text-gray-800 mb-3 block tracking-tight">Featured Image</label>
-                <label className={`block ${uploading ? 'cursor-wait' : 'cursor-pointer'}`}>
+                <label className={`block ${(uploading || isModerationLocked) ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
                     {thumbnailPreview ? (
                         <div className="relative group">
                             <img
@@ -151,7 +167,7 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                                     <span className="text-[10px] font-medium text-panda-green">Uploading…</span>
                                 </div>
                             )}
-                            {!uploading && (
+                            {!uploading && !isModerationLocked && (
                                 <button
                                     type="button"
                                     onClick={(e) => {
@@ -165,13 +181,13 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                             )}
                         </div>
                     ) : (
-                        <div className="border-2 border-dashed border-gray-100 rounded-2xl h-40 flex flex-col items-center justify-center text-gray-400 hover:border-panda-green/30 hover:bg-gray-50 transition-all">
+                        <div className={`border-2 border-dashed border-gray-100 rounded-2xl h-40 flex flex-col items-center justify-center text-gray-400 transition-all ${isModerationLocked ? 'bg-gray-50 opacity-70' : 'hover:border-panda-green/30 hover:bg-gray-50'}`}>
                             <ImageIcon size={28} className="mb-2 text-gray-300" />
                             <p className="text-xs font-bold text-gray-500">Click to upload image</p>
                             <p className="text-[10px] text-gray-300 mt-1">Recommended size: 1200x630</p>
                         </div>
                     )}
-                    <input type="file" accept="image/*" disabled={uploading} onChange={onFileChange} className="hidden" />
+                    <input type="file" accept="image/*" disabled={uploading || isModerationLocked} onChange={onFileChange} className="hidden" />
                 </label>
 
                 {customTopSection && <div className="mt-5 pt-5 border-t border-gray-50">{customTopSection}</div>}
@@ -189,6 +205,12 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                     </span>
                 </div>
 
+                {isModerationLocked && (
+                    <p className="text-[11px] text-amber-600 font-semibold mb-4">
+                        Editing is disabled until moderation status changes.
+                    </p>
+                )}
+
                 {/* Post URL */}
                 <div className="mb-6">
                     <label className="text-sm font-bold text-gray-800 mb-2 block tracking-tight">Post URL</label>
@@ -198,8 +220,13 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                         </div>
                         <input
                             value={data.slug || ''}
-                            onChange={(e) => { setSlugManuallyEdited(true); onChange('slug', e.target.value); }}
+                            onChange={(e) => {
+                                if (isModerationLocked) return;
+                                setSlugManuallyEdited(true);
+                                onChange('slug', e.target.value);
+                            }}
                             placeholder="url-slug-here"
+                            disabled={isModerationLocked}
                             className="flex-1 px-4 py-2.5 text-sm text-gray-600 focus:outline-none focus:bg-gray-50/30 font-medium transition-colors"
                         />
                     </div>
@@ -218,8 +245,12 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                     <div className="relative mb-2" ref={customDropdownRef}>
                         <button
                             type="button"
-                            onClick={() => setCustomDropdownOpen(prev => !prev)}
-                            className="w-full flex items-center justify-between gap-2 border border-gray-100 rounded-xl px-4 py-2.5 text-sm text-gray-500 font-medium hover:border-gray-300 transition"
+                            onClick={() => {
+                                if (isModerationLocked) return;
+                                setCustomDropdownOpen(prev => !prev);
+                            }}
+                            disabled={isModerationLocked}
+                            className="w-full flex items-center justify-between gap-2 border border-gray-100 rounded-xl px-4 py-2.5 text-sm text-gray-500 font-medium hover:border-gray-300 transition disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                             <span>
                                 {(data.categories ?? []).length > 0
@@ -229,7 +260,7 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                             <ChevronDown size={14} className={`text-gray-400 shrink-0 transition-transform ${customDropdownOpen ? 'rotate-180' : ''}`} />
                         </button>
 
-                        {customDropdownOpen && (
+                        {customDropdownOpen && !isModerationLocked && (
                             <div className="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-20 max-h-60 overflow-y-auto">
                                 {allCategories.map((cat) => {
                                     const isSelected = (data.categories ?? []).includes(cat.slug);
@@ -254,10 +285,11 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                                         onChange={(e) => setNewCategory(e.target.value)}
                                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomCategory(); } }}
                                         placeholder="Create new category…"
+                                        disabled={isModerationLocked}
                                         className="flex-1 text-xs bg-transparent focus:outline-none text-gray-700 placeholder-gray-300 font-medium"
                                         onClick={(e) => e.stopPropagation()}
                                     />
-                                    <button type="button" onClick={addCustomCategory} className="bg-[#059669] text-white hover:bg-[#047857] transition text-xs font-bold px-3 py-1 rounded-lg shrink-0">
+                                    <button type="button" onClick={addCustomCategory} disabled={isModerationLocked} className="bg-[#059669] text-white hover:bg-[#047857] transition text-xs font-bold px-3 py-1 rounded-lg shrink-0 disabled:opacity-50">
                                         Add
                                     </button>
                                 </div>
@@ -296,9 +328,10 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                                 }
                             }}
                             placeholder="Add the Tags"
+                            disabled={isModerationLocked}
                             className="flex-1 text-sm bg-transparent focus:outline-none text-gray-700 placeholder-gray-300 font-medium"
                         />
-                        <button type="button" onClick={addTag} className="text-[#059669] hover:text-[#047857] transition">
+                        <button type="button" onClick={addTag} disabled={isModerationLocked} className="text-[#059669] hover:text-[#047857] transition disabled:opacity-50">
                             <Plus size={18} />
                         </button>
                     </div>
@@ -333,7 +366,8 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                     <select
                         value={data.subscriptionPlan ?? 'free'}
                         onChange={(e) => onChange('subscriptionPlan', e.target.value as SubscriptionPlan)}
-                        className="w-full border border-gray-100 rounded-xl px-4 py-3 text-sm text-gray-700 font-medium focus:outline-none focus:ring-1 focus:ring-panda-green/20 bg-white"
+                        disabled={isModerationLocked}
+                        className="w-full border border-gray-100 rounded-xl px-4 py-3 text-sm text-gray-700 font-medium focus:outline-none focus:ring-1 focus:ring-panda-green/20 bg-white disabled:opacity-60"
                     >
                         <option value="free">Free</option>
                         <option value="basic">Basic</option>
@@ -378,6 +412,7 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                     <input
                         value={data.title || ''}
                         onChange={(e) => onChange('title', e.target.value)}
+                        disabled={isModerationLocked}
                         className="w-full border border-gray-100 rounded-xl px-4 py-2.5 text-sm text-gray-700 font-medium focus:outline-none focus:ring-1 focus:ring-panda-green/20"
                         placeholder="Enter meta title..."
                         maxLength={60}
@@ -399,6 +434,7 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                     <textarea
                         value={data.excerpt || ''}
                         onChange={(e) => onChange('excerpt', e.target.value)}
+                        disabled={isModerationLocked}
                         rows={4}
                         className="w-full border border-gray-100 rounded-xl px-4 py-2.5 text-xs text-gray-500 font-medium leading-relaxed resize-none focus:outline-none focus:ring-1 focus:ring-panda-green/20"
                         placeholder="Enter meta description (recommended: 120–160 chars)..."
@@ -423,8 +459,12 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
                     </div>
                     <button
                         type="button"
-                        onClick={() => onChange('enableComments', !data.enableComments)}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${data.enableComments ? 'bg-[#059669]' : 'bg-gray-200'}`}
+                        onClick={() => {
+                            if (isModerationLocked) return;
+                            onChange('enableComments', !data.enableComments);
+                        }}
+                        disabled={isModerationLocked}
+                        className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${data.enableComments ? 'bg-[#059669]' : 'bg-gray-200'} ${isModerationLocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                     >
                         <span
                             className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${data.enableComments ? 'translate-x-5' : 'translate-x-0'}`}
@@ -437,18 +477,20 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
             <div className="flex flex-col gap-3">
                 <button
                     onClick={() => onPublish(data.status === 'Published' ? 'Published' : 'published')}
-                    disabled={saving || uploading}
+                    disabled={saving || uploading || isModerationLocked}
                     className="w-full bg-gray-900 text-white py-3.5 rounded-xl font-black text-sm hover:bg-black transition-all shadow-sm disabled:opacity-60 flex items-center justify-center gap-2"
                 >
                     {savingAction === 'publish' ? (
                         <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />{(data.status === 'published' || data.status === 'Published') ? 'Updating…' : isEditing ? 'Updating…' : 'Publishing…'}</>
                     ) : (
-                        (data.status === 'published' || data.status === 'Published') ? 'UPDATE CONTENT' : isEditing ? 'UPDATE & PUBLISH' : 'PUBLISH NOW'
+                        isModerationLocked
+                            ? 'UNDER REVIEW'
+                            : (data.status === 'published' || data.status === 'Published') ? 'UPDATE CONTENT' : isEditing ? 'UPDATE & PUBLISH' : 'PUBLISH NOW'
                     )}
                 </button>
                 <button
                     onClick={() => onSaveDraft(data.status === 'Draft' ? 'Draft' : 'draft')}
-                    disabled={saving || uploading}
+                    disabled={saving || uploading || isModerationLocked}
                     className="w-full bg-white border border-gray-200 text-gray-700 py-3 rounded-xl font-bold text-sm hover:bg-gray-50 transition-all shadow-xs disabled:opacity-40 flex items-center justify-center gap-2"
                 >
                     {savingAction === 'draft' ? (

@@ -124,6 +124,9 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
     const sanitized: Record<string, AvailabilitySlot[]> = {};
 
     Object.entries(availability).forEach(([date, slots]) => {
+      // Only save slots within the editable window (today + 6 days)
+      if (!isWithinWeeklyWindow(dayjs(date))) return;
+
       const minimumStart = getMinimumStartTimeForDate(date);
       const minMinutes = minimumStart ? toMinutes(minimumStart) : null;
 
@@ -191,8 +194,6 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
 
       const slots: any[] = response.data.availability || [];
       const grouped: Record<string, AvailabilitySlot[]> = {};
-      const windowStart = getWindowStart();
-      const windowEnd = getWindowEnd();
 
       slots.forEach((slot) => {
         const slotStartUtc = parseUtcTimestamp(slot.start_time);
@@ -203,13 +204,6 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
 
         const slotStart = slotStartUtc.tz(userTimeZone);
         const slotEnd = slotEndUtc.tz(userTimeZone);
-
-        if (
-          slotStart.isBefore(windowStart) ||
-          slotStart.isAfter(windowEnd)
-        ) {
-          return;
-        }
 
         const dateKey = slotStart.format('YYYY-MM-DD');
         if (!grouped[dateKey]) grouped[dateKey] = [];
@@ -233,11 +227,7 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
     }
   };
 
-  useEffect(() => {
-    if (!isWithinWeeklyWindow(dayjs(selectedDate))) {
-      setSelectedDate(dayjs().format('YYYY-MM-DD'));
-    }
-  }, [selectedDate]);
+  // (no forced date reset — consultants can view any date)
 
   const validateSlots = (slotsByDate: Record<string, AvailabilitySlot[]>) => {
     const todayKey = getTodayDateKey();
@@ -309,7 +299,8 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
-      setAvailability(availabilityForSave);
+      // Refresh from server to keep historical slots visible in calendar view.
+      await fetchAvailability();
 
       setError(null);
       if (onBack) onBack();
@@ -514,16 +505,24 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
     });
   };
 
+  // Auto-sync mini calendar month when selected date is in a different month
+  useEffect(() => {
+    const sel = dayjs(selectedDate);
+    if (!sel.isSame(currentMonth, 'month')) {
+      setCurrentMonth(sel.startOf('month'));
+    }
+  }, [selectedDate]);
+
   const daysInMonth = currentMonth.daysInMonth();
   const startDay = currentMonth.day();
   const calendarDays: Array<Dayjs | null> = [];
   for (let i = 0; i < startDay; i++) calendarDays.push(null);
   for (let i = 1; i <= daysInMonth; i++) calendarDays.push(currentMonth.date(i));
 
-  const weekRange = useMemo(
-    () => [...Array(7)].map((_, i) => getWindowStart().add(i, 'day')),
-    [],
-  );
+  const weekRange = useMemo(() => {
+    const weekStart = dayjs(selectedDate).startOf('week');
+    return [...Array(7)].map((_, i) => weekStart.add(i, 'day'));
+  }, [selectedDate]);
 
   const modalMinimumStartTime = slotModalDate
     ? getMinimumStartTimeForDate(slotModalDate)
@@ -570,17 +569,17 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
               const dateStr = date.format('YYYY-MM-DD');
               const isSelected = selectedDate === dateStr;
               const hasSlots = availability[dateStr]?.length > 0;
-              const isDisabled = !isWithinWeeklyWindow(date);
+              const isEditable = isWithinWeeklyWindow(date);
 
               return (
                 <div key={dateStr} className="flex justify-center items-center">
                   <div
-                    onClick={() => !isDisabled && setSelectedDate(dateStr)}
+                    onClick={() => setSelectedDate(dateStr)}
                     className={`
-                    w-8 h-8 flex items-center justify-center rounded-full text-xs font-semibold transition-all
+                    w-8 h-8 flex items-center justify-center rounded-full text-xs font-semibold transition-all cursor-pointer
                     ${isSelected ? 'bg-[#0BA376] text-white shadow-md scale-110' : ''}
-                    ${!isSelected && !isDisabled ? 'text-[#2A2B3A] hover:bg-gray-200 cursor-pointer' : ''}
-                    ${isDisabled ? 'text-gray-300 cursor-not-allowed' : ''}
+                    ${!isSelected && isEditable ? 'text-[#2A2B3A] hover:bg-gray-200' : ''}
+                    ${!isSelected && !isEditable ? 'text-gray-400 hover:bg-gray-100 opacity-70' : ''}
                     ${hasSlots && !isSelected ? 'border-b-2 border-[#1E1E4B] rounded-none' : ''}
                   `}
                   >
@@ -633,6 +632,7 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
             const dateStr = date.format('YYYY-MM-DD');
             const isSelected = selectedDate === dateStr;
             const slots = availability[dateStr] || [];
+            const isEditable = isWithinWeeklyWindow(date);
 
             return (
               <TimelineRow
@@ -645,57 +645,66 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
                 <div className="flex flex-col w-full gap-3">
                   {slots.length > 0 ? (
                     <div className="flex flex-wrap gap-3">
-                      {slots.map((slot, sIdx) => (
-                        <div
-                          key={sIdx}
-                          className="flex items-center bg-[#0BA376] text-white px-3 py-1.5 rounded-lg gap-2 text-[11px] font-bold shadow-sm"
-                        >
-                          <input
-                            type="time"
-                            value={slot.start_time}
-                            onChange={(e) => updateSlot(dateStr, sIdx, e.target.value)}
-                            min={getMinimumStartTimeForDate(dateStr) || undefined}
-                            step={SLOT_TIME_STEP_MINUTES * 60}
-                            className="bg-transparent border-none text-white focus:outline-none cursor-pointer [color-scheme:dark]"
-                          />
-                          <span>-</span>
-                          <input
-                            type="time"
-                            value={slot.end_time}
-                            onChange={(e) =>
-                              updateSlotRange(
-                                dateStr,
-                                sIdx,
-                                slot.start_time,
-                                e.target.value,
-                              )
-                            }
-                            step={SLOT_TIME_STEP_MINUTES * 60}
-                            className="bg-transparent border-none text-white focus:outline-none cursor-pointer [color-scheme:dark]"
-                          />
-                          <button
-                            onClick={() => removeSlot(dateStr, sIdx)}
-                            className="ml-1 hover:text-red-200 transition-colors"
+                      {slots.map((slot, sIdx) =>
+                        isEditable ? (
+                          <div
+                            key={sIdx}
+                            className="flex items-center bg-[#0BA376] text-white px-3 py-1.5 rounded-lg gap-2 text-[11px] font-bold shadow-sm"
                           >
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      ))}
-                      <button
-                        onClick={() => openSlotModal(dateStr)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400 border-2 border-dashed border-gray-200 hover:bg-white hover:text-gray-600 transition-colors"
-                      >
-                        <Plus size={14} />
-                      </button>
+                            <input
+                              type="time"
+                              value={slot.start_time}
+                              onChange={(e) => updateSlot(dateStr, sIdx, e.target.value)}
+                              min={getMinimumStartTimeForDate(dateStr) || undefined}
+                              step={SLOT_TIME_STEP_MINUTES * 60}
+                              className="bg-transparent border-none text-white focus:outline-none cursor-pointer [color-scheme:dark]"
+                            />
+                            <span>-</span>
+                            <input
+                              type="time"
+                              value={slot.end_time}
+                              onChange={(e) =>
+                                updateSlotRange(
+                                  dateStr,
+                                  sIdx,
+                                  slot.start_time,
+                                  e.target.value,
+                                )
+                              }
+                              step={SLOT_TIME_STEP_MINUTES * 60}
+                              className="bg-transparent border-none text-white focus:outline-none cursor-pointer [color-scheme:dark]"
+                            />
+                            <button
+                              onClick={() => removeSlot(dateStr, sIdx)}
+                              className="ml-1 hover:text-red-200 transition-colors"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        ) : (
+                          <div
+                            key={sIdx}
+                            className="flex items-center bg-gray-400 text-white px-3 py-1.5 rounded-lg gap-1.5 text-[11px] font-bold"
+                          >
+                            <span>{slot.start_time}</span>
+                            <span>-</span>
+                            <span>{slot.end_time}</span>
+                          </div>
+                        )
+                      )}
+                      {isEditable && (
+                        <button
+                          onClick={() => openSlotModal(dateStr)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400 border-2 border-dashed border-gray-200 hover:bg-white hover:text-gray-600 transition-colors"
+                        >
+                          <Plus size={14} />
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <div className="w-full flex items-center justify-between text-gray-500 text-xs py-1">
-                      <span>
-                        {!isWithinWeeklyWindow(dayjs(dateStr))
-                          ? 'Availability restricted for this date'
-                          : 'No availability set'}
-                      </span>
-                      {isWithinWeeklyWindow(dayjs(dateStr)) && (
+                      <span>No availability set</span>
+                      {isEditable && (
                         <button
                           onClick={() => openSlotModal(dateStr)}
                           className="font-bold text-[#1E1E4B] underline decoration-1 underline-offset-4 hover:text-[#0BA376]"

@@ -9,12 +9,16 @@ import {
     Loader2,
     Share2,
     Wallet,
-    X,
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { getApiUrl } from '../../../config/api';
 import { formatUtcToLocal } from '../../../lib/dateTime';
 import { useToast } from '../../../context/ToastContext';
+import {
+    NoWithdrawalMethodModal,
+    VerificationUnderwayModal,
+    WithdrawConfirmModal,
+} from './WithdrawModals';
 
 type ConsultationStatus = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
@@ -67,12 +71,19 @@ interface ReferralAnalytics {
     conversionRate: number;
 }
 
+interface StripeStatus {
+    stripe_account_id: string | null;
+    stripe_account_status: string;
+    bank_account: { bank_name: string; last4: string; account_type: string } | null;
+}
+
 const SESSION_COMPLETED = 6;
 
 const WITHDRAWAL_STATUS = {
     PENDING: 1,
     APPROVED: 2,
     REJECTED: 3,
+    PROCESSING: 4,
 } as const;
 
 export default function ConsultantEarnings() {
@@ -80,7 +91,6 @@ export default function ConsultantEarnings() {
     const { showToast } = useToast();
 
     const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
     const [sessions, setSessions] = useState<ConsultantSession[]>([]);
     const [withdrawals, setWithdrawals] = useState<WithdrawalRow[]>([]);
     const [referralHistory, setReferralHistory] = useState<ReferralHistoryRow[]>([]);
@@ -90,9 +100,10 @@ export default function ConsultantEarnings() {
         activeReferrals: 0,
         conversionRate: 0,
     });
+    const [stripeStatus, setStripeStatus] = useState<StripeStatus | null>(null);
+    const [linking, setLinking] = useState(false);
 
     const [modalOpen, setModalOpen] = useState(false);
-    const [withdrawAmount, setWithdrawAmount] = useState('');
     const [activityLimit, setActivityLimit] = useState(6);
 
     const fetchData = async () => {
@@ -112,12 +123,14 @@ export default function ConsultantEarnings() {
                 referralAnalyticsRes,
                 referralLinkRes,
                 referralHistoryRes,
+                stripeRes,
             ] = await Promise.all([
                 axios.get(getApiUrl('/api/consultations/consultant/sessions'), { headers: authHeaders }),
                 axios.get(getApiUrl('/api/consultations/consultant/withdrawals'), { headers: authHeaders }),
                 axios.get(getApiUrl('/api/referrals/analytics'), { headers: authHeaders }),
                 axios.get(getApiUrl('/api/referrals/link'), { headers: authHeaders }),
                 axios.get(getApiUrl('/api/referrals/history'), { headers: authHeaders }),
+                axios.get(getApiUrl('/api/consultations/stripe-connect/status'), { headers: authHeaders }).catch(() => ({ data: null })),
             ]);
 
             setSessions(Array.isArray(sessionsRes.data) ? sessionsRes.data : []);
@@ -143,6 +156,10 @@ export default function ConsultantEarnings() {
                 } catch {
                     setReferralCode('');
                 }
+            }
+
+            if (stripeRes.data) {
+                setStripeStatus(stripeRes.data);
             }
         } catch (error) {
             console.error('[ConsultantEarnings] failed to load dashboard data', error);
@@ -171,7 +188,7 @@ export default function ConsultantEarnings() {
 
     const approvedWithdrawalsAmount = useMemo(() => {
         return withdrawals
-            .filter((row) => Number(row.status) === WITHDRAWAL_STATUS.APPROVED)
+            .filter((row) => [WITHDRAWAL_STATUS.APPROVED, WITHDRAWAL_STATUS.PROCESSING, 5].includes(Number(row.status)))
             .reduce((sum, row) => sum + Number(row.withdrawal_amount || 0), 0);
     }, [withdrawals]);
 
@@ -181,11 +198,18 @@ export default function ConsultantEarnings() {
             .reduce((sum, row) => sum + Number(row.withdrawal_amount || 0), 0);
     }, [withdrawals]);
 
-    const availableBalance = Math.max(totalEarned - approvedWithdrawalsAmount - pendingPayoutAmount, 0);
+    const consultationEarnings = sessionEarnings;
+    const availableBalance = Math.max(consultationEarnings - approvedWithdrawalsAmount - pendingPayoutAmount, 0);
+    const canWithdraw = availableBalance >= 200;
 
     const hasPendingWithdrawal = withdrawals.some(
-        (row) => Number(row.status) === WITHDRAWAL_STATUS.PENDING,
+        (row) => Number(row.status) === WITHDRAWAL_STATUS.PENDING || Number(row.status) === WITHDRAWAL_STATUS.PROCESSING,
     );
+
+    const handleWithdrawClick = () => {
+        if (hasPendingWithdrawal) return; // already visible via modal state
+        setModalOpen(true);
+    };
 
     const activityRows = useMemo(() => {
         const sessionRows = completedSessions.map((session) => ({
@@ -216,50 +240,8 @@ export default function ConsultantEarnings() {
             .slice(0, 24);
     }, [completedSessions, referralHistory]);
 
-    const requestWithdrawal = async () => {
-        const amount = Number(withdrawAmount);
-
-        if (!Number.isFinite(amount) || amount <= 0) {
-            showToast('Please enter a valid withdrawal amount.', 'error');
-            return;
-        }
-
-        if (amount > availableBalance) {
-            showToast('Withdrawal amount exceeds available balance.', 'error');
-            return;
-        }
-
-        try {
-            setSubmitting(true);
-            const token = await getToken();
-            if (!token) {
-                showToast('Authentication required. Please sign in again.', 'error');
-                setSubmitting(false);
-                return;
-            }
-
-            await axios.post(
-                getApiUrl('/api/consultations/withdrawals'),
-                {
-                    withdrawal_type: 1,
-                    withdrawal_amount: amount,
-                    current_amount: availableBalance,
-                    currency: 'USD',
-                    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-                },
-                { headers: { Authorization: `Bearer ${token}` } },
-            );
-
-            showToast('Withdrawal request submitted successfully.', 'success');
-            setWithdrawAmount('');
-            setModalOpen(false);
-            await fetchData();
-        } catch (error: any) {
-            console.error('[ConsultantEarnings] failed to create withdrawal request', error);
-            showToast(error?.response?.data?.message || 'Unable to submit withdrawal request.', 'error');
-        } finally {
-            setSubmitting(false);
-        }
+    const handleLinkBank = () => {
+        showToast('Bank account linking coming soon.', 'info');
     };
 
     const copyReferralCode = async () => {
@@ -375,7 +357,9 @@ export default function ConsultantEarnings() {
                                 <button
                                     type="button"
                                     onClick={() => setModalOpen(true)}
-                                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm shrink-0"
+                                    disabled={!canWithdraw || hasPendingWithdrawal}
+                                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold shadow-sm shrink-0"
+                                    title={!canWithdraw ? 'Minimum $200 required' : hasPendingWithdrawal ? 'Pending withdrawal in progress' : ''}
                                 >
                                     <Wallet className="w-4 h-4" /> Withdraw Now
                                 </button>
@@ -513,70 +497,37 @@ export default function ConsultantEarnings() {
                 </section>
             </main>
 
-            {modalOpen && (
-                <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl w-full max-w-2xl border border-slate-200 shadow-2xl overflow-hidden">
-                        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-                            <div>
-                                <h3 className="text-2xl font-bold text-slate-900">Withdraw Funds</h3>
-                                <p className="text-sm text-slate-500">Transfer your earnings to your bank account.</p>
-                            </div>
-                            <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600">
-                                <X className="w-5 h-5" />
-                            </button>
-                        </div>
-
-                        {hasPendingWithdrawal ? (
-                            <div className="p-6">
-                                <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-5 text-center">
-                                    <h4 className="text-3xl font-bold text-slate-800 mb-2">Verification is underway</h4>
-                                    <p className="text-slate-600 text-sm">
-                                        Your withdrawal request is being reviewed by admin and will be processed soon.
-                                    </p>
-                                    <div className="mt-4 inline-flex items-center rounded-full px-3 py-1 text-xs font-medium bg-white border border-emerald-200 text-emerald-700">
-                                        Estimated Time: 24 - 48 hrs
-                                    </div>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="p-6 space-y-4">
-                                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                                    <p className="text-xs uppercase tracking-wide text-slate-500">Available to withdraw</p>
-                                    <p className="text-3xl font-bold text-slate-900 mt-1">${availableBalance.toFixed(2)}</p>
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-semibold text-slate-700 mb-2">Withdrawal Amount</label>
-                                    <input
-                                        type="number"
-                                        min="1"
-                                        step="0.01"
-                                        value={withdrawAmount}
-                                        onChange={(e) => setWithdrawAmount(e.target.value)}
-                                        placeholder="Enter amount"
-                                        className="w-full h-12 rounded-xl border border-slate-300 px-4 text-slate-800 outline-none focus:ring-2 focus:ring-emerald-200 focus:border-emerald-400"
-                                    />
-                                </div>
-
-                                <div className="flex items-center justify-between text-xs text-slate-500">
-                                    <span>Requests are reviewed by admin.</span>
-                                    <span>Currency: USD</span>
-                                </div>
-
-                                <button
-                                    type="button"
-                                    onClick={requestWithdrawal}
-                                    disabled={submitting}
-                                    className="w-full h-12 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-2"
-                                >
-                                    {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                                    Submit Withdrawal Request
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            )}
+            {modalOpen && (() => {
+                const status = stripeStatus?.stripe_account_status ?? 'not_connected';
+                // CASE A: No bank account
+                if (!stripeStatus?.stripe_account_id || status === 'not_connected') {
+                    return (
+                        <NoWithdrawalMethodModal
+                            onClose={() => setModalOpen(false)}
+                            onLinkBank={() => { setModalOpen(false); handleLinkBank(); }}
+                            linking={linking}
+                        />
+                    );
+                }
+                // CASE B: Pending verification
+                if (status !== 'verified') {
+                    return (
+                        <VerificationUnderwayModal
+                            onClose={() => setModalOpen(false)}
+                            onContinueOnboarding={() => { setModalOpen(false); handleLinkBank(); }}
+                            resuming={linking}
+                        />
+                    );
+                }
+                // CASE C: Verified — show confirm modal
+                return (
+                    <WithdrawConfirmModal
+                        onClose={() => setModalOpen(false)}
+                        availableBalance={availableBalance}
+                        onSuccess={() => fetchData()}
+                    />
+                );
+            })()}
         </div>
     );
 }

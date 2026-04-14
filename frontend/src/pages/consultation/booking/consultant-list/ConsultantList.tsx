@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { API_ENDPOINTS, getApiUrl } from '../../../../config/api';
@@ -15,7 +15,7 @@ import {
   RefreshCcw,
   FileText,
   Lock,
-  Users,
+  Sparkles,
   CheckSquare,
   X,
 } from 'lucide-react';
@@ -26,6 +26,7 @@ import { useToast } from '../../../../context/ToastContext';
 import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 
 const PANDA_IMAGE_URL = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1775272557/articles/post-1775272554461-1775272554461.png';
+const TOP_CONSULTATION_AVATAR_URL = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1776060876/man_2993720_1_mggvhu.png';
 
 // --- Mock Data ---
 
@@ -85,13 +86,16 @@ export default function ConsultantList() {
   const { getToken } = useAuth();
   const { showToast } = useToast();
   const [consultants, setConsultants] = useState<any[]>([]);
+  const [allConsultants, setAllConsultants] = useState<any[]>([]);
   const [topMentors, setTopMentors] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
+  const [popularServiceIds, setPopularServiceIds] = useState<number[]>([]);
+  const [expertiseOptions, setExpertiseOptions] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   
   // My Sessions State
   const [mySessions, setMySessions] = useState<any[]>([]);
-  const [activeTab, setActiveTab] = useState<'upcoming' | 'pending' | 'completed'>('upcoming');
+  const [activeTab, setActiveTab] = useState<'upcoming' | 'completed' | 'pending'>('upcoming');
 
   // Filter & Sort State
   const [searchQuery, setSearchQuery] = useState('');
@@ -104,7 +108,7 @@ export default function ConsultantList() {
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const itemsPerPage = 6;
+  const itemsPerPage = 9;
 
   useEffect(() => {
     const fetchConsultants = async () => {
@@ -150,7 +154,13 @@ export default function ConsultantList() {
   useEffect(() => {
     const fetchHomeSidebarData = async () => {
       try {
-        const [topConsultantsResponse, servicesResponse] = await Promise.all([
+        const [
+          topConsultantsResponse,
+          servicesResponse,
+          popularServicesResponse,
+          categoriesResponse,
+          allConsultantsResponse,
+        ] = await Promise.all([
           axios.get(getApiUrl('/api/consultations/consultants'), {
             params: {
               sort: 'Highest Rated',
@@ -159,10 +169,50 @@ export default function ConsultantList() {
             },
           }),
           axios.get(getApiUrl('/api/consultations/master-services')),
+          axios.get(getApiUrl('/api/consultations/popular-services')),
+          axios.get(getApiUrl('/api/consultations/categories')),
+          axios.get(getApiUrl('/api/consultations/consultants'), {
+            params: {
+              sort: 'Highest Rated',
+              page: 1,
+              limit: 200,
+            },
+          }),
         ]);
 
         setTopMentors(topConsultantsResponse.data?.data || []);
         setServices(servicesResponse.data || []);
+        setPopularServiceIds(
+          (popularServicesResponse.data || [])
+            .map((service: any) => Number(service.id))
+            .filter((id: number) => Number.isFinite(id)),
+        );
+
+        const categoryNamesFromApi = Array.from(
+          new Set(
+            (categoriesResponse.data || [])
+              .map((category: any) => category?.category)
+              .filter(Boolean),
+          ),
+        ) as string[];
+
+        const allConsultantsData = allConsultantsResponse.data?.data || [];
+        setAllConsultants(allConsultantsData);
+
+        const categoryNamesFromConsultants = Array.from(
+          new Set(
+            allConsultantsData
+              .flatMap((consultant: any) => consultant.services || [])
+              .map((service: any) => service?.category)
+              .filter(Boolean),
+          ),
+        ) as string[];
+
+        setExpertiseOptions(
+          categoryNamesFromApi.length > 0
+            ? categoryNamesFromApi
+            : categoryNamesFromConsultants,
+        );
       } catch (error) {
         console.error('Failed to fetch consultation home sidebar data:', error);
       }
@@ -185,34 +235,120 @@ export default function ConsultantList() {
 
   const toUtcMs = (value: unknown) => parseUtcTimestamp(value)?.valueOf() ?? Number.NaN;
 
+  const isPaymentConfirmedSession = (session: any) => {
+    const paidAmount = Number(session?.paid_amount || 0);
+    const transactionId = Number(session?.transaction_id || 0);
+
+    // Paid bookings must have a recorded transaction.
+    // Free/internal bookings can have zero paid amount.
+    if (paidAmount <= 0) {
+      return true;
+    }
+
+    return transactionId > 0;
+  };
+
   // Derived Sessions Filter logic
   const nowMs = Date.now();
-  const upcomingSessions = mySessions.filter(s => 
-    (s.status === STATUS.ACCEPTED || s.status === STATUS.RESCHEDULED) && toUtcMs(s.scheduled_at) >= nowMs
+  // Upcoming = future sessions with active statuses + payment confirmed only
+  const upcomingSessions = mySessions.filter(s =>
+    (s.status === STATUS.ACCEPTED ||
+      s.status === STATUS.RESCHEDULED ||
+      s.status === STATUS.RESCHEDULE_REQUESTED) &&
+    isPaymentConfirmedSession(s) &&
+    toUtcMs(s.scheduled_at) >= nowMs,
   );
-  const pendingSessions = mySessions.filter(
-    (s) =>
-      s.status === STATUS.PENDING ||
-      s.status === STATUS.REFUND_REQUESTED ||
-      s.status === STATUS.RESCHEDULE_REQUESTED,
+  // Completed = only COMPLETED status + payment confirmed
+  const completedSessions = mySessions.filter(s =>
+    s.status === STATUS.COMPLETED && isPaymentConfirmedSession(s),
   );
-  const completedSessions = mySessions.filter(s => s.status === STATUS.COMPLETED);
-  const pastSessions = mySessions.filter(s => 
-    s.status === STATUS.COMPLETED || s.status === STATUS.CANCELLED || toUtcMs(s.scheduled_at) < nowMs
+  // Pending Requests = awaiting refund resolution (for paid/confirmed sessions)
+  const pendingSessions = mySessions.filter(s =>
+    s.status === STATUS.REFUND_REQUESTED && isPaymentConfirmedSession(s),
   );
 
   const displayedSessions = (
-    activeTab === 'upcoming'
-      ? upcomingSessions
-      : activeTab === 'pending'
-      ? pendingSessions
-      : completedSessions
+    activeTab === 'upcoming' ? upcomingSessions
+    : activeTab === 'completed' ? completedSessions
+    : pendingSessions
   ).slice(0, 3);
 
   // Reset to page 1 when filters change (using a separate effect)
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, sortOption, selectedExpertise, ratingRange, maxPrice, selectedAvailability]);
+
+  useEffect(() => {
+    if (!expertiseOptions.length) {
+      return;
+    }
+
+    setSelectedExpertise((previous) =>
+      previous.filter((option) => expertiseOptions.includes(option)),
+    );
+  }, [expertiseOptions]);
+
+  const expertiseCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+
+    allConsultants.forEach((mentor) => {
+      const mentorCategories = Array.from(
+        new Set(
+          (mentor.services || [])
+            .map((service: any) => service?.category)
+            .filter(Boolean),
+        ),
+      ) as string[];
+
+      mentorCategories.forEach((category) => {
+        counts[category] = (counts[category] || 0) + 1;
+      });
+    });
+
+    return counts;
+  }, [allConsultants]);
+
+  const serviceInsights = useMemo(() => {
+    const insights = new Map<
+      number,
+      { avatars: string[]; studentCount: number; consultantCount: number }
+    >();
+
+    services.forEach((service: any) => {
+      const normalizedServiceName = String(service?.service || '').trim().toLowerCase();
+
+      const matchingConsultants = allConsultants.filter((mentor: any) =>
+        (mentor.services || []).some((consultantService: any) => {
+          const matchesId = Number(consultantService?.id) === Number(service?.id);
+          const matchesName =
+            String(consultantService?.service || '').trim().toLowerCase() === normalizedServiceName;
+          return matchesId || matchesName;
+        }),
+      );
+
+      const avatars = Array.from(
+        new Set(
+          matchingConsultants.map((mentor: any) => {
+            const fullName = `${mentor.first_name || ''} ${mentor.last_name || ''}`.trim() || 'Consultant';
+            return mentor.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName)}&background=random`;
+          }),
+        ),
+      ) as string[];
+
+      const totalFeedback = matchingConsultants.reduce(
+        (sum: number, mentor: any) => sum + (mentor.feedback?.length || 0),
+        0,
+      );
+
+      insights.set(Number(service?.id), {
+        avatars: avatars.slice(0, 3),
+        consultantCount: matchingConsultants.length,
+        studentCount: Math.max(totalFeedback, matchingConsultants.length * 6),
+      });
+    });
+
+    return insights;
+  }, [allConsultants, services]);
 
 
 
@@ -374,12 +510,18 @@ export default function ConsultantList() {
       )}
 
       <main className="max-w-[1440px] mx-auto px-6 py-8">
-        {/* Hero Section */}
-        <div className="mb-8 rounded-3xl border border-[#D7FFF3] bg-linear-to-r from-[#FFFFFF] to-[#D7FFF3] px-6 py-4 lg:px-8 lg:py-5 flex flex-col lg:flex-row gap-4 lg:gap-8 items-center justify-between">
+        {/* Hero Heading */}
+        <section className="mb-4">
+          <h1 className="text-[30px] lg:text-[34px] leading-tight font-extrabold text-gray-900">Personalized Learning Consultation</h1>
+          <p className="text-sm text-gray-600 mt-1">Unlock your full academic potential with one-on-one expert sessions.</p>
+        </section>
+
+        {/* Hero Card */}
+        <section className="mb-8 rounded-3xl border border-[#D7FFF3] bg-linear-to-r from-[#FFFFFF] to-[#D7FFF3] px-6 py-4 lg:px-8 lg:py-5 flex flex-col lg:flex-row gap-4 lg:gap-8 items-center justify-between">
           <div className="max-w-xl">
             <p className="text-[10px] tracking-[0.18em] uppercase text-[#0F5132] font-bold mb-3">CareerPanda Consultation</p>
-            <h1 className="text-[30px] lg:text-[32px] leading-[1.1] font-extrabold text-gray-900 mb-2">Personalized Learning Consultation</h1>
-            <p className="text-sm text-gray-600 mb-5">Book one-on-one sessions with highly rated consultants to accelerate your career strategy, resume growth, and interview outcomes.</p>
+            <h2 className="text-[28px] lg:text-[32px] leading-[1.12] font-extrabold text-gray-900 mb-2">Bridge the Gap from Student to Professional</h2>
+            <p className="text-sm text-gray-600 mb-5">Get 1:1 coaching for projects, internships, interviews, and career direction with practical guidance from experienced consultants.</p>
             <button
               onClick={() => navigate('/consultation/services')}
               className="inline-flex items-center gap-2 rounded-xl bg-[#111827] hover:bg-[#1F2937] text-white text-sm font-semibold px-5 py-3 transition-colors"
@@ -394,7 +536,7 @@ export default function ConsultantList() {
               className="w-full h-auto max-h-[190px] lg:max-h-[210px] object-contain object-bottom"
             />
           </div>
-        </div>
+        </section>
 
         {/* Top Section: Upcoming & Top Mentors */}
         <div className="flex flex-col lg:flex-row gap-6 mb-12">
@@ -403,24 +545,25 @@ export default function ConsultantList() {
           <div className="flex-1 bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
             {/* Tabs */}
             <div className="flex space-x-8 border-b border-gray-100 mb-6">
-              <button 
+              <button
                 onClick={() => setActiveTab('upcoming')}
-                className={`pb-3 text-sm font-semibold transition-colors ${activeTab === 'upcoming' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
+                className={`pb-3 text-sm font-semibold transition-colors flex items-center gap-2 ${activeTab === 'upcoming' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
               >
                 Upcoming
+                {upcomingSessions.length > 0 && <span className="bg-[#E6F7ED] text-[#00A859] text-[10px] font-bold px-1.5 py-0.5 rounded-full">{upcomingSessions.length}</span>}
               </button>
-              <button 
-                onClick={() => setActiveTab('pending')}
-                className={`pb-3 text-sm font-semibold transition-colors flex items-center gap-2 ${activeTab === 'pending' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
-              >
-                Pending Requests 
-                {pendingSessions.length > 0 && <span className="bg-[#E6F7ED] text-[#00A859] text-[10px] font-bold px-1.5 py-0.5 rounded-full">{pendingSessions.length}</span>}
-              </button>
-              <button 
+              <button
                 onClick={() => setActiveTab('completed')}
                 className={`pb-3 text-sm font-semibold transition-colors ${activeTab === 'completed' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
               >
                 Completed
+              </button>
+              <button
+                onClick={() => setActiveTab('pending')}
+                className={`pb-3 text-sm font-semibold transition-colors flex items-center gap-2 ${activeTab === 'pending' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
+              >
+                Pending Requests
+                {pendingSessions.length > 0 && <span className="bg-amber-100 text-amber-600 text-[10px] font-bold px-1.5 py-0.5 rounded-full">{pendingSessions.length}</span>}
               </button>
             </div>
 
@@ -441,11 +584,20 @@ export default function ConsultantList() {
                   <div className="flex items-start gap-4 mb-4 sm:mb-0">
                     <img src={session.consultant?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random`} alt={name} className="w-12 h-12 rounded-full object-cover border border-gray-200" />
                     <div>
-                      <div className="flex items-center mb-1">
+                      <div className="flex items-center flex-wrap gap-2 mb-1">
                         <h3 className="font-bold text-gray-900">{session.service?.title || 'Consultation'}</h3>
                         <Badge variant={session.status === STATUS.PENDING ? 'primary' : 'success'}>
                            {Object.keys(STATUS).find(key => STATUS[key as keyof typeof STATUS] === session.status) || 'UNKNOWN'}
                         </Badge>
+                        {session.consultant_message && (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 border border-amber-200"
+                            title="Your consultant has sent you a request or message"
+                          >
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
+                            Consultant Request
+                          </span>
+                        )}
                       </div>
                       <p className="text-sm text-gray-600 mb-2">{name} • {role}</p>
                       <div className="flex items-center text-xs text-gray-500 gap-4 font-medium">
@@ -455,6 +607,15 @@ export default function ConsultantList() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 w-full sm:w-auto relative">
+                    {session.consultant_message && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); navigate(`/consultation/session/${session.id}`); }}
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 text-sm font-semibold rounded-lg transition-colors"
+                      >
+                        <FileText size={15} />
+                        Consultant Request
+                      </button>
+                    )}
                     {session.status === STATUS.ACCEPTED ? (
                       <button 
                         onClick={(e) => { e.stopPropagation(); window.open(session.meeting_link || '#', '_blank'); }}
@@ -525,12 +686,20 @@ export default function ConsultantList() {
           </div>
 
           {/* Right: Top Mentors Widget */}
-          <div className="w-full lg:w-[320px] bg-[#E8FAEF] rounded-2xl p-6 shadow-sm flex flex-col">
+          <div
+            className="w-full lg:w-[320px] rounded-2xl p-6 shadow-sm flex flex-col border border-[#CFF7E9]"
+            style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #D3FFF1 100%)' }}
+          >
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center shadow-sm">
-                <Users size={20} className="text-[#00A859]" />
+              <img
+                src={TOP_CONSULTATION_AVATAR_URL}
+                alt="Top consultation guide"
+                className="w-11 h-11 rounded-xl object-cover border border-white shadow-sm"
+              />
+              <div>
+                <h2 className="text-base font-bold text-[#0F5132] leading-tight">Top Consultation Picks</h2>
+                <p className="text-[11px] text-[#2E6655] mt-0.5">Start with highly rated mentors</p>
               </div>
-              <h2 className="text-base font-bold text-gray-900 leading-tight">Top Consultants</h2>
             </div>
             <div className="space-y-4 flex-1">
               {topMentors.map((mentor) => {
@@ -555,11 +724,15 @@ export default function ConsultantList() {
         </div>
 
         {/* Expertise Distilled Service Categories */}
-        <section className="mb-12">
-          <div className="flex items-center justify-between mb-4">
+        <section className="mb-12 rounded-3xl border border-[#E3ECE6] bg-white p-6 lg:p-7">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-5">
             <div>
               <h2 className="text-[28px] leading-tight font-bold text-gray-900">Expertise Distilled service Categories</h2>
               <p className="text-sm text-gray-500 mt-1">Unlock your full academic potential with one-on-one expert sessions.</p>
+              <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#D3EEDD] bg-[#EEFFF5] px-3 py-1 text-[11px] font-semibold text-[#0A9B6D]">
+                <Sparkles size={12} />
+                Popular Services
+              </span>
             </div>
             <button
               onClick={() => navigate('/consultation/services')}
@@ -571,23 +744,66 @@ export default function ConsultantList() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {services.map((service: any) => {
+              const serviceInsight = serviceInsights.get(Number(service.id));
+              const avatars = serviceInsight?.avatars || [];
+              const consultantCount = serviceInsight?.consultantCount || 0;
+              const studentCount = serviceInsight?.studentCount || 0;
+              const extraAvatarCount = Math.max(consultantCount - avatars.length, 0);
+              const isPopular = popularServiceIds.includes(Number(service.id));
+
               return (
-              <div
-                key={service.id}
-                onClick={() => navigate(`/consultation/service/${service.id}`)}
-                className="bg-white rounded-2xl border border-[#E3ECE6] shadow-sm p-5 cursor-pointer hover:shadow-md hover:border-[#00A859]/30 transition-all"
-              >
-                <div className="w-11 h-11 rounded-xl bg-[#ECFDF5] text-[#00A859] flex items-center justify-center mb-4">
-                  <ServiceCardIcon icon={service.icon} serviceName={service.service} />
+                <div
+                  key={service.id}
+                  onClick={() => navigate(`/consultation/service/${service.id}`)}
+                  className="bg-white rounded-2xl border border-[#E3ECE6] shadow-sm p-5 cursor-pointer hover:shadow-md hover:border-[#00A859]/30 transition-all"
+                >
+                  <div className="flex items-start justify-between gap-3 mb-4">
+                    <div className="w-11 h-11 rounded-xl bg-[#ECFDF5] text-[#00A859] flex items-center justify-center">
+                      <ServiceCardIcon icon={service.icon} serviceName={service.service} />
+                    </div>
+                    {isPopular && (
+                      <span className="inline-flex rounded-md bg-[#E6F7ED] text-[#00A859] px-2 py-1 text-[10px] font-bold uppercase tracking-wide">
+                        Popular
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-[18px] font-bold text-gray-900 mb-2 leading-tight line-clamp-2">{service.service}</h3>
+                  <p className="text-sm text-gray-600 leading-relaxed line-clamp-3">
+                    {service.description || 'One-on-one expert guidance tailored to your current career stage and goals.'}
+                  </p>
+
+                  <div className="mt-5 pt-4 border-t border-[#EEF3EF] flex items-center justify-between gap-3">
+                    <div className="flex items-center -space-x-2.5">
+                      {avatars.length > 0 ? avatars.map((avatar, index) => (
+                        <img
+                          key={`${service.id}-avatar-${index}`}
+                          src={avatar}
+                          alt="Consultant avatar"
+                          className="w-7 h-7 rounded-full object-cover border-2 border-white"
+                        />
+                      )) : (
+                        <span className="w-7 h-7 rounded-full bg-[#E6F7ED] border-2 border-white" />
+                      )}
+                      {extraAvatarCount > 0 && (
+                        <span className="w-7 h-7 rounded-full border-2 border-white bg-[#00A859] text-white text-[10px] font-bold inline-flex items-center justify-center">
+                          +{extraAvatarCount}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-semibold text-gray-600 text-right">
+                      {Math.max(studentCount, 0)}+ Students Enrolled
+                    </p>
+                  </div>
                 </div>
-                <h3 className="text-[18px] font-bold text-gray-900 mb-2 leading-tight line-clamp-2">{service.service}</h3>
-                <p className="text-sm text-gray-600 leading-relaxed line-clamp-3">
-                  {service.description || 'One-on-one expert guidance tailored to your current career stage and goals.'}
-                </p>
-              </div>
-            )})}
+              );
+            })}
           </div>
         </section>
+
+        <div className="mb-5">
+          <h2 className="text-[28px] leading-tight font-bold text-gray-900">Explore top Ranked Consultant</h2>
+          <p className="text-sm text-gray-500 mt-1">Use smart filters to find the right consultant for your goal and budget.</p>
+        </div>
 
         {/* Main Explorer Section */}
         <div className="flex flex-col lg:flex-row gap-8">
@@ -609,10 +825,13 @@ export default function ConsultantList() {
               <div className="mb-6">
                 <h3 className="text-sm font-bold text-gray-900 mb-3">Expertise</h3>
                 <div className="space-y-3">
-                  {['UI/UX Design', 'AI & Machine Learning', 'Data Science', 'Software Engineering'].map((item, i) => {
+                  {expertiseOptions.length === 0 && (
+                    <p className="text-xs text-gray-400">No expertise filters available right now.</p>
+                  )}
+                  {expertiseOptions.map((item) => {
                     const isChecked = selectedExpertise.includes(item);
                     return (
-                    <label key={i} className="flex items-center gap-3 cursor-pointer group">
+                    <label key={item} className="flex items-center gap-3 cursor-pointer group">
                       <input 
                         type="checkbox" 
                         className="hidden" 
@@ -625,6 +844,7 @@ export default function ConsultantList() {
                         {isChecked && <CheckSquare size={12} className="text-white" strokeWidth={3} />}
                       </div>
                       <span className="text-sm text-gray-600 group-hover:text-gray-900">{item}</span>
+                      <span className="ml-auto text-xs text-gray-400">{expertiseCounts[item] || 0}</span>
                     </label>
                   )})}
                 </div>
@@ -831,73 +1051,6 @@ export default function ConsultantList() {
           </div>
         </div>
 
-        {/* Past Consultations */}
-        <div className="mt-16">
-          <div className="flex items-center gap-2 mb-6">
-            <div className="w-8 h-8 bg-[#E8FAEF] rounded-lg flex items-center justify-center">
-              <Clock size={16} className="text-[#00A859]" />
-            </div>
-            <h2 className="text-xl font-bold text-gray-900">Past Consultations</h2>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-             <table className="w-full text-left text-sm">
-               <thead className="bg-gray-50/50 text-gray-500 font-medium text-xs uppercase tracking-wider">
-                 <tr>
-                   <th className="px-6 py-4">Mentor</th>
-                   <th className="px-6 py-4">Session Type</th>
-                   <th className="px-6 py-4">Date</th>
-                   <th className="px-6 py-4 text-right">Action</th>
-                 </tr>
-               </thead>
-               <tbody className="divide-y divide-gray-50">
-                 {pastSessions.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="px-6 py-8 text-center text-gray-400 text-sm">
-                        You have no past consultations yet.
-                      </td>
-                    </tr>
-                 ) : pastSessions.map((session) => {
-                   const name = `${session.consultant?.consultant?.first_name || ''} ${session.consultant?.consultant?.last_name || ''}`.trim() || 'Consultant';
-                   return (
-                   <tr key={session.id} className="hover:bg-gray-50/50 transition-colors">
-                     <td className="px-6 py-4">
-                       <div className="flex items-center gap-3">
-                         <img src={session.consultant?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random`} alt={name} className="w-8 h-8 rounded-full border border-gray-100 object-cover" />
-                         <span className="font-bold text-gray-900">{name}</span>
-                       </div>
-                     </td>
-                     <td className="px-6 py-4 text-gray-600">{session.service?.title || 'Consultation'}</td>
-                     <td className="px-6 py-4 text-gray-600">{formatUtcToLocal(session.scheduled_at, { format: 'MMM D, YYYY', fallback: '' })}</td>
-                     <td className="px-6 py-4 text-right">
-                       <button 
-                         onClick={() => {
-                           if (session.status === STATUS.COMPLETED) {
-                             navigate(
-                               session.has_feedback
-                                 ? `/consultation/feedback/${session.id}?mode=view`
-                                 : `/consultation/feedback/${session.id}`,
-                             );
-                             return;
-                           }
-
-                           navigate(`/consultation/session/${session.id}`);
-                         }}
-                         className="inline-flex items-center gap-1.5 text-[#00A859] font-medium hover:underline text-sm"
-                       >
-                         {session.status === STATUS.COMPLETED
-                           ? session.has_feedback
-                             ? 'View Feedback'
-                             : 'Give Review'
-                           : 'View Details'} <FileText size={14} />
-                       </button>
-                     </td>
-                   </tr>
-                 )})}
-               </tbody>
-             </table>
-          </div>
-        </div>
       </main>
     </div>
   );

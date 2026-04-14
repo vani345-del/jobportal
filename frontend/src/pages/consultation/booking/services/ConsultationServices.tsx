@@ -13,6 +13,7 @@ interface MasterService {
   description: string;
   default_price: number;
   default_duration_minutes: number;
+  status?: boolean;
   icon?: string | null;
   category?: {
     category?: string;
@@ -188,14 +189,23 @@ export default function ConsultationServices() {
                     <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] text-[#00A859] flex items-center justify-center shrink-0">
                       <ServiceCardIcon icon={service.icon} serviceName={service.service} />
                     </div>
-                    <div className="inline-flex rounded-md bg-[#E6F7ED] text-[#00A859] px-2 py-1 text-[10px] font-bold uppercase tracking-wide">
-                      {service.category?.category || 'Category'}
+                    <div className="flex items-center gap-2">
+                      {service.status === false ? (
+                        <span className="inline-flex rounded-md bg-red-100 text-red-700 px-2 py-1 text-[10px] font-bold uppercase tracking-wide">
+                          Inactive
+                        </span>
+                      ) : null}
+                      <span className="inline-flex rounded-md bg-[#E6F7ED] text-[#00A859] px-2 py-1 text-[10px] font-bold uppercase tracking-wide">
+                        {service.category?.category || 'Category'}
+                      </span>
                     </div>
                   </div>
                   <h2 className="text-lg font-bold text-gray-900 mb-2">{service.service}</h2>
                   <p className="text-sm text-gray-600 line-clamp-3 mb-4">{service.description}</p>
                   <div className="text-xs text-gray-500 flex items-center justify-between">
-                    <span>${Number(service.default_price || 0).toFixed(0)} / session</span>
+                    <span>
+                      {service.status === false ? 'Currently unavailable' : `$${Number(service.default_price || 0).toFixed(0)} / session`}
+                    </span>
                     <span>{service.default_duration_minutes || 50} mins</span>
                   </div>
                 </button>

@@ -14,7 +14,8 @@ import { UserWorkAuthorization } from '../profile/entities/user-work-authorizati
 import { UserWorkAuthSummary } from '../profile/entities/user-work-auth-summary.entity';
 import { UserTargetRole } from '../profile/entities/user-target-role.entity';
 import { UserTargetCompany } from '../profile/entities/user-target-company.entity';
-import { ConsultantApplication } from './entities/consultant-application.entity';
+import { ProfileRequest } from './entities/profile-request.entity';
+import { UserNotificationPreferences } from './entities/user-notification-preferences.entity';
 
 @Module({
   imports: [
@@ -31,7 +32,8 @@ import { ConsultantApplication } from './entities/consultant-application.entity'
       UserWorkAuthSummary,
       UserTargetRole,
       UserTargetCompany,
-      ConsultantApplication,
+      ProfileRequest,
+      UserNotificationPreferences,
     ]),
   ],
   controllers: [UsersController],

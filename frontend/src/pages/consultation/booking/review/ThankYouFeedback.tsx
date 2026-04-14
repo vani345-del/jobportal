@@ -1,19 +1,44 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import axios from 'axios';
 import { 
   ArrowLeft, 
   CheckCircle2, 
   Sparkles, 
-  ChevronRight, 
-  Share2, 
-  FileText 
+  ChevronRight,
+  Star,
 } from 'lucide-react';
+import { getApiUrl } from '../../../../config/api';
+
+interface TopConsultant {
+  id: number;
+  first_name: string;
+  last_name: string;
+  avatar: string | null;
+  current_position: string | null;
+  current_company: string | null;
+  rating: number | string | null;
+}
 
 /**
  * Thank You Screen Component
- * Displayed after a user submits their review, featuring recommendations.
+ * Displayed after a user submits their review, featuring top consultant recommendations.
  */
 const ThankYouFeedback: React.FC = () => {
+  const [topConsultants, setTopConsultants] = useState<TopConsultant[]>([]);
+
+  useEffect(() => {
+    axios
+      .get(getApiUrl('/api/consultations/consultants'), {
+        params: { sort: 'Highest Rated', page: 1, limit: 2 },
+      })
+      .then((res) => {
+        const data: TopConsultant[] = Array.isArray(res.data?.data) ? res.data.data.slice(0, 2) : [];
+        setTopConsultants(data);
+      })
+      .catch(() => {});
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#F9F8F4] font-sans text-slate-800 p-4 md:p-8">
       {/* Header / Navigation */}
@@ -34,7 +59,7 @@ const ThankYouFeedback: React.FC = () => {
             Thank You for Your Feedback!
           </h1>
           <p className="text-gray-500 max-w-lg mx-auto text-base leading-relaxed">
-            Your review helps Marcus improve and assists other mentees in finding the right guidance for their career journey.
+            Your review helps our consultants improve and assists other students in finding the right guidance for their career journey.
           </p>
         </div>
 
@@ -46,63 +71,64 @@ const ThankYouFeedback: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Consultant Recommendation */}
-            <div className="bg-[#F9F8F4] p-6 rounded-2xl border border-gray-50 flex flex-col h-full transition-transform hover:translate-y-[-4px] hover:shadow-md hover:border-gray-100">
-              <div className="flex items-start gap-4 mb-4">
-                <div className="w-14 h-14 rounded-full overflow-hidden flex-shrink-0 border-2 border-white shadow-sm">
-                  <img 
-                    src="https://i.pravatar.cc/150?img=32" 
-                    alt="Sarah Chen"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div>
-                  <h3 className="font-bold text-gray-900">Sarah Chen</h3>
-                  <p className="text-xs text-[#00A859] font-semibold">Senior Product Designer @ Meta</p>
-                </div>
-              </div>
-              <p className="text-sm text-gray-600 leading-relaxed mb-6 italic flex-grow">
-                "Expert in portfolio reviews and transitioning from UX to Product Design."
-              </p>
-              <button className="flex items-center text-sm font-bold text-[#00A859] hover:text-[#00904C] transition-colors mt-auto group">
-                View Profile <ChevronRight className="w-4 h-4 ml-0.5 transition-transform group-hover:translate-x-1" />
-              </button>
-            </div>
+            {topConsultants.length === 0
+              ? Array.from({ length: 2 }).map((_, i) => (
+                  <div key={i} className="bg-[#F9F8F4] p-6 rounded-2xl border border-gray-50 animate-pulse h-44" />
+                ))
+              : topConsultants.map((consultant) => {
+                  const name = `${consultant.first_name || ''} ${consultant.last_name || ''}`.trim() || 'Consultant';
+                  const role = [consultant.current_position, consultant.current_company]
+                    .filter(Boolean)
+                    .join(' @ ') || 'Career Consultant';
+                  const rating = Number(consultant.rating || 0);
+                  const avatarUrl =
+                    consultant.avatar ||
+                    `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=E6F7ED&color=00A859`;
 
-            {/* Article Recommendation */}
-            <div className="bg-[#F9F8F4] p-6 rounded-2xl border border-gray-50 flex flex-col h-full transition-transform hover:translate-y-[-4px] hover:shadow-md hover:border-gray-100">
-              <div className="flex items-start gap-4 mb-4">
-                <div className="w-12 h-12 bg-[#E6F7ED] rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm">
-                  <FileText className="w-6 h-6 text-[#00A859]" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-gray-900">Salary Negotiation Guide</h3>
-                  <p className="text-xs text-gray-500 font-medium">Published in Career Growth</p>
-                </div>
-              </div>
-              <p className="text-sm text-gray-600 leading-relaxed mb-6 flex-grow">
-                Master the art of the ask with our comprehensive guide on tech salary structures.
-              </p>
-              <button className="flex items-center text-sm font-bold text-[#00A859] hover:text-[#00904C] transition-colors mt-auto group">
-                Read Article <ChevronRight className="w-4 h-4 ml-0.5 transition-transform group-hover:translate-x-1" />
-              </button>
-            </div>
+                  return (
+                    <div
+                      key={consultant.id}
+                      className="bg-[#F9F8F4] p-6 rounded-2xl border border-gray-50 flex flex-col h-full transition-transform hover:translate-y-[-4px] hover:shadow-md hover:border-gray-100"
+                    >
+                      <div className="flex items-start gap-4 mb-4">
+                        <div className="w-14 h-14 rounded-full overflow-hidden flex-shrink-0 border-2 border-white shadow-sm">
+                          <img
+                            src={avatarUrl}
+                            alt={name}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-gray-900">{name}</h3>
+                          <p className="text-xs text-[#00A859] font-semibold leading-snug">{role}</p>
+                          {rating > 0 && (
+                            <div className="flex items-center gap-1 mt-1">
+                              <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
+                              <span className="text-xs text-gray-500 font-medium">{rating.toFixed(1)}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex-1" />
+                      <Link
+                        to={`/consultation/consultants/${consultant.id}`}
+                        className="flex items-center text-sm font-bold text-[#00A859] hover:text-[#00904C] transition-colors mt-auto group"
+                      >
+                        View Profile <ChevronRight className="w-4 h-4 ml-0.5 transition-transform group-hover:translate-x-1" />
+                      </Link>
+                    </div>
+                  );
+                })}
           </div>
         </div>
 
-        {/* Footer Buttons */}
-        <div className="flex flex-col sm:flex-row items-center gap-4">
-          <Link 
-            to="/consultation" 
-            className="bg-[#172B4D] text-white px-10 py-4 rounded-xl font-bold hover:bg-[#253858] transition-all min-w-[200px] text-center shadow-lg active:scale-[0.98]"
-          >
-            Return to Hub
-          </Link>
-          <button className="flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-800 px-8 py-4 rounded-xl font-bold hover:bg-gray-50 transition-all min-w-[200px] shadow-sm active:scale-[0.98]">
-            <Share2 className="w-4 h-4" />
-            Share Experience
-          </button>
-        </div>
+        {/* Footer Button */}
+        <Link 
+          to="/consultation" 
+          className="bg-[#172B4D] text-white px-10 py-4 rounded-xl font-bold hover:bg-[#253858] transition-all min-w-[200px] text-center shadow-lg active:scale-[0.98]"
+        >
+          Return to Hub
+        </Link>
       </main>
     </div>
   );

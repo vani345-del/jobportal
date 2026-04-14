@@ -21,6 +21,7 @@
     "@fontsource/plus-jakarta-sans": "^5.2.8",
     "@geoapify/geocoder-autocomplete": "^3.0.1",
     "@geoapify/react-geocoder-autocomplete": "^3.0.0",
+    "@microsoft/fetch-event-source": "^2.0.1",
     "@reduxjs/toolkit": "^2.11.2",
     "@tailwindcss/container-queries": "^0.1.1",
     "@tailwindcss/postcss": "^4.1.18",

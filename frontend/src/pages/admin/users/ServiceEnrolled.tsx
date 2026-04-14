@@ -9,7 +9,6 @@ import {
     Clock3,
     Info,
     Loader2,
-    Mail,
     RotateCcw,
     X,
     XCircle,
@@ -783,23 +782,6 @@ export default function ServiceEnrolled() {
         setActiveModal('cancel');
     };
 
-    const handleSendResources = () => {
-        if (!upcomingSession?.user?.email) {
-            showToast('Student email is not available for this session.', 'error');
-            return;
-        }
-
-        const studentName = getDisplayName(upcomingSession.user.first_name, upcomingSession.user.last_name);
-        const serviceName = upcomingSession.service?.service || upcomingSession.service?.title || 'consultation';
-        const subject = encodeURIComponent(`Resources for your ${serviceName} session`);
-        const body = encodeURIComponent(
-            `Hi ${studentName},\n\nSharing the resources discussed for your upcoming session.\n\nBest regards,\nCareerPanda Admin`,
-        );
-
-        window.location.href = `mailto:${upcomingSession.user.email}?subject=${subject}&body=${body}`;
-        showToast('Email composer opened for sending resources.', 'success');
-    };
-
     if (loading) {
         return (
             <div className="min-h-screen bg-[#F5F6EF]">
@@ -932,7 +914,7 @@ export default function ServiceEnrolled() {
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <button
                                         type="button"
                                         onClick={openReschedule}
@@ -948,14 +930,6 @@ export default function ServiceEnrolled() {
                                     >
                                         <XCircle className="w-4 h-4" />
                                         Cancel Session
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={handleSendResources}
-                                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 text-blue-700 py-3 font-semibold hover:bg-blue-50"
-                                    >
-                                        <Mail className="w-4 h-4" />
-                                        Send Resources
                                     </button>
                                 </div>
                             </>

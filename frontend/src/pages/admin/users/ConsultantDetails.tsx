@@ -3,6 +3,8 @@ import axios from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+    ArrowRight,
+    ArrowUpRight,
     AlertCircle,
     BadgeDollarSign,
     Check,
@@ -52,9 +54,27 @@ interface ConsultantProfile {
     location?: string;
     rating?: number;
     is_available?: boolean;
+    commission_type?: 'service' | 'consultant_profile';
+    consultant_profile_commission_percentage?: number | null;
+    service_commission_percentage?: number;
+    service_commission_varies?: boolean;
+    effective_commission_percentage?: number;
     commission_percentage?: number;
     services?: ConsultantService[];
     feedback?: ConsultantFeedback[];
+}
+
+interface ConsultantCommissionHistoryEntry {
+    id: string;
+    previous_percentage: number;
+    new_percentage: number;
+    previous_commission_type?: 'service' | 'consultant_profile';
+    new_commission_type?: 'service' | 'consultant_profile';
+    changed_on?: string | null;
+    changed_by?: {
+        id?: number | null;
+        name?: string;
+    };
 }
 
 interface AdminSession {
@@ -89,6 +109,8 @@ const STATUS = {
     REFUND_REQUESTED: 7,
     RESCHEDULE_REQUESTED: 8,
 } as const;
+
+const DEFAULT_CONSULTANT_PROFILE_COMMISSION = 20;
 
 const statusLabel = (status: number) => {
     if (status === STATUS.PENDING) return 'Pending';
@@ -146,8 +168,50 @@ export default function ConsultantDetails() {
 
     const [profile, setProfile] = useState<ConsultantProfile | null>(null);
     const [consultantSessions, setConsultantSessions] = useState<AdminSession[]>([]);
+    const [commissionHistoryEntries, setCommissionHistoryEntries] = useState<ConsultantCommissionHistoryEntry[]>([]);
+    const [commissionTypeDraft, setCommissionTypeDraft] = useState<'service' | 'consultant_profile'>('service');
     const [commissionDraft, setCommissionDraft] = useState('0');
     const [availabilityDraft, setAvailabilityDraft] = useState(true);
+
+    const fetchCommissionHistory = useCallback(
+        async (token: string) => {
+            if (!consultantId) return;
+
+            try {
+                const response = await axios.get(
+                    getApiUrl(API_ENDPOINTS.admin.consultantCommissionHistory.replace(':id', consultantId)),
+                    { headers: { Authorization: `Bearer ${token}` } },
+                );
+
+                const rows = Array.isArray(response.data)
+                    ? (response.data as ConsultantCommissionHistoryEntry[])
+                    : [];
+
+                setCommissionHistoryEntries(rows.map((row, index) => ({
+                    id: String(row.id || `${index + 1}`),
+                    previous_percentage: Number(row.previous_percentage || 0),
+                    new_percentage: Number(row.new_percentage || 0),
+                    previous_commission_type:
+                        row.previous_commission_type === 'consultant_profile'
+                            ? 'consultant_profile'
+                            : 'service',
+                    new_commission_type:
+                        row.new_commission_type === 'consultant_profile'
+                            ? 'consultant_profile'
+                            : 'service',
+                    changed_on: row.changed_on || null,
+                    changed_by: {
+                        id: Number(row.changed_by?.id || 0) || null,
+                        name: row.changed_by?.name || 'Admin',
+                    },
+                })));
+            } catch (err) {
+                console.error('[AdminConsultantDetails] failed to load commission history', err);
+                setCommissionHistoryEntries([]);
+            }
+        },
+        [consultantId],
+    );
 
     const fetchData = useCallback(async () => {
         if (!consultantId) {
@@ -191,15 +255,26 @@ export default function ConsultantDetails() {
 
             setProfile(profileData);
             setConsultantSessions(sortedSessions);
-            setCommissionDraft(String(Number(profileData.commission_percentage || 0)));
+            const incomingCommissionType =
+                profileData.commission_type === 'consultant_profile'
+                    ? 'consultant_profile'
+                    : 'service';
+            const incomingCustomCommission = Number(
+                profileData.consultant_profile_commission_percentage ??
+                DEFAULT_CONSULTANT_PROFILE_COMMISSION,
+            );
+
+            setCommissionTypeDraft(incomingCommissionType);
+            setCommissionDraft(String(incomingCustomCommission));
             setAvailabilityDraft(Boolean(profileData.is_available));
+            await fetchCommissionHistory(token);
         } catch (err: any) {
             console.error('[AdminConsultantDetails] failed to load data', err);
             setError(err?.response?.data?.message || 'Failed to load consultant details.');
         } finally {
             setLoading(false);
         }
-    }, [consultantId, getToken]);
+    }, [consultantId, fetchCommissionHistory, getToken]);
 
     useEffect(() => {
         fetchData();
@@ -230,58 +305,45 @@ export default function ConsultantDetails() {
         return Array.from(new Set(values)).slice(0, 3).join(', ');
     }, [services]);
 
-    const currentCommission = Number(profile?.commission_percentage || 0);
-    const parsedCommission = Number(commissionDraft);
-    const isCommissionValid =
-        commissionDraft.trim() !== '' &&
-        Number.isFinite(parsedCommission) &&
-        parsedCommission >= 0 &&
-        parsedCommission <= 100;
+    const currentCommissionType =
+        profile?.commission_type === 'consultant_profile'
+            ? 'consultant_profile'
+            : 'service';
+    const currentServiceCommission = Number(profile?.service_commission_percentage || 0);
+    const currentCommission = Number(
+        profile?.effective_commission_percentage ??
+        profile?.commission_percentage ??
+        currentServiceCommission,
+    );
+    const currentCustomCommission = Number(
+        profile?.consultant_profile_commission_percentage ?? DEFAULT_CONSULTANT_PROFILE_COMMISSION,
+    );
 
-    const isCommissionChanged = profile
-        ? isCommissionValid && Math.abs(parsedCommission - currentCommission) > 0.0001
+    const parsedCommission = Number(commissionDraft);
+    const isCustomModeDraft = commissionTypeDraft === 'consultant_profile';
+    const isCommissionValid =
+        !isCustomModeDraft || (
+            commissionDraft.trim() !== '' &&
+            Number.isFinite(parsedCommission) &&
+            parsedCommission >= 0 &&
+            parsedCommission <= 100
+        );
+
+    const isCommissionTypeChanged = profile
+        ? commissionTypeDraft !== currentCommissionType
         : false;
+
+    const isCustomCommissionChanged = profile && isCustomModeDraft
+        ? isCommissionValid && Math.abs(parsedCommission - currentCustomCommission) > 0.0001
+        : false;
+
+    const isCommissionChanged = isCommissionTypeChanged || isCustomCommissionChanged;
 
     const isAvailabilityChanged = profile
         ? availabilityDraft !== Boolean(profile.is_available)
         : false;
 
     const hasUnsavedChanges = isCommissionChanged || isAvailabilityChanged;
-
-    const commissionHistory = useMemo(() => {
-        const history: Array<{
-            id: string;
-            title: string;
-            subtitle: string;
-            rate: number;
-            isLatest?: boolean;
-        }> = [
-            {
-                id: 'current',
-                title: 'Profile Commission',
-                subtitle: 'Applied to new consultation payouts',
-                rate: currentCommission,
-                isLatest: true,
-            },
-        ];
-
-        const primaryService = services[0];
-        const primaryServiceRate = Number(primaryService?.commision_percentage);
-
-        if (
-            Number.isFinite(primaryServiceRate) &&
-            Math.abs(primaryServiceRate - currentCommission) > 0.0001
-        ) {
-            history.push({
-                id: `service-${primaryService?.id || 'primary'}`,
-                title: primaryService?.title || primaryService?.service || 'Primary Service Commission',
-                subtitle: 'Service-level commission setting',
-                rate: primaryServiceRate,
-            });
-        }
-
-        return history;
-    }, [currentCommission, services]);
 
     const handleSaveChanges = async () => {
         if (!consultantId || !profile) return;
@@ -305,18 +367,59 @@ export default function ConsultantDetails() {
                 return;
             }
 
+            let nextCommissionType: 'service' | 'consultant_profile' = currentCommissionType;
+            let nextCustomCommission: number | null =
+                profile.consultant_profile_commission_percentage === null ||
+                profile.consultant_profile_commission_percentage === undefined
+                    ? null
+                    : Number(profile.consultant_profile_commission_percentage);
+            let nextServiceCommission = Number(profile.service_commission_percentage || 0);
             let nextCommission = currentCommission;
             let nextAvailability = Boolean(profile.is_available);
 
             if (isCommissionChanged) {
                 const commissionResponse = await axios.patch(
                     getApiUrl(API_ENDPOINTS.admin.consultantCommission.replace(':id', consultantId)),
-                    { commissionPct: parsedCommission },
+                    {
+                        commissionType: commissionTypeDraft,
+                        consultantProfileCommissionPercentage:
+                            commissionTypeDraft === 'consultant_profile'
+                                ? parsedCommission
+                                : null,
+                    },
                     { headers: { Authorization: `Bearer ${token}` } },
                 );
-                nextCommission = Number(
-                    commissionResponse.data?.commission_percentage ?? parsedCommission,
+
+                nextCommissionType =
+                    commissionResponse.data?.commission_type === 'consultant_profile'
+                        ? 'consultant_profile'
+                        : 'service';
+
+                nextCustomCommission =
+                    commissionResponse.data?.consultant_profile_commission_percentage === null ||
+                    commissionResponse.data?.consultant_profile_commission_percentage === undefined
+                        ? null
+                        : Number(
+                            commissionResponse.data?.consultant_profile_commission_percentage,
+                        );
+
+                nextServiceCommission = Number(
+                    commissionResponse.data?.service_commission_percentage ??
+                    profile.service_commission_percentage ??
+                    0,
                 );
+
+                nextCommission = Number(
+                    commissionResponse.data?.effective_commission_percentage ??
+                    commissionResponse.data?.commission_percentage ??
+                    (
+                        nextCommissionType === 'consultant_profile'
+                            ? (nextCustomCommission ?? 0)
+                            : nextServiceCommission
+                    ),
+                );
+
+                await fetchCommissionHistory(token);
             }
 
             if (isAvailabilityChanged) {
@@ -334,11 +437,20 @@ export default function ConsultantDetails() {
                 if (!prev) return prev;
                 return {
                     ...prev,
+                    commission_type: nextCommissionType,
+                    consultant_profile_commission_percentage: nextCustomCommission,
+                    service_commission_percentage: nextServiceCommission,
+                    effective_commission_percentage: nextCommission,
                     commission_percentage: nextCommission,
                     is_available: nextAvailability,
                 };
             });
-            setCommissionDraft(String(nextCommission));
+            setCommissionTypeDraft(nextCommissionType);
+            setCommissionDraft(String(
+                nextCommissionType === 'consultant_profile'
+                    ? Number(nextCustomCommission ?? nextCommission)
+                    : Number(nextCommission),
+            ));
             setAvailabilityDraft(nextAvailability);
 
             showToast('Changes saved successfully.', 'success');
@@ -352,7 +464,26 @@ export default function ConsultantDetails() {
 
     const handleCancelChanges = () => {
         if (!profile) return;
-        setCommissionDraft(String(Number(profile.commission_percentage || 0)));
+
+        const resetType =
+            profile.commission_type === 'consultant_profile'
+                ? 'consultant_profile'
+                : 'service';
+
+        const resetCommissionValue =
+            resetType === 'consultant_profile'
+                ? Number(
+                    profile.consultant_profile_commission_percentage ??
+                    DEFAULT_CONSULTANT_PROFILE_COMMISSION,
+                )
+                : Number(
+                    profile.effective_commission_percentage ??
+                    profile.commission_percentage ??
+                    0,
+                );
+
+        setCommissionTypeDraft(resetType);
+        setCommissionDraft(String(resetCommissionValue));
         setAvailabilityDraft(Boolean(profile.is_available));
     };
 
@@ -390,6 +521,16 @@ export default function ConsultantDetails() {
         : 'Not Rated';
     const userRole = 'Consultant';
     const isDisabledDraft = !availabilityDraft;
+    const activeCommissionLabel =
+        currentCommissionType === 'consultant_profile'
+            ? 'Consultant Profile Commission'
+            : 'Service Commission';
+    const isServiceCommissionVariable =
+        currentCommissionType === 'service' &&
+        Boolean(profile.service_commission_varies);
+    const currentCommissionDisplay = isServiceCommissionVariable
+        ? 'Per Service'
+        : `${currentCommission.toFixed(1)}%`;
 
     return (
         <div className="min-h-screen bg-[#F3F1E7] pb-36">
@@ -599,16 +740,52 @@ export default function ConsultantDetails() {
                                 <div className="flex items-start justify-between gap-3">
                                     <div>
                                         <p className="text-[11px] uppercase tracking-wide font-semibold text-emerald-700">Current Commission</p>
-                                        <p className="text-3xl font-bold text-slate-900 mt-1">{currentCommission.toFixed(1)}%</p>
+                                        <p className={`${isServiceCommissionVariable ? 'text-xl' : 'text-3xl'} font-bold text-slate-900 mt-1`}>{currentCommissionDisplay}</p>
+                                        <p className="text-xs text-slate-600 mt-1">{activeCommissionLabel}</p>
                                     </div>
                                     <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
                                         <BadgeDollarSign className="w-5 h-5" />
                                     </div>
                                 </div>
+                                {currentCommissionType === 'service' && currentServiceCommission > 0 && (
+                                    <p className="text-xs text-emerald-700 mt-2 font-medium">Service rate: {currentServiceCommission.toFixed(1)}%</p>
+                                )}
+                            </div>
+
+                            {/* Toggle: Service vs Profile commission */}
+                            <div className="mt-4">
+                                <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-semibold text-slate-800">
+                                            {commissionTypeDraft === 'consultant_profile' ? 'Custom Profile Commission' : 'Service Commission'}
+                                        </p>
+                                        <p className="text-xs text-slate-500 mt-0.5">
+                                            {commissionTypeDraft === 'consultant_profile'
+                                                ? 'One custom % rate applied across this consultant\'s profile'
+                                                : 'Commission is calculated per booked service'}
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={commissionTypeDraft === 'consultant_profile'}
+                                        onClick={() => setCommissionTypeDraft(
+                                            commissionTypeDraft === 'consultant_profile' ? 'service' : 'consultant_profile'
+                                        )}
+                                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${commissionTypeDraft === 'consultant_profile' ? 'bg-emerald-500' : 'bg-slate-300'}`}
+                                    >
+                                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${commissionTypeDraft === 'consultant_profile' ? 'translate-x-6' : 'translate-x-1'}`} />
+                                    </button>
+                                </div>
                             </div>
 
                             <div className="mt-4">
-                                <label className="text-sm font-semibold text-slate-700 block mb-2">Set New Rate (%)</label>
+                                <div className="flex items-center justify-between gap-2 mb-2">
+                                    <label className="text-sm font-semibold text-slate-700 block">Set New Rate (%)</label>
+                                    <span className={`text-[11px] font-semibold uppercase tracking-wide ${isCustomModeDraft ? 'text-emerald-700' : 'text-slate-400'}`}>
+                                        {isCustomModeDraft ? 'Custom Enabled' : 'Disabled'}
+                                    </span>
+                                </div>
                                 <div className="flex items-center gap-2">
                                     <input
                                         type="number"
@@ -616,7 +793,8 @@ export default function ConsultantDetails() {
                                         max={100}
                                         value={commissionDraft}
                                         onChange={(event) => setCommissionDraft(event.target.value)}
-                                        className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base font-semibold text-slate-900 outline-none focus:border-emerald-400"
+                                        disabled={!isCustomModeDraft}
+                                        className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base font-semibold text-slate-900 outline-none focus:border-emerald-400 disabled:bg-slate-50 disabled:text-slate-400"
                                     />
                                     <button
                                         type="button"
@@ -627,10 +805,14 @@ export default function ConsultantDetails() {
                                         Apply
                                     </button>
                                 </div>
-                                <p className="text-xs text-slate-500 mt-2">Enter a value between 0 and 100.</p>
+                                <p className="text-xs text-slate-500 mt-2">
+                                    {isCustomModeDraft
+                                        ? 'Enter a custom commission between 0 and 100.'
+                                        : 'Service mode calculates commission using the selected service rules.'}
+                                </p>
                             </div>
 
-                            {!isCommissionValid && (
+                            {!isCommissionValid && isCustomModeDraft && (
                                 <p className="text-xs text-red-600 mt-3">Commission must be between 0 and 100.</p>
                             )}
                         </div>
@@ -638,27 +820,77 @@ export default function ConsultantDetails() {
                         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                             <div className="flex items-center justify-between mb-3">
                                 <h2 className="text-lg font-bold text-slate-900">Recent commission history</h2>
-                                <span className="text-xs text-[#00A859] font-semibold">{commissionHistory.length}</span>
+                                <span className="text-xs text-[#00A859] font-semibold">{commissionHistoryEntries.length}</span>
                             </div>
 
-                            <div className="space-y-3">
-                                {commissionHistory.map((entry) => (
-                                    <div key={entry.id} className="rounded-xl border border-slate-100 p-3.5">
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div>
-                                                <p className="text-sm font-semibold text-slate-900">{entry.title}</p>
-                                                <p className="text-xs text-slate-500 mt-0.5">{entry.subtitle}</p>
-                                            </div>
-                                            {entry.isLatest && (
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700">
-                                                    Latest
-                                                </span>
-                                            )}
-                                        </div>
-                                        <p className="mt-2 text-sm font-bold text-emerald-700">{entry.rate.toFixed(1)}%</p>
+                            {commissionHistoryEntries.length === 0 ? (
+                                <div className="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-500">
+                                    No commission adjustments recorded yet.
+                                </div>
+                            ) : (
+                                <div className="relative">
+                                    <div className="absolute left-[12px] top-2 bottom-2 border-l border-dashed border-slate-300" />
+                                    <div className="space-y-4">
+                                        {commissionHistoryEntries.map((entry, index) => {
+                                            const isLatest = index === 0;
+
+                                            return (
+                                                <div key={entry.id} className="relative pl-8">
+                                                    <div className={`absolute left-0 top-1.5 h-6 w-6 rounded-full border flex items-center justify-center ${isLatest ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-slate-100 border-slate-200 text-slate-500'}`}>
+                                                        {isLatest ? (
+                                                            <ArrowUpRight className="w-3.5 h-3.5" />
+                                                        ) : (
+                                                            <div className="h-2 w-2 rounded-full bg-slate-500" />
+                                                        )}
+                                                    </div>
+
+                                                    <div className="flex items-center justify-between mb-1.5">
+                                                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                                            {entry.changed_on
+                                                                ? formatUtcToLocal(entry.changed_on, { format: 'MMM D, YYYY', fallback: 'Unknown date' })
+                                                                : 'Unknown date'}
+                                                        </p>
+                                                        {isLatest && (
+                                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700">
+                                                                Latest Adjustment
+                                                            </span>
+                                                        )}
+                                                    </div>
+
+                                                    <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+                                                        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                                                            <div>
+                                                                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Previous</p>
+                                                                <p className="text-xl font-bold text-slate-700">{Number(entry.previous_percentage || 0).toFixed(1)}%</p>
+                                                                <p className="text-[10px] text-slate-400 mt-0.5">
+                                                                    {entry.previous_commission_type === 'consultant_profile' ? 'Profile rate' : 'Service rate'}
+                                                                </p>
+                                                            </div>
+                                                            <ArrowRight className="w-4 h-4 text-slate-500" />
+                                                            <div className="text-right">
+                                                                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">New Rate</p>
+                                                                <p className="text-xl font-bold text-emerald-700">{Number(entry.new_percentage || 0).toFixed(1)}%</p>
+                                                                <p className="text-[10px] text-emerald-600 mt-0.5">
+                                                                    {entry.new_commission_type === 'consultant_profile' ? 'Profile rate' : 'Service rate'}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="mt-2 pt-2 border-t border-slate-200 flex flex-col gap-1 text-[11px] text-slate-500">
+                                                            {entry.previous_commission_type !== entry.new_commission_type && (
+                                                                <p className="font-semibold text-amber-600">
+                                                                    Mode: {entry.previous_commission_type === 'consultant_profile' ? 'Profile' : 'Service'} → {entry.new_commission_type === 'consultant_profile' ? 'Profile' : 'Service'}
+                                                                </p>
+                                                            )}
+                                                            <p>Changed by {entry.changed_by?.name || 'Admin'}</p>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
                                     </div>
-                                ))}
-                            </div>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </section>

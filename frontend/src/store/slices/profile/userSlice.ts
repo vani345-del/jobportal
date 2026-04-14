@@ -5,7 +5,10 @@ import { getApiUrl, API_ENDPOINTS } from '../../../config/api';
 
 // State interface
 interface UserState {
-    profile: (User & { applicationStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null }) | null;
+    profile: (User & {
+        applicationStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+        applicationProfileType?: 1 | 2 | 3 | null;
+    }) | null;
     status: 'idle' | 'loading' | 'succeeded' | 'failed';
     updateStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
     error: string | null;
@@ -77,9 +80,19 @@ const userSlice = createSlice({
             state.status = 'idle';
             state.error = null;
         },
-        setProfile(state, action: PayloadAction<Partial<User> & { id: number; applicationStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null }>) {
+        setProfile(state, action: PayloadAction<Partial<User> & {
+            id: number;
+            applicationStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+            applicationProfileType?: 1 | 2 | 3 | null;
+        }>) {
             // Merge sync response data into profile so SP calls have a valid user id
-            state.profile = { ...state.profile, ...action.payload } as User & { applicationStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null };
+            state.profile = {
+                ...state.profile,
+                ...action.payload,
+            } as User & {
+                applicationStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+                applicationProfileType?: 1 | 2 | 3 | null;
+            };
             state.status = 'succeeded';
         },
     },

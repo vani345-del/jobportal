@@ -35,6 +35,12 @@ export interface Post {
   subscriptionPlan?: PostSubscriptionPlan | null;
   postType: 'article' | 'ranking' | 'interview';
   status: 'draft' | 'published' | 'archived';
+  reviewStatus?: 'none' | 'in_review' | 'approved' | 'rejected';
+  isApproved?: boolean;
+  reviewSubmittedAt?: string | null;
+  reviewedById?: number | null;
+  reviewedAt?: string | null;
+  reviewNotes?: string | null;
   enableComments: boolean;
   year: number | null;
   viewCount: number;

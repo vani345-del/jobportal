@@ -12,6 +12,7 @@ import { UserWorkAuthorization } from '../profile/entities/user-work-authorizati
 import { UserWorkAuthSummary } from '../profile/entities/user-work-auth-summary.entity';
 import { UserTargetRole } from '../profile/entities/user-target-role.entity';
 import { UserTargetCompany } from '../profile/entities/user-target-company.entity';
+import { UserNotificationPreferences } from './entities/user-notification-preferences.entity';
 
 @Injectable()
 export class UsersService {
@@ -38,6 +39,8 @@ export class UsersService {
         private userTargetCompanyRepository: Repository<UserTargetCompany>,
         @InjectRepository(Referral)
         private referralRepository: Repository<Referral>,
+        @InjectRepository(UserNotificationPreferences)
+        private notifPrefsRepository: Repository<UserNotificationPreferences>,
     ) { }
 
     async createReferralAttributionForUser(userId: number, referralCode?: string): Promise<void> {
@@ -659,5 +662,26 @@ export class UsersService {
             });
             await this.userTargetCompanyRepository.save(companyRow);
         }
+    }
+
+    async getNotificationPreferences(userId: number): Promise<UserNotificationPreferences> {
+        let prefs = await this.notifPrefsRepository.findOne({ where: { user_id: userId } });
+        if (!prefs) {
+            prefs = this.notifPrefsRepository.create({ user_id: userId });
+            await this.notifPrefsRepository.save(prefs);
+        }
+        return prefs;
+    }
+
+    async updateNotificationPreferences(
+        userId: number,
+        updates: Partial<Pick<UserNotificationPreferences, 'email_notifications' | 'weekly_reports' | 'consultation_alerts' | 'marketing_emails'>>,
+    ): Promise<UserNotificationPreferences> {
+        let prefs = await this.notifPrefsRepository.findOne({ where: { user_id: userId } });
+        if (!prefs) {
+            prefs = this.notifPrefsRepository.create({ user_id: userId });
+        }
+        Object.assign(prefs, updates);
+        return this.notifPrefsRepository.save(prefs);
     }
 }

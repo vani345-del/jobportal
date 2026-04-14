@@ -25,6 +25,7 @@ import referralReducer from './slices/referralSlice';
 import billingReducer from './slices/billingSlice';
 import { adminConsultationReducer } from './slices/admin';
 import { consultantExpertiseReducer } from './slices/consultant';
+import notificationReducer from './slices/notifications/notificationSlice';
 import { statePersistenceMiddleware, loadState } from './middleware/statePersistenceMiddleware';
 import { setFilters, setPage } from './slices/jobsSlice';
 
@@ -54,6 +55,7 @@ const store = configureStore({
         billing: billingReducer,
         adminConsultation: adminConsultationReducer,
         consultantExpertise: consultantExpertiseReducer,
+        notifications: notificationReducer,
     },
     middleware: (getDefaultMiddleware) =>
         getDefaultMiddleware({

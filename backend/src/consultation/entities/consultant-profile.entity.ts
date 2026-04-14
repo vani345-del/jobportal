@@ -14,6 +14,8 @@ import { ConsultantAvailability } from './consultant-availability.entity';
 import { UserConsultation } from './user-consultation.entity';
 import { ConsultationFeedback } from './consultation-feedback.entity';
 
+export type ConsultantCommissionType = 'service' | 'consultant_profile';
+
 @Entity({ name: 'consultant_profiles', schema: 'cp' })
 export class ConsultantProfile {
   @PrimaryGeneratedColumn('increment', { type: 'bigint' })
@@ -40,6 +42,21 @@ export class ConsultantProfile {
 
   @Column('decimal', { precision: 5, scale: 2, nullable: true })
   rating: number;
+
+  @Column({
+    type: 'text',
+    default: 'service',
+    select: false,
+  })
+  commission_type: ConsultantCommissionType;
+
+  @Column('decimal', {
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    select: false,
+  })
+  consultant_profile_commission_percentage: number | null;
 
   /**
    * Google OAuth refresh token for this consultant.

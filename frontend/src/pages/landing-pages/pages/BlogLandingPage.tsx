@@ -39,7 +39,7 @@ function fmtNum(n: number) {
 }
 
 function fmtDate(d: string) {
-  return formatUtcToLocal(d, { format: 'MMM D, YYYY', fallback: '' });
+  return formatUtcToLocal(d, { format: 'MMM D, YYYY, hh:mm A', fallback: '' });
 }
 
 function tagColor() {

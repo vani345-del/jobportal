@@ -25,6 +25,7 @@ interface MasterService {
   description: string;
   default_price: number;
   default_duration_minutes: number;
+  status?: boolean;
   category?: {
     category?: string;
   };
@@ -257,6 +258,7 @@ export default function ConsultationServiceDetail() {
   const sectionBadge = (service?.category?.category || 'Consultation').toUpperCase();
   const durationMinutes = Number(service?.default_duration_minutes || 50);
   const enrolledCount = consultantServices.length;
+  const isServiceInactive = service?.status === false;
   const heroMetaLine = [
     service?.category?.category,
     `${enrolledCount} consultant${enrolledCount === 1 ? '' : 's'} available`,
@@ -304,9 +306,16 @@ export default function ConsultationServiceDetail() {
             <section className="mb-7 rounded-2xl border border-[#E5E7EB] bg-white p-3 sm:p-4 lg:p-5 shadow-sm">
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_320px]">
                 <div className="px-2 py-1 sm:px-3">
-                  <span className="inline-flex items-center rounded-full bg-[#0A9B6D] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-white">
-                    {sectionBadge}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center rounded-full bg-[#0A9B6D] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-white">
+                      {sectionBadge}
+                    </span>
+                    {isServiceInactive ? (
+                      <span className="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-red-700">
+                        Inactive
+                      </span>
+                    ) : null}
+                  </div>
 
                   <h1 className="mt-3 max-w-4xl text-[38px] font-extrabold leading-[1.02] text-[#111827] sm:text-[52px]">
                     {serviceTitle}
@@ -358,7 +367,9 @@ export default function ConsultationServiceDetail() {
                     </div>
 
                     <p className="mt-5 text-center text-[11px] leading-snug text-[#6B7280]">
-                      {enrolledCount > 0
+                      {isServiceInactive
+                        ? 'This service is currently inactive. New bookings are paused.'
+                        : enrolledCount > 0
                         ? `${enrolledCount} consultant${enrolledCount === 1 ? '' : 's'} currently accepting booking requests.`
                         : 'Consultants for this service will appear once profiles are published.'}
                     </p>
@@ -372,7 +383,9 @@ export default function ConsultationServiceDetail() {
                       <div>
                         <p className="text-[16px] font-semibold text-[#0D5B44]">Quality Guaranteed</p>
                         <p className="text-[12px] text-[#2D6A54]">
-                          {enrolledCount > 0
+                          {isServiceInactive
+                            ? 'Service is inactive. Consultant bookings are temporarily unavailable.'
+                            : enrolledCount > 0
                             ? `Only ${enrolledCount} consultant${enrolledCount === 1 ? '' : 's'} are currently enrolled.`
                             : 'No active consultants are currently enrolled.'}
                         </p>
@@ -385,35 +398,47 @@ export default function ConsultationServiceDetail() {
 
             <section className="mb-8">
               <h2 className="text-[24px] font-bold text-[#111827]">Enrolled Top Consultants</h2>
-              <p className="text-sm text-[#6B7280] mt-1">Work with the highest-rated experts for this specific methodology.</p>
+              <p className="text-sm text-[#6B7280] mt-1">
+                {isServiceInactive
+                  ? 'This service is inactive. Consultant booking is currently unavailable.'
+                  : 'Work with the highest-rated experts for this specific methodology.'}
+              </p>
 
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {topConsultants.map((consultant) => (
-                  <article
-                    key={consultant.id}
-                    className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm hover:shadow-md transition-shadow"
-                  >
-                    <img
-                      src={consultant.avatar}
-                      alt={consultant.name}
-                      className="h-40 w-full object-cover"
-                    />
-                    <div className="p-3">
-                      <h3 className="text-sm font-bold text-[#111827]">{consultant.name}</h3>
-                      <p className="text-[11px] text-[#6B7280] mt-0.5">{consultant.role}</p>
-                      <div className="mt-2 flex items-center gap-1 text-[#F59E0B]">
-                        <Star size={12} fill="currentColor" />
-                        <span className="text-[11px] font-semibold text-[#111827]">{consultant.rating.toFixed(1)}</span>
+                {topConsultants.length === 0 ? (
+                  <div className="col-span-full rounded-xl border border-gray-200 bg-white px-4 py-10 text-center text-sm text-gray-500">
+                    {isServiceInactive
+                      ? 'No consultant profiles are bookable while this service is inactive.'
+                      : 'No consultant profiles available for this service yet.'}
+                  </div>
+                ) : (
+                  topConsultants.map((consultant) => (
+                    <article
+                      key={consultant.id}
+                      className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm hover:shadow-md transition-shadow"
+                    >
+                      <img
+                        src={consultant.avatar}
+                        alt={consultant.name}
+                        className="h-40 w-full object-cover"
+                      />
+                      <div className="p-3">
+                        <h3 className="text-sm font-bold text-[#111827]">{consultant.name}</h3>
+                        <p className="text-[11px] text-[#6B7280] mt-0.5">{consultant.role}</p>
+                        <div className="mt-2 flex items-center gap-1 text-[#F59E0B]">
+                          <Star size={12} fill="currentColor" />
+                          <span className="text-[11px] font-semibold text-[#111827]">{consultant.rating.toFixed(1)}</span>
+                        </div>
+                        <button
+                          onClick={() => navigate(`/consultation/profile/${consultant.consultantId}`)}
+                          className="mt-3 w-full rounded-md border border-[#B8E9D7] bg-[#ECFCF4] py-2 text-[12px] font-semibold text-[#00A859] hover:bg-[#E2F8EE]"
+                        >
+                          View Profile
+                        </button>
                       </div>
-                      <button
-                        onClick={() => navigate(`/consultation/profile/${consultant.consultantId}`)}
-                        className="mt-3 w-full rounded-md border border-[#B8E9D7] bg-[#ECFCF4] py-2 text-[12px] font-semibold text-[#00A859] hover:bg-[#E2F8EE]"
-                      >
-                        View Profile
-                      </button>
-                    </div>
-                  </article>
-                ))}
+                    </article>
+                  ))
+                )}
               </div>
             </section>
 
@@ -421,7 +446,11 @@ export default function ConsultationServiceDetail() {
               <h2 className="text-[30px] font-bold text-[#111827]">
                 Explore <span className="text-[#00A859]">"{serviceTitle}"</span> Consultants
               </h2>
-              <p className="mt-1 text-sm text-[#6B7280]">Unlock all professional potential with one-on-one expert sessions.</p>
+              <p className="mt-1 text-sm text-[#6B7280]">
+                {isServiceInactive
+                  ? 'This service is inactive. New consultant bookings are currently disabled.'
+                  : 'Unlock all professional potential with one-on-one expert sessions.'}
+              </p>
             </section>
 
             <div className="flex flex-col lg:flex-row gap-6">

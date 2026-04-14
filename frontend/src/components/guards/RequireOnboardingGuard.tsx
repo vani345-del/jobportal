@@ -6,7 +6,7 @@ import type { RootState } from '../../store';
 /**
  * Guard for post-onboarding routes (dashboard, jobs, etc.)
  * Redirects to onboarding step-1 if onboarding is not completed.
- * Consultant applicants with PENDING status bypass onboarding entirely.
+ * Users with profile request statuses bypass onboarding.
  */
 const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => {
     const { loading, isOnboardingCompleted } = useOnboarding();
@@ -14,13 +14,13 @@ const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => 
         (state: RootState) => state.user.profile?.applicationStatus,
     );
 
-    // Consultants with a pending/rejected application skip onboarding
-    const isConsultantApplicant =
+    // Pending/rejected/approved profile requests skip onboarding.
+    const hasProfileRequest =
         applicationStatus === 'PENDING'
         || applicationStatus === 'REJECTED'
         || applicationStatus === 'APPROVED';
 
-    if (loading && !isConsultantApplicant) {
+    if (loading && !hasProfileRequest) {
         return (
             <div className="w-screen h-screen flex items-center justify-center bg-linear-to-br from-cyan-50 to-teal-50">
                 <div className="text-center">
@@ -31,7 +31,7 @@ const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => 
         );
     }
 
-    if (!isOnboardingCompleted && !isConsultantApplicant) {
+    if (!isOnboardingCompleted && !hasProfileRequest) {
         return <Navigate to="/onboarding/step-1" replace />;
     }
 

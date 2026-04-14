@@ -2,6 +2,7 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { createClerkClient } from '@clerk/clerk-sdk-node';
@@ -9,9 +10,21 @@ import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class ClerkAuthGuard implements CanActivate {
+  private readonly logger = new Logger(ClerkAuthGuard.name);
   private clerkClient;
+  private readonly clockSkewInMs: number;
 
   constructor(private configService: ConfigService) {
+    const configuredClockSkewInSeconds = Number(
+      this.configService.get<string>('CLERK_JWT_CLOCK_SKEW_SECONDS'),
+    );
+    const safeClockSkewInSeconds =
+      Number.isFinite(configuredClockSkewInSeconds) &&
+      configuredClockSkewInSeconds >= 0
+        ? configuredClockSkewInSeconds
+        : 10;
+    this.clockSkewInMs = safeClockSkewInSeconds * 1000;
+
     this.clerkClient = createClerkClient({
       secretKey: this.configService.get<string>('CLERK_SECRET_KEY'),
     });
@@ -22,19 +35,21 @@ export class ClerkAuthGuard implements CanActivate {
     const authHeader = request.headers.authorization;
 
     if (!authHeader) {
-      console.error('No authorization header found');
+      this.logger.warn('No authorization header found');
       throw new UnauthorizedException('No authorization header found');
     }
 
     const token = authHeader.split(' ')[1];
     if (!token) {
-      console.error('No token found in header');
+      this.logger.warn('No token found in header');
       throw new UnauthorizedException('No token found');
     }
 
     try {
       // Verify the token first
-      const sessionClaims = await this.clerkClient.verifyToken(token);
+      const sessionClaims = await this.clerkClient.verifyToken(token, {
+        clockSkewInMs: this.clockSkewInMs,
+      });
 
       // Extract user ID from the token
       const userId = sessionClaims.sub;
@@ -50,8 +65,26 @@ export class ClerkAuthGuard implements CanActivate {
 
       return true;
     } catch (err) {
-      console.error('Clerk Token Verification Error:', err.message);
-      throw new UnauthorizedException(`Invalid token: ${err.message}`);
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      const isExpiredToken = /jwt is expired/i.test(errorMessage);
+      const isNotActiveYetToken =
+        /issued at date claim \(iat\) is in the future|cannot be used prior to not before date claim/i.test(
+          errorMessage,
+        );
+
+      if (isExpiredToken || isNotActiveYetToken) {
+        this.logger.warn(`Transient Clerk JWT timing issue: ${errorMessage}`);
+      } else {
+        this.logger.error(`Clerk token verification failed: ${errorMessage}`);
+      }
+
+      throw new UnauthorizedException(
+        isExpiredToken
+          ? 'Token has expired'
+          : isNotActiveYetToken
+            ? 'Token not active yet'
+            : 'Invalid token',
+      );
     }
   }
 }

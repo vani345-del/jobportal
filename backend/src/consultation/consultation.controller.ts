@@ -14,6 +14,7 @@ import {
   Put,
   Delete,
   Request,
+  Headers,
 } from '@nestjs/common';
 import { ConsultationService } from './consultation.service';
 import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
@@ -38,6 +39,7 @@ import { UserRescheduleDto } from './dto/user-reschedule.dto';
 import { UserRequestRefundDto } from './dto/user-request-refund.dto';
 import { AdminRefundActionDto } from './dto/admin-refund-action.dto';
 import { AdminRefundRescheduleDto } from './dto/admin-refund-reschedule.dto';
+import { BulkReleasePaymentDto } from './dto/bulk-release-payment.dto';
 
 @Controller('consultations')
 export class ConsultationController {
@@ -344,6 +346,19 @@ export class ConsultationController {
 
   @UseGuards(ClerkAuthGuard, RolesGuard)
   @Roles('consultant')
+  @Patch('consultant/sessions/:id/message')
+  async sendConsultantMessage(
+    @Req() req: any,
+    @Param('id', ParseIntPipe) id: number,
+    @Body('message') message: string,
+  ) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.consultationService.updateConsultantMessage(user.id, id, message);
+  }
+
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('consultant')
   @Get('consultant/feedback')
   async getConsultantFeedback(@Req() req: any) {
     const user = await this.usersService.findByClerkId(req.user.sub);
@@ -508,6 +523,30 @@ export class ConsultationController {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
     return this.consultationService.updateUserNote(user.id, id, noteUrl);
+  }
+
+  @UseGuards(ClerkAuthGuard)
+  @Patch('my-sessions/:id/resume')
+  async uploadUserResume(
+    @Req() req: any,
+    @Param('id', ParseIntPipe) id: number,
+    @Body('resumeUrl') resumeUrl: string,
+  ) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.consultationService.updateUserResumeUrl(user.id, id, resumeUrl);
+  }
+
+  @UseGuards(ClerkAuthGuard)
+  @Patch('my-sessions/:id/admin-request')
+  async submitUserAdminRequest(
+    @Req() req: any,
+    @Param('id', ParseIntPipe) id: number,
+    @Body('message') message: string,
+  ) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.consultationService.updateUserAdminRequest(user.id, id, message);
   }
 
   // ---------- FEEDBACK ----------
@@ -727,6 +766,120 @@ export class ConsultationController {
   @Get('admin/users/:id/profile')
   async getUserConsultantProfileAdmin(@Param('id', ParseIntPipe) id: number) {
     return this.consultationService.getConsultantProfileForAdmin(id);
+  }
+
+  // ─────────────────────────────────────────────
+  // STRIPE CONNECT — consultant bank onboarding
+  // ─────────────────────────────────────────────
+
+  @UseGuards(ClerkAuthGuard)
+  @Post('stripe-connect/onboard')
+  async stripeConnectOnboard(@Req() req: any) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    return this.consultationService.initiateStripeOnboarding(user.id, frontendUrl);
+  }
+
+  @UseGuards(ClerkAuthGuard)
+  @Get('stripe-connect/status')
+  async stripeConnectStatus(@Req() req: any) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.consultationService.getStripeConnectStatus(user.id);
+  }
+
+  @Post('stripe-connect/webhook')
+  async stripeConnectWebhook(
+    @Req() req: any,
+    @Headers('stripe-signature') signature: string,
+  ) {
+    const rawBody: Buffer = req.rawBody;
+    if (!rawBody || !signature) {
+      throw new BadRequestException('Missing raw body or Stripe signature');
+    }
+    await this.consultationService.handleStripeConnectWebhook(rawBody, signature);
+    return { received: true };
+  }
+
+  // ─────────────────────────────────────────────
+  // CONSULTANT BALANCE
+  // ─────────────────────────────────────────────
+
+  @UseGuards(ClerkAuthGuard)
+  @Get('consultant/balance')
+  async getConsultantBalance(@Req() req: any) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.consultationService.getConsultantBalance(user.id);
+  }
+
+  // ─────────────────────────────────────────────
+  // WITHDRAWAL V2 — validates bank + min $200
+  // ─────────────────────────────────────────────
+
+  @UseGuards(ClerkAuthGuard)
+  @Post('withdrawals/v2')
+  async createWithdrawalV2(@Req() req: any, @Body() dto: CreateWithdrawalRequestDto) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.consultationService.createWithdrawalRequestV2(user.id, dto);
+  }
+
+  // ─────────────────────────────────────────────
+  // ADMIN — FINANCE
+  // ─────────────────────────────────────────────
+
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  @Get('admin/finance/stats')
+  async getAdminFinanceStats() {
+    return this.consultationService.getAdminFinanceStats();
+  }
+
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  @Get('admin/finance/payouts')
+  async getAdminPayoutRows(
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.consultationService.getAdminPayoutRows({
+      search,
+      status,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 10,
+    });
+  }
+
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  @Get('admin/finance/consultant/:userId')
+  async getConsultantFinancialHistory(@Param('userId', ParseIntPipe) userId: number) {
+    return this.consultationService.getConsultantFinancialHistory(userId);
+  }
+
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  @Patch('admin/withdrawals/:id/release')
+  async adminReleasePayment(
+    @Req() req: any,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.consultationService.adminReleasePayment(user.id, id);
+  }
+
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  @Post('admin/finance/bulk-payout')
+  async adminBulkPayout(@Req() req: any, @Body() dto: BulkReleasePaymentDto) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.consultationService.adminBulkReleasePayments(user.id, dto);
   }
 }
 

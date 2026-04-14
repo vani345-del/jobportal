@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConsultationController } from './consultation.controller';
 import { ConsultationService } from './consultation.service';
+import { StripeConnectService } from './stripe-connect.service';
 import { GoogleCalendarModule } from '../google-calendar/google-calendar.module';
 import { ServiceCategory } from './entities/service-category.entity';
 import { ConsultationService as MasterConsultationService } from './entities/consultation-service.entity';
@@ -16,6 +17,7 @@ import { Transaction } from '../billing/entities/transaction.entity';
 import { User } from '../users/entities/user.entity';
 import { UsersModule } from '../users/users.module';
 import { ConfigKey } from '../config/entities/config-key.entity';
+import { NotificationModule } from '../notifications/notification.module';
 
 @Module({
   imports: [
@@ -35,8 +37,9 @@ import { ConfigKey } from '../config/entities/config-key.entity';
     ]),
     UsersModule,
     GoogleCalendarModule,
+    NotificationModule,
   ],
   controllers: [ConsultationController],
-  providers: [ConsultationService],
+  providers: [ConsultationService, StripeConnectService],
 })
 export class ConsultationModule {}

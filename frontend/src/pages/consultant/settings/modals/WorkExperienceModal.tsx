@@ -72,7 +72,7 @@ const WorkExperienceModal: React.FC<WorkExperienceModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-10050 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
 
       <div className="relative bg-white rounded-[24px] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">

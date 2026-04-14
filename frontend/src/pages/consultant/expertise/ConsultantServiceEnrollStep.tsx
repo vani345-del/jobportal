@@ -14,6 +14,7 @@ import {
     Loader2,
     ChevronLeft,
     Clock4,
+    X,
     XCircle,
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
@@ -35,6 +36,8 @@ export default function ConsultantServiceEnrollStep() {
     const { showToast } = useToast();
     const [providerBaseCount, setProviderBaseCount] = useState<number>(0);
     const [providerBaseStatus, setProviderBaseStatus] = useState<'idle' | 'loading' | 'succeeded' | 'failed'>('idle');
+    const [showSuccessModal, setShowSuccessModal] = useState(false);
+    const [submittedServiceName, setSubmittedServiceName] = useState('');
 
     const {
         selectedMasterService,
@@ -111,6 +114,11 @@ export default function ConsultantServiceEnrollStep() {
     const handleSubmitRequest = async () => {
         if (!selectedMasterService) return;
 
+        if (selectedMasterService.status === false) {
+            showToast('This service is inactive and cannot accept new enrollment requests.', 'error');
+            return;
+        }
+
         try {
             const token = await getToken();
             if (!token) {
@@ -137,13 +145,9 @@ export default function ConsultantServiceEnrollStep() {
                 }),
             ).unwrap();
 
+            setSubmittedServiceName(selectedMasterService.service);
+            setShowSuccessModal(true);
             showToast('Request submitted successfully. Waiting for admin approval.', 'success');
-            navigate('/consultant/profile/expertise/request-pending', {
-                replace: true,
-                state: {
-                    serviceName: selectedMasterService.service,
-                },
-            });
         } catch {
             // handled by requestError toast
         }
@@ -181,6 +185,7 @@ export default function ConsultantServiceEnrollStep() {
     }
 
     const service = selectedMasterService;
+    const isServiceInactive = service.status === false;
     const existingStatus = existingEnrollment?.status;
     const serviceDescription =
         service.description ||
@@ -211,6 +216,12 @@ export default function ConsultantServiceEnrollStep() {
                     </div>
                     <span className="text-sm font-semibold whitespace-nowrap">View Enrollment Policy</span>
                 </div>
+
+                {isServiceInactive ? (
+                    <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                        This service is inactive. New consultant enrollment requests are currently disabled.
+                    </div>
+                ) : null}
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     <div className="lg:col-span-8 space-y-6">
@@ -328,6 +339,10 @@ export default function ConsultantServiceEnrollStep() {
                                 <div className="w-full bg-gray-100 text-gray-800 font-semibold py-3.5 rounded-xl text-center text-[15px] mb-4 border border-gray-200">
                                     You already requested this service ({existingStatus})
                                 </div>
+                            ) : isServiceInactive ? (
+                                <div className="w-full bg-red-50 text-red-700 font-semibold py-3.5 rounded-xl text-center text-[15px] mb-4 border border-red-200">
+                                    Enrollment disabled for inactive service
+                                </div>
                             ) : (
                                 <button
                                     onClick={handleSubmitRequest}
@@ -410,6 +425,40 @@ export default function ConsultantServiceEnrollStep() {
                     </div>
                 </div>
             </main>
+
+            {showSuccessModal && (
+                <div className="fixed inset-0 z-[10000] bg-black/35 backdrop-blur-md p-4 flex items-center justify-center">
+                    <div className="bg-white/95 backdrop-blur-xl rounded-[32px] p-8 max-w-lg w-full shadow-[0_20px_70px_rgba(15,23,42,0.30)] border border-white/50 relative">
+                        <button
+                            type="button"
+                            onClick={() => setShowSuccessModal(false)}
+                            className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+                            aria-label="Close"
+                        >
+                            <X size={20} />
+                        </button>
+
+                        <div className="text-center py-2">
+                            <img
+                                src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775284249/Adobe_Express_-_file_45_1_bursjy.png"
+                                alt="Request submitted"
+                                className="w-24 h-24 mx-auto object-contain"
+                            />
+                            <h3 className="text-2xl font-bold text-gray-900 mt-3">Request Submitted</h3>
+                            <p className="text-sm text-gray-500 mt-2 mb-3 leading-relaxed">
+                                Your request for <span className="font-semibold text-gray-800">{submittedServiceName || service.service}</span> has been submitted.
+                                Admin will review your enrollment within 24-48 business hours.
+                            </p>
+                            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 text-sm font-semibold mb-6">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                                Verification in progress
+                            </div>
+
+                            <p className="text-xs text-gray-400">Close this popup using the top-right icon.</p>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

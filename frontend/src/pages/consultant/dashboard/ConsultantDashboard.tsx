@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
     ArrowRight,
     CalendarDays,
+    CheckCircle2,
     Clock3,
     Gift,
     Loader2,
@@ -82,6 +83,17 @@ const statusLabel = (status: number) => {
 
 const money = (value: number) => `$ ${Number(value || 0).toFixed(2)}`;
 
+const getTimeStatus = (session: ConsultantSession): 'going-to-start' | 'ongoing' | 'awaiting-complete' | null => {
+    if (session.status !== STATUS.ACCEPTED) return null;
+    const now = Date.now();
+    const start = new Date(session.scheduled_at).getTime();
+    const end = start + session.duration_min * 60 * 1000;
+    if (now >= end) return 'awaiting-complete';
+    if (now >= start) return 'ongoing';
+    if (start - now <= 30 * 60 * 1000) return 'going-to-start';
+    return null;
+};
+
 export default function ConsultantDashboard() {
     const { getToken } = useAuth();
     const navigate = useNavigate();
@@ -92,6 +104,7 @@ export default function ConsultantDashboard() {
     const [feedbackBookingIds, setFeedbackBookingIds] = useState<Set<number>>(new Set());
     const [referralBonus, setReferralBonus] = useState(0);
     const [page, setPage] = useState(1);
+    const [markCompleting, setMarkCompleting] = useState<Set<number>>(new Set());
 
     const fetchDashboard = useCallback(async () => {
         setLoading(true);
@@ -168,6 +181,28 @@ export default function ConsultantDashboard() {
         fetchDashboard();
     }, [fetchDashboard]);
 
+    const handleMarkComplete = useCallback(async (sessionId: number) => {
+        const token = await getToken();
+        if (!token) return;
+        setMarkCompleting((prev) => new Set([...prev, sessionId]));
+        try {
+            await axios.patch(
+                getApiUrl(`/api/consultations/consultant/sessions/${sessionId}/status`),
+                { status: STATUS.COMPLETED },
+                { headers: { Authorization: `Bearer ${token}` } },
+            );
+            await fetchDashboard();
+        } catch (error) {
+            console.error('[markComplete] failed', error);
+        } finally {
+            setMarkCompleting((prev) => {
+                const next = new Set(prev);
+                next.delete(sessionId);
+                return next;
+            });
+        }
+    }, [getToken, fetchDashboard]);
+
     const upcomingSessions = useMemo(() => {
         const now = Date.now();
         return sessions
@@ -199,7 +234,15 @@ export default function ConsultantDashboard() {
                     STATUS.REJECTED,
                     STATUS.REFUND_REQUESTED,
                 ];
-                return historicalStatuses.includes(session.status);
+                if (historicalStatuses.includes(session.status)) return true;
+                // ACCEPTED sessions whose time has fully elapsed await manual completion
+                if (session.status === STATUS.ACCEPTED) {
+                    const endAt =
+                        new Date(session.scheduled_at).getTime() +
+                        Number(session.duration_min || 0) * 60 * 1000;
+                    return endAt <= Date.now();
+                }
+                return false;
             })
             .sort(
                 (a, b) =>
@@ -335,8 +378,20 @@ export default function ConsultantDashboard() {
                                                             <p className="text-xs text-slate-500 truncate">{session.service_name}</p>
                                                         </div>
                                                     </div>
-                                                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide ${statusPill(session.status)}`}>
-                                                        {statusLabel(session.status)}
+                                                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                                                        (() => {
+                                                            const ts = getTimeStatus(session);
+                                                            if (ts === 'ongoing') return 'bg-amber-100 text-amber-700 border border-amber-200';
+                                                            if (ts === 'going-to-start') return 'bg-purple-100 text-purple-700 border border-purple-200';
+                                                            return statusPill(session.status);
+                                                        })()
+                                                    }`}>
+                                                        {(() => {
+                                                            const ts = getTimeStatus(session);
+                                                            if (ts === 'ongoing') return 'Ongoing';
+                                                            if (ts === 'going-to-start') return 'Going to Start';
+                                                            return statusLabel(session.status);
+                                                        })()}
                                                     </span>
                                                 </div>
 
@@ -404,9 +459,23 @@ export default function ConsultantDashboard() {
                                                         {formatUtcToLocal(session.scheduled_at, { format: 'MMM D, YYYY, hh:mm A', fallback: '-' })}
                                                     </td>
                                                     <td className="px-5 py-3">
-                                                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide ${statusPill(session.status)}`}>
-                                                            {statusLabel(session.status)}
-                                                        </span>
+                                                        {session.status === STATUS.ACCEPTED ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleMarkComplete(session.id)}
+                                                                disabled={markCompleting.has(session.id)}
+                                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#059669] text-white hover:bg-[#047857] disabled:opacity-50 disabled:cursor-not-allowed"
+                                                            >
+                                                                {markCompleting.has(session.id)
+                                                                    ? <Loader2 className="w-3 h-3 animate-spin" />
+                                                                    : <CheckCircle2 className="w-3 h-3" />}
+                                                                Mark as Complete
+                                                            </button>
+                                                        ) : (
+                                                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide ${statusPill(session.status)}`}>
+                                                                {statusLabel(session.status)}
+                                                            </span>
+                                                        )}
                                                     </td>
                                                     <td className="px-5 py-3 font-semibold text-slate-900">
                                                         {money(session.consultant_payout_amount)}

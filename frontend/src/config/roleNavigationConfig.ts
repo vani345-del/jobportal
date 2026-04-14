@@ -21,6 +21,11 @@ const roleNavigationConfig: Record<string, RoleNavigationConfig> = {
         showNotifications: false,
         additionalNavItems: [],
     },
+    'recruiter': {
+        profilePath: '/recruiter/dashboard',
+        showNotifications: true,
+        additionalNavItems: [],
+    },
     // Future roles can be added here without modifying DashboardNavbar
     // Example:
     // 'admin': {

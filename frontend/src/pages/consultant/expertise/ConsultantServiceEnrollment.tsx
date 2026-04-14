@@ -184,6 +184,7 @@ export default function ConsultantServiceEnrollment() {
                         const enrollment = enrollmentByServiceId.get(Number(service.id));
                         const isEnrolled = Boolean(enrollment);
                         const serviceStatus = enrollment?.status;
+                        const isServiceInactive = service.status === false;
 
                         const statusClass =
                             serviceStatus === 'APPROVED'
@@ -199,9 +200,16 @@ export default function ConsultantServiceEnrollment() {
                                         <EnrollmentCardIcon icon={service.icon} serviceName={service.service} />
                                     </div>
                                     <div className="flex flex-col items-end gap-1.5">
-                                        <span className="inline-flex items-center px-2 py-1 rounded bg-gray-50 text-gray-500 text-[10px] font-bold tracking-wide uppercase border border-gray-100">
-                                            {service.category?.category || 'GENERAL'}
-                                        </span>
+                                        <div className="flex items-center gap-1.5">
+                                            {isServiceInactive ? (
+                                                <span className="inline-flex items-center px-2 py-1 rounded bg-red-100 text-red-700 text-[10px] font-bold tracking-wide uppercase border border-red-200">
+                                                    Inactive
+                                                </span>
+                                            ) : null}
+                                            <span className="inline-flex items-center px-2 py-1 rounded bg-gray-50 text-gray-500 text-[10px] font-bold tracking-wide uppercase border border-gray-100">
+                                                {service.category?.category || 'GENERAL'}
+                                            </span>
+                                        </div>
                                         {isEnrolled ? (
                                             <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold tracking-wide uppercase border ${statusClass}`}>
                                                 {serviceStatus === 'APPROVED' ? <Check size={10} strokeWidth={3} /> : null}
@@ -220,10 +228,20 @@ export default function ConsultantServiceEnrollment() {
                                     {service.description || 'Master your career with expert guidance and personalized sessions.'}
                                 </p>
 
+                                {isServiceInactive ? (
+                                    <p className="mt-3 text-xs font-semibold text-red-600">
+                                        This service is inactive. New enrollment requests are disabled.
+                                    </p>
+                                ) : null}
+
                                 <div className="mt-6">
                                     <button
                                         onClick={() => navigate(`/consultant/profile/expertise/enroll/${service.id}`)}
-                                        className="w-full flex items-center justify-center px-4 py-2.5 bg-[#0b9164] text-white rounded-lg text-sm font-semibold hover:bg-[#097b55] transition-colors shadow-sm"
+                                        className={`w-full flex items-center justify-center px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors shadow-sm ${
+                                            isServiceInactive
+                                                ? 'bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-100'
+                                                : 'bg-[#0b9164] text-white hover:bg-[#097b55]'
+                                        }`}
                                     >
                                         View Details
                                     </button>

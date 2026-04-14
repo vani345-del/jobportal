@@ -1,9 +1,24 @@
 ﻿import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSignUp } from '@clerk/clerk-react';
+import { useAuth } from '@clerk/clerk-react';
 import logo from '../../assets/CareerPanda-final-logo.png';
 
+const roleOptions: Array<{ value: 1 | 2 | 3; label: string }> = [
+    { value: 1, label: 'Consultant' },
+    { value: 2, label: 'Author' },
+    { value: 3, label: 'Recruiter' },
+];
+
+const normalizeProfileType = (raw: string | null): 1 | 2 | 3 => {
+    const parsed = Number(raw);
+    if (parsed === 2) return 2;
+    if (parsed === 3) return 3;
+    return 1;
+};
+
 export default function ConsultantSignup() {
+    const { isSignedIn } = useAuth();
     const { isLoaded, signUp, setActive } = useSignUp();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
@@ -23,6 +38,10 @@ export default function ConsultantSignup() {
     const emailParam = (searchParams.get('email') || '').trim();
     const nameParam = (searchParams.get('name') || '').trim();
     const isInviteFlow = Boolean(clerkTicket || inviteToken);
+    const [profileType, setProfileType] = useState<1 | 2 | 3>(() => {
+        if (isInviteFlow) return 1;
+        return normalizeProfileType(localStorage.getItem('selectedProfileType'));
+    });
     const hasPrefilledInviteEmail = isInviteFlow && Boolean(emailParam);
     const hasPrefilledInviteName = isInviteFlow && Boolean(nameParam);
 
@@ -40,6 +59,16 @@ export default function ConsultantSignup() {
             localStorage.removeItem('consultant_invite_token');
         }
     }, [clerkTicket, inviteToken]);
+
+    useEffect(() => {
+        const nextType = isInviteFlow ? 1 : profileType;
+        const nextRoleLabel = roleOptions.find((option) => option.value === nextType)?.label || 'Consultant';
+        localStorage.setItem('selectedProfileType', String(nextType));
+        localStorage.setItem('selectedProfileRoleName', nextRoleLabel);
+        if (isInviteFlow && profileType !== 1) {
+            setProfileType(1);
+        }
+    }, [profileType, isInviteFlow]);
 
     // For __clerk_ticket: initialize the signup on mount so Clerk knows the email
     useEffect(() => {
@@ -101,7 +130,7 @@ export default function ConsultantSignup() {
                     const needsEmailVerification = (result.unverifiedFields || []).includes('email_address');
                     if (needsEmailVerification) {
                         await signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
-                        navigate('/signup/consultant/verify');
+                        navigate('/profile/register/verify');
                         return;
                     }
 
@@ -125,7 +154,7 @@ export default function ConsultantSignup() {
                     unsafeMetadata: { consultantFlow: true },
                 });
                 await signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
-                navigate('/signup/consultant/verify');
+                navigate('/profile/register/verify');
             }
         } catch (err: any) {
             setError(err.errors?.[0]?.message || 'Something went wrong. Please try again.');
@@ -146,6 +175,71 @@ export default function ConsultantSignup() {
 
     const inputBase =
         'w-full pl-12 pr-4 py-3.5 border border-gray-200 rounded-xl text-[14px] font-medium placeholder-gray-400 focus:border-[#008459] focus:outline-none focus:ring-2 focus:ring-[#008459]/10 transition-all font-jakarta bg-white';
+
+    if (isSignedIn && !isInviteFlow) {
+        const selectedRoleLabel = roleOptions.find((option) => option.value === profileType)?.label || 'Consultant';
+
+        return (
+            <div
+                className="flex min-h-screen items-center justify-center p-4 md:p-8 lg:p-12 font-sans relative overflow-x-hidden"
+                style={{ background: 'linear-gradient(68.02deg, #F3F1E4 18.76%, #DDFFF4 98.03%)' }}
+            >
+                <div className="absolute top-6 left-6 md:top-10 md:left-12">
+                    <button
+                        onClick={() => navigate('/dashboard')}
+                        className="flex items-center gap-2 text-gray-700 hover:text-black font-medium transition-colors font-jakarta"
+                    >
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M15 19L8 12L15 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                        Back to Dashboard
+                    </button>
+                </div>
+
+                <div className="w-full max-w-[520px] bg-white rounded-[24px] md:rounded-[32px] p-6 md:p-10 text-center shadow-[0_10px_40px_rgba(0,0,0,0.04)]">
+                    <div className="flex justify-center mb-4">
+                        <img src={logo} alt="CareerPanda" className="h-14 w-auto object-contain" />
+                    </div>
+                    <h2 className="text-xl md:text-2xl font-bold text-[#1F2937] mb-2">Apply For a Profile Role</h2>
+                    <p className="text-[#6B7280] text-sm font-medium font-jakarta mb-6">
+                        Choose a role and continue to submit your profile request.
+                    </p>
+
+                    <div className="text-left mb-5">
+                        <label className="block text-[13px] font-semibold text-gray-700 mb-1.5 font-jakarta">
+                            Apply As
+                        </label>
+                        <div className="relative">
+                            <select
+                                value={String(profileType)}
+                                onChange={(event) => setProfileType(normalizeProfileType(event.target.value))}
+                                className="w-full px-4 py-3.5 border border-gray-200 rounded-xl text-[14px] font-medium text-gray-700 focus:border-[#008459] focus:outline-none focus:ring-2 focus:ring-[#008459]/10 transition-all font-jakarta bg-white appearance-none"
+                            >
+                                {roleOptions.map((option) => (
+                                    <option key={option.value} value={option.value}>
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+                            <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-400">
+                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </span>
+                        </div>
+                    </div>
+
+                    <button
+                        onClick={() => navigate('/profile/info')}
+                        className="w-full py-3.5 rounded-xl text-white font-semibold text-[15px] transition-all hover:opacity-90 font-jakarta"
+                        style={{ backgroundColor: '#1C1C1C' }}
+                    >
+                        Continue as {selectedRoleLabel}
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col lg:flex-row min-h-screen bg-[#F2F1E8]">
@@ -241,6 +335,30 @@ export default function ConsultantSignup() {
                         )}
 
                         <form onSubmit={handleSignup} className="space-y-4">
+                            <div>
+                                <label className="block text-[13px] font-semibold text-gray-700 mb-1.5 font-jakarta">Apply As</label>
+                                <div className="relative">
+                                    <select
+                                        value={String(profileType)}
+                                        onChange={e => setProfileType(normalizeProfileType(e.target.value))}
+                                        disabled={isInviteFlow}
+                                        className="w-full px-4 py-3.5 border border-gray-200 rounded-xl text-[14px] font-medium text-gray-700 focus:border-[#008459] focus:outline-none focus:ring-2 focus:ring-[#008459]/10 transition-all font-jakarta bg-white appearance-none disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed"
+                                    >
+                                        {roleOptions.map((option) => (
+                                            <option key={option.value} value={option.value}>{option.label}</option>
+                                        ))}
+                                    </select>
+                                    <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-400">
+                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </span>
+                                </div>
+                                {isInviteFlow && (
+                                    <p className="text-xs text-gray-400 mt-1 font-jakarta">Role is locked to Consultant for invited sign-up.</p>
+                                )}
+                            </div>
+
                             <div>
                                 <label className="block text-[13px] font-semibold text-gray-700 mb-1.5 font-jakarta">Full Name</label>
                                 <div className="relative">

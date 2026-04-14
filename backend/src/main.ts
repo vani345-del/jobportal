@@ -57,7 +57,15 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
 
   // Increase JSON / urlencoded body size limit (default 1mb is too small for base64 thumbnails)
-  app.use(express.json({ limit: '10mb' }));
+  // Preserve raw body for Stripe webhook signature verification
+  app.use(
+    express.json({
+      limit: '10mb',
+      verify: (req: any, _res, buf) => {
+        req.rawBody = buf;
+      },
+    }),
+  );
   app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
   // Enable cookie parser to read cookies from requests

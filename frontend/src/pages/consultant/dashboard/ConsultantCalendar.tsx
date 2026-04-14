@@ -1,6 +1,6 @@
 import { useAuth } from '@clerk/clerk-react';
 import axios from 'axios';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
     Calendar as CalendarIcon,
@@ -40,9 +40,10 @@ const STATUS = {
     RESCHEDULE_REQUESTED: 8,
 } as const;
 
-const HOUR_HEIGHT = 48;
-const START_HOUR = 6;
-const END_HOUR = 18;
+const HOUR_HEIGHT = 56;
+const START_HOUR = 0;
+const END_HOUR = 23;
+const SCROLL_TO_HOUR = 7; // auto-scroll target on load (7 AM)
 
 const toDateKey = (date: Date) => {
     const y = date.getFullYear();
@@ -178,6 +179,7 @@ export default function ConsultantCalendar() {
     const [selectedDate, setSelectedDate] = useState(new Date());
     const [currentMonth, setCurrentMonth] = useState(new Date());
     const [search, setSearch] = useState('');
+    const gridScrollRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const load = async () => {
@@ -214,6 +216,13 @@ export default function ConsultantCalendar() {
         load();
     }, [getToken]);
 
+    // Auto-scroll the time grid to SCROLL_TO_HOUR after data loads
+    useEffect(() => {
+        if (!loading && gridScrollRef.current) {
+            gridScrollRef.current.scrollTop = SCROLL_TO_HOUR * HOUR_HEIGHT;
+        }
+    }, [loading]);
+
     const filteredSessions = useMemo(() => {
         const query = search.trim().toLowerCase();
         if (!query) return sessions;
@@ -230,7 +239,7 @@ export default function ConsultantCalendar() {
         start.setDate(start.getDate() - mondayOffset);
         start.setHours(0, 0, 0, 0);
 
-        return Array.from({ length: 5 }).map((_, index) => {
+        return Array.from({ length: 7 }).map((_, index) => {
             const next = new Date(start);
             next.setDate(start.getDate() + index);
             return next;
@@ -402,8 +411,8 @@ export default function ConsultantCalendar() {
                             </div>
 
                             <div className="overflow-x-auto">
-                                <div className="min-w-210 rounded-[10px] border border-[#ECEEE5] overflow-hidden">
-                                    <div className="grid grid-cols-[64px_repeat(5,minmax(0,1fr))] border-b border-[#ECEEE5] bg-[#FBFCFA]">
+                                <div className="min-w-[700px] rounded-[10px] border border-[#ECEEE5] overflow-hidden">
+                                    <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-[#ECEEE5] bg-[#FBFCFA]">
                                         <div className="h-14 border-r border-[#ECEEE5]" />
                                         {weekDays.map((day) => (
                                             <button
@@ -428,7 +437,11 @@ export default function ConsultantCalendar() {
                                         ))}
                                     </div>
 
-                                    <div className="grid grid-cols-[64px_repeat(5,minmax(0,1fr))]">
+                                    <div
+                                        ref={gridScrollRef}
+                                        className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] max-h-[600px] overflow-y-auto"
+                                        style={{ scrollbarGutter: 'stable' }}
+                                    >
                                         <div className="border-r border-[#ECEEE5] bg-[#FAFBF8]">
                                             {Array.from({ length: END_HOUR - START_HOUR + 1 }).map((_, index) => {
                                                 const hour = START_HOUR + index;

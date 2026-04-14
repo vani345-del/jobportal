@@ -13,7 +13,7 @@ export default function ConsultantVerifyEmail() {
     useEffect(() => {
         if (isLoaded && signUp && signUp.status === 'complete') {
             const isAdminInvite = !!localStorage.getItem('consultant_invite_token');
-            navigate(isAdminInvite ? '/dashboard' : '/signup/consultant/info');
+            navigate(isAdminInvite ? '/dashboard' : '/profile/info');
         }
     }, [isLoaded, signUp, navigate]);
 
@@ -28,7 +28,7 @@ export default function ConsultantVerifyEmail() {
                 await setActive({ session: result.createdSessionId });
                 // If this is an admin-invited consultant, skip the application form
                 const isAdminInvite = !!localStorage.getItem('consultant_invite_token');
-                navigate(isAdminInvite ? '/dashboard' : '/signup/consultant/info');
+                navigate(isAdminInvite ? '/dashboard' : '/profile/info');
             } else if (result.status === 'missing_requirements') {
                 setError(`Missing requirements: ${result.unverifiedFields?.join(', ') || 'Please check your details'}.`);
             } else {
@@ -40,7 +40,7 @@ export default function ConsultantVerifyEmail() {
                 if (signUp.createdSessionId) {
                     await setActive({ session: signUp.createdSessionId });
                     const isAdminInvite = !!localStorage.getItem('consultant_invite_token');
-                    navigate(isAdminInvite ? '/dashboard' : '/signup/consultant/info');
+                    navigate(isAdminInvite ? '/dashboard' : '/profile/info');
                     return;
                 }
             }
@@ -73,7 +73,7 @@ export default function ConsultantVerifyEmail() {
         >
             <div className="absolute top-6 left-6 md:top-10 md:left-12">
                 <button
-                    onClick={() => navigate('/signup/consultant')}
+                    onClick={() => navigate('/profile/register')}
                     className="flex items-center gap-2 text-gray-700 hover:text-black font-medium transition-colors"
                 >
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">

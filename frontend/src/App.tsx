@@ -27,7 +27,6 @@ import PricingPage from './pages/job-seeker/pricing/PricingPage'
 import BillingPage from './pages/job-seeker/billing/BillingPage'
 import ReferralsPage from './pages/job-seeker/referrals/ReferralsPage'
 import PaymentCallbackPage from './pages/job-seeker/billing/PaymentCallbackPage'
-import PlaceholderPage from './pages/job-seeker/PlaceholderPage'
 import JobPage from './pages/job-seeker/jobs/JobPage'
 import JobDetailsPage from './pages/job-seeker/jobs/JobDetailsPage'
 import MyJobs from './pages/job-seeker/MyJobs'
@@ -80,8 +79,10 @@ import UserManagement from './pages/admin/users/UserManagement'
 import AdminConsultantDetails from './pages/admin/users/ConsultantDetails'
 import AdminServiceEnrolled from './pages/admin/users/ServiceEnrolled'
 import Approvals from './pages/admin/approvals/Approvals'
+import ArticleReviewDetailPage from './pages/admin/approvals/articles/ArticleReviewDetailPage'
 import Campaigns from './pages/admin/campaigns/Campaigns'
 import Finance from './pages/admin/finance/Finance'
+import ConsultantFinancialHistory from './pages/admin/finance/ConsultantFinancialHistory'
 import AdminMeetings from './pages/admin/meetings/AdminMeetings'
 import AddService from './pages/admin/services/AddService'
 import ActiveService from './pages/admin/services/ActiveService'
@@ -111,6 +112,7 @@ import ConsultationThankYou from './pages/consultation/booking/review/ThankYouFe
 import ConsultationServices from './pages/consultation/booking/services/ConsultationServices'
 import ConsultationServiceDetail from './pages/consultation/booking/service-detail/ConsultationServiceDetail'
 import ConsultationInvoiceRedirect from './pages/consultation/booking/invoice/ConsultationInvoiceRedirect'
+import CancellationSuccess from './pages/consultation/booking/cancellation-success/CancellationSuccess'
 
 // Resources — Public pages
 import ResourcesHubPage from './pages/resources/public/ResourcesHubPage'
@@ -123,8 +125,9 @@ import InterviewDetailPage from './pages/resources/public/InterviewDetailPage'
 import ReferralTracker from './components/ReferralTracker'
 import ConsultantSignup from './pages/signup-roles/ConsultantSignup'
 import ConsultantVerifyEmail from './pages/signup-roles/ConsultantVerifyEmail'
-import ConsultantInfo from './pages/signup-roles/ConsultantInfo'
+import ConsultantInfo from './pages/signup-roles/ConsultantInfo.tsx'
 import PendingVerification from './pages/PendingVerification'
+import RecruiterDashboard from './pages/recruiter/RecruiterDashboard'
 import {
   HomeLandingPage,
   AiResumeBuilderLandingPage,
@@ -222,8 +225,10 @@ export default function App() {
               <Route path="/admin/services/add" element={<ProtectedRoute><AdminGuard><AddService /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/services/edit/:id" element={<ProtectedRoute><AdminGuard><AddService /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/approvals" element={<ProtectedRoute><AdminGuard><Approvals /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/approvals/articles/:id" element={<ProtectedRoute><AdminGuard><ArticleReviewDetailPage /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/campaigns" element={<ProtectedRoute><AdminGuard><Campaigns /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/finance" element={<ProtectedRoute><AdminGuard><Finance /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/finance/consultant/:userId" element={<ProtectedRoute><AdminGuard><ConsultantFinancialHistory /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/meetings" element={<ProtectedRoute><AdminGuard><AdminMeetings /></AdminGuard></ProtectedRoute>} />
 
               {/* Consultant Routes — Protected with ConsultantGuard (APPROVED role only) */}
@@ -239,6 +244,9 @@ export default function App() {
               <Route path="/consultant/profile/scheduled" element={<ProtectedRoute><ConsultantGuard><ConsultantScheduledDetails /></ConsultantGuard></ProtectedRoute>} />
               <Route path="/consultant/profile/feedback" element={<ProtectedRoute><ConsultantGuard><ConsultantFeedback /></ConsultantGuard></ProtectedRoute>} />
 
+              {/* Recruiter Routes */}
+              <Route path="/recruiter/dashboard" element={<ProtectedRoute><RecruiterDashboard /></ProtectedRoute>} />
+
               {SHOW_SUCCESS_STORIES && <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />}
               
               <Route path="/resume-builder" element={<ProtectedRoute><ResumeBuilder /></ProtectedRoute>} />
@@ -253,7 +261,6 @@ export default function App() {
               <Route path="/resume-builder/job-optimizer/progress" element={<ProtectedRoute><OptimizationProgress /></ProtectedRoute>} />
               <Route path="/resume-builder/job-optimizer/review" element={<ProtectedRoute><AIResumeReview /></ProtectedRoute>} />
               <Route path="/resume-builder/job-optimizer/success/:id" element={<ProtectedRoute><JobOptimizerSuccess /></ProtectedRoute>} />
-              <Route path="/notifications" element={<ProtectedRoute><PlaceholderPage /></ProtectedRoute>} />
               <Route path="/ats-check" element={<ProtectedRoute><AtsLandingPage /></ProtectedRoute>} />
               <Route path="/ats-score-checker" element={<AtsScoreCheckerLandingPage />} />
               <Route path="/ats-check/analyze" element={<ProtectedRoute><AtsAnalyzePage /></ProtectedRoute>} />
@@ -270,6 +277,7 @@ export default function App() {
               <Route path="/consultation/feedback/:id" element={<ProtectedRoute><ConsultationFeedback /></ProtectedRoute>} />
               <Route path="/consultation/thank-you" element={<ProtectedRoute><ConsultationThankYou /></ProtectedRoute>} />
               <Route path="/consultation/session/:id" element={<ProtectedRoute><SessionDetails /></ProtectedRoute>} />
+              <Route path="/consultation/session/:id/cancelled" element={<ProtectedRoute><CancellationSuccess /></ProtectedRoute>} />
               <Route path="/consultation/session/:id/invoice" element={<ProtectedRoute><ConsultationInvoiceRedirect /></ProtectedRoute>} />
 
               {/* Legacy consultation URLs kept as aliases to avoid broken links */}
@@ -303,9 +311,9 @@ export default function App() {
               <Route path="/sso-callback" element={<SSOCallback />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Signup />} />
-              <Route path="/signup/consultant" element={<ConsultantSignup />} />
-              <Route path="/signup/consultant/verify" element={<ConsultantVerifyEmail />} />
-              <Route path="/signup/consultant/info" element={<ConsultantInfo />} />
+              <Route path="/profile/register" element={<ConsultantSignup />} />
+              <Route path="/profile/register/verify" element={<ConsultantVerifyEmail />} />
+              <Route path="/profile/info" element={<ConsultantInfo />} />
               <Route path="/pending-verification" element={<ProtectedRoute><PendingVerification /></ProtectedRoute>} />
               <Route path="/verify-email" element={<VerifyEmail />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "@clerk/clerk-react";
 import { getApiUrl } from "../../../../config/api";
@@ -147,7 +147,6 @@ function formatSlotRange(startIso?: string, endIso?: string): string {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function ConsultantDetails() {
-  const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const { getToken } = useAuth();
   const viewerTimeZone = useMemo(() => getViewerTimeZone('UTC'), []);

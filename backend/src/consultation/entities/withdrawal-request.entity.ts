@@ -18,6 +18,9 @@ export enum WithdrawalStatus {
   PENDING = 1,
   APPROVED = 2,
   REJECTED = 3,
+  PROCESSING = 4,
+  PAID = 5,
+  FAILED = 6,
 }
 
 @Entity({ name: 'withdrawal_requests', schema: 'cp' })
@@ -56,6 +59,12 @@ export class WithdrawalRequest {
 
   @Column({ length: 10, nullable: true })
   timezone: string;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  stripe_transfer_id: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  failure_reason: string | null;
 
   @CreateDateColumn()
   created_on: Date;

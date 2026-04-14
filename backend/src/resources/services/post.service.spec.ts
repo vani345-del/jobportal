@@ -19,6 +19,8 @@ describe('PostService article access', () => {
     contentJson: { rich: true },
     postType: 'article',
     status: 'published',
+    reviewStatus: 'approved',
+    isApproved: true,
     enableComments: true,
     subscriptionPlan: 'free',
     postTerms: [],
@@ -54,6 +56,7 @@ describe('PostService article access', () => {
 
     service = new PostService(
       postRepo as any,
+      {} as any,
       {} as any,
       {} as any,
       {} as any,
@@ -121,7 +124,7 @@ describe('PostService article access', () => {
     expect(previewText.length).toBeLessThanOrEqual(220);
   });
 
-  it('locks pro articles for basic members and removes hidden content', async () => {
+  it('locks pro articles for basic members and returns preview-only content', async () => {
     const post = createPost({ subscriptionPlan: 'pro', contentJson: { secret: true } });
     postRepo.findOne.mockResolvedValue(post);
 
@@ -134,8 +137,10 @@ describe('PostService article access', () => {
       mode: 'locked',
       upgradeTarget: 'pro',
     });
-    expect(result.post.contentHtml).toBeNull();
     expect(result.post.contentJson).toBeNull();
+    expect(result.post.contentHtml).not.toBeNull();
+    expect(result.post.contentHtml).not.toBe(post.contentHtml);
+    expect(result.post.contentHtml!.length).toBeLessThan(post.contentHtml!.length);
   });
 
   it('maps premium subscriptions to pro access for pro articles', async () => {

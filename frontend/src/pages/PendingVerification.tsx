@@ -3,18 +3,39 @@ import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../store';
 
+const profileTypeLabels: Record<number, string> = {
+    1: 'Consultant',
+    2: 'Author',
+    3: 'Recruiter',
+};
+
+const roleDashboardMap: Record<string, string> = {
+    consultant: '/consultant/profile/dashboard',
+    author: '/author/resources/dashboard',
+    recruiter: '/recruiter/dashboard',
+};
+
 export default function PendingVerification() {
     const navigate = useNavigate();
     const applicationStatus = useSelector(
         (state: RootState) => (state.user.profile as any)?.applicationStatus as string | null | undefined,
     );
+    const role = useSelector(
+        (state: RootState) => String((state.user.profile as any)?.role || localStorage.getItem('userRole') || '').toLowerCase(),
+    );
+    const applicationProfileType = useSelector(
+        (state: RootState) => Number((state.user.profile as any)?.applicationProfileType || localStorage.getItem('selectedProfileType') || 0),
+    );
+
+    const requestedRole = profileTypeLabels[applicationProfileType] || 'Profile';
 
     useEffect(() => {
         // Only redirect if explicitly APPROVED — never redirect on null/undefined (pre-load state)
         if (applicationStatus === 'APPROVED') {
-            navigate('/dashboard', { replace: true });
+            const dashboardPath = roleDashboardMap[role] || '/dashboard';
+            navigate(dashboardPath, { replace: true });
         }
-    }, [applicationStatus, navigate]);
+    }, [applicationStatus, navigate, role]);
 
     const isRejected = applicationStatus === 'REJECTED';
 
@@ -33,10 +54,10 @@ export default function PendingVerification() {
                 {isRejected ? (
                     <>
                         <h2 className="text-2xl font-bold text-gray-900 mb-3 font-jakarta">
-                            Application Not Approved
+                            Profile Request Not Approved
                         </h2>
                         <p className="text-gray-500 text-sm leading-relaxed mb-2 font-jakarta">
-                            Unfortunately, your consultant application was not approved at this time.
+                            Unfortunately, your {requestedRole.toLowerCase()} request was not approved at this time.
                         </p>
                         <p className="text-gray-400 text-xs mb-8 font-jakarta">
                             If you have questions, please contact our support team.
@@ -52,10 +73,10 @@ export default function PendingVerification() {
                 ) : (
                     <>
                         <h2 className="text-2xl font-bold text-gray-900 mb-3 font-jakarta">
-                            Application Under Review 🐼
+                            Profile Request Under Review 🐼
                         </h2>
                         <p className="text-gray-500 text-sm leading-relaxed mb-2 font-jakarta">
-                            Your consultant application is being reviewed by our team. This usually takes 1–3 business days.
+                            Your {requestedRole.toLowerCase()} request is being reviewed by our team. This usually takes 1–3 business days.
                         </p>
                         <p className="text-gray-400 text-xs mb-8 font-jakarta">
                             You'll receive an email once a decision has been made.

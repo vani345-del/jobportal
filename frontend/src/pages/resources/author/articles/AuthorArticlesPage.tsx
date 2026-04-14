@@ -22,6 +22,24 @@ function fmtNum(n: number) {
   return String(n);
 }
 
+function getModerationBadge(post: Post) {
+  const reviewStatus = String(post.reviewStatus || 'none').toLowerCase();
+  if (reviewStatus === 'in_review') {
+    return { label: 'In Review', className: 'bg-amber-50 text-amber-700' };
+  }
+  if (reviewStatus === 'rejected') {
+    return { label: 'Rejected', className: 'bg-rose-50 text-rose-700' };
+  }
+  if (reviewStatus === 'approved') {
+    return { label: 'Approved', className: 'bg-emerald-50 text-emerald-700' };
+  }
+
+  return {
+    label: String(post.status || 'draft'),
+    className: 'bg-slate-100 text-slate-600',
+  };
+}
+
 // -- Article Card (Horizontal) ----------------------------------------------
 function ArticleCard({
   post,
@@ -35,6 +53,7 @@ function ArticleCard({
   onToggleMenu?: () => void;
 }) {
   const navigate = useNavigate();
+  const badge = getModerationBadge(post);
 
   return (
     <div
@@ -53,8 +72,8 @@ function ArticleCard({
       {/* Content */}
       <div className="flex-1 p-4 sm:p-5 flex flex-col min-w-0 relative">
         <div className="flex items-start justify-between gap-2 mb-1">
-          <span className="px-2.5 py-0.5 bg-green-50 text-[#059669] text-[10px] font-bold rounded-full uppercase tracking-wide">
-            {post.status}
+          <span className={`px-2.5 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-wide ${badge.className}`}>
+            {badge.label}
           </span>
           <div className="relative" onClick={(e) => e.stopPropagation()}>
             <button

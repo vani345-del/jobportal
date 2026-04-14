@@ -8,6 +8,7 @@ import {
   Param,
   Body,
   Query,
+  Req,
   UseGuards,
   NotFoundException,
   BadRequestException,
@@ -20,23 +21,44 @@ import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import {
-  ConsultantApplication,
-  ConsultantApplicationStatus,
-} from '../users/entities/consultant-application.entity';
+  ProfileRequest,
+  ProfileRequestStatus,
+  ProfileType,
+  profileTypeToRoleName,
+} from '../users/entities/profile-request.entity';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/entities/role.entity';
 import { CreateServiceCategoryDto } from './dto/create-service-category.dto';
 import { CreateConsultationServiceDto } from './dto/create-consultation-service.dto';
 import { UpdateConsultationServiceDto } from './dto/update-consultation-service.dto';
 
+type ConsultantCommissionType = 'service' | 'consultant_profile';
+
+type SqlExecutor = {
+  query: (query: string, parameters?: any[]) => Promise<any[]>;
+};
+
+type CommissionHistoryColumns = {
+  historyId: string | null;
+  consultantId: string | null;
+  updatedByAdminId: string | null;
+  previousPercentage: string | null;
+  newPercentage: string | null;
+  previousType: string | null;
+  newType: string | null;
+  changedOn: string | null;
+};
+
 @Controller('admin')
 @UseGuards(ClerkAuthGuard, RolesGuard)
 export class AdminController {
   private readonly clerkClient;
+  private consultantProfileCommissionColumnsReady: boolean | null = null;
+  private consultantCommissionHistoryColumnsCache: Set<string> | null = null;
 
   constructor(
-    @InjectRepository(ConsultantApplication)
-    private consultantRepo: Repository<ConsultantApplication>,
+    @InjectRepository(ProfileRequest)
+    private profileRequestRepo: Repository<ProfileRequest>,
     @InjectRepository(User)
     private userRepo: Repository<User>,
     @InjectRepository(Role)
@@ -47,6 +69,297 @@ export class AdminController {
     this.clerkClient = createClerkClient({
       secretKey: this.configService.get<string>('CLERK_SECRET_KEY'),
     });
+  }
+
+  private normalizeCommissionType(
+    value: unknown,
+  ): ConsultantCommissionType | null {
+    const normalized = String(value || '').trim().toLowerCase();
+    if (normalized === 'service') {
+      return 'service';
+    }
+    if (normalized === 'consultant_profile') {
+      return 'consultant_profile';
+    }
+
+    return null;
+  }
+
+  private normalizeCommissionPercentage(value: unknown): number | null {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+      return null;
+    }
+
+    return Number(parsed.toFixed(2));
+  }
+
+  private async hasConsultantProfileCommissionColumns(
+    executor: SqlExecutor,
+  ): Promise<boolean> {
+    if (this.consultantProfileCommissionColumnsReady !== null) {
+      return this.consultantProfileCommissionColumnsReady;
+    }
+
+    const rows = await executor.query(
+      `
+      SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = 'cp'
+        AND table_name = 'consultant_profiles'
+        AND column_name IN ('commission_type', 'consultant_profile_commission_percentage')
+      `,
+    );
+
+    const columns = new Set(
+      rows.map((row) => String(row?.column_name || '').trim().toLowerCase()),
+    );
+
+    this.consultantProfileCommissionColumnsReady =
+      columns.has('commission_type') &&
+      columns.has('consultant_profile_commission_percentage');
+
+    return this.consultantProfileCommissionColumnsReady;
+  }
+
+  private async assertConsultantProfileCommissionColumns(
+    executor: SqlExecutor,
+  ): Promise<void> {
+    const hasColumns = await this.hasConsultantProfileCommissionColumns(executor);
+    if (!hasColumns) {
+      throw new BadRequestException(
+        'Consultant commission configuration columns are missing. Run the latest backend migrations.',
+      );
+    }
+  }
+
+  private async getConsultantCommissionHistoryColumns(
+    executor: SqlExecutor,
+  ): Promise<Set<string>> {
+    if (this.consultantCommissionHistoryColumnsCache) {
+      return this.consultantCommissionHistoryColumnsCache;
+    }
+
+    const rows = await executor.query(
+      `
+      SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = 'cp'
+        AND table_name = 'consultant_commission_history'
+      `,
+    );
+
+    this.consultantCommissionHistoryColumnsCache = new Set(
+      rows
+        .map((row) => String(row?.column_name || '').trim().toLowerCase())
+        .filter(Boolean),
+    );
+
+    return this.consultantCommissionHistoryColumnsCache;
+  }
+
+  private pickHistoryColumn(
+    columns: Set<string>,
+    candidates: string[],
+  ): string | null {
+    for (const candidate of candidates) {
+      if (columns.has(candidate)) {
+        return candidate;
+      }
+    }
+
+    return null;
+  }
+
+  private quoteIdentifier(identifier: string): string {
+    if (!/^[a-z_][a-z0-9_]*$/i.test(identifier)) {
+      throw new BadRequestException(
+        `Unsafe SQL identifier detected: ${identifier}`,
+      );
+    }
+
+    return `"${identifier}"`;
+  }
+
+  private resolveHistoryColumns(columns: Set<string>): CommissionHistoryColumns {
+    return {
+      historyId: this.pickHistoryColumn(columns, ['id']),
+      consultantId: this.pickHistoryColumn(columns, [
+        'consultant_id',
+        'consultant_user_id',
+        'user_id',
+      ]),
+      updatedByAdminId: this.pickHistoryColumn(columns, [
+        'updated_by',
+        'updated_by_admin_id',
+        'changed_by',
+        'changed_by_user_id',
+        'admin_user_id',
+      ]),
+      previousPercentage: this.pickHistoryColumn(columns, [
+        'prev_percentage',
+        'previous_percentage',
+        'previous_commission_percentage',
+        'old_percentage',
+        'old_commission_percentage',
+      ]),
+      newPercentage: this.pickHistoryColumn(columns, [
+        'new_percentage',
+        'new_commission_percentage',
+        'current_percentage',
+      ]),
+      previousType: this.pickHistoryColumn(columns, [
+        'previous_commission_type',
+        'previous_type',
+        'old_commission_type',
+        'old_type',
+      ]),
+      newType: this.pickHistoryColumn(columns, [
+        'new_commission_type',
+        'new_type',
+        'current_commission_type',
+      ]),
+      changedOn: this.pickHistoryColumn(columns, [
+        'created_on',
+        'created_at',
+        'changed_on',
+        'updated_on',
+        'updated_at',
+      ]),
+    };
+  }
+
+  private resolveEffectiveCommission(
+    commissionType: ConsultantCommissionType,
+    consultantProfileCommissionPercentage: number | null,
+    serviceCommissionPercentage: number,
+  ): number {
+    const fallback = Number.isFinite(serviceCommissionPercentage)
+      ? Number(serviceCommissionPercentage.toFixed(2))
+      : 0;
+
+    if (commissionType === 'consultant_profile') {
+      return consultantProfileCommissionPercentage ?? 20;
+    }
+
+    return fallback;
+  }
+
+  private async resolveAdminUserIdFromRequest(
+    executor: SqlExecutor,
+    request: any,
+  ): Promise<number> {
+    const clerkUserId = String(request?.user?.sub || request?.user?.id || '').trim();
+    if (!clerkUserId) {
+      throw new BadRequestException('Unable to identify authenticated admin user.');
+    }
+
+    const rows = await executor.query(
+      `SELECT id FROM cp.users WHERE clerk_user_id = $1 LIMIT 1`,
+      [clerkUserId],
+    );
+
+    if (!rows.length) {
+      throw new NotFoundException('Authenticated admin user was not found in cp.users.');
+    }
+
+    return Number(rows[0].id);
+  }
+
+  private async resolveServiceCommissionForProfile(
+    executor: SqlExecutor,
+    consultantProfileId: number,
+  ): Promise<number> {
+    if (!Number.isFinite(consultantProfileId) || consultantProfileId <= 0) {
+      return 0;
+    }
+
+    const rows = await executor.query(
+      `
+      SELECT
+        COALESCE(ms.default_commision_percentage, cs.commision_percentage, 0) AS commission_percentage
+      FROM cp.consultant_service cs
+      LEFT JOIN md.consultation_services ms ON ms.id = cs.service_id
+      WHERE cs.consultant_id = $1
+      ORDER BY cs.is_active DESC, cs.updated_on DESC NULLS LAST, cs.id DESC
+      LIMIT 1
+      `,
+      [consultantProfileId],
+    );
+
+    const normalized = this.normalizeCommissionPercentage(
+      rows[0]?.commission_percentage,
+    );
+
+    return normalized ?? 0;
+  }
+
+  private async insertCommissionHistory(
+    executor: SqlExecutor,
+    payload: {
+      consultantUserId: number;
+      updatedByAdminId: number;
+      previousPercentage: number;
+      newPercentage: number;
+      previousType: ConsultantCommissionType;
+      newType: ConsultantCommissionType;
+    },
+  ): Promise<void> {
+    const columns = await this.getConsultantCommissionHistoryColumns(executor);
+    if (!columns.size) {
+      throw new BadRequestException(
+        'cp.consultant_commission_history table is missing or inaccessible.',
+      );
+    }
+
+    const mapping = this.resolveHistoryColumns(columns);
+    if (
+      !mapping.consultantId ||
+      !mapping.updatedByAdminId ||
+      !mapping.previousPercentage ||
+      !mapping.newPercentage
+    ) {
+      throw new BadRequestException(
+        'cp.consultant_commission_history does not expose required audit columns.',
+      );
+    }
+
+    const insertColumns: string[] = [
+      mapping.consultantId,
+      mapping.updatedByAdminId,
+      mapping.previousPercentage,
+      mapping.newPercentage,
+    ];
+    const insertValues: any[] = [
+      payload.consultantUserId,
+      payload.updatedByAdminId,
+      payload.previousPercentage,
+      payload.newPercentage,
+    ];
+
+    if (mapping.previousType) {
+      insertColumns.push(mapping.previousType);
+      insertValues.push(payload.previousType);
+    }
+
+    if (mapping.newType) {
+      insertColumns.push(mapping.newType);
+      insertValues.push(payload.newType);
+    }
+
+    if (mapping.changedOn) {
+      insertColumns.push(mapping.changedOn);
+      insertValues.push(new Date().toISOString());
+    }
+
+    const sql = `
+      INSERT INTO cp.consultant_commission_history (
+        ${insertColumns.map((column) => this.quoteIdentifier(column)).join(', ')}
+      )
+      VALUES (${insertValues.map((_, index) => `$${index + 1}`).join(', ')})
+    `;
+
+    await executor.query(sql, insertValues);
   }
 
   @Get('consultant-data')
@@ -71,7 +384,8 @@ export class AdminController {
             a.user_id,
             a.status,
             a.created_at
-          FROM cp.consultant_applications a
+          FROM cp.profile_requests a
+          WHERE a.profile_type = 1
           ORDER BY a.user_id, a.created_at DESC
         )
         SELECT COUNT(*)::int AS total
@@ -102,7 +416,8 @@ export class AdminController {
             a.user_id,
             a.status,
             a.created_at
-          FROM cp.consultant_applications a
+          FROM cp.profile_requests a
+          WHERE a.profile_type = 1
           ORDER BY a.user_id, a.created_at DESC
         )
         SELECT COUNT(*)::int AS total
@@ -133,7 +448,8 @@ export class AdminController {
             a.user_id,
             a.status,
             a.created_at
-          FROM cp.consultant_applications a
+          FROM cp.profile_requests a
+          WHERE a.profile_type = 1
           ORDER BY a.user_id, a.created_at DESC
         )
         SELECT
@@ -194,7 +510,8 @@ export class AdminController {
             a.user_id,
             a.status,
             a.created_at
-          FROM cp.consultant_applications a
+          FROM cp.profile_requests a
+          WHERE a.profile_type = 1
           ORDER BY a.user_id, a.created_at DESC
         )
         SELECT
@@ -262,31 +579,338 @@ export class AdminController {
   @Roles('admin', 'super admin')
   async updateConsultantCommission(
     @Param('id', ParseIntPipe) id: number,
-    @Body() body: { commissionPct: number },
+    @Body()
+    body: {
+      commissionType?: string;
+      consultantProfileCommissionPercentage?: number;
+      commissionPct?: number;
+    },
+    @Req() request: any,
   ) {
-    const commissionPct = Number(body?.commissionPct);
-    if (!Number.isFinite(commissionPct) || commissionPct < 0 || commissionPct > 100) {
-      throw new BadRequestException('commissionPct must be a number between 0 and 100');
+    const hasLegacyCommissionPct =
+      body?.commissionPct !== undefined &&
+      body?.commissionPct !== null &&
+      String(body?.commissionPct).trim() !== '';
+    const hasCustomCommissionPct =
+      body?.consultantProfileCommissionPercentage !== undefined &&
+      body?.consultantProfileCommissionPercentage !== null &&
+      String(body?.consultantProfileCommissionPercentage).trim() !== '';
+
+    const parsedCommissionType = this.normalizeCommissionType(body?.commissionType);
+    if (body?.commissionType !== undefined && !parsedCommissionType) {
+      throw new BadRequestException(
+        'commissionType must be either service or consultant_profile.',
+      );
     }
 
-    const updatedRows = await this.dataSource.query(
-      `
-      UPDATE cp.users
-      SET commission_percentage = $2
-      WHERE id = $1
-      RETURNING id, commission_percentage
-      `,
-      [id, commissionPct],
-    );
+    const commissionType: ConsultantCommissionType | null =
+      parsedCommissionType ||
+      (hasLegacyCommissionPct || hasCustomCommissionPct
+        ? 'consultant_profile'
+        : null);
 
-    if (!updatedRows.length) {
+    if (!commissionType) {
+      throw new BadRequestException(
+        'commissionType must be either service or consultant_profile.',
+      );
+    }
+
+    const rawCustomCommissionPercentage = hasCustomCommissionPct
+      ? body?.consultantProfileCommissionPercentage
+      : hasLegacyCommissionPct
+        ? body?.commissionPct
+        : null;
+
+    const normalizedCustomCommissionPercentage =
+      rawCustomCommissionPercentage === null
+        ? null
+        : this.normalizeCommissionPercentage(rawCustomCommissionPercentage);
+
+    const hasCustomCommissionInput = rawCustomCommissionPercentage !== null;
+    if (
+      commissionType === 'consultant_profile' &&
+      hasCustomCommissionInput &&
+      normalizedCustomCommissionPercentage === null
+    ) {
+      throw new BadRequestException(
+        'consultantProfileCommissionPercentage must be a number between 0 and 100 when commissionType is consultant_profile.',
+      );
+    }
+
+    const consultantProfileCommissionPercentage =
+      commissionType === 'consultant_profile'
+        ? (normalizedCustomCommissionPercentage ?? 20)
+        : null;
+
+    return this.dataSource.transaction(async (manager) => {
+      await this.assertConsultantProfileCommissionColumns(manager);
+
+      const consultantRows = await manager.query(
+        `SELECT id FROM cp.users WHERE id = $1 LIMIT 1`,
+        [id],
+      );
+      if (!consultantRows.length) {
+        throw new NotFoundException('Consultant user not found');
+      }
+
+      const adminUserId = await this.resolveAdminUserIdFromRequest(
+        manager,
+        request,
+      );
+
+      const existingProfileRows = await manager.query(
+        `
+        SELECT
+          id,
+          consultant_id,
+          commission_type,
+          consultant_profile_commission_percentage
+        FROM cp.consultant_profiles
+        WHERE consultant_id = $1
+        LIMIT 1
+        FOR UPDATE
+        `,
+        [id],
+      );
+
+      let profileId = 0;
+      let previousCommissionType: ConsultantCommissionType = 'service';
+      let previousCustomCommissionPercentage: number | null = null;
+      let updatedRows: any[] = [];
+
+      if (existingProfileRows.length) {
+        const existing = existingProfileRows[0];
+        profileId = Number(existing.id);
+
+        previousCommissionType =
+          this.normalizeCommissionType(existing.commission_type) || 'service';
+
+        previousCustomCommissionPercentage =
+          this.normalizeCommissionPercentage(
+            existing.consultant_profile_commission_percentage,
+          );
+
+        updatedRows = await manager.query(
+          `
+          UPDATE cp.consultant_profiles
+          SET
+            commission_type = $2,
+            consultant_profile_commission_percentage = $3,
+            updated_on = NOW()
+          WHERE id = $1
+          RETURNING id, consultant_id, commission_type, consultant_profile_commission_percentage
+          `,
+          [
+            profileId,
+            commissionType,
+            consultantProfileCommissionPercentage,
+          ],
+        );
+      } else {
+        updatedRows = await manager.query(
+          `
+          INSERT INTO cp.consultant_profiles (
+            consultant_id,
+            about_me,
+            carrer_journey,
+            journey_through_resume,
+            is_available,
+            rating,
+            commission_type,
+            consultant_profile_commission_percentage,
+            created_on,
+            updated_on
+          )
+          VALUES ($1, NULL, NULL, FALSE, FALSE, 0, $2, $3, NOW(), NOW())
+          RETURNING id, consultant_id, commission_type, consultant_profile_commission_percentage
+          `,
+          [
+            id,
+            commissionType,
+            consultantProfileCommissionPercentage,
+          ],
+        );
+
+        profileId = Number(updatedRows[0].id);
+      }
+
+      const updated = updatedRows[0];
+      const nextCommissionType =
+        this.normalizeCommissionType(updated?.commission_type) || commissionType;
+
+      // Prefer the validated input value over the RETURNING result to compute the
+      // commission amounts. If RETURNING is unexpectedly empty/null, falling back to
+      // `?? 20` would silently corrupt history records.
+      const nextResolvedCommissionPercentage =
+        nextCommissionType === 'consultant_profile'
+          ? (consultantProfileCommissionPercentage ?? 20)
+          : null;
+
+      // Also read RETURNING for the API response (may be null if UPDATE matched 0 rows).
+      const nextCustomCommissionPercentageFromDb =
+        this.normalizeCommissionPercentage(
+          updated?.consultant_profile_commission_percentage,
+        );
+      // Prefer the DB-returned value for the response; fall back to the input value.
+      const nextCustomCommissionPercentage =
+        nextCustomCommissionPercentageFromDb ?? nextResolvedCommissionPercentage;
+
+      const serviceCommissionPercentage =
+        await this.resolveServiceCommissionForProfile(manager, profileId);
+
+      // Store the ACTUAL configured percentages in history, not a resolved effective value
+      // that can fall back to the hardcoded 20% default when the RETURNING is unexpectedly null.
+      const previousHistoryPercentage =
+        previousCommissionType === 'consultant_profile'
+          ? (previousCustomCommissionPercentage ?? 20)
+          : serviceCommissionPercentage;
+
+      const nextHistoryPercentage =
+        nextCommissionType === 'consultant_profile'
+          ? (consultantProfileCommissionPercentage ?? 20)
+          : serviceCommissionPercentage;
+
+      const previousEffectiveCommissionPercentage = this.resolveEffectiveCommission(
+        previousCommissionType,
+        previousCustomCommissionPercentage,
+        serviceCommissionPercentage,
+      );
+      const nextEffectiveCommissionPercentage = this.resolveEffectiveCommission(
+        nextCommissionType,
+        nextCustomCommissionPercentage,
+        serviceCommissionPercentage,
+      );
+
+      await this.insertCommissionHistory(manager, {
+        consultantUserId: id,
+        updatedByAdminId: adminUserId,
+        previousPercentage: previousHistoryPercentage,
+        newPercentage: nextHistoryPercentage,
+        previousType: previousCommissionType,
+        newType: nextCommissionType,
+      });
+
+      return {
+        id: Number(updated?.id || profileId),
+        consultant_id: Number(updated?.consultant_id || id),
+        commission_type: nextCommissionType,
+        consultant_profile_commission_percentage:
+          nextCustomCommissionPercentage,
+        service_commission_percentage: serviceCommissionPercentage,
+        effective_commission_percentage: nextEffectiveCommissionPercentage,
+        commission_percentage: nextEffectiveCommissionPercentage,
+      };
+    });
+  }
+
+  @Get('consultants/:id/commission-history')
+  @Roles('admin', 'super admin')
+  async getConsultantCommissionHistory(
+    @Param('id', ParseIntPipe) id: number,
+    @Query('limit') limit = '20',
+  ) {
+    const pageSize = Math.min(100, Math.max(1, Number(limit) || 20));
+
+    const consultantRows = await this.dataSource.query(
+      `SELECT id FROM cp.users WHERE id = $1 LIMIT 1`,
+      [id],
+    );
+    if (!consultantRows.length) {
       throw new NotFoundException('Consultant user not found');
     }
 
-    return {
-      id: Number(updatedRows[0].id),
-      commission_percentage: Number(updatedRows[0].commission_percentage || 0),
-    };
+    const historyColumns = await this.getConsultantCommissionHistoryColumns(
+      this.dataSource,
+    );
+    if (!historyColumns.size) {
+      return [];
+    }
+
+    const mapping = this.resolveHistoryColumns(historyColumns);
+    if (
+      !mapping.consultantId ||
+      !mapping.updatedByAdminId ||
+      !mapping.previousPercentage ||
+      !mapping.newPercentage
+    ) {
+      return [];
+    }
+
+    const historyIdExpr = mapping.historyId
+      ? `h.${this.quoteIdentifier(mapping.historyId)} AS history_id`
+      : `NULL::text AS history_id`;
+
+    const previousTypeExpr = mapping.previousType
+      ? `h.${this.quoteIdentifier(mapping.previousType)} AS previous_commission_type`
+      : `'service'::text AS previous_commission_type`;
+
+    const newTypeExpr = mapping.newType
+      ? `h.${this.quoteIdentifier(mapping.newType)} AS new_commission_type`
+      : `'service'::text AS new_commission_type`;
+
+    const changedOnExpr = mapping.changedOn
+      ? `h.${this.quoteIdentifier(mapping.changedOn)} AS changed_on`
+      : `NULL::timestamptz AS changed_on`;
+
+    const orderByExpr = mapping.changedOn
+      ? `h.${this.quoteIdentifier(mapping.changedOn)} DESC NULLS LAST`
+      : mapping.historyId
+        ? `h.${this.quoteIdentifier(mapping.historyId)} DESC`
+        : `h.${this.quoteIdentifier(mapping.newPercentage)} DESC`;
+
+    const rows = await this.dataSource.query(
+      `
+      SELECT
+        ${historyIdExpr},
+        h.${this.quoteIdentifier(mapping.previousPercentage)} AS previous_percentage,
+        h.${this.quoteIdentifier(mapping.newPercentage)} AS new_percentage,
+        ${previousTypeExpr},
+        ${newTypeExpr},
+        ${changedOnExpr},
+        h.${this.quoteIdentifier(mapping.updatedByAdminId)} AS changed_by_id,
+        admin.first_name AS changed_by_first_name,
+        admin.last_name AS changed_by_last_name,
+        admin.email AS changed_by_email
+      FROM cp.consultant_commission_history h
+      LEFT JOIN cp.users admin
+        ON admin.id = h.${this.quoteIdentifier(mapping.updatedByAdminId)}
+      WHERE h.${this.quoteIdentifier(mapping.consultantId)} = $1
+      ORDER BY ${orderByExpr}
+      LIMIT $2
+      `,
+      [id, pageSize],
+    );
+
+    return rows.map((row, index) => {
+      const previousPercentage =
+        this.normalizeCommissionPercentage(row?.previous_percentage) ?? 0;
+      const newPercentage =
+        this.normalizeCommissionPercentage(row?.new_percentage) ?? 0;
+
+      const previousCommissionType =
+        this.normalizeCommissionType(row?.previous_commission_type) ||
+        'service';
+      const newCommissionType =
+        this.normalizeCommissionType(row?.new_commission_type) || 'service';
+
+      const changedByName = `${row?.changed_by_first_name || ''} ${
+        row?.changed_by_last_name || ''
+      }`
+        .trim() || String(row?.changed_by_email || 'Admin');
+
+      return {
+        id: String(row?.history_id || `${index + 1}`),
+        previous_percentage: previousPercentage,
+        new_percentage: newPercentage,
+        previous_commission_type: previousCommissionType,
+        new_commission_type: newCommissionType,
+        changed_on: row?.changed_on || null,
+        changed_by: {
+          id: Number(row?.changed_by_id || 0) || null,
+          name: changedByName,
+        },
+      };
+    });
   }
 
   @Patch('consultants/:id/availability')
@@ -772,16 +1396,18 @@ export class AdminController {
   @Roles('admin', 'super admin')
   async getApplications(@Query('status') status?: string) {
     const where: any = {};
-    if (
-      status &&
-      Object.values(ConsultantApplicationStatus).includes(
-        status as ConsultantApplicationStatus,
-      )
-    ) {
-      where.status = status as ConsultantApplicationStatus;
+    if (status) {
+      const normalized = String(status).toUpperCase();
+      if (
+        Object.values(ProfileRequestStatus).includes(
+          normalized as ProfileRequestStatus,
+        )
+      ) {
+        where.status = normalized as ProfileRequestStatus;
+      }
     }
 
-    const apps = await this.consultantRepo.find({
+    const apps = await this.profileRequestRepo.find({
       where,
       relations: ['user'],
       order: { created_at: 'DESC' },
@@ -790,8 +1416,13 @@ export class AdminController {
     return apps.map((app) => ({
       id: app.id,
       status: app.status,
+      profile_type: Number(app.profile_type),
+      resume: app.resume,
+      working_company: app.working_company,
+      current_role_name: app.current_role_name,
+      previous_works: app.previous_works,
       experience: app.experience,
-      credentials: app.credentials,
+      credentials: app.current_role_name,
       linkedin_url: app.linkedin_url,
       portfolio_url: app.portfolio_url,
       admin_remarks: app.admin_remarks,
@@ -816,7 +1447,7 @@ export class AdminController {
   @Patch('consultant-applications/:id/approve')
   @Roles('admin', 'super admin')
   async approveApplication(@Param('id') id: string) {
-    const app = await this.consultantRepo.findOne({
+    const app = await this.profileRequestRepo.findOne({
       where: { id: Number(id) },
       relations: ['user'],
     });
@@ -824,12 +1455,15 @@ export class AdminController {
       throw new NotFoundException('Application not found');
     }
 
-    // Find the 'consultant' role by name
-    const consultantRole = await this.roleRepo.findOne({
-      where: { name: 'consultant' },
+    const roleName = profileTypeToRoleName(app.profile_type);
+
+    const targetRole = await this.roleRepo.findOne({
+      where: { name: roleName },
     });
-    if (!consultantRole) {
-      throw new NotFoundException('Consultant role not found in md.roles');
+    if (!targetRole) {
+      throw new NotFoundException(
+        `${roleName} role not found in md.roles`,
+      );
     }
 
     const targetUserId = Number(app.user?.id ?? app.user_id);
@@ -841,77 +1475,79 @@ export class AdminController {
 
     await this.dataSource.transaction(async (manager) => {
       // Update application status
-      app.status = ConsultantApplicationStatus.APPROVED;
-      await manager.getRepository(ConsultantApplication).save(app);
+      app.status = ProfileRequestStatus.APPROVED;
+      await manager.getRepository(ProfileRequest).save(app);
 
       // Always update role/onboarding through repository first.
       const userUpdateResult = await manager.getRepository(User).update(
         { id: targetUserId },
         {
-          role_id: consultantRole.id,
+          role_id: targetRole.id,
           onboarding_completed: true,
         },
       );
 
       if (!userUpdateResult.affected) {
         throw new NotFoundException(
-          `User not found for consultant application: ${targetUserId}`,
+          `User not found for profile request: ${targetUserId}`,
         );
       }
 
-      // Update consultant flag when the column exists in this environment.
-      const consultantFlagColumnRows = await manager.query(
-        `
-        SELECT column_name
-        FROM information_schema.columns
-        WHERE table_schema = 'cp'
-          AND table_name = 'users'
-          AND column_name = 'is_consultant'
-        `,
-      );
-      const hasIsConsultantColumn = consultantFlagColumnRows.length > 0;
+      // Keep existing consultant side effects when approving consultant profile requests.
+      if (Number(app.profile_type) === ProfileType.CONSULTANT) {
+        const consultantFlagColumnRows = await manager.query(
+          `
+          SELECT column_name
+          FROM information_schema.columns
+          WHERE table_schema = 'cp'
+            AND table_name = 'users'
+            AND column_name = 'is_consultant'
+          `,
+        );
+        const hasIsConsultantColumn = consultantFlagColumnRows.length > 0;
 
-      if (hasIsConsultantColumn) {
+        if (hasIsConsultantColumn) {
+          await manager.query(
+            `
+            UPDATE cp.users
+            SET is_consultant = TRUE
+            WHERE id = $1
+            `,
+            [targetUserId],
+          );
+        }
+
+        // Ensure consultant profile exists so consultant dashboard/features work immediately after approval.
         await manager.query(
           `
-          UPDATE cp.users
-          SET is_consultant = TRUE
-          WHERE id = $1
+          INSERT INTO cp.consultant_profiles (
+            consultant_id,
+            about_me,
+            carrer_journey,
+            journey_through_resume,
+            is_available,
+            rating,
+            created_on,
+            updated_on
+          )
+          SELECT
+            $1,
+            $2,
+            NULL,
+            FALSE,
+            FALSE,
+            0,
+            NOW(),
+            NOW()
+          WHERE NOT EXISTS (
+            SELECT 1
+            FROM cp.consultant_profiles
+            WHERE consultant_id = $1
+          )
           `,
-          [targetUserId],
+          [targetUserId, app.experience ?? app.resume ?? null],
         );
       }
-
-      // Ensure consultant profile exists so consultant dashboard/features work immediately after approval.
-      await manager.query(
-        `
-        INSERT INTO cp.consultant_profiles (
-          consultant_id,
-          about_me,
-          carrer_journey,
-          journey_through_resume,
-          is_available,
-          rating,
-          created_on,
-          updated_on
-        )
-        SELECT
-          $1,
-          $2,
-          NULL,
-          FALSE,
-          FALSE,
-          0,
-          NOW(),
-          NOW()
-        WHERE NOT EXISTS (
-          SELECT 1
-          FROM cp.consultant_profiles
-          WHERE consultant_id = $1
-        )
-        `,
-        [targetUserId, app.experience ?? null],
-      );
     });
 
     return { success: true, applicationId: app.id };
@@ -923,17 +1559,17 @@ export class AdminController {
     @Param('id') id: string,
     @Body() body: { adminRemarks?: string; adminNotes?: string },
   ) {
-    const app = await this.consultantRepo.findOne({
+    const app = await this.profileRequestRepo.findOne({
       where: { id: Number(id) },
     });
     if (!app) {
       throw new NotFoundException('Application not found');
     }
 
-    app.status = ConsultantApplicationStatus.REJECTED;
-  const note = body.adminNotes ?? body.adminRemarks ?? null;
-  app.admin_remarks = note;
-    await this.consultantRepo.save(app);
+    app.status = ProfileRequestStatus.REJECTED;
+    const note = body.adminNotes ?? body.adminRemarks ?? null;
+    app.admin_remarks = note;
+    await this.profileRequestRepo.save(app);
 
     return { success: true, applicationId: app.id };
   }
@@ -944,7 +1580,7 @@ export class AdminController {
     @Param('id') id: string,
     @Body() body: { adminRemarks?: string; adminNotes?: string },
   ) {
-    const app = await this.consultantRepo.findOne({
+    const app = await this.profileRequestRepo.findOne({
       where: { id: Number(id) },
     });
     if (!app) {
@@ -957,7 +1593,7 @@ export class AdminController {
     }
 
     app.admin_remarks = nextNote;
-    await this.consultantRepo.save(app);
+    await this.profileRequestRepo.save(app);
 
     return { success: true, applicationId: app.id };
   }

@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -33,6 +32,7 @@ import {
 import { User } from '../users/entities/user.entity';
 import { ConfigKey } from '../config/entities/config-key.entity';
 import Stripe from 'stripe';
+import { StripeConnectService } from './stripe-connect.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { CreateConsultationServiceDto } from './dto/create-consultation-service.dto';
 import { CreateConsultantProfileDto } from './dto/create-consultant-profile.dto';
@@ -46,14 +46,20 @@ import { CreateWithdrawalRequestDto } from './dto/create-withdrawal-request.dto'
 import { UpdateConsultationServiceDto } from './dto/update-consultation-service.dto';
 import { UpdateConsultantServiceDto } from './dto/update-consultant-service.dto';
 import { GetConsultantsDto } from './dto/get-consultants.dto';
+import { BulkReleasePaymentDto } from './dto/bulk-release-payment.dto';
 import { GoogleCalendarService } from '../google-calendar/google-calendar.service';
 import { ConsultantServiceStatus } from './entities/consultant-service.entity';
+import { NotificationService } from '../notifications/notification.service';
+import { NotificationTypeId } from '../notifications/entities/notification.entity';
 
 
 @Injectable()
 export class ConsultationService {
   private readonly logger = new Logger(ConsultationService.name);
   private hasCalendarEventIdColumn: boolean | null = null;
+  private hasConsultationMessageColumns: boolean | null = null;
+  private hasConsultantProfileCommissionColumns: boolean | null = null;
+  private hasConsultationCommissionLockColumns: boolean | null = null;
   private static readonly SERVICE_TYPE_USER_PAYMENT = 'USER_PAYMENT';
   private static readonly SERVICE_TYPE_SESSION_EARNING = 'SESSION_EARNING';
   private static readonly PAYMENT_MODE_INTERNAL = 'INTERNAL';
@@ -87,11 +93,195 @@ export class ConsultationService {
     @InjectRepository(ConfigKey)
     private readonly configKeyRepo: Repository<ConfigKey>,
     private readonly googleCalendarService: GoogleCalendarService,
+    private readonly notificationService: NotificationService,
+    private readonly stripeConnectService: StripeConnectService,
   ) {}
 
   private roundMoney(value: number): number {
     const parsed = Number(value || 0);
     return Number(parsed.toFixed(2));
+  }
+
+  private normalizeConsultantCommissionType(
+    value: unknown,
+  ): 'service' | 'consultant_profile' {
+    const normalized = String(value || '').trim().toLowerCase();
+    if (normalized === 'consultant_profile') {
+      return 'consultant_profile';
+    }
+
+    return 'service';
+  }
+
+  private normalizeCommissionPercentage(value: unknown): number | null {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+      return null;
+    }
+
+    return this.roundMoney(parsed);
+  }
+
+  private resolveEffectiveCommissionPercentage(
+    commissionType: 'service' | 'consultant_profile',
+    consultantProfileCommissionPercentage: number | null,
+    serviceCommissionPercentage: number,
+  ): number {
+    const safeServiceCommission = this.normalizeCommissionPercentage(
+      serviceCommissionPercentage,
+    );
+    const fallbackServiceCommission = safeServiceCommission ?? 0;
+
+    if (commissionType === 'consultant_profile') {
+      return consultantProfileCommissionPercentage ?? 20;
+    }
+
+    return fallbackServiceCommission;
+  }
+
+  private async checkConsultantProfileCommissionColumns(): Promise<boolean> {
+    if (this.hasConsultantProfileCommissionColumns !== null) {
+      return this.hasConsultantProfileCommissionColumns;
+    }
+
+    try {
+      const rows = await this.consultantProfileRepo.query(
+        `
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'cp'
+          AND table_name = 'consultant_profiles'
+          AND column_name IN ('commission_type', 'consultant_profile_commission_percentage')
+        `,
+      );
+
+      const columnSet = new Set(
+        rows
+          .map((row: any) => String(row?.column_name || '').trim().toLowerCase())
+          .filter(Boolean),
+      );
+
+      this.hasConsultantProfileCommissionColumns =
+        columnSet.has('commission_type') &&
+        columnSet.has('consultant_profile_commission_percentage');
+
+      return this.hasConsultantProfileCommissionColumns;
+    } catch {
+      this.hasConsultantProfileCommissionColumns = false;
+      return false;
+    }
+  }
+
+  private async getConsultantProfileCommissionConfig(consultantProfileId: number): Promise<{
+    commissionType: 'service' | 'consultant_profile';
+    consultantProfileCommissionPercentage: number | null;
+  }> {
+    const hasColumns = await this.checkConsultantProfileCommissionColumns();
+    if (!hasColumns) {
+      return {
+        commissionType: 'service',
+        consultantProfileCommissionPercentage: null,
+      };
+    }
+
+    try {
+      const rows = await this.consultantProfileRepo.query(
+        `
+        SELECT
+          commission_type,
+          consultant_profile_commission_percentage
+        FROM cp.consultant_profiles
+        WHERE id = $1
+        LIMIT 1
+        `,
+        [consultantProfileId],
+      );
+
+      const row = rows?.[0] || null;
+      const commissionType = this.normalizeConsultantCommissionType(
+        row?.commission_type,
+      );
+      let consultantProfileCommissionPercentage =
+        this.normalizeCommissionPercentage(
+          row?.consultant_profile_commission_percentage,
+        );
+
+      if (
+        commissionType === 'consultant_profile' &&
+        consultantProfileCommissionPercentage === null
+      ) {
+        consultantProfileCommissionPercentage = 20;
+      }
+
+      return {
+        commissionType,
+        consultantProfileCommissionPercentage,
+      };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'unknown';
+      this.logger.warn(
+        `Failed to read consultant commission override for profile #${consultantProfileId}. Falling back to service commission. reason=${reason}`,
+      );
+      this.hasConsultantProfileCommissionColumns = false;
+
+      return {
+        commissionType: 'service',
+        consultantProfileCommissionPercentage: null,
+      };
+    }
+  }
+
+  private async resolveServiceCommissionPercentage(
+    consultantProfileId: number,
+    serviceId?: number,
+  ): Promise<number> {
+    // TypeORM returns bigint columns as strings at runtime despite TypeScript typing them as
+    // number. Number.isFinite() does NOT coerce strings (Number.isFinite('13') === false),
+    // so we must explicitly cast with Number() before any isFinite guard.
+    const safeServiceId = Number(serviceId);
+    const safeProfileId = Number(consultantProfileId);
+
+    if (Number.isFinite(safeServiceId) && safeServiceId > 0) {
+      const directServiceRows = await this.consultationServiceRepo.query(
+        `
+        SELECT default_commision_percentage
+        FROM md.consultation_services
+        WHERE id = $1
+        LIMIT 1
+        `,
+        [safeServiceId],
+      );
+
+      const directServiceCommission = this.normalizeCommissionPercentage(
+        directServiceRows?.[0]?.default_commision_percentage,
+      );
+      if (directServiceCommission !== null) {
+        return directServiceCommission;
+      }
+    }
+
+    if (!Number.isFinite(safeProfileId) || safeProfileId <= 0) {
+      return 0;
+    }
+
+    const consultantServiceRows = await this.consultantServiceRepo.query(
+      `
+      SELECT
+        COALESCE(ms.default_commision_percentage, cs.commision_percentage, 0) AS commission_percentage
+      FROM cp.consultant_service cs
+      LEFT JOIN md.consultation_services ms ON ms.id = cs.service_id
+      WHERE cs.consultant_id = $1
+      ORDER BY cs.is_active DESC, cs.updated_on DESC NULLS LAST, cs.id DESC
+      LIMIT 1
+      `,
+      [safeProfileId],
+    );
+
+    const commission = this.normalizeCommissionPercentage(
+      consultantServiceRows?.[0]?.commission_percentage,
+    );
+
+    return commission ?? 0;
   }
 
   private async resolveAdminWalletUserId(): Promise<number> {
@@ -251,13 +441,37 @@ export class ConsultationService {
     const studentName = `${student?.first_name || ''} ${student?.last_name || ''}`.trim();
     const consultantName = `${consultantUser?.first_name || ''} ${consultantUser?.last_name || ''}`.trim();
     const statusLabel = this.mapRefundRequestStatusToLabel(request.status);
+    const cancelledBy = Number(consultation?.cancelled_by || 0);
+    const studentId = Number(student?.id || 0);
+    const consultantId = Number(consultantUser?.id || 0);
+
+    let cancellationActorRole: 'USER' | 'CONSULTANT' | 'ADMIN' | 'UNKNOWN' = 'UNKNOWN';
+    let cancellationActorName: string | null = null;
+
+    if (cancelledBy > 0 && cancelledBy === studentId) {
+      cancellationActorRole = 'USER';
+      cancellationActorName = studentName || 'User';
+    } else if (cancelledBy > 0 && cancelledBy === consultantId) {
+      cancellationActorRole = 'CONSULTANT';
+      cancellationActorName = consultantName || 'Consultant';
+    } else if (cancelledBy > 0) {
+      const cancelledByUser = consultation?.cancelled_by_user;
+      const cancelledByName = `${cancelledByUser?.first_name || ''} ${cancelledByUser?.last_name || ''}`.trim();
+      cancellationActorRole = 'ADMIN';
+      cancellationActorName = cancelledByName || `User #${cancelledBy}`;
+    }
+
+    const actorForTimeline =
+      cancellationActorRole === 'UNKNOWN'
+        ? 'an unknown actor'
+        : `the ${cancellationActorRole.toLowerCase()}`;
 
     const timeline = [
       {
         key: 'request-submitted',
         label: 'Request submitted',
         timestamp: request.requested_on || request.created_on,
-        description: `${this.normalizeRefundType(request.refund_type)} request was submitted by the student.`,
+        description: `${this.normalizeRefundType(request.refund_type)} request was submitted by ${actorForTimeline}.`,
       },
       {
         key: 'session-created',
@@ -284,6 +498,9 @@ export class ConsultationService {
       created_on: request.created_on,
       updated_on: request.updated_on,
       requested_by: Number(request.requested_by || 0),
+      cancellation_actor_id: cancelledBy || null,
+      cancellation_actor_role: cancellationActorRole,
+      cancellation_actor_name: cancellationActorName,
       refunded_by: request.refunded_by ? Number(request.refunded_by) : null,
       consultation: consultation
         ? {
@@ -293,6 +510,7 @@ export class ConsultationService {
             status: Number(consultation.status),
             paid_amount: Number(consultation.paid_amount || 0),
             currency: consultation.currency,
+            cancelled_by: cancelledBy || null,
             cancelled_reason: consultation.cancelled_reason,
             rescheduled_reason: consultation.rescheduled_reason,
             service: {
@@ -353,7 +571,7 @@ export class ConsultationService {
       const secretKey = await this.getStripeSecretKey();
       const stripe = new Stripe(secretKey);
 
-      await stripe.refunds.create({
+      const refund = await stripe.refunds.create({
         payment_intent: paymentId,
         reason: 'requested_by_customer',
       });
@@ -361,9 +579,24 @@ export class ConsultationService {
       return {
         attempted: true,
         succeeded: true,
+        stripeRefundId: refund.id,
         message: 'Stripe refund triggered successfully.',
       };
     } catch (error: any) {
+      // charge_already_refunded means Stripe already returned the money —
+      // treat as success so we don't leave the DB in a wrong state.
+      if (error?.code === 'charge_already_refunded') {
+        this.logger.warn(
+          `Stripe refund for transaction #${transactionId} was already processed. Treating as success.`,
+        );
+        return {
+          attempted: true,
+          succeeded: true,
+          stripeRefundId: null,
+          message: 'Payment was already refunded in Stripe.',
+        };
+      }
+
       this.logger.error(
         `Failed to trigger Stripe refund for transaction #${transactionId}: ${error?.message || 'Unknown error'}`,
       );
@@ -371,6 +604,7 @@ export class ConsultationService {
       return {
         attempted: true,
         succeeded: false,
+        stripeRefundId: null,
         message: error?.message || 'Failed to trigger Stripe refund.',
       };
     }
@@ -589,6 +823,92 @@ export class ConsultationService {
     );
   }
 
+  private async getPotentiallyBlockingBookingsByConsultantProfileId(
+    consultantProfileId: number,
+  ): Promise<
+    Array<
+      Pick<
+        UserConsultation,
+        'id' | 'status' | 'transaction_id' | 'scheduled_at' | 'duration_min'
+      >
+    >
+  > {
+    const rows = await this.userConsultationRepo.query(
+      `
+      SELECT
+        uc.id,
+        uc.status,
+        uc.transaction_id,
+        uc.scheduled_at,
+        uc.duration_min
+      FROM cp.user_consultations uc
+      WHERE uc.consultant_id = $1
+        AND uc.status IN ($2, $3, $4, $5)
+      `,
+      [
+        consultantProfileId,
+        ConsultationStatus.ACCEPTED,
+        ConsultationStatus.PENDING,
+        ConsultationStatus.RESCHEDULED,
+        ConsultationStatus.RESCHEDULE_REQUESTED,
+      ],
+    );
+
+    return rows.map((row: any) => ({
+      id: Number(row.id),
+      status: Number(row.status),
+      transaction_id:
+        row.transaction_id === null || row.transaction_id === undefined
+          ? null
+          : Number(row.transaction_id),
+      scheduled_at: row.scheduled_at,
+      duration_min: Number(row.duration_min || 0),
+    }));
+  }
+
+  private async getPotentiallyBlockingBookingsByUserId(
+    userId: number,
+  ): Promise<
+    Array<
+      Pick<
+        UserConsultation,
+        'id' | 'status' | 'transaction_id' | 'scheduled_at' | 'duration_min'
+      >
+    >
+  > {
+    const rows = await this.userConsultationRepo.query(
+      `
+      SELECT
+        uc.id,
+        uc.status,
+        uc.transaction_id,
+        uc.scheduled_at,
+        uc.duration_min
+      FROM cp.user_consultations uc
+      WHERE uc.user_id = $1
+        AND uc.status IN ($2, $3, $4, $5)
+      `,
+      [
+        userId,
+        ConsultationStatus.ACCEPTED,
+        ConsultationStatus.PENDING,
+        ConsultationStatus.RESCHEDULED,
+        ConsultationStatus.RESCHEDULE_REQUESTED,
+      ],
+    );
+
+    return rows.map((row: any) => ({
+      id: Number(row.id),
+      status: Number(row.status),
+      transaction_id:
+        row.transaction_id === null || row.transaction_id === undefined
+          ? null
+          : Number(row.transaction_id),
+      scheduled_at: row.scheduled_at,
+      duration_min: Number(row.duration_min || 0),
+    }));
+  }
+
   private async hasOverlappingBooking(options: {
     consultantProfileId: number;
     startTime: Date;
@@ -603,17 +923,10 @@ export class ConsultationService {
       throw new BadRequestException('Invalid booking window');
     }
 
-    const existingBookingsRaw = await this.userConsultationRepo.find({
-      where: {
-        consultant_id: options.consultantProfileId,
-        status: In([
-          ConsultationStatus.ACCEPTED,
-          ConsultationStatus.PENDING,
-          ConsultationStatus.RESCHEDULED,
-          ConsultationStatus.RESCHEDULE_REQUESTED,
-        ]),
-      },
-    });
+    const existingBookingsRaw =
+      await this.getPotentiallyBlockingBookingsByConsultantProfileId(
+        options.consultantProfileId,
+      );
 
     const existingBookings = existingBookingsRaw.filter((booking) =>
       this.isBookingSlotBlocked(booking, options.excludeBookingId),
@@ -642,17 +955,9 @@ export class ConsultationService {
       throw new BadRequestException('Invalid booking window');
     }
 
-    const existingBookingsRaw = await this.userConsultationRepo.find({
-      where: {
-        user_id: options.userId,
-        status: In([
-          ConsultationStatus.ACCEPTED,
-          ConsultationStatus.PENDING,
-          ConsultationStatus.RESCHEDULED,
-          ConsultationStatus.RESCHEDULE_REQUESTED,
-        ]),
-      },
-    });
+    const existingBookingsRaw = await this.getPotentiallyBlockingBookingsByUserId(
+      options.userId,
+    );
 
     const existingBookings = existingBookingsRaw.filter((booking) =>
       this.isBookingSlotBlocked(booking, options.excludeBookingId),
@@ -705,17 +1010,10 @@ export class ConsultationService {
       safeBuffer,
     );
 
-    const existingBookingsRaw = await this.userConsultationRepo.find({
-      where: {
-        consultant_id: options.consultantProfileId,
-        status: In([
-          ConsultationStatus.ACCEPTED,
-          ConsultationStatus.PENDING,
-          ConsultationStatus.RESCHEDULED,
-          ConsultationStatus.RESCHEDULE_REQUESTED,
-        ]),
-      },
-    });
+    const existingBookingsRaw =
+      await this.getPotentiallyBlockingBookingsByConsultantProfileId(
+        options.consultantProfileId,
+      );
 
     const existingBookings = existingBookingsRaw.filter((booking) =>
       this.isBookingSlotBlocked(booking, options.excludeBookingId),
@@ -763,6 +1061,12 @@ export class ConsultationService {
 
     if (!consultantService) {
       throw new NotFoundException('Consultant service not found');
+    }
+
+    if (!consultantService.service?.status) {
+      throw new BadRequestException(
+        'This service is currently inactive and cannot be booked.',
+      );
     }
 
     const safeDuration = this.getEffectiveDurationMinutes(
@@ -819,6 +1123,12 @@ export class ConsultationService {
 
     if (!masterService) {
       throw new NotFoundException('Service not found');
+    }
+
+    if (!masterService.status) {
+      throw new BadRequestException(
+        'This service is currently inactive and cannot be booked.',
+      );
     }
 
     const safeDuration = this.getEffectiveDurationMinutes(
@@ -885,7 +1195,7 @@ export class ConsultationService {
         FROM information_schema.columns
         WHERE table_schema = 'cp'
           AND table_name = 'user_consultations'
-          AND column_name = 'calendar_event_id'
+          AND column_name = 'event_id'
         LIMIT 1
         `,
       );
@@ -895,6 +1205,232 @@ export class ConsultationService {
     }
 
     return this.hasCalendarEventIdColumn;
+  }
+
+  private async supportsConsultationMessageColumns(
+    forceRefresh = false,
+  ): Promise<boolean> {
+    if (!forceRefresh && this.hasConsultationMessageColumns !== null) {
+      return this.hasConsultationMessageColumns;
+    }
+
+    try {
+      const rows = await this.userConsultationRepo.query(
+        `
+        SELECT COUNT(*)::int AS total
+        FROM information_schema.columns
+        WHERE table_schema = 'cp'
+          AND table_name = 'user_consultations'
+          AND column_name IN ('resume_url', 'consultant_message', 'user_admin_request')
+        `,
+      );
+      this.hasConsultationMessageColumns = Number(rows?.[0]?.total || 0) === 3;
+    } catch {
+      this.hasConsultationMessageColumns = false;
+    }
+
+    return this.hasConsultationMessageColumns;
+  }
+
+  private async supportsConsultationCommissionLockColumns(
+    forceRefresh = false,
+  ): Promise<boolean> {
+    if (!forceRefresh && this.hasConsultationCommissionLockColumns !== null) {
+      return this.hasConsultationCommissionLockColumns;
+    }
+
+    try {
+      const rows = await this.userConsultationRepo.query(
+        `
+        SELECT COUNT(*)::int AS total
+        FROM information_schema.columns
+        WHERE table_schema = 'cp'
+          AND table_name = 'user_consultations'
+          AND column_name IN (
+            'locked_commission_source',
+            'locked_commission_percentage',
+            'locked_admin_commission_amount',
+            'locked_consultant_payout_amount',
+            'commission_locked_on',
+            'commission_lock_version'
+          )
+        `,
+      );
+      this.hasConsultationCommissionLockColumns =
+        Number(rows?.[0]?.total || 0) === 6;
+    } catch {
+      this.hasConsultationCommissionLockColumns = false;
+    }
+
+    return this.hasConsultationCommissionLockColumns;
+  }
+
+  private normalizeLockedCommissionSource(
+    value: unknown,
+  ): 'service' | 'consultant_profile' | null {
+    const normalized = String(value || '').trim().toLowerCase();
+    if (normalized === 'service' || normalized === 'consultant_profile') {
+      return normalized;
+    }
+
+    return null;
+  }
+
+  private async getLockedCommissionBreakdownIfSupported(
+    consultationId: number,
+  ): Promise<{
+    commissionSource: 'service' | 'consultant_profile';
+    commissionPercentage: number;
+    adminCommissionAmount: number;
+    consultantPayoutAmount: number;
+  } | null> {
+    let supportsColumns =
+      await this.supportsConsultationCommissionLockColumns();
+    if (!supportsColumns) {
+      // Self-heal in long-running processes where migration may have been applied
+      // after this service cached a "false" capability check.
+      supportsColumns = await this.supportsConsultationCommissionLockColumns(
+        true,
+      );
+    }
+
+    if (!supportsColumns) {
+      return null;
+    }
+
+    try {
+      const rows = await this.userConsultationRepo.query(
+        `
+        SELECT
+          locked_commission_source,
+          locked_commission_percentage,
+          locked_admin_commission_amount,
+          locked_consultant_payout_amount
+        FROM cp.user_consultations
+        WHERE id = $1
+        LIMIT 1
+        `,
+        [consultationId],
+      );
+
+      const row = rows?.[0] || null;
+      const commissionSource = this.normalizeLockedCommissionSource(
+        row?.locked_commission_source,
+      );
+      const commissionPercentage = this.normalizeCommissionPercentage(
+        row?.locked_commission_percentage,
+      );
+      const adminCommissionAmount = this.roundMoney(
+        Number(row?.locked_admin_commission_amount || 0),
+      );
+      const consultantPayoutAmount = this.roundMoney(
+        Number(row?.locked_consultant_payout_amount || 0),
+      );
+
+      if (
+        !commissionSource ||
+        commissionPercentage === null ||
+        !Number.isFinite(adminCommissionAmount) ||
+        !Number.isFinite(consultantPayoutAmount) ||
+        adminCommissionAmount < 0 ||
+        consultantPayoutAmount < 0
+      ) {
+        return null;
+      }
+
+      return {
+        commissionSource,
+        commissionPercentage,
+        adminCommissionAmount,
+        consultantPayoutAmount,
+      };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'unknown';
+      this.logger.warn(
+        `Failed to read commission lock for consultation #${consultationId}. Falling back to dynamic resolver. reason=${reason}`,
+      );
+      return null;
+    }
+  }
+
+  private async persistCommissionLockIfSupported(
+    consultationId: number,
+    lock: {
+      commissionSource: 'service' | 'consultant_profile';
+      commissionPercentage: number;
+      adminCommissionAmount: number;
+      consultantPayoutAmount: number;
+      commissionLockVersion?: number;
+    },
+    executor: {
+      query: (query: string, parameters?: any[]) => Promise<any>;
+    } = this.userConsultationRepo,
+  ): Promise<void> {
+    let supportsColumns =
+      await this.supportsConsultationCommissionLockColumns();
+    if (!supportsColumns) {
+      // Force one refresh to recover from stale capability cache in hot services.
+      supportsColumns = await this.supportsConsultationCommissionLockColumns(
+        true,
+      );
+    }
+
+    if (!supportsColumns) {
+      return;
+    }
+
+    const commissionPercentage = this.normalizeCommissionPercentage(
+      lock.commissionPercentage,
+    );
+    if (commissionPercentage === null) {
+      throw new BadRequestException('Invalid commission percentage for lock.');
+    }
+
+    const adminCommissionAmount = this.roundMoney(
+      Math.max(Number(lock.adminCommissionAmount || 0), 0),
+    );
+    const consultantPayoutAmount = this.roundMoney(
+      Math.max(Number(lock.consultantPayoutAmount || 0), 0),
+    );
+    const commissionLockVersion = Math.max(
+      1,
+      Number(lock.commissionLockVersion || 1),
+    );
+
+    try {
+      await executor.query(
+        `
+        UPDATE cp.user_consultations
+        SET
+          locked_commission_source = $2,
+          locked_commission_percentage = $3,
+          locked_admin_commission_amount = $4,
+          locked_consultant_payout_amount = $5,
+          commission_locked_on = NOW(),
+          commission_lock_version = $6
+        WHERE id = $1
+          AND (
+            locked_commission_source IS NULL
+            OR locked_commission_percentage IS NULL
+            OR locked_admin_commission_amount IS NULL
+            OR locked_consultant_payout_amount IS NULL
+          )
+        `,
+        [
+          consultationId,
+          lock.commissionSource,
+          commissionPercentage,
+          adminCommissionAmount,
+          consultantPayoutAmount,
+          commissionLockVersion,
+        ],
+      );
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'unknown';
+      this.logger.warn(
+        `Failed to persist commission lock for consultation #${consultationId}. Continuing with dynamic fallback. reason=${reason}`,
+      );
+    }
   }
 
   private async saveCalendarEventIdIfSupported(
@@ -914,7 +1450,7 @@ export class ConsultationService {
       await this.userConsultationRepo.query(
         `
         UPDATE cp.user_consultations
-        SET calendar_event_id = $2
+        SET event_id = $2
         WHERE id = $1
         `,
         [consultationId, calendarEventId],
@@ -923,6 +1459,42 @@ export class ConsultationService {
       this.logger.warn(
         `Failed to persist calendar_event_id for consultation #${consultationId}: ${error?.message}`,
       );
+    }
+  }
+
+  private async getCalendarDetailsForConsultation(
+    consultationId: number,
+  ): Promise<{ calendarEventId: string; consultantUserId: number } | null> {
+    const supportsColumn = await this.supportsCalendarEventIdColumn();
+    if (!supportsColumn) {
+      return null;
+    }
+
+    try {
+      const rows = await this.userConsultationRepo.query(
+        `
+        SELECT uc.event_id, cp.consultant_id AS consultant_user_id
+        FROM cp.user_consultations uc
+        JOIN cp.consultant_profiles cp ON cp.id = uc.consultant_id
+        WHERE uc.id = $1
+        LIMIT 1
+        `,
+        [consultationId],
+      );
+
+      if (!rows?.length) return null;
+
+      const calendarEventId = (rows[0].event_id || '').trim();
+      const consultantUserId = Number(rows[0].consultant_user_id);
+
+      if (!calendarEventId || !consultantUserId) return null;
+
+      return { calendarEventId, consultantUserId };
+    } catch (err: any) {
+      this.logger.warn(
+        `Failed to fetch calendar details for consultation #${consultationId}: ${err?.message}`,
+      );
+      return null;
     }
   }
 
@@ -1096,24 +1668,38 @@ export class ConsultationService {
     return { invoice_url: invoiceUrl };
   }
 
-  private async getCommissionBreakdown(consultation: UserConsultation): Promise<{
+  private async computeDynamicCommissionBreakdown(
+    consultation: UserConsultation,
+  ): Promise<{
     grossAmount: number;
+    commissionSource: 'service' | 'consultant_profile';
     commissionPercentage: number;
     adminCommissionAmount: number;
     consultantPayoutAmount: number;
   }> {
     const grossAmount = this.roundMoney(Number(consultation.paid_amount) || 0);
 
-    const consultantService = await this.consultantServiceRepo.findOne({
-      where: {
-        consultant_id: consultation.consultant_id,
-        service_id: consultation.service_id,
-      },
-      order: { updated_on: 'DESC', id: 'DESC' },
-    });
+    const [commissionConfig, serviceCommissionByMaster] = await Promise.all([
+      this.getConsultantProfileCommissionConfig(consultation.consultant_id),
+      this.resolveServiceCommissionPercentage(
+        consultation.consultant_id,
+        consultation.service_id,
+      ),
+    ]);
 
-    const commissionPercentage = this.roundMoney(
-      Number(consultantService?.commision_percentage || 0),
+    // resolveServiceCommissionPercentage already falls back to cp.consultant_service when
+    // the master service commission is null or the service_id is absent.
+    // Do NOT apply a second fallback here — doing so would incorrectly override a master
+    // commission of 0% (e.g. an intentional free/promotional service) with the stale
+    // cp.consultant_service.commision_percentage from when the consultant was onboarded.
+    const serviceCommissionPercentage = serviceCommissionByMaster;
+
+    const commissionSource = commissionConfig.commissionType;
+
+    const commissionPercentage = this.resolveEffectiveCommissionPercentage(
+      commissionConfig.commissionType,
+      commissionConfig.consultantProfileCommissionPercentage,
+      serviceCommissionPercentage,
     );
 
     const adminCommissionAmount = this.roundMoney(
@@ -1125,9 +1711,44 @@ export class ConsultationService {
 
     return {
       grossAmount,
+      commissionSource,
       commissionPercentage,
       adminCommissionAmount,
       consultantPayoutAmount,
+    };
+  }
+
+  private async getCommissionBreakdown(consultation: UserConsultation): Promise<{
+    grossAmount: number;
+    commissionSource: 'service' | 'consultant_profile';
+    commissionPercentage: number;
+    adminCommissionAmount: number;
+    consultantPayoutAmount: number;
+    pricingMode: 'locked' | 'dynamic';
+  }> {
+    const grossAmount = this.roundMoney(Number(consultation.paid_amount) || 0);
+    const consultationId = Number(consultation.id || 0);
+
+    if (Number.isFinite(consultationId) && consultationId > 0) {
+      const locked = await this.getLockedCommissionBreakdownIfSupported(
+        consultationId,
+      );
+      if (locked) {
+        return {
+          grossAmount,
+          commissionSource: locked.commissionSource,
+          commissionPercentage: locked.commissionPercentage,
+          adminCommissionAmount: locked.adminCommissionAmount,
+          consultantPayoutAmount: locked.consultantPayoutAmount,
+          pricingMode: 'locked',
+        };
+      }
+    }
+
+    const dynamic = await this.computeDynamicCommissionBreakdown(consultation);
+    return {
+      ...dynamic,
+      pricingMode: 'dynamic',
     };
   }
 
@@ -1149,11 +1770,34 @@ export class ConsultationService {
       return;
     }
 
-    const {
+    let {
+      commissionSource,
       commissionPercentage,
       adminCommissionAmount,
       consultantPayoutAmount,
+      pricingMode,
     } = await this.getCommissionBreakdown(consultation);
+
+    if (pricingMode === 'dynamic') {
+      await this.persistCommissionLockIfSupported(consultation.id, {
+        commissionSource,
+        commissionPercentage,
+        adminCommissionAmount,
+        consultantPayoutAmount,
+        commissionLockVersion: 1,
+      });
+
+      const lockedBreakdown = await this.getLockedCommissionBreakdownIfSupported(
+        consultation.id,
+      );
+      if (lockedBreakdown) {
+        commissionSource = lockedBreakdown.commissionSource;
+        commissionPercentage = lockedBreakdown.commissionPercentage;
+        adminCommissionAmount = lockedBreakdown.adminCommissionAmount;
+        consultantPayoutAmount = lockedBreakdown.consultantPayoutAmount;
+        pricingMode = 'locked';
+      }
+    }
 
     if (consultantPayoutAmount <= 0) {
       return;
@@ -1210,7 +1854,7 @@ export class ConsultationService {
     }
 
     this.logger.log(
-      `Consultation #${consultation.id} payout distributed. gross=${consultation.paid_amount}, commission%=${commissionPercentage}, admin_cut=${adminCommissionAmount}, consultant_net=${consultantPayoutAmount}`,
+      `Consultation #${consultation.id} payout distributed. gross=${consultation.paid_amount}, source=${commissionSource}, mode=${pricingMode}, commission%=${commissionPercentage}, admin_cut=${adminCommissionAmount}, consultant_net=${consultantPayoutAmount}`,
     );
   }
 
@@ -1250,16 +1894,27 @@ export class ConsultationService {
   }
 
   async listConsultantServicesForService(serviceId: number) {
+    const masterService = await this.consultationServiceRepo.findOne({
+      where: { id: serviceId },
+      select: ['id', 'status'],
+    });
+
+    if (!masterService || !masterService.status) {
+      return [];
+    }
+
     const services = await this.consultantServiceRepo.find({
       where: { service_id: serviceId, is_active: true },
       relations: ['consultant', 'consultant.consultant', 'service', 'category'],
       order: { pricing: 'ASC' },
     });
 
-    return services.map((s) => ({
-      ...s,
-      pricing: Number(s.pricing) || Number(s.service?.default_price) || 0,
-    }));
+    return services
+      .filter((s) => Boolean(s.service?.status))
+      .map((s) => ({
+        ...s,
+        pricing: Number(s.pricing) || Number(s.service?.default_price) || 0,
+      }));
   }
 
   async listAllConsultants(query: GetConsultantsDto = {}) {
@@ -1305,7 +1960,7 @@ export class ConsultationService {
       current_company: p.consultant?.current_company,
       linkedin_url: p.consultant?.linkedin_url,
       services: p.services
-        ?.filter((s) => s.is_active)
+        ?.filter((s) => s.is_active && Boolean(s.service?.status))
         .map((s) => ({
           id: s.id,
           title: s.title,
@@ -1456,9 +2111,6 @@ export class ConsultationService {
   }
 
   async getConsultantById(id: number) {
-    // Auto-complete sessions for this consultant
-    await this.updateOverdueSessions(id);
-
     const profile = await this.consultantProfileRepo.findOne({
       where: { id },
       relations: [
@@ -1474,13 +2126,9 @@ export class ConsultationService {
 
     if (!profile) throw new NotFoundException('Consultant not found');
 
-    const allConsultations = await this.userConsultationRepo.find({
-      where: {
-        consultant_id: profile.id,
-      },
-      relations: ['user', 'service'],
-      order: { scheduled_at: 'DESC' },
-    });
+    const allConsultations = await this.getConsultationSessionsByConsultantProfileId(
+      profile.id,
+    );
 
     const now = new Date();
 
@@ -1500,7 +2148,7 @@ export class ConsultationService {
       current_company: profile.consultant?.current_company,
       linkedin_url: profile.consultant?.linkedin_url,
       services: profile.services
-        ?.filter((s) => s.is_active)
+        ?.filter((s) => s.is_active && Boolean(s.service?.status))
         .map((s) => ({
           id: s.id,
           service_id: s.service_id,
@@ -1567,6 +2215,315 @@ export class ConsultationService {
     };
   }
 
+  private mapAdminSessionRow(row: any): any {
+    const userId = row.user_id ? Number(row.user_id) : null;
+    const consultantProfileId = row.consultant_profile_id
+      ? Number(row.consultant_profile_id)
+      : null;
+    const consultantUserId = row.consultant_user_id
+      ? Number(row.consultant_user_id)
+      : null;
+
+    return {
+      id: Number(row.id),
+      user_id: userId,
+      consultant_id:
+        row.consultant_id !== null && row.consultant_id !== undefined
+          ? Number(row.consultant_id)
+          : null,
+      service_id:
+        row.service_id !== null && row.service_id !== undefined
+          ? Number(row.service_id)
+          : null,
+      transaction_id:
+        row.transaction_id !== null && row.transaction_id !== undefined
+          ? Number(row.transaction_id)
+          : null,
+      scheduled_at: row.scheduled_at,
+      duration_min: Number(row.duration_min || 0),
+      paid_amount: Number(row.paid_amount || 0),
+      currency: row.currency || null,
+      time_zone: row.time_zone || null,
+      status: Number(row.status || 0),
+      invoice_url: row.invoice_url || null,
+      meeting_link: row.meeting_link || null,
+      notes_from_user: row.notes_from_user || null,
+      notes_for_consultant: row.notes_for_consultant || null,
+      resume_url: row.resume_url || null,
+      consultant_message: row.consultant_message || null,
+      user_admin_request: row.user_admin_request || null,
+      cancelled_reason: row.cancelled_reason || null,
+      rescheduled_reason: row.rescheduled_reason || null,
+      user: userId
+        ? {
+            id: userId,
+            first_name: row.user_first_name,
+            last_name: row.user_last_name,
+            avatar: row.user_avatar,
+            email: row.user_email,
+          }
+        : null,
+      service:
+        row.service_id !== null && row.service_id !== undefined
+          ? {
+              id: Number(row.service_id),
+              service: row.service_name,
+              title: row.service_name,
+            }
+          : null,
+      consultant: consultantProfileId
+        ? {
+            id: consultantProfileId,
+            consultant_id: consultantUserId,
+            avatar: row.consultant_avatar || null,
+            current_position: row.consultant_current_position || null,
+            current_company: row.consultant_current_company || null,
+            consultant: consultantUserId
+              ? {
+                  id: consultantUserId,
+                  first_name: row.consultant_first_name,
+                  last_name: row.consultant_last_name,
+                  avatar: row.consultant_avatar,
+                  email: row.consultant_email,
+                }
+              : null,
+          }
+        : null,
+    };
+  }
+
+  private async getConsultationSessionsByConsultantProfileId(
+    consultantProfileId: number,
+  ): Promise<any[]> {
+    const optionalColumnsSelect =
+      (await this.supportsConsultationMessageColumns())
+        ? `
+        uc.resume_url,
+        uc.consultant_message,
+        uc.user_admin_request,
+        `
+        : `
+        NULL::text AS resume_url,
+        NULL::text AS consultant_message,
+        NULL::text AS user_admin_request,
+        `;
+
+    const rows = await this.userConsultationRepo.query(
+      `
+      SELECT
+        uc.id,
+        uc.user_id,
+        uc.consultant_id,
+        uc.service_id,
+        uc.transaction_id,
+        uc.scheduled_at,
+        uc.duration_min,
+        uc.paid_amount,
+        uc.currency,
+        uc.status,
+        uc.meeting_link,
+        uc.notes_from_user,
+        uc.notes_for_consultant,
+        ${optionalColumnsSelect}
+        uc.cancelled_reason,
+        uc.rescheduled_reason,
+        u.first_name AS user_first_name,
+        u.last_name AS user_last_name,
+        u.avatar AS user_avatar,
+        u.email AS user_email,
+        s.service AS service_name
+      FROM cp.user_consultations uc
+      LEFT JOIN cp.users u ON u.id = uc.user_id
+      LEFT JOIN md.consultation_services s ON s.id = uc.service_id
+      WHERE uc.consultant_id = $1
+      ORDER BY uc.scheduled_at DESC
+      `,
+      [consultantProfileId],
+    );
+
+    return rows.map((row: any) => this.mapAdminSessionRow(row));
+  }
+
+  private async getConsultationSessionByIdForConsultantProfileId(
+    consultantProfileId: number,
+    consultationId: number,
+  ): Promise<any | null> {
+    const optionalColumnsSelect =
+      (await this.supportsConsultationMessageColumns())
+        ? `
+        uc.resume_url,
+        uc.consultant_message,
+        uc.user_admin_request,
+        `
+        : `
+        NULL::text AS resume_url,
+        NULL::text AS consultant_message,
+        NULL::text AS user_admin_request,
+        `;
+
+    const rows = await this.userConsultationRepo.query(
+      `
+      SELECT
+        uc.id,
+        uc.user_id,
+        uc.consultant_id,
+        uc.service_id,
+        uc.transaction_id,
+        uc.scheduled_at,
+        uc.duration_min,
+        uc.paid_amount,
+        uc.currency,
+        uc.status,
+        uc.meeting_link,
+        uc.notes_from_user,
+        uc.notes_for_consultant,
+        ${optionalColumnsSelect}
+        uc.cancelled_reason,
+        uc.rescheduled_reason,
+        u.first_name AS user_first_name,
+        u.last_name AS user_last_name,
+        u.avatar AS user_avatar,
+        u.email AS user_email,
+        s.service AS service_name
+      FROM cp.user_consultations uc
+      LEFT JOIN cp.users u ON u.id = uc.user_id
+      LEFT JOIN md.consultation_services s ON s.id = uc.service_id
+      WHERE uc.consultant_id = $1
+        AND uc.id = $2
+      LIMIT 1
+      `,
+      [consultantProfileId, consultationId],
+    );
+
+    if (!rows?.length) {
+      return null;
+    }
+
+    return this.mapAdminSessionRow(rows[0]);
+  }
+
+  private async getConsultationSessionsByUserId(userId: number): Promise<any[]> {
+    const optionalColumnsSelect =
+      (await this.supportsConsultationMessageColumns())
+        ? `
+        uc.resume_url,
+        uc.consultant_message,
+        uc.user_admin_request,
+        `
+        : `
+        NULL::text AS resume_url,
+        NULL::text AS consultant_message,
+        NULL::text AS user_admin_request,
+        `;
+
+    const rows = await this.userConsultationRepo.query(
+      `
+      SELECT
+        uc.id,
+        uc.user_id,
+        uc.consultant_id,
+        uc.service_id,
+        uc.transaction_id,
+        uc.scheduled_at,
+        uc.duration_min,
+        uc.paid_amount,
+        uc.time_zone,
+        uc.currency,
+        uc.status,
+        uc.invoice_url,
+        uc.meeting_link,
+        uc.notes_from_user,
+        uc.notes_for_consultant,
+        ${optionalColumnsSelect}
+        uc.cancelled_reason,
+        uc.rescheduled_reason,
+        cp.id AS consultant_profile_id,
+        cu.id AS consultant_user_id,
+        cu.first_name AS consultant_first_name,
+        cu.last_name AS consultant_last_name,
+        cu.avatar AS consultant_avatar,
+        cu.email AS consultant_email,
+        cu.current_position AS consultant_current_position,
+        cu.current_company AS consultant_current_company,
+        s.service AS service_name
+      FROM cp.user_consultations uc
+      LEFT JOIN cp.consultant_profiles cp ON cp.id = uc.consultant_id
+      LEFT JOIN cp.users cu ON cu.id = cp.consultant_id
+      LEFT JOIN md.consultation_services s ON s.id = uc.service_id
+      WHERE uc.user_id = $1
+      ORDER BY uc.scheduled_at DESC
+      `,
+      [userId],
+    );
+
+    return rows.map((row: any) => this.mapAdminSessionRow(row));
+  }
+
+  private async getConsultationSessionByIdForUserId(
+    userId: number,
+    consultationId: number,
+  ): Promise<any | null> {
+    const optionalColumnsSelect =
+      (await this.supportsConsultationMessageColumns())
+        ? `
+        uc.resume_url,
+        uc.consultant_message,
+        uc.user_admin_request,
+        `
+        : `
+        NULL::text AS resume_url,
+        NULL::text AS consultant_message,
+        NULL::text AS user_admin_request,
+        `;
+
+    const rows = await this.userConsultationRepo.query(
+      `
+      SELECT
+        uc.id,
+        uc.user_id,
+        uc.consultant_id,
+        uc.service_id,
+        uc.transaction_id,
+        uc.scheduled_at,
+        uc.duration_min,
+        uc.paid_amount,
+        uc.time_zone,
+        uc.currency,
+        uc.status,
+        uc.invoice_url,
+        uc.meeting_link,
+        uc.notes_from_user,
+        uc.notes_for_consultant,
+        ${optionalColumnsSelect}
+        uc.cancelled_reason,
+        uc.rescheduled_reason,
+        cp.id AS consultant_profile_id,
+        cu.id AS consultant_user_id,
+        cu.first_name AS consultant_first_name,
+        cu.last_name AS consultant_last_name,
+        cu.avatar AS consultant_avatar,
+        cu.email AS consultant_email,
+        cu.current_position AS consultant_current_position,
+        cu.current_company AS consultant_current_company,
+        s.service AS service_name
+      FROM cp.user_consultations uc
+      LEFT JOIN cp.consultant_profiles cp ON cp.id = uc.consultant_id
+      LEFT JOIN cp.users cu ON cu.id = cp.consultant_id
+      LEFT JOIN md.consultation_services s ON s.id = uc.service_id
+      WHERE uc.user_id = $1
+        AND uc.id = $2
+      LIMIT 1
+      `,
+      [userId, consultationId],
+    );
+
+    if (!rows?.length) {
+      return null;
+    }
+
+    return this.mapAdminSessionRow(rows[0]);
+  }
+
   // -------- ADMIN: MASTER DATA --------
 
   async createCategory(dto: CreateCategoryDto) {
@@ -1615,31 +2572,9 @@ export class ConsultationService {
   }
 
   async deleteMasterService(id: number) {
-    const service = await this.consultationServiceRepo.findOne({
-      where: { id },
-    });
-    if (!service) throw new NotFoundException('Service not found');
-
-    const enrolledCount = await this.consultantServiceRepo.count({
-      where: { service_id: id },
-    });
-    if (enrolledCount > 0) {
-      throw new ConflictException(
-        'Cannot delete this service because consultants are currently enrolled. Remove enrolled consultants first.',
-      );
-    }
-
-    const bookedCount = await this.userConsultationRepo.count({
-      where: { service_id: id },
-    });
-    if (bookedCount > 0) {
-      throw new ConflictException(
-        'Cannot delete this service because it has booked consultation history.',
-      );
-    }
-
-    await this.consultationServiceRepo.delete(id);
-    return { success: true, id };
+    throw new BadRequestException(
+      'Deleting services is disabled. Deactivate the service instead.',
+    );
   }
 
   // -------- CONSULTANT PROFILE --------
@@ -1676,9 +2611,6 @@ export class ConsultationService {
       relations: ['services', 'services.service', 'availability', 'consultant'],
     });
     if (!profile) throw new NotFoundException('Consultant profile not found');
-
-    // Auto-complete sessions to ensure stats are up to date
-    await this.updateOverdueSessions(profile.id);
 
     if (profile.services) {
       profile.services = profile.services.map((s) => ({
@@ -1727,7 +2659,17 @@ export class ConsultationService {
       }
     });
 
-    await this.availabilityRepo.delete({ consultant_id: profile.id });
+    // Keep historical rows for past dates so consultant calendar can display slot history.
+    // Replace only current/future availability from now onward.
+    await this.availabilityRepo
+      .createQueryBuilder()
+      .delete()
+      .from(ConsultantAvailability)
+      .where('consultant_id = :consultantId', { consultantId: profile.id })
+      .andWhere('(start_time >= :now OR start_time IS NULL)', {
+        now: now.toISOString(),
+      })
+      .execute();
 
     if (!dto.slots || dto.slots.length === 0) {
       return [];
@@ -1762,6 +2704,11 @@ export class ConsultationService {
       where: { id: dto.service_id },
     });
     if (!masterService) throw new NotFoundException('Service not found');
+    if (!masterService.status) {
+      throw new BadRequestException(
+        'This service is currently inactive and cannot accept consultant requests.',
+      );
+    }
 
     const effectiveDurationMin = this.getEffectiveDurationMinutes(
       dto.duration_min,
@@ -1855,6 +2802,19 @@ export class ConsultationService {
     });
     if (!cs) throw new NotFoundException('Consultant service not found');
 
+    if (status === 'APPROVED') {
+      const masterService = await this.consultationServiceRepo.findOne({
+        where: { id: cs.service_id },
+        select: ['id', 'status'],
+      });
+
+      if (!masterService || !masterService.status) {
+        throw new BadRequestException(
+          'Cannot approve consultant request for an inactive service.',
+        );
+      }
+    }
+
     cs.status = status;
     cs.is_active = status === 'APPROVED';
     return this.consultantServiceRepo.save(cs);
@@ -1895,6 +2855,12 @@ export class ConsultationService {
     });
     if (!consultantService)
       throw new NotFoundException('Consultant service not found');
+
+    if (!consultantService.service?.status) {
+      throw new BadRequestException(
+        'This service is currently inactive and cannot be booked.',
+      );
+    }
 
     const scheduledAt = new Date(dto.scheduled_at);
     const effectiveDurationMin = this.getEffectiveDurationMinutes(
@@ -1999,6 +2965,12 @@ export class ConsultationService {
     if (!consultantService)
       throw new NotFoundException('Consultant service not found');
 
+    if (!consultantService.service?.status) {
+      throw new BadRequestException(
+        'This service is currently inactive and cannot be booked.',
+      );
+    }
+
     const scheduledAt = new Date(dto.scheduled_at);
     const effectiveDurationMin = this.getEffectiveDurationMinutes(
       consultantService.duration_min ?? dto.duration_min,
@@ -2073,6 +3045,7 @@ export class ConsultationService {
     try {
       const session = await stripe.checkout.sessions.create({
         mode: 'payment',
+        customer_email: user.email ?? undefined,
         invoice_creation: {
           enabled: true,
         },
@@ -2118,10 +3091,29 @@ export class ConsultationService {
     });
     if (!booking) throw new NotFoundException('Booking not found');
 
+    if (!booking.service?.status) {
+      throw new BadRequestException(
+        'This service is currently inactive and cannot be booked. Please contact support for a refund.',
+      );
+    }
+
     if (
       booking.status === ConsultationStatus.ACCEPTED &&
       booking.transaction_id
     ) {
+      const existingCommissionLock =
+        await this.getLockedCommissionBreakdownIfSupported(booking.id);
+      if (!existingCommissionLock) {
+        const fallbackCommission =
+          await this.computeDynamicCommissionBreakdown(booking);
+        await this.persistCommissionLockIfSupported(booking.id, {
+          commissionSource: fallbackCommission.commissionSource,
+          commissionPercentage: fallbackCommission.commissionPercentage,
+          adminCommissionAmount: fallbackCommission.adminCommissionAmount,
+          consultantPayoutAmount: fallbackCommission.consultantPayoutAmount,
+          commissionLockVersion: 1,
+        });
+      }
       return booking;
     }
 
@@ -2218,12 +3210,24 @@ export class ConsultationService {
       transaction = await this.transactionRepo.save(transaction);
     }
 
+    const lockedCommissionAtAcceptance =
+      await this.computeDynamicCommissionBreakdown(booking);
+
     booking.duration_min = effectiveDurationMin;
     booking.transaction_id = transaction.id;
     booking.status = ConsultationStatus.ACCEPTED;
     booking.accepted_on = new Date();
 
     const savedBooking = await this.userConsultationRepo.save(booking);
+
+    await this.persistCommissionLockIfSupported(savedBooking.id, {
+      commissionSource: lockedCommissionAtAcceptance.commissionSource,
+      commissionPercentage: lockedCommissionAtAcceptance.commissionPercentage,
+      adminCommissionAmount: lockedCommissionAtAcceptance.adminCommissionAmount,
+      consultantPayoutAmount:
+        lockedCommissionAtAcceptance.consultantPayoutAmount,
+      commissionLockVersion: 1,
+    });
 
     const invoiceUrl = await this.createInvoiceUrlForBooking(
       stripe,
@@ -2298,6 +3302,41 @@ export class ConsultationService {
     }
     // ────────────────────────────────────────────────────────────────────────
 
+    // Notify user and consultant about successful booking
+    try {
+      const consultantProfile = booking.consultant;
+      const consultantUserId = consultantProfile?.consultant_id;
+      if (consultantUserId && userId) {
+        await this.notificationService.createPair({
+          userId,
+          consultantUserId,
+          type: NotificationTypeId.BOOKING_SUCCESS,
+          userSubject: 'Session Confirmed',
+          userMessage: 'Your session has been booked successfully! Check your email for the meeting link.',
+          consultantSubject: 'New Session Booked',
+          consultantMessage: 'A new session has been booked with you. Please check your schedule.',
+        });
+      }
+    } catch (notifErr) {
+      this.logger.error('Failed to send booking notifications', notifErr?.stack ?? notifErr);
+    }
+
+    // Notify admin about new booking
+    try {
+      const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+      if (adminUserId) {
+        await this.notificationService.createForUser({
+          userId: adminUserId,
+          senderId: userId,
+          type: NotificationTypeId.BOOKING_SUCCESS,
+          subject: 'New Session Booked',
+          message: 'A consultation has been booked by a user.',
+        });
+      }
+    } catch (notifErr) {
+      this.logger.error('Failed to send admin booking notification', notifErr?.stack ?? notifErr);
+    }
+
     // Re-fetch with all relations so the response includes meeting_link
     return this.userConsultationRepo.findOne({
       where: { id: savedBooking.id },
@@ -2307,22 +3346,17 @@ export class ConsultationService {
 
   async getUserConsultations(userId: number) {
     await this.ensureUser(userId);
-    await this.updateOverdueSessions(undefined, userId);
-    const consultations = await this.userConsultationRepo.find({
-      where: { user_id: userId },
-      relations: ['consultant', 'consultant.consultant', 'service'],
-      order: { scheduled_at: 'DESC' },
-    });
+    const consultations = await this.getConsultationSessionsByUserId(userId);
 
     return this.attachFeedbackStateForUserConsultations(userId, consultations);
   }
 
   async getConsultationByIdForUser(userId: number, id: number) {
     await this.ensureUser(userId);
-    const consultation = await this.userConsultationRepo.findOne({
-      where: { id, user_id: userId },
-      relations: ['consultant', 'consultant.consultant', 'service'],
-    });
+    const consultation = await this.getConsultationSessionByIdForUserId(
+      userId,
+      id,
+    );
     if (!consultation) throw new NotFoundException('Consultation not found');
 
     return this.attachFeedbackStateForUserConsultation(userId, consultation);
@@ -2330,7 +3364,7 @@ export class ConsultationService {
 
   private async attachFeedbackStateForUserConsultations(
     userId: number,
-    consultations: UserConsultation[],
+    consultations: any[],
   ) {
     if (!consultations.length) {
       return consultations;
@@ -2361,7 +3395,7 @@ export class ConsultationService {
 
   private async attachFeedbackStateForUserConsultation(
     userId: number,
-    consultation: UserConsultation,
+    consultation: any,
   ) {
     const review = await this.feedbackRepo.findOne({
       where: {
@@ -2392,23 +3426,134 @@ export class ConsultationService {
     return this.userConsultationRepo.save(consultation);
   }
 
+  async updateUserResumeUrl(
+    userId: number,
+    consultationId: number,
+    resumeUrl: string,
+  ) {
+    await this.ensureUser(userId);
+    const consultation = await this.userConsultationRepo.findOne({
+      where: { id: consultationId, user_id: userId },
+    });
+    if (!consultation) throw new NotFoundException('Consultation not found');
+
+    const supportsColumns = await this.supportsConsultationMessageColumns(true);
+    if (!supportsColumns) {
+      throw new BadRequestException(
+        'Resume storage is not configured in database. Run migration to add resume_url, consultant_message, and user_admin_request columns.',
+      );
+    }
+
+    await this.userConsultationRepo.query(
+      `
+      UPDATE cp.user_consultations
+      SET resume_url = $3,
+          updated_on = NOW()
+      WHERE id = $1
+        AND user_id = $2
+      `,
+      [consultationId, userId, resumeUrl],
+    );
+
+    return this.getConsultationByIdForUser(userId, consultationId);
+  }
+
+  async updateConsultantMessage(
+    consultantUserId: number,
+    consultationId: number,
+    message: string,
+  ) {
+    const profile = await this.consultantProfileRepo.findOne({
+      where: { consultant_id: consultantUserId },
+    });
+    if (!profile) throw new NotFoundException('Consultant profile not found');
+
+    const consultation = await this.userConsultationRepo.findOne({
+      where: { id: consultationId, consultant_id: profile.id },
+    });
+    if (!consultation) throw new NotFoundException('Consultation not found');
+
+    const supportsColumns = await this.supportsConsultationMessageColumns(true);
+    if (!supportsColumns) {
+      throw new BadRequestException(
+        'Consultation message storage is not configured in database. Run migration to add resume_url, consultant_message, and user_admin_request columns.',
+      );
+    }
+
+    await this.userConsultationRepo.query(
+      `
+      UPDATE cp.user_consultations
+      SET consultant_message = $3,
+          updated_on = NOW()
+      WHERE id = $1
+        AND consultant_id = $2
+      `,
+      [consultationId, profile.id, message],
+    );
+
+    return this.getConsultantConsultationById(consultantUserId, consultationId);
+  }
+
+  async updateUserAdminRequest(
+    userId: number,
+    consultationId: number,
+    message: string,
+  ) {
+    await this.ensureUser(userId);
+    const consultation = await this.userConsultationRepo.findOne({
+      where: { id: consultationId, user_id: userId },
+    });
+    if (!consultation) throw new NotFoundException('Consultation not found');
+
+    const supportsColumns = await this.supportsConsultationMessageColumns(true);
+    if (!supportsColumns) {
+      throw new BadRequestException(
+        'Admin request storage is not configured in database. Run migration to add resume_url, consultant_message, and user_admin_request columns.',
+      );
+    }
+
+    const existingRows = await this.userConsultationRepo.query(
+      `
+      SELECT user_admin_request
+      FROM cp.user_consultations
+      WHERE id = $1
+        AND user_id = $2
+      LIMIT 1
+      `,
+      [consultationId, userId],
+    );
+
+    if (existingRows?.length && existingRows[0]?.user_admin_request) {
+      throw new BadRequestException('An admin request has already been submitted for this consultation.');
+    }
+
+    await this.userConsultationRepo.query(
+      `
+      UPDATE cp.user_consultations
+      SET user_admin_request = $3,
+          updated_on = NOW()
+      WHERE id = $1
+        AND user_id = $2
+      `,
+      [consultationId, userId, message],
+    );
+
+    return this.getConsultationByIdForUser(userId, consultationId);
+  }
+
   async getConsultantConsultations(consultantUserId: number) {
     const profile = await this.consultantProfileRepo.findOne({
       where: { consultant_id: consultantUserId },
     });
     if (!profile) throw new NotFoundException('Consultant profile not found');
 
-    await this.updateOverdueSessions(profile.id);
-
-    const consultations = await this.userConsultationRepo.find({
-      where: { consultant_id: profile.id },
-      relations: ['user', 'service'],
-      order: { scheduled_at: 'DESC' },
-    });
+    const consultations = await this.getConsultationSessionsByConsultantProfileId(
+      profile.id,
+    );
 
     return Promise.all(
       consultations.map((consultation) =>
-        this.attachConsultationFinancials(consultation),
+        this.attachConsultationFinancials(consultation as UserConsultation),
       ),
     );
   }
@@ -2422,13 +3567,13 @@ export class ConsultationService {
     });
     if (!profile) throw new NotFoundException('Consultant profile not found');
 
-    const consultation = await this.userConsultationRepo.findOne({
-      where: { id: consultationId, consultant_id: profile.id },
-      relations: ['user', 'service'],
-    });
+    const consultation = await this.getConsultationSessionByIdForConsultantProfileId(
+      profile.id,
+      consultationId,
+    );
 
     if (!consultation) throw new NotFoundException('Consultation not found');
-    return this.attachConsultationFinancials(consultation);
+    return this.attachConsultationFinancials(consultation as UserConsultation);
   }
 
   async updateConsultationStatusAsConsultant(
@@ -2460,6 +3605,7 @@ export class ConsultationService {
       // This implies it should be treated as a cancellation that triggers refund.
       consultation.status = ConsultationStatus.CANCELLED;
       consultation.cancelled_on = now;
+      consultation.cancelled_by = consultantUserId;
       
       // Create a refund request if there's a transaction
       if (consultation.transaction_id) {
@@ -2556,6 +3702,117 @@ export class ConsultationService {
 
     if (savedConsultation.status === ConsultationStatus.COMPLETED) {
       await this.distributeConsultantPayoutIfEligible(savedConsultation);
+      // Notify both parties about session completion
+      try {
+        await this.notificationService.createPair({
+          userId: savedConsultation.user_id,
+          consultantUserId,
+          type: NotificationTypeId.SESSION_COMPLETED,
+          userSubject: 'Session Completed',
+          userMessage: 'Your consultation session has been marked as completed. Thank you for using CareerPanda!',
+          consultantSubject: 'Session Completed',
+          consultantMessage: 'Your consultation session has been marked as completed. Your earnings will be credited shortly.',
+        });
+      } catch (notifErr) {
+        this.logger.error('Failed to send session-completed notifications', notifErr?.stack ?? notifErr);
+      }
+    }
+
+    if (savedConsultation.status === ConsultationStatus.RESCHEDULED) {
+      // Update Google Calendar event so attendees receive updated time email
+      try {
+        const calendarDetails = await this.getCalendarDetailsForConsultation(savedConsultation.id);
+        if (calendarDetails) {
+          await this.googleCalendarService.updateCalendarEventForBooking({
+            consultantUserId: calendarDetails.consultantUserId,
+            eventId: calendarDetails.calendarEventId,
+            scheduledAt: savedConsultation.scheduled_at,
+            durationMin: savedConsultation.duration_min,
+            timeZone: (savedConsultation as any).time_zone ?? 'UTC',
+          });
+        }
+      } catch (calErr: any) {
+        this.logger.error(
+          `Failed to update Google Calendar event after consultant reschedule for consultation #${savedConsultation.id}: ${calErr?.message}`,
+        );
+      }
+    }
+
+    if (
+      savedConsultation.status === ConsultationStatus.CANCELLED
+    ) {
+      // Notify user when consultant cancels or rejects
+      try {
+        await this.notificationService.createPair({
+          userId: savedConsultation.user_id,
+          consultantUserId,
+          type: NotificationTypeId.SESSION_CANCELLED,
+          userSubject: 'Session Cancelled',
+          userMessage: 'Your consultation session has been cancelled. A refund request has been automatically initiated.',
+          consultantSubject: 'Session Cancelled',
+          consultantMessage: 'You have cancelled a consultation session.',
+        });
+      } catch (notifErr) {
+        this.logger.error('Failed to send session-cancelled notifications', notifErr?.stack ?? notifErr);
+      }
+
+      // Delete Google Calendar event so attendees receive cancellation email
+      try {
+        const calendarDetails = await this.getCalendarDetailsForConsultation(savedConsultation.id);
+        if (calendarDetails) {
+          await this.googleCalendarService.deleteCalendarEventForBooking({
+            consultantUserId: calendarDetails.consultantUserId,
+            eventId: calendarDetails.calendarEventId,
+          });
+        }
+      } catch (calErr: any) {
+        this.logger.error(
+          `Failed to delete Google Calendar event after consultant cancellation for consultation #${savedConsultation.id}: ${calErr?.message}`,
+        );
+      }
+
+      // Create a pending refund request so admin can process the refund
+      try {
+        const existingRefund = await this.refundRequestRepo.findOne({
+          where: {
+            consultation_booking_id: savedConsultation.id,
+            status: RefundRequestStatus.PENDING,
+          },
+        });
+        if (!existingRefund && savedConsultation.transaction_id) {
+          const cancelReason = String(dto.reason || '').trim() || 'Consultant cancelled the session';
+          const refundEntry = this.refundRequestRepo.create({
+            consultation_booking_id: savedConsultation.id,
+            transaction_id: savedConsultation.transaction_id,
+            requested_by: savedConsultation.user_id,
+            refund_reason: cancelReason,
+            status: RefundRequestStatus.PENDING,
+            refund_type: ConsultationService.REFUND_TYPE_REFUND,
+            requested_on: new Date(),
+          });
+          await this.refundRequestRepo.save(refundEntry);
+        }
+      } catch (refundErr: any) {
+        this.logger.error(
+          `Failed to create refund request after consultant cancellation for consultation #${savedConsultation.id}: ${refundErr?.message}`,
+        );
+      }
+
+      // Notify admin of consultant-initiated cancellation requiring refund review
+      try {
+        const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+        if (adminUserId) {
+          await this.notificationService.createForUser({
+            userId: adminUserId,
+            senderId: consultantUserId,
+            type: NotificationTypeId.REFUND_REQUESTED,
+            subject: 'Consultant Cancelled Session – Refund Required',
+            message: 'A consultant has cancelled a consultation. A refund request has been created and requires your review.',
+          });
+        }
+      } catch (notifErr) {
+        this.logger.error('Failed to send admin notification after consultant cancellation', notifErr?.stack ?? notifErr);
+      }
     }
 
     return savedConsultation;
@@ -2677,35 +3934,54 @@ export class ConsultationService {
 
     const savedConsultation = await this.userConsultationRepo.save(consultation);
 
-    const existingRescheduleRecord = await this.refundRequestRepo.findOne({
-      where: {
-        consultation_booking_id: consultation.id,
-        requested_by: userId,
-        refund_type: ConsultationService.REFUND_TYPE_RESCHEDULE,
-      },
-      order: { created_on: 'DESC' },
-    });
+    // Update Google Calendar event so attendees receive updated time email
+    try {
+      const calendarDetails = await this.getCalendarDetailsForConsultation(savedConsultation.id);
+      if (calendarDetails) {
+        await this.googleCalendarService.updateCalendarEventForBooking({
+          consultantUserId: calendarDetails.consultantUserId,
+          eventId: calendarDetails.calendarEventId,
+          scheduledAt: savedConsultation.scheduled_at,
+          durationMin: savedConsultation.duration_min,
+          timeZone: (savedConsultation as any).time_zone ?? 'UTC',
+        });
+      }
+    } catch (calErr: any) {
+      this.logger.error(
+        `Failed to update Google Calendar event after user reschedule for consultation #${savedConsultation.id}: ${calErr?.message}`,
+      );
+    }
 
-    const now = new Date();
-    const rescheduleRecord = existingRescheduleRecord || this.refundRequestRepo.create();
-    rescheduleRecord.consultation_booking_id = consultation.id;
-    rescheduleRecord.transaction_id = consultation.transaction_id;
-    rescheduleRecord.requested_by = userId;
-    rescheduleRecord.refund_reason = consultation.rescheduled_reason;
-    rescheduleRecord.refund_type = ConsultationService.REFUND_TYPE_RESCHEDULE;
-    rescheduleRecord.status = RefundRequestStatus.APPROVED;
-    rescheduleRecord.requested_on = existingRescheduleRecord?.requested_on || now;
-    rescheduleRecord.refunded_by = null;
+    // Send notifications to user, consultant, and admin
+    try {
+      const consultantProfile = await this.consultantProfileRepo.findOne({
+        where: { id: savedConsultation.consultant_id },
+      });
+      const consultantUserId = consultantProfile?.consultant_id;
+      if (consultantUserId) {
+        await this.notificationService.createForUser({
+          userId: consultantUserId,
+          senderId: userId,
+          type: NotificationTypeId.SESSION_RESCHEDULED,
+          subject: 'Session Rescheduled by User',
+          message: 'A user has rescheduled their consultation session with you.',
+        });
+      }
+      const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+      if (adminUserId) {
+        await this.notificationService.createForUser({
+          userId: adminUserId,
+          senderId: userId,
+          type: NotificationTypeId.SESSION_RESCHEDULED,
+          subject: 'Session Rescheduled by User',
+          message: 'A consultation has been rescheduled by the user.',
+        });
+      }
+    } catch (notifErr) {
+      this.logger.error('Failed to send reschedule notifications', notifErr?.stack ?? notifErr);
+    }
 
-    const savedRescheduleRecord = await this.refundRequestRepo.save(rescheduleRecord);
-
-    return {
-      consultation: savedConsultation,
-      request: this.formatAdminRefundRequest({
-        ...savedRescheduleRecord,
-        consultation_booking: savedConsultation,
-      } as RefundRequest),
-    };
+    return { consultation: savedConsultation };
   }
 
   async cancelConsultationAsUser(
@@ -2725,10 +4001,46 @@ export class ConsultationService {
     consultation.cancelled_reason =
       reason ?? consultation.cancelled_reason ?? '';
 
-    return this.userConsultationRepo.save(consultation);
-  }
+    const saved = await this.userConsultationRepo.save(consultation);
 
-  // -------- FEEDBACK --------
+    // Notify user confirmation and consultant about user cancellation
+    try {
+      const consultantProfile = await this.consultantProfileRepo.findOne({
+        where: { id: consultation.consultant_id },
+      });
+      const consultantUserId = consultantProfile?.consultant_id;
+      if (consultantUserId) {
+        await this.notificationService.createPair({
+          userId,
+          consultantUserId,
+          type: NotificationTypeId.SESSION_CANCELLED,
+          userSubject: 'Session Cancelled',
+          userMessage: 'Your consultation session has been cancelled successfully.',
+          consultantSubject: 'Session Cancelled by User',
+          consultantMessage: 'A user has cancelled their consultation session with you.',
+        });
+      }
+    } catch (notifErr) {
+      this.logger.error('Failed to send cancel notifications', notifErr?.stack ?? notifErr);
+    }
+
+    // Delete Google Calendar event so attendees receive cancellation email
+    try {
+      const calendarDetails = await this.getCalendarDetailsForConsultation(saved.id);
+      if (calendarDetails) {
+        await this.googleCalendarService.deleteCalendarEventForBooking({
+          consultantUserId: calendarDetails.consultantUserId,
+          eventId: calendarDetails.calendarEventId,
+        });
+      }
+    } catch (calErr: any) {
+      this.logger.error(
+        `Failed to delete Google Calendar event after user cancellation for consultation #${saved.id}: ${calErr?.message}`,
+      );
+    }
+
+    return saved;
+  }
 
   async leaveFeedback(
     userId: number,
@@ -2854,8 +4166,40 @@ export class ConsultationService {
 
     const result = await this.refundRequestRepo.save(entity);
     consultation.status = ConsultationStatus.REFUND_REQUESTED;
+    consultation.cancelled_by = userId;
     consultation.cancelled_reason = normalizedReason || consultation.cancelled_reason;
     await this.userConsultationRepo.save(consultation);
+
+    // Notify admin that a new refund request needs review
+    try {
+      const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+      if (adminUserId) {
+        await this.notificationService.createForUser({
+          userId: adminUserId,
+          senderId: userId,
+          type: NotificationTypeId.REFUND_REQUESTED,
+          subject: 'New Refund Request Submitted',
+          message: 'A user has submitted a refund request for a consultation. Please review it in the Pending Requests section.',
+        });
+      }
+    } catch (notifErr) {
+      this.logger.error('Failed to send admin refund-requested notification', notifErr?.stack ?? notifErr);
+    }
+
+    // Delete Google Calendar event so attendees receive cancellation email
+    try {
+      const calendarDetails = await this.getCalendarDetailsForConsultation(consultation.id);
+      if (calendarDetails) {
+        await this.googleCalendarService.deleteCalendarEventForBooking({
+          consultantUserId: calendarDetails.consultantUserId,
+          eventId: calendarDetails.calendarEventId,
+        });
+      }
+    } catch (calErr: any) {
+      this.logger.error(
+        `Failed to delete Google Calendar event after user refund request for consultation #${consultation.id}: ${calErr?.message}`,
+      );
+    }
 
     return {
       ...result,
@@ -2871,6 +4215,7 @@ export class ConsultationService {
       relations: [
         'consultation_booking',
         'consultation_booking.user',
+        'consultation_booking.cancelled_by_user',
         'consultation_booking.consultant',
         'consultation_booking.consultant.consultant',
         'consultation_booking.service',
@@ -2904,6 +4249,7 @@ export class ConsultationService {
       .createQueryBuilder('rr')
       .leftJoinAndSelect('rr.consultation_booking', 'booking')
       .leftJoinAndSelect('booking.user', 'student')
+      .leftJoinAndSelect('booking.cancelled_by_user', 'cancelled_by_user')
       .leftJoinAndSelect('booking.consultant', 'consultant_profile')
       .leftJoinAndSelect('consultant_profile.consultant', 'consultant_user')
       .leftJoinAndSelect('booking.service', 'service')
@@ -2913,6 +4259,12 @@ export class ConsultationService {
       .addOrderBy('rr.created_on', 'DESC')
       .skip(skip)
       .take(safeLimit);
+
+    // Never show RESCHEDULE-type records in the admin approval queues —
+    // these are slot changes, not financial requests.
+    queryBuilder.andWhere("rr.refund_type != :rescheduleType", {
+      rescheduleType: ConsultationService.REFUND_TYPE_RESCHEDULE,
+    });
 
     const statusFilters = this.resolveRefundStatusFilters(status);
     if (statusFilters?.length) {
@@ -2985,7 +4337,58 @@ export class ConsultationService {
       refundRequest.transaction_id || consultation.transaction_id,
     );
 
+    // Record the Stripe refund as a CREDIT transaction for audit trail.
+    // Only written when Stripe actually succeeded — never on failure.
+    if (paymentRefund.succeeded) {
+      const txId = refundRequest.transaction_id || consultation.transaction_id;
+      if (txId) {
+        try {
+          const originalTx = await this.transactionRepo.findOne({ where: { id: txId } });
+          if (originalTx) {
+            const refundMarker = paymentRefund.stripeRefundId ?? `refund-for-tx:${txId}`;
+            const existing = await this.transactionRepo.findOne({
+              where: { payment_id: refundMarker, user_id: refundRequest.requested_by },
+            });
+            if (!existing) {
+              const refundTx = this.transactionRepo.create({
+                user_id: refundRequest.requested_by,
+                payment_id: refundMarker,
+                transaction_type: TransactionType.CREDIT,
+                service_type: 'CONSULTATION_REFUND',
+                payment_mode: originalTx.payment_mode ?? 'online',
+                payment_amount: originalTx.payment_amount,
+                currency: originalTx.currency,
+                time_zone: originalTx.time_zone,
+              });
+              await this.transactionRepo.save(refundTx);
+            }
+          }
+        } catch (refundTxErr: any) {
+          this.logger.error(
+            `Failed to record refund transaction for tx #${txId}: ${refundTxErr?.message}`,
+          );
+        }
+      }
+    }
+
     const saved = await this.getRefundRequestForAdminById(requestId);
+
+    // Notify the user that their refund has been approved
+    try {
+      const userId = refundRequest.requested_by;
+      if (userId) {
+        await this.notificationService.createForUser({
+          userId,
+          senderId: adminUserId,
+          type: NotificationTypeId.REFUND_APPROVED,
+          subject: 'Refund Approved',
+          message: 'Great news! Your refund request has been approved. The amount will be credited to your original payment method.',
+        });
+      }
+    } catch (notifErr) {
+      this.logger.error('Failed to send refund-approved notification', notifErr?.stack ?? notifErr);
+    }
+
     return {
       request: this.formatAdminRefundRequest(saved),
       payment_refund: paymentRefund,
@@ -3019,6 +4422,24 @@ export class ConsultationService {
     }
 
     await this.refundRequestRepo.save(refundRequest);
+
+    // Notify the user that their refund was denied
+    try {
+      const userId = refundRequest.requested_by;
+      if (userId) {
+        await this.notificationService.createForUser({
+          userId,
+          senderId: adminUserId,
+          type: NotificationTypeId.REFUND_DENIED,
+          subject: 'Refund Request Declined',
+          message: normalizedReason
+            ? `Your refund request has been declined. Reason: ${normalizedReason}`
+            : 'Your refund request has been reviewed and unfortunately could not be approved at this time.',
+        });
+      }
+    } catch (notifErr) {
+      this.logger.error('Failed to send refund-denied notification', notifErr?.stack ?? notifErr);
+    }
 
     const saved = await this.getRefundRequestForAdminById(requestId);
     return {
@@ -3419,7 +4840,50 @@ export class ConsultationService {
       consultation.cancelled_reason = dto.reason; // Backup
     }
 
-    return this.userConsultationRepo.save(consultation);
+    const saved = await this.userConsultationRepo.save(consultation);
+
+    // Update Google Calendar event so attendees receive updated time email
+    if (dto.scheduled_at) {
+      try {
+        const calendarDetails = await this.getCalendarDetailsForConsultation(saved.id);
+        if (calendarDetails) {
+          await this.googleCalendarService.updateCalendarEventForBooking({
+            consultantUserId: calendarDetails.consultantUserId,
+            eventId: calendarDetails.calendarEventId,
+            scheduledAt: saved.scheduled_at,
+            durationMin: saved.duration_min,
+            timeZone: (saved as any).time_zone ?? 'UTC',
+          });
+        }
+      } catch (calErr: any) {
+        this.logger.error(
+          `Failed to update Google Calendar event after admin reschedule for consultation #${saved.id}: ${calErr?.message}`,
+        );
+      }
+    }
+
+    // Send notifications to user, consultant, and admin
+    try {
+      const consultantProfile = await this.consultantProfileRepo.findOne({
+        where: { id: saved.consultant_id },
+      });
+      const consultantUserId = consultantProfile?.consultant_id;
+      if (consultantUserId) {
+        await this.notificationService.createPair({
+          userId: saved.user_id,
+          consultantUserId,
+          type: NotificationTypeId.SESSION_RESCHEDULED,
+          userSubject: 'Session Rescheduled',
+          userMessage: 'Your consultation session has been rescheduled by admin.',
+          consultantSubject: 'Session Rescheduled by Admin',
+          consultantMessage: 'A consultation session has been rescheduled by admin.',
+        });
+      }
+    } catch (notifErr) {
+      this.logger.error('Failed to send admin reschedule notifications', notifErr?.stack ?? notifErr);
+    }
+
+    return saved;
   }
 
   async listAllFeedbacksAdmin() {
@@ -3451,19 +4915,13 @@ export class ConsultationService {
       where: { consultant_id: userId },
     });
 
-    const sessionsAsStudent = await this.userConsultationRepo.find({
-      where: { user_id: userId },
-      relations: ['consultant', 'consultant.consultant', 'service'],
-      order: { scheduled_at: 'DESC' },
-    });
+    const sessionsAsStudent = await this.getConsultationSessionsByUserId(userId);
     
     let sessionsAsConsultant: UserConsultation[] = [];
     if (profile) {
-      sessionsAsConsultant = await this.userConsultationRepo.find({
-        where: { consultant_id: profile.id },
-        relations: ['user', 'service'],
-        order: { scheduled_at: 'DESC' },
-      });
+      sessionsAsConsultant = (await this.getConsultationSessionsByConsultantProfileId(
+        profile.id,
+      )) as UserConsultation[];
     }
 
     return {
@@ -3490,11 +4948,42 @@ export class ConsultationService {
       order: { created_on: 'DESC' },
     });
 
+    const commissionConfig = await this.getConsultantProfileCommissionConfig(
+      profile.id,
+    );
+    const serviceCommissionValues = allServices
+      .map((service) =>
+        this.normalizeCommissionPercentage(
+          service.service?.default_commision_percentage ??
+            service.commision_percentage,
+        ),
+      )
+      .filter((value): value is number => value !== null);
+
+    const serviceCommissionPercentage =
+      serviceCommissionValues[0] ??
+      (await this.resolveServiceCommissionPercentage(profile.id));
+
+    const serviceCommissionVaries =
+      new Set(serviceCommissionValues.map((value) => value.toFixed(2))).size > 1;
+
+    const effectiveCommissionPercentage = this.resolveEffectiveCommissionPercentage(
+      commissionConfig.commissionType,
+      commissionConfig.consultantProfileCommissionPercentage,
+      serviceCommissionPercentage,
+    );
+
     return {
       ...baseProfile,
       id: profile.id,
       consultant_id: profile.consultant_id,
-      commission_percentage: Number(profile.consultant?.commission_percentage || 0),
+      commission_type: commissionConfig.commissionType,
+      consultant_profile_commission_percentage:
+        commissionConfig.consultantProfileCommissionPercentage,
+      service_commission_percentage: serviceCommissionPercentage,
+      service_commission_varies: serviceCommissionVaries,
+      effective_commission_percentage: effectiveCommissionPercentage,
+      commission_percentage: effectiveCommissionPercentage,
       services: allServices.map((service) => ({
         id: service.id,
         title: service.title,
@@ -3505,9 +4994,589 @@ export class ConsultationService {
         buffer_min: service.buffer_min,
         service: service.service?.service,
         category: service.category?.category,
+        default_commision_percentage:
+          this.normalizeCommissionPercentage(
+            service.service?.default_commision_percentage,
+          ) ?? 0,
         commision_percentage: service.commision_percentage,
         is_active: service.is_active,
       })),
+    };
+  }
+
+  // ─────────────────────────────────────────────
+  // STRIPE CONNECT — consultant bank account
+  // ─────────────────────────────────────────────
+
+  async initiateStripeOnboarding(
+    userId: number,
+    frontendUrl: string,
+  ): Promise<{ url: string; onboarding_url: string }> {
+    const accountId = await this.stripeConnectService.createExpressAccount(userId);
+    const returnUrl = `${frontendUrl}/consultant/settings?tab=payment&stripe_return=1`;
+    const refreshUrl = `${frontendUrl}/consultant/settings?tab=payment&stripe_refresh=1`;
+    const url = await this.stripeConnectService.generateOnboardingLink(
+      accountId,
+      returnUrl,
+      refreshUrl,
+    );
+    return { url, onboarding_url: url };
+  }
+
+  async getStripeConnectStatus(userId: number) {
+    return this.stripeConnectService.syncAccountStatus(userId);
+  }
+
+  async handleStripeConnectWebhook(
+    rawBody: Buffer,
+    signature: string,
+  ): Promise<void> {
+    const config = await this.configKeyRepo.findOne({
+      where: { key: 'STRIPE_CONNECT_WEBHOOK_SECRET' },
+    });
+    const secret = String(config?.value || '').trim();
+    if (!secret) {
+      this.logger.warn(
+        'STRIPE_CONNECT_WEBHOOK_SECRET not configured — skipping webhook verification',
+      );
+      return;
+    }
+    await this.stripeConnectService.handleWebhookEvent(
+      rawBody,
+      signature,
+      secret,
+    );
+  }
+
+  // ─────────────────────────────────────────────
+  // CONSULTANT BALANCE (consultation earnings only)
+  // ─────────────────────────────────────────────
+
+  async getConsultantBalance(userId: number): Promise<{
+    consultation_balance: number;
+    total_earned: number;
+    pending_withdrawal: number;
+    paid_withdrawal: number;
+  }> {
+    await this.ensureUser(userId);
+
+    // Sum all SESSION_EARNING CREDIT transactions for this user
+    const earningsRows = await this.transactionRepo.query(
+      `
+      SELECT COALESCE(SUM(payment_amount), 0) AS total
+      FROM cp.transactions
+      WHERE user_id = $1
+        AND service_type = 'SESSION_EARNING'
+        AND transaction_type = 0
+      `,
+      [userId],
+    );
+    const totalEarned = Number(earningsRows?.[0]?.total || 0);
+
+    // Sum pending withdrawals (PENDING + PROCESSING)
+    const pendingRows = await this.withdrawalRequestRepo.query(
+      `
+      SELECT COALESCE(SUM(withdrawal_amount), 0) AS total
+      FROM cp.withdrawal_requests
+      WHERE requested_user_id = $1
+        AND status IN (1, 4)
+      `,
+      [userId],
+    );
+    const pendingWithdrawal = Number(pendingRows?.[0]?.total || 0);
+
+    // Sum paid withdrawals (APPROVED + PAID)
+    const paidRows = await this.withdrawalRequestRepo.query(
+      `
+      SELECT COALESCE(SUM(withdrawal_amount), 0) AS total
+      FROM cp.withdrawal_requests
+      WHERE requested_user_id = $1
+        AND status IN (2, 5)
+      `,
+      [userId],
+    );
+    const paidWithdrawal = Number(paidRows?.[0]?.total || 0);
+
+    const availableBalance = Math.max(totalEarned - pendingWithdrawal - paidWithdrawal, 0);
+
+    return {
+      consultation_balance: this.roundMoney(availableBalance),
+      total_earned: this.roundMoney(totalEarned),
+      pending_withdrawal: this.roundMoney(pendingWithdrawal),
+      paid_withdrawal: this.roundMoney(paidWithdrawal),
+    };
+  }
+
+  // ─────────────────────────────────────────────
+  // WITHDRAWAL REQUEST V2 — validates bank & min amount
+  // ─────────────────────────────────────────────
+
+  async createWithdrawalRequestV2(
+    userId: number,
+    dto: CreateWithdrawalRequestDto,
+  ) {
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+
+    // Enforce CASE B / C bank checks
+    if (user.stripe_account_status === 'not_connected') {
+      throw new BadRequestException('No bank account connected. Please add a bank account first.');
+    }
+    if (user.stripe_account_status !== 'verified') {
+      throw new BadRequestException('Bank account verification is still underway. Please wait 24–48 hours.');
+    }
+
+    const { consultation_balance } = await this.getConsultantBalance(userId);
+
+    // Enforce minimum
+    if (consultation_balance < 200) {
+      throw new BadRequestException(
+        `Minimum withdrawal amount is $200. Your available balance is $${consultation_balance.toFixed(2)}.`,
+      );
+    }
+
+    // Prevent duplicate pending
+    const existingPending = await this.withdrawalRequestRepo.findOne({
+      where: { requested_user_id: userId, status: WithdrawalStatus.PENDING },
+    });
+    if (existingPending) {
+      throw new BadRequestException(
+        'You already have a pending withdrawal request. Please wait for it to be processed.',
+      );
+    }
+
+    const entity = this.withdrawalRequestRepo.create({
+      requested_user_id: userId,
+      withdrawal_type: 1, // CONSULTATION
+      status: WithdrawalStatus.PENDING,
+      current_amount: consultation_balance,
+      withdrawal_amount: consultation_balance, // always withdraw full balance
+      currency: dto.currency || 'USD',
+      timezone: dto.timezone || 'UTC',
+    });
+    const saved = await this.withdrawalRequestRepo.save(entity);
+
+    // Notifications (non-fatal)
+    try {
+      const adminId = await this.resolveAdminWalletUserId();
+      await this.notificationService.createForUser({
+        userId: userId,
+        senderId: adminId,
+        type: NotificationTypeId.WITHDRAWAL_REQUESTED,
+        subject: 'Withdrawal Request Submitted',
+        message: `Your withdrawal request of $${consultation_balance.toFixed(2)} has been submitted and is pending admin review.`,
+      });
+    } catch (notifErr) {
+      this.logger.warn('Failed to send withdrawal-requested notification', notifErr);
+    }
+
+    return saved;
+  }
+
+  // ─────────────────────────────────────────────
+  // ADMIN — RELEASE PAYMENT (single)
+  // ─────────────────────────────────────────────
+
+  async adminReleasePayment(adminUserId: number, withdrawalId: number) {
+    const request = await this.withdrawalRequestRepo.findOne({
+      where: { id: withdrawalId },
+      relations: ['requested_user'],
+    });
+    if (!request) throw new NotFoundException('Withdrawal request not found');
+
+    if (request.status === WithdrawalStatus.PAID) {
+      return { success: true, message: 'Already paid', withdrawal: request };
+    }
+    if (request.status === WithdrawalStatus.PROCESSING) {
+      throw new BadRequestException('Payment already in progress');
+    }
+    if (request.status !== WithdrawalStatus.PENDING && request.status !== WithdrawalStatus.APPROVED) {
+      throw new BadRequestException(`Cannot release payment with status ${request.status}`);
+    }
+
+    const user = request.requested_user;
+    if (!user?.stripe_account_id) {
+      throw new BadRequestException('Consultant has no Stripe Connect account linked');
+    }
+    if (user.stripe_account_status !== 'verified') {
+      throw new BadRequestException("Consultant's bank account is not verified in Stripe");
+    }
+
+    // Mark processing first (idempotency guard)
+    request.status = WithdrawalStatus.PROCESSING;
+    request.reviewed_by = adminUserId;
+    await this.withdrawalRequestRepo.save(request);
+
+    const currency = (request.currency || 'USD').toLowerCase();
+    const amountCents = Math.round(Number(request.withdrawal_amount) * 100);
+    const idempotencyKey = `withdrawal-${request.id}`;
+
+    try {
+      const transferId = await this.stripeConnectService.transferToConnectedAccount(
+        user.stripe_account_id,
+        amountCents,
+        currency,
+        idempotencyKey,
+      );
+
+      request.status = WithdrawalStatus.PAID;
+      request.stripe_transfer_id = transferId;
+      await this.withdrawalRequestRepo.save(request);
+
+      // Create DEBIT transaction for the consultant (ledger)
+      const debitTx = this.transactionRepo.create({
+        payment_id: transferId,
+        user_id: user.id,
+        transaction_type: 1, // DEBIT
+        service_type: 'SESSION_EARNING_WITHDRAWAL',
+        payment_mode: 'STRIPE',
+        payment_amount: request.withdrawal_amount,
+        currency: request.currency || 'USD',
+        time_zone: request.timezone || 'UTC',
+      });
+      await this.transactionRepo.save(debitTx);
+
+      // Notification
+      try {
+        await this.notificationService.createForUser({
+          userId: user.id,
+          senderId: adminUserId,
+          type: NotificationTypeId.WITHDRAWAL_PAID,
+          subject: 'Payout Completed',
+          message: `Your payout of $${Number(request.withdrawal_amount).toFixed(2)} has been sent to your bank account.`,
+        });
+      } catch { /* non-fatal */ }
+
+      return { success: true, withdrawal: request, transfer_id: transferId };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'unknown';
+      this.logger.error(`Stripe payout failed for withdrawal #${withdrawalId}: ${reason}`);
+
+      request.status = WithdrawalStatus.FAILED;
+      request.failure_reason = reason;
+      await this.withdrawalRequestRepo.save(request);
+
+      // Notification
+      try {
+        await this.notificationService.createForUser({
+          userId: user.id,
+          senderId: adminUserId,
+          type: NotificationTypeId.WITHDRAWAL_FAILED,
+          subject: 'Payout Failed',
+          message: `Your payout of $${Number(request.withdrawal_amount).toFixed(2)} failed: ${reason}. Please contact support.`,
+        });
+      } catch { /* non-fatal */ }
+
+      throw new BadRequestException(`Stripe payout failed: ${reason}`);
+    }
+  }
+
+  // ─────────────────────────────────────────────
+  // ADMIN — BULK RELEASE PAYMENTS
+  // ─────────────────────────────────────────────
+
+  async adminBulkReleasePayments(adminUserId: number, dto: BulkReleasePaymentDto) {
+    const results: Array<{ id: number; success: boolean; message?: string }> = [];
+
+    for (const id of dto.withdrawal_ids) {
+      try {
+        await this.adminReleasePayment(adminUserId, id);
+        results.push({ id, success: true });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'unknown error';
+        results.push({ id, success: false, message: msg });
+      }
+    }
+
+    const successCount = results.filter((r) => r.success).length;
+    const failCount = results.length - successCount;
+    return { results, successCount, failCount };
+  }
+
+  // ─────────────────────────────────────────────
+  // ADMIN — FINANCE STATS
+  // ─────────────────────────────────────────────
+
+  async getAdminFinanceStats() {
+    // Weekly revenue: sum of consultant-paid session transactions in last 7 days
+    const weeklyRows = await this.transactionRepo.query(
+      `
+      SELECT COALESCE(SUM(payment_amount), 0) AS total
+      FROM cp.transactions
+      WHERE service_type = 'USER_PAYMENT'
+        AND transaction_type = 0
+        AND created_on >= NOW() - INTERVAL '7 days'
+      `,
+    );
+    const weeklyRevenue = Number(weeklyRows?.[0]?.total || 0);
+
+    // Average rating across all completed sessions
+    const ratingRows = await this.feedbackRepo.query(
+      `SELECT COALESCE(AVG(rating), 0) AS avg FROM cp.consultation_feedbacks`,
+    );
+    const avgRating = Number(ratingRows?.[0]?.avg || 0);
+
+    // Pending payouts total
+    const pendingRows = await this.withdrawalRequestRepo.query(
+      `SELECT COALESCE(SUM(withdrawal_amount), 0) AS total FROM cp.withdrawal_requests WHERE status IN (1, 4)`,
+    );
+    const pendingPayouts = Number(pendingRows?.[0]?.total || 0);
+
+    // Total completed sessions
+    const sessionRows = await this.userConsultationRepo.query(
+      `SELECT COUNT(*) AS total FROM cp.user_consultations WHERE status = 6`,
+    );
+    const totalSessions = Number(sessionRows?.[0]?.total || 0);
+
+    // Pending payouts count
+    const pendingCountRows = await this.withdrawalRequestRepo.query(
+      `SELECT COUNT(*) AS total FROM cp.withdrawal_requests WHERE status IN (1, 4)`,
+    );
+    const pendingPayoutsCount = Number(pendingCountRows?.[0]?.total || 0);
+
+    return {
+      weekly_revenue: this.roundMoney(weeklyRevenue),
+      avg_rating: Number(avgRating.toFixed(1)),
+      pending_payouts: this.roundMoney(pendingPayouts),
+      pending_payouts_count: pendingPayoutsCount,
+      total_sessions: totalSessions,
+    };
+  }
+
+  // ─────────────────────────────────────────────
+  // ADMIN — PAYMENT PAYOUTS TABLE
+  // ─────────────────────────────────────────────
+
+  async getAdminPayoutRows(query: {
+    search?: string;
+    status?: string;
+    page?: number;
+    limit?: number;
+  } = {}) {
+    const { search, status, page = 1, limit = 10 } = query;
+    const skip = (page - 1) * limit;
+
+    let statusFilter = '';
+    const params: any[] = [];
+    let paramIdx = 1;
+
+    if (status === 'Pending') {
+      statusFilter = `AND wr.status IN (1, 4)`;
+    } else if (status === 'Paid') {
+      statusFilter = `AND wr.status = 5`;
+    }
+
+    let searchFilter = '';
+    if (search) {
+      params.push(`%${search}%`);
+      searchFilter = `AND (u.first_name ILIKE $${paramIdx} OR u.last_name ILIKE $${paramIdx} OR u.email ILIKE $${paramIdx})`;
+      paramIdx++;
+    }
+
+    params.push(limit, skip);
+
+    const rows = await this.withdrawalRequestRepo.query(
+      `
+      SELECT
+        wr.id,
+        wr.status,
+        wr.withdrawal_amount,
+        wr.current_amount,
+        wr.currency,
+        wr.created_on,
+        wr.stripe_transfer_id,
+        wr.failure_reason,
+        u.id AS user_id,
+        u.first_name,
+        u.last_name,
+        u.email,
+        u.avatar,
+        u.stripe_account_status,
+        cp.id AS consultant_profile_id,
+        COALESCE(cp.commission_type, 'service') AS commission_type,
+        COALESCE(cp.consultant_profile_commission_percentage, 20) AS commission_percentage,
+        COALESCE(
+          (SELECT SUM(t.payment_amount)
+           FROM cp.transactions t
+           WHERE t.user_id = u.id AND t.service_type = 'SESSION_EARNING' AND t.transaction_type = 0),
+          0
+        ) AS total_revenue
+      FROM cp.withdrawal_requests wr
+      JOIN cp.users u ON u.id = wr.requested_user_id
+      LEFT JOIN cp.consultant_profiles cp ON cp.consultant_id = u.id
+      WHERE wr.withdrawal_type = 1
+        ${statusFilter}
+        ${searchFilter}
+      ORDER BY wr.created_on DESC
+      LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
+      `,
+      params,
+    );
+
+    const countRows = await this.withdrawalRequestRepo.query(
+      `
+      SELECT COUNT(*) AS total
+      FROM cp.withdrawal_requests wr
+      JOIN cp.users u ON u.id = wr.requested_user_id
+      WHERE wr.withdrawal_type = 1
+        ${statusFilter}
+        ${searchFilter}
+      `,
+      params.slice(0, params.length - 2),
+    );
+    const total = Number(countRows?.[0]?.total || 0);
+
+    const data = rows.map((row: any) => {
+      const totalRevenue = Number(row.total_revenue || 0);
+      const commissionPct = Number(row.commission_percentage || 20);
+      const adminCut = this.roundMoney((totalRevenue * commissionPct) / 100);
+      const netPayable = this.roundMoney(totalRevenue - adminCut);
+
+      return {
+        id: Number(row.id),
+        status: Number(row.status),
+        withdrawal_amount: Number(row.withdrawal_amount),
+        currency: row.currency || 'USD',
+        created_on: row.created_on,
+        stripe_transfer_id: row.stripe_transfer_id || null,
+        failure_reason: row.failure_reason || null,
+        consultant: {
+          user_id: Number(row.user_id),
+          first_name: row.first_name || '',
+          last_name: row.last_name || '',
+          email: row.email || '',
+          avatar: row.avatar || null,
+          stripe_account_status: row.stripe_account_status || 'not_connected',
+          consultant_profile_id: row.consultant_profile_id
+            ? Number(row.consultant_profile_id)
+            : null,
+        },
+        total_revenue: totalRevenue,
+        commission_percentage: commissionPct,
+        admin_cut: adminCut,
+        net_payable: netPayable,
+      };
+    });
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  // ─────────────────────────────────────────────
+  // ADMIN — CONSULTANT FINANCIAL HISTORY
+  // ─────────────────────────────────────────────
+
+  async getConsultantFinancialHistory(consultantUserId: number) {
+    const user = await this.userRepo.findOne({ where: { id: consultantUserId } });
+    if (!user) throw new NotFoundException('Consultant user not found');
+
+    const profile = await this.consultantProfileRepo.findOne({
+      where: { consultant_id: consultantUserId },
+    });
+
+    // Stats
+    const sessionCountRows = await this.userConsultationRepo.query(
+      `SELECT COUNT(*) AS total FROM cp.user_consultations WHERE consultant_id = $1 AND status = 6`,
+      [profile?.id],
+    );
+    const totalSessions = Number(sessionCountRows?.[0]?.total || 0);
+
+    const ratingRows = await this.feedbackRepo.query(
+      `SELECT COALESCE(AVG(rating), 0) AS avg FROM cp.consultation_feedbacks WHERE consultant_id = $1`,
+      [profile?.id],
+    );
+    const avgRating = Number(Number(ratingRows?.[0]?.avg || 0).toFixed(2));
+
+    const revenueRows = await this.transactionRepo.query(
+      `SELECT COALESCE(SUM(payment_amount), 0) AS total FROM cp.transactions WHERE user_id = $1 AND service_type = 'SESSION_EARNING' AND transaction_type = 0`,
+      [consultantUserId],
+    );
+    const totalRevenue = Number(revenueRows?.[0]?.total || 0);
+
+    // Transactions (most recent 20)
+    const transactions = await this.transactionRepo.query(
+      `
+      SELECT
+        t.id, t.created_on, t.payment_amount, t.currency, t.payment_mode, t.payment_id,
+        CASE
+          WHEN t.transaction_type = 0 THEN 'CREDIT'
+          ELSE 'DEBIT'
+        END AS direction
+      FROM cp.transactions t
+      WHERE t.user_id = $1
+        AND t.service_type IN ('SESSION_EARNING', 'SESSION_EARNING_WITHDRAWAL')
+      ORDER BY t.created_on DESC
+      LIMIT 20
+      `,
+      [consultantUserId],
+    );
+
+    // Withdrawal requests
+    const withdrawals = await this.withdrawalRequestRepo.find({
+      where: { requested_user_id: consultantUserId },
+      order: { created_on: 'DESC' },
+      take: 10,
+    });
+
+    // Bank account info from Stripe
+    let paymentMethods: any[] = [];
+    try {
+      if (user.stripe_account_id && user.stripe_account_status === 'verified') {
+        const status = await this.stripeConnectService.syncAccountStatus(consultantUserId);
+        if (status.bank_account) {
+          paymentMethods = [
+            {
+              type: 'bank_account',
+              label: 'Main Bank Account',
+              details: `${status.bank_account.bank_name} ···· ${status.bank_account.last4}`,
+              currency: status.bank_account.currency,
+            },
+          ];
+        }
+      }
+    } catch { /* non-fatal */ }
+
+    return {
+      consultant: {
+        id: user.id,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        email: user.email,
+        avatar: user.avatar,
+        current_position: user.current_position,
+        stripe_account_status: user.stripe_account_status || 'not_connected',
+      },
+      stats: {
+        total_sessions: totalSessions,
+        avg_rating: avgRating,
+        total_revenue: this.roundMoney(totalRevenue),
+      },
+      transactions: transactions.map((t: any) => ({
+        id: Number(t.id),
+        date: t.created_on,
+        amount: Number(t.payment_amount),
+        currency: t.currency || 'USD',
+        payment_mode: t.payment_mode || '--',
+        payment_id: t.payment_id || null,
+        direction: t.direction,
+        status: t.direction === 'CREDIT' ? 'COMPLETED' : 'PROCESSING',
+      })),
+      withdrawals: withdrawals.map((w) => ({
+        id: w.id,
+        date: w.created_on,
+        amount: Number(w.withdrawal_amount),
+        currency: w.currency || 'USD',
+        status: w.status,
+        stripe_transfer_id: w.stripe_transfer_id || null,
+      })),
+      payment_methods: paymentMethods,
     };
   }
 }

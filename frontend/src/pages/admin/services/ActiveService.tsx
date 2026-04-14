@@ -11,9 +11,7 @@ import {
     Pencil,
     Plus,
     Star,
-    Trash2,
     Users,
-    X,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
@@ -74,14 +72,11 @@ export default function ActiveService() {
     const [service, setService] = useState<MasterService | null>(null);
     const [loading, setLoading] = useState(true);
     const [loadingConsultants, setLoadingConsultants] = useState(true);
-    const [deleting, setDeleting] = useState(false);
     const [updatingConsultantAction, setUpdatingConsultantAction] = useState<{
         id: number;
         status: ConsultantServiceStatus;
     } | null>(null);
-    const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [pageError, setPageError] = useState<string | null>(null);
-    const [deleteError, setDeleteError] = useState<string | null>(null);
     const [consultantError, setConsultantError] = useState<string | null>(null);
     const [enrolledConsultants, setEnrolledConsultants] = useState<EnrolledConsultant[]>([]);
 
@@ -230,29 +225,6 @@ export default function ActiveService() {
         }
     };
 
-    const handleDeleteService = async () => {
-        if (!id) return;
-
-        try {
-            setDeleting(true);
-            setDeleteError(null);
-            const token = await getToken();
-            const endpoint = API_ENDPOINTS.admin.consultationServiceById.replace(':id', id);
-
-            await axios.delete(getApiUrl(endpoint), {
-                headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-            });
-
-            navigate('/admin/users', { replace: true });
-        } catch (err: any) {
-            console.error('Error deleting service:', err);
-            const message = err?.response?.data?.message;
-            setDeleteError(Array.isArray(message) ? message.join(', ') : message || 'Failed to delete this service.');
-        } finally {
-            setDeleting(false);
-        }
-    };
-
     const filteredConsultants = useMemo(() => {
         if (activeTab === 'All') return enrolledConsultants;
         if (activeTab === 'Requests') return enrolledConsultants.filter((item) => item.status === 'PENDING');
@@ -363,17 +335,6 @@ export default function ActiveService() {
                 <div className="flex items-center justify-between flex-wrap gap-3">
                     <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Active Service Brief</h1>
                     <div className="flex items-center space-x-3">
-                        <button
-                            onClick={() => {
-                                setDeleteError(null);
-                                setShowDeleteModal(true);
-                            }}
-                            className="flex items-center space-x-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors shadow-sm"
-                        >
-                            <Trash2 className="w-4 h-4" />
-                            <span>Delete Service</span>
-                        </button>
-
                         <button
                             onClick={() => navigate('/admin/services/add')}
                             className="flex items-center space-x-2 px-4 py-2 bg-[#009A6A] rounded-lg text-sm font-semibold text-white hover:bg-[#008259] transition-colors shadow-sm"
@@ -617,63 +578,6 @@ export default function ActiveService() {
                 </div>
             </main>
 
-            {showDeleteModal ? (
-                <div className="fixed inset-0 bg-black/45 flex items-center justify-center p-4" style={{ zIndex: 10000 }}>
-                    <div className="w-full max-w-105 bg-white rounded-2xl border border-slate-100 shadow-2xl overflow-hidden">
-                        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-                            <h3 className="text-[18px] font-bold text-slate-900">Delete Service</h3>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    if (!deleting) {
-                                        setDeleteError(null);
-                                        setShowDeleteModal(false);
-                                    }
-                                }}
-                                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                            >
-                                <X className="w-4 h-4" />
-                            </button>
-                        </div>
-
-                        <div className="px-5 py-5">
-                            <p className="text-sm text-slate-600 leading-relaxed">
-                                This will permanently delete <span className="font-semibold text-slate-900">{serviceName}</span>. This action cannot be undone.
-                            </p>
-
-                            {deleteError ? (
-                                <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600 font-medium">
-                                    {deleteError}
-                                </div>
-                            ) : null}
-
-                            <div className="mt-5 flex justify-end gap-2.5">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setDeleteError(null);
-                                        setShowDeleteModal(false);
-                                    }}
-                                    disabled={deleting}
-                                    className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50"
-                                >
-                                    Cancel
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={handleDeleteService}
-                                    disabled={deleting}
-                                    className="px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 disabled:opacity-50 inline-flex items-center gap-2"
-                                >
-                                    {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                                    {deleting ? 'Deleting...' : 'Delete Service'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            ) : null}
         </div>
     );
 }

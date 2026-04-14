@@ -22,8 +22,10 @@ import { RankingController } from './controllers/ranking.controller';
 import { InterviewController } from './controllers/interview.controller';
 import { AnalyticsController } from './controllers/analytics.controller';
 import { ResourcesAuthorController } from './controllers/resources-author.controller';
+import { AdminArticlesController } from './controllers/admin-articles.controller';
 
 import { UsersModule } from '../users/users.module';
+import { NotificationModule } from '../notifications/notification.module';
 import { Job } from '../my-jobs/entities/job.entity';
 import { User } from '../users/entities/user.entity';
 
@@ -43,10 +45,12 @@ import { User } from '../users/entities/user.entity';
       User,
     ]),
     UsersModule,
+    NotificationModule,
   ],
   controllers: [
     AuthorController,
     ArticleController,
+    AdminArticlesController,
     RankingController,
     InterviewController,
     AnalyticsController,

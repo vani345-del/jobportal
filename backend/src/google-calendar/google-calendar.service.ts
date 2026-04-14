@@ -534,4 +534,176 @@ export class GoogleCalendarService {
     );
     return null;
   }
+
+  private async updateMeetingWithRefreshToken(
+    refreshToken: string,
+    params: {
+      eventId: string;
+      scheduledAt: Date;
+      durationMin: number;
+      timeZone?: string;
+    },
+  ): Promise<void> {
+    const oauth2Client = await this.buildOAuthClient();
+    oauth2Client.setCredentials({ refresh_token: refreshToken });
+
+    const calendar: calendar_v3.Calendar = google.calendar({
+      version: 'v3',
+      auth: oauth2Client,
+    });
+
+    const startTime = new Date(params.scheduledAt);
+    const endTime = new Date(startTime.getTime() + params.durationMin * 60 * 1000);
+    const timeZone = params.timeZone || 'UTC';
+
+    await calendar.events.patch({
+      calendarId: 'primary',
+      eventId: params.eventId,
+      requestBody: {
+        start: { dateTime: startTime.toISOString(), timeZone },
+        end: { dateTime: endTime.toISOString(), timeZone },
+      },
+      sendUpdates: 'all',
+    });
+  }
+
+  private async deleteMeetingWithRefreshToken(
+    refreshToken: string,
+    eventId: string,
+  ): Promise<void> {
+    const oauth2Client = await this.buildOAuthClient();
+    oauth2Client.setCredentials({ refresh_token: refreshToken });
+
+    const calendar: calendar_v3.Calendar = google.calendar({
+      version: 'v3',
+      auth: oauth2Client,
+    });
+
+    await calendar.events.delete({
+      calendarId: 'primary',
+      eventId,
+      sendUpdates: 'all',
+    });
+  }
+
+  async updateCalendarEventForBooking(params: {
+    consultantUserId: number;
+    eventId: string;
+    scheduledAt: Date;
+    durationMin: number;
+    timeZone?: string;
+  }): Promise<void> {
+    const adminRefreshToken = await this.getAdminRefreshToken();
+    const consultantRefreshToken = await this.getConsultantRefreshToken(
+      params.consultantUserId,
+    );
+    const meetingMode = await this.getMeetingMode();
+
+    const tokenAttempts: Array<{ source: 'admin' | 'consultant'; token: string | null }> =
+      meetingMode === 'admin'
+        ? [
+            { source: 'admin', token: adminRefreshToken },
+            { source: 'consultant', token: consultantRefreshToken },
+          ]
+        : [
+            { source: 'consultant', token: consultantRefreshToken },
+            { source: 'admin', token: adminRefreshToken },
+          ];
+
+    for (const attempt of tokenAttempts) {
+      if (!attempt.token) {
+        continue;
+      }
+
+      try {
+        await this.updateMeetingWithRefreshToken(attempt.token, params);
+        this.logger.debug(
+          `Google Calendar event ${params.eventId} updated via ${attempt.source} token.`,
+        );
+        return;
+      } catch (err: any) {
+        this.logger.error(
+          `Failed to update Google Calendar event ${params.eventId} via ${attempt.source} token: ${err?.message}`,
+        );
+
+        if (err?.code === 401 || err?.status === 401) {
+          if (attempt.source === 'admin') {
+            await this.setAdminRefreshToken(null);
+          } else {
+            await this.dataSource.query(
+              `UPDATE cp.consultant_profiles SET google_refresh_token = NULL, updated_on = NOW() WHERE consultant_id = $1`,
+              [params.consultantUserId],
+            );
+          }
+        }
+      }
+    }
+
+    this.logger.warn(
+      `Could not update Google Calendar event ${params.eventId}. No valid token available.`,
+    );
+  }
+
+  async deleteCalendarEventForBooking(params: {
+    consultantUserId: number;
+    eventId: string;
+  }): Promise<void> {
+    const adminRefreshToken = await this.getAdminRefreshToken();
+    const consultantRefreshToken = await this.getConsultantRefreshToken(
+      params.consultantUserId,
+    );
+    const meetingMode = await this.getMeetingMode();
+
+    const tokenAttempts: Array<{ source: 'admin' | 'consultant'; token: string | null }> =
+      meetingMode === 'admin'
+        ? [
+            { source: 'admin', token: adminRefreshToken },
+            { source: 'consultant', token: consultantRefreshToken },
+          ]
+        : [
+            { source: 'consultant', token: consultantRefreshToken },
+            { source: 'admin', token: adminRefreshToken },
+          ];
+
+    for (const attempt of tokenAttempts) {
+      if (!attempt.token) {
+        continue;
+      }
+
+      try {
+        await this.deleteMeetingWithRefreshToken(attempt.token, params.eventId);
+        this.logger.debug(
+          `Google Calendar event ${params.eventId} deleted via ${attempt.source} token.`,
+        );
+        return;
+      } catch (err: any) {
+        // 410 Gone means event was already deleted — treat as success
+        if (err?.code === 410 || err?.status === 410) {
+          this.logger.debug(
+            `Google Calendar event ${params.eventId} was already deleted (410).`,
+          );
+          return;
+        }
+
+        this.logger.error(
+          `Failed to delete Google Calendar event ${params.eventId} via ${attempt.source} token: ${err?.message}`,
+        );
+
+        if (err?.code === 401 || err?.status === 401) {
+          if (attempt.source === 'admin') {
+            await this.setAdminRefreshToken(null);
+          } else {
+            await this.dataSource.query(
+              `UPDATE cp.consultant_profiles SET google_refresh_token = NULL, updated_on = NOW() WHERE consultant_id = $1`,
+              [params.consultantUserId],
+            );
+          }
+        }
+      }
+    }
+
+    this.logger.warn(
+      `Could not delete Google Calendar event ${params.eventId}. No valid token available.`,
+    );
+  }
 }

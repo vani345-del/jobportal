@@ -22,6 +22,9 @@ const STATUS_BADGE: Record<string, string> = {
   published: 'bg-green-100 text-green-700',
   draft: 'bg-gray-100  text-gray-500',
   archived: 'bg-red-100   text-red-600',
+  in_review: 'bg-amber-100 text-amber-700',
+  approved: 'bg-emerald-100 text-emerald-700',
+  rejected: 'bg-rose-100 text-rose-700',
 };
 
 function fmtNum(n: number | undefined | null) {
@@ -34,6 +37,14 @@ function fmtNum(n: number | undefined | null) {
 function getEditUrl(post: Post) {
   if (post.postType === 'ranking') return `/author/resources/rankings/edit/${post.id}`;
   return `/author/resources/posts/edit/${post.id}`;
+}
+
+function getDisplayStatus(post: Post) {
+  const reviewStatus = String(post.reviewStatus || 'none').toLowerCase();
+  if (reviewStatus === 'in_review') return 'in_review';
+  if (reviewStatus === 'approved') return 'approved';
+  if (reviewStatus === 'rejected') return 'rejected';
+  return String(post.status || 'draft').toLowerCase();
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -200,6 +211,9 @@ export default function ContentLibrary() {
                 <option value="published">Published</option>
                 <option value="draft">Draft</option>
                 <option value="archived">Archived</option>
+                <option value="in_review">In Review</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
               </select>
               <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
             </div>
@@ -307,8 +321,8 @@ export default function ContentLibrary() {
                   </span>
 
                   {/* Status */}
-                  <span className={`inline-block text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide w-fit ${STATUS_BADGE[post.status?.toLowerCase()] ?? 'bg-gray-100 text-gray-500'}`}>
-                    {post.status?.toLowerCase()}
+                  <span className={`inline-block text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide w-fit ${STATUS_BADGE[getDisplayStatus(post)] ?? 'bg-gray-100 text-gray-500'}`}>
+                    {getDisplayStatus(post).replace('_', ' ')}
                   </span>
 
                   {/* Action */}

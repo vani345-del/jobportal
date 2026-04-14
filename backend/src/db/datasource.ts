@@ -48,6 +48,7 @@ import { ReportJob } from '../report-job/entities/report-job.entity';
 import { ConfigKey } from '../config/entities/config-key.entity';
 import { Transaction } from '../billing/entities/transaction.entity';
 import { ConsultantApplication } from '../users/entities/consultant-application.entity';
+import { ProfileRequest } from '../users/entities/profile-request.entity';
 import { ServiceCategory } from '../consultation/entities/service-category.entity';
 import { ConsultationService as MasterConsultationService } from '../consultation/entities/consultation-service.entity';
 import { ConsultantProfile } from '../consultation/entities/consultant-profile.entity';
@@ -57,6 +58,7 @@ import { UserConsultation } from '../consultation/entities/user-consultation.ent
 import { ConsultationFeedback } from '../consultation/entities/consultation-feedback.entity';
 import { RefundRequest } from '../consultation/entities/refund-request.entity';
 import { WithdrawalRequest } from '../consultation/entities/withdrawal-request.entity';
+import { Notification } from '../notifications/entities/notification.entity';
 
 config();
 
@@ -135,6 +137,7 @@ export const connectionSource = new DataSource({
     ConfigKey,
     Transaction,
     ConsultantApplication,
+    ProfileRequest,
     ServiceCategory,
     MasterConsultationService,
     ConsultantProfile,
@@ -144,6 +147,7 @@ export const connectionSource = new DataSource({
     ConsultationFeedback,
     RefundRequest,
     WithdrawalRequest,
+    Notification,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development

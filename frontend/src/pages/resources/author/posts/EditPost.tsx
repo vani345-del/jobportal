@@ -8,6 +8,7 @@ import type { Post } from '../../services/resourceService';
 import { Home, ChevronRight, Loader } from 'lucide-react';
 import EditorSidebar, { type SidebarData, type SubscriptionPlan } from '../../../../components/common/EditorSidebar';
 import ArticleRichEditor from '../../../../components/common/ArticleRichEditor';
+import ArticleReviewSubmissionModal from '../../../../components/common/ArticleReviewSubmissionModal';
 import { useToast } from '../../../../context/ToastContext';
 
 /** Strip custom editor UI artifacts (old contentEditable toolbar chrome) before loading into TinyMCE */
@@ -54,7 +55,11 @@ export default function EditPost() {
   const [saving, setSaving] = useState(false);
   const [savingAction, setSavingAction] = useState<'publish' | 'draft' | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [showReviewModal, setShowReviewModal] = useState(false);
   const [error, setError] = useState('');
+
+  const normalizedReviewStatus = String(post?.reviewStatus || 'none').toLowerCase();
+  const isReviewLocked = normalizedReviewStatus === 'in_review' || normalizedReviewStatus === 'rejected';
 
   // TinyMCE editor — initial HTML (set once when post loads)
   const [initialHtml, setInitialHtml] = useState('');
@@ -132,6 +137,7 @@ export default function EditPost() {
     tagSlugs: tags,
     thumbnailUrl,
     status: (post?.status || 'draft') as any,
+    reviewStatus: (post?.reviewStatus || 'none') as any,
     enableComments,
     subscriptionPlan,
   };
@@ -179,6 +185,13 @@ export default function EditPost() {
 
   // ── Save / Publish ───────────────────────────────────────────────────────
   const handleSave = async (status: 'draft' | 'published') => {
+    if (isReviewLocked) {
+      const message = 'This article is read-only while review is pending or rejected.';
+      setError(message);
+      showToast(message, 'error');
+      return;
+    }
+
     if (!title.trim()) { setError('Title is required'); return; }
     const token = await getToken();
     if (!token || !postId) return;
@@ -197,7 +210,7 @@ export default function EditPost() {
         tagSlugs: tags,
       }, token);
       if (status === 'published') {
-        showToast('Post published successfully!', 'success');
+        showToast('Article submitted for admin review.', 'success');
       } else {
         showToast('Draft saved successfully!', 'success');
       }
@@ -225,7 +238,23 @@ export default function EditPost() {
   }
 
   const postTypeLabel = POST_TYPE_LABEL[post?.postType ?? 'article'] ?? 'Edit Post';
-  const isPublished = post?.status?.toLowerCase() === 'published';
+  const statusBadgeConfig = (() => {
+    if (normalizedReviewStatus === 'in_review') {
+      return { label: 'In Review', className: 'bg-amber-100 text-amber-700' };
+    }
+
+    if (normalizedReviewStatus === 'rejected') {
+      return { label: 'Rejected', className: 'bg-rose-100 text-rose-700' };
+    }
+
+    if (normalizedReviewStatus === 'approved') {
+      return { label: 'Approved', className: 'bg-emerald-100 text-emerald-700' };
+    }
+
+    return post?.status?.toLowerCase() === 'published'
+      ? { label: 'Published', className: 'bg-green-100 text-green-700' }
+      : { label: 'Draft', className: 'bg-yellow-100 text-yellow-700' };
+  })();
 
   // ── Loading state ────────────────────────────────────────────────────────
   if (loading) {
@@ -273,11 +302,15 @@ export default function EditPost() {
         <div className="mb-6">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{postTypeLabel}</h1>
-            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${isPublished ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
-              {isPublished ? 'Published' : 'Draft'}
+            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusBadgeConfig.className}`}>
+              {statusBadgeConfig.label}
             </span>
           </div>
-          <p className="text-sm text-gray-500 mt-0.5">Update your content and republish when ready</p>
+          <p className="text-sm text-gray-500 mt-0.5">
+            {isReviewLocked
+              ? 'This article is currently read-only until moderation status changes.'
+              : 'Update your content and submit for publishing when ready.'}
+          </p>
         </div>
 
         {error && (
@@ -295,6 +328,7 @@ export default function EditPost() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Post title…"
+                disabled={isReviewLocked}
                 className="w-full text-2xl font-bold text-gray-900 placeholder-gray-300 focus:outline-none bg-transparent"
               />
             </div>
@@ -306,6 +340,7 @@ export default function EditPost() {
                 initialValue={initialHtml}
                 onChange={setContentHtml}
                 articleTitle={title}
+                disabled={isReviewLocked}
               />
             </div>
           </div>
@@ -320,8 +355,9 @@ export default function EditPost() {
               isEditing={true}
               postType="article"
               categories={CATEGORIES}
+              reviewLocked={isReviewLocked}
               onChange={handleSidebarChange}
-              onPublish={() => handleSave('published')}
+              onPublish={() => setShowReviewModal(true)}
               onSaveDraft={() => handleSave('draft')}
               onFileChange={handleFileChange}
             />
@@ -329,6 +365,18 @@ export default function EditPost() {
 
         </div>
       </div>
+
+      <ArticleReviewSubmissionModal
+        open={showReviewModal}
+        loading={savingAction === 'publish' && saving}
+        onClose={() => {
+          if (!saving) setShowReviewModal(false);
+        }}
+        onConfirm={() => {
+          setShowReviewModal(false);
+          void handleSave('published');
+        }}
+      />
 
       {/* end */}
     </div>

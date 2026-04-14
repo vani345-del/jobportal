@@ -29,6 +29,8 @@ import { getBullConfig } from './config/bull.config';
 import { AdminModule } from './admin/admin.module';
 import { ConsultationModule } from './consultation/consultation.module';
 import { GoogleCalendarModule } from './google-calendar/google-calendar.module';
+import { NotificationModule } from './notifications/notification.module';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 
 const isJobQueueEnabled =
   process.env.ENABLE_SCHEDULER === 'true' &&
@@ -39,6 +41,7 @@ const isJobQueueEnabled =
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    EventEmitterModule.forRoot({ wildcard: false, global: true }),
     TypeOrmModule.forRoot(connectionSource.options),
     ThrottlerModule.forRoot([{
       ttl: 60000, // 1 minute
@@ -70,6 +73,7 @@ const isJobQueueEnabled =
     AdminModule,
     ConsultationModule,
     GoogleCalendarModule,
+    NotificationModule,
   ],
   controllers: [AppController],
   providers: [AppService],

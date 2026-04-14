@@ -106,6 +106,12 @@ export class User {
     @Column({ type: 'text', nullable: true })
     about: string;
 
+    @Column({ type: 'varchar', length: 100, nullable: true })
+    stripe_account_id: string | null;
+
+    @Column({ type: 'varchar', length: 30, default: 'not_connected' })
+    stripe_account_status: string;
+
     @CreateDateColumn()
     created_at: Date;
 

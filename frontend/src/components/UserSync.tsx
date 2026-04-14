@@ -15,6 +15,7 @@ interface SyncResponse {
         subscription: string;
         onboardingCompleted: boolean;
         applicationStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+        applicationProfileType?: 1 | 2 | 3 | null;
     };
     isNewUser: boolean;
     token: string;
@@ -98,6 +99,7 @@ export default function UserSync() {
                             subscription: userData.subscription,
                             onboardingCompleted: userData.onboardingCompleted,
                             applicationStatus: userData.applicationStatus ?? null,
+                            applicationProfileType: userData.applicationProfileType ?? null,
                         }));
                     }
 
@@ -107,6 +109,9 @@ export default function UserSync() {
                     if (userData) {
                         localStorage.setItem('onboardingCompleted', String(userData.onboardingCompleted));
                         if (userData.role) localStorage.setItem('userRole', userData.role); // Conditional set for role
+                        if (userData.applicationProfileType) {
+                            localStorage.setItem('selectedProfileType', String(userData.applicationProfileType));
+                        }
                     } else if (isNewUser) { // Handle case where isNewUser is true but userData might be null/undefined
                         localStorage.setItem('onboardingCompleted', 'false');
                     }
@@ -114,42 +119,66 @@ export default function UserSync() {
 
                     // Check if we should redirect to onboarding
                     const isOnboardingRoute = location.pathname.startsWith('/onboarding');
-                    const isConsultantSignupRoute = location.pathname.startsWith('/signup/consultant');
+                    const isProfileRequestRoute =
+                        location.pathname.startsWith('/profile/register')
+                        || location.pathname.startsWith('/profile/info');
                     const isPendingVerificationRoute = location.pathname === '/pending-verification';
                     const isDashboardRoute = location.pathname === '/dashboard';
-                    const isConsultantDashboardRoute = location.pathname.startsWith('/consultant/profile');
                     const isConsultationRoute = location.pathname.startsWith('/consultation');
-                    const isConsultantRole = userData?.role === 'consultant';
+                    const normalizedRole = String(userData?.role || '').toLowerCase();
+                    const roleDashboardMap: Record<string, string> = {
+                        consultant: '/consultant/profile/dashboard',
+                        author: '/author/resources/dashboard',
+                        recruiter: '/recruiter/dashboard',
+                    };
+                    const roleRoutePrefixMap: Record<string, string> = {
+                        consultant: '/consultant/profile',
+                        author: '/author/resources',
+                        recruiter: '/recruiter',
+                    };
+                    const roleDashboardPath = roleDashboardMap[normalizedRole] || '';
+                    const roleRoutePrefix = roleRoutePrefixMap[normalizedRole] || roleDashboardPath;
+                    const isRoleDashboardRoute = roleRoutePrefix
+                        ? location.pathname.startsWith(roleRoutePrefix)
+                        : false;
+
                     const hasPendingApplication = userData?.applicationStatus === 'PENDING';
-                    const isApprovedConsultant =
-                        isConsultantRole &&
+                    const hasProfileRequestStatus =
+                        userData?.applicationStatus === 'PENDING'
+                        || userData?.applicationStatus === 'APPROVED'
+                        || userData?.applicationStatus === 'REJECTED';
+                    const isApprovedRoleUser =
+                        Boolean(roleDashboardPath) &&
                         (
                             userData?.applicationStatus === 'APPROVED'
                             || userData?.applicationStatus == null
                         );
                     const needsOnboarding = userData
-                        ? userData.onboardingCompleted !== true && !isConsultantRole
+                        ? userData.onboardingCompleted !== true
+                            && !Boolean(roleDashboardPath)
+                            && !hasProfileRequestStatus
                         : Boolean(isNewUser);
 
-                    if (isApprovedConsultant && !isConsultantDashboardRoute && !isConsultationRoute) {
-                        // Admin-invited or approved consultant: send straight to consultant dashboard
-                        console.log('[UserSync] Approved consultant — redirecting to consultant dashboard');
+                    const shouldSkipAutoRedirect = normalizedRole === 'consultant' && isConsultationRoute;
+
+                    if (isApprovedRoleUser && !isRoleDashboardRoute && !shouldSkipAutoRedirect) {
+                        // Admin-approved role users should land on their role dashboard.
+                        console.log('[UserSync] Approved role user — redirecting to role dashboard');
                         localStorage.removeItem('consultant_invite_token'); // clean up
-                        navigate('/consultant/profile/dashboard', { replace: true });
+                        navigate(roleDashboardPath, { replace: true });
                     } else if (
                         needsOnboarding &&
                         !hasPendingApplication &&
                         !isOnboardingRoute &&
-                        !isConsultantSignupRoute &&
+                        !isProfileRequestRoute &&
                         !isPendingVerificationRoute
                     ) {
                         console.log('[UserSync] Redirecting to onboarding step 1');
                         navigate('/onboarding/step-1', { replace: true });
                     } else if (
                         hasPendingApplication &&
-                        userData?.role !== 'consultant' &&
                         !isPendingVerificationRoute &&
-                        !isConsultantSignupRoute &&
+                        !isProfileRequestRoute &&
                         !isDashboardRoute
                     ) {
                         console.log('[UserSync] Redirecting to pending-verification');

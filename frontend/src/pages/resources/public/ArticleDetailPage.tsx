@@ -578,7 +578,7 @@ export default function ArticleDetailPage() {
               <Clock size={13} className="text-panda-green" /> {article.readTimeMinutes || 5} mins Read
             </span>
             <span className="text-xs font-semibold text-[#666257]">
-              {formatUtcToLocal(article.publishedAt, { format: 'MMM D, YYYY', fallback: 'Feb 13, 2025' })}
+              {formatUtcToLocal(article.publishedAt, { format: 'MMM D, YYYY, hh:mm A', fallback: 'Feb 13, 2025, 09:00 AM' })}
             </span>
           </div>
         </div>

@@ -1,13 +1,25 @@
-import { Controller, Post, UseGuards, Req, Patch, Body } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { createClerkClient } from '@clerk/clerk-sdk-node';
 import { UsersService } from '../users/users.service';
 import { ClerkAuthGuard } from './guards/clerk-auth.guard';
-import { ConsultantApplication, ConsultantApplicationStatus } from '../users/entities/consultant-application.entity';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/entities/role.entity';
+import {
+  ProfileRequest,
+  ProfileRequestStatus,
+  ProfileType,
+} from '../users/entities/profile-request.entity';
 
 @Controller('auth')
 export class AuthController {
@@ -16,8 +28,8 @@ export class AuthController {
   constructor(
     private usersService: UsersService,
     private configService: ConfigService,
-    @InjectRepository(ConsultantApplication)
-    private consultantRepo: Repository<ConsultantApplication>,
+    @InjectRepository(ProfileRequest)
+    private profileRequestRepo: Repository<ProfileRequest>,
     @InjectRepository(User)
     private userRepo: Repository<User>,
     @InjectRepository(Role)
@@ -65,6 +77,120 @@ export class AuthController {
     return {
       is_google: providers.some((provider) => provider.includes('google')),
       is_linkedin: providers.some((provider) => provider.includes('linkedin')),
+    };
+  }
+
+  private normalizeText(value: any): string | null {
+    if (typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+
+  private normalizePreviousWorks(value: any): string[] | null {
+    if (Array.isArray(value)) {
+      const normalized = value
+        .map((entry) => this.normalizeText(entry))
+        .filter((entry): entry is string => Boolean(entry));
+      return normalized.length > 0 ? normalized : null;
+    }
+
+    const parsed = this.normalizeText(value);
+    if (!parsed) return null;
+
+    const normalized = parsed
+      .split(/[\n,]/)
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+
+    return normalized.length > 0 ? normalized : null;
+  }
+
+  private resolveProfileType(rawProfileType: any): ProfileType {
+    const numeric = Number(rawProfileType);
+
+    if (numeric === ProfileType.CONSULTANT) return ProfileType.CONSULTANT;
+    if (numeric === ProfileType.AUTHOR) return ProfileType.AUTHOR;
+    if (numeric === ProfileType.RECRUITER) return ProfileType.RECRUITER;
+
+    throw new BadRequestException('profileType must be 1 (Consultant), 2 (Author), or 3 (Recruiter).');
+  }
+
+  private buildProfileRequestPayload(
+    body: any,
+    profileType: ProfileType,
+  ): Partial<ProfileRequest> {
+    // Keep legacy aliases to avoid breaking old payloads while transitioning to unified field names.
+    const resume = this.normalizeText(body?.resume ?? body?.cv ?? body?.credentials);
+    const workingCompany = this.normalizeText(
+      body?.workingCompany ?? body?.working_company ?? body?.companyName,
+    );
+    const currentRoleName = this.normalizeText(
+      body?.currentRoleName
+        ?? body?.current_role_name
+        ?? body?.currentPosition
+        ?? body?.current_position,
+    );
+    const previousWorks = this.normalizePreviousWorks(
+      body?.previousWorks ?? body?.previous_works,
+    );
+    const experience = this.normalizeText(body?.experience);
+    const linkedinUrl = this.normalizeText(body?.linkedinUrl ?? body?.linkedin_url);
+    const portfolioUrl = this.normalizeText(body?.portfolioUrl ?? body?.portfolio_url);
+
+    return {
+      profile_type: profileType,
+      resume,
+      working_company: workingCompany,
+      current_role_name: currentRoleName,
+      previous_works: previousWorks,
+      experience,
+      linkedin_url: linkedinUrl,
+      portfolio_url: portfolioUrl,
+    };
+  }
+
+  private async submitProfileRequest(
+    userId: number,
+    body: any,
+    profileType: ProfileType,
+  ) {
+    const payload = this.buildProfileRequestPayload(body, profileType);
+
+    // Keep consultant flow behavior where application paths mark onboarding as complete.
+    await this.userRepo.update({ id: userId }, { onboarding_completed: true });
+
+    const existingPending = await this.profileRequestRepo.findOne({
+      where: {
+        user_id: userId,
+        profile_type: profileType,
+        status: ProfileRequestStatus.PENDING,
+      },
+      order: { created_at: 'DESC' },
+    });
+
+    if (existingPending) {
+      Object.assign(existingPending, payload);
+      existingPending.status = ProfileRequestStatus.PENDING;
+      const savedExisting = await this.profileRequestRepo.save(existingPending);
+
+      return {
+        success: true,
+        status: savedExisting.status,
+        applicationId: savedExisting.id,
+      };
+    }
+
+    const request = this.profileRequestRepo.create({
+      user_id: userId,
+      status: ProfileRequestStatus.PENDING,
+      ...payload,
+    });
+    const saved = await this.profileRequestRepo.save(request);
+
+    return {
+      success: true,
+      status: saved.status,
+      applicationId: saved.id,
     };
   }
 
@@ -186,19 +312,27 @@ export class AuthController {
             user.role = consultantRole;
             user.onboarding_completed = true;
           }
-          const existingApp = await this.consultantRepo.findOne({ where: { user_id: user.id } });
-          if (existingApp) {
-            await this.consultantRepo.update(existingApp.id, {
-              status: ConsultantApplicationStatus.APPROVED,
+          const existingRequest = await this.profileRequestRepo.findOne({
+            where: {
+              user_id: user.id,
+              profile_type: ProfileType.CONSULTANT,
+            },
+            order: { created_at: 'DESC' },
+          });
+
+          if (existingRequest) {
+            await this.profileRequestRepo.update(existingRequest.id, {
+              status: ProfileRequestStatus.APPROVED,
               admin_remarks: 'Auto-approved via admin invite',
             });
           } else {
-            const app = this.consultantRepo.create({
+            const app = this.profileRequestRepo.create({
               user_id: user.id,
-              status: ConsultantApplicationStatus.APPROVED,
+              profile_type: ProfileType.CONSULTANT,
+              status: ProfileRequestStatus.APPROVED,
               admin_remarks: 'Auto-approved via admin invite',
             });
-            await this.consultantRepo.save(app);
+            await this.profileRequestRepo.save(app);
           }
           // Clean up invite token from semantics — remove from localStorage client-side
           console.log('[AuthController] Admin invite detected — user fast-tracked as consultant');
@@ -217,7 +351,7 @@ export class AuthController {
         user.subscriptions?.find((s) => s.status === 'active')?.subscription
           ?.name || 'free';
 
-      const latestApp = await this.consultantRepo.findOne({
+      const latestRequest = await this.profileRequestRepo.findOne({
         where: { user_id: user.id },
         order: { created_at: 'DESC' },
       });
@@ -228,7 +362,8 @@ export class AuthController {
           role: user.role?.name || 'job seeker',
           subscription: activeSub,
           onboardingCompleted: user.onboarding_completed,
-          applicationStatus: latestApp?.status ?? null,
+          applicationStatus: latestRequest?.status ?? null,
+          applicationProfileType: latestRequest?.profile_type ?? null,
         },
         isNewUser,
         token: req.headers.authorization?.split(' ')[1] || '',
@@ -315,88 +450,32 @@ export class AuthController {
       throw new Error('User not found');
     }
 
-    const normalizeText = (value: any): string | null => {
-      if (typeof value !== 'string') return null;
-      const trimmed = value.trim();
-      return trimmed.length > 0 ? trimmed : null;
-    };
-
-    const parsePositiveInt = (value: any): number | null => {
-      if (value === null || value === undefined || value === '') return null;
-      const numeric = Number(value);
-      if (!Number.isInteger(numeric) || numeric <= 0) return null;
-      return numeric;
-    };
-
-    const companyName = normalizeText(body.companyName);
-    const industryName = normalizeText(body.industry);
-    const requestedIndustryId = parsePositiveInt(body.industryId ?? body.industry_id);
-    const experience = normalizeText(body.experience);
-    const credentials = normalizeText(body.credentials);
-    const linkedinUrl = normalizeText(body.linkedinUrl);
-    const portfolioUrl = normalizeText(body.portfolioUrl);
-    const location = normalizeText(body.location);
-    const city = normalizeText(body.city);
-    const state = normalizeText(body.state);
-    const country = normalizeText(body.country);
-
-    let resolvedIndustryId = requestedIndustryId;
-    if (!resolvedIndustryId && industryName) {
-      const [match] = await this.userRepo.query(
-        `SELECT id FROM md.industries WHERE LOWER(name) = LOWER($1) LIMIT 1`,
-        [industryName],
-      );
-
-      if (match?.id) {
-        resolvedIndustryId = Number(match.id);
-      }
-    }
-
     const clientTimeZone = this.extractClientTimeZone(req, body);
-
-    // Update user profile with consultant info
-    const profileUpdate: Record<string, any> = {
-      onboarding_completed: true,
-    };
-    if (linkedinUrl) profileUpdate.linkedin_url = linkedinUrl;
-    if (companyName) profileUpdate.current_company = companyName;
-    if (location) profileUpdate.location = location;
-    if (city) profileUpdate.city = city;
-    if (state) profileUpdate.state = state;
-    if (country) profileUpdate.country = country;
-    if (resolvedIndustryId) profileUpdate.industry_id = resolvedIndustryId;
-    await this.userRepo.update({ id: user.id }, profileUpdate);
-
     if (clientTimeZone) {
       await this.usersService.saveUserTimeZoneById(user.id, clientTimeZone);
     }
 
-    // Return existing pending application if already submitted
-    const existing = await this.consultantRepo.findOne({
-      where: { user_id: user.id, status: ConsultantApplicationStatus.PENDING },
-    });
-    if (existing) {
-      if (experience) existing.experience = experience;
-      if (credentials) existing.credentials = credentials;
-      if (linkedinUrl) existing.linkedin_url = linkedinUrl;
-      if (portfolioUrl) existing.portfolio_url = portfolioUrl;
-      await this.consultantRepo.save(existing);
-      return { success: true, status: existing.status, applicationId: existing.id };
+    return this.submitProfileRequest(user.id, body, ProfileType.CONSULTANT);
+  }
+
+  @Post('profile-requests/apply')
+  @UseGuards(ClerkAuthGuard)
+  async applyProfileRequest(@Req() req: any, @Body() body: any) {
+    const clerkId = req.user.sub || req.user.id;
+    const user = await this.usersService.findByClerkId(clerkId);
+    if (!user) {
+      throw new Error('User not found');
     }
 
-    // Correct field mapping:
-    // credentials = certification/proof text (for admin verification)
-    // company name is stored in cp.users.current_company
-    const app = this.consultantRepo.create({
-      user_id: user.id,
-      experience,
-      credentials,
-      linkedin_url: linkedinUrl,
-      portfolio_url: portfolioUrl,
-      status: ConsultantApplicationStatus.PENDING,
-    });
-    const saved = await this.consultantRepo.save(app);
+    const profileType = this.resolveProfileType(
+      body?.profileType ?? body?.profile_type,
+    );
 
-    return { success: true, status: saved.status, applicationId: saved.id };
+    const clientTimeZone = this.extractClientTimeZone(req, body);
+    if (clientTimeZone) {
+      await this.usersService.saveUserTimeZoneById(user.id, clientTimeZone);
+    }
+
+    return this.submitProfileRequest(user.id, body, profileType);
   }
 }
