@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+﻿import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { useEffect, useRef, useState } from 'react';
 import headpanda from '../../assets/homepage/headpanda.png';
@@ -182,7 +182,7 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                             <img src={headpanda} alt="Panda" className="w-full h-auto drop-shadow-md" />
                                         </div>
                                         <div className="absolute top-6 left-1/2 -translate-x-1/2 bg-white text-[#2563EB] text-[10px] font-bold px-3 py-0.5 rounded-full shadow-md z-40 flex items-center gap-1 border border-blue-50">
-                                            <span className="text-yellow-400">🔥</span> Most Popular
+                                            Most Popular
                                         </div>
                                         <div className="bg-[#2563EB] rounded-[20px] p-4 shadow-2xl flex flex-col items-center text-center w-full min-h-[340px] border border-[#2563EB] text-white relative overflow-hidden">
                                             <h3 className="text-lg font-bold mb-2 relative z-10">Basic</h3>
@@ -246,67 +246,67 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
     }
 
     return (
-        <section className={`w-full relative ${compact ? 'pt-4 md:pt-6' : 'pt-10 md:pt-12 lg:pt-16 xl:pt-20 2xl:pt-36'} pb-0 overflow-visible`} style={{ background: 'linear-gradient(360deg, #FFFFFF 0%, #B3EBFA 100%)' }}>
+        <section className={`w-full relative ${compact ? 'pt-4 md:pt-6' : 'pt-10 md:pt-12 lg:pt-16 xl:pt-20'} pb-0 overflow-visible`} style={{ background: 'linear-gradient(360deg, #FFFFFF 0%, #B3EBFA 100%)' }}>
             {/* Background Grass */}
-            <div className="absolute bottom-0 left-0 right-0 w-full h-[50px] md:h-[80px] lg:h-[100px] xl:h-[120px] 2xl:h-[220px] z-40 pointer-events-none">
+            <div className="absolute bottom-0 left-0 right-0 w-full h-[50px] md:h-[80px] lg:h-[100px] xl:h-[120px] z-40 pointer-events-none">
                 <img src={grass} alt="Grass Field" className="w-full h-full object-cover object-top" />
             </div>
 
-            <div className="container-responsive mx-auto max-w-[1000px] lg:max-w-[1100px] xl:max-w-[1200px] 2xl:max-w-[2000px] relative z-20 flex flex-col items-center pb-4 lg:pb-5 xl:pb-6 2xl:pb-8">
+            <div className="container-responsive mx-auto max-w-[1000px] lg:max-w-[1100px] xl:max-w-[1200px] relative z-20 flex flex-col items-center pb-4 lg:pb-5 xl:pb-6">
 
                 {/* Heading */}
-                <h2 className="font-semibold tracking-[-0.01em] text-[#0F1729] text-[clamp(1.15rem,3vw,3.2rem)] 2xl:text-[clamp(3.5rem,4vw,6rem)] leading-[1.125] mb-3 lg:mb-3.5 xl:mb-4 2xl:mb-6 text-center">
+                <h2 className="font-semibold tracking-[-0.01em] text-[#0F1729] text-[clamp(1.15rem,3vw,3.2rem)] leading-[1.125] mb-3 lg:mb-3.5 xl:mb-4 text-center">
                     "Scale fast, pay calm. Panda<br />
                     hates <span className="text-[#10B981]">pricing surprises.</span>
                 </h2>
-                <p className="text-[#64748B] text-xs md:text-sm lg:text-sm xl:text-base 2xl:text-xl mb-8 md:mb-10 lg:mb-12 xl:mb-14 2xl:mb-24 text-center max-w-lg lg:max-w-[34rem] xl:max-w-xl 2xl:max-w-2xl px-4">
+                <p className="text-[#64748B] text-xs md:text-sm lg:text-sm xl:text-base mb-8 md:mb-10 lg:mb-12 xl:mb-14 text-center max-w-lg lg:max-w-[34rem] xl:max-w-xl px-4">
                     Choose the plan that fits your career goals
                 </p>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-6 xl:gap-7 2xl:gap-12 items-end w-full max-w-[900px] lg:max-w-[1000px] xl:max-w-[1100px] 2xl:max-w-[1700px] pb-6 lg:pb-8 xl:pb-10 2xl:pb-16">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-6 xl:gap-7 items-end w-full max-w-[900px] lg:max-w-[1000px] xl:max-w-[1100px] pb-6 lg:pb-8 xl:pb-10">
 
-                    {/* Free Plan — left on desktop */}
-                    <div className="order-2 lg:order-1 bg-white rounded-[16px] lg:rounded-[20px] xl:rounded-[24px] 2xl:rounded-[40px] p-4 md:p-5 lg:p-6 xl:p-7 2xl:p-12 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full h-auto min-h-[320px] lg:min-h-[360px] xl:min-h-[400px] 2xl:min-h-[580px] border border-transparent relative z-10 mb-6 lg:mb-0">
-                        <h3 className="text-base lg:text-lg xl:text-xl 2xl:text-3xl font-bold text-[#0F1729] mb-2.5 lg:mb-3 xl:mb-3.5 2xl:mb-6">Free</h3>
+                    {/* Free Plan - left on desktop */}
+                    <div className="order-2 lg:order-1 bg-white rounded-[16px] lg:rounded-[20px] xl:rounded-[24px] p-4 md:p-5 lg:p-6 xl:p-7 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full h-auto min-h-[320px] lg:min-h-[360px] xl:min-h-[400px] border border-transparent relative z-10 mb-6 lg:mb-0">
+                        <h3 className="text-base lg:text-lg xl:text-xl font-bold text-[#0F1729] mb-2.5 lg:mb-3 xl:mb-3.5">Free</h3>
                         <div className="flex items-baseline gap-1 lg:gap-1.25 xl:gap-1.5 mb-1.5 lg:mb-2 xl:mb-2.5">
-                            <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl 2xl:text-7xl font-bold text-[#0F1729]">$0</span>
-                            <span className="text-[#64748B] text-[10px] md:text-xs lg:text-xs xl:text-sm 2xl:text-lg">/month</span>
+                            <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl font-bold text-[#0F1729]">$0</span>
+                            <span className="text-[#64748B] text-[10px] md:text-xs lg:text-xs xl:text-sm">/month</span>
                         </div>
-                        <p className="text-[#64748B] text-[10px] lg:text-xs xl:text-xs 2xl:text-base mb-4 lg:mb-5 xl:mb-5.5 2xl:mb-8">Perfect for getting started</p>
-                        <ul className="space-y-2 lg:space-y-2.5 xl:space-y-3 2xl:space-y-5 mb-4 lg:mb-5 xl:mb-6 2xl:mb-10 text-left w-full pl-2">
+                        <p className="text-[#64748B] text-[10px] lg:text-xs xl:text-xs mb-4 lg:mb-5 xl:mb-5.5">Perfect for getting started</p>
+                        <ul className="space-y-2 lg:space-y-2.5 xl:space-y-3 mb-4 lg:mb-5 xl:mb-6 text-left w-full pl-2">
                             {['Basic Resume Builder', '3 Job Applications/month', 'ATS Score Check (1/week)', 'Community Support'].map((item, i) => (
-                                <li key={i} className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs 2xl:text-base text-[#334155]">
-                                    <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 2xl:w-6 2xl:h-6 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                <li key={i} className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs text-[#334155]">
+                                    <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
                                     {item}
                                 </li>
                             ))}
                         </ul>
                         <button
                             onClick={() => navigate(isSignedIn ? '/dashboard' : '/signup')}
-                            className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-2 xl:py-3 2xl:py-5 rounded-lg xl:rounded-xl 2xl:rounded-2xl transition-colors mt-auto shadow-lg shadow-blue-200 text-xs xl:text-sm 2xl:text-lg">
+                            className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-2 xl:py-3 rounded-lg xl:rounded-xl transition-colors mt-auto shadow-lg shadow-blue-200 text-xs xl:text-sm">
                             {isSignedIn ? 'Go to Dashboard' : 'Get Started Free'}
                         </button>
                     </div>
 
-                    {/* Basic Plan (Popular) — center */}
+                    {/* Basic Plan (Popular) - center */}
                     <div className="order-1 lg:order-2 relative z-30 w-full mb-6 lg:mb-0">
-                        <div className="absolute -top-[45px] md:-top-[55px] lg:-top-[65px] xl:-top-[75px] 2xl:-top-[130px] left-1/2 -translate-x-1/2 w-[90px] md:w-[100px] lg:w-[115px] xl:w-[130px] 2xl:w-[220px] z-10">
+                        <div className="absolute -top-[45px] md:-top-[55px] lg:-top-[65px] xl:-top-[75px] left-1/2 -translate-x-1/2 w-[90px] md:w-[100px] lg:w-[115px] xl:w-[130px] z-10">
                             <img src={headpanda} alt="Panda" className="w-full h-auto drop-shadow-md" />
                         </div>
-                        <div className="absolute -top-3 lg:-top-3.5 xl:-top-4 2xl:-top-6 left-1/2 -translate-x-1/2 bg-white text-[#2563EB] text-[9px] lg:text-[10px] xl:text-[11px] 2xl:text-sm font-bold px-2.5 lg:px-3 xl:px-3.5 2xl:px-5 py-0.5 lg:py-1 xl:py-1.25 2xl:py-2 rounded-full shadow-md z-40 flex items-center gap-1 border border-blue-50">
-                            <span className="text-yellow-400">🔥</span> Most Popular
+                        <div className="absolute -top-3 lg:-top-3.5 xl:-top-4 left-1/2 -translate-x-1/2 bg-white text-[#2563EB] text-[9px] lg:text-[10px] xl:text-[11px] font-bold px-2.5 lg:px-3 xl:px-3.5 py-0.5 lg:py-1 xl:py-1.25 rounded-full shadow-md z-40 flex items-center gap-1 border border-blue-50">
+                            Most Popular
                         </div>
-                        <div className="bg-[#2563EB] rounded-[16px] lg:rounded-[20px] xl:rounded-[24px] 2xl:rounded-[40px] p-4 md:p-5 lg:p-6 xl:p-7 2xl:p-12 shadow-2xl flex flex-col items-center text-center w-full h-auto min-h-[370px] lg:min-h-[420px] xl:min-h-[470px] 2xl:min-h-[680px] border border-[#2563EB] text-white relative overflow-hidden">
-                            <h3 className="text-base lg:text-lg xl:text-xl 2xl:text-3xl font-bold mb-2 lg:mb-2.5 xl:mb-3 2xl:mb-5 relative z-10">Basic</h3>
+                        <div className="bg-[#2563EB] rounded-[16px] lg:rounded-[20px] xl:rounded-[24px] p-4 md:p-5 lg:p-6 xl:p-7 shadow-2xl flex flex-col items-center text-center w-full h-auto min-h-[370px] lg:min-h-[420px] xl:min-h-[470px] border border-[#2563EB] text-white relative overflow-hidden">
+                            <h3 className="text-base lg:text-lg xl:text-xl font-bold mb-2 lg:mb-2.5 xl:mb-3 relative z-10">Basic</h3>
                             <div className="flex items-baseline gap-1 mb-1.5 lg:mb-2 xl:mb-2.5 relative z-10">
-                                <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl 2xl:text-7xl font-bold">$9.99</span>
-                                <span className="text-white/70 text-[10px] md:text-xs lg:text-xs xl:text-sm 2xl:text-lg">/month</span>
+                                <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl font-bold">$9.99</span>
+                                <span className="text-white/70 text-[10px] md:text-xs lg:text-xs xl:text-sm">/month</span>
                             </div>
-                            <p className="text-white/70 text-[10px] lg:text-xs xl:text-xs 2xl:text-base mb-4 lg:mb-5 xl:mb-5.5 2xl:mb-8 relative z-10">Great for active job seekers</p>
-                            <ul className="space-y-2 lg:space-y-2.5 xl:space-y-3 2xl:space-y-5 mb-4 lg:mb-5 xl:mb-6 2xl:mb-10 text-left w-full pl-2 relative z-10">
+                            <p className="text-white/70 text-[10px] lg:text-xs xl:text-xs mb-4 lg:mb-5 xl:mb-5.5 relative z-10">Great for active job seekers</p>
+                            <ul className="space-y-2 lg:space-y-2.5 xl:space-y-3 mb-4 lg:mb-5 xl:mb-6 text-left w-full pl-2 relative z-10">
                                 {['Advanced Resume Builder', 'Unlimited Job Applications', 'Unlimited ATS Checks', 'Cover Letter Generator', 'Priority Support', 'Interview Prep Tools'].map((item, i) => (
-                                    <li key={i} className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs 2xl:text-base">
-                                        <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 2xl:w-6 2xl:h-6 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+                                    <li key={i} className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs">
+                                        <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
                                         {item}
                                     </li>
                                 ))}
@@ -314,7 +314,7 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                             <button
                                 onClick={() => handleUpgrade(2, 'Basic', '9.99')}
                                 disabled={loadingPlanId !== null}
-                                className="w-full bg-[#F97316] hover:bg-orange-600 text-white font-bold py-2 lg:py-2.5 xl:py-3 2xl:py-5 rounded-lg lg:rounded-xl xl:rounded-[18px] 2xl:rounded-2xl transition-colors mt-auto shadow-lg shadow-orange-900/20 relative z-10 text-xs lg:text-sm xl:text-sm 2xl:text-lg disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                                className="w-full bg-[#F97316] hover:bg-orange-600 text-white font-bold py-2 lg:py-2.5 xl:py-3 rounded-lg lg:rounded-xl xl:rounded-[18px] transition-colors mt-auto shadow-lg shadow-orange-900/20 relative z-10 text-xs lg:text-sm xl:text-sm disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2">
                                 {loadingPlanId === 2 ? (
                                     <>
                                         <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
@@ -330,18 +330,18 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                         </div>
                     </div>
 
-                    {/* Premium Plan — right */}
-                    <div className="order-3 lg:order-3 bg-white rounded-[16px] lg:rounded-[20px] xl:rounded-[24px] 2xl:rounded-[40px] p-4 md:p-5 lg:p-6 xl:p-7 2xl:p-12 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full h-auto min-h-[400px] lg:min-h-[450px] xl:min-h-[500px] 2xl:min-h-[730px] border border-transparent relative z-10">
-                        <h3 className="text-base lg:text-lg xl:text-xl 2xl:text-3xl font-bold text-[#0F1729] mb-2.5 lg:mb-3 xl:mb-3.5 2xl:mb-6">Premium</h3>
+                    {/* Premium Plan - right */}
+                    <div className="order-3 lg:order-3 bg-white rounded-[16px] lg:rounded-[20px] xl:rounded-[24px] p-4 md:p-5 lg:p-6 xl:p-7 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full h-auto min-h-[400px] lg:min-h-[450px] xl:min-h-[500px] border border-transparent relative z-10">
+                        <h3 className="text-base lg:text-lg xl:text-xl font-bold text-[#0F1729] mb-2.5 lg:mb-3 xl:mb-3.5">Premium</h3>
                         <div className="flex items-baseline gap-1 xl:gap-1.5 mb-1.5 lg:mb-2 xl:mb-2.5">
-                            <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl 2xl:text-7xl font-bold text-[#0F1729]">$19.99</span>
-                            <span className="text-[#64748B] text-[10px] md:text-xs lg:text-xs xl:text-sm 2xl:text-lg">/month</span>
+                            <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl font-bold text-[#0F1729]">$19.99</span>
+                            <span className="text-[#64748B] text-[10px] md:text-xs lg:text-xs xl:text-sm">/month</span>
                         </div>
-                        <p className="text-[#64748B] text-[10px] lg:text-xs xl:text-xs 2xl:text-base mb-4 lg:mb-5 xl:mb-5.5 2xl:mb-8">For serious career growth</p>
-                        <ul className="space-y-2 lg:space-y-2.5 xl:space-y-3 2xl:space-y-5 mb-4 lg:mb-5 xl:mb-6 2xl:mb-10 text-left w-full pl-2">
+                        <p className="text-[#64748B] text-[10px] lg:text-xs xl:text-xs mb-4 lg:mb-5 xl:mb-5.5">For serious career growth</p>
+                        <ul className="space-y-2 lg:space-y-2.5 xl:space-y-3 mb-4 lg:mb-5 xl:mb-6 text-left w-full pl-2">
                             {['Everything in Basic', '1-on-1 Consultation (2/month)', 'Attorney Consultation', 'Salary Negotiation Guide', 'Referral Network Access', 'Tax Filing Assistance', 'Dedicated Account Manager'].map((item, i) => (
-                                <li key={i} className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs 2xl:text-base text-[#334155]">
-                                    <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 2xl:w-6 2xl:h-6 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                <li key={i} className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs text-[#334155]">
+                                    <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
                                     {item}
                                 </li>
                             ))}
@@ -349,7 +349,7 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                         <button
                             onClick={() => handleUpgrade(3, 'Premium', '19.99')}
                             disabled={loadingPlanId !== null}
-                            className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-2 lg:py-2.5 xl:py-3 2xl:py-5 rounded-lg lg:rounded-xl xl:rounded-[18px] 2xl:rounded-2xl transition-colors mt-auto shadow-lg shadow-blue-200 text-xs lg:text-sm xl:text-sm 2xl:text-lg disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                            className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-2 lg:py-2.5 xl:py-3 rounded-lg lg:rounded-xl xl:rounded-[18px] transition-colors mt-auto shadow-lg shadow-blue-200 text-xs lg:text-sm xl:text-sm disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2">
                             {loadingPlanId === 3 ? (
                                 <>
                                     <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
@@ -369,3 +369,4 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
         </section>
     );
 }
+

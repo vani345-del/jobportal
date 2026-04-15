@@ -1,4 +1,4 @@
-const companyLogosImage = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770374675/Frame_1231_jypfhl.png";
+﻿const companyLogosImage = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770374675/Frame_1231_jypfhl.png";
 
 export default function CompanyLogos() {
     return (
@@ -46,3 +46,4 @@ export default function CompanyLogos() {
         </section>
     );
 }
+

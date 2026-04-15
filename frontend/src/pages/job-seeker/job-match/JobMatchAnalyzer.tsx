@@ -273,7 +273,7 @@ export const JobMatchAnalyzer: React.FC = () => {
                 {/* ── Header ──────────────────────────────────────────────── */}
                 <div className="flex items-center gap-3">
                     <button
-                        onClick={() => navigate('/job-match')}
+                        onClick={() => navigate('/jobmatch')}
                         className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-800 transition-colors"
                     >
                         <ChevronLeft size={16} /> Back to Job compass

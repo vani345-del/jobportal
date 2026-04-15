@@ -1,13 +1,30 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSignIn, useAuth } from '@clerk/clerk-react';
 import logo from '../assets/CareerPanda-final-logo.png';
 import axios from 'axios';
+
+const POST_AUTH_REDIRECT_KEY = 'cp_post_auth_redirect';
+
+const sanitizeRedirectPath = (value: string | null): string => {
+    if (!value) return '';
+
+    let parsed = value.trim();
+    try {
+        parsed = decodeURIComponent(parsed);
+    } catch {
+        // Keep the original value when decode fails.
+    }
+
+    if (!parsed.startsWith('/') || parsed.startsWith('//')) return '';
+    return parsed;
+};
 
 export default function Login() {
     const { isLoaded, signIn, setActive } = useSignIn();
     const { isSignedIn } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -15,6 +32,17 @@ export default function Login() {
     const [showPassword, setShowPassword] = useState(false);
     const [rememberMe, setRememberMe] = useState(() => localStorage.getItem('cp_remember') === 'true');
     const [oauthLoading, setOauthLoading] = useState<string | null>(null);
+    const queryRedirect = sanitizeRedirectPath(new URLSearchParams(location.search).get('redirect'));
+    const storedRedirect = sanitizeRedirectPath(localStorage.getItem(POST_AUTH_REDIRECT_KEY));
+    const redirectTarget = queryRedirect || storedRedirect;
+
+    const clearStoredRedirect = () => {
+        localStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+    };
+
+    const registerLink = redirectTarget
+        ? `/register?redirect=${encodeURIComponent(redirectTarget)}`
+        : '/register';
 
     useEffect(() => {
         if (rememberMe) {
@@ -24,11 +52,24 @@ export default function Login() {
     }, []);
 
     useEffect(() => {
+        if (queryRedirect) {
+            localStorage.setItem(POST_AUTH_REDIRECT_KEY, queryRedirect);
+        }
+    }, [queryRedirect]);
+
+    useEffect(() => {
         if (!isSignedIn) return;
+
+        if (redirectTarget) {
+            clearStoredRedirect();
+            navigate(redirectTarget, { replace: true });
+            return;
+        }
+
         // Let UserSync handle the redirect — it checks onboarding status.
         const onboardingDone = localStorage.getItem('onboardingCompleted') === 'true';
         navigate(onboardingDone ? '/dashboard' : '/onboarding/step-1', { replace: true });
-    }, [isSignedIn, navigate]);
+    }, [isSignedIn, navigate, redirectTarget]);
 
     if (isSignedIn) return null;
 
@@ -50,6 +91,13 @@ export default function Login() {
                     localStorage.removeItem('cp_email');
                 }
                 await setActive({ session: result.createdSessionId });
+
+                if (redirectTarget) {
+                    clearStoredRedirect();
+                    navigate(redirectTarget, { replace: true });
+                    return;
+                }
+
                 navigate('/');
                 return;
             }
@@ -94,10 +142,14 @@ export default function Login() {
         setError('');
         // Defer state update so React re-render doesn't interrupt the redirect
         setTimeout(() => setOauthLoading(strategy), 0);
+        const redirectUrlComplete = redirectTarget
+            ? `${window.location.origin}${redirectTarget}`
+            : `${window.location.origin}/dashboard`;
+
         signIn.authenticateWithRedirect({
             strategy,
             redirectUrl: `${window.location.origin}/sso-callback`,
-            redirectUrlComplete: `${window.location.origin}/dashboard`,
+            redirectUrlComplete,
         }).catch((err: any) => {
             setError(err?.errors?.[0]?.message || 'Failed to initiate OAuth. Please try again.');
             setOauthLoading(null);
@@ -289,7 +341,7 @@ export default function Login() {
                         </div>
 
                         <p className="mt-6 text-center text-[14px] font-medium text-gray-500 font-jakarta">
-                            Create New Account? <Link to="/register" className="text-[#008459] font-bold hover:underline">Sign Up</Link>
+                            Create New Account? <Link to={registerLink} className="text-[#008459] font-bold hover:underline">Sign Up</Link>
                         </p>
                     </div>
                 </div>

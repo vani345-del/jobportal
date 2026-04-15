@@ -1,13 +1,10 @@
-import { useState } from 'react';
 import Navbar from '../../../components/layout/Navbar';
 import Footer from '../../../components/layout/Footer';
 import CompanyLogos from '../../../components/homepage/CompanyLogos';
 import SuccessStories from '../../../components/homepage/SuccessStories';
-import smallGrass from '../../../assets/homepage/smallgraces.png';
+import FaqSection from '../../../components/homepage/FaqSection';
 
 const ResourcesPage = () => {
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
-
   const resourcesFaqs = [
     {
       question: "What types of resources are available on CareerPanda?",
@@ -34,8 +31,6 @@ const ResourcesPage = () => {
       answer: "Our resources cover the complete interview preparation journey - from understanding company cultures and role requirements to practicing technical questions and behavioral scenarios. With 500+ interview questions and real candidate experiences, you'll be well-prepared for any interview."
     }
   ];
-
-  const faqPanda = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770113182/faqpanda1_aypehh.png";
 
   const companies = [
     {
@@ -145,6 +140,30 @@ const ResourcesPage = () => {
     }
   ];
 
+  const resourceHeroCards = [
+    {
+      title: 'Article Picks',
+      description: 'Handpicked reads to spark ideas and boost your skills.',
+      image: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1775128571/Frame_4524_eqqlxf.png',
+      tilt: 'md:-rotate-[6deg]',
+      lift: '',
+    },
+    {
+      title: 'Tech giants Openings',
+      description: 'Handpicked leads to spark ideas and boost your skills.',
+      image: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1775128571/Frame_4524_1_avnt4y.png',
+      tilt: '',
+      lift: 'md:-translate-y-2',
+    },
+    {
+      title: 'Interview Hook-ups',
+      description: 'Handpicked reads to spark ideas and boost your skills.',
+      image: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1775128571/Frame_4524_2_dxutxt.png',
+      tilt: 'md:rotate-[6deg]',
+      lift: '',
+    },
+  ];
+
   const stats = [
     {
       icon: (
@@ -214,7 +233,7 @@ const ResourcesPage = () => {
 
           {/* Headline */}
           <h1 
-            className="font-bold text-[clamp(2rem,5vw,3.2rem)] leading-[1.2] mb-[clamp(0.75rem,2vw,1rem)] max-w-[850px] text-[#111827]"
+            className="font-bold text-[clamp(2.05rem,5vw,3.35rem)] leading-[1.12] mb-[clamp(0.75rem,2vw,1rem)] max-w-[910px] text-[#111827]"
             style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
             Explore, experiment, and equip yourself for success.
@@ -231,13 +250,13 @@ const ResourcesPage = () => {
           {/* CTA Buttons */}
           <div className="flex flex-wrap items-center justify-center gap-[clamp(0.75rem,2vw,1rem)] mb-[clamp(1.5rem,4vw,3rem)]">
             <button 
-              className="bg-[#0F172A] text-white font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.25rem,3vw,1.75rem)] py-[clamp(0.6rem,1.5vw,0.75rem)] rounded-lg hover:bg-black transition-all duration-300 border-b-4 border-b-black"
+              className="h-[42px] sm:h-[44px] px-[clamp(1.2rem,3vw,1.8rem)] border border-black bg-[#0F172A] text-white font-bold text-[clamp(0.85rem,1.5vw,0.95rem)] rounded-none shadow-[4px_4px_0_#000] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_#000] transition-all duration-300"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               Start! Learning
             </button>
             <button 
-              className="bg-white text-[#0F172A] font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.25rem,3vw,1.75rem)] py-[clamp(0.6rem,1.5vw,0.75rem)] rounded-lg border border-gray-200 hover:border-gray-300 transition-all duration-300"
+              className="h-[42px] sm:h-[44px] bg-white text-[#0F172A] font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.25rem,3vw,1.8rem)] rounded-full border border-gray-200 hover:border-gray-300 transition-all duration-300"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               Browse Resource
@@ -245,39 +264,33 @@ const ResourcesPage = () => {
           </div>
 
           {/* 3 Feature Cards */}
-          <div className="flex flex-col md:flex-row items-center justify-center gap-[clamp(1rem,3vw,2rem)] w-full max-w-[1100px]">
-            {/* Left Card - Slanted outer and inner */}
-            <div className="relative transform md:-rotate-3 hover:rotate-0 transition-transform duration-300 overflow-hidden rounded-[clamp(0.75rem,1.5vw,1.25rem)] shadow-lg bg-white p-3">
-              <div className="transform rotate-2 overflow-hidden rounded-[clamp(0.5rem,1vw,0.75rem)] -translate-y-2">
-                <img 
-                  src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775128571/Frame_4524_eqqlxf.png" 
-                  alt="Article Picks" 
-                  className="w-full max-w-[clamp(200px,28vw,320px)] h-auto object-cover object-center"
-                />
-              </div>
-            </div>
-
-            {/* Center Card (Larger) - Slanted outer and inner */}
-            <div className="relative transform scale-105 md:scale-110 z-10 hover:scale-105 md:hover:scale-115 transition-transform duration-300 overflow-hidden rounded-[clamp(0.75rem,1.5vw,1.25rem)] shadow-xl bg-white p-3">
-              <div className="transform -rotate-1 overflow-hidden rounded-[clamp(0.5rem,1vw,0.75rem)] -translate-y-2">
-                <img 
-                  src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775128571/Frame_4524_1_avnt4y.png" 
-                  alt="Tech Giants Openings" 
-                  className="w-full max-w-[clamp(220px,32vw,360px)] h-auto object-cover object-center"
-                />
-              </div>
-            </div>
-
-            {/* Right Card - Slanted outer and inner */}
-            <div className="relative transform md:rotate-3 hover:rotate-0 transition-transform duration-300 overflow-hidden rounded-[clamp(0.75rem,1.5vw,1.25rem)] shadow-lg bg-white p-3">
-              <div className="transform -rotate-2 overflow-hidden rounded-[clamp(0.5rem,1vw,0.75rem)] -translate-y-2">
-                <img 
-                  src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775128571/Frame_4524_2_dxutxt.png" 
-                  alt="Interview Hook-ups" 
-                  className="w-full max-w-[clamp(200px,28vw,320px)] h-auto object-cover object-center"
-                />
-              </div>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-6 w-full max-w-[1160px]">
+            {resourceHeroCards.map((card) => (
+              <article
+                key={card.title}
+                className={`bg-white border border-[#E8ECF2] rounded-[14px] p-3.5 md:p-4 shadow-[0_8px_24px_rgba(15,23,41,0.08)] transition-transform duration-300 hover:rotate-0 hover:translate-y-0 ${card.tilt} ${card.lift}`}
+              >
+                <div className="rounded-[10px] bg-[#C8EFE2] p-3 md:p-3.5 overflow-hidden min-h-[180px] sm:min-h-[190px] md:min-h-[205px] flex items-center justify-center">
+                  <img
+                    src={card.image}
+                    alt={card.title}
+                    className="w-full h-auto object-cover"
+                  />
+                </div>
+                <h3
+                  className="mt-3.5 text-[clamp(1.35rem,2.1vw,2.05rem)] leading-[1.05] font-bold text-[#1D2939] text-left"
+                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                >
+                  {card.title}
+                </h3>
+                <p
+                  className="mt-1.5 text-left text-[clamp(0.76rem,1.05vw,0.95rem)] leading-relaxed text-[#667085]"
+                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                >
+                  {card.description}
+                </p>
+              </article>
+            ))}
           </div>
 
         </div>
@@ -525,65 +538,10 @@ const ResourcesPage = () => {
       {/* Success Stories Section */}
       <SuccessStories />
 
-      {/* FAQ Section - Explore Our Key Services Offered */}
-      <section className="w-full bg-white relative overflow-hidden pt-6 md:pt-8 lg:pt-10 xl:pt-14 2xl:pt-40 pb-0">
-        <div className="container-responsive mx-auto max-w-[800px] lg:max-w-[900px] xl:max-w-[1000px] 2xl:max-w-[2000px] px-3 md:px-4 lg:px-5 xl:px-7 2xl:px-16 relative z-20 flex flex-col lg:flex-row gap-4 lg:gap-6 xl:gap-10 2xl:gap-40 mb-0">
-
-          {/* Left Content */}
-          <div className="lg:w-[40%] flex flex-col items-center lg:items-start text-center lg:text-left relative z-20">
-            <div className="bg-[#0F1729] text-white text-[10px] lg:text-xs xl:text-sm 2xl:text-base font-bold px-3 lg:px-4 xl:px-5 2xl:px-8 py-1 lg:py-1.5 xl:py-2 2xl:py-3.5 rounded-full mb-3 lg:mb-4 xl:mb-4.5 2xl:mb-10 inline-block">
-              FAQ's
-            </div>
-            <h2 className="font-semibold tracking-[-0.01em] text-[#0F1729] text-[clamp(1.15rem,3vw,3.2rem)] 2xl:text-[clamp(3.5rem,4vw,6rem)] leading-[1.125] mb-2 lg:mb-2.5 xl:mb-3 2xl:mb-6">
-              Explore Our Key<br />
-              Services Offered
-            </h2>
-            <p className="text-[#64748B] text-xs md:text-sm lg:text-base xl:text-lg 2xl:text-2xl mb-4 md:mb-5 lg:mb-6 xl:mb-7 2xl:mb-16 max-w-sm lg:max-w-[26rem] xl:max-w-md 2xl:max-w-lg mx-auto lg:mx-0">
-              Check out how our resources can accelerate your learning and career growth.
-            </p>
-
-            {/* Panda Image - Desktop Position (Left Column) */}
-            <div className="hidden lg:block relative w-full max-w-[160px] lg:max-w-[200px] xl:max-w-[240px] 2xl:max-w-[580px] mt-auto mb-3 lg:mb-4 xl:mb-5 2xl:mb-16 ml-2 lg:ml-3 xl:ml-4 2xl:ml-12">
-              <img src={faqPanda} alt="Thinking Panda" className="w-full h-auto drop-shadow-xl" />
-            </div>
-          </div>
-
-          {/* Right Content - Accordion */}
-          <div className="lg:w-[60%] flex flex-col gap-2 lg:gap-2.5 xl:gap-3 2xl:gap-6 w-full pb-6 lg:pb-8 xl:pb-12 2xl:pb-48">
-            {resourcesFaqs.map((item, idx) => (
-              <div
-                key={idx}
-                className="bg-white border border-gray-100 rounded-md lg:rounded-lg xl:rounded-xl 2xl:rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow cursor-pointer w-full"
-                onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-              >
-                <div className="p-2.5 md:p-3 lg:p-3.5 xl:p-4 2xl:p-9 flex items-center justify-between">
-                  <h3 className="text-[#0F1729] font-bold text-xs md:text-sm lg:text-base xl:text-lg 2xl:text-xl">{item.question}</h3>
-                  <div className={`w-4 h-4 lg:w-5 lg:h-5 xl:w-6 xl:h-6 2xl:w-12 2xl:h-12 rounded-full bg-gray-50 flex items-center justify-center transform transition-transform duration-300 ${openFaq === idx ? 'rotate-180 bg-gray-100' : ''}`}>
-                    <svg className="w-2 h-2 lg:w-2.5 lg:h-2.5 xl:w-3 xl:h-3 2xl:w-6 2xl:h-6 text-[#64748B]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </div>
-                </div>
-
-                <div
-                  className={`overflow-hidden transition-all duration-300 ease-in-out ${openFaq === idx ? 'max-h-[140px] lg:max-h-[160px] xl:max-h-[180px] 2xl:max-h-[280px] opacity-100' : 'max-h-0 opacity-0'}`}
-                >
-                  <div className="p-2.5 lg:p-3.5 xl:p-4 2xl:p-9 pt-0 text-[#64748B] text-xs lg:text-sm xl:text-base 2xl:text-lg leading-relaxed border-t border-gray-50 mt-1 lg:mt-1.25 xl:mt-1.5 2xl:mt-4">
-                    {item.answer}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-        </div>
-
-        {/* Background Grass */}
-        <div className="absolute bottom-0 left-0 right-0 w-full z-30 pointer-events-none">
-          <img src={smallGrass} alt="Grass Field" className="w-full h-auto" />
-        </div>
-
-      </section>
+      <FaqSection
+        description="Check out how our resources can accelerate your learning and career growth."
+        faqs={resourcesFaqs}
+      />
 
       <Footer />
     </div>

@@ -1,11 +1,12 @@
-import { useState, useEffect, useLayoutEffect } from 'react';
+import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import Navbar from '../../../components/layout/Navbar';
 import Footer from '../../../components/layout/Footer';
 import CompanyLogos from '../../../components/homepage/CompanyLogos';
 import AtsScanner from '../../../components/homepage/AtsScanner';
-import smallGrass from '../../../assets/homepage/smallgraces.png';
+import SuccessStories from '../../../components/homepage/SuccessStories';
+import FaqSection from '../../../components/homepage/FaqSection';
 import { 
   fetchResumeTemplates, 
   selectResumeTemplates, 
@@ -17,17 +18,10 @@ import type { AppDispatch } from '../../../store';
 const AtsScoreCheckerPage = () => {
   const { getToken, isSignedIn } = useAuth();
   const dispatch = useDispatch<AppDispatch>();
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
   
   // Fetch templates on mount
   const templates = useSelector(selectResumeTemplates);
   const templatesStatus = useSelector(selectResumeTemplatesStatus);
-
-  // Force immediate layout calculation on mount
-  useLayoutEffect(() => {
-    // Trigger layout recalculation
-    document.body.offsetHeight;
-  }, []);
 
   useEffect(() => {
     const loadTemplates = async () => {
@@ -210,7 +204,7 @@ const AtsScoreCheckerPage = () => {
                   </div>
                 </div>
                 <div className="mt-2 text-center">
-                  <p className="text-sm font-bold text-[#111827]">Great news! 🐼</p>
+                  <p className="text-sm font-bold text-[#111827]">Great news!  🐼</p>
                   <p className="text-xs text-[#6B7280]">
                     Panda understood 75% of your resume using smart ATS magic. Just a few tweaks, and Panda will catch it all! 🚀
                   </p>
@@ -298,7 +292,6 @@ const AtsScoreCheckerPage = () => {
             </div>
 
           </div>
-
         </div>
       </section>
 
@@ -321,7 +314,7 @@ const AtsScoreCheckerPage = () => {
               className="font-bold text-3xl md:text-4xl lg:text-5xl leading-[1.2] mb-3 md:mb-4 text-[#0F1729]"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
-              Make Your Resume a Rockstar with CareerPanda!
+              Make Your Resume a Rockstar with <br className="hidden md:block" />CareerPanda!
             </h2>
 
             {/* Subheading */}
@@ -334,128 +327,105 @@ const AtsScoreCheckerPage = () => {
           </div>
 
           {/* Three Cards Grid - Matching Figma */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 mb-8 md:mb-10 lg:mb-12">
-            
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-6 mb-7 md:mb-9 lg:mb-11">
+
             {/* Left Card - Resume with Pencil */}
-            <div className="bg-[#D1FAE5] rounded-xl md:rounded-2xl p-6 md:p-8 text-center hover:shadow-lg transition-shadow duration-300 relative overflow-hidden">
-              <div className="relative w-full h-[100px] mb-4 flex items-center justify-center">
-                <img 
-                  src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/resume1_st4j0i.png" 
+            <article className="rounded-[14px] p-1 md:p-2 text-center hover:shadow-md transition-shadow duration-300 md:min-h-[390px]">
+              <div className="relative h-[138px] sm:h-[150px] md:h-[190px] mb-3 md:mb-4 flex items-center justify-center bg-[#BFEBD7] rounded-[14px] p-4 md:p-5 overflow-hidden">
+                <img
+                  src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/resume1_st4j0i.png"
                   alt="Resume Template"
-                  className="w-[35%] h-auto object-contain drop-shadow-lg"
+                  className="w-[40%] h-auto object-contain drop-shadow-md"
                 />
-                <div className="absolute bottom-2 left-8 w-12 h-12 bg-[#3B82F6] rounded-full flex items-center justify-center transform -rotate-12">
-                  <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
-                  </svg>
-                </div>
+                <img
+                  src="https://res.cloudinary.com/dinjlr7se/image/upload/v1776253775/Group_fdjiz2.png"
+                  alt="Pencil icon"
+                  className="absolute left-2 md:left-3 bottom-2 md:bottom-3 w-8 md:w-10 h-auto"
+                />
               </div>
-              <h3 
-                className="font-bold text-lg md:text-xl lg:text-2xl leading-[1.3] mb-3 md:mb-4 text-[#0F1729]"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
-                Snag the Head Start, Panda-Style!
-              </h3>
-              <p 
-                className="text-sm md:text-base leading-[1.6] text-[#475569]"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
-                Skip the boring writing, save time, and let our ATS-friendly content do the heavy lifting.
-              </p>
-            </div>
-
-            {/* Middle Card - Grammar & Readability with Button */}
-            <div className="bg-[#D1FAE5] rounded-xl md:rounded-2xl p-6 md:p-8 text-center hover:shadow-lg transition-shadow duration-300">
-              <div className="relative w-full bg-white rounded-lg p-6 mb-4 shadow-sm">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-[#0F1729] font-bold text-sm">Grammar & Readability</h4>
-                  <div className="flex gap-1">
-                    <span className="px-2 py-0.5 bg-pink-100 text-pink-600 text-xs rounded-full">Weak</span>
-                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-600 text-xs rounded-full">Good</span>
-                  </div>
-                </div>
-                
-                <div className="space-y-2 text-left mb-4">
-                  <div className="bg-gray-50 rounded p-2">
-                    <div className="flex items-center gap-2">
-                      <svg className="w-4 h-4 text-orange-500" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                      </svg>
-                      <span className="text-xs text-gray-600">3 Issues Found</span>
-                    </div>
-                  </div>
-                  <div className="bg-gray-50 rounded p-2">
-                    <span className="text-xs text-gray-500">Spelling errors detected...</span>
-                  </div>
-                </div>
-
-                <button 
-                  className="w-full text-white font-medium text-sm px-4 py-2.5 rounded-lg transition-all shadow-md flex items-center justify-center gap-2"
-                  style={{ 
-                    background: 'linear-gradient(360deg, #22C55E 0%, #059669 51.8%)',
-                    fontFamily: "'Plus Jakarta Sans', sans-serif" 
-                  }}
+              <div className="bg-white rounded-[12px] px-4 md:px-5 py-3 sm:py-4 md:py-5 shadow-sm border border-[#E5E7EB]">
+                <h3
+                  className="font-bold text-[clamp(1.45rem,2.1vw,1.95rem)] leading-[1.12] mb-2 text-[#111827]"
+                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                 >
-                  <span>✨</span>
-                  Generate with AI
-                </button>
+                  Snag the Head Start, Panda-Style!
+                </h3>
+                <p
+                  className="text-sm md:text-base leading-[1.55] text-[#475569]"
+                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                >
+                  Skip the boring writing, save time, and let our ATS-friendly content do the heavy lifting.
+                </p>
+              </div>
+            </article>
+
+            {/* Middle Card - Grammar & Readability */}
+            <article className="rounded-[14px] p-1 md:p-2 text-center hover:shadow-md transition-shadow duration-300 md:min-h-[390px]">
+              <div className="relative bg-[#BFEBD7] rounded-[14px] p-4 md:p-5 mb-3 md:mb-4 shadow-sm min-h-[138px] sm:min-h-[150px] md:min-h-[190px] flex items-center justify-center">
+                <img
+                  src="https://res.cloudinary.com/dinjlr7se/image/upload/v1776265125/Frame_2207_1_1_bmajvm.png"
+                  alt="Grammar and readability panel"
+                  className="w-full max-w-[230px] md:max-w-[260px] h-auto rounded-lg object-contain"
+                />
               </div>
 
-              <h3 
-                className="font-bold text-lg md:text-xl lg:text-2xl leading-[1.3] mb-3 md:mb-4 text-[#0F1729]"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
-                Let AI Be Your Brainy Buddy!
-              </h3>
-              <p 
-                className="text-sm md:text-base leading-[1.6] text-[#475569]"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
-                Spark ideas, find the perfect words, and show off your achievements like a pro.
-              </p>
-            </div>
+              <div className="bg-white rounded-[12px] px-4 md:px-5 py-3 sm:py-4 md:py-5 shadow-sm border border-[#E5E7EB]">
+                <h3
+                  className="font-bold text-[clamp(1.45rem,2.1vw,1.95rem)] leading-[1.12] mb-2 text-[#111827]"
+                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                >
+                  Let AI Be Your Brainy Buddy!
+                </h3>
+                <p
+                  className="text-sm md:text-base leading-[1.55] text-[#475569]"
+                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                >
+                  Spark ideas, find the perfect words, and show off your achievements like a pro.
+                </p>
+              </div>
+            </article>
 
-            {/* Right Card - Resume with Score Check */}
-            <div className="bg-[#D1FAE5] rounded-xl md:rounded-2xl p-6 md:p-8 text-center hover:shadow-lg transition-shadow duration-300 relative overflow-hidden">
-              <div className="relative w-full h-[100px] mb-4 flex items-center justify-center">
-                <img 
-                  src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/resume1_st4j0i.png" 
+            {/* Right Card - Resume with Score */}
+            <article className="rounded-[14px] p-1 md:p-2 text-center hover:shadow-md transition-shadow duration-300 relative md:min-h-[390px]">
+              <div className="relative h-[138px] sm:h-[150px] md:h-[190px] mb-3 md:mb-4 flex items-center justify-center bg-[#BFEBD7] rounded-[14px] p-4 md:p-5 overflow-hidden">
+                <img
+                  src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/resume1_st4j0i.png"
                   alt="Resume Template"
-                  className="w-[35%] h-auto object-contain drop-shadow-lg"
+                  className="w-[40%] h-auto object-contain drop-shadow-md"
                 />
-                <div className="absolute top-2 right-8 bg-white rounded-full p-3 shadow-lg">
-                  <div className="relative w-16 h-16">
+                <div className="absolute top-2 right-2 md:right-3 bg-white rounded-full p-2.5 shadow-md">
+                  <div className="relative w-14 h-14">
                     <svg className="w-full h-full transform -rotate-90">
-                      <circle cx="50%" cy="50%" r="28" stroke="#E5E7EB" strokeWidth="6" fill="none" />
-                      <circle cx="50%" cy="50%" r="28" stroke="#FACC15" strokeWidth="6" fill="none" 
-                        strokeDasharray="176" strokeDashoffset="44" strokeLinecap="round" />
+                      <circle cx="50%" cy="50%" r="25" stroke="#E5E7EB" strokeWidth="6" fill="none" />
+                      <circle cx="50%" cy="50%" r="25" stroke="#FACC15" strokeWidth="6" fill="none" strokeDasharray="157" strokeDashoffset="39" strokeLinecap="round" />
                     </svg>
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-lg font-bold text-[#111827]">75%</span>
+                      <span className="text-xl font-bold text-[#111827]">75%</span>
                     </div>
                   </div>
                 </div>
               </div>
-              <h3 
-                className="font-bold text-lg md:text-xl lg:text-2xl leading-[1.3] mb-3 md:mb-4 text-[#0F1729]"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
-                Get Spotted, Get Hired!
-              </h3>
-              <p 
-                className="text-sm md:text-base leading-[1.6] text-[#475569]"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
-                Your CareerPanda resume slips through robot gatekeepers and winks straight at recruiters.
-              </p>
-            </div>
-
+              <div className="bg-white rounded-[12px] px-4 md:px-5 py-3 sm:py-4 md:py-5 shadow-sm border border-[#E5E7EB]">
+                <h3
+                  className="font-bold text-[clamp(1.45rem,2.1vw,1.95rem)] leading-[1.12] mb-2 text-[#111827]"
+                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                >
+                  Get Spotted, Get Hired!
+                </h3>
+                <p
+                  className="text-sm md:text-base leading-[1.55] text-[#475569]"
+                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                >
+                  Your CareerPanda resume slips through robot gatekeepers and winks straight at recruiters.
+                </p>
+              </div>
+            </article>
           </div>
 
           {/* CTA Button */}
           <div className="text-center">
-            <button 
-              className="bg-[#111827] text-white font-medium text-base md:text-lg px-6 md:px-8 py-3 md:py-3.5 rounded-lg hover:bg-black transition-all duration-300 shadow-md inline-flex items-center gap-2"
+            <button
+              className="bg-[#0F1729] text-white font-semibold text-sm md:text-base px-6 md:px-7 py-3 rounded-lg hover:bg-black transition-all duration-300 shadow-md inline-flex items-center gap-2"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               <span>🐼</span>
@@ -508,194 +478,47 @@ const AtsScoreCheckerPage = () => {
         </div>
       </section>
 
-      {/* Success Stories Section (Reused from Homepage with custom content) */}
-      <section className="w-full py-8 md:py-12 lg:py-16 px-4 md:px-8 lg:px-12 bg-[#F3F1E4]">
-        <div className="max-w-[1400px] mx-auto">
-          
-          {/* Section Header */}
-          <div className="text-center mb-8 md:mb-12 lg:mb-14">
-            {/* Badge */}
-            <div className="inline-flex items-center gap-2 bg-[#1e293b] text-white text-xs md:text-sm font-semibold px-3 md:px-4 py-2 md:py-2.5 rounded-full mb-3 md:mb-4 lg:mb-5 shadow-md">
-              <span>Testimonial</span>
-            </div>
+      <SuccessStories
+        badgeText="Testimonial"
+        title={(
+          <>
+            Success Stories Fueled by<br />
+            Our Resources
+          </>
+        )}
+        subtitle="Real users. Real improvements. Panda's ATS scan delivers clear insights that help resumes pass filters and catch recruiter attention."
+        testimonials={[
+          {
+            text: "Panda's ATS scan showed me exactly what recruiters were missing. I updated my resume in one day and started getting interview calls.",
+            role: 'Operating Manager',
+            company: 'BuildTech Solution',
+            avatar: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1770114378/85_bpvjjq.jpg',
+          },
+          {
+            text: 'The keyword suggestions were game-changing. This tool feels like a career coach and resume expert combined.',
+            role: 'Project Lead',
+            company: 'Alpha Engineering',
+            avatar: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1770027345/100_1_k6l9gy.jpg',
+          },
+          {
+            text: 'Work directly with an expert to clarify your strategy, strengthen your profile, and move forward with confidence.',
+            role: 'HR Manager',
+            company: 'Wynot Solution',
+            avatar: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/100_ustzr3.jpg',
+          },
+          {
+            text: 'From formatting to verb strength, Panda covered everything. It gave me confidence before applying to top companies.',
+            role: 'Operating Manager',
+            company: 'BuildTech Solution',
+            avatar: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/man_pvrvbi.jpg',
+          },
+        ]}
+      />
 
-            <h2 
-              className="font-bold text-3xl md:text-4xl lg:text-5xl leading-[1.2] mb-3 md:mb-4 text-[#0F1729]"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-            >
-              Success Stories Fueled by<br />Our Resources
-            </h2>
-            <p 
-              className="text-base md:text-lg text-[#64748B] max-w-[750px] mx-auto"
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-            >
-              Real users. Real improvements. Panda's ATS scan delivers clear insights that help resumes pass filters and catch recruiter attention.
-            </p>
-          </div>
-
-          {/* Testimonials Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5 lg:gap-6">
-            {[
-              {
-                text: "Panda's ATS scan showed me exactly what recruiters were missing. I updated my resume in one day and started getting interview calls.",
-                author: "Operating Manager",
-                company: "BuildTech Solution",
-                avatar: "https://res.cloudinary.com/dinjlr7se/image/upload/v1770114378/85_bpvjjq.jpg",
-                rating: 4
-              },
-              {
-                text: "The keyword suggestions were game-changing. This tool feels like a career coach and resume expert combined.",
-                author: "Project Lead",
-                company: "Alpha Engineering",
-                avatar: "https://res.cloudinary.com/dinjlr7se/image/upload/v1770027345/100_1_k6l9gy.jpg",
-                rating: 4
-              },
-              {
-                text: "Work directly with an expert to clarify your strategy, strengthen your profile, and move forward with confidence.",
-                author: "HR Manager",
-                company: "Wynot Solution",
-                avatar: "https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/100_ustzr3.jpg",
-                rating: 4
-              },
-              {
-                text: "From formatting to verb strength, Panda covered everything. It gave me confidence before applying to top companies.",
-                author: "Operating Manager",
-                company: "BuildTech Solution",
-                avatar: "https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/man_pvrvbi.jpg",
-                rating: 4
-              }
-            ].map((testimonial, idx) => (
-              <div 
-                key={idx}
-                className="bg-white rounded-xl md:rounded-2xl p-5 md:p-6 lg:p-7 border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-300"
-              >
-                {/* Stars */}
-                <div className="flex gap-1 mb-3">
-                  {[...Array(5)].map((_, i) => (
-                    <svg 
-                      key={i}
-                      className={`w-4 h-4 ${i < testimonial.rating ? 'text-yellow-400' : 'text-gray-300'}`}
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
-                  ))}
-                </div>
-
-                {/* Testimonial Text */}
-                <p 
-                  className="text-sm md:text-base leading-[1.6] text-[#374151] mb-4"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                >
-                  {testimonial.text}
-                </p>
-
-                {/* Author Info */}
-                <div className="flex items-center gap-3 pt-3 border-t border-gray-200">
-                  <img 
-                    src={testimonial.avatar} 
-                    alt={testimonial.author}
-                    className="w-10 h-10 rounded-full object-cover flex-shrink-0"
-                  />
-                  <div>
-                    <p className="text-sm font-bold text-[#111827]">{testimonial.author}</p>
-                    <p className="text-xs text-[#6B7280]">{testimonial.company}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-        </div>
-      </section>
-
-      {/* FAQ Section */}
-      <section className="w-full py-8 md:py-12 lg:py-16 px-4 md:px-8 lg:px-12 bg-[#F3F1E4] relative overflow-hidden">
-        <div className="max-w-[1280px] mx-auto">
-          
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 md:gap-12 lg:gap-16 items-start">
-            
-            {/* Left: Panda Image & Title */}
-            <div className="text-center lg:text-left">
-              {/* Badge */}
-              <div className="inline-flex items-center gap-2 bg-[#1e293b] text-white text-xs md:text-sm font-semibold px-3 md:px-4 py-2 md:py-2.5 rounded-full mb-3 md:mb-4 lg:mb-5 shadow-md">
-                <span>FAQ's</span>
-              </div>
-
-              <h2 
-                className="font-bold text-3xl md:text-4xl lg:text-5xl leading-[1.2] mb-3 md:mb-4 text-[#0F1729]"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
-                Explore Our Key<br />Services Offered
-              </h2>
-              <p 
-                className="text-sm md:text-base text-[#64748B] mb-6 md:mb-8 lg:mb-10"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
-                Check out how our tailored services can help you succeed in your career.
-              </p>
-
-              {/* Panda Image */}
-              <div className="flex justify-center lg:justify-start">
-                <img 
-                  src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770113182/faqpanda1_aypehh.png" 
-                  alt="Thinking Panda" 
-                  className="w-full max-w-[300px] h-auto"
-                />
-              </div>
-            </div>
-
-            {/* Right: FAQ Accordion */}
-            <div className="space-y-3">
-              {atsFaqs.map((faq, idx) => (
-                <div 
-                  key={idx}
-                  className="bg-white rounded-xl md:rounded-2xl border border-gray-200 overflow-hidden transition-all duration-300"
-                >
-                  <button
-                    onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                    className="w-full flex items-center justify-between p-4 md:p-5 text-left hover:bg-gray-50 transition-colors"
-                  >
-                    <span 
-                      className="font-medium text-base md:text-lg text-[#111827] pr-4"
-                      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                    >
-                      {faq.question}
-                    </span>
-                    <svg 
-                      className={`w-5 h-5 text-[#6B7280] flex-shrink-0 transition-transform duration-300 ${openFaq === idx ? 'rotate-180' : ''}`}
-                      fill="none" 
-                      viewBox="0 0 24 24" 
-                      stroke="currentColor"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-                  
-                  {openFaq === idx && (
-                    <div className="px-4 md:px-5 pb-4 md:pb-5 pt-0">
-                      <p 
-                        className="text-sm md:text-base leading-[1.6] text-[#6B7280]"
-                        style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                      >
-                        {faq.answer}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-
-          </div>
-
-        </div>
-        
-        {/* Background Grass */}
-        <div className="absolute bottom-0 left-0 right-0 w-full z-30 pointer-events-none">
-          <img src={smallGrass} alt="Grass Field" className="w-full h-auto" />
-        </div>
-      </section>
+      <FaqSection
+        description="Check out how our tailored services can help you succeed in your career."
+        faqs={atsFaqs}
+      />
 
       <Footer />
     </div>

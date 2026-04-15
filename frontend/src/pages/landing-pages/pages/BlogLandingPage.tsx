@@ -1,36 +1,67 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchPublicArticles, fetchPublicTerms } from '../../resources/services/resourceService';
+import {
+  fetchPublicArticles,
+  fetchPublicTerms,
+} from '../../resources/services/resourceService';
 import type { Post } from '../../resources/services/resourceService';
 import {
-  Search, Eye, Heart, Clock, FileText, BookOpen, Star,
-  ArrowUpRight, ChevronLeft, ChevronRight, ChevronDown,
+  Search,
+  Eye,
+  Heart,
+  Clock,
+  FileText,
+  BookOpen,
+  Star,
+  ArrowUpRight,
+  ChevronRight,
+  ChevronDown,
 } from 'lucide-react';
-import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import Navbar from '../../../components/layout/Navbar';
 import Footer from '../../../components/layout/Footer';
+import FaqSection from '../../../components/homepage/FaqSection';
 import { formatUtcToLocal } from '../../../lib/dateTime';
 
-function Breadcrumb() {
-  return (
-    <nav className="flex items-center gap-2 text-xs text-gray-400 mb-6">
-      <Link to="/" className="hover:text-panda-green transition">Home</Link>
-      <span>&gt;</span>
-      <Link to="/resources" className="hover:text-panda-green transition">Resources</Link>
-      <span>&gt;</span>
-      <span className="text-panda-green font-medium">Article</span>
-    </nav>
-  );
-}
-
-// Core fixed tabs — always visible
 const CORE_TABS: { label: string; slug: string | null; sortBy?: 'trending' }[] = [
   { label: 'All', slug: null },
+  { label: 'Trending Topics', slug: 'trending-topics', sortBy: 'trending' },
   { label: 'Jobs', slug: 'jobs-hiring' },
-  { label: 'Trending Topics', slug: 'trending-topics' },
   { label: 'Career Guidance', slug: 'career-advice' },
   { label: 'Strategy', slug: 'strategy-growth' },
 ];
-const CORE_SLUGS = new Set(CORE_TABS.map(t => t.slug).filter(Boolean));
+
+const blogFaqs = [
+  {
+    question: 'What kind of articles can I find on CareerPanda Blog?',
+    answer:
+      'You will find career strategy, job search playbooks, recruiter insights, resume optimization tips, interview preparation guides, and role-specific growth frameworks.',
+  },
+  {
+    question: 'How often is new blog content published?',
+    answer:
+      'We publish fresh content continuously and prioritize practical guidance based on current hiring trends, real recruiter signals, and in-demand skills.',
+  },
+  {
+    question: 'Are these blogs suitable for students and experienced professionals?',
+    answer:
+      'Yes. Each article is written to be actionable across career stages, whether you are entering your first role or preparing for leadership opportunities.',
+  },
+  {
+    question: 'Can I use these blog insights to improve my resume and interview outcomes?',
+    answer:
+      'Absolutely. Most posts include execution-oriented tips that can be applied immediately to your resume, portfolio, networking messages, and interview preparation.',
+  },
+  {
+    question: 'Do blog articles include domain-specific career guidance?',
+    answer:
+      'Yes. We cover strategy and playbooks across tech, product, design, data, and operations, with practical examples tailored to each domain.',
+  },
+  {
+    question: 'Can I contribute an article or collaborate with CareerPanda?',
+    answer:
+      'Yes. We welcome expert-led content collaborations. You can reach out through our team channels with your topic proposal and author profile.',
+  },
+];
 
 function fmtNum(n: number) {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
@@ -39,101 +70,154 @@ function fmtNum(n: number) {
 }
 
 function fmtDate(d: string) {
-  return formatUtcToLocal(d, { format: 'MMM D, YYYY, hh:mm A', fallback: '' });
+  return formatUtcToLocal(d, { format: 'MMM D, YYYY', fallback: '' });
 }
 
-function tagColor() {
-  // New design: no BG, thin black border, black text
-  return 'bg-transparent border border-black/10 text-black';
+function resolveCategoryTerms(post: Post) {
+  const terms = post.postTerms ?? [];
+  return Array.from(
+    new Map(
+      terms
+        .filter((pt) => {
+          const code =
+            (pt.term as { taxonomy?: { code?: string } } | undefined)?.taxonomy?.code ??
+            (pt.term as { taxonomyCode?: string } | undefined)?.taxonomyCode;
+          return !code || code === 'category';
+        })
+        .map((pt) => [pt.term?.slug ?? pt.term?.id, pt.term]),
+    ).values(),
+  ).filter(Boolean) as Array<{ name?: string; slug?: string }>;
+}
+
+function resolveTagTerms(post: Post) {
+  const terms = post.postTerms ?? [];
+  return Array.from(
+    new Map(
+      terms
+        .filter((pt) => {
+          const code =
+            (pt.term as { taxonomy?: { code?: string } } | undefined)?.taxonomy?.code ??
+            (pt.term as { taxonomyCode?: string } | undefined)?.taxonomyCode;
+          return code === 'tag';
+        })
+        .map((pt) => [pt.term?.slug ?? pt.term?.id, pt.term]),
+    ).values(),
+  ).filter(Boolean) as Array<{ name?: string; slug?: string }>;
 }
 
 function ArticleGridCard({ post }: { post: Post }) {
-  const terms = post.postTerms ?? [];
-  const categoryTerms = Array.from(
-    new Map(
-      terms
-        .filter((pt) => {
-          const code = (pt.term as any)?.taxonomy?.code ?? (pt.term as any)?.taxonomyCode;
-          return !code || code === 'category';
-        })
-        .map((pt) => [pt.term?.slug ?? pt.term?.id, pt.term])
-    ).values()
-  ).filter(Boolean) as Array<{ name?: string; slug?: string }>;
-
-  const tagTerms = Array.from(
-    new Map(
-      terms
-        .filter((pt) => {
-          const code = (pt.term as any)?.taxonomy?.code ?? (pt.term as any)?.taxonomyCode;
-          return code === 'tag';
-        })
-        .map((pt) => [pt.term?.slug ?? pt.term?.id, pt.term])
-    ).values()
-  ).filter(Boolean) as Array<{ name?: string; slug?: string }>;
+  const categoryTerms = resolveCategoryTerms(post);
+  const tagTerms = resolveTagTerms(post);
 
   const initials = post.author
     ? `${post.author.first_name?.[0] ?? ''}${post.author.last_name?.[0] ?? ''}`.toUpperCase()
-    : '?';
+    : 'CP';
+
   return (
-    <Link to={`/resources/articles/${post.slug}`} className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-md transition-shadow group flex flex-col h-full">
-      <div className="relative h-44 bg-linear-to-br from-[#ECFDF5] to-[#D1FAE5] shrink-0 overflow-hidden">
+    <Link
+      to={`/resources/articles/${post.slug}`}
+      className="group overflow-hidden rounded-xl border border-[#E4E7EC] bg-white shadow-[0_1px_0_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md"
+    >
+      <div className="relative h-40 overflow-hidden bg-[#E6E8EC]">
         {post.thumbnailUrl ? (
-          <img src={post.thumbnailUrl} alt={post.title} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+          <img
+            src={post.thumbnailUrl}
+            alt={post.title}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            loading="lazy"
+          />
         ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <FileText size={40} className="text-panda-green opacity-30" />
+          <div className="h-full w-full flex items-center justify-center text-[#98A2B3]">
+            <FileText size={44} />
           </div>
         )}
       </div>
-      <div className="p-4 flex flex-col flex-1">
-        <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
-          <div className="flex gap-1.5 flex-wrap">
+
+      <div className="p-3.5 sm:p-4">
+        <div className="flex items-center justify-between gap-2 mb-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {categoryTerms.length > 0 ? (
-              categoryTerms.map((t) => (
-                <span key={t.slug ?? t.name} className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-panda-green">
-                  {t.name || 'Category'}
+              categoryTerms.slice(0, 1).map((term) => (
+                <span
+                  key={term.slug ?? term.name}
+                  className="rounded-full bg-[#D1FAE5] px-2 py-0.5 text-[10px] font-semibold text-[#059669]"
+                >
+                  {term.name || 'Category'}
                 </span>
               ))
             ) : (
-              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-500">Article</span>
+              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-500">
+                Article
+              </span>
             )}
           </div>
-          {post.readTimeMinutes && (
-            <span className="text-[10px] text-gray-400 flex items-center gap-0.5 whitespace-nowrap shrink-0">
-              <Clock size={9} /> {post.readTimeMinutes} mins Read
+
+          {post.readTimeMinutes ? (
+            <span className="inline-flex items-center gap-1 text-[10px] text-[#98A2B3] whitespace-nowrap">
+              <Clock size={10} />
+              {post.readTimeMinutes} mins Read
             </span>
-          )}
+          ) : null}
         </div>
-        {tagTerms.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 mb-2">
-            {tagTerms.map((t) => (
-              <span key={t.slug ?? t.name} className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${tagColor()}`}>
-                #{t.name || 'Tag'}
+
+        <h3 className="text-[1rem] sm:text-[1.04rem] font-bold leading-tight text-[#111827] line-clamp-2">
+          {post.title}
+        </h3>
+
+        {post.excerpt ? (
+          <p className="mt-2 text-[11px] sm:text-xs leading-relaxed text-[#98A2B3] line-clamp-2">
+            {post.excerpt}
+          </p>
+        ) : null}
+
+        {tagTerms.length > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {tagTerms.slice(0, 2).map((term) => (
+              <span
+                key={term.slug ?? term.name}
+                className="rounded-full border border-black/10 px-2 py-0.5 text-[10px] font-semibold text-[#111827]"
+              >
+                {term.name || 'Tag'}
               </span>
             ))}
           </div>
-        )}
-        <span className="font-bold text-gray-900 text-sm leading-snug line-clamp-2 hover:text-panda-green transition mb-1.5">
-          {post.title}
-        </span>
-        {post.excerpt && (
-          <p className="text-xs text-gray-500 line-clamp-2 mb-3 leading-relaxed">{post.excerpt}</p>
-        )}
-        <div className="flex items-center justify-between mt-auto pt-2.5 border-t border-gray-50 gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        ) : null}
+
+        <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[#F2F4F7] pt-2.5">
+          <div className="min-w-0 flex items-center gap-2">
             {post.author?.avatar ? (
-              <img src={post.author.avatar} alt="" className="w-7 h-7 rounded-full object-cover shrink-0" />
+              <img
+                src={post.author.avatar}
+                alt="Author"
+                className="h-6 w-6 rounded-full object-cover shrink-0"
+                loading="lazy"
+              />
             ) : (
-              <div className="w-7 h-7 rounded-full bg-panda-green text-white text-[9px] font-bold flex items-center justify-center shrink-0">{initials}</div>
+              <div className="h-6 w-6 rounded-full bg-[#0F1729] text-white text-[9px] font-bold flex items-center justify-center shrink-0">
+                {initials}
+              </div>
             )}
             <div className="min-w-0">
-              <p className="text-[11px] font-medium text-gray-700 truncate">{post.author ? `${post.author.first_name} ${post.author.last_name}` : 'CareerPanda'}</p>
-              <p className="text-[10px] text-gray-400">{fmtDate(post.publishedAt ?? post.updatedOn)}</p>
+              <p className="truncate text-[10px] font-semibold text-[#111827]">
+                {post.author
+                  ? `${post.author.first_name} ${post.author.last_name}`
+                  : 'CareerPanda'}
+              </p>
+              <p className="text-[10px] text-[#98A2B3]">
+                {fmtDate(post.publishedAt ?? post.updatedOn)}
+              </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-[10px] text-gray-400 shrink-0">
-            <span className="flex items-center gap-0.5"><Eye size={10} />{fmtNum(post.viewCount)}</span>
-            <span className="flex items-center gap-0.5"><Heart size={10} />{fmtNum(post.likeCount)}</span>
+
+          <div className="shrink-0 flex items-center gap-2 text-[10px] text-[#98A2B3]">
+            <span className="inline-flex items-center gap-0.5">
+              <Eye size={10} />
+              {fmtNum(post.viewCount)}
+            </span>
+            <span className="inline-flex items-center gap-0.5">
+              <Heart size={10} />
+              {fmtNum(post.likeCount)}
+            </span>
           </div>
         </div>
       </div>
@@ -141,48 +225,70 @@ function ArticleGridCard({ post }: { post: Post }) {
   );
 }
 
-function FeaturedCard({ post, size = 'large' }: { post: Post; size?: 'large' | 'small' }) {
+function FeaturedCard({ post, large = false }: { post: Post; large?: boolean }) {
+  const authorInitials = post.author
+    ? `${post.author.first_name?.[0] ?? ''}${post.author.last_name?.[0] ?? ''}`.toUpperCase()
+    : 'CP';
+
   return (
-    <Link to={`/resources/articles/${post.slug}`} className="relative rounded-3xl overflow-hidden block group h-full shadow-lg">
+    <Link
+      to={`/resources/articles/${post.slug}`}
+      className="group relative block h-full overflow-hidden rounded-2xl"
+    >
       {post.thumbnailUrl ? (
-        <img src={post.thumbnailUrl} alt={post.title} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+        <img
+          src={post.thumbnailUrl}
+          alt={post.title}
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          loading="lazy"
+        />
       ) : (
-        <div className="absolute inset-0 bg-linear-to-br from-panda-green to-emerald-400" />
+        <div className="absolute inset-0 bg-linear-to-br from-[#475467] to-[#98A2B3]" />
       )}
 
-      {/* Glassy overlay for details */}
-      <div className="absolute inset-x-3 bottom-3 p-4 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20">
-        <div className="flex items-center justify-between mb-2">
-          {post.postTerms.length > 0 && (
-            <div className="flex gap-1.5 flex-wrap">
-              {post.postTerms.slice(0, 1).map((pt) => (
-                <span key={pt.term?.slug ?? pt.term?.id} className="text-[10px] bg-white text-black px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">{pt.term?.name}</span>
-              ))}
-            </div>
-          )}
-          {size === 'large' && (
-            <span className="bg-white/90 text-black text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-sm">Latest</span>
-          )}
+      <div className="absolute inset-0 bg-linear-to-t from-black/75 via-black/35 to-black/5" />
+
+      <div className="absolute inset-x-3 bottom-3 rounded-xl border border-white/20 bg-white/12 p-3.5 backdrop-blur-md">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#111827]">
+            {resolveCategoryTerms(post)[0]?.name ?? 'Skills'}
+          </span>
+          {large ? (
+            <span className="rounded-full bg-[#D1FAE5] px-2.5 py-0.5 text-[10px] font-semibold text-[#059669]">
+              Latest
+            </span>
+          ) : null}
         </div>
 
-        <div className="flex justify-between items-end gap-4">
-          <div className="flex-1">
-            <h3 className={`font-bold text-white leading-tight ${size === 'large' ? 'text-xl drop-shadow-sm' : 'text-sm'}`}>{post.title}</h3>
-            {size === 'large' && post.author && (
-              <div className="flex items-center gap-2 mt-3 pt-3 border-t border-white/10">
-                <div className="w-7 h-7 rounded-full bg-white/20 text-white text-[10px] font-bold flex items-center justify-center shrink-0 border border-white/30">
-                  {post.author.first_name?.[0]}{post.author.last_name?.[0]}
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-[11px] font-bold text-white leading-none">{post.author.first_name} {post.author.last_name}</span>
-                  {post.publishedAt && <span className="text-[9px] text-white/70 mt-0.5">{fmtDate(post.publishedAt)}</span>}
-                </div>
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h3
+              className={`line-clamp-2 font-bold text-white ${
+                large ? 'text-[1.7rem] leading-[1.05]' : 'text-sm leading-snug'
+              }`}
+            >
+              {post.title}
+            </h3>
+
+            <div className="mt-2.5 flex items-center gap-2 text-white/90">
+              <div className="h-6 w-6 rounded-full border border-white/30 bg-white/20 text-[10px] font-bold flex items-center justify-center">
+                {authorInitials}
               </div>
-            )}
+              <p className="truncate text-[10px] sm:text-[11px]">
+                {post.author
+                  ? `${post.author.first_name} ${post.author.last_name}`
+                  : 'CareerPanda'}
+              </p>
+              <span className="text-white/70 text-[10px]">•</span>
+              <p className="text-[10px] sm:text-[11px] text-white/75">
+                {fmtDate(post.publishedAt ?? post.updatedOn)}
+              </p>
+            </div>
           </div>
-          <div className="w-8 h-8 bg-white rounded-full flex items-center justify-center text-black shadow-sm group-hover:bg-panda-green group-hover:text-white transition shrink-0">
+
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#111827] transition-colors group-hover:bg-[#22C55E] group-hover:text-white">
             <ArrowUpRight size={16} />
-          </div>
+          </span>
         </div>
       </div>
     </Link>
@@ -191,308 +297,397 @@ function FeaturedCard({ post, size = 'large' }: { post: Post; size?: 'large' | '
 
 function FreshArticlesSidebar({ posts }: { posts: Post[] }) {
   return (
-    <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-      <div className="flex items-center gap-2 mb-4">
-        <div className="w-7 h-7 rounded-full bg-panda-green flex items-center justify-center shrink-0">
-          <BookOpen size={13} className="text-white" />
-        </div>
-        <h3 className="font-bold text-gray-800 text-sm">Fresh Articles for Your Career</h3>
+    <aside className="rounded-2xl border border-[#EAECF0] bg-white p-4 sm:p-5 shadow-sm">
+      <div className="mb-4 flex items-center gap-2">
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#16A34A] text-white">
+          <BookOpen size={13} />
+        </span>
+        <h3 className="text-[1.45rem] leading-[1.05] font-bold tracking-[-0.02em] text-[#111827]">
+          Fresh Articles for Your Career
+        </h3>
       </div>
+
       <div className="space-y-3">
-        {posts.map((p) => (
-          <Link key={p.id} to={`/resources/articles/${p.slug}`} className="flex gap-3 group items-start">
-            {p.thumbnailUrl ? (
-              <img src={p.thumbnailUrl} alt="" className="w-14 h-12 rounded-lg object-cover shrink-0" />
+        {posts.map((post) => (
+          <Link
+            key={post.id}
+            to={`/resources/articles/${post.slug}`}
+            className="group flex items-start gap-3"
+          >
+            {post.thumbnailUrl ? (
+              <img
+                src={post.thumbnailUrl}
+                alt={post.title}
+                className="h-14 w-16 rounded-md object-cover shrink-0"
+                loading="lazy"
+              />
             ) : (
-              <div className="w-14 h-12 rounded-lg bg-[#ECFDF5] flex items-center justify-center shrink-0">
-                <FileText size={14} className="text-panda-green" />
+              <div className="h-14 w-16 rounded-md bg-[#EEF2F6] flex items-center justify-center text-[#98A2B3] shrink-0">
+                <FileText size={14} />
               </div>
             )}
-            <p className="text-xs font-medium text-gray-700 group-hover:text-panda-green line-clamp-2 leading-snug transition">{p.title}</p>
+            <p className="line-clamp-3 text-[11px] leading-snug text-[#344054] transition-colors group-hover:text-[#059669]">
+              {post.title}
+            </p>
           </Link>
         ))}
-        {posts.length === 0 && <p className="text-xs text-gray-400 text-center py-3">No articles yet.</p>}
+
+        {posts.length === 0 ? (
+          <p className="py-2 text-center text-xs text-[#98A2B3]">No articles yet.</p>
+        ) : null}
       </div>
-    </div>
+    </aside>
   );
 }
 
-function TopEditorChoices({ posts }: { posts: Post[] }) {
-  const colors = ['bg-indigo-500', 'bg-teal-500', 'bg-amber-500', 'bg-rose-500', 'bg-purple-500'];
+function TopEditorsChoices({ posts }: { posts: Post[] }) {
+  const avatarColors = ['bg-[#0F1729]', 'bg-[#16A34A]', 'bg-[#3B82F6]', 'bg-[#7C3AED]', 'bg-[#D97706]'];
+
   return (
-    <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-      <div className="flex items-center gap-2 mb-4">
-        <div className="w-7 h-7 rounded-full bg-amber-400 flex items-center justify-center shrink-0">
-          <Star size={13} className="text-white" />
-        </div>
-        <h3 className="font-bold text-gray-800 text-sm">Top Editor's Choices</h3>
+    <aside className="rounded-2xl border border-[#EAECF0] bg-white p-4 sm:p-5 shadow-sm">
+      <div className="mb-4 flex items-center gap-2">
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#F59E0B] text-white">
+          <Star size={13} />
+        </span>
+        <h3 className="text-[1.35rem] leading-[1.08] font-bold tracking-[-0.02em] text-[#111827]">
+          Top Editor&apos;s Choices
+        </h3>
       </div>
+
       <div className="space-y-4">
-        {posts.map((p, i) => {
-          const initials = p.author ? `${p.author.first_name?.[0] ?? ''}${p.author.last_name?.[0] ?? ''}`.toUpperCase() : 'AU';
+        {posts.map((post, idx) => {
+          const initials = post.author
+            ? `${post.author.first_name?.[0] ?? ''}${post.author.last_name?.[0] ?? ''}`.toUpperCase()
+            : 'CP';
+
           return (
-            <div key={p.id} className="pb-4 border-b border-gray-50 last:border-0 last:pb-0">
-              {p.author && (
-                <div className="flex items-center gap-2 mb-1.5">
-                  <div className={`w-7 h-7 rounded-full ${colors[i % colors.length]} text-white text-[10px] font-bold flex items-center justify-center shrink-0`}>
-                    {initials}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-bold text-gray-800 truncate">{p.author.first_name} {p.author.last_name}</p>
-                    {p.author.current_position && <p className="text-[10px] text-gray-400 truncate">{p.author.current_position}</p>}
-                  </div>
-                  <div className="ml-auto flex items-center gap-0.5 text-[10px] text-gray-400 shrink-0">
-                    <Eye size={9} />{fmtNum(p.viewCount)}
-                  </div>
-                </div>
-              )}
-              <Link to={`/resources/articles/${p.slug}`} className="text-xs text-gray-700 hover:text-panda-green transition line-clamp-2 leading-snug font-medium">
-                {p.title}
+            <div key={post.id} className="border-b border-[#F2F4F7] pb-3.5 last:border-0 last:pb-0">
+              <div className="mb-2 flex items-center gap-2">
+                <span
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold text-white ${
+                    avatarColors[idx % avatarColors.length]
+                  }`}
+                >
+                  {initials}
+                </span>
+                <p className="truncate text-[11px] font-semibold text-[#111827]">
+                  {post.author
+                    ? `${post.author.first_name} ${post.author.last_name}`
+                    : 'CareerPanda'}
+                </p>
+                <span className="ml-auto inline-flex items-center gap-0.5 text-[10px] text-[#98A2B3]">
+                  <Eye size={10} />
+                  {fmtNum(post.viewCount)}
+                </span>
+              </div>
+
+              <Link
+                to={`/resources/articles/${post.slug}`}
+                className="line-clamp-2 text-xs leading-snug text-[#344054] transition-colors hover:text-[#059669]"
+              >
+                {post.title}
               </Link>
+              <p className="mt-1 text-[10px] text-[#98A2B3]">
+                {fmtDate(post.publishedAt ?? post.updatedOn)}
+              </p>
             </div>
           );
         })}
-        {posts.length === 0 && <p className="text-xs text-gray-400 text-center py-3">No articles yet.</p>}
+
+        {posts.length === 0 ? (
+          <p className="py-2 text-center text-xs text-[#98A2B3]">No articles yet.</p>
+        ) : null}
       </div>
-    </div>
+    </aside>
   );
 }
 
-function Pagination({ page, totalPages, onChange }: { page: number; totalPages: number; onChange: (p: number) => void }) {
+function Pagination({
+  page,
+  totalPages,
+  onChange,
+}: {
+  page: number;
+  totalPages: number;
+  onChange: (next: number) => void;
+}) {
   if (totalPages <= 1) return null;
+
   const pages: number[] = [];
-  if (totalPages <= 7) {
+
+  if (totalPages <= 6) {
     for (let i = 1; i <= totalPages; i++) pages.push(i);
   } else {
     pages.push(1);
     if (page > 3) pages.push(-1);
-    for (let i = Math.max(2, page - 1); i <= Math.min(totalPages - 1, page + 1); i++) pages.push(i);
+    for (let i = Math.max(2, page - 1); i <= Math.min(totalPages - 1, page + 1); i++) {
+      pages.push(i);
+    }
     if (page < totalPages - 2) pages.push(-2);
     pages.push(totalPages);
   }
+
   return (
-    <div className="flex items-center justify-end gap-1.5 mt-8">
-      <button onClick={() => onChange(page - 1)} disabled={page === 1} className="w-9 h-9 rounded-xl border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-40 transition">
-        <ChevronLeft size={16} />
-      </button>
-      {pages.map((p, i) =>
-        p < 0 ? (
-          <span key={`e${i}`} className="w-9 h-9 flex items-center justify-center text-gray-400 text-sm">…</span>
+    <div className="mt-8 flex items-center justify-center gap-1.5 sm:gap-2">
+      {pages.map((n, idx) =>
+        n < 0 ? (
+          <span key={`ellipsis-${idx}`} className="px-2 text-sm text-[#98A2B3]">
+            ...
+          </span>
         ) : (
-          <button key={p} onClick={() => onChange(p)} className={`w-9 h-9 rounded-xl text-sm font-medium transition ${p === page ? 'bg-panda-green text-white shadow-sm' : 'border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
-            {p}
+          <button
+            key={n}
+            type="button"
+            onClick={() => onChange(n)}
+            className={`h-9 min-w-9 rounded-md px-3 text-sm font-medium transition-colors ${
+              n === page
+                ? 'bg-[#16A34A] text-white'
+                : 'border border-[#E4E7EC] bg-white text-[#344054] hover:bg-[#F9FAFB]'
+            }`}
+          >
+            {n}
           </button>
-        )
+        ),
       )}
-      <button onClick={() => onChange(page + 1)} disabled={page >= totalPages} className="w-9 h-9 rounded-xl border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-40 transition">
-        <ChevronRight size={16} />
+
+      <button
+        type="button"
+        onClick={() => onChange(page + 1)}
+        disabled={page >= totalPages}
+        className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#E4E7EC] bg-white text-[#344054] transition-colors hover:bg-[#F9FAFB] disabled:opacity-40"
+      >
+        <ChevronRight size={14} />
       </button>
     </div>
   );
 }
 
-export default function ArticleListPage() {
+export default function BlogLandingPage() {
   const [articles, setArticles] = useState<Post[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
   const [featured, setFeatured] = useState<Post[]>([]);
   const [fresh, setFresh] = useState<Post[]>([]);
   const [topChoices, setTopChoices] = useState<Post[]>([]);
-  const [loading, setLoading] = useState(true);
+
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState('All');
-  const [extraCategories, setExtraCategories] = useState<{ id: number; name: string; slug: string }[]>([]);
-  const [moreDropdownOpen, setMoreDropdownOpen] = useState(false);
-  const moreDropdownRef = useRef<HTMLDivElement>(null);
+  const [loading, setLoading] = useState(true);
 
-  // Load extra (non-core) categories from DB
   useEffect(() => {
-    fetchPublicTerms().then((terms) => {
-      setExtraCategories(terms.filter(t => t.taxonomyCode === 'category' && !CORE_SLUGS.has(t.slug)));
-    }).catch(() => { });
+    // Keeping the term fetch to warm API cache and keep parity with existing resource behavior.
+    fetchPublicTerms().catch(() => undefined);
   }, []);
-
-  // Close "More" dropdown on outside click
-  useEffect(() => {
-    function handler(e: MouseEvent) {
-      if (moreDropdownRef.current && !moreDropdownRef.current.contains(e.target as Node)) {
-        setMoreDropdownOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
-
-  // Resolve active tab definition (could be core or extra)
-  const activeTabDef = useMemo(() => {
-    const coreMatch = CORE_TABS.find(t => t.label === activeTab);
-    if (coreMatch) return coreMatch;
-    const extraMatch = extraCategories.find(c => c.name === activeTab);
-    if (extraMatch) return { label: extraMatch.name, slug: extraMatch.slug };
-    return CORE_TABS[0];
-  }, [activeTab, extraCategories]);
-
-  // Is the active tab one of the extra categories?
-  const activeIsExtra = !CORE_TABS.some(t => t.label === activeTab) && extraCategories.some(c => c.name === activeTab);
 
   const LIMIT = 9;
 
-  const load = useCallback(async () => {
+  const activeTabDef = useMemo(
+    () => CORE_TABS.find((tab) => tab.label === activeTab) ?? CORE_TABS[0],
+    [activeTab],
+  );
+
+  const loadArticles = useCallback(async () => {
     setLoading(true);
+
     try {
-      const tab = activeTabDef;
       const [mainRes, sideRes] = await Promise.all([
         fetchPublicArticles({
           page,
           limit: LIMIT,
           search: search || undefined,
-          tag: tab.slug ?? undefined,
-          sortBy: tab.sortBy,
+          tag: activeTabDef.slug ?? undefined,
+          sortBy: activeTabDef.sortBy,
         }),
-        fetchPublicArticles({ page: 1, limit: 10 }),
+        fetchPublicArticles({ page: 1, limit: 12 }),
       ]);
-      setArticles(mainRes.data ?? []);
-      setTotal(mainRes.total ?? 0);
+
+      const mainData = mainRes.data ?? [];
       const sideData = sideRes.data ?? [];
+
+      setArticles(mainData);
+      setTotal(mainRes.total ?? 0);
+
       setFeatured(sideData.slice(0, 3));
       setFresh(sideData.slice(0, 5));
       setTopChoices([...sideData].sort((a, b) => b.viewCount - a.viewCount).slice(0, 5));
-    } catch { /* no-op */ }
+    } catch {
+      setArticles([]);
+      setTotal(0);
+      setFeatured([]);
+      setFresh([]);
+      setTopChoices([]);
+    }
+
     setLoading(false);
   }, [page, search, activeTabDef]);
 
-  useEffect(() => { setPage(1); }, [search, activeTab]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    setPage(1);
+  }, [search, activeTab]);
+
+  useEffect(() => {
+    loadArticles();
+  }, [loadArticles]);
 
   const totalPages = Math.ceil(total / LIMIT);
 
   return (
-    <div className="min-h-screen bg-[#F3F1E4]">
-      <DashboardNavbar />
-      <div className="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Breadcrumb />
-        <div className="mb-7">
-          <h1 className="text-3xl lg:text-5xl font-bold text-gray-900 leading-tight">
-            Latest Articles & Blogs to<br />
-            Grow <span className="text-panda-green">Your Career !</span>
-          </h1>
-          <p className="text-gray-500 text-sm mt-3 max-w-xl leading-relaxed">
-            Explore expert-written articles, career guides, and job market insights to help you upskill, apply smarter, and land the right role.
-          </p>
-        </div>
-        {/* ── Two-column: main content | sidebar ──────────────────── */}
-        <div className="flex flex-col lg:flex-row lg:items-start gap-8">
+    <div className="min-h-screen bg-[#F3F1E4] text-[#0F1729] selection:bg-gray-800 selection:text-white overflow-x-hidden">
+      <Navbar />
 
-          {/* ── LEFT: featured hero + filter + article grid ── */}
-          <div className="flex-1 min-w-0">
+      <main>
+        <section className="w-full bg-[#F3F1E4] px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10 md:pt-14 pb-10 md:pb-12">
+          <div className="mx-auto max-w-[1320px] text-center">
+            <div className="inline-flex items-center rounded-full bg-[#E5E7EB] px-4 py-2 text-[11px] sm:text-xs font-medium text-[#344054]">
+              Blog
+            </div>
 
-            {/* Featured hero */}
-            {loading ? (
-              <>
-                <div className="mb-8 hidden lg:grid lg:grid-cols-[3fr_2fr] gap-4" style={{ height: 460 }}>
-                  <div className="bg-white/50 rounded-3xl animate-pulse" />
-                  <div className="grid grid-rows-2 gap-4">
-                    <div className="bg-white/50 rounded-3xl animate-pulse" />
-                    <div className="bg-white/50 rounded-3xl animate-pulse" />
-                  </div>
-                </div>
-                <div className="mb-6 lg:hidden h-65 bg-white/50 rounded-3xl animate-pulse" />
-              </>
-            ) : featured.length > 0 && (
-              <div className="mb-8">
-                {/* Desktop: 1 large left + 2 stacked right */}
-                <div className="hidden lg:grid lg:grid-cols-[3fr_2fr] gap-4" style={{ height: 460 }}>
-                  <div className="h-full">
-                    <FeaturedCard post={featured[0]} size="large" />
-                  </div>
-                  <div className="grid grid-rows-2 gap-4 h-full">
-                    {featured[1] ? <FeaturedCard post={featured[1]} size="small" /> : <div className="bg-gray-100/50 rounded-3xl" />}
-                    {featured[2] ? <FeaturedCard post={featured[2]} size="small" /> : <div className="bg-gray-100/50 rounded-3xl" />}
-                  </div>
-                </div>
-                {/* Mobile: single hero card */}
-                <div className="lg:hidden h-65 sm:h-80">
-                  <FeaturedCard post={featured[0]} size="large" />
-                </div>
-              </div>
-            )}
+            <h1 className="mt-5 text-[clamp(2.1rem,5vw,4rem)] leading-[1.05] font-bold tracking-[-0.02em] max-w-[860px] mx-auto text-[#0F1729]">
+              Bridging the Gap Between Learning and Opportunity
+            </h1>
 
-            {/* Filter bar */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-4 py-3.5 mb-8">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-0.5 sm:pb-0">
-                {CORE_TABS.map((t) => (
-                  <button key={t.label} onClick={() => { setActiveTab(t.label); }} className={`px-5 py-2 rounded-full text-sm font-medium whitespace-nowrap transition ${activeTab === t.label ? 'bg-panda-green text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
-                    {t.label}
+            <p className="mt-4 text-[clamp(0.88rem,1.5vw,1rem)] leading-relaxed text-[#475467] max-w-[850px] mx-auto">
+              CareerPanda bridges this gap by aligning skills with industry demands. It doesn&apos;t just teach, it prepares you for what&apos;s next.
+            </p>
+          </div>
+        </section>
+
+        <section className="w-full bg-[#F3F1E4] px-4 sm:px-6 lg:px-8 pb-10 md:pb-14">
+          <div className="mx-auto max-w-[1320px]">
+            <h2 className="text-[clamp(1.9rem,3.7vw,3.2rem)] leading-[1.06] font-bold tracking-[-0.02em] max-w-[680px] text-[#1D2939]">
+              Latest Articles &amp; Blogs to Grow <span className="text-[#059669]">Your Career !</span>
+            </h2>
+            <p className="mt-3 text-sm md:text-base text-[#667085] max-w-[760px] leading-relaxed">
+              Explore expert-written articles, career guides, and job market insights to help you upskill, apply smarter, and land the right role.
+            </p>
+
+            <div className="mt-7">
+              {loading ? (
+                <>
+                  <div className="hidden lg:grid grid-cols-[1.12fr_1fr] gap-4 h-[390px]">
+                    <div className="rounded-2xl bg-white/50 animate-pulse" />
+                    <div className="grid grid-rows-2 gap-4">
+                      <div className="rounded-2xl bg-white/50 animate-pulse" />
+                      <div className="rounded-2xl bg-white/50 animate-pulse" />
+                    </div>
+                  </div>
+                  <div className="lg:hidden rounded-2xl bg-white/50 animate-pulse h-[280px]" />
+                </>
+              ) : featured.length > 0 ? (
+                <>
+                  <div className="hidden lg:grid grid-cols-[1.12fr_1fr] gap-4 h-[390px]">
+                    <FeaturedCard post={featured[0]} large />
+                    <div className="grid grid-rows-2 gap-4">
+                      {featured[1] ? <FeaturedCard post={featured[1]} /> : <div className="rounded-2xl bg-white/50" />}
+                      {featured[2] ? <FeaturedCard post={featured[2]} /> : <div className="rounded-2xl bg-white/50" />}
+                    </div>
+                  </div>
+
+                  <div className="lg:hidden space-y-3">
+                    <div className="h-[290px]">
+                      <FeaturedCard post={featured[0]} large />
+                    </div>
+                    {featured[1] ? (
+                      <div className="h-[160px]">
+                        <FeaturedCard post={featured[1]} />
+                      </div>
+                    ) : null}
+                    {featured[2] ? (
+                      <div className="h-[160px]">
+                        <FeaturedCard post={featured[2]} />
+                      </div>
+                    ) : null}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </div>
+        </section>
+
+        <section className="w-full bg-[#F3F1E4] px-4 sm:px-6 lg:px-8 pb-12 md:pb-16 lg:pb-20">
+          <div className="mx-auto max-w-[1320px]">
+            <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 mb-5">
+              <div className="flex items-center gap-2.5 sm:gap-3 overflow-x-auto pb-2 xl:pb-0">
+                {CORE_TABS.map((tab, idx) => (
+                  <button
+                    key={tab.label}
+                    type="button"
+                    onClick={() => setActiveTab(tab.label)}
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs sm:text-sm font-medium transition-colors ${
+                      activeTab === tab.label
+                        ? 'bg-white text-[#111827] border border-[#E4E7EC]'
+                        : 'text-[#111827] hover:bg-white/60'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {idx === 0 ? <ChevronDown size={13} className="text-[#98A2B3]" /> : null}
                   </button>
                 ))}
+              </div>
 
-                {/* "More" dropdown for extra/custom categories */}
-                {extraCategories.length > 0 && (
-                  <div className="relative" ref={moreDropdownRef}>
-                    <button
-                      onClick={() => setMoreDropdownOpen(prev => !prev)}
-                      className={`flex items-center gap-1 px-5 py-2 rounded-full text-sm font-medium whitespace-nowrap transition ${activeIsExtra ? 'bg-panda-green text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-                    >
-                      {activeIsExtra ? activeTab : 'More'}
-                      <ChevronDown size={13} className={`transition-transform ${moreDropdownOpen ? 'rotate-180' : ''}`} />
-                    </button>
-                    {moreDropdownOpen && (
-                      <div className="absolute left-0 top-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-lg z-30 min-w-40 max-h-56 overflow-y-auto">
-                        {extraCategories.map(cat => (
-                          <button
-                            key={cat.slug}
-                            onClick={() => { setActiveTab(cat.name); setMoreDropdownOpen(false); }}
-                            className={`w-full text-left px-4 py-2.5 text-sm font-medium transition hover:bg-gray-50 ${activeTab === cat.name ? 'text-panda-green font-semibold bg-emerald-50/60' : 'text-gray-700'}`}
-                          >
-                            {cat.name}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-                </div>{/* end tabs row */}
-                <div className="relative w-full sm:w-auto sm:min-w-55 shrink-0">
-                  <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                  <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search blog..." className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-panda-green/20 focus:border-panda-green transition-all" />
-                </div>
+              <div className="relative w-full sm:w-[280px] lg:w-[300px] xl:w-[320px]">
+                <Search
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]"
+                />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="search blog"
+                  className="h-10 w-full rounded-full border border-[#EAECF0] bg-white pl-9 pr-4 text-sm text-[#111827] outline-none transition-all focus:border-[#16A34A] focus:ring-2 focus:ring-[#16A34A]/20"
+                />
               </div>
             </div>
-            {loading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="bg-white rounded-2xl h-85 animate-pulse" />
-                ))}
-              </div>
-            ) : articles.length === 0 ? (
-              <div className="bg-white rounded-2xl p-16 text-center">
-                <FileText size={48} className="mx-auto mb-4 text-gray-200" />
-                <p className="font-semibold text-gray-600 text-lg">No articles found</p>
-                <p className="text-sm text-gray-400 mt-1">Try adjusting your search or filters.</p>
-              </div>
-            ) : (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {articles.map((post) => (
-                    <ArticleGridCard key={post.id} post={post} />
-                  ))}
-                </div>
-                <Pagination page={page} totalPages={totalPages} onChange={setPage} />
-              </>
-            )}
-          </div>{/* end LEFT col */}
 
-          {/* ── RIGHT: sidebar ── */}
-          <div className="lg:w-70 xl:w-75 shrink-0 space-y-6">
-            <FreshArticlesSidebar posts={fresh} />
-            <TopEditorChoices posts={topChoices} />
+            <div className="h-px w-full bg-[#D0D5DD] mb-6" />
+
+            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-7 xl:gap-8 items-start">
+              <div>
+                {loading ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {Array.from({ length: 9 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="h-[345px] rounded-xl bg-white/60 animate-pulse"
+                      />
+                    ))}
+                  </div>
+                ) : articles.length > 0 ? (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
+                      {articles.map((post) => (
+                        <ArticleGridCard key={post.id} post={post} />
+                      ))}
+                    </div>
+                    <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+                  </>
+                ) : (
+                  <div className="rounded-2xl border border-[#EAECF0] bg-white p-12 text-center">
+                    <FileText size={42} className="mx-auto text-[#CBD5E1]" />
+                    <p className="mt-3 text-lg font-semibold text-[#344054]">No articles found</p>
+                    <p className="mt-1 text-sm text-[#98A2B3]">
+                      Try adjusting search or filters.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-5">
+                <FreshArticlesSidebar posts={fresh} />
+                <TopEditorsChoices posts={topChoices} />
+              </div>
+            </div>
           </div>
+        </section>
 
-        </div>{/* end two-column */}
+        <FaqSection
+          description="Check out how our tailored services can help you succeed in your career."
+          faqs={blogFaqs}
+        />
+      </main>
 
-      </div>
       <Footer />
     </div>
   );
 }
+

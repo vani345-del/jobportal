@@ -23,7 +23,7 @@ const TOOLS = [
         title: 'Your Job Compass',
         desc: 'Find your perfect fit! 🐼 Panda scans your skills and experience. Smart. Fast. Spot-on.',
         image: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1770281736/yourjobcompass_h1tsat.png',
-        route: '/job-match',
+        route: '/jobmatch',
     },
 ];
 

@@ -1,5 +1,6 @@
 
 import logo from '../../assets/logo.png';
+import { Link } from 'react-router-dom';
 
 export default function Footer() {
     return (
@@ -65,10 +66,10 @@ export default function Footer() {
                         <div>
                             <h4 className="font-bold text-sm xl:text-base 2xl:text-lg text-white mb-4 md:mb-6 xl:mb-7 2xl:mb-8">Product</h4>
                             <ul className="space-y-3 xl:space-y-4 2xl:space-y-5 text-xs xl:text-sm 2xl:text-base text-[#9CA3AF]">
-                                <li><a href="#" className="hover:text-white transition-colors">Resume Builder</a></li>
-                                <li><a href="#" className="hover:text-white transition-colors">ATS Score Checker</a></li>
-                                <li><a href="#" className="hover:text-white transition-colors">Job Matching</a></li>
-                                <li><a href="#" className="hover:text-white transition-colors">Consultations</a></li>
+                                <li><Link to="/ai-resume-builder" className="hover:text-white transition-colors">Resume Builder</Link></li>
+                                <li><Link to="/ats-score-checker" className="hover:text-white transition-colors">ATS Score Checker</Link></li>
+                                <li><Link to="/ai-job-match" className="hover:text-white transition-colors">Job Match</Link></li>
+                                <li><Link to="/consultation-landing" className="hover:text-white transition-colors">Consultations</Link></li>
                             </ul>
                         </div>
 
@@ -76,10 +77,9 @@ export default function Footer() {
                         <div>
                             <h4 className="font-bold text-sm xl:text-base 2xl:text-lg text-white mb-4 md:mb-6 xl:mb-7 2xl:mb-8">Resources</h4>
                             <ul className="space-y-3 xl:space-y-4 2xl:space-y-5 text-xs xl:text-sm 2xl:text-base text-[#9CA3AF]">
-                                <li><a href="#" className="hover:text-white transition-colors">Blog</a></li>
-                                <li><a href="#" className="hover:text-white transition-colors">Career Guides</a></li>
-                                <li><a href="#" className="hover:text-white transition-colors">Visa Resources</a></li>
-                                <li><a href="#" className="hover:text-white transition-colors">Interview Tips</a></li>
+                                <li><Link to="/blog" className="hover:text-white transition-colors">Blog</Link></li>
+                                <li><Link to="/resources/articles" className="hover:text-white transition-colors">Career Guides</Link></li>
+                                <li><Link to="/resources/rankings" className="hover:text-white transition-colors">Visa Resources</Link></li>
                             </ul>
                         </div>
 
@@ -87,10 +87,12 @@ export default function Footer() {
                         <div>
                             <h4 className="font-bold text-sm xl:text-base 2xl:text-lg text-white mb-4 md:mb-6 xl:mb-7 2xl:mb-8">Company</h4>
                             <ul className="space-y-3 xl:space-y-4 2xl:space-y-5 text-xs xl:text-sm 2xl:text-base text-[#9CA3AF]">
-                                <li><a href="#" className="hover:text-white transition-colors">About Us</a></li>
-                                <li><a href="#" className="hover:text-white transition-colors">Careers</a></li>
+                                <li><Link to="/about-us" className="hover:text-white transition-colors">About Us</Link></li>
+                                <li><Link to="/careers" className="hover:text-white transition-colors">Careers</Link></li>
                                 <li><a href="#" className="hover:text-white transition-colors">Press</a></li>
-                                <li><a href="#" className="hover:text-white transition-colors">Contact</a></li>
+                                <li><Link to="/contact" className="hover:text-white transition-colors">Contact</Link></li>
+                                <li><Link to="/events" className="hover:text-white transition-colors">Event Page</Link></li>
+                                <li><Link to="/referral" className="hover:text-white transition-colors">Referral Page</Link></li>
                             </ul>
                         </div>
 
@@ -98,9 +100,10 @@ export default function Footer() {
                         <div>
                             <h4 className="font-bold text-sm xl:text-base 2xl:text-lg text-white mb-4 md:mb-6 xl:mb-7 2xl:mb-8">Legal</h4>
                             <ul className="space-y-3 xl:space-y-4 2xl:space-y-5 text-xs xl:text-sm 2xl:text-base text-[#9CA3AF]">
-                                <li><a href="#" className="hover:text-white transition-colors">Privacy Policy</a></li>
-                                <li><a href="#" className="hover:text-white transition-colors">Terms of Service</a></li>
-                                <li><a href="#" className="hover:text-white transition-colors">Cookie Policy</a></li>
+                                <li><Link to="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</Link></li>
+                                <li><Link to="/privacy-policy" className="hover:text-white transition-colors">Terms of Service</Link></li>
+                                <li><Link to="/privacy-policy" className="hover:text-white transition-colors">Cookie Policy</Link></li>
+                                <li><Link to="/faq-questions" className="hover:text-white transition-colors">FAQ Questions</Link></li>
                             </ul>
                         </div>
                     </div>

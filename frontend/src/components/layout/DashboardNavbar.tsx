@@ -71,7 +71,7 @@ export default function DashboardNavbar() {
     const isConsultantRoute = location.pathname.startsWith('/consultant/profile');
     const isRecruiterRoute = location.pathname.startsWith('/recruiter');
     const shouldShowRoleApplyActions = !isAdminRoute && isJobSeeker;
-    const isCareerHubActive = ['/job-match', '/ats-check', '/cover-letters'].some(isActive);
+    const isCareerHubActive = ['/jobmatch', '/job-match', '/ats-check', '/cover-letters'].some(isActive);
     const isResourcesActive = ['/resources'].some(
         (p) => isActive(p) && !location.pathname.startsWith('/author/resources')
     );
@@ -272,7 +272,7 @@ export default function DashboardNavbar() {
                                                 <FileCheck className="w-4 h-4 text-gray-600" />
                                                 ATS Scanner
                                             </Link>
-                                            <Link to="/job-match" onClick={() => setIsCareerHubOpen(false)}
+                                            <Link to="/jobmatch" onClick={() => setIsCareerHubOpen(false)}
                                                 className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-gray-700 hover:bg-gray-50`}
                                             >
                                                 <FileSearch className="w-4 h-4 text-gray-600" />
@@ -721,10 +721,10 @@ export default function DashboardNavbar() {
                                         ATS Scanner
                                     </Link>
                                     <Link
-                                        to="/job-match"
+                                        to="/jobmatch"
                                         onClick={() => setIsMenuOpen(false)}
                                         className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
-                                ${location.pathname.startsWith('/job-match') ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                                ${(location.pathname.startsWith('/job-match') || location.pathname.startsWith('/jobmatch')) ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
                                     >
                                         Job Match
                                     </Link>

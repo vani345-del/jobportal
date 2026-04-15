@@ -23,7 +23,7 @@ export default function WelcomeBanner() {
                         Tell us so we can tailor jobs and career guidance just for you.
                     </p>
                     <button
-                        onClick={() => navigate('/job-match')}
+                        onClick={() => navigate('/jobmatch')}
                         className="bg-[#1F2937] text-white px-5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-black transition-colors shadow-md"
                     >
                         📅 Start Journey now!

@@ -1,14 +1,31 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSignUp, useAuth } from '@clerk/clerk-react';
 import logo from '../assets/CareerPanda-final-logo.png';
 import PhoneInput from 'react-phone-input-2';
 import 'react-phone-input-2/lib/style.css';
 
+const POST_AUTH_REDIRECT_KEY = 'cp_post_auth_redirect';
+
+const sanitizeRedirectPath = (value: string | null): string => {
+    if (!value) return '';
+
+    let parsed = value.trim();
+    try {
+        parsed = decodeURIComponent(parsed);
+    } catch {
+        // Keep the original value when decode fails.
+    }
+
+    if (!parsed.startsWith('/') || parsed.startsWith('//')) return '';
+    return parsed;
+};
+
 export default function Signup() {
     const { isLoaded, signUp } = useSignUp();
     const { isSignedIn } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [contactNumber, setContactNumber] = useState('');
@@ -19,13 +36,41 @@ export default function Signup() {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [oauthLoading, setOauthLoading] = useState<string | null>(null);
+    const queryRedirect = sanitizeRedirectPath(new URLSearchParams(location.search).get('redirect'));
+    const storedRedirect = sanitizeRedirectPath(localStorage.getItem(POST_AUTH_REDIRECT_KEY));
+    const redirectTarget = queryRedirect || storedRedirect;
+
+    const clearStoredRedirect = () => {
+        localStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+    };
+
+    const verifyEmailPath = redirectTarget
+        ? `/verify-email?redirect=${encodeURIComponent(redirectTarget)}`
+        : '/verify-email';
+
+    const loginLink = redirectTarget
+        ? `/login?redirect=${encodeURIComponent(redirectTarget)}`
+        : '/login';
+
+    useEffect(() => {
+        if (queryRedirect) {
+            localStorage.setItem(POST_AUTH_REDIRECT_KEY, queryRedirect);
+        }
+    }, [queryRedirect]);
 
     useEffect(() => {
         if (!isSignedIn) return;
+
+        if (redirectTarget) {
+            clearStoredRedirect();
+            navigate(redirectTarget, { replace: true });
+            return;
+        }
+
         // Let UserSync handle the redirect — it checks onboarding status.
         const onboardingDone = localStorage.getItem('onboardingCompleted') === 'true';
         navigate(onboardingDone ? '/dashboard' : '/onboarding/step-1', { replace: true });
-    }, [isSignedIn, navigate]);
+    }, [isSignedIn, navigate, redirectTarget]);
 
     if (isSignedIn) return null;
 
@@ -59,7 +104,7 @@ export default function Signup() {
                 }
             }
             await signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
-            navigate('/verify-email');
+            navigate(verifyEmailPath);
         } catch (err: any) {
             setError(err.errors?.[0]?.message || 'Something went wrong. Please try again.');
         } finally {
@@ -72,10 +117,14 @@ export default function Signup() {
         setError('');
         // Defer state update so React re-render doesn't interrupt the redirect
         setTimeout(() => setOauthLoading(strategy), 0);
+        const redirectUrlComplete = redirectTarget
+            ? `${window.location.origin}${redirectTarget}`
+            : `${window.location.origin}/dashboard`;
+
         signUp.authenticateWithRedirect({
             strategy,
             redirectUrl: `${window.location.origin}/sso-callback`,
-            redirectUrlComplete: `${window.location.origin}/dashboard`,
+            redirectUrlComplete,
         }).catch((err: any) => {
             setError(err?.errors?.[0]?.message || 'Failed to initiate OAuth. Please try again.');
             setOauthLoading(null);
@@ -288,7 +337,7 @@ export default function Signup() {
                         </form>
 
                         <p className="mt-6 text-center text-[14px] font-medium text-gray-500 font-jakarta">
-                            Already Have Account? <Link to="/login" className="text-[#008459] font-bold hover:underline">Log In</Link>
+                            Already Have Account? <Link to={loginLink} className="text-[#008459] font-bold hover:underline">Log In</Link>
                         </p>
                         <p className="mt-3 text-center text-[13px] text-gray-400 font-jakarta">
                             Applying as a Consultant?{' '}

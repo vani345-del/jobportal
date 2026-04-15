@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import VerifyEmail from './pages/VerifyEmail'
@@ -134,7 +134,15 @@ import {
   ConsultationLandingPage,
   ResourcesLandingPage,
   AtsScoreCheckerLandingPage,
+  JobMatchLandingPage,
   BlogLandingPage,
+  EventsLandingPage,
+  ReferralLandingPage,
+  ContactLandingPage,
+  AboutUsLandingPage,
+  PrivacyPolicyLandingPage,
+  FaqQuestionsLandingPage,
+  CareersLandingPage,
 } from './pages/landing-pages'
 
 const SHOW_SUCCESS_STORIES = false
@@ -297,7 +305,10 @@ export default function App() {
               <Route path="/cover-letters/success/:id" element={<ProtectedRoute><CoverLetterSuccess /></ProtectedRoute>} />
 
               {/* Job Match Routes */}
-              <Route path="/job-match" element={<ProtectedRoute><JobMatchLanding /></ProtectedRoute>} />
+              <Route path="/ai-job-match" element={<JobMatchLandingPage />} />
+              <Route path="/job-match" element={<Navigate to="/ai-job-match" replace />} />
+              <Route path="/jobmatch" element={<ProtectedRoute><JobMatchLanding /></ProtectedRoute>} />
+              <Route path="/job-match/home" element={<Navigate to="/jobmatch" replace />} />
               <Route path="/job-match/analyze" element={<ProtectedRoute><JobMatchAnalyzer /></ProtectedRoute>} />
               <Route path="/job-match/processing" element={<ProtectedRoute><JobMatchProcessing /></ProtectedRoute>} />
               <Route path="/job-match/results/:id" element={<ProtectedRoute><JobMatchResults /></ProtectedRoute>} />
@@ -305,7 +316,20 @@ export default function App() {
 
               {/* Public Marketing/Auth Routes */}
               <Route path="/features" element={<HomeLandingPage />} />
-              <Route path="/about" element={<HomeLandingPage />} />
+              <Route path="/about-us" element={<AboutUsLandingPage />} />
+              <Route path="/about" element={<Navigate to="/about-us" replace />} />
+              <Route path="/privacy-policy" element={<PrivacyPolicyLandingPage />} />
+              <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
+              <Route path="/faq-questions" element={<FaqQuestionsLandingPage />} />
+              <Route path="/faq" element={<Navigate to="/faq-questions" replace />} />
+              <Route path="/careers" element={<CareersLandingPage />} />
+              <Route path="/career" element={<Navigate to="/careers" replace />} />
+              <Route path="/contact" element={<ContactLandingPage />} />
+              <Route path="/events" element={<EventsLandingPage />} />
+              <Route path="/evenst" element={<EventsLandingPage />} />
+              <Route path="/referral" element={<ReferralLandingPage />} />
+              <Route path="/refferal" element={<ReferralLandingPage />} />
+              <Route path="/referrals-landing" element={<ReferralLandingPage />} />
               <Route path="/consultation-landing" element={<ConsultationLandingPage />} />
               <Route path="/blog" element={<BlogLandingPage />} />
               <Route path="/sso-callback" element={<SSOCallback />} />

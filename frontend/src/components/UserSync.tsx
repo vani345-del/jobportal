@@ -199,6 +199,20 @@ export default function UserSync() {
         }
     }, [user, userLoaded, authLoaded, synced, isProcessingSSO]);
 
+    useEffect(() => {
+        if (syncing && !synced) {
+            document.body.dataset.userSyncing = 'true';
+            return () => {
+                delete document.body.dataset.userSyncing;
+            };
+        }
+
+        delete document.body.dataset.userSyncing;
+        return () => {
+            delete document.body.dataset.userSyncing;
+        };
+    }, [syncing, synced]);
+
     // Show loading overlay while syncing a new user to prevent flash of dashboard
     if (syncing && !synced) {
         return (

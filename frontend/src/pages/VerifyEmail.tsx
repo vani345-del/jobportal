@@ -1,6 +1,22 @@
 import { useState, useEffect } from "react";
 import { useSignUp } from "@clerk/clerk-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+
+const POST_AUTH_REDIRECT_KEY = 'cp_post_auth_redirect';
+
+const sanitizeRedirectPath = (value: string | null): string => {
+    if (!value) return '';
+
+    let parsed = value.trim();
+    try {
+        parsed = decodeURIComponent(parsed);
+    } catch {
+        // Keep the original value when decode fails.
+    }
+
+    if (!parsed.startsWith('/') || parsed.startsWith('//')) return '';
+    return parsed;
+};
 
 export default function VerifyEmail() {
     const { isLoaded, signUp, setActive } = useSignUp();
@@ -9,14 +25,34 @@ export default function VerifyEmail() {
     const [loading, setLoading] = useState(false);
     const [resending, setResending] = useState(false);
     const navigate = useNavigate();
+    const location = useLocation();
+    const queryRedirect = sanitizeRedirectPath(new URLSearchParams(location.search).get('redirect'));
+    const storedRedirect = sanitizeRedirectPath(localStorage.getItem(POST_AUTH_REDIRECT_KEY));
+    const redirectTarget = queryRedirect || storedRedirect;
+
+    const clearStoredRedirect = () => {
+        localStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+    };
+
+    const finalTarget = redirectTarget || '/onboarding/step-1';
+    const signupLink = redirectTarget
+        ? `/register?redirect=${encodeURIComponent(redirectTarget)}`
+        : '/register';
+
+    useEffect(() => {
+        if (queryRedirect) {
+            localStorage.setItem(POST_AUTH_REDIRECT_KEY, queryRedirect);
+        }
+    }, [queryRedirect]);
 
     useEffect(() => {
         if (isLoaded && signUp) {
             if (signUp.status === "complete") {
-                navigate("/");
+                clearStoredRedirect();
+                navigate(finalTarget, { replace: true });
             }
         }
-    }, [isLoaded, signUp, navigate]);
+    }, [isLoaded, signUp, navigate, finalTarget]);
 
     const handleVerify = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -32,8 +68,8 @@ export default function VerifyEmail() {
 
             if (result.status === "complete") {
                 await setActive({ session: result.createdSessionId });
-                // New users go to onboarding
-                navigate("/onboarding/step-1");
+                clearStoredRedirect();
+                navigate(finalTarget, { replace: true });
             } else if (result.status === "missing_requirements") {
                 setError(`Missing requirements: ${result.unverifiedFields?.join(", ") || "Please check your details"}.`);
                 console.error("Missing requirements:", result);
@@ -45,8 +81,8 @@ export default function VerifyEmail() {
             if (firstError?.code === "already_verified" || signUp.status === "complete") {
                 if (signUp.createdSessionId) {
                     await setActive({ session: signUp.createdSessionId });
-                    // New users go to onboarding
-                    navigate("/onboarding/step-1");
+                    clearStoredRedirect();
+                    navigate(finalTarget, { replace: true });
                     return;
                 }
             }
@@ -80,7 +116,7 @@ export default function VerifyEmail() {
             {/* Back to Sign Up Absolute Link */}
             <div className="absolute top-6 left-6 md:top-10 md:left-12">
                 <button
-                    onClick={() => navigate('/register')}
+                    onClick={() => navigate(signupLink)}
                     className="flex items-center gap-2 text-gray-700 hover:text-black font-medium transition-colors"
                 >
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">

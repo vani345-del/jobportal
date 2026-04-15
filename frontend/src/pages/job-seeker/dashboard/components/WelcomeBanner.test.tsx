@@ -78,10 +78,10 @@ describe('WelcomeBanner', () => {
         expect(screen.getByRole('button', { name: /start journey now/i })).toBeInTheDocument();
     });
 
-    it('navigates to /job-match when CTA button is clicked', async () => {
+    it('navigates to /jobmatch when CTA button is clicked', async () => {
         renderBanner();
         const button = screen.getByRole('button', { name: /start journey now/i });
         await userEvent.setup().click(button);
-        expect(mockNavigate).toHaveBeenCalledWith('/job-match');
+        expect(mockNavigate).toHaveBeenCalledWith('/jobmatch');
     });
 });

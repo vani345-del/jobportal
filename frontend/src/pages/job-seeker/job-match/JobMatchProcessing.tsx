@@ -203,7 +203,7 @@ export const JobMatchProcessing: React.FC = () => {
                                 Try Again
                             </button>
                             <button
-                                onClick={() => navigate('/job-match')}
+                                onClick={() => navigate('/jobmatch')}
                                 className="w-full rounded-lg border-2 border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
                             >
                                 Back to Job Compass

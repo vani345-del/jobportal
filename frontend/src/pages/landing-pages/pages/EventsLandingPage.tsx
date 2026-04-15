@@ -1,0 +1,407 @@
+import { useState } from 'react';
+import Navbar from '../../../components/layout/Navbar';
+import Footer from '../../../components/layout/Footer';
+import CompanyLogos from '../../../components/homepage/CompanyLogos';
+import smallGrass from '../../../assets/homepage/smallgraces.png';
+
+type EventCard = {
+  date: string;
+  duration: string;
+  title: string;
+  description: string;
+  interestedCount: string;
+};
+
+const curatedEventCards: EventCard[] = [
+  {
+    date: 'May 20, 2024',
+    duration: '45 Minutes',
+    title: 'Navigating Product-Led Growth in SaaS',
+    description:
+      'Join former Apple lead designers for an in-depth session on how to transition from sales-led to product-led growth.',
+    interestedCount: '22+ interested',
+  },
+  {
+    date: 'Apr 2, 2024',
+    duration: '40 Minutes',
+    title: 'AI & The Future of Creative Direction',
+    description:
+      'Explore the ethical and practical integration of generative tools in modern creative workflows.',
+    interestedCount: '22+ interested',
+  },
+  {
+    date: 'Apr 15, 2024',
+    duration: '30 Minutes',
+    title: 'Designing Authority: Visual Systems for Leaders',
+    description:
+      'Why visual identity is the silent partner in executive presence and thought leadership.',
+    interestedCount: '22+ interested',
+  },
+  {
+    date: 'Apr 23, 2024',
+    duration: '120 Minutes',
+    title: 'The Precision of Management: Data Analytics',
+    description:
+      'Learn how to build high-precision reporting dashboards that drive executive-level decisions.',
+    interestedCount: '22+ interested',
+  },
+  {
+    date: 'May 3, 2024',
+    duration: '45 Minutes',
+    title: 'Mastering Vertical Leadership',
+    description:
+      'Developing the mental agility and perspective needed to lead in increasingly complex global teams.',
+    interestedCount: '22+ interested',
+  },
+  {
+    date: 'May 12, 2024',
+    duration: '30 Minutes',
+    title: 'The Art of Concise Communication',
+    description:
+      'How to trim the noise and deliver high-impact messages that resonate in the C-suite.',
+    interestedCount: '22+ interested',
+  },
+];
+
+const eventFaqs = [
+  {
+    question: 'How do I register for a CareerPanda event?',
+    answer:
+      'Choose any event card and select Book Ticket. You can reserve your seat in under a minute, and your confirmation is shared instantly by email.',
+  },
+  {
+    question: 'Are these events online, in-person, or hybrid?',
+    answer:
+      'Most events are available online with select premium workshops in hybrid format. Each listing clearly shows the event mode and schedule before checkout.',
+  },
+  {
+    question: 'Can students and early-career professionals attend?',
+    answer:
+      'Yes. Our sessions are designed for students, job seekers, and professionals at every stage. Event pages include expected experience level for easier selection.',
+  },
+  {
+    question: 'Will I get recordings and resource material after the event?',
+    answer:
+      'For eligible sessions, attendees receive recording links, slide decks, and curated reading resources within 24 hours after the event concludes.',
+  },
+  {
+    question: 'What happens if I miss an event after booking?',
+    answer:
+      'Depending on the event policy, you can reschedule to a future cohort or access the on-demand recording. Policy details are shared on each event page.',
+  },
+  {
+    question: 'How can I apply to become a speaker or mentor?',
+    answer:
+      'You can apply through our speaker interest form from the resources section. Our team reviews domain expertise, speaking profile, and topic relevance.',
+  },
+];
+
+const filterTags = [
+  'All Events',
+  'UI/UX Design',
+  'Artificial Intelligence',
+  'Product Management',
+  'Executive Coaching',
+  'Financial Strategy',
+];
+
+const cardImage =
+  'https://res.cloudinary.com/dinjlr7se/image/upload/v1776229566/Frame_4577_1_2_lmcya4.png';
+const heroImage =
+  'https://res.cloudinary.com/dinjlr7se/image/upload/v1776228868/Frame_4564_zwb1ek.png';
+const workshopLeftImage =
+  'https://res.cloudinary.com/dinjlr7se/image/upload/v1776228858/Container_r7x1tw.png';
+const workshopRightImage =
+  'https://res.cloudinary.com/dinjlr7se/image/upload/v1776228873/Featured_Event_Section_soy5eb.png';
+const newsletterImage =
+  'https://res.cloudinary.com/dinjlr7se/image/upload/v1776228855/digital-marketing_1_ch5zxh.png';
+const faqPanda =
+  'https://res.cloudinary.com/dinjlr7se/image/upload/v1770113182/faqpanda1_aypehh.png';
+
+export default function EventsLandingPage() {
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  return (
+    <div className="min-h-screen bg-[#F3F1E4] text-[#0F1729] selection:bg-gray-800 selection:text-white overflow-x-hidden">
+      <Navbar />
+
+      <main>
+        <section className="w-full bg-[#F3F1E4] px-4 sm:px-6 lg:px-8 pt-7 sm:pt-10 md:pt-14 pb-0">
+          <div className="mx-auto max-w-[1280px] text-center">
+            <div className="inline-flex items-center rounded-full bg-[#E4E4DC] px-4 py-2 text-[11px] sm:text-xs font-medium text-[#344054]">
+              Career Events
+            </div>
+
+            <h1 className="mt-5 text-[clamp(2.1rem,5.4vw,4.05rem)] leading-[1.06] font-bold tracking-[-0.02em] max-w-[920px] mx-auto">
+              Discover Career Events That Shape Your Future
+            </h1>
+
+            <p className="mt-5 text-[clamp(0.92rem,1.8vw,1.08rem)] leading-relaxed text-[#64748B] max-w-[780px] mx-auto">
+              Join our career events to connect with industry experts, recruiters, and professionals from leading companies.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+              <a
+                href="#events-grid"
+                className="inline-flex h-[46px] items-center justify-center border border-[#111827] bg-white px-8 text-[0.95rem] font-semibold text-[#111827] shadow-[4px_4px_0_#111827] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_#111827]"
+              >
+                Explore Now
+              </a>
+              <a
+                href="#featured-workshop"
+                className="inline-flex h-[46px] items-center justify-center rounded-full bg-[#F8FAFC] px-8 text-[0.95rem] font-medium text-[#4B5563] ring-1 ring-[#E5E7EB] transition-colors hover:bg-white"
+              >
+                Learn More
+              </a>
+            </div>
+          </div>
+
+          <div className="mx-auto mt-9 max-w-[1180px] overflow-hidden border border-[#D8DBE2]">
+            <img
+              src={heroImage}
+              alt="Career event hero"
+              className="w-full h-[220px] sm:h-[280px] md:h-[340px] lg:h-[380px] object-cover"
+              loading="eager"
+            />
+          </div>
+        </section>
+
+        <CompanyLogos />
+
+        <section id="events-grid" className="w-full bg-[#F3F1E4] px-4 sm:px-6 lg:px-8 py-12 md:py-16 lg:py-20">
+          <div className="mx-auto max-w-[1280px]">
+            <h2 className="text-[clamp(1.95rem,3.6vw,3.35rem)] leading-[1.05] font-bold tracking-[-0.02em] max-w-[740px]">
+              Curated insights for the next generation of leadership.
+            </h2>
+
+            <div className="mt-7 flex flex-wrap items-center gap-2.5 md:gap-3">
+              <span className="text-[10px] sm:text-[11px] tracking-[0.18em] text-[#64748B] uppercase font-semibold">
+                Explore:
+              </span>
+              {filterTags.map((tag, index) => (
+                <button
+                  key={tag}
+                  type="button"
+                  className={`rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors ${
+                    index === 0
+                      ? 'bg-[#16A34A] text-white'
+                      : 'bg-[#DBF6D8] text-[#135D3A] hover:bg-[#C8F0C5]'
+                  }`}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              {curatedEventCards.map((event) => (
+                <article
+                  key={event.title}
+                  className="overflow-hidden rounded-xl border border-[#E4E7EC] bg-white shadow-[0_1px_0_rgba(16,24,40,0.04)]"
+                >
+                  <img
+                    src={cardImage}
+                    alt="Event card preview"
+                    className="h-36 sm:h-40 w-full object-cover"
+                    loading="lazy"
+                  />
+
+                  <div className="p-5">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#3B82F6]">
+                      {event.date} • {event.duration}
+                    </p>
+
+                    <h3 className="mt-3 text-xl leading-[1.2] font-extrabold text-[#101828]">
+                      {event.title}
+                    </h3>
+
+                    <p className="mt-3 text-[0.9rem] leading-relaxed text-[#667085]">
+                      {event.description}
+                    </p>
+
+                    <div className="mt-5 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 text-xs text-[#475467]">
+                        <div className="flex -space-x-2">
+                          <img
+                            src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/man_pvrvbi.jpg"
+                            alt="Interested attendee one"
+                            className="h-6 w-6 rounded-full border-2 border-white object-cover"
+                          />
+                          <img
+                            src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/100_ustzr3.jpg"
+                            alt="Interested attendee two"
+                            className="h-6 w-6 rounded-full border-2 border-white object-cover"
+                          />
+                          <img
+                            src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027345/100_1_k6l9gy.jpg"
+                            alt="Interested attendee three"
+                            className="h-6 w-6 rounded-full border-2 border-white object-cover"
+                          />
+                        </div>
+                        <span className="font-medium">{event.interestedCount}</span>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center rounded-full bg-[#111827] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-black"
+                      >
+                        Book Ticket
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            <div className="mt-10 text-center">
+              <button
+                type="button"
+                className="inline-flex items-center justify-center rounded-full bg-[#111827] px-8 py-3 text-sm font-semibold text-white transition-colors hover:bg-black"
+              >
+                View All Events
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section id="featured-workshop" className="w-full bg-[#F3F1E4] px-4 sm:px-6 lg:px-8 pb-12 md:pb-16 lg:pb-20">
+          <div className="mx-auto max-w-[1280px]">
+            <h2 className="text-[clamp(1.9rem,3.2vw,3rem)] leading-tight font-bold tracking-[-0.02em] text-[#111827]">
+              Featured Workshop for you
+            </h2>
+
+            <div className="mt-8 grid grid-cols-1 lg:grid-cols-[1fr_1.28fr_1fr] gap-5 items-stretch">
+              <div className="overflow-hidden rounded-3xl">
+                <img
+                  src={workshopLeftImage}
+                  alt="Featured workshop left visual"
+                  className="h-full min-h-[220px] w-full object-cover"
+                  loading="lazy"
+                />
+              </div>
+
+              <div className="rounded-3xl bg-[#E7E8F1] p-7 md:p-9 flex flex-col justify-center">
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#1D4ED8]">Featured Workshop</p>
+                <h3 className="mt-3 text-[clamp(1.9rem,2.7vw,3.2rem)] leading-[1.03] font-extrabold tracking-[-0.02em] text-[#111827] max-w-[520px]">
+                  Mastering Neural Networks in Modern UI
+                </h3>
+                <p className="mt-4 text-[0.98rem] leading-relaxed text-[#4B5563] max-w-[520px]">
+                  Join our exclusive executive deep-dive into how AI is reshaping the interface landscape. Led by industry veterans from Silicon Valley.
+                </p>
+
+                <div className="mt-8 flex flex-wrap items-end gap-5">
+                  <button
+                    type="button"
+                    className="inline-flex items-center justify-center rounded-xl bg-[#22C55E] px-6 py-3 text-[0.96rem] font-semibold text-white transition-colors hover:bg-[#16A34A]"
+                  >
+                    Reserve Your Spot
+                  </button>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#6B7280]">Date</p>
+                    <p className="text-lg font-semibold text-[#111827]">Oct 24, 2024</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="overflow-hidden rounded-3xl">
+                <img
+                  src={workshopRightImage}
+                  alt="Featured workshop right visual"
+                  className="h-full min-h-[220px] w-full object-cover"
+                  loading="lazy"
+                />
+              </div>
+            </div>
+
+            <div className="mt-10 rounded-xl bg-white border border-[#EAECF0] p-5 sm:p-6 md:p-7">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-7 md:gap-10">
+                <div className="max-w-[620px]">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#059669]">Newsletter</p>
+                  <h3 className="mt-2 text-[clamp(1.7rem,3vw,2.85rem)] leading-[1.08] font-bold tracking-[-0.02em] text-[#101828]">
+                    Stay in the Loop with Career Events &amp; Training Updates 🐼
+                  </h3>
+                  <button
+                    type="button"
+                    className="mt-4 inline-flex items-center justify-center gap-2 rounded-full bg-[#0F172A] px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-black"
+                  >
+                    <span>✎</span>
+                    <span>Subscribe Now</span>
+                  </button>
+                </div>
+
+                <div className="md:flex-shrink-0 md:w-[170px] lg:w-[210px] mx-auto md:mx-0">
+                  <img
+                    src={newsletterImage}
+                    alt="Newsletter icon"
+                    className="w-full h-auto object-contain"
+                    loading="lazy"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="w-full bg-white relative overflow-hidden pt-8 md:pt-12 lg:pt-16 pb-0">
+          <div className="container-responsive mx-auto max-w-[1300px] px-4 md:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row gap-8 lg:gap-12">
+            <div className="lg:w-[40%] text-center lg:text-left">
+              <div className="inline-flex rounded-full bg-[#0F1729] px-4 py-2 text-xs font-bold text-white">FAQ's</div>
+              <h2 className="mt-4 text-[clamp(2rem,4.2vw,3.75rem)] leading-[1.05] font-semibold tracking-[-0.02em] text-[#0F1729]">
+                Explore Our Key Services Offered
+              </h2>
+              <p className="mt-3 text-sm md:text-base leading-relaxed text-[#64748B] max-w-md mx-auto lg:mx-0">
+                Check out how our event-focused services can help you network smarter, learn faster, and grow your career with confidence.
+              </p>
+
+              <div className="hidden lg:block mt-8 max-w-[280px]">
+                <img src={faqPanda} alt="Thinking panda" className="w-full h-auto object-contain" loading="lazy" />
+              </div>
+            </div>
+
+            <div className="lg:w-[60%] flex flex-col gap-3 pb-8 md:pb-12 lg:pb-20 w-full">
+              {eventFaqs.map((faq, index) => (
+                <div
+                  key={faq.question}
+                  className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white shadow-sm transition-shadow hover:shadow-md"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(openFaq === index ? null : index)}
+                    className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left"
+                  >
+                    <span className="text-sm sm:text-base lg:text-lg font-bold text-[#0F1729]">{faq.question}</span>
+                    <span
+                      className={`inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#F8FAFC] transition-transform ${
+                        openFaq === index ? 'rotate-180' : ''
+                      }`}
+                    >
+                      <svg className="h-4 w-4 text-[#667085]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </span>
+                  </button>
+
+                  <div
+                    className={`grid transition-all duration-300 ease-in-out ${
+                      openFaq === index ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <p className="px-5 pb-5 text-sm sm:text-base leading-relaxed text-[#667085]">{faq.answer}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="absolute bottom-0 left-0 right-0 z-30 pointer-events-none">
+            <img src={smallGrass} alt="Grass field" className="w-full h-auto" />
+          </div>
+        </section>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}

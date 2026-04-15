@@ -54,6 +54,39 @@ export default function AiResumeBuilderLanding() {
       return a.id - b.id; // Trending
     });
 
+  const aiResumeFaqs = [
+    {
+      question: 'How does the AI Resume Builder personalize my resume?',
+      answer:
+        'It adapts your resume using your experience, target roles, and job descriptions to produce role-specific bullets, structure, and keyword alignment.',
+    },
+    {
+      question: 'Can I edit every section after AI generates content?',
+      answer:
+        'Yes. You can edit headings, bullets, skills, summary, and formatting before exporting so the final version reflects your exact voice and achievements.',
+    },
+    {
+      question: 'Will these templates work with ATS systems?',
+      answer:
+        'Yes. The templates are ATS-friendly and designed with clean hierarchy, readable sections, and recruiter-friendly formatting.',
+    },
+    {
+      question: 'Can I create different resumes for different jobs?',
+      answer:
+        'Absolutely. You can duplicate resumes and tailor each version by role, industry, and seniority level without starting from scratch.',
+    },
+    {
+      question: 'Do I need design skills to use the builder?',
+      answer:
+        'No design skills are required. You pick a template and the builder handles layout quality while you focus on content improvements.',
+    },
+    {
+      question: 'Can I export my resume as PDF and keep editing later?',
+      answer:
+        'Yes. Export a polished PDF anytime and return later to update content as your experience and goals evolve.',
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-[#F3F1E4] text-[#000000] selection:bg-gray-800 selection:text-white overflow-x-hidden flex flex-col">
       <Navbar />
@@ -76,11 +109,11 @@ export default function AiResumeBuilderLanding() {
 
           {/* Headline */}
           <h1 className="font-['Plus_Jakarta_Sans'] font-bold text-[28px] sm:text-[36px] lg:text-[46px] xl:text-[54px] leading-[1.1] tracking-normal mb-2 max-w-[800px] text-[#0F1729]">
-            Let's Build Your Dream <br className="hidden lg:block"/> Resume Toget<span className="text-[#388e3c]">her</span>
+            Let's Build Your Dream <br className="hidden lg:block"/> Resume Toge<span className="text-[#388e3c]">ther</span>
           </h1>
 
           {/* Subheading */}
-          <p className="font-['Plus_Jakarta_Sans'] font-medium text-[12px] sm:text-[13px] lg:text-[14px] leading-[1.5] text-[#4B5563] max-w-[800px] mb-3 sm:mb-5 whitespace-nowrap">
+          <p className="font-['Plus_Jakarta_Sans'] font-medium text-[12px] sm:text-[13px] lg:text-[14px] leading-[1.5] text-[#4B5563] max-w-[800px] mb-3 sm:mb-5 px-2 sm:px-0">
             Build a job-winning resume in minutes. Simple, smart, and made just for you.
           </p>
 
@@ -197,7 +230,7 @@ export default function AiResumeBuilderLanding() {
       {/* Success Stories with Panda */}
       <div className="relative mt-8 lg:mt-12">
         {/* Right side hanging panda */}
-        <div className="absolute -top-8 md:-top-12 lg:-top-16 right-0 md:right-2 lg:right-4 xl:right-6 w-32 md:w-40 lg:w-48 xl:w-56 z-30 animate-swing origin-top">
+        <div className="absolute -top-14 sm:-top-16 md:-top-20 lg:-top-24 xl:-top-28 right-0 sm:right-1 md:right-3 lg:right-5 xl:right-8 w-[98px] sm:w-[125px] md:w-[170px] lg:w-[238px] xl:w-[310px] z-30 pointer-events-none animate-swing origin-top-right">
             <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770110178/leftfallingpanda_gpnh1d.png" alt="Panda hanging" className="w-full h-auto drop-shadow-md" />
         </div>
         <SuccessStories />
@@ -210,7 +243,10 @@ export default function AiResumeBuilderLanding() {
 
       {/* FAQ Section */}
       <div className="mt-8 lg:mt-12">
-        <FaqSection />
+        <FaqSection
+          description="Everything you need to build, optimize, and tailor a recruiter-ready resume in minutes."
+          faqs={aiResumeFaqs}
+        />
       </div>
 
       {/* Footer */}

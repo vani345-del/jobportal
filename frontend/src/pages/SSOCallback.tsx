@@ -1,5 +1,21 @@
 import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
 
+const POST_AUTH_REDIRECT_KEY = 'cp_post_auth_redirect';
+
+const sanitizeRedirectPath = (value: string | null): string => {
+    if (!value) return '';
+
+    let parsed = value.trim();
+    try {
+        parsed = decodeURIComponent(parsed);
+    } catch {
+        // Keep the original value when decode fails.
+    }
+
+    if (!parsed.startsWith('/') || parsed.startsWith('//')) return '';
+    return parsed;
+};
+
 /**
  * SSO Callback page.
  *
@@ -8,8 +24,9 @@ import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
  *   2. Redirects to the URL that was passed as `redirectUrlComplete`
  *      in the original `authenticateWithRedirect()` call.
  *
- * We point both sign-in and sign-up completions to "/dashboard".
- * The <UserSync /> component (rendered in App.tsx) will then:
+ * We honor a stored post-auth redirect when present and fall back to
+ * "/dashboard" otherwise. The <UserSync /> component (rendered in App.tsx)
+ * will then:
  *   - POST /api/auth/sync to create/update the backend user
  *   - Redirect new / non-onboarded users to /onboarding/step-1
  *
@@ -18,13 +35,20 @@ import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
  * `String(undefined)` → "/undefined".
  */
 export default function SSOCallback() {
+    const storedRedirect = sanitizeRedirectPath(localStorage.getItem(POST_AUTH_REDIRECT_KEY));
+    const redirectTarget = storedRedirect || '/dashboard';
+
+    if (storedRedirect) {
+        localStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+    }
+
     return (
         <div className="flex min-h-screen items-center justify-center bg-[#fcfbf7]">
             <AuthenticateWithRedirectCallback
-                signInForceRedirectUrl="/dashboard"
-                signUpForceRedirectUrl="/dashboard"
-                signInFallbackRedirectUrl="/dashboard"
-                signUpFallbackRedirectUrl="/dashboard"
+                signInForceRedirectUrl={redirectTarget}
+                signUpForceRedirectUrl={redirectTarget}
+                signInFallbackRedirectUrl={redirectTarget}
+                signUpFallbackRedirectUrl={redirectTarget}
             />
             <div className="text-center">
                 <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#059669] border-t-transparent mx-auto" />

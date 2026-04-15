@@ -77,10 +77,10 @@ describe('ToolsGrid', () => {
         expect(mockNavigate).toHaveBeenCalledWith('/cover-letters');
     });
 
-    it('navigates to /job-match when Your Job Compass is clicked', async () => {
+    it('navigates to /jobmatch when Your Job Compass is clicked', async () => {
         renderToolsGrid();
         const card = screen.getByText('Your Job Compass').closest('[role="button"]')!;
         await userEvent.setup().click(card);
-        expect(mockNavigate).toHaveBeenCalledWith('/job-match');
+        expect(mockNavigate).toHaveBeenCalledWith('/jobmatch');
     });
 });

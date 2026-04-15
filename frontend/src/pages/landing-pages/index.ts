@@ -3,4 +3,12 @@ export { default as AiResumeBuilderLandingPage } from './pages/AiResumeBuilderLa
 export { default as ConsultationLandingPage } from './pages/ConsultationLandingPage';
 export { default as ResourcesLandingPage } from './pages/ResourcesLandingPage';
 export { default as AtsScoreCheckerLandingPage } from './pages/AtsScoreCheckerLandingPage';
+export { default as JobMatchLandingPage } from './pages/JobMatchLandingPage';
 export { default as BlogLandingPage } from './pages/BlogLandingPage';
+export { default as EventsLandingPage } from './pages/EventsLandingPage';
+export { default as ReferralLandingPage } from './pages/ReferralLandingPage';
+export { default as ContactLandingPage } from './pages/ContactLandingPage';
+export { default as AboutUsLandingPage } from './pages/AboutUsLandingPage';
+export { default as PrivacyPolicyLandingPage } from './pages/PrivacyPolicyLandingPage';
+export { default as FaqQuestionsLandingPage } from './pages/FaqQuestionsLandingPage';
+export { default as CareersLandingPage } from './pages/CareersLandingPage';

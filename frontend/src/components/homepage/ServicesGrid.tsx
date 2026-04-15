@@ -1,4 +1,4 @@
-
+﻿
 const ServicesGrid = () => {
     const services = [
         {
@@ -11,7 +11,7 @@ const ServicesGrid = () => {
             ),
             iconBg: "bg-blue-50",
             tags: ["cap", "Non- cap", "startup", "Volunteer", "prime vendor"],
-            action: "Explore →",
+            action: "Explore ->",
             color: "text-[#F97316]"
         },
         {
@@ -23,7 +23,7 @@ const ServicesGrid = () => {
                 </svg>
             ),
             iconBg: "bg-pink-50",
-            action: "Create →",
+            action: "Create ->",
             color: "text-[#F97316]"
         },
         {
@@ -35,7 +35,7 @@ const ServicesGrid = () => {
                 </svg>
             ),
             iconBg: "bg-orange-50",
-            action: "Explore →",
+            action: "Explore ->",
             color: "text-[#F97316]"
         },
         {
@@ -48,7 +48,7 @@ const ServicesGrid = () => {
             ),
             iconBg: "bg-green-50",
             tags: ["F1", "H1B", "opt", "day 1 cp", "stemopt"],
-            action: "Explore →",
+            action: "Explore ->",
             color: "text-[#F97316]"
         },
         {
@@ -60,7 +60,7 @@ const ServicesGrid = () => {
                 </svg>
             ),
             iconBg: "bg-indigo-50",
-            action: "Book Slot →",
+            action: "Book Slot ->",
             color: "text-[#F97316]"
         },
         {
@@ -72,7 +72,7 @@ const ServicesGrid = () => {
                 </svg>
             ),
             iconBg: "bg-cyan-50",
-            action: "Consult Now →",
+            action: "Consult Now ->",
             color: "text-[#F97316]"
         },
         {
@@ -84,7 +84,7 @@ const ServicesGrid = () => {
                 </svg>
             ),
             iconBg: "bg-red-50",
-            action: "Start →",
+            action: "Start ->",
             color: "text-[#F97316]"
         },
         {
@@ -96,7 +96,7 @@ const ServicesGrid = () => {
                 </svg>
             ),
             iconBg: "bg-emerald-50",
-            action: "Calculate →",
+            action: "Calculate ->",
             color: "text-[#F97316]"
         },
         {
@@ -108,64 +108,64 @@ const ServicesGrid = () => {
                 </svg>
             ),
             iconBg: "bg-purple-50",
-            action: "Start →",
+            action: "Start ->",
             color: "text-[#F97316]"
         }
     ];
 
     return (
-        <section className="w-full bg-[#f8f7f2] py-12 md:py-16 lg:py-12 xl:py-14 2xl:py-20 [@media(min-width:2400px)]:py-24 [@media(min-width:2560px)]:py-28 px-4 md:px-8 lg:px-10 xl:px-12 2xl:px-24 [@media(min-width:2560px)]:px-32 relative overflow-hidden md:overflow-visible">
-            <div className="container-responsive mx-auto max-w-[1200px] xl:max-w-[1280px] 2xl:max-w-[1800px] [@media(min-width:2400px)]:max-w-[2200px] [@media(min-width:2560px)]:max-w-[2400px]">
-                <div className="flex flex-col lg:flex-row gap-12 lg:gap-10 xl:gap-12 2xl:gap-20 [@media(min-width:2400px)]:gap-28 [@media(min-width:2560px)]:gap-32">
+        <section className="w-full bg-[#f8f7f2] py-12 md:py-16 lg:py-12 xl:py-14 px-4 md:px-8 lg:px-10 xl:px-12 relative overflow-hidden md:overflow-visible">
+            <div className="container-responsive mx-auto max-w-[1200px] xl:max-w-[1280px]">
+                <div className="flex flex-col lg:flex-row gap-12 lg:gap-10 xl:gap-12">
 
                     {/* Left Column: Text Content */}
-                    <div className="lg:w-[30%] xl:w-[28%] 2xl:w-[25%] flex flex-col items-center text-center lg:items-start lg:text-left pt-0 lg:pt-4 2xl:pt-8 [@media(min-width:2400px)]:pt-12 lg:sticky lg:top-24 h-fit">
+                    <div className="lg:w-[30%] xl:w-[28%] flex flex-col items-center text-center lg:items-start lg:text-left pt-0 lg:pt-4 lg:sticky lg:top-24 h-fit">
                         {/* Badge */}
-                        <div className="mb-4 lg:mb-4 xl:mb-5 2xl:mb-6 [@media(min-width:2400px)]:mb-8 inline-flex items-center gap-2 rounded-full bg-[#1e293b] px-3 lg:px-4 2xl:px-5 [@media(min-width:2400px)]:px-7 py-1.5 lg:py-2 2xl:py-2.5 [@media(min-width:2400px)]:py-3 text-xs 2xl:text-sm [@media(min-width:2400px)]:text-base font-semibold text-white shadow-lg">
+                        <div className="mb-4 lg:mb-4 xl:mb-5 inline-flex items-center gap-2 rounded-full bg-[#1e293b] px-3 lg:px-4 py-1.5 lg:py-2 text-xs font-semibold text-white shadow-lg">
                             <span>How panda Service..</span>
-                            <div className="w-4 h-4 2xl:w-5 2xl:h-5 [@media(min-width:2400px)]:w-6 [@media(min-width:2400px)]:h-6 rounded-full border-2 border-white/30 flex items-center justify-center">
-                                <svg className="w-2.5 h-2.5 2xl:w-3 2xl:h-3 [@media(min-width:2400px)]:w-4 [@media(min-width:2400px)]:h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
+                            <div className="w-4 h-4 rounded-full border-2 border-white/30 flex items-center justify-center">
+                                <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 20 20">
                                     <path fillRule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clipRule="evenodd" />
                                 </svg>
                             </div>
                         </div>
 
                         {/* Heading */}
-                        <h2 className="text-3xl md:text-4xl lg:text-[28px] xl:text-[32px] 2xl:text-[44px] [@media(min-width:2400px)]:text-[56px] [@media(min-width:2560px)]:text-[64px] font-bold text-[#0F1729] leading-[1.1] mb-3 lg:mb-3 xl:mb-4 2xl:mb-5 [@media(min-width:2400px)]:mb-6 tracking-tight">
+                        <h2 className="text-3xl md:text-4xl lg:text-[28px] xl:text-[32px] font-bold text-[#0F1729] leading-[1.1] mb-3 lg:mb-3 xl:mb-4 tracking-tight">
                             Explore Our Key<br />Services Offered
                         </h2>
 
                         {/* Description */}
-                        <p className="text-[#64748B] text-base lg:text-sm xl:text-base 2xl:text-lg [@media(min-width:2400px)]:text-xl [@media(min-width:2560px)]:text-2xl font-medium leading-relaxed mb-6 lg:mb-6 xl:mb-8 2xl:mb-10 [@media(min-width:2400px)]:mb-12 max-w-[350px] lg:max-w-[280px] xl:max-w-[320px] 2xl:max-w-[400px] [@media(min-width:2400px)]:max-w-[500px]">
+                        <p className="text-[#64748B] text-base lg:text-sm xl:text-base font-medium leading-relaxed mb-6 lg:mb-6 xl:mb-8 max-w-[350px] lg:max-w-[280px] xl:max-w-[320px]">
                             Check out how our tailored services can help you succeed in your career.
                         </p>
 
                         {/* Desktop Button */}
-                        <button className="hidden lg:inline-flex h-[42px] xl:h-[46px] 2xl:h-[56px] [@media(min-width:2400px)]:h-[68px] [@media(min-width:2560px)]:h-[76px] px-6 xl:px-8 2xl:px-10 [@media(min-width:2400px)]:px-14 items-center justify-center gap-2 bg-[#0F1729] text-white rounded-lg [@media(min-width:2400px)]:rounded-xl text-sm xl:text-base 2xl:text-lg [@media(min-width:2400px)]:text-xl [@media(min-width:2560px)]:text-2xl font-bold shadow-md hover:bg-gray-800 hover:shadow-lg transition-all transform hover:-translate-y-0.5">
+                        <button className="hidden lg:inline-flex h-[42px] xl:h-[46px] px-6 xl:px-8 items-center justify-center gap-2 bg-[#0F1729] text-white rounded-lg text-sm xl:text-base font-bold shadow-md hover:bg-gray-800 hover:shadow-lg transition-all transform hover:-translate-y-0.5">
                             View all services
                         </button>
                     </div>
 
                     {/* Right Column: Grid */}
-                    <div className="lg:w-[70%] xl:w-[72%] 2xl:w-[75%] relative flex flex-col gap-6 lg:gap-4 2xl:gap-6 [@media(min-width:2400px)]:gap-8">
+                    <div className="lg:w-[70%] xl:w-[72%] relative flex flex-col gap-6 lg:gap-4">
                         {/* Panda Graphic (Desktop Only) */}
                         <img
                             src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770095517/hipanda_iavxvm.png"
                             alt="Hi Panda"
-                            className="hidden lg:block absolute -top-[60px] xl:-top-[70px] 2xl:-top-[100px] [@media(min-width:2400px)]:-top-[130px] [@media(min-width:2560px)]:-top-[150px] -right-2 w-[100px] xl:w-[120px] 2xl:w-[180px] [@media(min-width:2400px)]:w-[220px] [@media(min-width:2560px)]:w-[260px] z-10 pointer-events-none"
+                            className="hidden lg:block absolute -top-[60px] xl:-top-[70px] -right-2 w-[100px] xl:w-[120px] z-10 pointer-events-none"
                         />
 
                         {/* Grid Update: 2 cols mobile/tablet (6 items), 3 cols desktop (all items) */}
-                        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 lg:gap-3 xl:gap-4 2xl:gap-6 [@media(min-width:2400px)]:gap-8 [@media(min-width:2560px)]:gap-10">
+                        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 lg:gap-3 xl:gap-4">
                             {services.map((service, index) => (
                                 <div
                                     key={index}
                                     className={`
                                         group
-                                        bg-white rounded-lg md:rounded-[12px] lg:rounded-[10px] xl:rounded-[12px] 2xl:rounded-[16px] [@media(min-width:2400px)]:rounded-[20px] [@media(min-width:2560px)]:rounded-[24px]
+                                        bg-white rounded-lg md:rounded-[12px] lg:rounded-[10px] xl:rounded-[12px]
                                         w-full
-                                        h-[200px] md:h-[235px] lg:h-[180px] xl:h-[200px] 2xl:h-[280px] [@media(min-width:2400px)]:h-[360px] [@media(min-width:2560px)]:h-[400px]
-                                        p-3.5 md:p-5 lg:p-3 xl:p-4 2xl:p-6 [@media(min-width:2400px)]:p-8 [@media(min-width:2560px)]:p-10
+                                        h-[200px] md:h-[235px] lg:h-[180px] xl:h-[200px]
+                                        p-3.5 md:p-5 lg:p-3 xl:p-4
                                         border border-[#E1E7EF]
                                         shadow-[0px_2px_4px_-2px_#0F17290D,0px_4px_6px_-1px_#0F17290D]
                                         flex flex-col items-start justify-between
@@ -176,8 +176,8 @@ const ServicesGrid = () => {
                                 >
 
                                     {/* Icon Container */}
-                                    <div className={`w-8 h-8 md:w-[48px] md:h-[48px] lg:w-[36px] lg:h-[36px] xl:w-[40px] xl:h-[40px] 2xl:w-[56px] 2xl:h-[56px] [@media(min-width:2400px)]:w-[72px] [@media(min-width:2400px)]:h-[72px] [@media(min-width:2560px)]:w-[84px] [@media(min-width:2560px)]:h-[84px] rounded-lg md:rounded-xl lg:rounded-lg xl:rounded-xl 2xl:rounded-2xl [@media(min-width:2400px)]:rounded-3xl ${service.iconBg} flex items-center justify-center mb-2 md:mb-3 lg:mb-2 xl:mb-2.5 2xl:mb-4 [@media(min-width:2400px)]:mb-5 shrink-0`}>
-                                        <div className="w-4 h-4 md:w-6 md:h-6 lg:w-5 lg:h-5 xl:w-5 xl:h-5 2xl:w-7 2xl:h-7 [@media(min-width:2400px)]:w-9 [@media(min-width:2400px)]:h-9 [@media(min-width:2560px)]:w-11 [@media(min-width:2560px)]:h-11 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full">
+                                    <div className={`w-8 h-8 md:w-[48px] md:h-[48px] lg:w-[36px] lg:h-[36px] xl:w-[40px] xl:h-[40px] rounded-lg md:rounded-xl lg:rounded-lg xl:rounded-xl ${service.iconBg} flex items-center justify-center mb-2 md:mb-3 lg:mb-2 xl:mb-2.5 shrink-0`}>
+                                        <div className="w-4 h-4 md:w-6 md:h-6 lg:w-5 lg:h-5 xl:w-5 xl:h-5 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full">
                                             {service.icon}
                                         </div>
                                     </div>
@@ -185,20 +185,20 @@ const ServicesGrid = () => {
                                     {/* Content Wrapper */}
                                     <div className="flex-1 flex flex-col justify-start w-full overflow-hidden">
                                         {/* Title */}
-                                        <h3 className="text-xs md:text-[16px] lg:text-[13px] xl:text-[14px] 2xl:text-[18px] [@media(min-width:2400px)]:text-[22px] [@media(min-width:2560px)]:text-[26px] font-bold text-[#0F1729] mb-1 lg:mb-1 xl:mb-1.5 2xl:mb-2 [@media(min-width:2400px)]:mb-3 leading-tight line-clamp-2">
+                                        <h3 className="text-xs md:text-[16px] lg:text-[13px] xl:text-[14px] font-bold text-[#0F1729] mb-1 lg:mb-1 xl:mb-1.5 leading-tight line-clamp-2">
                                             {service.title}
                                         </h3>
 
                                         {/* Description */}
-                                        <p className="text-[#64748B] text-[9px] md:text-[12px] lg:text-[11px] xl:text-[12px] 2xl:text-[15px] [@media(min-width:2400px)]:text-[18px] [@media(min-width:2560px)]:text-[20px] leading-relaxed line-clamp-2 mb-2 md:mb-2.5 lg:mb-1.5 xl:mb-2 2xl:mb-3 [@media(min-width:2400px)]:mb-4">
+                                        <p className="text-[#64748B] text-[9px] md:text-[12px] lg:text-[11px] xl:text-[12px] leading-relaxed line-clamp-2 mb-2 md:mb-2.5 lg:mb-1.5 xl:mb-2">
                                             {service.description}
                                         </p>
 
                                         {/* Tags Rendering */}
                                         {service.tags && (
-                                            <div className="flex flex-wrap gap-1 md:gap-1.5 lg:gap-1 xl:gap-1.5 2xl:gap-2 [@media(min-width:2400px)]:gap-3 mb-0 transition-all duration-300">
+                                            <div className="flex flex-wrap gap-1 md:gap-1.5 lg:gap-1 xl:gap-1.5 mb-0 transition-all duration-300">
                                                 {service.tags.map((tag, i) => (
-                                                    <span key={i} className={`px-1.5 py-0.5 md:px-2 md:py-0.5 lg:px-1.5 lg:py-0.5 xl:px-2 xl:py-0.5 2xl:px-2.5 2xl:py-1 [@media(min-width:2400px)]:px-3 [@media(min-width:2400px)]:py-1.5 [@media(min-width:2560px)]:px-4 [@media(min-width:2560px)]:py-2 rounded-full text-[7px] md:text-[9px] lg:text-[8px] xl:text-[9px] 2xl:text-[11px] [@media(min-width:2400px)]:text-[14px] [@media(min-width:2560px)]:text-[16px] font-semibold text-black
+                                                    <span key={i} className={`px-1.5 py-0.5 md:px-2 md:py-0.5 lg:px-1.5 lg:py-0.5 xl:px-2 xl:py-0.5 rounded-full text-[7px] md:text-[9px] lg:text-[8px] xl:text-[9px] font-semibold text-black
                                                         ${index === 0 ? 'bg-blue-100' : ''}
                                                         ${index === 3 ? 'bg-green-100' : ''}
                                                         ${index !== 0 && index !== 3 ? 'bg-gray-100' : ''}
@@ -211,7 +211,7 @@ const ServicesGrid = () => {
                                     </div>
 
                                     {/* Action Link */}
-                                    <button className={`${service.color} font-bold text-[9px] md:text-[10px] lg:text-[10px] xl:text-[11px] 2xl:text-[14px] [@media(min-width:2400px)]:text-[18px] [@media(min-width:2560px)]:text-[20px] flex items-center hover:opacity-80 gap-1 transition-all group-hover:gap-2 mt-2 md:mt-3 lg:mt-2 xl:mt-2.5 2xl:mt-3 [@media(min-width:2400px)]:mt-4 shrink-0`}>
+                                    <button className={`${service.color} font-bold text-[9px] md:text-[10px] lg:text-[10px] xl:text-[11px] flex items-center hover:opacity-80 gap-1 transition-all group-hover:gap-2 mt-2 md:mt-3 lg:mt-2 xl:mt-2.5 shrink-0`}>
                                         {service.action}
                                     </button>
                                 </div>
