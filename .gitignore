@@ -45,6 +45,7 @@ docs/
 
 # Temporary files
 *.sql
+!backend/database/*.sql
 *.tsbuildinfo
 tmp/
 temp/

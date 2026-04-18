@@ -26,6 +26,7 @@ import AccountSettings from './pages/job-seeker/AccountSettings'
 import PricingPage from './pages/job-seeker/pricing/PricingPage'
 import BillingPage from './pages/job-seeker/billing/BillingPage'
 import ReferralsPage from './pages/job-seeker/referrals/ReferralsPage'
+import ReferralRequestPage from './pages/referrals/ReferralRequestPage'
 import PaymentCallbackPage from './pages/job-seeker/billing/PaymentCallbackPage'
 import JobPage from './pages/job-seeker/jobs/JobPage'
 import JobDetailsPage from './pages/job-seeker/jobs/JobDetailsPage'
@@ -80,6 +81,7 @@ import EventEditorPage from './pages/admin/events/EventEditorPage'
 import AdminConsultantDetails from './pages/admin/users/ConsultantDetails'
 import AdminServiceEnrolled from './pages/admin/users/ServiceEnrolled'
 import Approvals from './pages/admin/approvals/Approvals'
+import AdminReferralRequests from './pages/admin/referrals/AdminReferralRequests'
 import ArticleReviewDetailPage from './pages/admin/approvals/articles/ArticleReviewDetailPage'
 import Campaigns from './pages/admin/campaigns/Campaigns'
 import Finance from './pages/admin/finance/Finance'
@@ -201,6 +203,7 @@ export default function App() {
               <Route path="/pricing" element={<ProtectedRoute><BlockAgentGuard><PricingPage /></BlockAgentGuard></ProtectedRoute>} />
               <Route path="/billing" element={<ProtectedRoute><BlockAgentGuard><BillingPage /></BlockAgentGuard></ProtectedRoute>} />
               <Route path="/referrals" element={<ProtectedRoute><BlockAgentGuard><ReferralsPage /></BlockAgentGuard></ProtectedRoute>} />
+              <Route path="/referral-request" element={<ReferralRequestPage />} />
               <Route path="/payment-callback" element={<ProtectedRoute><BlockAgentGuard><PaymentCallbackPage /></BlockAgentGuard></ProtectedRoute>} />
 
               <Route path="/onboarding">
@@ -224,7 +227,8 @@ export default function App() {
               {/* Resources — public (no auth required to browse, auth needed for like/comment) */}
               <Route path="/resources-landing" element={<ResourcesLandingPage />} />
               <Route path="/resources" element={<ResourcesHubPage />} />
-              <Route path="/resources/articles" element={<BlogLandingPage />} />
+              <Route path="/resources/blog" element={<BlogLandingPage />} />
+              <Route path="/resources/articles" element={<BlogLandingPage mode="public" />} />
               <Route path="/resources/articles/:slug" element={<ArticleDetailPage />} />
               <Route path="/resources/authors/:authorId" element={<AuthorPublicPage />} />
               <Route path="/resources/rankings" element={<RankingListPage />} />
@@ -257,6 +261,7 @@ export default function App() {
               <Route path="/admin/services/add" element={<ProtectedRoute><AdminGuard><AddService /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/services/edit/:id" element={<ProtectedRoute><AdminGuard><AddService /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/approvals" element={<ProtectedRoute><AdminGuard><Approvals /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/referral-requests" element={<ProtectedRoute><AdminGuard><AdminReferralRequests /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/approvals/articles/:id" element={<ProtectedRoute><AdminGuard><ArticleReviewDetailPage /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/self-marketing" element={<ProtectedRoute><AdminGuard><AdminSelfMarketing /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/campaigns" element={<ProtectedRoute><AdminGuard><Campaigns /></AdminGuard></ProtectedRoute>} />
@@ -282,7 +287,7 @@ export default function App() {
               <Route path="/recruiter/dashboard" element={<ProtectedRoute><RecruiterDashboard /></ProtectedRoute>} />
 
               {/* Self-Marketing Routes */}
-              <Route path="/self-marketing" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingLanding /></RequireOnboardingGuard></ProtectedRoute>} />
+              <Route path="/self-marketing" element={<SelfMarketingLanding />} />
               <Route path="/self-marketing/checkout" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingCheckout /></RequireOnboardingGuard></ProtectedRoute>} />
               <Route path="/self-marketing/success" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingSuccess /></RequireOnboardingGuard></ProtectedRoute>} />
               <Route path="/self-marketing/dashboard" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingDashboard /></RequireOnboardingGuard></ProtectedRoute>} />

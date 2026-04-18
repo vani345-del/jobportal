@@ -94,6 +94,7 @@ const TYPE_CONFIG: Record<
     8: { bg: 'bg-amber-100',  iconColor: 'text-amber-700',  Icon: FileText,     actionLabel: 'Review Article', actionPath: '/admin/approvals?tab=articles' },
     9: { bg: 'bg-emerald-100', iconColor: 'text-emerald-700', Icon: CheckCircle2, actionLabel: 'View Article', actionPath: '/author/resources/posts' },
     10: { bg: 'bg-rose-100',  iconColor: 'text-rose-700',   Icon: XCircle,      actionLabel: 'View Feedback', actionPath: '/author/resources/posts' },
+    16: { bg: 'bg-indigo-100', iconColor: 'text-indigo-700', Icon: FileText, actionLabel: 'Review Request', actionPath: '/admin/referral-requests' },
 };
 
 const DEFAULT_CONFIG = {

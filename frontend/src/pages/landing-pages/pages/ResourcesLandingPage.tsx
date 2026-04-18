@@ -1,8 +1,22 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Navbar from '../../../components/layout/Navbar';
 import Footer from '../../../components/layout/Footer';
 import CompanyLogos from '../../../components/homepage/CompanyLogos';
 import SuccessStories from '../../../components/homepage/SuccessStories';
 import FaqSection from '../../../components/homepage/FaqSection';
+import { formatUtcToLocal } from '../../../lib/dateTime';
+import { fetchPublicArticles, type Post } from '../../resources/services/resourceService';
+
+interface ResourceQuestionCard {
+  title: string;
+  description: string;
+  badge: string;
+  date: string;
+  reads: string;
+  questions: string;
+  href?: string;
+}
 
 const ResourcesPage = () => {
   const resourcesFaqs = [
@@ -113,14 +127,15 @@ const ResourcesPage = () => {
     }
   ];
 
-  const questionCards = [
+  const questionCards: ResourceQuestionCard[] = [
     {
       title: "BlockChain Fundamental Interview Questions",
       description: "Blockchain technology has become one of the most talked-about innovations in recent years. It...",
       badge: "Read Now",
       date: "Feb 15, 2025",
       reads: "22 mins Read",
-      questions: "51 Questions"
+      questions: "51 Questions",
+      href: "/resources/articles"
     },
     {
       title: "AI & Machine Learning Essentials",
@@ -128,7 +143,8 @@ const ResourcesPage = () => {
       badge: "Read Now",
       date: "07 Docs Read",
       reads: "",
-      questions: "51 Docs"
+      questions: "51 Docs",
+      href: "/resources/articles"
     },
     {
       title: "Cloud & DevOps Fundamentals",
@@ -136,7 +152,8 @@ const ResourcesPage = () => {
       badge: "Read Now",
       date: "Feb 15, 2025",
       reads: "42 mins Read",
-      questions: "51 Things"
+      questions: "51 Things",
+      href: "/resources/articles"
     }
   ];
 
@@ -147,6 +164,7 @@ const ResourcesPage = () => {
       image: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1775128571/Frame_4524_eqqlxf.png',
       tilt: 'md:-rotate-[6deg]',
       lift: '',
+      href: '/resources/articles',
     },
     {
       title: 'Tech giants Openings',
@@ -154,6 +172,7 @@ const ResourcesPage = () => {
       image: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1775128571/Frame_4524_1_avnt4y.png',
       tilt: '',
       lift: 'md:-translate-y-2',
+      href: '/resources/rankings',
     },
     {
       title: 'Interview Hook-ups',
@@ -161,6 +180,7 @@ const ResourcesPage = () => {
       image: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1775128571/Frame_4524_2_dxutxt.png',
       tilt: 'md:rotate-[6deg]',
       lift: '',
+      href: '/resources/interviews',
     },
   ];
 
@@ -211,6 +231,41 @@ const ResourcesPage = () => {
     }
   ];
 
+  const [latestArticles, setLatestArticles] = useState<Post[]>([]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    fetchPublicArticles({ page: 1, limit: 3 })
+      .then((response) => {
+        if (isMounted) {
+          setLatestArticles(response.data ?? []);
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setLatestArticles([]);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const questionCardsToShow: ResourceQuestionCard[] =
+    latestArticles.length === 0
+      ? questionCards
+      : latestArticles.map((article) => ({
+          title: article.title,
+          description: article.excerpt?.trim() || 'Explore this latest career resource article.',
+          badge: 'Read Now',
+          date: formatUtcToLocal(article.publishedAt ?? article.createdOn, { format: 'DD MMM, YYYY' }) || 'Recently posted',
+          reads: `${article.readTimeMinutes ?? 5} mins Read`,
+          questions: article.postTerms?.length ? `${article.postTerms.length} Topics` : 'Career Article',
+          href: article.slug ? `/resources/articles/${article.slug}` : '/resources/articles',
+        }));
+
   return (
     <div className="min-h-screen bg-[#F3F1E4] text-[#000000] selection:bg-gray-800 selection:text-white overflow-x-hidden flex flex-col">
       <Navbar />
@@ -249,26 +304,29 @@ const ResourcesPage = () => {
 
           {/* CTA Buttons */}
           <div className="flex flex-wrap items-center justify-center gap-[clamp(0.75rem,2vw,1rem)] mb-[clamp(1.5rem,4vw,3rem)]">
-            <button 
-              className="h-[42px] sm:h-[44px] px-[clamp(1.2rem,3vw,1.8rem)] border border-black bg-[#0F172A] text-white font-bold text-[clamp(0.85rem,1.5vw,0.95rem)] rounded-none shadow-[4px_4px_0_#000] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_#000] transition-all duration-300"
+            <Link
+              to="/resources/articles"
+              className="inline-flex items-center justify-center h-[42px] sm:h-[44px] px-[clamp(1.2rem,3vw,1.8rem)] border border-black bg-[#0F172A] text-white font-bold text-[clamp(0.85rem,1.5vw,0.95rem)] rounded-none shadow-[4px_4px_0_#000] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_#000] transition-all duration-300"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
-              Start! Learning
-            </button>
-            <button 
-              className="h-[42px] sm:h-[44px] bg-white text-[#0F172A] font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.25rem,3vw,1.8rem)] rounded-full border border-gray-200 hover:border-gray-300 transition-all duration-300"
+              Start Learning
+            </Link>
+            <Link
+              to="/resources"
+              className="inline-flex items-center justify-center h-[42px] sm:h-[44px] bg-white text-[#0F172A] font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.25rem,3vw,1.8rem)] rounded-full border border-gray-200 hover:border-gray-300 transition-all duration-300"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               Browse Resource
-            </button>
+            </Link>
           </div>
 
           {/* 3 Feature Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-6 w-full max-w-[1160px]">
             {resourceHeroCards.map((card) => (
-              <article
+              <Link
                 key={card.title}
-                className={`bg-white border border-[#E8ECF2] rounded-[14px] p-3.5 md:p-4 shadow-[0_8px_24px_rgba(15,23,41,0.08)] transition-transform duration-300 hover:rotate-0 hover:translate-y-0 ${card.tilt} ${card.lift}`}
+                to={card.href}
+                className={`block bg-white border border-[#E8ECF2] rounded-[14px] p-3.5 md:p-4 shadow-[0_8px_24px_rgba(15,23,41,0.08)] transition-transform duration-300 hover:rotate-0 hover:translate-y-0 ${card.tilt} ${card.lift}`}
               >
                 <div className="rounded-[10px] bg-[#C8EFE2] p-3 md:p-3.5 overflow-hidden min-h-[180px] sm:min-h-[190px] md:min-h-[205px] flex items-center justify-center">
                   <img
@@ -289,7 +347,7 @@ const ResourcesPage = () => {
                 >
                   {card.description}
                 </p>
-              </article>
+              </Link>
             ))}
           </div>
 
@@ -400,12 +458,13 @@ const ResourcesPage = () => {
 
           {/* View All Button */}
           <div className="text-center">
-            <button 
-              className="bg-[#0F172A] text-white font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.5rem,3vw,2rem)] py-[clamp(0.6rem,1.5vw,0.75rem)] rounded-full hover:bg-black transition-all duration-300 shadow-md"
+            <Link
+              to="/resources/rankings"
+              className="inline-flex items-center justify-center bg-[#0F172A] text-white font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.5rem,3vw,2rem)] py-[clamp(0.6rem,1.5vw,0.75rem)] rounded-full hover:bg-black transition-all duration-300 shadow-md"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               View All Top Companies
-            </button>
+            </Link>
           </div>
 
         </div>
@@ -421,7 +480,7 @@ const ResourcesPage = () => {
               className="text-[clamp(1.2rem,2.5vw,1.6rem)] font-bold text-[#0F1729]"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
-              Big Leagues, Big Dreams – Check Out Openings at Tech Giants!
+              Fresh Articles and Interview Prep Reads
             </h3>
             <div className="flex gap-2">
               <button className="w-10 h-10 bg-[#0F172A] text-white rounded-lg flex items-center justify-center hover:bg-black transition-colors">
@@ -439,10 +498,11 @@ const ResourcesPage = () => {
 
           {/* Question Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-[clamp(1rem,2.5vw,1.5rem)] mb-[clamp(2rem,4vw,3rem)]">
-            {questionCards.map((card, idx) => (
-              <div 
-                key={idx}
-                className="bg-[#059669] rounded-[clamp(0.75rem,1.5vw,1rem)] p-[clamp(1.25rem,2.5vw,1.75rem)] text-white hover:bg-[#047857] transition-colors duration-300 cursor-pointer"
+            {questionCardsToShow.map((card, idx) => (
+              <Link
+                key={`${card.title}-${idx}`}
+                to={card.href || '/resources/articles'}
+                className="block bg-[#059669] rounded-[clamp(0.75rem,1.5vw,1rem)] p-[clamp(1.25rem,2.5vw,1.75rem)] text-white hover:bg-[#047857] transition-colors duration-300 cursor-pointer"
               >
                 {/* Title */}
                 <h4 
@@ -486,18 +546,19 @@ const ResourcesPage = () => {
                     {card.questions}
                   </span>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
 
           {/* View All Button */}
           <div className="text-center">
-            <button 
-              className="bg-[#0F172A] text-white font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.5rem,3vw,2rem)] py-[clamp(0.6rem,1.5vw,0.75rem)] rounded-full hover:bg-black transition-all duration-300 shadow-md"
+            <Link
+              to="/resources/articles"
+              className="inline-flex items-center justify-center bg-[#0F172A] text-white font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.5rem,3vw,2rem)] py-[clamp(0.6rem,1.5vw,0.75rem)] rounded-full hover:bg-black transition-all duration-300 shadow-md"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               View All Questions
-            </button>
+            </Link>
           </div>
 
         </div>

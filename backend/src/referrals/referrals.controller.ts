@@ -1,7 +1,17 @@
-import { Controller, Get, Post, Body, Req, UseGuards, Query, Ip, UnauthorizedException, ForbiddenException } from '@nestjs/common';
+import {
+    Body,
+    Controller,
+    ForbiddenException,
+    Get,
+    Post,
+    Req,
+    UnauthorizedException,
+    UseGuards,
+} from '@nestjs/common';
 import { ReferralsService } from './referrals.service';
 import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
 import { UsersService } from '../users/users.service';
+import { CreateReferralRequestDto } from './dto/create-referral-request.dto';
 
 /** Rejects requests made in an agent delegation session. */
 function blockDelegationSession(req: any) {
@@ -14,8 +24,8 @@ function blockDelegationSession(req: any) {
 export class ReferralsController {
     constructor(
         private readonly referralsService: ReferralsService,
-        private readonly usersService: UsersService
-    ) { }
+        private readonly usersService: UsersService,
+    ) {}
 
     // Referral click tracking removed - using referral_click_count in users table instead
     // The cp.referral_clicks table has been removed
@@ -45,5 +55,15 @@ export class ReferralsController {
         const user = await this.usersService.findByClerkId(req.user.sub);
         if (!user) throw new UnauthorizedException('User not found');
         return this.referralsService.getHistory(user.id);
+    }
+
+    @UseGuards(ClerkAuthGuard)
+    @Post('requests')
+    async createReferralRequest(
+        @Req() req: any,
+        @Body() dto: CreateReferralRequestDto,
+    ) {
+        blockDelegationSession(req);
+        return this.referralsService.createReferralRequest(req.user.sub, dto);
     }
 }

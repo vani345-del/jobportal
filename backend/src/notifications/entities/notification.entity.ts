@@ -25,6 +25,7 @@ export enum NotificationTypeId {
   WITHDRAWAL_PAID = 13,
   WITHDRAWAL_FAILED = 14,
   BANK_VERIFIED = 15,
+  REFERRAL_REQUEST_SUBMITTED = 16,
 }
 
 /**

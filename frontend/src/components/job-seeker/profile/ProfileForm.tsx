@@ -839,7 +839,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
             <button
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="flex items-center gap-2 bg-[#059669] text-white px-4 py-2 md:px-6 md:py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-xs md:text-sm 2xl:text-xl hover:bg-[#047857] transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 bg-[#059669] text-white px-4 py-2 md:px-6 md:py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-xs md:text-sm 2xl:text-base hover:bg-[#047857] transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
             >
                 {isSubmitting && (
                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
@@ -861,14 +861,14 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 name="about"
                                 onChange={handleChange}
                                 value={formData.about || ''}
-                                className="w-full bg-[#F1F5F9] border-none rounded-lg md:rounded-xl p-3 md:p-4 2xl:p-6 text-xs md:text-sm 2xl:text-xl text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-[#059669] focus:outline-none resize-none min-h-[100px] md:min-h-[120px] 2xl:min-h-[200px]"
+                                className="w-full bg-[#F1F5F9] border-none rounded-lg md:rounded-xl p-3 md:p-4 2xl:p-6 text-xs md:text-sm 2xl:text-base text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-[#059669] focus:outline-none resize-none min-h-[100px] md:min-h-[120px] 2xl:min-h-[200px]"
                                 placeholder="Write Something About Yourself..."
                             ></textarea>
                         </div>
 
                         {/* Skill Set Section */}
                         <div className="space-y-1.5 md:space-y-2 pt-1 md:pt-2 2xl:pt-4 2xl:space-y-4">
-                            <h3 className="text-sm md:text-lg 2xl:text-3xl font-bold text-[#0F1729]">Add Skill Set</h3>
+                            <h3 className="text-sm md:text-lg 2xl:text-xl font-bold text-[#0F1729]">Add Skill Set</h3>
                             <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-base font-medium">Show your top skills — add up to 5 skills you want to be known for. They'll also appear in your Skills section</p>
 
                             {/* Selected Skills */}
@@ -876,18 +876,18 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 {selectedSkills.map((skill) => (
                                     <div key={skill.id} className="bg-white border border-gray-200 rounded-lg p-3 md:p-4 shadow-sm">
                                         <div className="flex justify-between items-center mb-3">
-                                            <span className="font-bold text-[#0F172A] text-sm md:text-base 2xl:text-2xl">{skill.name}</span>
+                                            <span className="font-bold text-[#0F172A] text-sm md:text-base 2xl:text-base">{skill.name}</span>
                                             <button onClick={() => handleRemoveSkill(skill.id)} className="text-red-500 hover:text-red-700">
                                                 <X className="w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
                                             </button>
                                         </div>
                                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                                             <div>
-                                                <label className="block text-[10px] md:text-xs 2xl:text-lg font-medium text-gray-500 mb-1">Proficiency (1-10)</label>
+                                                <label className="block text-[10px] md:text-xs 2xl:text-base font-medium text-gray-500 mb-1">Proficiency (1-10)</label>
                                                 <select
                                                     value={skill.proficiency || 1}
                                                     onChange={(e) => handleSkillDetailChange(skill.id, 'proficiency', e.target.value)}
-                                                    className="w-full bg-[#F1F5F9] border-none rounded-md py-1.5 px-2 text-xs md:text-sm 2xl:text-xl"
+                                                    className="w-full bg-[#F1F5F9] border-none rounded-md py-1.5 px-2 text-xs md:text-sm 2xl:text-base"
                                                 >
                                                     {[...Array(10)].map((_, i) => (
                                                         <option key={i + 1} value={i + 1}>{i + 1}</option>
@@ -895,21 +895,21 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                                 </select>
                                             </div>
                                             <div>
-                                                <label className="block text-[10px] md:text-xs 2xl:text-lg font-medium text-gray-500 mb-1">Years Exp</label>
+                                                <label className="block text-[10px] md:text-xs 2xl:text-base font-medium text-gray-500 mb-1">Years Exp</label>
                                                 <input
                                                     type="number"
                                                     value={skill.yearsExperience || 0}
                                                     onChange={(e) => handleSkillDetailChange(skill.id, 'yearsExperience', e.target.value)}
-                                                    className="w-full bg-[#F1F5F9] border-none rounded-md py-1.5 px-2 text-xs md:text-sm 2xl:text-xl"
+                                                    className="w-full bg-[#F1F5F9] border-none rounded-md py-1.5 px-2 text-xs md:text-sm 2xl:text-base"
                                                 />
                                             </div>
                                             <div>
-                                                <label className="block text-[10px] md:text-xs 2xl:text-lg font-medium text-gray-500 mb-1">Last Used</label>
+                                                <label className="block text-[10px] md:text-xs 2xl:text-base font-medium text-gray-500 mb-1">Last Used</label>
                                                 <input
                                                     type="number"
                                                     value={skill.lastUsedYear || new Date().getFullYear()}
                                                     onChange={(e) => handleSkillDetailChange(skill.id, 'lastUsedYear', e.target.value)}
-                                                    className="w-full bg-[#F1F5F9] border-none rounded-md py-1.5 px-2 text-xs md:text-sm 2xl:text-xl"
+                                                    className="w-full bg-[#F1F5F9] border-none rounded-md py-1.5 px-2 text-xs md:text-sm 2xl:text-base"
                                                 />
                                             </div>
                                         </div>
@@ -924,7 +924,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     value={skillSearch}
                                     onChange={(e) => setSkillSearch(e.target.value)}
                                     onFocus={() => setShowResults(true)}
-                                    className="w-full bg-[#F1F5F9] border-none rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-5 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-[#059669] focus:outline-none"
+                                    className="w-full bg-[#F1F5F9] border-none rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-5 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-base text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-[#059669] focus:outline-none"
                                     placeholder="Search Your Skills"
                                 />
 
@@ -934,7 +934,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             <button
                                                 key={skill.id}
                                                 onClick={() => handleSelectSkill(skill)}
-                                                className="w-full text-left px-4 py-2 hover:bg-gray-100 text-xs md:text-sm 2xl:text-xl"
+                                                className="w-full text-left px-4 py-2 hover:bg-gray-100 text-xs md:text-sm 2xl:text-base"
                                             >
                                                 {skill.name}
                                             </button>
@@ -956,7 +956,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         <div className="space-y-3 md:space-y-4 2xl:space-y-8">
                             {/* Role */}
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Role *</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Role *</label>
                                 <div className="relative" ref={expRoleRef}>
                                     <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7 z-10" />
                                     <input
@@ -969,7 +969,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             setExpRoleSearch(e.target.value);
                                         }}
                                         onFocus={() => expRoleSearch.length >= 2 && setShowExpRoleResults(true)}
-                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none ${validationErrors.title ? 'border-red-400' : 'border-gray-200'}`}
+                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none ${validationErrors.title ? 'border-red-400' : 'border-gray-200'}`}
                                         placeholder="Frontend Developer"
                                     />
                                     {showExpRoleResults && expRoleResults.length > 0 && (
@@ -993,7 +993,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                             {/* Company */}
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Company *</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Company *</label>
                                 <div className="relative" ref={expCompanyRef}>
                                     <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7 z-10" />
                                     <input
@@ -1006,7 +1006,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             setExpCompanySearch(e.target.value);
                                         }}
                                         onFocus={() => expCompanySearch.length >= 2 && setShowExpCompanyResults(true)}
-                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none ${validationErrors.company_name ? 'border-red-400' : 'border-gray-200'}`}
+                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none ${validationErrors.company_name ? 'border-red-400' : 'border-gray-200'}`}
                                         placeholder="Google"
                                     />
                                     {showExpCompanyResults && expCompanyResults.length > 0 && (
@@ -1040,7 +1040,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                             {/* Dates */}
                             <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
                                 <div>
-                                    <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
+                                    <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
                                     <input
                                         name="start_date"
                                         type="date"
@@ -1050,12 +1050,12 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             handleChange(e);
                                             setValidationErrors(prev => ({ ...prev, start_date: '', end_date: '' }));
                                         }}
-                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0 ${validationErrors.start_date ? 'border-red-400' : 'border-gray-200'}`}
+                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0 ${validationErrors.start_date ? 'border-red-400' : 'border-gray-200'}`}
                                     />
                                     {validationErrors.start_date && <p className="text-red-500 text-xs mt-1">{validationErrors.start_date}</p>}
                                 </div>
                                 <div>
-                                    <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
+                                    <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
                                     <input
                                         name="end_date"
                                         type="date"
@@ -1067,7 +1067,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             setValidationErrors(prev => ({ ...prev, end_date: '' }));
                                         }}
                                         disabled={formData.is_current}
-                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed [&::-webkit-calendar-picker-indicator]:opacity-0 ${validationErrors.end_date ? 'border-red-400' : 'border-gray-200'}`}
+                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed [&::-webkit-calendar-picker-indicator]:opacity-0 ${validationErrors.end_date ? 'border-red-400' : 'border-gray-200'}`}
                                     />
                                     {validationErrors.end_date && <p className="text-red-500 text-xs mt-1">{validationErrors.end_date}</p>}
                                 </div>
@@ -1086,19 +1086,19 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     }}
                                     className="w-4 h-4 rounded border-gray-200 text-[#059669] focus:ring-[#059669]"
                                 />
-                                <label htmlFor="is_current" className="text-xs md:text-sm 2xl:text-xl font-medium text-gray-700">
+                                <label htmlFor="is_current" className="text-xs md:text-sm 2xl:text-base font-medium text-gray-700">
                                     I currently work here
                                 </label>
                             </div>
 
                             {/* Description */}
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Description</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Description</label>
                                 <textarea
                                     name="description"
                                     value={formData.description || ''}
                                     onChange={handleChange}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[70px] md:min-h-[80px] 2xl:min-h-[150px]"
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[70px] md:min-h-[80px] 2xl:min-h-[150px]"
                                     placeholder="Any Have Additional details about your education."
                                 ></textarea>
                             </div>
@@ -1106,7 +1106,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         {/* Skill Set Section in Experience */}
                         <div className="space-y-1.5 md:space-y-2 pt-3 md:pt-4 2xl:pt-8 2xl:space-y-4">
-                            <h3 className="text-sm md:text-lg 2xl:text-3xl font-bold text-[#0F1729]">Add Skill Set</h3>
+                            <h3 className="text-sm md:text-lg 2xl:text-xl font-bold text-[#0F1729]">Add Skill Set</h3>
                             <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-base font-medium">Show your top skills — add up to 5 skills you want to be known for. They'll also appear in your Skills section</p>
                             {/* Selected Experience Skills */}
                             <div className="flex flex-wrap gap-2 mb-3">
@@ -1127,7 +1127,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     value={skillSearch}
                                     onChange={(e) => setSkillSearch(e.target.value)}
                                     onFocus={() => setShowResults(true)}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-700 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-base text-gray-700 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                     placeholder="Search Your Skills"
                                 />
 
@@ -1137,7 +1137,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             <button
                                                 key={skill.id}
                                                 onClick={() => handleSelectSkill(skill)}
-                                                className="w-full text-left px-4 py-3 hover:bg-gray-50 border-b border-gray-50 last:border-none text-xs md:text-sm 2xl:text-xl transition-colors"
+                                                className="w-full text-left px-4 py-3 hover:bg-gray-50 border-b border-gray-50 last:border-none text-xs md:text-sm 2xl:text-base transition-colors"
                                             >
                                                 {skill.name}
                                             </button>
@@ -1159,7 +1159,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
                             {/* School */}
                             <div className="col-span-1 md:col-span-1">
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">School/Institution *</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">School/Institution *</label>
                                 <div className="relative">
                                     <GraduationCap className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
                                     <input
@@ -1167,7 +1167,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         type="text"
                                         onChange={handleChange}
                                         value={formData.school_name ?? ''}
-                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                         placeholder="Enter school/college Name"
                                     />
                                 </div>
@@ -1202,24 +1202,24 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         {/* Dates */}
                         <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
                                 <input
                                     name="start_date"
                                     type="date"
                                     onChange={handleChange}
                                     value={formData.start_date || (initialData as any)?.start_date || (initialData as any)?.startDate || ''}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
                                     placeholder="Enter the date"
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
                                 <input
                                     name="end_date"
                                     type="date"
                                     onChange={handleChange}
                                     value={formData.end_date || (initialData as any)?.end_date || (initialData as any)?.endDate || ''}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
                                     placeholder="Enter the end date"
                                 />
                             </div>
@@ -1227,7 +1227,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         {/* Location */}
                         <div>
-                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Location *</label>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Location *</label>
                             <FullAddressInput
                                 value={formData.location || ''}
                                 onChange={(val) => setFormData(prev => ({ ...prev, location: val }))}
@@ -1237,25 +1237,25 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         {/* Grade/GPA */}
                         <div>
-                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Grade/GPA</label>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Grade/GPA</label>
                             <input
                                 name="gpa"
                                 type="text"
                                 onChange={handleChange}
                                 value={formData.gpa || ''}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                 placeholder="8.0"
                             />
                         </div>
 
                         {/* Description */}
                         <div>
-                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Description</label>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Description</label>
                             <textarea
                                 name="description"
                                 onChange={handleChange}
                                 value={formData.description || ''}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[80px] md:min-h-[100px] 2xl:min-h-[180px]"
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[80px] md:min-h-[100px] 2xl:min-h-[180px]"
                                 placeholder="Any additional details about your education."
                             />
                         </div>
@@ -1271,7 +1271,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         {/* Project Title */}
                         <div>
-                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Project Title *</label>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Project Title *</label>
                             <div className="relative">
                                 <GraduationCap className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
                                 <input
@@ -1279,7 +1279,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     type="text"
                                     value={formData.title || ''}
                                     onChange={handleChange}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                     placeholder="Enter your Project Title"
                                 />
                             </div>
@@ -1287,19 +1287,19 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         {/* Description */}
                         <div>
-                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Description</label>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Description</label>
                             <textarea
                                 name="description"
                                 value={formData.description || ''}
                                 onChange={handleChange}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[80px] md:min-h-[100px] 2xl:min-h-[150px]"
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[80px] md:min-h-[100px] 2xl:min-h-[150px]"
                                 placeholder="Add Your Project Description"
                             />
                         </div>
 
                         {/* Project Technologies / Skills */}
                         <div className="space-y-1.5 md:space-y-2 2xl:space-y-4">
-                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800">Technologies Used</label>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800">Technologies Used</label>
                             <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-base font-medium">Search and add skills/technologies used in this project</p>
 
                             {/* Selected Project Skills */}
@@ -1321,7 +1321,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     value={skillSearch}
                                     onChange={(e) => setSkillSearch(e.target.value)}
                                     onFocus={() => setShowResults(true)}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-700 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-base text-gray-700 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                     placeholder="Search Technologies (e.g. React, Python)"
                                 />
 
@@ -1331,7 +1331,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             <button
                                                 key={skill.id}
                                                 onClick={() => handleSelectSkill(skill)}
-                                                className="w-full text-left px-4 py-3 hover:bg-gray-50 border-b border-gray-50 last:border-none text-xs md:text-sm 2xl:text-xl transition-colors"
+                                                className="w-full text-left px-4 py-3 hover:bg-gray-50 border-b border-gray-50 last:border-none text-xs md:text-sm 2xl:text-base transition-colors"
                                             >
                                                 {skill.name}
                                             </button>
@@ -1343,7 +1343,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         {/* Project Link */}
                         <div>
-                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Project Link</label>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Project Link</label>
                             <div className="relative">
                                 <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
                                 <input
@@ -1351,7 +1351,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     type="text"
                                     value={formData.project_url || formData.projectUrl || ''}
                                     onChange={handleChange}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                     placeholder="Enter your Project Link"
                                 />
                             </div>
@@ -1360,28 +1360,28 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         {/* Dates */}
                         <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
                                 <div className="relative">
                                     <input
                                         name="start_date"
                                         type="date"
                                         value={formData.start_date || formData.startDate || (initialData as any)?.start_date || (initialData as any)?.startDate || ''}
                                         onChange={handleChange}
-                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
                                         placeholder="Enter start date"
                                     />
                                     <Calendar className="absolute right-2 md:right-3 2xl:right-5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
                                 <div className="relative">
                                     <input
                                         name="end_date"
                                         type="date"
                                         value={formData.end_date || formData.endDate || (initialData as any)?.end_date || (initialData as any)?.endDate || ''}
                                         onChange={handleChange}
-                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
                                         placeholder="Enter End Date"
                                     />
                                     <Calendar className="absolute right-2 md:right-3 2xl:right-5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
@@ -1391,7 +1391,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         {/* Media */}
                         <div>
-                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Media</label>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Media</label>
                             <input
                                 type="file"
                                 ref={mediaInputRef}
@@ -1406,7 +1406,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 type="button"
                                 onClick={() => mediaInputRef.current?.click()}
                                 disabled={isMediaUploading}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2.5 md:py-3 2xl:py-5 px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-400 flex items-center gap-2 hover:bg-gray-50 transition-colors"
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2.5 md:py-3 2xl:py-5 px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-400 flex items-center gap-2 hover:bg-gray-50 transition-colors"
                             >
                                 <Plus className="text-black w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
                                 <span>{isMediaUploading ? 'Uploading...' : 'Add Media file'}</span>
@@ -1448,26 +1448,26 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         {/* Name */}
                         <div>
-                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Certification Name *</label>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Certification Name *</label>
                             <input
                                 name="name"
                                 type="text"
                                 onChange={handleChange}
                                 value={formData.name || ''}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                 placeholder="Eg: Google Cloud Bootcamp"
                             />
                         </div>
 
                         {/* Organization */}
                         <div>
-                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Issuing Organization *</label>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Issuing Organization *</label>
                             <input
                                 name="issuer"
                                 type="text"
                                 onChange={handleChange}
                                 value={formData.issuer || ''}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                 placeholder="Google Cloud"
                             />
                         </div>
@@ -1475,28 +1475,28 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         {/* Dates */}
                         <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Issue Date *</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Issue Date *</label>
                                 <div className="relative">
                                     <input
                                         name="issue_date"
                                         type="date"
                                         onChange={handleChange}
                                         value={formData.issue_date || ''}
-                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
                                         placeholder="DD - MM - YYYY"
                                     />
                                     <Calendar className="absolute right-2 md:right-3 2xl:right-5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
                                 <div className="relative">
                                     <input
                                         name="expiry_date"
                                         type="date"
                                         onChange={handleChange}
                                         value={formData.expiry_date || ''}
-                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
                                         placeholder="DD - MM - YYYY"
                                     />
                                     <Calendar className="absolute right-2 md:right-3 2xl:right-5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
@@ -1506,33 +1506,33 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         {/* Credential ID */}
                         <div>
-                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Credential ID</label>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Credential ID</label>
                             <input
                                 name="credential_id"
                                 type="text"
                                 onChange={handleChange}
                                 value={formData.credential_id || ''}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                 placeholder="Eg: 12345ABC"
                             />
                         </div>
 
                         {/* Credential URL */}
                         <div>
-                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Credential URL</label>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Credential URL</label>
                             <input
                                 name="credential_url"
                                 type="text"
                                 onChange={handleChange}
                                 value={formData.credential_url || ''}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                 placeholder="https://"
                             />
                         </div>
 
                         {/* Media */}
                         <div>
-                            <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Media</label>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Media</label>
                             <input
                                 type="file"
                                 ref={mediaInputRef}
@@ -1547,7 +1547,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 type="button"
                                 onClick={() => mediaInputRef.current?.click()}
                                 disabled={isMediaUploading}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2.5 md:py-3 2xl:py-5 px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-400 flex items-center gap-2 hover:bg-gray-50 transition-colors"
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2.5 md:py-3 2xl:py-5 px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-400 flex items-center gap-2 hover:bg-gray-50 transition-colors"
                             >
                                 <Plus className="text-black w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
                                 <span>{isMediaUploading ? 'Uploading...' : 'Add Media file'}</span>
@@ -1579,12 +1579,12 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         <div className="space-y-3 md:space-y-4 2xl:space-y-8">
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Type *</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Type *</label>
                                 <select
                                     name="type"
                                     onChange={handleChange}
                                     value={formData.type || ''}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none appearance-none bg-white"
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base focus:ring-1 focus:ring-[#059669] focus:outline-none appearance-none bg-white"
                                 >
                                     <option value="">Select Type</option>
                                     <option value="publication">publication</option>
@@ -1592,44 +1592,44 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 </select>
                             </div>
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Title *</label>
-                                <input name="title" onChange={handleChange} value={formData.title || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Publication Title" />
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Title *</label>
+                                <input name="title" onChange={handleChange} value={formData.title || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Publication Title" />
                             </div>
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Authors</label>
-                                <input name="authors" onChange={handleChange} value={formData.authors || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Author names" />
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Authors</label>
+                                <input name="authors" onChange={handleChange} value={formData.authors || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Author names" />
                             </div>
 
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Journal</label>
-                                <input name="journal" onChange={handleChange} value={formData.journal || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Journal name" />
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Journal</label>
+                                <input name="journal" onChange={handleChange} value={formData.journal || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Journal name" />
                             </div>
 
                             <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
                                 <div>
-                                    <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Issue Date</label>
-                                    <input name="issue_date" onChange={handleChange} value={formData.issue_date || ''} type="date" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" />
+                                    <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Issue Date</label>
+                                    <input name="issue_date" onChange={handleChange} value={formData.issue_date || ''} type="date" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base focus:ring-1 focus:ring-[#059669] focus:outline-none" />
                                 </div>
                                 <div>
-                                    <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">URL</label>
-                                    <input name="url" onChange={handleChange} value={formData.url || ''} type="url" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="https://" />
+                                    <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">URL</label>
+                                    <input name="url" onChange={handleChange} value={formData.url || ''} type="url" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="https://" />
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
                                 <div>
-                                    <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Volume</label>
-                                    <input name="volume" onChange={handleChange} value={formData.volume || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Volume" />
+                                    <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Volume</label>
+                                    <input name="volume" onChange={handleChange} value={formData.volume || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Volume" />
                                 </div>
                                 <div>
-                                    <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Issue</label>
-                                    <input name="issue" onChange={handleChange} value={formData.issue || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Issue" />
+                                    <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Issue</label>
+                                    <input name="issue" onChange={handleChange} value={formData.issue || ''} type="text" className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base focus:ring-1 focus:ring-[#059669] focus:outline-none" placeholder="Issue" />
                                 </div>
                             </div>
 
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Abstract</label>
-                                <textarea name="abstract" onChange={handleChange} value={formData.abstract || ''} className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-xl focus:ring-1 focus:ring-[#059669] focus:outline-none min-h-[80px] md:min-h-[100px] 2xl:min-h-[180px]" placeholder="Brief abstract..."></textarea>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Abstract</label>
+                                <textarea name="abstract" onChange={handleChange} value={formData.abstract || ''} className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-base focus:ring-1 focus:ring-[#059669] focus:outline-none min-h-[80px] md:min-h-[100px] 2xl:min-h-[180px]" placeholder="Brief abstract..."></textarea>
                             </div>
                         </div>
                         <SubmitButton />
@@ -1644,29 +1644,29 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         <div className="space-y-4">
                             <div className="flex items-center gap-2 mb-3">
                                 <User className="text-[#059669] w-5 h-5 2xl:w-6 2xl:h-6" />
-                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-2xl">Basic Information</h3>
+                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-lg">Basic Information</h3>
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">First Name*</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">First Name*</label>
                                     <input
                                         name="first_name"
                                         type="text"
                                         onChange={handleChange}
                                         value={formData.first_name ?? ''}
-                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                         placeholder="Enter your first name"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Last Name*</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Last Name*</label>
                                     <input
                                         name="last_name"
                                         type="text"
                                         onChange={handleChange}
                                         value={formData.last_name ?? ''}
-                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                         placeholder="Enter your last name"
                                     />
                                 </div>
@@ -1674,23 +1674,23 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Preferred Name (Optional)</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Preferred Name (Optional)</label>
                                     <input
                                         name="preferred_name"
                                         type="text"
                                         onChange={handleChange}
                                         value={formData.preferred_name ?? ''}
-                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                         placeholder="How should we call you?"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Pronoun</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Pronoun</label>
                                     <select
                                         name="pronoun"
                                         onChange={handleChange}
                                         value={formData.pronoun || ''}
-                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-500 focus:ring-1 focus:ring-[#059669] focus:outline-none bg-white appearance-none cursor-pointer"
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-base text-gray-500 focus:ring-1 focus:ring-[#059669] focus:outline-none bg-white appearance-none cursor-pointer"
                                     >
                                         <option value="">Select pronoun</option>
                                         <option value="he/him">He/Him</option>
@@ -1706,12 +1706,12 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         <div className="space-y-4">
                             <div className="flex items-center gap-2 mb-3">
                                 <Search className="text-[#059669] w-5 h-5 2xl:w-6 2xl:h-6" />
-                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-2xl">Professional Details</h3>
+                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-lg">Professional Details</h3>
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Current Position</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Current Position</label>
                                     <div className="relative" ref={positionRef}>
                                         <input
                                             name="current_position"
@@ -1723,7 +1723,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             }}
                                             onFocus={() => positionSearch.length >= 2 && setShowPositionResults(true)}
                                             value={formData.current_position ?? ''}
-                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                             placeholder="e.g. Senior Product Manager"
                                         />
                                         {showPositionResults && positionResults.length > 0 && (
@@ -1747,7 +1747,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Current Company</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Current Company</label>
                                     <div className="relative" ref={companyRef}>
                                         <input
                                             name="current_company"
@@ -1759,7 +1759,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             }}
                                             onFocus={() => companySearch.length >= 2 && setShowCompanyResults(true)}
                                             value={formData.current_company ?? ''}
-                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                             placeholder="e.g. Google"
                                         />
                                         {showCompanyResults && companyResults.length > 0 && (
@@ -1790,7 +1790,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Start Date</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Start Date</label>
                                     <div className="relative">
                                         <input
                                             name="current_company_start_date"
@@ -1799,7 +1799,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             value={normalizeDate(
                                                 formData.current_company_start_date
                                             ) || ''}
-                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                             placeholder="Select a date"
                                         />
                                         <Calendar className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 2xl:w-6 2xl:h-6" />
@@ -1812,7 +1812,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         <div className="space-y-4">
                             <div className="flex items-center gap-2 mb-3">
                                 <GraduationCap className="text-[#059669] w-5 h-5 2xl:w-6 2xl:h-6" />
-                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-2xl">Education Qualification & Industry</h3>
+                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-lg">Education Qualification & Industry</h3>
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
@@ -1830,7 +1830,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                                 {/* University */}
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">University/College</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">University/College</label>
                                     <div className="relative">
                                         <GraduationCap className="absolute left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5 2xl:w-6 2xl:h-6" />
                                         <input
@@ -1838,7 +1838,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             type="text"
                                             onChange={handleChange}
                                             value={formData.university || ''}
-                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 pl-10 2xl:py-4 2xl:px-5 2xl:pl-14 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 pl-10 2xl:py-4 2xl:px-5 2xl:pl-14 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                             placeholder="Enter your university"
                                         />
                                     </div>
@@ -1851,12 +1851,12 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 <div className="text-[#059669]">
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
                                 </div>
-                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-2xl">Location</h3>
+                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-lg">Location</h3>
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 2xl:gap-10">
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">City*</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">City*</label>
                                     <LocationInput
                                         type="city"
                                         value={formData.city || ''}
@@ -1870,7 +1870,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">State*</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">State*</label>
                                     <LocationInput
                                         type="state"
                                         value={formData.state || ''}
@@ -1883,7 +1883,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Country*</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Country*</label>
                                     <LocationInput
                                         type="country"
                                         value={formData.country || ''}
@@ -1903,17 +1903,17 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 <span className="text-[#059669]">
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
                                 </span>
-                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-2xl">open to Work for</h3>
+                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-lg">open to Work for</h3>
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Currently Active on</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Currently Active on</label>
                                     <select
                                         name="currently_active_on"
                                         onChange={handleChange}
                                         value={formData.currently_active_on ?? ''}
-                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-500 focus:ring-1 focus:ring-[#059669] focus:outline-none bg-white appearance-none cursor-pointer"
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-base text-gray-500 focus:ring-1 focus:ring-[#059669] focus:outline-none bg-white appearance-none cursor-pointer"
                                     >
                                         <option value="">Choose your Active part</option>
                                         <option value="Immediate">Immediate Joiner</option>
@@ -1931,29 +1931,29 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     {/* Link Icon */}
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
                                 </span>
-                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-2xl">Portfolio or Personal Website</h3>
+                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-lg">Portfolio or Personal Website</h3>
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Enter Website Link</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Enter Website Link</label>
                                     <input
                                         name="website_url"
                                         type="text"
                                         onChange={handleChange}
                                         value={formData.website_url ?? ''}
-                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                         placeholder="https://www.behance.net"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm 2xl:text-xl font-medium text-gray-700 mb-1.5 2xl:mb-3">Link Text</label>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Link Text</label>
                                     <input
                                         name="website_label"
                                         type="text"
                                         onChange={handleChange}
                                         value={formData.website_label ?? ''}
-                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                        className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
                                         placeholder="Enter your Text"
                                     />
                                 </div>
@@ -1963,14 +1963,14 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         <div className="flex justify-end gap-3 pt-4 sm:pt-6 2xl:pt-8 border-t border-gray-50 mt-4">
                             <button
                                 onClick={() => onClose()}
-                                className="px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-medium text-gray-500 hover:text-gray-700 transition-all border border-gray-200 text-sm 2xl:text-xl"
+                                className="px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-medium text-gray-500 hover:text-gray-700 transition-all border border-gray-200 text-sm 2xl:text-base"
                             >
                                 Cancel
                             </button>
                             <button
                                 onClick={handleSubmit}
                                 disabled={isSubmitting}
-                                className="flex items-center gap-2 bg-[#059669] text-white px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-sm 2xl:text-xl hover:bg-[#047857] transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
+                                className="flex items-center gap-2 bg-[#059669] text-white px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-sm 2xl:text-base hover:bg-[#047857] transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
                             >
                                 {isSubmitting && (
                                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
@@ -1987,26 +1987,26 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         <div className="space-y-4 md:space-y-6">
                             {/* GitHub URL */}
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">GitHub URL</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">GitHub URL</label>
                                 <input
                                     name="github_url"
                                     onChange={handleChange}
                                     value={formData.github_url || ''}
                                     type="url"
-                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                     placeholder="https://github.com/username"
                                 />
                             </div>
 
                             {/* LinkedIn URL */}
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">LinkedIn URL</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">LinkedIn URL</label>
                                 <input
                                     name="linkedin_url"
                                     onChange={handleChange}
                                     value={formData.linkedin_url || ''}
                                     type="url"
-                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                     placeholder="https://linkedin.com/in/username"
                                 />
                             </div>
@@ -2015,14 +2015,14 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         <div className="flex justify-end gap-3 pt-4 md:pt-6 2xl:pt-8 border-t border-gray-200">
                             <button
                                 onClick={() => onClose()}
-                                className="px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-medium text-gray-500 hover:text-gray-700 transition-all border border-gray-200 text-sm 2xl:text-xl"
+                                className="px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-medium text-gray-500 hover:text-gray-700 transition-all border border-gray-200 text-sm 2xl:text-base"
                             >
                                 Cancel
                             </button>
                             <button
                                 onClick={handleSubmit}
                                 disabled={isSubmitting}
-                                className="flex items-center gap-2 bg-[#059669] text-white px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-sm 2xl:text-xl hover:bg-[#047857] transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
+                                className="flex items-center gap-2 bg-[#059669] text-white px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-sm 2xl:text-base hover:bg-[#047857] transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
                             >
                                 {isSubmitting && (
                                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
@@ -2039,14 +2039,14 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         <div className="space-y-4 md:space-y-6">
                             {/* Work Auth Type */}
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Authorization Type *</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Authorization Type *</label>
                                 {formData.id ? (
                                     workAuthorizationTypes.length > 0 ? (
                                         <select
                                             name="wa_type_id"
                                             onChange={handleChange}
                                             value={formData.wa_type_id || ''}
-                                            className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                            className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                         >
                                             <option value="">Select Authorization Type</option>
                                             {workAuthorizationTypes.map((authType: any) => (
@@ -2056,7 +2056,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             ))}
                                         </select>
                                     ) : (
-                                        <div className="w-full border border-gray-200 rounded-lg md:rounded-xl py-3 px-3 text-xs md:text-sm 2xl:text-xl text-amber-700 bg-amber-50">
+                                        <div className="w-full border border-gray-200 rounded-lg md:rounded-xl py-3 px-3 text-xs md:text-sm 2xl:text-base text-amber-700 bg-amber-50">
                                             Authorization types are unavailable. Refresh the page and try again.
                                         </div>
                                     )
@@ -2068,7 +2068,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             const checked = selectedWaTypeIds.includes(authTypeId);
 
                                             return (
-                                                <label key={authTypeId} className="flex items-center gap-2 text-xs md:text-sm 2xl:text-xl text-gray-800 cursor-pointer">
+                                                <label key={authTypeId} className="flex items-center gap-2 text-xs md:text-sm 2xl:text-base text-gray-800 cursor-pointer">
                                                     <input
                                                         type="checkbox"
                                                         checked={checked}
@@ -2089,7 +2089,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                         })}
                                         </div>
                                     ) : (
-                                        <div className="w-full border border-gray-200 rounded-lg md:rounded-xl py-3 px-3 text-xs md:text-sm 2xl:text-xl text-amber-700 bg-amber-50">
+                                        <div className="w-full border border-gray-200 rounded-lg md:rounded-xl py-3 px-3 text-xs md:text-sm 2xl:text-base text-amber-700 bg-amber-50">
                                             Authorization types are unavailable. Refresh the page and try again.
                                         </div>
                                     )
@@ -2098,37 +2098,37 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                             {/* Start Date */}
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date</label>
                                 <input
                                     name="start_date"
                                     onChange={handleChange}
                                     value={formData.start_date || ''}
                                     type="date"
-                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                 />
                             </div>
 
                             {/* End Date */}
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
                                 <input
                                     name="end_date"
                                     onChange={handleChange}
                                     value={formData.end_date || ''}
                                     type="date"
-                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                 />
                             </div>
 
                             {/* Source */}
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-xl font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Source/Notes</label>
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Source/Notes</label>
                                 <input
                                     name="source"
                                     onChange={handleChange}
                                     value={formData.source || ''}
                                     type="text"
-                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-xl text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                     placeholder="e.g., Applied, Approved, Pending"
                                 />
                             </div>
@@ -2137,14 +2137,14 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         <div className="flex justify-end gap-3 pt-4 md:pt-6 2xl:pt-8 border-t border-gray-200">
                             <button
                                 onClick={() => onClose()}
-                                className="px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-medium text-gray-500 hover:text-gray-700 transition-all border border-gray-200 text-sm 2xl:text-xl"
+                                className="px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-medium text-gray-500 hover:text-gray-700 transition-all border border-gray-200 text-sm 2xl:text-base"
                             >
                                 Cancel
                             </button>
                             <button
                                 onClick={handleSubmit}
                                 disabled={isSubmitting}
-                                className="flex items-center gap-2 bg-[#059669] text-white px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-sm 2xl:text-xl hover:bg-[#047857] transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
+                                className="flex items-center gap-2 bg-[#059669] text-white px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-bold text-sm 2xl:text-base hover:bg-[#047857] transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
                             >
                                 {isSubmitting && (
                                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />

@@ -126,6 +126,7 @@ export default function DashboardNavbar() {
         { label: 'User Manage', path: '/admin/users', icon: Users2 },
         { label: 'Meetings', path: '/admin/meetings', icon: Calendar },
         { label: 'Approval', path: '/admin/approvals', icon: ClipboardCheck },
+        { label: 'Referral Requests', path: '/admin/referral-requests', icon: UserCheck },
         { label: 'Self Marketing', path: '/admin/self-marketing', icon: TrendingUp },
         { label: 'Campaign', path: '/admin/campaigns', icon: Megaphone },
         { label: 'Finance', path: '/admin/finance', icon: CircleDollarSign },
@@ -168,6 +169,7 @@ export default function DashboardNavbar() {
         { label: 'Account Settings', path: '/account-settings', icon: Settings },
         { label: 'Billing', path: '/billing', icon: CreditCard },
         { label: 'Pricing', path: '/pricing', icon: DollarSign },
+        { label: 'Referral Request', path: '/referral-request', icon: UserCheck },
         { label: 'Referrals', path: '/referrals', icon: Users2 },
         { label: 'Self Marketing', path: '/self-marketing', icon: Rocket },
     ];

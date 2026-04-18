@@ -18,9 +18,14 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import Navbar from '../../../components/layout/Navbar';
+import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import Footer from '../../../components/layout/Footer';
 import FaqSection from '../../../components/homepage/FaqSection';
 import { formatUtcToLocal } from '../../../lib/dateTime';
+
+interface BlogLandingPageProps {
+  mode?: 'landing' | 'public';
+}
 
 const CORE_TABS: { label: string; slug: string | null; sortBy?: 'trending' }[] = [
   { label: 'All', slug: null },
@@ -462,7 +467,8 @@ function Pagination({
   );
 }
 
-export default function BlogLandingPage() {
+export default function BlogLandingPage({ mode = 'landing' }: BlogLandingPageProps) {
+  const isPublicMode = mode === 'public';
   const [articles, setArticles] = useState<Post[]>([]);
   const [featured, setFeatured] = useState<Post[]>([]);
   const [fresh, setFresh] = useState<Post[]>([]);
@@ -533,24 +539,26 @@ export default function BlogLandingPage() {
 
   return (
     <div className="min-h-screen bg-[#F3F1E4] text-[#0F1729] selection:bg-gray-800 selection:text-white overflow-x-hidden">
-      <Navbar />
+      {isPublicMode ? <DashboardNavbar /> : <Navbar />}
 
       <main>
-        <section className="w-full bg-[#F3F1E4] px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10 md:pt-14 pb-10 md:pb-12">
-          <div className="mx-auto max-w-[1320px] text-center">
-            <div className="inline-flex items-center rounded-full bg-[#E5E7EB] px-4 py-2 text-[11px] sm:text-xs font-medium text-[#344054]">
-              Blog
+        {!isPublicMode && (
+          <section className="w-full bg-[#F3F1E4] px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10 md:pt-14 pb-10 md:pb-12">
+            <div className="mx-auto max-w-[1320px] text-center">
+              <div className="inline-flex items-center rounded-full bg-[#E5E7EB] px-4 py-2 text-[11px] sm:text-xs font-medium text-[#344054]">
+                Blog
+              </div>
+
+              <h1 className="mt-5 text-[clamp(2.1rem,5vw,4rem)] leading-[1.05] font-bold tracking-[-0.02em] max-w-[860px] mx-auto text-[#0F1729]">
+                Bridging the Gap Between Learning and Opportunity
+              </h1>
+
+              <p className="mt-4 text-[clamp(0.88rem,1.5vw,1rem)] leading-relaxed text-[#475467] max-w-[850px] mx-auto">
+                CareerPanda bridges this gap by aligning skills with industry demands. It doesn&apos;t just teach, it prepares you for what&apos;s next.
+              </p>
             </div>
-
-            <h1 className="mt-5 text-[clamp(2.1rem,5vw,4rem)] leading-[1.05] font-bold tracking-[-0.02em] max-w-[860px] mx-auto text-[#0F1729]">
-              Bridging the Gap Between Learning and Opportunity
-            </h1>
-
-            <p className="mt-4 text-[clamp(0.88rem,1.5vw,1rem)] leading-relaxed text-[#475467] max-w-[850px] mx-auto">
-              CareerPanda bridges this gap by aligning skills with industry demands. It doesn&apos;t just teach, it prepares you for what&apos;s next.
-            </p>
-          </div>
-        </section>
+          </section>
+        )}
 
         <section className="w-full bg-[#F3F1E4] px-4 sm:px-6 lg:px-8 pb-10 md:pb-14">
           <div className="mx-auto max-w-[1320px]">
@@ -680,10 +688,12 @@ export default function BlogLandingPage() {
           </div>
         </section>
 
-        <FaqSection
-          description="Check out how our tailored services can help you succeed in your career."
-          faqs={blogFaqs}
-        />
+        {!isPublicMode && (
+          <FaqSection
+            description="Check out how our tailored services can help you succeed in your career."
+            faqs={blogFaqs}
+          />
+        )}
       </main>
 
       <Footer />

@@ -48,6 +48,10 @@ const CATEGORIES = [
     { label: "Design Jobs", icon: <Building2 size={18} />, color: "bg-purple-50 text-purple-600" },
 ];
 
+const MOBILE_ROLE_CHIPS = ['UI Designer', 'UI UX Designer', 'UX Designer', 'Product Designer'];
+const MOBILE_JOB_TYPE_CHIPS = ['Full - Time', 'Contract', 'Internship', 'C2C', 'C2H', 'W2'];
+const MOBILE_VISIBLE_CATEGORIES = CATEGORIES.slice(0, 2);
+
 const JOB_MODE_OPTIONS = [
     { label: 'Remote', value: 'Remote' },
     { label: 'Hybrid', value: 'Hybrid' },
@@ -68,7 +72,7 @@ function EditFiltersButton({ onFiltersApplied }: { onFiltersApplied: (f: JobFilt
 
     return (
         <>
-            <button onClick={() => setOpen(true)} className="text-[11px] font-extrabold text-[#059669] border border-[#059669] px-4 py-2 rounded-xl flex items-center gap-2 hover:bg-green-50 transition-all shadow-sm">
+            <button onClick={() => setOpen(true)} className="text-[11px] font-extrabold text-white md:text-[#059669] bg-[#059669] md:bg-transparent border border-[#059669] px-3 md:px-4 py-2 rounded-xl flex items-center gap-2 hover:bg-[#047857] md:hover:bg-green-50 transition-all shadow-sm">
                 <CircleCheck size={12} /> Edit Filters
             </button>
             <FiltersForm open={open} onClose={() => setOpen(false)} onSave={onFiltersApplied} />
@@ -116,6 +120,8 @@ export default function JobPage() {
         }
         return (currentFilters.jobRoles || []).map((roleId) => roleNameById.get(roleId) || `Role ${roleId}`);
     }, [currentFilters.jobRoleLabels, currentFilters.jobRoles, roleNameById]);
+
+    const mobileRoleLabels = selectedRoleLabels.length > 0 ? selectedRoleLabels : MOBILE_ROLE_CHIPS;
 
     // Fetch user's saved jobs so JobCard can show correct bookmark state
     const [authToken, setAuthToken] = useState<string | null>(null);
@@ -271,6 +277,10 @@ export default function JobPage() {
         const pages: (number | '...')[] = [];
         if (total <= 5) {
             for (let i = 1; i <= total; i++) pages.push(i);
+        } else if (current <= 2) {
+            pages.push(1, 2, 3, '...', total);
+        } else if (current >= total - 1) {
+            pages.push(1, '...', total - 2, total - 1, total);
         } else {
             pages.push(1);
             if (current > 3) pages.push('...');
@@ -288,10 +298,42 @@ export default function JobPage() {
         <div className="min-h-screen bg-[#F3F1E4] font-sans">
             <DashboardNavbar />
 
-            <div className="max-w-[1400px] xl:max-w-[1800px] mx-auto px-4 lg:px-8 py-8">
+            <div className="max-w-[1400px] xl:max-w-[1800px] mx-auto px-3 sm:px-4 lg:px-8 py-4 md:py-8">
 
                 {/* --- 1. Top Category Carousel --- */}
-                <div className="flex items-center justify-center gap-4 mb-5 overflow-hidden">
+                <div className="md:hidden mb-4">
+                    <div className="relative rounded-2xl border border-[#DADDD6] bg-[#F6F5EE] p-2 shadow-sm">
+                        <button
+                            type="button"
+                            className="absolute -left-1.5 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full bg-[#E7DCA0] text-[#3E3E3E] flex items-center justify-center"
+                            aria-label="Previous category"
+                        >
+                            <ArrowLeft size={14} />
+                        </button>
+                        <button
+                            type="button"
+                            className="absolute -right-1.5 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full bg-[#E7DCA0] text-[#3E3E3E] flex items-center justify-center"
+                            aria-label="Next category"
+                        >
+                            <ArrowRight size={14} />
+                        </button>
+
+                        <div className="grid grid-cols-2 gap-2">
+                            {MOBILE_VISIBLE_CATEGORIES.map((cat, idx) => (
+                                <button
+                                    key={idx}
+                                    type="button"
+                                    className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-[#D9DDE3] bg-[#F3F3F3]"
+                                >
+                                    <span className={`p-1.5 rounded-md ${cat.color}`}>{cat.icon}</span>
+                                    <span className="font-semibold text-[#2D2F33] whitespace-nowrap text-[15px] leading-none">{cat.label}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+
+                <div className="hidden md:flex items-center justify-center gap-4 mb-5 overflow-hidden">
                     <div className="flex gap-4 overflow-x-auto no-scrollbar justify-center pb-1">
                         {CATEGORIES.map((cat, idx) => (
                             <button key={idx} className={`flex items-center gap-3 px-6 py-3 rounded-none border border-transparent transition-all shadow-sm group ${idx === 0 ? 'bg-white ring-2 ring-blue-400/20 shadow-blue-100/30' : 'bg-white hover:bg-gray-50'}`}>
@@ -302,24 +344,27 @@ export default function JobPage() {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-8">
 
                     {/* --- LEFT COLUMN: JOBS LIST (8/12) --- */}
-                    <div className="lg:col-span-8 space-y-6">
+                    <div className="lg:col-span-8 space-y-4 md:space-y-6">
 
                         {/* ── Unified Filter + Cards Section ── */}
-                        <div className="rounded-3xl p-5 space-y-6" style={{ background: '#FCFCFC' }}>
+                        <div className="rounded-none md:rounded-3xl p-0 md:p-5 space-y-4 md:space-y-6 md:bg-[#FCFCFC]">
 
                             {/* Redesigned Filters Section */}
-                            <div className="bg-white rounded-3xl p-4 border border-gray-100 shadow-sm space-y-3">
+                            <div className="bg-[#F4F4F4] md:bg-white rounded-2xl md:rounded-3xl p-4 border border-[#D6DAE2] md:border-gray-100 shadow-sm space-y-3">
                                 <div className="flex flex-col gap-3">
                                     <div className="flex items-center justify-between">
-                                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em]">JOB FILTERS</p>
+                                        <p className="text-sm md:text-[10px] font-black text-[#1F2937] md:text-gray-400 uppercase tracking-[0.06em] md:tracking-[0.25em]">
+                                            <span className="md:hidden">JOB ROLES</span>
+                                            <span className="hidden md:inline">JOB FILTERS</span>
+                                        </p>
                                         <div className="flex items-center gap-2">
                                             {hasActiveFilters && (
                                                 <button
                                                     onClick={handleClearAllFilters}
-                                                    className="text-[11px] font-extrabold text-red-600 border border-red-300 px-3 py-1.5 rounded-xl hover:bg-red-50 transition-all"
+                                                    className="hidden md:inline-flex text-[11px] font-extrabold text-red-600 border border-red-300 px-3 py-1.5 rounded-xl hover:bg-red-50 transition-all"
                                                 >
                                                     Clear Filters
                                                 </button>
@@ -328,20 +373,17 @@ export default function JobPage() {
                                         </div>
                                     </div>
 
-                                    {selectedRoleLabels.length > 0 && (
-                                        <div>
-                                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em] mb-1.5">JOB ROLES</p>
-                                            <div className="flex flex-wrap gap-1.5">
-                                                {selectedRoleLabels.map((label) => (
-                                                    <span key={label} className="px-3 py-1.5 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">
+                                    <div className={selectedRoleLabels.length > 0 ? '' : 'md:hidden'}>
+                                        <div className="flex flex-wrap gap-2 md:gap-1.5">
+                                                {(selectedRoleLabels.length > 0 ? selectedRoleLabels : mobileRoleLabels).map((label) => (
+                                                    <span key={label} className="px-4 py-2 md:px-3 md:py-1.5 rounded-xl md:rounded-full text-[13px] md:text-xs font-semibold md:font-extrabold bg-[#E9EDF3] md:bg-gray-50 text-[#374151] md:text-gray-500 border border-[#D3D9E2] md:border-gray-200">
                                                         {label}
                                                     </span>
                                                 ))}
-                                            </div>
                                         </div>
-                                    )}
+                                    </div>
 
-                                    <div className="flex flex-wrap gap-1.5">
+                                    <div className="hidden md:flex flex-wrap gap-1.5">
                                         {JOB_MODE_OPTIONS.map((option) => {
                                             const active = currentFilters.jobMode?.includes(option.value);
                                             return (
@@ -359,8 +401,25 @@ export default function JobPage() {
                                         })}
                                     </div>
 
+                                    <div className="md:hidden">
+                                        <p className="text-sm font-black text-[#1F2937] uppercase tracking-[0.06em] mb-2">JOB TYPE</p>
+                                        <div className="flex flex-wrap gap-2">
+                                            {MOBILE_JOB_TYPE_CHIPS.map((chip, idx) => (
+                                                <span
+                                                    key={chip}
+                                                    className={`px-4 py-1.5 rounded-xl text-[13px] font-medium border ${idx === 0
+                                                        ? 'bg-[#ECFDF5] text-[#059669] border-[#059669]'
+                                                        : 'bg-[#F5F7FA] text-[#657084] border-[#B6BEC8]'
+                                                        }`}
+                                                >
+                                                    {chip}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
+
                                     {hasActiveFilters && (
-                                        <div className="flex flex-wrap gap-1.5">
+                                        <div className="hidden md:flex flex-wrap gap-1.5">
                                             {currentFilters.locations?.map((l) => (
                                                 <span key={l} className="px-3 py-1.5 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">{l}</span>
                                             ))}
@@ -372,21 +431,21 @@ export default function JobPage() {
                                 </div>
 
                                 {/* Search Bar Group */}
-                                <div className="flex flex-col md:flex-row gap-3">
+                                <div className="flex items-center gap-2 md:gap-3">
                                     <div className="relative flex-1 group">
                                         <input
                                             type="text"
                                             value={searchInput}
                                             onChange={(e) => setSearchInput(e.target.value)}
                                             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                                            placeholder="Search for jobs..."
-                                            className="w-full h-11 bg-gray-50 border border-gray-100 rounded-xl pl-10 pr-4 text-sm font-extrabold placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-[#059669]/5 focus:bg-white transition-all"
+                                            placeholder="Search job Titles..."
+                                            className="w-full h-11 bg-[#F3F4F6] md:bg-gray-50 border border-[#C9CFD9] md:border-gray-100 rounded-xl pl-10 pr-3 md:pr-4 text-[13px] md:text-sm font-semibold md:font-extrabold placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-[#059669]/5 focus:bg-white transition-all"
                                         />
                                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#059669] transition-colors" size={18} />
                                     </div>
                                     <button
                                         onClick={handleSearch}
-                                        className="h-11 px-6 bg-[#059669] text-white rounded-xl text-sm font-extrabold hover:bg-[#047857] transition-all shadow-sm"
+                                        className="hidden md:inline-flex h-11 px-6 bg-[#059669] text-white rounded-xl text-sm font-extrabold hover:bg-[#047857] transition-all shadow-sm"
                                     >
                                         Search
                                     </button>
@@ -401,8 +460,9 @@ export default function JobPage() {
                                                 dispatch(setFilters(filters));
                                                 dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
                                             }}
-                                            className="h-11 px-4 pr-9 bg-white border border-gray-200 rounded-xl text-[13px] font-extrabold text-gray-800 appearance-none hover:bg-gray-50 transition-all shadow-sm"
+                                            className="h-11 min-w-[132px] px-3 md:px-4 pr-8 md:pr-9 bg-[#F7F7F7] md:bg-white border border-[#C9CFD9] md:border-gray-200 rounded-xl text-[13px] font-medium md:font-extrabold text-gray-800 appearance-none hover:bg-gray-50 transition-all shadow-sm"
                                         >
+                                            <option value="post_date:DESC">Recommended</option>
                                             <option value="post_date:DESC">Newest First</option>
                                             <option value="post_date:ASC">Oldest First</option>
                                             <option value="salary_max:DESC">Highest Salary</option>
@@ -416,7 +476,7 @@ export default function JobPage() {
                             </div>
 
                             {/* Results Count */}
-                            <div className="flex items-center gap-2 ml-2">
+                            <div className="hidden md:flex items-center gap-2 ml-2">
                                 {pagination.total > 0 ? (
                                     <span className="text-xl font-black text-gray-900 tracking-tight">
                                         {startIdx} - {endIdx} of {pagination.total.toLocaleString()} jobs
@@ -427,7 +487,7 @@ export default function JobPage() {
                             </div>
 
                             {/* Jobs Grid */}
-                            <div className="space-y-6">
+                            <div className="space-y-4 md:space-y-6">
                                 {status === 'loading' && (
                                     <div className="p-10 bg-white rounded-[2rem] border border-gray-100 text-center animate-pulse">Loading jobs…</div>
                                 )}
@@ -464,7 +524,7 @@ export default function JobPage() {
 
                                 {/* Mid-list Banner */}
                                 {mappedJobs.length >= 6 && (
-                                    <div className="rounded-3xl overflow-hidden shadow-sm border border-gray-100">
+                                    <div className="hidden md:block rounded-3xl overflow-hidden shadow-sm border border-gray-100">
                                         <img
                                             src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771602929/Frame_1891_ck1vpj.png"
                                             alt="Career Panda Suggestion"
@@ -498,22 +558,22 @@ export default function JobPage() {
 
                             {/* Pagination */}
                             {pagination.totalPages > 1 && (
-                                <div className="flex justify-center pt-12 gap-3">
+                                <div className="flex justify-center pt-6 md:pt-12 gap-2 md:gap-3">
                                     <button
                                         onClick={() => handlePageChange(pagination.page - 1)}
                                         disabled={pagination.page <= 1}
-                                        className="w-12 h-12 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-all shadow-sm disabled:opacity-40"
+                                        className="hidden md:flex w-12 h-12 rounded-xl bg-white border border-gray-100 items-center justify-center text-[#059669] hover:bg-gray-50 transition-all shadow-sm disabled:opacity-40"
                                     >
                                         <ArrowLeft size={18} />
                                     </button>
                                     {pageNumbers.map((p, idx) =>
                                         p === '...' ? (
-                                            <span key={`dots-${idx}`} className="w-12 h-12 flex items-center justify-center text-gray-400 font-black text-sm">…</span>
+                                            <span key={`dots-${idx}`} className="w-8 h-8 md:w-12 md:h-12 flex items-center justify-center text-gray-400 font-black text-sm">…</span>
                                         ) : (
                                             <button
                                                 key={p}
                                                 onClick={() => handlePageChange(p as number)}
-                                                className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-[13px] transition-all ${p === pagination.page
+                                                className={`w-8 h-8 md:w-12 md:h-12 rounded-lg md:rounded-xl flex items-center justify-center font-black text-[12px] md:text-[13px] transition-all ${p === pagination.page
                                                     ? 'bg-[#059669] text-white shadow-xl shadow-green-200/50'
                                                     : 'bg-white text-gray-500 hover:bg-gray-50 border border-gray-100'
                                                     }`}
@@ -525,9 +585,9 @@ export default function JobPage() {
                                     <button
                                         onClick={() => handlePageChange(pagination.page + 1)}
                                         disabled={pagination.page >= pagination.totalPages}
-                                        className="w-12 h-12 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-all shadow-sm disabled:opacity-40"
+                                        className="w-8 h-8 md:w-12 md:h-12 rounded-lg md:rounded-xl bg-white border border-gray-100 flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-all shadow-sm disabled:opacity-40"
                                     >
-                                        <ArrowRight size={18} />
+                                        <ArrowRight size={14} className="md:w-[18px] md:h-[18px]" />
                                     </button>
                                 </div>
                             )}

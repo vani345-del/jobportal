@@ -94,6 +94,7 @@ export default function Footer() {
                                 <li><Link to="/contact" className="hover:text-white transition-colors">Contact</Link></li>
                                 <li><Link to="/events" className="hover:text-white transition-colors">Event Page</Link></li>
                                 <li><Link to="/referral" className="hover:text-white transition-colors">Referral Page</Link></li>
+                                <li><Link to="/referral-request" className="hover:text-white transition-colors">Referral Request</Link></li>
                             </ul>
                         </div>
 

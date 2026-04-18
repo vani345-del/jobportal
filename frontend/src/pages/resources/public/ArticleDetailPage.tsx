@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth, useUser } from '@clerk/clerk-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Clock, Heart, MessageCircle, Share2, FileText } from 'lucide-react';
+import DOMPurify from 'dompurify';
 import { fetchCurrentPlan } from '../../../store/slices/billingSlice';
 import {
   addComment,
@@ -68,9 +69,48 @@ interface ArticleDetail {
 function stripEditorUI(html: string): string {
   if (!html || typeof DOMParser === 'undefined') return html;
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+
+  // Remove known editor/media chrome and third-party embedded player wrappers.
   doc.querySelectorAll('[data-media-header], [data-delete-btn]').forEach((el) => el.remove());
+  doc.querySelectorAll('[data-testid="CnxPlayer"], [id*="video-player"], [class*="cnx-player-module__"]').forEach((el) => el.remove());
+
+  // Convert paragraph-like div blocks to semantic paragraphs so prose styles apply consistently.
+  doc.querySelectorAll('div[data-testid^="paragraph"]').forEach((element) => {
+    const paragraph = doc.createElement('p');
+    paragraph.innerHTML = element.innerHTML;
+    element.replaceWith(paragraph);
+  });
+
+  // Remove editor/test attributes and source-specific styling hooks.
+  doc.querySelectorAll('*').forEach((element) => {
+    const attributes = Array.from(element.attributes);
+    attributes.forEach((attribute) => {
+      const attrName = attribute.name.toLowerCase();
+      const keepAttr = attrName === 'href' || attrName === 'src' || attrName === 'alt' || attrName === 'title';
+      if (!keepAttr) {
+        element.removeAttribute(attribute.name);
+      }
+    });
+  });
+
+  // Drop empty wrapper blocks left after cleanup.
+  doc.querySelectorAll('div').forEach((element) => {
+    if (!element.textContent?.trim() && element.children.length === 0) {
+      element.remove();
+    }
+  });
+
   doc.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
-  return doc.body.innerHTML;
+
+  return DOMPurify.sanitize(doc.body.innerHTML, {
+    ALLOWED_TAGS: [
+      'p', 'br', 'strong', 'em', 'b', 'i', 'u', 's', 'a',
+      'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+      'blockquote', 'pre', 'code', 'img', 'figure', 'figcaption',
+      'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'span',
+    ],
+    ALLOWED_ATTR: ['href', 'src', 'alt', 'title'],
+  });
 }
 
 function splitPreviewContent(html?: string | null): { leadHtml: string | null; remainingHtml: string | null } {

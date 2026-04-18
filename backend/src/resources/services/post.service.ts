@@ -603,21 +603,45 @@ export class PostService {
     postType: 'article' | 'ranking' | 'interview',
     viewer?: User | null,
   ): Promise<ArticleReadResult> {
-    const post = await this.postRepo.findOne({
-      where: { slug, postType },
-      relations: ['postTerms', 'postTerms.term', 'postTerms.term.taxonomy', 'author'],
-    });
+    const postColumns = await this.getPostColumns();
+    const hasReviewStatus = postColumns.has('review_status');
+    const hasIsApproved = postColumns.has('is_approved');
+    const selectColumns = this.buildPublicPostSelectColumns(postColumns);
+
+    const post = await this.postRepo
+      .createQueryBuilder('p')
+      .select(selectColumns.length > 0 ? selectColumns : ['p.id'])
+      .leftJoinAndSelect('p.postTerms', 'pt')
+      .leftJoinAndSelect('pt.term', 't')
+      .leftJoinAndSelect('t.taxonomy', 'tx')
+      .leftJoinAndSelect('p.author', 'a')
+      .where('p.slug = :slug', { slug })
+      .andWhere('LOWER(COALESCE(p.postType, :defaultType)) = :postType', {
+        defaultType: 'article',
+        postType: postType.toLowerCase(),
+      })
+      .getOne();
 
     if (!post || post.status !== 'published') {
       throw new NotFoundException(`${postType} with slug "${slug}" not found`);
     }
 
-    if (
-      postType === 'article' &&
-      this.normalizeReviewStatus(post.reviewStatus) !== 'approved' &&
-      !post.isApproved
-    ) {
-      throw new NotFoundException(`${postType} with slug "${slug}" not found`);
+    if (postType === 'article') {
+      let isArticleApproved = true;
+
+      if (hasReviewStatus && hasIsApproved) {
+        isArticleApproved =
+          this.normalizeReviewStatus(post.reviewStatus) === 'approved' ||
+          Boolean(post.isApproved);
+      } else if (hasReviewStatus) {
+        isArticleApproved = this.normalizeReviewStatus(post.reviewStatus) === 'approved';
+      } else if (hasIsApproved) {
+        isArticleApproved = Boolean(post.isApproved);
+      }
+
+      if (!isArticleApproved) {
+        throw new NotFoundException(`${postType} with slug "${slug}" not found`);
+      }
     }
 
     const normalizedPost = this.normalizePostRecord(post);

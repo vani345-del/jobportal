@@ -6,10 +6,13 @@ function slugify(value: string): string {
         .slice(0, 80);
 }
 
-export async function uploadImageToCloudinary(
-    file: File,
-    options?: { folder?: string; publicIdHint?: string },
-): Promise<string> {
+type UploadOptions = {
+    folder?: string;
+    publicIdHint?: string;
+    resourceType?: 'image' | 'raw' | 'video' | 'auto';
+};
+
+async function uploadToCloudinary(file: File, options?: UploadOptions): Promise<string> {
     const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
     const apiKey = import.meta.env.VITE_CLOUDINARY_API_KEY as string;
     const apiSecret = import.meta.env.VITE_CLOUDINARY_API_SECRET as string;
@@ -20,9 +23,10 @@ export async function uploadImageToCloudinary(
     }
 
     const folder = options?.folder || 'consultation';
+    const resourceType = options?.resourceType || 'image';
     const nameBase = options?.publicIdHint?.trim()
         ? slugify(options.publicIdHint.trim())
-        : `image-${Date.now()}`;
+        : `${resourceType}-${Date.now()}`;
     const publicId = `${nameBase}-${Date.now()}`;
 
     const formData = new FormData();
@@ -51,7 +55,7 @@ export async function uploadImageToCloudinary(
     }
 
     const response = await fetch(
-        `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+        `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`,
         {
             method: 'POST',
             body: formData,
@@ -65,8 +69,30 @@ export async function uploadImageToCloudinary(
     const json = await response.json();
     const url = (json?.secure_url || json?.url || '').toString();
     if (!url) {
-        throw new Error('Cloudinary did not return an image URL.');
+        throw new Error('Cloudinary did not return an asset URL.');
     }
 
     return url;
+}
+
+export async function uploadImageToCloudinary(
+    file: File,
+    options?: { folder?: string; publicIdHint?: string },
+): Promise<string> {
+    return uploadToCloudinary(file, {
+        folder: options?.folder,
+        publicIdHint: options?.publicIdHint,
+        resourceType: 'image',
+    });
+}
+
+export async function uploadFileToCloudinary(
+    file: File,
+    options?: { folder?: string; publicIdHint?: string },
+): Promise<string> {
+    return uploadToCloudinary(file, {
+        folder: options?.folder,
+        publicIdHint: options?.publicIdHint,
+        resourceType: 'raw',
+    });
 }

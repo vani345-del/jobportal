@@ -10,7 +10,8 @@ import {
     GraduationCap,
     Check,
     Wallet,
-    Star
+    Star,
+    MoreHorizontal
 } from "lucide-react";
 import { createPortal } from 'react-dom';
 import { useNavigate } from "react-router-dom";
@@ -279,6 +280,44 @@ export default function JobCard({ job }: JobCardProps) {
     const showH1b = sponsorship === true || sponsorship === 'Yes' || sponsorship === 'yes' ||
         (typeof workAuth === 'string' && workAuth.toLowerCase().includes('h1b'));
 
+    const typeSegments = typeof job.type === 'string'
+        ? job.type.split('•').map((part: string) => part.trim()).filter(Boolean)
+        : [];
+    const primaryType = typeSegments[0] || 'Full-Time';
+    const workMode = typeSegments[1] || 'Onsite';
+    const salaryLabel = typeof job.salary === 'string' && job.salary ? job.salary : '$200K - $500K';
+
+    const parsedExperience = typeof job.experience === 'string'
+        ? Number(job.experience.match(/\d+/)?.[0])
+        : NaN;
+    const experienceLabel = Number.isFinite(parsedExperience)
+        ? `${parsedExperience}+ year of Experience`
+        : (typeof job.experience === 'string' && job.experience ? job.experience : '1+ year of Experience');
+
+    const metaCandidates = [
+        typeof jobDomain === 'string' ? jobDomain : '',
+        typeof industry === 'string' ? industry : '',
+        ...(Array.isArray(job.tags) ? job.tags.filter((tag: unknown) => typeof tag === 'string') : []),
+    ]
+        .map((entry) => String(entry).trim())
+        .filter(Boolean);
+    const mobileMetaLine = Array.from(new Set(metaCandidates));
+    const fallbackMeta = ['Design', 'User Experience', 'Customer Experience'];
+    for (const item of fallbackMeta) {
+        if (mobileMetaLine.length >= 3) break;
+        if (!mobileMetaLine.includes(item)) {
+            mobileMetaLine.push(item);
+        }
+    }
+
+    const applicantsLabel = typeof job.applicants === 'number' && job.applicants > 0
+        ? `${job.applicants}+ Applicants`
+        : '200+ Applicants';
+
+    const mobileRadius = 18;
+    const mobileCircumference = 2 * Math.PI * mobileRadius;
+    const mobileOffset = mobileCircumference - (score / 100) * mobileCircumference;
+
     const handleSaveToggle = async (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
@@ -435,7 +474,96 @@ export default function JobCard({ job }: JobCardProps) {
 
     return (
         <>
-            <div className="bg-white rounded-3xl border border-gray-100 p-6 sm:p-7 flex flex-col md:flex-row gap-8 hover:shadow-lg transition-all duration-300 group">
+            <div className="md:hidden bg-white rounded-[18px] border border-[#D6DBE3] p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                        <div className="w-9 h-9 bg-white flex items-center justify-center shrink-0">
+                            {companyLogo ? (
+                                <img
+                                    src={companyLogo}
+                                    alt={companyName}
+                                    className="w-full h-full object-contain"
+                                    onError={(e) => {
+                                        (e.target as HTMLImageElement).style.display = 'none';
+                                        (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
+                                    }}
+                                />
+                            ) : null}
+                            <div className={`w-full h-full bg-[#EA4335] rounded-lg flex items-center justify-center text-white font-black text-base italic ${companyLogo ? 'hidden' : ''}`}>
+                                {companyInitial}
+                            </div>
+                        </div>
+
+                        <div className="min-w-0">
+                            {job.posted && (
+                                <span className="inline-flex bg-[#D4F6E0] text-[#0B9A66] text-[10px] font-semibold px-2.5 py-1 rounded-full leading-none">
+                                    {timeAgo(job.posted)}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                        <div className="relative w-14 h-14 flex items-center justify-center ml-auto">
+                            <svg className="w-full h-full transform -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
+                                <circle cx="22" cy="22" r={mobileRadius} stroke="#E7EEF3" strokeWidth="3.5" fill="transparent" />
+                                <circle
+                                    cx="22"
+                                    cy="22"
+                                    r={mobileRadius}
+                                    stroke={atsStrokeColor}
+                                    strokeWidth="3.5"
+                                    fill="transparent"
+                                    strokeDasharray={mobileCircumference}
+                                    strokeDashoffset={mobileOffset}
+                                    strokeLinecap="round"
+                                />
+                            </svg>
+                            <span className="absolute text-[9px] font-semibold text-[#1F2937]">
+                                {hasScore ? `${score}%` : '--'}
+                            </span>
+                        </div>
+                        {matchBand && (
+                            <p className="mt-0.5 text-[10px] font-medium text-[#059669] leading-none">
+                                {String(matchBand).replace(/\s+/g, '')}
+                            </p>
+                        )}
+                    </div>
+                </div>
+
+                <h3 className="mt-2 text-[17px] leading-[1.15] font-semibold text-[#111827]">
+                    {job.role || 'Untitled Role'}
+                </h3>
+                <p className="mt-0.5 text-[13px] font-normal text-[#4B5563]">{companyName}</p>
+                <p className="mt-1 text-[11px] font-normal text-[#4B5563] leading-snug">
+                    {mobileMetaLine.slice(0, 3).join(' • ')}
+                </p>
+
+                <hr className="my-2.5 border-[#E4E7EC]" />
+
+                <div className="space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                        <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">{primaryType}</span>
+                        <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">{workMode}</span>
+                        <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">{salaryLabel}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">{experienceLabel}</span>
+                        <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">
+                            {typeof job.location === 'string' && job.location ? job.location : 'New york, NY, United State'}
+                        </span>
+                    </div>
+                </div>
+
+                <div className="mt-2.5 flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-[#6B7280]">{applicantsLabel}</span>
+                    <button type="button" className="h-6 w-6 inline-flex items-center justify-center text-[#4B5563]" aria-label="More options">
+                        <MoreHorizontal size={16} />
+                    </button>
+                </div>
+            </div>
+
+            <div className="hidden md:flex bg-white rounded-3xl border border-gray-100 p-6 sm:p-7 flex-col md:flex-row gap-8 hover:shadow-lg transition-all duration-300 group">
 
                 {/* --- LEFT SECTION: JOB DETAILS --- */}
                 <div className="flex-1 flex flex-col">

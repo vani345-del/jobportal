@@ -59,20 +59,20 @@ function Modal({ isOpen, onClose, title, children }: ModalProps) {
             />
 
             {/* Modal Content */}
-            <div className="relative bg-white rounded-2xl w-full max-w-2xl 2xl:max-w-5xl shadow-2xl transform transition-all scale-100 opacity-100 flex flex-col max-h-[90vh]">
+            <div className="relative bg-white rounded-2xl w-full max-w-2xl 2xl:max-w-4xl shadow-2xl transform transition-all scale-100 opacity-100 flex flex-col max-h-[90vh]">
                 {/* Header */}
-                <div className="flex items-center justify-between p-4 md:p-6 2xl:p-10 border-b border-gray-100">
-                    <h3 className="text-sm md:text-2xl 2xl:text-4xl font-bold text-gray-900">{title}</h3>
+                <div className="flex items-center justify-between p-4 md:p-6 2xl:p-8 border-b border-gray-100">
+                    <h3 className="text-base md:text-xl 2xl:text-xl font-bold text-gray-900">{title}</h3>
                     <button
                         onClick={onClose}
-                        className="p-2 2xl:p-3 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition-colors"
+                        className="p-2 2xl:p-2.5 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition-colors"
                     >
-                        <X size={20} className="2xl:w-8 2xl:h-8" />
+                        <X size={20} className="2xl:w-6 2xl:h-6" />
                     </button>
                 </div>
 
                 {/* Body */}
-                <div className="p-6 2xl:p-10 overflow-y-auto">
+                <div className="p-4 md:p-6 2xl:p-8 overflow-y-auto">
                     {children}
                 </div>
             </div>

@@ -80,6 +80,13 @@ export const API_ENDPOINTS = {
         articleReviewDetail: '/api/admin/articles/:id',
         articleReviewApprove: '/api/admin/articles/:id/approve',
         articleReviewReject: '/api/admin/articles/:id/reject',
+        referralRequests: '/api/admin/referral-requests',
+        referralRequestById: '/api/admin/referral-requests/:id',
+        referralRequestEligible: '/api/admin/referral-requests/:id/eligible',
+        referralRequestShortlisted: '/api/admin/referral-requests/:id/shortlisted',
+    },
+    referralRequests: {
+        create: '/api/referrals/requests',
     },
     consultations: {
         categories: '/api/consultations/categories',

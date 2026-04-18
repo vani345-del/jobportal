@@ -72,6 +72,7 @@ const TYPE_CONFIG: Record<number, {
     8: { bg: 'bg-amber-100',  Icon: FileText      },
     9: { bg: 'bg-emerald-100', Icon: CheckCircle2 },
     10: { bg: 'bg-rose-100',  Icon: XCircle       },
+    16: { bg: 'bg-indigo-100', Icon: FileText     },
 };
 
 const DEFAULT_CONFIG = {
