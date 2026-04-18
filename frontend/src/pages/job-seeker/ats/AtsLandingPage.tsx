@@ -450,7 +450,7 @@ export const AtsLandingPage: React.FC = () => {
                                 Psst... Panda Has a Smart<br />Suggestion Just for You 👀
                             </h3>
                             <button
-                                onClick={() => navigate('/billing')}
+                                onClick={() => navigate('/pricing')}
                                 className="bg-[#00A36C] hover:bg-[#008f5d] text-white px-4 py-2 rounded-lg text-xs md:text-sm font-bold shadow-lg transition-colors flex items-center gap-2 w-max"
                             >
                                 Upgrade Now

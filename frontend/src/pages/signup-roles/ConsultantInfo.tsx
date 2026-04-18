@@ -42,6 +42,15 @@ export default function ConsultantInfo() {
   const { getToken } = useAuth();
   const profileId = useSelector((state: RootState) => (state.user.profile as any)?.id as number | undefined);
 
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+      return;
+    }
+
+    navigate('/dashboard');
+  };
+
   const defaultProfileType = (() => {
     const raw = Number(localStorage.getItem('selectedProfileType') || '1');
     if (raw === 1 || raw === 2 || raw === 3) return raw as ProfileType;
@@ -181,13 +190,13 @@ export default function ConsultantInfo() {
     >
       <div className="absolute top-6 left-6 md:top-10 md:left-12">
         <button
-          onClick={() => navigate('/profile/register')}
+          onClick={handleBack}
           className="flex items-center gap-2 text-gray-700 hover:text-black font-medium text-[14px] transition-colors font-jakarta"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
             <path d="M15 19L8 12L15 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          Back to Role Selection
+          Back
         </button>
       </div>
 

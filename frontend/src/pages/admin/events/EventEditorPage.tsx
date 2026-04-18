@@ -672,6 +672,7 @@ export default function EventEditorPage({ mode }: EventEditorPageProps) {
                         key={editorKey}
                         initialValue={form.event_description}
                         articleTitle={form.event_name || 'Event'}
+                        direction="ltr"
                         onChange={(content) =>
                           setForm((previous) => ({ ...previous, event_description: content }))
                         }

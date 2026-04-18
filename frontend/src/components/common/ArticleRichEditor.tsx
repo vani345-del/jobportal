@@ -9,6 +9,7 @@ export interface ArticleRichEditorProps {
   onChange: (html: string) => void;
   articleTitle?: string;
   disabled?: boolean;
+  direction?: 'auto' | 'ltr' | 'rtl';
 }
 
 // ── Content-area styles injected into the TinyMCE iframe ────────────────────
@@ -148,12 +149,23 @@ export default function ArticleRichEditor({
   onChange,
   articleTitle,
   disabled,
+  direction = 'auto',
 }: ArticleRichEditorProps) {
   const videoInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // TinyMCE editor instance (set via onInit)
   const editorInstanceRef = useRef<{ insertContent: (html: string) => void } | null>(null);
   const { showToast } = useToast();
+  const directionStyle =
+    direction === 'auto'
+      ? ''
+      : `
+  body {
+    direction: ${direction};
+    text-align: ${direction === 'rtl' ? 'right' : 'left'};
+    unicode-bidi: plaintext;
+  }
+`;
 
   // ── Upload video via Cloudinary, insert <video> into editor ────────────
   const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -259,7 +271,7 @@ export default function ArticleRichEditor({
           // ── Skin & Styling ──────────────────────────────────────────
           // Skin is loaded automatically from /tinymce/ since scriptSrc="/tinymce/tinymce.min.js"
           content_css: false,
-          content_style: EDITOR_CONTENT_STYLE,
+          content_style: `${EDITOR_CONTENT_STYLE}\n${directionStyle}`,
           body_class: 'article-editor-body',
 
           // ── Image upload ────────────────────────────────────────────
@@ -294,6 +306,21 @@ export default function ArticleRichEditor({
 
           // ── Custom toolbar buttons ────────────────────────────────────
           setup: (editor) => {
+            editor.on('init', () => {
+              if (direction === 'auto') {
+                return;
+              }
+
+              const body = editor.getBody();
+              if (!body) {
+                return;
+              }
+
+              body.setAttribute('dir', direction);
+              body.style.direction = direction;
+              body.style.textAlign = direction === 'rtl' ? 'right' : 'left';
+            });
+
             // Video upload icon (camera/video SVG)
             editor.ui.registry.addIcon(
               'upload-video',

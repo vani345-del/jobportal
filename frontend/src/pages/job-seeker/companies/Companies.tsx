@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import {
     Loader,
     ChevronRight,
@@ -419,6 +420,7 @@ const FeaturedCarousel: React.FC<FeaturedCarouselProps> = ({ companies }) => {
 };
 
 const Companies = () => {
+    const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
     const profileId = useSelector((state: RootState) => state.user.profile?.id);
     const {
@@ -645,11 +647,18 @@ const Companies = () => {
                                         <React.Fragment key={`company-${safeKey}-${index}`}>
                                             {index === 6 && (
                                                 <div className="col-span-full py-4">
-                                                    <img
-                                                        src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771316585/Frame_1653_1_eisxf4.png"
-                                                        alt="Career Panda Banner"
-                                                        className="w-full h-auto rounded-2xl object-cover shadow-sm"
-                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => navigate('/consultation-booking')}
+                                                        className="w-full rounded-2xl overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#059669]/40"
+                                                        aria-label="Go to consultation booking"
+                                                    >
+                                                        <img
+                                                            src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771316585/Frame_1653_1_eisxf4.png"
+                                                            alt="Career Panda consultation banner"
+                                                            className="w-full h-auto object-cover shadow-sm"
+                                                        />
+                                                    </button>
                                                 </div>
                                             )}
                                             <EntityCard type="company" data={company} />
