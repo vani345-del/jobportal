@@ -202,7 +202,7 @@ export const TemplateSelection: React.FC = () => {
     // Inject padding into resume HTML so content doesn't touch the edges
     const previewDoc = useMemo(() => {
         if (!previewHtml) return undefined;
-        const paddingStyle = `<style>html,body{margin:0;padding:0;box-sizing:border-box;}body{padding:24px 28px !important;}</style>`;
+        const paddingStyle = `<style>html,body{margin:0;padding:0;box-sizing:border-box;}body{padding:24px 28px !important;width:100%;max-width:980px;margin:0 auto !important;}</style>`;
         if (previewHtml.includes('</head>')) {
             return previewHtml.replace('</head>', `${paddingStyle}</head>`);
         }
@@ -529,7 +529,7 @@ export const TemplateSelection: React.FC = () => {
                             </div>
 
                             {/* Right Panel - Live Preview (desktop only) */}
-                            <div className="preview-panel pl-2">
+                            <div className="preview-panel md:pl-4">
                                 <div className="preview-container">
                                     {selectedTemplate ? (
                                         <>
@@ -681,13 +681,16 @@ export const TemplateSelection: React.FC = () => {
             .preview-iframe-container {
                 flex: 1;
                 min-height: 0;
-                overflow-y: auto;
-                overflow-x: hidden;
+                display: flex;
+                justify-content: center;
+                align-items: flex-start;
+                width: 100%;
             }
 
             .preview-iframe {
                 display: block;
                 width: 100%;
+                max-width: 980px;
                 height: 1500px;
                 border: none;
                 background: white;
@@ -725,12 +728,15 @@ export const TemplateSelection: React.FC = () => {
                     display: flex;
                     flex-direction: column;
                     width: 60%;
-                    overflow: hidden;
+                    min-width: 0;
+                    overflow-y: auto;
+                    overflow-x: hidden;
                 }
 
                 .preview-container {
                     flex: 1;
-                    overflow: hidden;
+                    min-height: 0;
+                    overflow: visible;
                     display: flex;
                     flex-direction: column;
                 }
@@ -738,8 +744,6 @@ export const TemplateSelection: React.FC = () => {
                 .preview-iframe-container {
                     flex: 1;
                     min-height: 0;
-                    overflow-y: auto;
-                    overflow-x: hidden;
                 }
             }
 

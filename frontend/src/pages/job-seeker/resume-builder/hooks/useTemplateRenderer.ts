@@ -219,6 +219,8 @@ const renderProjects = (projects: Project[]): string => {
     if (!projects || projects.length === 0) return '';
 
     return projects.map(project => {
+        const projectName = sanitizeUserInput(project.name || (project as any).title || '');
+        const projectUrl = sanitizeUserInput(project.url || (project as any).project_url || '');
         const dateRange = project.start_date
             ? `${formatDate(project.start_date)}${project.end_date ? ` - ${formatDate(project.end_date)}` : ''}`
             : '';
@@ -226,8 +228,8 @@ const renderProjects = (projects: Project[]): string => {
         return `
             <div class="project-item" data-resume-item="project">
                 <div class="project-header">
-                    <strong>${sanitizeUserInput(project.name)}</strong>
-                    ${project.url ? `<a href="${sanitizeUserInput(project.url)}" class="project-link">${sanitizeUserInput(project.url)}</a>` : ''}
+                    <strong>${projectName}</strong>
+                    ${projectUrl ? `<a href="${projectUrl}" class="project-link">${projectUrl}</a>` : ''}
                 </div>
                 ${dateRange ? `<div class="project-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
                 <div class="project-description">${formatDescriptionToHtml(project.description)}</div>
@@ -315,16 +317,89 @@ const getPreviewStyles = (selectedFont?: string): string => {
     return `
         <style>
             ${fontImport}
+            :root {
+                --cp-preview-font-family: ${fontFamily};
+                --cp-preview-base-font-size: 11pt;
+                --cp-preview-main-headline-font-size: 20pt;
+                --cp-preview-section-heading-font-size: 13pt;
+                --cp-preview-item-heading-font-size: 11.5pt;
+            }
             * {
                 box-sizing: border-box;
             }
+            html,
+            body,
+            body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
+                font-family: var(--cp-preview-font-family) !important;
+            }
             body {
-                font-family: ${fontFamily};
                 line-height: 1.4;
                 color: #1f2937;
-                font-size: 11pt;
+                font-size: var(--cp-preview-base-font-size);
                 margin: 0;
                 padding: 0;
+            }
+            /* Production hierarchy: Main headline > section heading > inner item heading. */
+            h1,
+            .full-name,
+            .full_name,
+            .resume-name,
+            .candidate-name,
+            [class*="full-name"],
+            [class*="resume-name"],
+            [class*="candidate-name"] {
+                font-size: var(--cp-preview-main-headline-font-size) !important;
+                line-height: 1.15 !important;
+                font-weight: 700 !important;
+                margin-top: 0 !important;
+                margin-bottom: 4px !important;
+            }
+            section > h2,
+            section > h3,
+            [data-section] > h2,
+            [data-section] > h3,
+            .section-title,
+            .section-heading {
+                font-size: var(--cp-preview-section-heading-font-size) !important;
+                line-height: 1.3 !important;
+                font-weight: 700 !important;
+            }
+            /* Normalize body text size so summary and section content stay consistent. */
+            .resume-summary-text,
+            section p,
+            section li,
+            section span,
+            section a,
+            section .company,
+            section .institution,
+            section .field,
+            section .experience-dates,
+            section .education-dates,
+            section .project-dates,
+            section .certification-dates,
+            section .publication-date,
+            section .publication-publisher,
+            section .skill-name,
+            section .skill-category-inline,
+            [data-section="summary"] p,
+            [data-section="summary"] li,
+            [data-section="summary"] span,
+            [class*="summary"] p,
+            [class*="summary"] li,
+            [class*="profile"] p,
+            [class*="about"] p {
+                font-size: var(--cp-preview-base-font-size) !important;
+            }
+            .resume-summary-text,
+            [data-section="summary"] p,
+            [data-section="summary"] li,
+            [class*="summary"] p,
+            [class*="profile"] p,
+            [class*="about"] p {
+                word-spacing: normal !important;
+                letter-spacing: normal !important;
+                text-align: left !important;
+                line-height: 1.5;
             }
             section {
                 margin: 0 0 12px;
@@ -341,9 +416,26 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 gap: 8px;
                 align-items: baseline;
             }
+            .experience-header strong,
+            .education-header strong,
+            .project-header strong,
+            .certification-header strong,
+            .publication-header strong {
+                font-size: var(--cp-preview-item-heading-font-size) !important;
+                line-height: 1.3;
+                font-weight: 700;
+            }
+            /* Force certification details to normal text weight, even if template wrappers are bold. */
+            .certification-item,
+            .certification-item * {
+                font-weight: 400 !important;
+            }
+            .certification-header strong {
+                font-weight: 700 !important;
+            }
             .experience-dates, .education-dates, .project-dates, .certification-dates {
                 color: #666;
-                font-size: 0.9em;
+                font-size: 1em;
             }
             .experience-description, .education-description, .project-description {
                 margin-top: 4px;
@@ -354,18 +446,18 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 padding: 4px 8px;
                 border-radius: 4px;
                 margin: 2px;
-                font-size: 0.9em;
+                font-size: 1em;
             }
             .skill-category-group {
                 margin-bottom: 6px;
             }
             .skill-category-inline {
                 display: block;
-                font-size: 0.9em;
+                font-size: 1em;
                 line-height: 1.6;
             }
             .skill-category-title {
-                font-size: 0.95em;
+                font-size: 1em;
                 font-weight: 700;
                 color: #1f2937;
                 margin-bottom: 6px;
@@ -389,7 +481,7 @@ const getPreviewStyles = (selectedFont?: string): string => {
             }
             .skill-name {
                 min-width: 100px;
-                font-size: 0.9em;
+                font-size: 1em;
                 color: #374151;
             }
             .skill-bar-container {
@@ -413,7 +505,7 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 text-decoration: none;
             }
             .credential-id {
-                font-size: 0.85em;
+                font-size: 1em;
                 color: #666;
             }
             .publication-item {
@@ -427,16 +519,16 @@ const getPreviewStyles = (selectedFont?: string): string => {
             }
             .publication-publisher {
                 color: #555;
-                font-size: 0.9em;
+                font-size: 1em;
             }
             .publication-date {
                 color: #666;
-                font-size: 0.9em;
+                font-size: 1em;
             }
             .publication-link {
                 color: #0066cc;
                 text-decoration: none;
-                font-size: 0.85em;
+                font-size: 1em;
             }
             .publication-description {
                 margin-top: 4px;
@@ -538,11 +630,12 @@ const buildPlaceholderMap = (content: ResumeContent): Record<string, string> => 
         github: githubIcon(rawGithub) || rawGithub,
         website: websiteIcon(rawWebsite) || rawWebsite,
         address: addressIcon(rawAddress) || rawAddress,
-        summary: sanitizeUserInput(summary),
+        summary: summary ? `<span class="resume-summary-text">${sanitizeUserInput(summary)}</span>` : '',
         experiences: renderExperiences(experiences),
         educations: renderEducations(educations),
         skills: renderSkills(skills),
         projects: renderProjects(projects),
+        project: renderProjects(projects),
         certifications: renderCertifications(certifications),
         publications: renderPublications(publications),
     };
@@ -761,6 +854,25 @@ export const useTemplateRenderer = (
             renderedLength: rendered.length,
             renderedPreview: rendered.substring(0, 300),
         });
+
+        // If template doesn't have project placeholders but we have projects content,
+        // inject a projects section before </body> so users can see it in live preview.
+        const hasProjectPlaceholder = templateHtml.includes('{{projects}}') || templateHtml.includes('{{project}}');
+        if (!hasProjectPlaceholder && content?.projects && content.projects.length > 0) {
+            const projectHtml = renderProjects(content.projects);
+            if (projectHtml) {
+                const projectSection = `
+                    <section data-section="projects">
+                        <h2>Projects</h2>
+                        ${projectHtml}
+                    </section>`;
+                if (rendered.includes('</body>')) {
+                    rendered = rendered.replace('</body>', `${projectSection}</body>`);
+                } else {
+                    rendered += projectSection;
+                }
+            }
+        }
 
         // If template doesn't have a {{certifications}} placeholder but we have certifications content,
         // inject a certifications section before </body> so users can see it

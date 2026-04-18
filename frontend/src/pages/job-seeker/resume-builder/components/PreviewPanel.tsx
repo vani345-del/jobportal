@@ -878,8 +878,94 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         const fontOverrideStyles = `
             <style>
                 ${fontImport}
-                body, * {
+                :root {
+                    --cp-preview-font-family: ${fontFamily};
+                    --cp-preview-base-font-size: 11pt;
+                    --cp-preview-main-headline-font-size: 20pt;
+                    --cp-preview-section-heading-font-size: 13pt;
+                    --cp-preview-item-heading-font-size: 11.5pt;
+                }
+                html,
+                body,
+                body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                     font-family: ${fontFamily} !important;
+                }
+                h1,
+                .full-name,
+                .full_name,
+                .resume-name,
+                .candidate-name,
+                [class*="full-name"],
+                [class*="resume-name"],
+                [class*="candidate-name"] {
+                    font-size: var(--cp-preview-main-headline-font-size) !important;
+                    line-height: 1.15 !important;
+                    font-weight: 700 !important;
+                    margin-top: 0 !important;
+                    margin-bottom: 4px !important;
+                }
+                section > h2,
+                section > h3,
+                [data-section] > h2,
+                [data-section] > h3,
+                .section-title,
+                .section-heading {
+                    font-size: var(--cp-preview-section-heading-font-size) !important;
+                    line-height: 1.3 !important;
+                    font-weight: 700 !important;
+                }
+                .resume-summary-text,
+                section p,
+                section li,
+                section span,
+                section a,
+                section .company,
+                section .institution,
+                section .field,
+                section .experience-dates,
+                section .education-dates,
+                section .project-dates,
+                section .certification-dates,
+                section .publication-date,
+                section .publication-publisher,
+                section .skill-name,
+                section .skill-category-inline,
+                [data-section="summary"] p,
+                [data-section="summary"] li,
+                [data-section="summary"] span,
+                [class*="summary"] p,
+                [class*="summary"] li,
+                [class*="profile"] p,
+                [class*="about"] p {
+                    font-size: var(--cp-preview-base-font-size) !important;
+                }
+                .resume-summary-text,
+                .summary,
+                [data-section="summary"] p,
+                [data-section="summary"] li,
+                [class*="summary"] p,
+                [class*="profile"] p,
+                [class*="about"] p {
+                    word-spacing: normal !important;
+                    letter-spacing: normal !important;
+                    text-align: left !important;
+                    line-height: 1.5 !important;
+                }
+                .experience-header strong,
+                .education-header strong,
+                .project-header strong,
+                .certification-header strong,
+                .publication-header strong {
+                    font-size: var(--cp-preview-item-heading-font-size) !important;
+                    line-height: 1.3;
+                    font-weight: 700;
+                }
+                .certification-item,
+                .certification-item * {
+                    font-weight: 400 !important;
+                }
+                .certification-header strong {
+                    font-weight: 700 !important;
                 }
                 html, body {
                     margin: 0;
@@ -888,6 +974,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 }
                 body {
                     background: #F3F1E4;
+                    font-size: var(--cp-preview-base-font-size);
                     min-height: 100%;
                     overflow: hidden;
                 }

@@ -7,8 +7,10 @@ import {
     Building2,
     FileText,
     FileEdit,
+    FilePlus2,
     FileCheck,
     FileSearch,
+    LifeBuoy,
     MessageCircleQuestion,
     Star,
     BookOpen,
@@ -24,8 +26,6 @@ import {
     DollarSign,
     PenSquare,
     Settings,
-    RefreshCcw,
-    MessageSquare,
     Shield,
     Megaphone,
     CircleDollarSign,
@@ -41,6 +41,8 @@ import { useAuth } from '@clerk/clerk-react';
 import logo from '../../assets/CareerPanda-final-logo.png';
 import NotificationDropdown from '../notifications/NotificationDropdown';
 import ActingAsBanner from '../agent/ActingAsBanner';
+
+const DASHBOARD_PROFILE_ICON_URL = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1776518613/Group_10_xtdpcn.png';
 
 export default function DashboardNavbar() {
     const SHOW_SUCCESS_STORIES = false;
@@ -110,7 +112,7 @@ export default function DashboardNavbar() {
         { label: 'Jobs', path: '/jobs', icon: Briefcase },
         { label: 'My Jobs', path: '/my-jobs', icon: ClipboardCheck },
         { label: 'Companies', path: '/companies', icon: Building2 },
-        { label: 'AI Resume Builder', path: '/resume-builder', icon: FileEdit },
+        { label: 'AI Resume Builder', path: '/resume-builder', icon: FilePlus2 },
     ];
 
     const authorNavItems = [
@@ -158,7 +160,7 @@ export default function DashboardNavbar() {
                     : navItemsBefore;
 
     const navItemsAfter = [
-        { label: 'Consultation', path: '/consultation-booking', icon: MessageSquare },
+        { label: 'Consultation', path: '/consultation-booking', icon: MessageCircleQuestion },
         ...(SHOW_SUCCESS_STORIES ? [{ label: 'Success Stories', path: '/success-stories', icon: Star }] : []),
     ];
 
@@ -265,7 +267,7 @@ export default function DashboardNavbar() {
                                 ${isCareerHubActive ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
                                     >
                                         <div className="flex items-center gap-0.5 mb-1">
-                                            <RefreshCcw size={18} strokeWidth={isCareerHubActive ? 2.5 : 2}
+                                            <LifeBuoy size={18} strokeWidth={isCareerHubActive ? 2.5 : 2}
                                                 className={`transition-transform group-hover:scale-110 ${isCareerHubActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
                                             />
                                             <ChevronDown size={12}
@@ -385,8 +387,10 @@ export default function DashboardNavbar() {
                                     ${isProfileSectionActive || isProfileOpen ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
                             >
                                 <div className="flex items-center gap-0.5 mb-1">
-                                    <User size={18} strokeWidth={isProfileSectionActive ? 2.5 : 2}
-                                        className={`transition-transform group-hover:scale-110 ${isProfileSectionActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                    <img
+                                        src={DASHBOARD_PROFILE_ICON_URL}
+                                        alt="Profile"
+                                        className={`w-[18px] h-[18px] object-contain transition-transform group-hover:scale-110 ${isProfileSectionActive || isProfileOpen ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'}`}
                                     />
                                     <ChevronDown size={12}
                                         className={`transition-transform ${isProfileOpen ? 'rotate-180' : ''} ${isProfileSectionActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
