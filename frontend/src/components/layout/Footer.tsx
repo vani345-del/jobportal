@@ -41,7 +41,7 @@ export default function Footer() {
                     <div className="col-span-1 md:col-span-12 lg:col-span-4 pr-0 lg:pr-12 xl:pr-16 2xl:pr-20">
                         <h4 className="font-bold text-base xl:text-lg 2xl:text-xl text-white mb-6 xl:mb-7 2xl:mb-8">About CareerPanda</h4>
                         <p className="text-[#9CA3AF] text-xs xl:text-sm 2xl:text-base leading-relaxed mb-8 xl:mb-10 2xl:mb-12">
-                            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nullam dictum aliquet accumsan porta lectus ridiculus in mattis. Netus sodales in volutpat ullamcorper amet adipiscing fermentum.
+                            CareerPanda is an AI-powered career growth platform helping job seekers build standout resumes, ace ATS filters, match with the right roles, connect with expert consultants, write compelling cover letters, and navigate every step of their career journey — all in one place.
                         </p>
                         {/* Social Icons */}
                         <div className="flex gap-5 xl:gap-6 2xl:gap-7">
@@ -70,6 +70,7 @@ export default function Footer() {
                                 <li><Link to="/ats-score-checker" className="hover:text-white transition-colors">ATS Score Checker</Link></li>
                                 <li><Link to="/ai-job-match" className="hover:text-white transition-colors">Job Match</Link></li>
                                 <li><Link to="/consultation-landing" className="hover:text-white transition-colors">Consultations</Link></li>
+                                <li><Link to="/self-marketing" className="hover:text-white transition-colors">Self Marketing</Link></li>
                             </ul>
                         </div>
 

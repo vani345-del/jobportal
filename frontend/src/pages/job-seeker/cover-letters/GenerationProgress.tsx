@@ -111,7 +111,7 @@ export const GenerationProgress: React.FC = () => {
             try {
                 const token = await getToken();
                 if (!token) {
-                    navigate('/sign-in');
+                    navigate('/login');
                     return;
                 }
 
@@ -195,7 +195,7 @@ export const GenerationProgress: React.FC = () => {
         try {
             const token = await getToken();
             if (!token) {
-                navigate('/sign-in');
+                navigate('/login');
                 return;
             }
 

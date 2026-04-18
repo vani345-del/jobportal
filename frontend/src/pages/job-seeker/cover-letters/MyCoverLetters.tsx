@@ -59,7 +59,7 @@ export const MyCoverLetters: React.FC = () => {
         const fetchData = async () => {
             try {
                 const token = await getToken();
-                if (!token) { navigate('/sign-in'); return; }
+                if (!token) { navigate('/login'); return; }
                 await dispatch(fetchUserCoverLetters(token)).unwrap();
             } catch { /* handled by redux */ }
         };
@@ -89,7 +89,7 @@ export const MyCoverLetters: React.FC = () => {
     const handleDelete = async (id: number) => {
         try {
             const token = await getToken();
-            if (!token) { navigate('/sign-in'); return; }
+            if (!token) { navigate('/login'); return; }
             await dispatch(deleteCoverLetter({ id, token })).unwrap();
             setDeleteConfirm(null);
             setSuccessMessage('Cover letter deleted successfully');

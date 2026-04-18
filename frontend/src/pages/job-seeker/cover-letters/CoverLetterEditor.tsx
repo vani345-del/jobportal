@@ -139,7 +139,7 @@ export const CoverLetterEditor: React.FC = () => {
             try {
                 const token = await getToken();
                 if (!token) {
-                    navigate('/sign-in');
+                    navigate('/login');
                     return;
                 }
 
@@ -321,7 +321,7 @@ export const CoverLetterEditor: React.FC = () => {
             const token = await getToken();
             if (!token) {
                 console.log('❌ No auth token available');
-                navigate('/sign-in');
+                navigate('/login');
                 return;
             }
 
@@ -421,7 +421,7 @@ export const CoverLetterEditor: React.FC = () => {
         try {
             const token = await getToken();
             if (!token) {
-                navigate('/sign-in');
+                navigate('/login');
                 return;
             }
 
@@ -451,7 +451,7 @@ export const CoverLetterEditor: React.FC = () => {
         try {
             const token = await getToken();
             if (!token) {
-                navigate('/sign-in');
+                navigate('/login');
                 return;
             }
 

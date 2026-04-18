@@ -314,7 +314,7 @@ After: "Developed an e-commerce web application using React and Redux, improving
 Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure and field names:
 {
   "headline": "string – Use the TARGET JOB TITLE provided in the user prompt. MUST be 2-5 words maximum. NO pipes, commas, slashes. DO NOT use the candidate's current title.",
-  "about": "string – 3-4 sentence professional summary incorporating keywords from the job description, based on the candidate's actual experience",
+  "about": "string – 3-4 sentence professional summary. The FIRST SENTENCE must explicitly name the target job title (e.g., 'Experienced [Target Job Title] with...'). Incorporate the top 5 most important keywords from the job description. Based on the candidate's actual experience only.",
   "personal_info": {
     "first_name": "string",
     "last_name": "string",
@@ -382,6 +382,8 @@ FIELD NAME RULES:
 CONTENT RULES:
 - For EVERY experience entry, REWRITE the description bullet points to be more professional and incorporate relevant keywords from the job description. Keep the exact same facts but improve the wording. You MUST generate a MINIMUM of 3 bullet points per role.
 - For EVERY project entry, REWRITE the description bullet points to be more professional and incorporate relevant keywords from the job description. Keep the exact same facts but improve the wording. You MUST generate a MINIMUM of 3 bullet points per project.
+- The top 5 most important keywords from the job description MUST appear at least once across all rewritten experience and project bullets combined.
+- The 'about' field MUST start with a sentence that explicitly names the target job title (e.g. "Experienced Software Engineer with...").
 - Reorder skills to prioritize those mentioned in the job description. Only include skills the candidate actually has.
 - If structured sections are empty but resumeContent.parsed_text is provided, EXTRACT the candidate's real history from parsed_text. Do NOT invent anything not in the parsed_text.
 - For experience and project descriptions, format strictly as bullet points starting with • character, one achievement per line.
@@ -414,7 +416,7 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             if (this.model.includes('gpt-5-nano') || this.model.includes('o1') || this.model.includes('o3')) {
                 apiParams.max_completion_tokens = 16000;
             } else {
-                apiParams.temperature = 0.4;
+                apiParams.temperature = 0.3;
                 apiParams.max_tokens = 8000;
             }
 

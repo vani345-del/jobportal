@@ -56,7 +56,7 @@ export class JobMatchAiService {
                     {
                         role: 'system',
                         content:
-                            'You are an expert resume and job description analyzer. Analyze the resume against the job description and return ONLY a valid JSON object. No markdown formatting, no extra text.',
+                            'You are an expert resume and job description analyzer. Analyze the resume against the job description and return ONLY a valid JSON object. No markdown formatting, no extra text. IMPORTANT: matchedSkills and missingSkills MUST only contain skills explicitly mentioned in the job description text — do not add skills from general industry knowledge that are not in the provided JD.',,
                     },
                     {
                         role: 'user',
@@ -129,12 +129,12 @@ Return a JSON object with EXACTLY this structure:
 {
   "overallMatchScore": <integer 0-100>,
   "skillMatchScore": <integer 0-100>,
-  "experienceMatchScore": <integer 0-100>,
+  "experienceMatchScore": <integer 0-100 measuring how closely the candidate's years and type of experience match what the JD requires>,
   "keywordMatchScore": <integer 0-100>,
   "matchQualityLabel": <"Excellent Fit" | "Good Fit" | "Average Fit" | "Needs Improvement">,
-  "matchedSkills": [<array of strings — skills found in both resume and JD>],
-  "missingSkills": [<array of strings — skills required by JD but missing from resume>],
-  "optimizationAdvice": [<array of 3-5 actionable strings — specific advice to improve the resume>],
+  "matchedSkills": [<array of strings — skills that appear in BOTH the resume AND the job description>],
+  "missingSkills": [<array of strings — skills explicitly required by the JD that are NOT in the resume>],
+  "optimizationAdvice": [<array of 3-5 actionable strings — each must reference a SPECIFIC gap or keyword from the JD, not generic tips>],
   "skillInventoryAnalysis": {
     "matched": [<array of matched skill strings>],
     "missing": [<array of missing skill strings>],
@@ -147,7 +147,9 @@ Scoring guidelines:
 - skillMatchScore: percentage of required skills present in resume
 - experienceMatchScore: how well experience aligns with role requirements
 - keywordMatchScore: percentage of key JD keywords found in resume
-- matchQualityLabel: Excellent Fit (80+), Good Fit (65-79), Average Fit (50-64), Needs Improvement (<50)`;
+- matchQualityLabel: Excellent Fit (80+), Good Fit (65-79), Average Fit (50-64), Needs Improvement (<50)
+- If the resume text is shorter than 200 words, cap overallMatchScore at 45 maximum due to insufficient content to evaluate
+- optimizationAdvice items MUST be specific (e.g. "Add 'Kubernetes' to your skills section — it is listed as required in the JD" not "Add more keywords")`;
     }
 
     private parseAnalysisResponse(responseText: string): JobMatchAnalysisResult {

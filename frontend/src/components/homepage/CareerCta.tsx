@@ -96,7 +96,7 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
     const handleUpgrade = async (planId: number, planName: string, planPrice: string) => {
         if (!isLoaded) return;
         if (!isSignedIn) {
-            navigate('/signup');
+            navigate('/register');
             return;
         }
 
@@ -170,7 +170,7 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                             ))}
                                         </ul>
                                         <button
-                                            onClick={() => navigate(isSignedIn ? '/dashboard' : '/signup')}
+                                            onClick={() => navigate(isSignedIn ? '/dashboard' : '/register')}
                                             className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-2 rounded-lg transition-colors mt-auto shadow-lg shadow-blue-200 text-xs"
                                         >
                                             {isSignedIn ? 'Go to Dashboard' : 'Get Started Free'}
@@ -282,7 +282,7 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                             ))}
                         </ul>
                         <button
-                            onClick={() => navigate(isSignedIn ? '/dashboard' : '/signup')}
+                            onClick={() => navigate(isSignedIn ? '/dashboard' : '/register')}
                             className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-2 xl:py-3 rounded-lg xl:rounded-xl transition-colors mt-auto shadow-lg shadow-blue-200 text-xs xl:text-sm">
                             {isSignedIn ? 'Go to Dashboard' : 'Get Started Free'}
                         </button>

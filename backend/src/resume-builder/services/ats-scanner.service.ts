@@ -50,7 +50,7 @@ export interface AtsAnalysisResult {
     recruiter_check: {
         phone_present: boolean;
         email_present: boolean;
-        linkedin_valid: boolean;
+        linkedin_present: boolean;
         address_present: boolean;
         headline_present: boolean;
         notes: string[];
@@ -252,8 +252,8 @@ The score MUST be calculated EXACTLY based on these 10 categories and weights:
 Return ONLY valid JSON (no markdown, no code fences) with this exact structure and field names:
 {
   "overall_score": 0-100,
-  "issues_count": number,
-  "summary": "short overall assessment",
+  "issues_count": number (count ONLY high and medium severity AtsIssue items across ALL grammar_readability arrays combined),
+  "summary": "2-3 sentence honest assessment of the resume's strengths and most critical weaknesses, referencing the actual content",
   "category_scores": {
     "resume_structure": 0-20,
     "formatting_compatibility": 0-15,
@@ -283,7 +283,7 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact structure a
   "recruiter_check": {
     "phone_present": true,
     "email_present": true,
-    "linkedin_valid": true,
+    "linkedin_present": true (set to true ONLY if a LinkedIn URL is visibly present in the resume text),
     "address_present": true,
     "headline_present": true,
     "notes": ["string"]
@@ -319,7 +319,9 @@ Where AtsIssue is:
 Critical rules:
 - Do NOT invent experiences or education that are not in the resume.
 - Focus strictly on general recruiter readiness and formatting.
-- Be objective with math: ensure category_scores add up accurately to the overall_score.`;
+- Be objective with math: ensure category_scores add up accurately to the overall_score.
+- NEVER assign an overall_score above 75 if ANY must_have_sections field is false.
+- The 'summary' must be specific and honest — do not give generic praise like "great resume" without specific evidence.`;
 
             const userPrompt = `RESUME TEXT:\n${resumeText}`;
 

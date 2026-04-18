@@ -142,7 +142,7 @@ export default function Hero() {
           {/* CTA Buttons - Matched to Reference */}
           <div className="flex flex-row justify-center gap-4 sm:gap-4 lg:gap-6 w-fit mx-auto px-2 sm:px-0 mt-1 sm:mt-1 xl:mt-2">
             <Link
-              to="/signup"
+              to="/register"
               className="hero-btn-large h-9 sm:h-9 md:h-10 lg:h-12 px-5 sm:px-5 md:px-7 xl:px-10 flex items-center justify-center border-2 border-black bg-white text-[11px] sm:text-xs md:text-sm lg:text-base font-bold rounded-none shadow-[4px_4px_0px_0px_#000] sm:shadow-[2px_2px_0px_0px_#000] xl:shadow-[5px_5px_0px_0px_#000] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_0px_#000] transition-all whitespace-nowrap"
             >
               Start Free trial

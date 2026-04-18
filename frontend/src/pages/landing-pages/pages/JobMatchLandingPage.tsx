@@ -212,7 +212,7 @@ function JobMatchFaqSection() {
   return (
     <section className="w-full bg-white relative overflow-hidden pt-8 md:pt-10 lg:pt-12 pb-0">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row gap-8 lg:gap-10">
-        <div className="lg:w-[38%] text-center lg:text-left lg:pb-10">
+        <div className="lg:w-[38%] text-center lg:text-left lg:pb-10 flex flex-col">
           <div className="inline-flex rounded-full bg-[#0F1729] px-4 py-2 text-xs font-bold text-white">FAQ&apos;s</div>
           <h2 className="mt-4 text-[clamp(1.7rem,3.2vw,3rem)] leading-[1.08] font-semibold tracking-[-0.02em] text-[#0F1729]">
             Explore Our Key
@@ -223,7 +223,7 @@ function JobMatchFaqSection() {
             Check out how our tailored services can help you move faster and apply smarter.
           </p>
 
-          <div className="hidden lg:block mt-8 max-w-[210px] lg:mx-0 mb-8">
+          <div className="hidden lg:block mt-auto max-w-[210px] lg:mx-0 pb-14">
             <img src={faqPanda} alt="Thinking panda" className="w-full h-auto object-contain" loading="lazy" />
           </div>
         </div>

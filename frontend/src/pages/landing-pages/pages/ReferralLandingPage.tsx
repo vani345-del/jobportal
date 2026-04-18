@@ -221,7 +221,7 @@ export default function ReferralLandingPage() {
 
         <section className="w-full bg-white relative overflow-hidden pt-8 md:pt-12 lg:pt-16 pb-0">
           <div className="container-responsive mx-auto max-w-[1300px] px-4 md:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row gap-8 lg:gap-12">
-            <div className="lg:w-[40%] text-center lg:text-left">
+            <div className="lg:w-[40%] text-center lg:text-left flex flex-col">
               <div className="inline-flex rounded-full bg-[#0F1729] px-4 py-2 text-xs font-bold text-white">
                 FAQ&apos;s
               </div>
@@ -232,7 +232,7 @@ export default function ReferralLandingPage() {
                 Check out how our tailored services can help you succeed in your career.
               </p>
 
-              <div className="hidden lg:block mt-8 max-w-[280px]">
+              <div className="hidden lg:block mt-auto max-w-[280px] pb-20">
                 <img
                   src={faqPandaImage}
                   alt="Thinking panda"

@@ -148,7 +148,7 @@ export default function EventDetailPage() {
 
     if (!isSignedIn) {
       showToast('Please sign in to continue booking.', 'error');
-      navigate('/sign-in', { state: { returnTo: `/events/${event.id}` } });
+      navigate('/login', { state: { returnTo: `/events/${event.id}` } });
       return;
     }
 

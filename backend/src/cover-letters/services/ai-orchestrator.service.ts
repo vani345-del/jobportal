@@ -64,7 +64,7 @@ export class AiOrchestratorService {
                 messages: [
                     {
                         role: 'system',
-                        content: 'You are a professional cover letter writer. Return ONLY a valid JSON object with no markdown formatting.',
+                        content: 'You are an elite professional cover letter writer. Your goal is to write a compelling, specific, and authentic cover letter that directly references the job description and the candidate\'s actual experience. Rules: (1) Do NOT use cliché phrases like "I am a passionate team player", "I thrive in fast-paced environments", "I am excited to leverage my skills", "I would be a great fit" or any similar hollow filler. (2) No more than 2 sentences across the entire letter may start with "I". (3) Every paragraph must reference something specific from the job description or the candidate\'s actual resume — no generic content. (4) Do not fabricate experiences or achievements not in the resume. (5) Return ONLY a valid JSON object with no markdown formatting.',
                     },
                     {
                         role: 'user',
@@ -200,7 +200,7 @@ export class AiOrchestratorService {
         }
 
         // Shorter, more focused prompt to reduce token usage
-        const prompt = `Write a cover letter for ${jobTitle} at ${companyName}.
+        const prompt = `Write a highly specific and authentic cover letter for ${jobTitle} at ${companyName}.
 
 RESUME:
 ${resumeText}
@@ -209,12 +209,12 @@ JOB DESCRIPTION:
 ${jobDescription.slice(0, 2000)}
 
 Return ONLY a valid JSON object (no markdown, no code blocks) with these keys:
-- opening_paragraph (3-4 sentences, express interest)
-- body_paragraph_1 (3-4 sentences, relevant experience/skills)
-- body_paragraph_2 (3-4 sentences, achievements/value)
-- closing_paragraph (2-3 sentences, call to action)
+- opening_paragraph (3-4 sentences: state the specific role and company by name, mention 1-2 specific things about the company or role that genuinely interest the candidate based on the JD)
+- body_paragraph_1 (3-4 sentences: connect the candidate's most relevant experience to specific requirements mentioned in the JD; use concrete role titles and company names from resume)
+- body_paragraph_2 (3-4 sentences: highlight a specific achievement from the resume that demonstrates value for this role; if the resume has metrics, use them; if not, describe a specific outcome)
+- closing_paragraph (2-3 sentences: clear call to action, reference the company name)
 
-Be specific and professional. Do NOT use placeholders like [Name].`;
+Do NOT use: "I am passionate", "team player", "fast-paced", "leverage", "synergy", or other hollow filler. Do NOT use placeholders like [Name] or [Company]. Be specific and direct.`;
 
         return prompt;
     }

@@ -55,7 +55,7 @@ export interface AtsReport {
     recruiter_check: {
         phone_present: boolean;
         email_present: boolean;
-        linkedin_valid: boolean;
+        linkedin_present: boolean;
         address_present: boolean;
         headline_present: boolean;
         notes: string[];

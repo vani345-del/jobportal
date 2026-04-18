@@ -458,7 +458,7 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
 
         <section className="w-full bg-white relative overflow-hidden pt-8 md:pt-12 lg:pt-16 pb-0">
           <div className="container-responsive mx-auto max-w-[1300px] px-4 md:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row gap-8 lg:gap-12">
-            <div className="lg:w-[40%] text-center lg:text-left">
+            <div className="lg:w-[40%] text-center lg:text-left flex flex-col">
               <div className="inline-flex rounded-full bg-[#0F1729] px-4 py-2 text-xs font-bold text-white">FAQ's</div>
               <h2 className="mt-4 text-[clamp(2rem,4.2vw,3.75rem)] leading-[1.05] font-semibold tracking-[-0.02em] text-[#0F1729]">
                 Explore Our Key Services Offered
@@ -467,7 +467,7 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
                 Check out how our event-focused services can help you network smarter, learn faster, and grow your career with confidence.
               </p>
 
-              <div className="hidden lg:block mt-8 max-w-[280px]">
+              <div className="hidden lg:block mt-auto max-w-[280px] pb-20">
                 <img src={faqPanda} alt="Thinking panda" className="w-full h-auto object-contain" loading="lazy" />
               </div>
             </div>

@@ -36,7 +36,7 @@ export class AiSummaryService {
                 messages: [
                     {
                         role: 'system',
-                        content: 'You are a professional resume writer specializing in creating compelling professional summaries. Return ONLY the improved summary text, no additional formatting or explanations.',
+                        content: 'You are a senior resume writer and career coach. Your job is to improve a candidate\'s existing professional summary — not rewrite it from scratch. You must stay strictly truthful to the content provided. Do not add skills, job titles, companies, industries, or claims that are not present in the original text. Do not upgrade the candidate\'s seniority level beyond what the original implies. Return ONLY the improved summary text, no labels, no explanations, nothing else.',
                     },
                     {
                         role: 'user',
@@ -49,7 +49,7 @@ export class AiSummaryService {
             if (this.model.includes('gpt-5-nano') || this.model.includes('o1') || this.model.includes('o3')) {
                 apiParams.max_completion_tokens = 4000;
             } else {
-                apiParams.temperature = 0.7;
+                apiParams.temperature = 0.5;
                 apiParams.max_tokens = 500;
             }
 
@@ -83,21 +83,22 @@ export class AiSummaryService {
             ? `\nAdditional user instruction (must follow this):\n${userInstruction.trim()}\n`
             : '';
 
-        return `Improve this resume professional summary to make it more compelling, concise, and impactful. 
+        return `Improve this resume professional summary to make it more compelling, concise, and ATS-friendly.
 
 Current summary:
 ${summary}
 
 Requirements:
+- Stay strictly truthful — do NOT add skills, titles, companies, or experience not present in the original
+- Do NOT upgrade seniority (e.g. if the person is a junior developer, do not make them sound like a CTO)
 - Keep it professional and achievement-focused
-- Use strong action verbs and quantifiable achievements where possible
-- Make it concise (3-5 sentences, 80-120 words)
-- Highlight key skills and value proposition
-- Maintain the original tone and career level
-- Remove any clichés or generic phrases
-- Make it ATS-friendly
+- Use strong action verbs; include quantifiable achievements only if they already exist in the original
+- Make it concise: 2-4 sentences, ideally under 100 words
+- Highlight the candidate's actual key skills and value proposition
+- Remove clichés and generic filler phrases (e.g. "hardworking", "passionate", "team player")
+- Do not start with "I" or the candidate's name
+- Make it ATS-friendly with natural keyword usage
 ${instructionBlock}
-
 Return ONLY the improved summary text, nothing else.`;
     }
 
@@ -116,7 +117,7 @@ Return ONLY the improved summary text, nothing else.`;
                 messages: [
                     {
                         role: 'system',
-                        content: 'You are a top-tier professional resume writer specializing in creating compelling bullet points for work experience. Return ONLY the improved bullet points, no additional formatting or explanations.',
+                        content: 'You are a top-tier professional resume writer specializing in work experience bullet points. Your job is to improve the wording of existing experience — never invent facts. Do NOT fabricate metrics, percentages, team sizes, or achievements that are not implied by the original text. If the original has no numbers, improve the language but leave out invented figures. Preserve the seniority level of the role. Return ONLY the improved bullet points, no introductions, no explanations.',
                     },
                     {
                         role: 'user',
@@ -130,7 +131,7 @@ Return ONLY the improved summary text, nothing else.`;
                 // To avoid TS errors with older openai package, cast to any
                 (apiParams as any).max_completion_tokens = 4000;
             } else {
-                apiParams.temperature = 0.7;
+                apiParams.temperature = 0.4;
                 apiParams.max_tokens = 600;
             }
 
@@ -168,22 +169,22 @@ Return ONLY the improved summary text, nothing else.`;
             ? `\nAdditional user instruction (must follow this):\n${userInstruction.trim()}\n`
             : '';
 
-        return `Improve this work experience description to make it more compelling, concise, and impactful for ATS software. 
+        return `Improve this work experience description to make it more compelling, concise, and ATS-optimized.
 ${contextString}
 Current description:
 ${description}
 
 Requirements:
-- MUST format the output EXCLUSIVELY as a bulleted list. 
-- Use standard bullet characters: '• ' or '- ' at the beginning of each line.
-- Do NOT include any introductory or concluding paragraphs. 
-- Keep it professional and achievement-focused.
-- Use strong action verbs (e.g., spearheaded, orchestrated) at the start of each bullet.
-- Include quantifiable achievements and metrics where possible.
-- Remove any clichés or generic phrases.
-- Try to output 3 to 6 distinct, well-crafted bullet points.
+- MUST format the output EXCLUSIVELY as a bulleted list
+- Use standard bullet characters: '• ' at the beginning of each line
+- Do NOT include any introductory or concluding paragraphs
+- Do NOT invent metrics, percentages, or achievements not present or clearly implied in the original
+- If the original has no numbers, improve the language and action verbs but do not fabricate figures
+- Use strong action verbs at the start of each bullet (e.g., Engineered, Delivered, Reduced, Implemented)
+- Preserve the seniority level of the role — do not make an intern sound like a VP
+- Example of a good bullet: "• Reduced API response time by 35% by implementing Redis caching" (only if original implies performance work)
+- Try to output 3 to 6 distinct, well-crafted bullet points
 ${instructionBlock}
-
 Return ONLY the improved bullet points separated by newlines, nothing else.`;
     }
 
@@ -201,7 +202,7 @@ Return ONLY the improved bullet points separated by newlines, nothing else.`;
                 messages: [
                     {
                         role: 'system',
-                        content: 'You are a top-tier professional resume writer specializing in creating compelling bullet points for project descriptions. Return ONLY the improved bullet points, no additional formatting or explanations.',
+                        content: 'You are a top-tier professional resume writer specializing in project descriptions for resumes. Your job is to improve the wording of existing project content — never invent facts. Do NOT add technologies, libraries, tools, or frameworks that are not mentioned in the original description. Do not fabricate metrics or outcomes not implied by the original. Return ONLY the improved bullet points, no introductions, no explanations.',
                     },
                     {
                         role: 'user',
@@ -213,7 +214,7 @@ Return ONLY the improved bullet points separated by newlines, nothing else.`;
             if (this.model.includes('gpt-5-nano') || this.model.includes('o1') || this.model.includes('o3')) {
                 (apiParams as any).max_completion_tokens = 4000;
             } else {
-                apiParams.temperature = 0.7;
+                apiParams.temperature = 0.4;
                 apiParams.max_tokens = 600;
             }
 
@@ -253,15 +254,15 @@ Current description:
 ${description}
 
 Requirements:
-- MUST format the output EXCLUSIVELY as a bulleted list.
-- Use standard bullet characters: '• ' or '- ' at the beginning of each line.
-- Do NOT include any introductory or concluding paragraphs.
-- Highlight the technologies used, your role, and the impact.
-- Use strong action verbs at the start of each bullet.
-- Include quantifiable results and metrics where possible.
-- Try to output 3 to 5 distinct, well-crafted bullet points.
+- MUST format the output EXCLUSIVELY as a bulleted list
+- Use standard bullet characters: '• ' at the beginning of each line
+- Do NOT include any introductory or concluding paragraphs
+- Do NOT add technologies, libraries, or tools that are not mentioned in the original description
+- Do NOT fabricate outcomes, metrics, or user counts not present or clearly implied in the original
+- Highlight the actual technologies mentioned, the candidate's role, and any impact described
+- Use strong action verbs at the start of each bullet (e.g., Built, Designed, Integrated, Deployed)
+- Try to output 3 to 5 distinct, well-crafted bullet points
 ${instructionBlock}
-
 Return ONLY the improved bullet points separated by newlines, nothing else.`;
     }
 
@@ -279,7 +280,7 @@ Return ONLY the improved bullet points separated by newlines, nothing else.`;
                 messages: [
                     {
                         role: 'system',
-                        content: 'You are a professional resume writer specializing in creating compelling education section descriptions. Return ONLY the improved text, no additional formatting or explanations.',
+                        content: 'You are a professional resume writer specializing in education section descriptions. Your job is to improve the wording of existing education content — never invent facts. Do NOT add GPA, honors, awards, or coursework that are not mentioned in the original text. If the input description is empty or minimal, output a single concise plain-text line summarizing the degree and institution — do not fabricate content. Return ONLY the improved text, no labels, no explanations.',
                     },
                     {
                         role: 'user',
@@ -291,7 +292,7 @@ Return ONLY the improved bullet points separated by newlines, nothing else.`;
             if (this.model.includes('gpt-5-nano') || this.model.includes('o1') || this.model.includes('o3')) {
                 (apiParams as any).max_completion_tokens = 4000;
             } else {
-                apiParams.temperature = 0.7;
+                apiParams.temperature = 0.4;
                 apiParams.max_tokens = 400;
             }
 
@@ -325,20 +326,28 @@ Return ONLY the improved bullet points separated by newlines, nothing else.`;
             ? `\nAdditional user instruction (must follow this):\n${userInstruction.trim()}\n`
             : '';
 
+        const isEmpty = !description || description.trim().length < 15;
+
+        if (isEmpty) {
+            const degreeStr = degree ? degree : 'Degree';
+            const schoolStr = institution ? institution : 'Institution';
+            return `The education description is empty or too short to improve. Output a single concise plain-text line in this format: "${degreeStr} — ${schoolStr}" with no bullet points, no extra text.`;
+        }
+
         return `Improve this education description to make it more compelling and impactful for a resume.
 ${contextString}
 Current description:
 ${description}
 
 Requirements:
-- MUST format the output EXCLUSIVELY as a bulleted list.
-- Use standard bullet characters: '• ' or '- ' at the beginning of each line.
-- Do NOT include any introductory or concluding paragraphs.
-- Highlight academic achievements, honors, relevant coursework, or activities.
-- Use strong, professional language.
-- Try to output 2 to 4 distinct, well-crafted bullet points.
+- MUST format the output EXCLUSIVELY as a bulleted list
+- Use standard bullet characters: '• ' at the beginning of each line
+- Do NOT include any introductory or concluding paragraphs
+- Do NOT add GPA, honors, awards, or coursework not mentioned in the original
+- Highlight academic achievements, relevant coursework, or activities that are actually mentioned
+- Use strong, professional language
+- Try to output 2 to 4 distinct, well-crafted bullet points
 ${instructionBlock}
-
 Return ONLY the improved bullet points separated by newlines, nothing else.`;
     }
 }

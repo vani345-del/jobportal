@@ -451,8 +451,8 @@ export const AtsReportPage: React.FC = () => {
         },
         {
             title: "LinkedIn URL",
-            ok: recruiter_check.linkedin_valid,
-            description: recruiter_check.linkedin_valid
+            ok: recruiter_check.linkedin_present,
+            description: recruiter_check.linkedin_present
                 ? "LinkedIn profile URL is valid and well-formatted."
                 : "LinkedIn URL should match a public profile format.",
         },
