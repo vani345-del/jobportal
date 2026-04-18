@@ -18,16 +18,16 @@ export class UserWorkAuthorization {
     wa_type_id: number;
 
     @Column({ name: 'start_date', type: 'date', nullable: true })
-    start_date: Date;
+    start_date: Date | null;
 
     @Column({ name: 'end_date', type: 'date', nullable: true })
-    end_date: Date;
+    end_date: Date | null;
 
     @Column({ name: 'is_active', default: true })
     is_active: boolean;
 
-    @Column({ name: 'source', nullable: true })
-    source: string;
+    @Column({ name: 'source', type: 'text', nullable: true })
+    source: string | null;
 
     @CreateDateColumn({ name: 'created_on' })
     created_on: Date;

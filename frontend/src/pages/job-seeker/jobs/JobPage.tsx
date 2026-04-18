@@ -445,7 +445,7 @@ export default function JobPage() {
                                     </div>
                                     <button
                                         onClick={handleSearch}
-                                        className="hidden md:inline-flex h-11 px-6 bg-[#059669] text-white rounded-xl text-sm font-extrabold hover:bg-[#047857] transition-all shadow-sm"
+                                        className="hidden md:inline-flex h-11 items-center justify-center px-6 bg-[#059669] text-white rounded-xl text-sm font-extrabold leading-none hover:bg-[#047857] transition-all shadow-sm"
                                     >
                                         Search
                                     </button>
@@ -524,13 +524,18 @@ export default function JobPage() {
 
                                 {/* Mid-list Banner */}
                                 {mappedJobs.length >= 6 && (
-                                    <div className="hidden md:block rounded-3xl overflow-hidden shadow-sm border border-gray-100">
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate('/pricing')}
+                                        className="hidden md:block w-full rounded-3xl overflow-hidden shadow-sm border border-gray-100 focus:outline-none focus:ring-2 focus:ring-[#059669]/40"
+                                        aria-label="View pricing plans"
+                                    >
                                         <img
                                             src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771602929/Frame_1891_ck1vpj.png"
-                                            alt="Career Panda Suggestion"
+                                            alt="Explore CareerPanda pricing"
                                             className="w-full h-auto object-cover"
                                         />
-                                    </div>
+                                    </button>
                                 )}
 
                                 {mappedJobs.slice(6).map((job) => (

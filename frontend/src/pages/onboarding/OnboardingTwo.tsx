@@ -18,6 +18,18 @@ export function validateDateRange(startDate: string, expiryDate: string): string
     return null;
 }
 
+export function validateVisaDates(startDate: string, expiryDate: string): string | null {
+    if (startDate && !expiryDate) {
+        return 'Please select visa expiry date.';
+    }
+
+    if (!startDate && expiryDate) {
+        return 'Please select visa start date.';
+    }
+
+    return validateDateRange(startDate, expiryDate);
+}
+
 const VISA_OPTIONS = ['F-1', 'OPT', 'H-1B', 'Green Card', 'Citizen', 'TN', 'L-1', 'Other'];
 
 type WorkAuthorizationType = {
@@ -61,6 +73,8 @@ const OnboardingTwo = () => {
     const [requiresH1b, setRequiresH1b] = useState(false);
     const [workAuthTypes, setWorkAuthTypes] = useState<WorkAuthorizationType[]>([]);
     const [dateError, setDateError] = useState('');
+    const [locationError, setLocationError] = useState('');
+    const [visaError, setVisaError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [apiError, setApiError] = useState('');
 
@@ -86,13 +100,32 @@ const OnboardingTwo = () => {
 
     // Task 3.7: handleNext — validate, call backend, update context, navigate
     const handleNext = async () => {
-        const error = validateDateRange(startDate, expiryDate);
+        const trimmedLocation = location.trim();
+
+        setApiError('');
+        setLocationError('');
+        setVisaError('');
+        setDateError('');
+
+        if (!trimmedLocation) {
+            setLocationError('Current location is required to continue.');
+            return;
+        }
+
+        if (visaStatuses.length === 0) {
+            setVisaError('Please add at least one visa/work authorization status.');
+            return;
+        }
+
+        const error = validateVisaDates(startDate, expiryDate);
         if (error) {
             setDateError(error);
             return;
         }
+
+        const payloadLocation = locationObj ?? { formatted: trimmedLocation };
+
         setIsSubmitting(true);
-        setApiError('');
         try {
             const token = await getToken();
 
@@ -108,7 +141,7 @@ const OnboardingTwo = () => {
                     isExploringOpportunities: onboardingData.jobIntent === 'exploring',
                     notLookingRightNow: onboardingData.jobIntent === 'not_looking',
                     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                    location: locationObj,
+                    location: payloadLocation,
                     visaStatuses,
                     visaTypeIds: selectedVisaTypeIds,
                     startDate,
@@ -119,7 +152,7 @@ const OnboardingTwo = () => {
                     headers: { Authorization: `Bearer ${token}` },
                 }
             );
-            updateOnboardingData('location', locationObj);
+            updateOnboardingData('location', payloadLocation);
             updateOnboardingData('visa', {
                 statuses: visaStatuses,
                 startDate,
@@ -127,8 +160,20 @@ const OnboardingTwo = () => {
                 requiresH1bSponsorship: requiresH1b,
             });
             navigate('/onboarding/step-3');
-        } catch {
-            setApiError('Failed to save your work authorization. Please try again.');
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                const responseMessage = error.response?.data?.message;
+                if (typeof responseMessage === 'string' && responseMessage.trim()) {
+                    setApiError(responseMessage);
+                } else if (Array.isArray(responseMessage) && responseMessage.length > 0) {
+                    setApiError(String(responseMessage[0]));
+                } else {
+                    setApiError('Failed to save your work authorization. Please try again.');
+                }
+            } else {
+                setApiError('Failed to save your work authorization. Please try again.');
+            }
+        } finally {
             setIsSubmitting(false);
         }
     };
@@ -179,6 +224,7 @@ const OnboardingTwo = () => {
                             value={location}
                             onChange={(val, placeObj) => {
                                 setLocation(val);
+                                setLocationError('');
                                 if (placeObj) {
                                     setLocationObj({
                                         formatted: placeObj.formatted ?? val,
@@ -193,6 +239,11 @@ const OnboardingTwo = () => {
                             }}
                             placeholder="Eg: Austin, TX, United States"
                         />
+                        {locationError && (
+                            <p className="mt-1 text-sm text-red-600" role="alert">
+                                {locationError}
+                            </p>
+                        )}
                     </div>
 
                     {/* Task 5.3: Visa status chip input */}
@@ -200,16 +251,23 @@ const OnboardingTwo = () => {
                         label="What is your current visa status"
                         chips={visaStatuses}
                         onAdd={(val) => {
+                            setVisaError('');
                             if (!visaStatuses.includes(val)) {
                                 setVisaStatuses((prev) => [...prev, val]);
                             }
                         }}
-                        onRemove={(val) =>
-                            setVisaStatuses((prev) => prev.filter((s) => s !== val))
-                        }
+                        onRemove={(val) => {
+                            setVisaError('');
+                            setVisaStatuses((prev) => prev.filter((s) => s !== val));
+                        }}
                         predefinedOptions={workAuthTypes.length > 0 ? workAuthTypes.map((type) => type.name) : VISA_OPTIONS}
                         placeholder="Select or type a visa status"
                     />
+                    {visaError && (
+                        <p className="text-sm text-red-600" role="alert">
+                            {visaError}
+                        </p>
+                    )}
 
                     {/* Task 5.4: Date fields */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

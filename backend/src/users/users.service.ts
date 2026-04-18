@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
@@ -562,17 +562,72 @@ export class UsersService {
         return this.findByClerkId(clerkId) as Promise<User>;
     }
 
+    private normalizeDateOnly(value: unknown, fieldName: string): Date | null {
+        if (value === null || value === undefined) {
+            return null;
+        }
+
+        if (value instanceof Date) {
+            if (Number.isNaN(value.getTime())) {
+                throw new BadRequestException(`${fieldName} must be a valid date`);
+            }
+
+            return new Date(
+                Date.UTC(
+                    value.getUTCFullYear(),
+                    value.getUTCMonth(),
+                    value.getUTCDate(),
+                ),
+            );
+        }
+
+        if (typeof value !== 'string') {
+            throw new BadRequestException(`${fieldName} must be in YYYY-MM-DD format`);
+        }
+
+        const trimmed = value.trim();
+        if (!trimmed) {
+            return null;
+        }
+
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+            throw new BadRequestException(`${fieldName} must be in YYYY-MM-DD format`);
+        }
+
+        const parsed = new Date(`${trimmed}T00:00:00.000Z`);
+        if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== trimmed) {
+            throw new BadRequestException(`${fieldName} must be a valid date`);
+        }
+
+        return parsed;
+    }
+
     async saveWorkAuth(clerkId: string, payload: any): Promise<void> {
         const user = await this.usersRepository.findOne({ where: { clerk_user_id: clerkId } });
         if (!user) {
             throw new NotFoundException('User not found');
         }
 
-        await this.persistOnboardingIntentAndTimeZone(user.id, payload);
+        const safePayload = payload && typeof payload === 'object' && !Array.isArray(payload)
+            ? payload
+            : {};
+
+        const normalizedStartDate = this.normalizeDateOnly(safePayload.startDate, 'startDate');
+        const normalizedExpiryDate = this.normalizeDateOnly(safePayload.expiryDate, 'expiryDate');
+
+        if (
+            normalizedStartDate
+            && normalizedExpiryDate
+            && normalizedExpiryDate.getTime() < normalizedStartDate.getTime()
+        ) {
+            throw new BadRequestException('expiryDate must be after startDate');
+        }
+
+        await this.persistOnboardingIntentAndTimeZone(user.id, safePayload);
 
         // Update location fields on cp.users — store city/state/country separately, no location column
-        if (payload.location) {
-            const loc = payload.location;
+        if (safePayload.location) {
+            const loc = safePayload.location;
             // Geoapify provides city/state/country directly; if missing, try to parse from formatted string
             let city = loc.city ?? null;
             let state = loc.state ?? null;
@@ -605,12 +660,12 @@ export class UsersService {
         const normalizeVisaToken = (value: string) =>
             String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-        const selectedStatuses: string[] = Array.isArray(payload.visaStatuses)
-            ? payload.visaStatuses.map((v: any) => String(v).trim()).filter(Boolean)
+        const selectedStatuses: string[] = Array.isArray(safePayload.visaStatuses)
+            ? safePayload.visaStatuses.map((v: any) => String(v).trim()).filter(Boolean)
             : [];
 
         const selectedTypeIds = new Set<number>(
-            (Array.isArray(payload.visaTypeIds) ? payload.visaTypeIds : [])
+            (Array.isArray(safePayload.visaTypeIds) ? safePayload.visaTypeIds : [])
                 .map((id: any) => Number(id))
                 .filter((id: number) => Number.isFinite(id) && id > 0)
         );
@@ -646,8 +701,8 @@ export class UsersService {
             const waRow = this.userWorkAuthRepository.create({
                 user_id: user.id,
                 wa_type_id: waTypeId,
-                start_date: payload.startDate ?? null,
-                end_date: payload.expiryDate ?? null,
+                start_date: normalizedStartDate,
+                end_date: normalizedExpiryDate,
                 is_active: true,
                 source: 'onboarding',
             });
@@ -657,20 +712,20 @@ export class UsersService {
         // Upsert user_work_auth_summary
         const existingSummary = await this.userWorkAuthSummaryRepository.findOne({ where: { user_id: user.id } });
         if (existingSummary) {
-            existingSummary.location_text = payload.location?.formatted ?? null;
-            existingSummary.needs_sponsorship = payload.requiresH1bSponsorship ?? false;
-            existingSummary.sponsorship_timeline = payload.sponsorshipTimeline ?? existingSummary.sponsorship_timeline ?? null;
+            existingSummary.location_text = safePayload.location?.formatted ?? null;
+            existingSummary.needs_sponsorship = safePayload.requiresH1bSponsorship ?? false;
+            existingSummary.sponsorship_timeline = safePayload.sponsorshipTimeline ?? existingSummary.sponsorship_timeline ?? null;
             existingSummary.has_valid_work_auth = (selectedTypeIds.size > 0);
-            existingSummary.earliest_expiry_date = payload.expiryDate ?? null;
+            existingSummary.earliest_expiry_date = normalizedExpiryDate;
             await this.userWorkAuthSummaryRepository.save(existingSummary);
         } else {
             const summary = this.userWorkAuthSummaryRepository.create({
                 user_id: user.id,
-                location_text: payload.location?.formatted ?? null,
-                needs_sponsorship: payload.requiresH1bSponsorship ?? false,
-                sponsorship_timeline: payload.sponsorshipTimeline ?? null,
+                location_text: safePayload.location?.formatted ?? null,
+                needs_sponsorship: safePayload.requiresH1bSponsorship ?? false,
+                sponsorship_timeline: safePayload.sponsorshipTimeline ?? null,
                 has_valid_work_auth: (selectedTypeIds.size > 0),
-                earliest_expiry_date: payload.expiryDate ?? null,
+                earliest_expiry_date: normalizedExpiryDate,
             });
             await this.userWorkAuthSummaryRepository.save(summary);
         }

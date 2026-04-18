@@ -20,6 +20,7 @@ import {
   ProfileRequestStatus,
   ProfileType,
 } from '../users/entities/profile-request.entity';
+import { SaveWorkAuthDto } from './dto/save-work-auth.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -382,7 +383,11 @@ export class AuthController {
 
   @Post('onboarding/work-auth')
   @UseGuards(ClerkAuthGuard)
-  async saveWorkAuth(@Req() req: any, @Body() body: any) {
+  async saveWorkAuth(@Req() req: any, @Body() body: SaveWorkAuthDto) {
+    if (body.startDate && body.expiryDate && body.expiryDate < body.startDate) {
+      throw new BadRequestException('expiryDate must be after startDate');
+    }
+
     const clerkId = req.user.sub || req.user.id;
     await this.usersService.saveWorkAuth(clerkId, body);
     return { success: true };
