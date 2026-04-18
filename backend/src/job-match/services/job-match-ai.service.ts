@@ -56,7 +56,7 @@ export class JobMatchAiService {
                     {
                         role: 'system',
                         content:
-                            'You are an expert resume and job description analyzer. Analyze the resume against the job description and return ONLY a valid JSON object. No markdown formatting, no extra text. IMPORTANT: matchedSkills and missingSkills MUST only contain skills explicitly mentioned in the job description text — do not add skills from general industry knowledge that are not in the provided JD.',,
+                            'You are an expert resume and job description analyzer. Analyze the resume against the job description and return ONLY a valid JSON object. No markdown formatting, no extra text. IMPORTANT: matchedSkills and missingSkills MUST only contain skills explicitly mentioned in the job description text — do not add skills from general industry knowledge that are not in the provided JD.',
                     },
                     {
                         role: 'user',
