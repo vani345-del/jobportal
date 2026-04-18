@@ -6,7 +6,6 @@ import { DelegationGuard } from './delegation.guard';
 import { SelfMarketingRequest } from './entities/self-marketing-request.entity';
 import { AgentProfile } from './entities/agent-profile.entity';
 import { AgentAssignment } from './entities/agent-assignment.entity';
-import { SelfMarketingApplication } from './entities/self-marketing-application.entity';
 import { UsersModule } from '../users/users.module';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/entities/role.entity';
@@ -19,7 +18,6 @@ import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
       SelfMarketingRequest,
       AgentProfile,
       AgentAssignment,
-      SelfMarketingApplication,
       User,
       Role,
       Transaction,

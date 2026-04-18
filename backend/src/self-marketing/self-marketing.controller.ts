@@ -18,7 +18,6 @@ import { DelegationGuard, RequireScope } from './delegation.guard';
 import { SelfMarketingService } from './self-marketing.service';
 import { CreateSelfMarketingOrderDto } from './dto/create-self-marketing-order.dto';
 import { AssignAgentDto } from './dto/assign-agent.dto';
-import { CreateApplicationDto } from './dto/create-application.dto';
 import { UsersService } from '../users/users.service';
 
 @Controller()
@@ -175,7 +174,9 @@ export class SelfMarketingController {
     return this.smService.getSafeUserProfile(req.delegation.userId);
   }
 
-  /** Agent: Get applications submitted for an assigned user */
+  /**
+   * Agent: Get applications submitted for an assigned user (reads from cp.jobs)
+   */
   @Get('agent/users/:userId/applications')
   @UseGuards(ClerkAuthGuard, DelegationGuard)
   @RequireScope('jobs.read')
@@ -190,25 +191,6 @@ export class SelfMarketingController {
       req.delegation.agentId,
       parseInt(page, 10),
       parseInt(limit, 10),
-    );
-  }
-
-  /**
-   * Agent: Submit a job application on behalf of the assigned user.
-   * acted_by_agent_id is always set automatically — full audit trail.
-   */
-  @Post('agent/users/:userId/applications')
-  @UseGuards(ClerkAuthGuard, DelegationGuard)
-  @RequireScope('applications.write')
-  async addApplication(
-    @Param('userId', ParseIntPipe) _userId: number,
-    @Body() dto: CreateApplicationDto,
-    @Req() req: any,
-  ) {
-    return this.smService.addApplicationForUser(
-      req.delegation.userId,
-      req.delegation.agentId,
-      dto,
     );
   }
 }

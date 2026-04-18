@@ -9,10 +9,8 @@ import { DataSource, In, Repository } from 'typeorm';
 import { SelfMarketingRequest } from './entities/self-marketing-request.entity';
 import { AgentProfile } from './entities/agent-profile.entity';
 import { AgentAssignment } from './entities/agent-assignment.entity';
-import { SelfMarketingApplication } from './entities/self-marketing-application.entity';
 import { CreateSelfMarketingOrderDto } from './dto/create-self-marketing-order.dto';
 import { AssignAgentDto } from './dto/assign-agent.dto';
-import { CreateApplicationDto } from './dto/create-application.dto';
 import { DEFAULT_AGENT_SCOPES, filterBlockedScopes, hasBlockedScope } from './scopes.constants';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/entities/role.entity';
@@ -31,8 +29,6 @@ export class SelfMarketingService {
     private agentProfileRepo: Repository<AgentProfile>,
     @InjectRepository(AgentAssignment)
     private assignmentRepo: Repository<AgentAssignment>,
-    @InjectRepository(SelfMarketingApplication)
-    private applicationRepo: Repository<SelfMarketingApplication>,
     @InjectRepository(User)
     private userRepo: Repository<User>,
     @InjectRepository(Role)
@@ -653,11 +649,10 @@ export class SelfMarketingService {
         })
       : 0;
 
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    const appsToday = await this.applicationRepo.count({
-      where: { applied_at: todayStart } as any,
-    });
+    const appsTodayResult = await this.dataSource.query(
+      `SELECT COUNT(*)::int AS cnt FROM cp.jobs WHERE acted_by_agent_id IS NOT NULL AND DATE(created_on) = CURRENT_DATE`,
+    );
+    const appsToday = appsTodayResult[0]?.cnt ?? 0;
 
     return {
       global_workload_pct: totalRequests > 0 ? Math.min(99, Math.round((totalRequests / (activeAgents * 10 || 1)) * 100)) : 0,
@@ -681,15 +676,19 @@ export class SelfMarketingService {
 
     return Promise.all(
       assignments.map(async (a) => {
-        const appCount = await this.applicationRepo.count({
-          where: { user_id: a.request?.user_id, request_id: a.request_id },
-        });
-        const todayApps = await this.applicationRepo
-          .createQueryBuilder('app')
-          .where('app.user_id = :uid', { uid: a.request?.user_id })
-          .andWhere('app.request_id = :rid', { rid: a.request_id })
-          .andWhere('DATE(app.applied_at) = CURRENT_DATE')
-          .getCount();
+        const uid = a.request?.user_id;
+        const [countRes, todayRes] = await Promise.all([
+          this.dataSource.query(
+            `SELECT COUNT(*)::int AS cnt FROM cp.jobs WHERE user_id = $1 AND acted_by_agent_id IS NOT NULL AND applied = true`,
+            [uid],
+          ),
+          this.dataSource.query(
+            `SELECT COUNT(*)::int AS cnt FROM cp.jobs WHERE user_id = $1 AND acted_by_agent_id IS NOT NULL AND applied = true AND DATE(created_on) = CURRENT_DATE`,
+            [uid],
+          ),
+        ]);
+        const appCount = countRes[0]?.cnt ?? 0;
+        const todayApps = todayRes[0]?.cnt ?? 0;
 
         const user = a.request?.user;
         return {
@@ -734,68 +733,42 @@ export class SelfMarketingService {
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // AGENT: Add application on behalf of user (audit-trailed)
+  // AGENT: Get applications (from cp.jobs) for an assigned user
   // ─────────────────────────────────────────────────────────────────────────────
-  async addApplicationForUser(
-    userId: number,
-    agentId: number,
-    dto: CreateApplicationDto,
-  ) {
-    // Get the active request for this user
-    const smRequest = await this.requestRepo.findOne({
-      where: {
-        user_id: userId,
-        request_status: In(['assigned', 'active']),
-      },
-      order: { created_at: 'DESC' },
-    });
-    if (!smRequest) {
-      throw new NotFoundException(
-        'No active self-marketing request found for this user',
-      );
-    }
-
-    const app = this.applicationRepo.create({
-      request_id: smRequest.id,
-      user_id: userId,
-      acted_by_agent_id: agentId, // Always set — audit trail
-      company: dto.company,
-      role_title: dto.role_title,
-      job_url: dto.job_url || null,
-      application_status: (dto.application_status as any) || 'applied',
-      notes: dto.notes || null,
-    } as any);
-
-    return this.applicationRepo.save(app);
-  }
-
-  // ─────────────────────────────────────────────────────────────────────────────
-  // AGENT: Get applications for an assigned user
-  // ─────────────────────────────────────────────────────────────────────────────
-  async getApplicationsForUser(userId: number, agentId: number, page = 1, limit = 15) {
-    const [items, total] = await this.applicationRepo.findAndCount({
-      where: { user_id: userId },
-      order: { applied_at: 'DESC' },
-      skip: (page - 1) * limit,
-      take: limit,
-    });
-
+  async getApplicationsForUser(userId: number, _agentId: number, page = 1, limit = 15) {
+    const offset = (page - 1) * limit;
+    const [rows, countRes] = await Promise.all([
+      this.dataSource.query(
+        `SELECT id,
+                company_name    AS company,
+                job_title       AS role_title,
+                job_link        AS job_url,
+                CASE
+                  WHEN offered      = true THEN 'offer'
+                  WHEN rejected     = true THEN 'rejected'
+                  WHEN interviewed  = true THEN 'interview_scheduled'
+                  ELSE 'applied'
+                END             AS application_status,
+                NULL::text      AS notes,
+                created_on      AS created_at
+         FROM cp.jobs
+         WHERE user_id = $1 AND applied = true
+         ORDER BY created_on DESC
+         LIMIT $2 OFFSET $3`,
+        [userId, limit, offset],
+      ),
+      this.dataSource.query(
+        `SELECT COUNT(*)::int AS cnt FROM cp.jobs WHERE user_id = $1 AND applied = true`,
+        [userId],
+      ),
+    ]);
+    const total = countRes[0]?.cnt ?? 0;
     return {
-      items,
+      items: rows,
       total,
       page,
       limit,
       pages: Math.ceil(total / limit),
     };
-  }
-
-  // ─────────────────────────────────────────────────────────────────────────────
-  // ADMIN: Update application status
-  // ─────────────────────────────────────────────────────────────────────────────
-  async updateApplicationStatus(appId: number, status: string) {
-    const app = await this.applicationRepo.findOne({ where: { id: appId } });
-    if (!app) throw new NotFoundException('Application not found');
-    app.application_status = status as any;
-    return this.applicationRepo.save(app);
   }
 }
