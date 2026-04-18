@@ -21,10 +21,11 @@ import { DownloadService } from './services/download.service';
 
 // Import UsersModule for authentication
 import { UsersModule } from '../users/users.module';
+import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
 
 @Module({
     imports: [
-        TypeOrmModule.forFeature([CoverLetter, CoverLetterTemplate, Resume]),
+        TypeOrmModule.forFeature([CoverLetter, CoverLetterTemplate, Resume, AgentAssignment]),
         ConfigModule,
         UsersModule,
     ],

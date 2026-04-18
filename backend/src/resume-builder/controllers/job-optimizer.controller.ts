@@ -19,6 +19,10 @@ import { UsersService } from '../../users/users.service';
 import { AIOptimizerService } from '../services/ai-optimizer.service';
 import { ResumeBuilderService } from '../services/resume-builder.service';
 import { OptimizeResumeDto } from '../dto/optimize-resume.dto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
+import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 
 /**
  * JobOptimizerController
@@ -37,6 +41,8 @@ export class JobOptimizerController {
         private readonly aiOptimizerService: AIOptimizerService,
         private readonly resumeBuilderService: ResumeBuilderService,
         private readonly usersService: UsersService,
+        @InjectRepository(AgentAssignment)
+        private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
 
     /**
@@ -62,28 +68,12 @@ export class JobOptimizerController {
     @Post('optimize')
     async optimizeResume(@Body() dto: OptimizeResumeDto, @Req() req: any) {
         try {
-            // Extract and validate authenticated user
-            // Validates: Requirement 11.1
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
-
-            // Get user from database
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+            if (!delegation) throw new NotFoundException('User not found');
 
             // Call AI optimizer service to optimize the resume
-            // This will throw specific errors for:
-            // - NotFoundException: Resume not found (Requirement 12.4)
-            // - NotFoundException: Template not found (Requirement 12.3)
-            // - ForbiddenException: Unauthorized access (Requirement 11.2, 11.4)
-            // - InternalServerErrorException: AI service failure (Requirement 12.2)
-            // - GatewayTimeoutException: AI service timeout (Requirement 12.6)
             const optimizationResult = await this.aiOptimizerService.optimizeResume(
-                user.id,
+                delegation.userId,
                 dto,
             );
             const optimizedResume = optimizationResult.resume;
@@ -155,22 +145,15 @@ export class JobOptimizerController {
 
     @Get('optimize/existing/:jobId')
     async findExistingOptimization(@Param('jobId') jobIdParam: string, @Req() req: any) {
-        const clerkUserId = req.user?.sub;
-        if (!clerkUserId) {
-            throw new UnauthorizedException('User not authenticated');
-        }
-
-        const user = await this.usersService.findByClerkId(clerkUserId);
-        if (!user) {
-            throw new NotFoundException('User not found');
-        }
+        const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.read');
+        if (!delegation) throw new NotFoundException('User not found');
 
         const jobId = Number(jobIdParam);
         if (!Number.isFinite(jobId) || jobId <= 0) {
             throw new HttpException('Invalid job id', HttpStatus.BAD_REQUEST);
         }
 
-        const existingResume = await this.aiOptimizerService.findExistingOptimizedResumeForJob(user.id, jobId);
+        const existingResume = await this.aiOptimizerService.findExistingOptimizedResumeForJob(delegation.userId, jobId);
 
         return {
             success: true,

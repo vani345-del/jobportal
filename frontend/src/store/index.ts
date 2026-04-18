@@ -23,9 +23,10 @@ import wizardReducer from './slices/cover-letters/wizardSlice';
 import jobMatchReducer from './slices/jobMatchSlice';
 import referralReducer from './slices/referralSlice';
 import billingReducer from './slices/billingSlice';
-import { adminConsultationReducer } from './slices/admin';
+import { adminConsultationReducer, adminEventsReducer } from './slices/admin';
 import { consultantExpertiseReducer } from './slices/consultant';
 import notificationReducer from './slices/notifications/notificationSlice';
+import delegationReducer from './slices/delegationSlice';
 import { statePersistenceMiddleware, loadState } from './middleware/statePersistenceMiddleware';
 import { setFilters, setPage } from './slices/jobsSlice';
 
@@ -54,8 +55,10 @@ const store = configureStore({
         referrals: referralReducer,
         billing: billingReducer,
         adminConsultation: adminConsultationReducer,
+        adminEvents: adminEventsReducer,
         consultantExpertise: consultantExpertiseReducer,
         notifications: notificationReducer,
+        delegation: delegationReducer,
     },
     middleware: (getDefaultMiddleware) =>
         getDefaultMiddleware({

@@ -343,3 +343,73 @@ export async function uploadProfileRequestResume(file: File): Promise<string> {
 
   return secureUrl;
 }
+
+/**
+ * Uploads a self-marketing file (resume or cover letter) to Cloudinary under
+ * the `self-marketing/` folder as a raw file. Accepts PDF, DOC, and DOCX only.
+ *
+ * @param file     - The selected file
+ * @param fileType - 'resume' | 'cover-letter' (used to build a descriptive public_id)
+ * @returns        - The secure CDN URL of the uploaded file
+ */
+export async function uploadSelfMarketingFile(file: File, fileType: 'resume' | 'cover-letter'): Promise<string> {
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
+  const apiKey = import.meta.env.VITE_CLOUDINARY_API_KEY as string;
+  const apiSecret = import.meta.env.VITE_CLOUDINARY_API_SECRET as string;
+  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string;
+
+  if (!cloudName) throw new Error('Cloudinary is not configured. Set VITE_CLOUDINARY_CLOUD_NAME.');
+
+  const allowedExtensions = new Set(['pdf', 'doc', 'docx']);
+  const allowedMimeTypes = new Set([
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ]);
+
+  const extension = (file.name.split('.').pop() || '').toLowerCase();
+  const isAllowedType = allowedExtensions.has(extension) || allowedMimeTypes.has(file.type);
+  if (!isAllowedType) throw new Error('Only PDF, DOC, and DOCX files are allowed.');
+
+  const folder = 'self-marketing';
+  const uniqueId = `${fileType}-${Date.now()}`;
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('folder', folder);
+  formData.append('public_id', uniqueId);
+
+  if (apiKey && apiSecret) {
+    const timestamp = Math.round(Date.now() / 1000).toString();
+    const paramsToSign = `folder=${folder}&public_id=${uniqueId}&timestamp=${timestamp}`;
+    const encoder = new TextEncoder();
+    const data = encoder.encode(paramsToSign + apiSecret);
+    const hashBuffer = await crypto.subtle.digest('SHA-1', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const signature = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+    formData.append('api_key', apiKey);
+    formData.append('timestamp', timestamp);
+    formData.append('signature', signature);
+  } else if (uploadPreset) {
+    formData.append('upload_preset', uploadPreset);
+  } else {
+    throw new Error('Cloudinary credentials not configured. Set API key/secret or upload preset.');
+  }
+
+  const res = await fetch(
+    `https://api.cloudinary.com/v1_1/${cloudName}/raw/upload`,
+    { method: 'POST', body: formData },
+  );
+
+  if (!res.ok) {
+    const errorBody = await res.text().catch(() => '');
+    console.error('Cloudinary self-marketing upload error:', res.status, errorBody);
+    throw new Error(`Cloudinary upload failed (HTTP ${res.status})`);
+  }
+
+  const uploadJson = await res.json();
+  const uploadedUrl: string = uploadJson.secure_url ?? uploadJson.url;
+  if (!uploadedUrl) throw new Error('No URL returned from Cloudinary');
+
+  return uploadedUrl;
+}

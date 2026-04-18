@@ -3,7 +3,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Calendar,
-  Clock,
   Circle,
   Video,
   RefreshCcw,
@@ -59,25 +58,13 @@ const toLocalDateKey = (date: Date) => {
   return `${year}-${month}-${day}`;
 };
 
-const formatSlotRange = (startIso?: string, endIso?: string) => {
-  const startLabel = startIso
+const formatSlotRange = (startIso?: string) => {
+  return startIso
     ? formatUtcToLocal(startIso, {
         format: "hh:mm A",
         fallback: "",
       })
     : "";
-  const endLabel = endIso
-    ? formatUtcToLocal(endIso, {
-        format: "hh:mm A",
-        fallback: "",
-      })
-    : "";
-
-  if (startLabel && endLabel) {
-    return `${startLabel} - ${endLabel}`;
-  }
-
-  return startLabel || endLabel || "";
 };
 
 const toDownloadableResumeUrl = (url?: string | null) => {
@@ -92,6 +79,7 @@ interface SessionData {
   id: number;
   consultant: {
     consultant: {
+      id?: number;
       first_name: string;
       last_name: string;
       avatar: string;
@@ -111,6 +99,7 @@ interface SessionData {
   resume_url?: string | null;
   consultant_message?: string | null;
   user_admin_request?: string | null;
+  cancelled_by?: number | null;
   rescheduled_reason?: string;
   consultant_id: number;
   has_feedback?: boolean;
@@ -138,6 +127,7 @@ const RescheduleModal = ({
     id: string;
     startTime: Date;
     endTime: Date;
+    isBooked: boolean;
   };
 
   const [loading, setLoading] = useState(false);
@@ -182,6 +172,9 @@ const RescheduleModal = ({
           .map((slot: any, index: number) => {
             const startTime = new Date(slot.start_time);
             const endTime = new Date(slot.end_time);
+            const isBooked = Boolean(
+              slot?.is_booked ?? slot?.booked ?? slot?.is_reserved ?? false,
+            );
 
             if (
               !Number.isFinite(startTime.getTime()) ||
@@ -194,6 +187,7 @@ const RescheduleModal = ({
               id: String(slot.id ?? `${slot.start_time}-${index}`),
               startTime,
               endTime,
+              isBooked,
             } as AvailableSlot;
           })
           .filter((slot: AvailableSlot | null): slot is AvailableSlot => Boolean(slot))
@@ -201,16 +195,23 @@ const RescheduleModal = ({
 
         setAvailableSlots(normalizedSlots);
 
+        const thresholdMs = Date.now() + 2 * 60_000;
         const firstSelectableSlot =
           normalizedSlots.find(
-            (slot) => slot.startTime.getTime() >= Date.now() + 2 * 60_000,
-          ) || normalizedSlots[0] || null;
+            (slot) => slot.startTime.getTime() >= thresholdMs && !slot.isBooked,
+          ) || null;
+
+        const fallbackSlot = normalizedSlots[0] || null;
 
         if (firstSelectableSlot) {
           const dateKey = toLocalDateKey(firstSelectableSlot.startTime);
           setSelectedDateKey(dateKey);
           setSelectedSlotIso(firstSelectableSlot.startTime.toISOString());
           setMonthCursor(new Date(firstSelectableSlot.startTime));
+        } else if (fallbackSlot) {
+          setSelectedDateKey(toLocalDateKey(fallbackSlot.startTime));
+          setSelectedSlotIso('');
+          setMonthCursor(new Date(fallbackSlot.startTime));
         } else {
           setSelectedDateKey('');
           setSelectedSlotIso('');
@@ -277,11 +278,13 @@ const RescheduleModal = ({
             setSelectedDateKey(dateKey);
             const firstSelectableSlot =
               (dateGroups.get(dateKey) || []).find(
-                (slot) => slot.startTime.getTime() >= Date.now() + 2 * 60_000,
-              ) || (dateGroups.get(dateKey) || [])[0];
+                (slot) => slot.startTime.getTime() >= Date.now() + 2 * 60_000 && !slot.isBooked,
+              ) || null;
 
             if (firstSelectableSlot) {
               setSelectedSlotIso(firstSelectableSlot.startTime.toISOString());
+            } else {
+              setSelectedSlotIso('');
             }
           }}
           className={`h-8 w-8 rounded-full text-xs font-semibold transition-colors ${
@@ -426,11 +429,13 @@ const RescheduleModal = ({
                           setSelectedDateKey(dateKey);
                           const firstSelectableSlot =
                             (dateGroups.get(dateKey) || []).find(
-                              (slot) => slot.startTime.getTime() >= Date.now() + 2 * 60_000,
-                            ) || (dateGroups.get(dateKey) || [])[0];
+                              (slot) => slot.startTime.getTime() >= Date.now() + 2 * 60_000 && !slot.isBooked,
+                            ) || null;
 
                           if (firstSelectableSlot) {
                             setSelectedSlotIso(firstSelectableSlot.startTime.toISOString());
+                          } else {
+                            setSelectedSlotIso('');
                           }
                         }}
                         className={`rounded-xl border px-3 py-3 text-left transition-colors ${
@@ -458,22 +463,32 @@ const RescheduleModal = ({
                     const iso = slot.startTime.toISOString();
                     const selected = selectedSlotIso === iso;
                     const isPast = slot.startTime.getTime() < Date.now() + 2 * 60_000;
+                    const isBooked = Boolean(slot.isBooked);
+                    const isDisabled = isPast || isBooked;
+                    const disabledReason = isPast
+                      ? 'Time elapsed'
+                      : isBooked
+                        ? 'Already booked'
+                        : '';
 
                     return (
                       <button
                         key={iso}
                         type="button"
-                        disabled={isPast}
+                        disabled={isDisabled}
                         onClick={() => setSelectedSlotIso(iso)}
+                        title={disabledReason || undefined}
                         className={`rounded-xl px-3 py-3 text-sm font-semibold border transition-colors ${
                           isPast
                             ? 'border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed line-through'
+                            : isBooked
+                              ? 'border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed'
                             : selected
                               ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
                               : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                         }`}
                       >
-                        {formatSlotRange(slot.startTime.toISOString(), slot.endTime.toISOString())}
+                        {formatSlotRange(slot.startTime.toISOString())}
                       </button>
                     );
                   })}
@@ -518,9 +533,11 @@ const RescheduleModal = ({
 
 const CancelModal = ({
   onClose,
+  onReschedule,
   sessionId,
 }: {
   onClose: () => void;
+  onReschedule: () => void;
   sessionId: number;
 }) => {
   const [loading, setLoading] = useState(false);
@@ -643,6 +660,14 @@ const CancelModal = ({
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             Cancel Consultation
+          </button>
+
+          <button
+            onClick={onReschedule}
+            disabled={loading}
+            className="w-full h-12 rounded-[13px] bg-[#0A8F61] text-white text-[16px] font-semibold hover:bg-[#08744f] transition-colors disabled:opacity-60"
+          >
+            Reschedule Consultation
           </button>
 
           <button
@@ -791,23 +816,6 @@ export default function SessionDetails() {
     fallback: '-',
   });
   const scheduledStart = parseUtcTimestamp(session.scheduled_at);
-  const scheduledEndIso = scheduledStart
-    ? scheduledStart.add(session.duration_min, 'minute').toISOString()
-    : undefined;
-  const scheduledStart24h = formatUtcToLocal(session.scheduled_at, {
-    format: 'HH:mm',
-    fallback: '-',
-  });
-  const scheduledEnd24h = scheduledEndIso
-    ? formatUtcToLocal(scheduledEndIso, {
-        format: 'HH:mm',
-        fallback: '',
-      })
-    : '';
-  const scheduledTimeRangeLabel =
-    scheduledStart24h !== '-' && scheduledEnd24h
-      ? `${scheduledStart24h} - ${scheduledEnd24h} (${session.duration_min}m)`
-      : `${scheduledTimeLabel}${session.duration_min ? ` (${session.duration_min}m)` : ''}`;
 
   const platformLabel = session.meeting_link
     ? session.meeting_link.includes('zoom')
@@ -822,7 +830,7 @@ export default function SessionDetails() {
     session.status === ConsultationStatus.RESCHEDULED;
 
   const formatCountdown = (milliseconds: number) => {
-    if (milliseconds <= 0) return '00:00';
+    if (milliseconds <= 0) return '0s';
 
     const totalSeconds = Math.floor(milliseconds / 1000);
     const hours = Math.floor(totalSeconds / 3600);
@@ -830,10 +838,14 @@ export default function SessionDetails() {
     const seconds = totalSeconds % 60;
 
     if (hours > 0) {
-      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+      return `${hours}h ${minutes}m ${seconds}s`;
     }
 
-    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    if (minutes > 0) {
+      return `${minutes}m ${seconds}s`;
+    }
+
+    return `${seconds}s`;
   };
 
   const msUntilStart = scheduledStart ? scheduledStart.valueOf() - currentTime : 0;
@@ -841,11 +853,11 @@ export default function SessionDetails() {
 
   const startsInLabel = isActionableStatus && msUntilStart > 0
     ? formatCountdown(msUntilStart)
-    : '00:00';
+    : '0s';
 
   const autoConnectLabel = isActionableStatus && msUntilStart > 0
     ? `Auto-connect: ${formatCountdown(msUntilAutoConnect)}`
-    : 'Auto-connect: --:--';
+    : 'Auto-connect: --';
 
   const hostStatusPillClass =
     session.status === ConsultationStatus.CANCELLED
@@ -854,6 +866,14 @@ export default function SessionDetails() {
           session.status === ConsultationStatus.RESCHEDULE_REQUESTED
         ? 'bg-amber-100 text-amber-700'
         : 'bg-[#E6F7ED] text-[#0A8F61]';
+
+  const consultantUserId = Number(session.consultant?.consultant?.id || 0);
+  const cancelledBy = Number(session.cancelled_by || 0);
+  const consultantRequestedCancellation =
+    session.status === ConsultationStatus.REFUND_REQUESTED &&
+    consultantUserId > 0 &&
+    cancelledBy > 0 &&
+    consultantUserId === cancelledBy;
 
   const savedUserNote = session.notes_from_user?.trim() || '';
   const noteIsDirty = userNoteText.trim() !== savedUserNote;
@@ -910,8 +930,10 @@ export default function SessionDetails() {
 
               <div className="rounded-[16px] border border-[#EBECE6] border-t-[3px] border-t-[#0AA26F] bg-white px-5 py-6 text-center shadow-[0_2px_0_rgba(15,23,42,0.03)]">
                 <p className="text-[10px] font-extrabold tracking-[0.16em] uppercase text-[#6E7168]">Starts In</p>
-                <p className="mt-2 text-[44px] leading-none font-extrabold text-[#0A8F61]">{startsInLabel}</p>
-                <p className="mt-2 text-[11px] text-[#7A7E75]">{autoConnectLabel}</p>
+                <p className="mt-2 text-[44px] leading-none font-extrabold text-[#0A8F61] tabular-nums min-h-[48px]">
+                  <span className="inline-block min-w-[170px]">{startsInLabel}</span>
+                </p>
+                <p className="mt-2 text-[11px] text-[#7A7E75] tabular-nums">{autoConnectLabel}</p>
               </div>
             </div>
 
@@ -1067,16 +1089,6 @@ export default function SessionDetails() {
 
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-[10px] border border-[#E9ECE3] bg-[#FAFBF8] flex items-center justify-center">
-                    <Clock className="w-4 h-4 text-[#0A8F61]" />
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-[#787C72]">Time</p>
-                    <p className="text-sm font-bold text-[#1F211D]">{scheduledTimeRangeLabel}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-[10px] border border-[#E9ECE3] bg-[#FAFBF8] flex items-center justify-center">
                     <Video className="w-4 h-4 text-[#0A8F61]" />
                   </div>
                   <div>
@@ -1153,7 +1165,9 @@ export default function SessionDetails() {
               {session.status === ConsultationStatus.REFUND_REQUESTED && (
                 <div className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-semibold text-amber-700">
                   <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                  Refund request submitted. Admin review in 1-2 days.
+                  {consultantRequestedCancellation
+                    ? 'Consultant requested session cancellation. Admin review is pending and your refund will be processed soon.'
+                    : 'Refund request submitted. Admin review in 1-2 days.'}
                 </div>
               )}
 
@@ -1201,6 +1215,7 @@ export default function SessionDetails() {
       {activeModal === "cancel" && (
         <CancelModal
           onClose={() => setActiveModal("none")}
+          onReschedule={() => setActiveModal("reschedule")}
           sessionId={session.id}
         />
       )}

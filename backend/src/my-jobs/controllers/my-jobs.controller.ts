@@ -13,11 +13,15 @@ import {
     HttpStatus,
     ParseIntPipe,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { MyJobsService } from '../services/my-jobs.service';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
 import { UpdateJobStatusDto } from '../dto/update-job-status.dto';
 import { TabFilter } from '../dto/job-filters.dto';
 import { UsersService } from '../../users/users.service';
+import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
+import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 
 @Controller('my-jobs')
 @UseGuards(ClerkAuthGuard)
@@ -25,6 +29,8 @@ export class MyJobsController {
     constructor(
         private readonly myJobsService: MyJobsService,
         private readonly usersService: UsersService,
+        @InjectRepository(AgentAssignment)
+        private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
 
     /**
@@ -34,48 +40,15 @@ export class MyJobsController {
     @Get()
     async getJobs(@Query('tab') tab?: TabFilter, @Req() req?: any) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.read');
+            if (!delegation) {
+                return { success: true, data: [], count: 0 };
             }
-
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                // New user — return empty list instead of 404
-                return {
-                    success: true,
-                    data: [],
-                    count: 0,
-                };
-            }
-
-            const jobs = await this.myJobsService.getJobs(user.id, tab);
-
-            return {
-                success: true,
-                data: jobs,
-                count: jobs.length,
-            };
+            const jobs = await this.myJobsService.getJobs(delegation.userId, tab);
+            return { success: true, data: jobs, count: jobs.length };
         } catch (error) {
-            if (error instanceof HttpException) {
-                throw error;
-            }
-            throw new HttpException(
-                {
-                    success: false,
-                    message: 'Failed to fetch jobs',
-                    error: error.message,
-                },
-                HttpStatus.INTERNAL_SERVER_ERROR,
-            );
+            if (error instanceof HttpException) throw error;
+            throw new HttpException({ success: false, message: 'Failed to fetch jobs', error: error.message }, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
@@ -86,22 +59,8 @@ export class MyJobsController {
     @Get('summary')
     async getSummary(@Req() req?: any) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                // New user — return empty summary instead of 404
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.read');
+            if (!delegation) {
                 return {
                     success: true,
                     data: {
@@ -115,25 +74,11 @@ export class MyJobsController {
                     },
                 };
             }
-
-            const summary = await this.myJobsService.getSummary(user.id);
-
-            return {
-                success: true,
-                data: summary,
-            };
+            const summary = await this.myJobsService.getSummary(delegation.userId);
+            return { success: true, data: summary };
         } catch (error) {
-            if (error instanceof HttpException) {
-                throw error;
-            }
-            throw new HttpException(
-                {
-                    success: false,
-                    message: 'Failed to fetch summary',
-                    error: error.message,
-                },
-                HttpStatus.INTERNAL_SERVER_ERROR,
-            );
+            if (error instanceof HttpException) throw error;
+            throw new HttpException({ success: false, message: 'Failed to fetch summary', error: error.message }, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
@@ -144,15 +89,9 @@ export class MyJobsController {
     @Patch(':id/viewed')
     async markViewed(@Param('id', ParseIntPipe) id: number, @Req() req?: any) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException({ success: false, message: 'User not authenticated' }, HttpStatus.UNAUTHORIZED);
-            }
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
-            }
-            await this.myJobsService.markViewed(user.id, id);
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.write');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+            await this.myJobsService.markViewed(delegation.userId, id);
             return { success: true, message: 'Job marked as viewed' };
         } catch (error) {
             if (error instanceof HttpException) throw error;
@@ -171,53 +110,13 @@ export class MyJobsController {
         @Req() req?: any,
     ) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
-
-            const job = await this.myJobsService.updateStatus(
-                user.id,
-                id,
-                updateStatusDto.status,
-            );
-
-            return {
-                success: true,
-                message: 'Job status updated successfully',
-                data: job,
-            };
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.write');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+            const job = await this.myJobsService.updateStatus(delegation.userId, id, updateStatusDto.status);
+            return { success: true, message: 'Job status updated successfully', data: job };
         } catch (error) {
-            if (error instanceof HttpException) {
-                throw error;
-            }
-            throw new HttpException(
-                {
-                    success: false,
-                    message: 'Failed to update job status',
-                    error: error.message,
-                },
-                HttpStatus.INTERNAL_SERVER_ERROR,
-            );
+            if (error instanceof HttpException) throw error;
+            throw new HttpException({ success: false, message: 'Failed to update job status', error: error.message }, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
@@ -228,47 +127,13 @@ export class MyJobsController {
     @Post('ensure')
     async ensureTracking(@Body('jobId') jobId: number, @Req() req?: any) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
-
-            const job = await this.myJobsService.ensureTracking(user.id, jobId);
-
-            return {
-                success: true,
-                message: 'Job tracked successfully',
-                data: job,
-            };
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.write');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+            const job = await this.myJobsService.ensureTracking(delegation.userId, jobId, delegation.agentId);
+            return { success: true, message: 'Job tracked successfully', data: job };
         } catch (error) {
-            if (error instanceof HttpException) {
-                throw error;
-            }
-            throw new HttpException(
-                {
-                    success: false,
-                    message: 'Failed to ensure job tracking',
-                    error: error.message,
-                },
-                HttpStatus.INTERNAL_SERVER_ERROR,
-            );
+            if (error instanceof HttpException) throw error;
+            throw new HttpException({ success: false, message: 'Failed to ensure job tracking', error: error.message }, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
@@ -279,49 +144,13 @@ export class MyJobsController {
     @Post()
     async createTracking(@Body('jobId') jobId: number, @Req() req?: any) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
-
-            const job = await this.myJobsService.createTracking(user.id, jobId);
-
-            return {
-                success: true,
-                message: 'Job saved successfully',
-                data: job,
-            };
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.write');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+            const job = await this.myJobsService.createTracking(delegation.userId, jobId, delegation.agentId);
+            return { success: true, message: 'Job saved successfully', data: job };
         } catch (error) {
-            if (error instanceof HttpException) {
-                throw error;
-            }
-            throw new HttpException(
-                {
-                    success: false,
-                    message: 'Failed to save job',
-                    error: error.message,
-                },
-                HttpStatus.INTERNAL_SERVER_ERROR,
-            );
+            if (error instanceof HttpException) throw error;
+            throw new HttpException({ success: false, message: 'Failed to save job', error: error.message }, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
@@ -332,48 +161,13 @@ export class MyJobsController {
     @Delete(':id')
     async deleteTracking(@Param('id', ParseIntPipe) id: number, @Req() req?: any) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
-
-            await this.myJobsService.deleteTracking(user.id, id);
-
-            return {
-                success: true,
-                message: 'Job removed from tracking',
-            };
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.write');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+            await this.myJobsService.deleteTracking(delegation.userId, id);
+            return { success: true, message: 'Job removed from tracking' };
         } catch (error) {
-            if (error instanceof HttpException) {
-                throw error;
-            }
-            throw new HttpException(
-                {
-                    success: false,
-                    message: 'Failed to remove job',
-                    error: error.message,
-                },
-                HttpStatus.INTERNAL_SERVER_ERROR,
-            );
+            if (error instanceof HttpException) throw error;
+            throw new HttpException({ success: false, message: 'Failed to remove job', error: error.message }, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
@@ -384,48 +178,13 @@ export class MyJobsController {
     @Get(':id')
     async getJobById(@Param('id', ParseIntPipe) id: number, @Req() req?: any) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
-
-            const job = await this.myJobsService.getJobById(user.id, id);
-
-            return {
-                success: true,
-                data: job,
-            };
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.read');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+            const job = await this.myJobsService.getJobById(delegation.userId, id);
+            return { success: true, data: job };
         } catch (error) {
-            if (error instanceof HttpException) {
-                throw error;
-            }
-            throw new HttpException(
-                {
-                    success: false,
-                    message: 'Failed to fetch job',
-                    error: error.message,
-                },
-                HttpStatus.INTERNAL_SERVER_ERROR,
-            );
+            if (error instanceof HttpException) throw error;
+            throw new HttpException({ success: false, message: 'Failed to fetch job', error: error.message }, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 }

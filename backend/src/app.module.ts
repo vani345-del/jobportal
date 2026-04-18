@@ -30,7 +30,9 @@ import { AdminModule } from './admin/admin.module';
 import { ConsultationModule } from './consultation/consultation.module';
 import { GoogleCalendarModule } from './google-calendar/google-calendar.module';
 import { NotificationModule } from './notifications/notification.module';
+import { EventsModule } from './events/events.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { SelfMarketingModule } from './self-marketing/self-marketing.module';
 
 const isJobQueueEnabled =
   process.env.ENABLE_SCHEDULER === 'true' &&
@@ -72,8 +74,10 @@ const isJobQueueEnabled =
     ReportJobModule,
     AdminModule,
     ConsultationModule,
+    EventsModule,
     GoogleCalendarModule,
     NotificationModule,
+    SelfMarketingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

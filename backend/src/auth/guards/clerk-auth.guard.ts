@@ -18,11 +18,13 @@ export class ClerkAuthGuard implements CanActivate {
     const configuredClockSkewInSeconds = Number(
       this.configService.get<string>('CLERK_JWT_CLOCK_SKEW_SECONDS'),
     );
+    const fallbackClockSkewInSeconds = 300;
     const safeClockSkewInSeconds =
       Number.isFinite(configuredClockSkewInSeconds) &&
-      configuredClockSkewInSeconds >= 0
+      configuredClockSkewInSeconds >= 0 &&
+      configuredClockSkewInSeconds <= 900
         ? configuredClockSkewInSeconds
-        : 10;
+        : fallbackClockSkewInSeconds;
     this.clockSkewInMs = safeClockSkewInSeconds * 1000;
 
     this.clerkClient = createClerkClient({

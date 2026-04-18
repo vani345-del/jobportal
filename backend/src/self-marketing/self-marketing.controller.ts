@@ -1,0 +1,214 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
+import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { DelegationGuard, RequireScope } from './delegation.guard';
+import { SelfMarketingService } from './self-marketing.service';
+import { CreateSelfMarketingOrderDto } from './dto/create-self-marketing-order.dto';
+import { AssignAgentDto } from './dto/assign-agent.dto';
+import { CreateApplicationDto } from './dto/create-application.dto';
+import { UsersService } from '../users/users.service';
+
+@Controller()
+export class SelfMarketingController {
+  constructor(
+    private readonly smService: SelfMarketingService,
+    private readonly usersService: UsersService,
+  ) {}
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // USER ROUTES
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /** Create Stripe payment order (returns redirect URL / clientSecret) */
+  @Post('self-marketing/create-order')
+  @UseGuards(ClerkAuthGuard)
+  async createOrder(@Req() req: any) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    const origin = req.headers.origin;
+    return this.smService.createPaymentOrder(user.id, origin);
+  }
+
+  /** Called after successful Stripe redirect — records the request */
+  @Post('self-marketing/verify-payment')
+  @UseGuards(ClerkAuthGuard)
+  async verifyPayment(
+    @Req() req: any,
+    @Body() dto: CreateSelfMarketingOrderDto,
+  ) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.smService.verifyPaymentAndCreateRequest(user.id, dto);
+  }
+
+  /** Get authenticated user's latest self-marketing request */
+  @Get('self-marketing/my-request')
+  @UseGuards(ClerkAuthGuard)
+  async getMyRequest(@Req() req: any) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.smService.getMyRequest(user.id);
+  }
+
+  /** Analytics page — only available after agent is assigned */
+  @Get('self-marketing/analytics')
+  @UseGuards(ClerkAuthGuard)
+  async getAnalytics(@Req() req: any) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.smService.getAnalytics(user.id);
+  }
+
+  /** User's own application ledger */
+  @Get('self-marketing/applications')
+  @UseGuards(ClerkAuthGuard)
+  async getMyApplications(
+    @Req() req: any,
+    @Query('page') page = '1',
+    @Query('limit') limit = '15',
+    @Query('status') status?: string,
+  ) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.smService.getMyApplications(
+      user.id,
+      parseInt(page, 10),
+      parseInt(limit, 10),
+      status,
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // ADMIN ROUTES
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /** Pending / assigned queue */
+  @Get('admin/self-marketing/queue')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async getQueue(
+    @Query('status') status?: string,
+    @Query('page') page = '1',
+    @Query('limit') limit = '15',
+  ) {
+    return this.smService.getAdminQueue(
+      status,
+      parseInt(page, 10),
+      parseInt(limit, 10),
+    );
+  }
+
+  /** List of users eligible to be agents + their capacity */
+  @Get('admin/self-marketing/agents')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async getAgentList(@Query('specialty') specialty?: string) {
+    return this.smService.getAgentList(specialty);
+  }
+
+  /** Dashboard stats card */
+  @Get('admin/self-marketing/stats')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async getStats() {
+    return this.smService.getAdminStats();
+  }
+
+  /** Assign an agent to a pending request */
+  @Post('admin/self-marketing/assign-agent')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async assignAgent(@Req() req: any, @Body() dto: AssignAgentDto) {
+    const admin = await this.usersService.findByClerkId(req.user.sub);
+    if (!admin) throw new UnauthorizedException('Admin user not found');
+    return this.smService.assignAgent(admin.id, dto);
+  }
+
+  /** Revoke an active assignment */
+  @Patch('admin/self-marketing/assignments/:id/revoke')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async revokeAssignment(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: any,
+  ) {
+    const admin = await this.usersService.findByClerkId(req.user.sub);
+    if (!admin) throw new UnauthorizedException('Admin user not found');
+    return this.smService.revokeAssignment(id, admin.id);
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // AGENT ROUTES  (DelegationGuard validates assignment + scope per endpoint)
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /** Agent: list all assigned users */
+  @Get('agent/my-users')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('agent')
+  async getMyUsers(@Req() req: any) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.smService.getAgentAssignedUsers(user.id);
+  }
+
+  /**
+   * Agent: Safe (non-sensitive) profile of an assigned user.
+   * Never returns email, phone, bank/referral data.
+   */
+  @Get('agent/users/:userId/profile')
+  @UseGuards(ClerkAuthGuard, DelegationGuard)
+  @RequireScope('profile.read')
+  async getUserProfile(@Param('userId', ParseIntPipe) _userId: number, @Req() req: any) {
+    return this.smService.getSafeUserProfile(req.delegation.userId);
+  }
+
+  /** Agent: Get applications submitted for an assigned user */
+  @Get('agent/users/:userId/applications')
+  @UseGuards(ClerkAuthGuard, DelegationGuard)
+  @RequireScope('jobs.read')
+  async getUserApplications(
+    @Param('userId', ParseIntPipe) _userId: number,
+    @Req() req: any,
+    @Query('page') page = '1',
+    @Query('limit') limit = '15',
+  ) {
+    return this.smService.getApplicationsForUser(
+      req.delegation.userId,
+      req.delegation.agentId,
+      parseInt(page, 10),
+      parseInt(limit, 10),
+    );
+  }
+
+  /**
+   * Agent: Submit a job application on behalf of the assigned user.
+   * acted_by_agent_id is always set automatically — full audit trail.
+   */
+  @Post('agent/users/:userId/applications')
+  @UseGuards(ClerkAuthGuard, DelegationGuard)
+  @RequireScope('applications.write')
+  async addApplication(
+    @Param('userId', ParseIntPipe) _userId: number,
+    @Body() dto: CreateApplicationDto,
+    @Req() req: any,
+  ) {
+    return this.smService.addApplicationForUser(
+      req.delegation.userId,
+      req.delegation.agentId,
+      dto,
+    );
+  }
+}

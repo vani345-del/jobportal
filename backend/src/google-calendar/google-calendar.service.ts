@@ -18,8 +18,138 @@ export class GoogleCalendarService {
   private static readonly MEETING_MODE_KEY = 'CONSULTATION_MEETING_MODE';
   private static readonly ADMIN_ATTENDEE_EMAIL_KEY =
     'CONSULTATION_ADMIN_ATTENDEE_EMAIL';
+  private static readonly ADMIN_TOKEN_STATUS_KEY =
+    'CONSULTATION_ADMIN_GOOGLE_TOKEN_STATUS';
+  private static readonly ADMIN_TOKEN_LAST_ERROR_KEY =
+    'CONSULTATION_ADMIN_GOOGLE_TOKEN_LAST_ERROR';
+  private static readonly ADMIN_TOKEN_LAST_ERROR_AT_KEY =
+    'CONSULTATION_ADMIN_GOOGLE_TOKEN_LAST_ERROR_AT';
 
   constructor(private readonly dataSource: DataSource) {}
+
+  private async markAdminTokenState(
+    state: 'connected' | 'invalid' | 'disconnected' | 'missing',
+    errorMessage?: string | null,
+  ): Promise<void> {
+    const normalizedError = (errorMessage || '').trim() || null;
+    const updates: Promise<void>[] = [
+      this.setConfigValue(
+        GoogleCalendarService.ADMIN_TOKEN_STATUS_KEY,
+        state,
+        'Admin Google Calendar token status for consultation meeting link generation.',
+      ),
+    ];
+
+    if (normalizedError) {
+      updates.push(
+        this.setConfigValue(
+          GoogleCalendarService.ADMIN_TOKEN_LAST_ERROR_KEY,
+          normalizedError.slice(0, 1000),
+          'Last admin Google Calendar token failure message.',
+        ),
+      );
+      updates.push(
+        this.setConfigValue(
+          GoogleCalendarService.ADMIN_TOKEN_LAST_ERROR_AT_KEY,
+          new Date().toISOString(),
+          'Timestamp of last admin Google Calendar token failure.',
+        ),
+      );
+    } else {
+      updates.push(
+        this.setConfigValue(
+          GoogleCalendarService.ADMIN_TOKEN_LAST_ERROR_KEY,
+          null,
+        ),
+      );
+      updates.push(
+        this.setConfigValue(
+          GoogleCalendarService.ADMIN_TOKEN_LAST_ERROR_AT_KEY,
+          null,
+        ),
+      );
+    }
+
+    await Promise.all(updates);
+  }
+
+  async getAdminConnectionStatusDetails(): Promise<{
+    connected: boolean;
+    state: 'connected' | 'invalid' | 'disconnected' | 'missing';
+    needsReconnect: boolean;
+    lastError: string | null;
+    lastErrorAt: string | null;
+  }> {
+    const connected = Boolean(await this.getAdminRefreshToken());
+    const rawState = String(
+      (await this.getConfigValue(GoogleCalendarService.ADMIN_TOKEN_STATUS_KEY)) ||
+        (connected ? 'connected' : 'missing'),
+    )
+      .trim()
+      .toLowerCase();
+
+    const state: 'connected' | 'invalid' | 'disconnected' | 'missing' =
+      rawState === 'invalid' ||
+      rawState === 'disconnected' ||
+      rawState === 'missing'
+        ? rawState
+        : connected
+          ? 'connected'
+          : 'missing';
+
+    const lastError = await this.getConfigValue(
+      GoogleCalendarService.ADMIN_TOKEN_LAST_ERROR_KEY,
+    );
+    const lastErrorAt = await this.getConfigValue(
+      GoogleCalendarService.ADMIN_TOKEN_LAST_ERROR_AT_KEY,
+    );
+
+    return {
+      connected,
+      state,
+      needsReconnect: state === 'invalid' || state === 'missing',
+      lastError,
+      lastErrorAt,
+    };
+  }
+
+  private isInvalidRefreshTokenError(err: any): boolean {
+    const status = Number(
+      err?.status ?? err?.code ?? err?.response?.status ?? 0,
+    );
+    const apiError = String(err?.response?.data?.error || '')
+      .trim()
+      .toLowerCase();
+    const message = String(err?.message || '').toLowerCase();
+
+    return (
+      status === 401 ||
+      apiError === 'invalid_grant' ||
+      message.includes('invalid_grant') ||
+      message.includes('token has been expired or revoked')
+    );
+  }
+
+  private async clearRefreshTokenForSource(
+    source: 'admin' | 'consultant',
+    consultantUserId: number,
+    reason?: string,
+  ): Promise<void> {
+    if (source === 'admin') {
+      await this.setAdminRefreshToken(null);
+      await this.markAdminTokenState('invalid', reason || 'invalid_grant');
+      return;
+    }
+
+    await this.dataSource.query(
+      `
+      UPDATE cp.consultant_profiles
+      SET google_refresh_token = NULL, updated_on = NOW()
+      WHERE consultant_id = $1
+      `,
+      [consultantUserId],
+    );
+  }
 
   private async getConfigValue(key: string): Promise<string | null> {
     const env = process.env[key];
@@ -38,6 +168,14 @@ export class GoogleCalendarService {
     value: string | null,
     description?: string,
   ): Promise<void> {
+    if (value === null) {
+      await this.dataSource.query(
+        `DELETE FROM md.config_keys WHERE key = $1`,
+        [key],
+      );
+      return;
+    }
+
     await this.dataSource.query(
       `
       INSERT INTO md.config_keys (key, value, description, created_on, updated_on)
@@ -52,7 +190,7 @@ export class GoogleCalendarService {
   private async getMeetingMode(): Promise<MeetingMode> {
     const configured = (
       (await this.getConfigValue(GoogleCalendarService.MEETING_MODE_KEY)) ||
-      'consultant'
+      'admin'
     )
       .trim()
       .toLowerCase();
@@ -292,6 +430,7 @@ export class GoogleCalendarService {
     }
 
     await this.setAdminRefreshToken(tokens.refresh_token);
+    await this.markAdminTokenState('connected');
   }
 
   async disconnectGoogleCalendar(consultantUserId: number): Promise<void> {
@@ -348,6 +487,7 @@ export class GoogleCalendarService {
     }
 
     await this.setAdminRefreshToken(null);
+    await this.markAdminTokenState('disconnected');
   }
 
   async isGoogleConnected(consultantUserId: number): Promise<boolean> {
@@ -488,14 +628,18 @@ export class GoogleCalendarService {
     const tokenAttempts:
       Array<{ source: 'admin' | 'consultant'; token: string | null }> =
       meetingMode === 'admin'
-        ? [
-            { source: 'admin', token: adminRefreshToken },
-            { source: 'consultant', token: consultantRefreshToken },
-          ]
+        ? [{ source: 'admin', token: adminRefreshToken }]
         : [
             { source: 'consultant', token: consultantRefreshToken },
             { source: 'admin', token: adminRefreshToken },
           ];
+
+    if (meetingMode === 'admin' && !adminRefreshToken) {
+      this.logger.warn(
+        `Admin meeting mode is enabled but admin Google token is missing for booking #${params.bookingId}.`,
+      );
+      await this.markAdminTokenState('missing', 'Admin Google token is missing. Please reconnect.');
+    }
 
     for (const attempt of tokenAttempts) {
       if (!attempt.token) {
@@ -512,19 +656,15 @@ export class GoogleCalendarService {
           `Failed to create ${attempt.source}-owned Google Calendar event for booking #${params.bookingId}: ${err?.message}`,
         );
 
-        if (err?.code === 401 || err?.status === 401) {
-          if (attempt.source === 'admin') {
-            await this.setAdminRefreshToken(null);
-          } else {
-            await this.dataSource.query(
-              `
-              UPDATE cp.consultant_profiles
-              SET google_refresh_token = NULL, updated_on = NOW()
-              WHERE consultant_id = $1
-              `,
-              [params.consultantUserId],
-            );
-          }
+        if (this.isInvalidRefreshTokenError(err)) {
+          await this.clearRefreshTokenForSource(
+            attempt.source,
+            params.consultantUserId,
+            err?.message,
+          );
+          this.logger.warn(
+            `${attempt.source} Google refresh token became invalid while creating booking #${params.bookingId}; token cleared and re-auth is required.`,
+          );
         }
       }
     }
@@ -601,10 +741,7 @@ export class GoogleCalendarService {
 
     const tokenAttempts: Array<{ source: 'admin' | 'consultant'; token: string | null }> =
       meetingMode === 'admin'
-        ? [
-            { source: 'admin', token: adminRefreshToken },
-            { source: 'consultant', token: consultantRefreshToken },
-          ]
+        ? [{ source: 'admin', token: adminRefreshToken }]
         : [
             { source: 'consultant', token: consultantRefreshToken },
             { source: 'admin', token: adminRefreshToken },
@@ -626,15 +763,15 @@ export class GoogleCalendarService {
           `Failed to update Google Calendar event ${params.eventId} via ${attempt.source} token: ${err?.message}`,
         );
 
-        if (err?.code === 401 || err?.status === 401) {
-          if (attempt.source === 'admin') {
-            await this.setAdminRefreshToken(null);
-          } else {
-            await this.dataSource.query(
-              `UPDATE cp.consultant_profiles SET google_refresh_token = NULL, updated_on = NOW() WHERE consultant_id = $1`,
-              [params.consultantUserId],
-            );
-          }
+        if (this.isInvalidRefreshTokenError(err)) {
+          await this.clearRefreshTokenForSource(
+            attempt.source,
+            params.consultantUserId,
+            err?.message,
+          );
+          this.logger.warn(
+            `${attempt.source} Google refresh token became invalid while updating event ${params.eventId}; token cleared and re-auth is required.`,
+          );
         }
       }
     }
@@ -656,10 +793,7 @@ export class GoogleCalendarService {
 
     const tokenAttempts: Array<{ source: 'admin' | 'consultant'; token: string | null }> =
       meetingMode === 'admin'
-        ? [
-            { source: 'admin', token: adminRefreshToken },
-            { source: 'consultant', token: consultantRefreshToken },
-          ]
+        ? [{ source: 'admin', token: adminRefreshToken }]
         : [
             { source: 'consultant', token: consultantRefreshToken },
             { source: 'admin', token: adminRefreshToken },
@@ -689,15 +823,15 @@ export class GoogleCalendarService {
           `Failed to delete Google Calendar event ${params.eventId} via ${attempt.source} token: ${err?.message}`,
         );
 
-        if (err?.code === 401 || err?.status === 401) {
-          if (attempt.source === 'admin') {
-            await this.setAdminRefreshToken(null);
-          } else {
-            await this.dataSource.query(
-              `UPDATE cp.consultant_profiles SET google_refresh_token = NULL, updated_on = NOW() WHERE consultant_id = $1`,
-              [params.consultantUserId],
-            );
-          }
+        if (this.isInvalidRefreshTokenError(err)) {
+          await this.clearRefreshTokenForSource(
+            attempt.source,
+            params.consultantUserId,
+            err?.message,
+          );
+          this.logger.warn(
+            `${attempt.source} Google refresh token became invalid while deleting event ${params.eventId}; token cleared and re-auth is required.`,
+          );
         }
       }
     }

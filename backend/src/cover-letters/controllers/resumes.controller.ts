@@ -21,6 +21,8 @@ import { Resume } from '../../profile/entities/resume.entity';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
 import { UsersService } from '../../users/users.service';
 import { ResumeParserService } from '../services/resume-parser.service';
+import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
+import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 
 @Controller('cover-letters/resumes')
 @UseGuards(ClerkAuthGuard)
@@ -32,6 +34,8 @@ export class ResumesController {
         private resumeRepo: Repository<Resume>,
         private usersService: UsersService,
         private resumeParserService: ResumeParserService,
+        @InjectRepository(AgentAssignment)
+        private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
 
     /**
@@ -43,39 +47,19 @@ export class ResumesController {
         try {
             this.logger.log('Getting resumes for user');
 
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                this.logger.warn('No clerk user ID found in request');
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.read');
+            if (!delegation) {
                 throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            this.logger.log(`Looking up user with clerk ID: ${clerkUserId}`);
-
-            // Get internal user ID - use lightweight query
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                this.logger.warn(`User not found for clerk ID: ${clerkUserId}`);
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
+                    { success: false, message: 'User not found' },
                     HttpStatus.NOT_FOUND,
                 );
             }
 
-            this.logger.log(`Found user ${user.id}, fetching resumes`);
+            this.logger.log(`Fetching resumes for user ${delegation.userId}`);
 
             const resumes = await this.resumeRepo.find({
                 where: {
-                    user_id: user.id,
+                    user_id: delegation.userId,
                     is_version: false,
                 },
                 select: [
@@ -106,7 +90,7 @@ export class ResumesController {
                 return Boolean(resume.is_default) && Number(resume.completeness_percent || 0) >= 90;
             });
 
-            this.logger.log(`Found ${visibleResumes.length} visible resumes for user ${user.id}`);
+            this.logger.log(`Found ${visibleResumes.length} visible resumes for user ${delegation.userId}`);
 
             return {
                 success: true,
@@ -152,26 +136,10 @@ export class ResumesController {
         @Req() req: any,
     ) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.write');
+            if (!delegation) {
                 throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            // Get internal user ID - use lightweight query
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
+                    { success: false, message: 'User not found' },
                     HttpStatus.NOT_FOUND,
                 );
             }
@@ -215,7 +183,7 @@ export class ResumesController {
 
             // Create resume record
             const resume = this.resumeRepo.create({
-                user_id: user.id,
+                user_id: delegation.userId,
                 headline: file.originalname.replace(/\.[^/.]+$/, ''), // Remove extension
                 is_manual: true,
                 status: 'saved',
@@ -277,33 +245,17 @@ export class ResumesController {
                 throw new BadRequestException('Invalid resume ID');
             }
 
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.write');
+            if (!delegation) {
                 throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            // Get internal user ID - use lightweight query
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
+                    { success: false, message: 'User not found' },
                     HttpStatus.NOT_FOUND,
                 );
             }
 
             // Find resume and verify ownership
             const resume = await this.resumeRepo.findOne({
-                where: { id: resumeId, user_id: user.id },
+                where: { id: resumeId, user_id: delegation.userId },
             });
 
             if (!resume) {

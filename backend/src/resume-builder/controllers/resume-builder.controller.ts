@@ -28,6 +28,10 @@ import { SwitchTemplateDto } from '../dto/switch-template.dto';
 import { ResumeListItemDto } from '../dto/resume-list-item.dto';
 import { CreateVersionDto } from '../dto/create-version.dto';
 import { UpdateVersionDto } from '../dto/update-version.dto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
+import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 
 function normalizePreviewText(value?: string | null, maxLength = 280): string {
     const cleaned = (value || '')
@@ -96,6 +100,8 @@ export class ResumeBuilderController {
     constructor(
         private readonly resumeBuilderService: ResumeBuilderService,
         private readonly usersService: UsersService,
+        @InjectRepository(AgentAssignment)
+        private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
 
     /**
@@ -105,17 +111,10 @@ export class ResumeBuilderController {
     @Post()
     async createResume(@Body() dto: CreateResumeDto, @Req() req: any) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-
-            const resume = await this.resumeBuilderService.createResume(user.id, dto);
+            const resume = await this.resumeBuilderService.createResume(delegation.userId, dto);
 
             return {
                 success: true,
@@ -145,21 +144,10 @@ export class ResumeBuilderController {
     @Get()
     async getUserResumes(@Req() req: any) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.read');
+            if (!delegation) return { success: true, data: [] };
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                // New user — return empty list instead of 404
-                return {
-                    success: true,
-                    data: [],
-                };
-            }
-
-            const resumes = await this.resumeBuilderService.getUserResumes(user.id);
+            const resumes = await this.resumeBuilderService.getUserResumes(delegation.userId);
 
             return {
                 success: true,
@@ -201,17 +189,10 @@ export class ResumeBuilderController {
     @Get('list')
     async getResumesList(@Req() req: any) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.read');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-
-            const resumes = await this.resumeBuilderService.getUserResumesForSelection(user.id);
+            const resumes = await this.resumeBuilderService.getUserResumesForSelection(delegation.userId);
             return { success: true, data: resumes };
         } catch (error) {
             if (error instanceof HttpException) {
@@ -231,17 +212,10 @@ export class ResumeBuilderController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.read');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-
-            const resume = await this.resumeBuilderService.getResumeById(user.id, id);
+            const resume = await this.resumeBuilderService.getResumeById(delegation.userId, id);
 
             return {
                 success: true,
@@ -290,17 +264,10 @@ export class ResumeBuilderController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-
-            const resume = await this.resumeBuilderService.updateResume(user.id, id, dto);
+            const resume = await this.resumeBuilderService.updateResume(delegation.userId, id, dto);
 
             return {
                 success: true,
@@ -358,15 +325,8 @@ export class ResumeBuilderController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
-
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+            if (!delegation) throw new NotFoundException('User not found');
 
             const normalized = (status || '').trim().toLowerCase();
             const allowed = new Set(['draft', 'downloaded', 'completed']);
@@ -374,7 +334,7 @@ export class ResumeBuilderController {
                 throw new BadRequestException('Invalid status value');
             }
 
-            await this.resumeBuilderService.updateResumeStatus(user.id, id, normalized);
+            await this.resumeBuilderService.updateResumeStatus(delegation.userId, id, normalized);
 
             return {
                 success: true,
@@ -399,17 +359,10 @@ export class ResumeBuilderController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-
-            const resume = await this.resumeBuilderService.setDefaultResume(user.id, id);
+            const resume = await this.resumeBuilderService.setDefaultResume(delegation.userId, id);
 
             return {
                 success: true,
@@ -439,17 +392,10 @@ export class ResumeBuilderController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-
-            await this.resumeBuilderService.deleteResume(user.id, id);
+            await this.resumeBuilderService.deleteResume(delegation.userId, id);
 
             return {
                 success: true,
@@ -475,17 +421,10 @@ export class ResumeBuilderController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-
-            const resume = await this.resumeBuilderService.switchTemplate(user.id, id, dto.template_id);
+            const resume = await this.resumeBuilderService.switchTemplate(delegation.userId, id, dto.template_id);
 
             return {
                 success: true,
@@ -514,17 +453,10 @@ export class ResumeBuilderController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-
-            const resume = await this.resumeBuilderService.finishResume(user.id, id);
+            const resume = await this.resumeBuilderService.finishResume(delegation.userId, id);
 
             return {
                 success: true,
@@ -556,21 +488,14 @@ export class ResumeBuilderController {
         @Res() res: Response,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-
-            const pdf = await this.resumeBuilderService.downloadPDF(user.id, id, undefined, req.body?.font);
-            const resume = await this.resumeBuilderService.getResumeById(user.id, id);
+            const pdf = await this.resumeBuilderService.downloadPDF(delegation.userId, id, undefined, req.body?.font);
+            const resume = await this.resumeBuilderService.getResumeById(delegation.userId, id);
 
             // Mark resume as completed once a download succeeds.
-            await this.resumeBuilderService.updateResumeStatus(user.id, id, 'completed');
+            await this.resumeBuilderService.updateResumeStatus(delegation.userId, id, 'completed');
 
             const filenameBase = buildResumeDownloadBaseName(resume);
             const filename = `${filenameBase}.pdf`;
@@ -601,17 +526,10 @@ export class ResumeBuilderController {
         @Res() res: Response,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.read');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-
-            const resume = await this.resumeBuilderService.getResumeById(user.id, id);
+            const resume = await this.resumeBuilderService.getResumeById(delegation.userId, id);
             if (!resume.pdf_path) {
                 throw new NotFoundException('No downloadable file found for this resume');
             }
@@ -653,21 +571,14 @@ export class ResumeBuilderController {
         @Res() res: Response,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-
-            const docx = await this.resumeBuilderService.downloadDOCX(user.id, id, undefined, req.body?.font);
-            const resume = await this.resumeBuilderService.getResumeById(user.id, id);
+            const docx = await this.resumeBuilderService.downloadDOCX(delegation.userId, id, undefined, req.body?.font);
+            const resume = await this.resumeBuilderService.getResumeById(delegation.userId, id);
 
             // Mark resume as completed once a download succeeds.
-            await this.resumeBuilderService.updateResumeStatus(user.id, id, 'completed');
+            await this.resumeBuilderService.updateResumeStatus(delegation.userId, id, 'completed');
 
             const filenameBase = buildResumeDownloadBaseName(resume);
             const filename = `${filenameBase}.docx`;
@@ -700,12 +611,10 @@ export class ResumeBuilderController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) throw new UnauthorizedException('User not authenticated');
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) throw new NotFoundException('User not found');
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const version = await this.resumeBuilderService.createVersion(user.id, id, dto);
+            const version = await this.resumeBuilderService.createVersion(delegation.userId, id, dto);
             return {
                 success: true,
                 data: { id: version.id, version_name: version.version_name, created_on: version.created_on },
@@ -726,12 +635,10 @@ export class ResumeBuilderController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) throw new UnauthorizedException('User not authenticated');
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) throw new NotFoundException('User not found');
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.read');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const versions = await this.resumeBuilderService.getVersions(user.id, id);
+            const versions = await this.resumeBuilderService.getVersions(delegation.userId, id);
             return { success: true, data: versions };
         } catch (error) {
             if (error instanceof HttpException) throw error;
@@ -750,12 +657,10 @@ export class ResumeBuilderController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) throw new UnauthorizedException('User not authenticated');
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) throw new NotFoundException('User not found');
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.read');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const content = await this.resumeBuilderService.getVersionContent(user.id, id, versionId);
+            const content = await this.resumeBuilderService.getVersionContent(delegation.userId, id, versionId);
             return { success: true, data: content };
         } catch (error) {
             if (error instanceof HttpException) throw error;
@@ -775,12 +680,10 @@ export class ResumeBuilderController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) throw new UnauthorizedException('User not authenticated');
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) throw new NotFoundException('User not found');
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const version = await this.resumeBuilderService.updateVersion(user.id, id, versionId, dto);
+            const version = await this.resumeBuilderService.updateVersion(delegation.userId, id, versionId, dto);
             return {
                 success: true,
                 data: { id: version.id, version_name: version.version_name, version_description: version.version_description },
@@ -802,12 +705,10 @@ export class ResumeBuilderController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) throw new UnauthorizedException('User not authenticated');
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) throw new NotFoundException('User not found');
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            await this.resumeBuilderService.deleteVersion(user.id, id, versionId);
+            await this.resumeBuilderService.deleteVersion(delegation.userId, id, versionId);
             return { success: true, message: 'Version deleted' };
         } catch (error) {
             if (error instanceof HttpException) throw error;

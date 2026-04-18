@@ -13,6 +13,8 @@ interface FaqSectionProps {
     title?: ReactNode;
     description?: string;
     faqs?: FaqItem[];
+    pandaImageUrl?: string;
+    pandaImageClassName?: string;
 }
 
 const defaultFaqs: FaqItem[] = [
@@ -34,6 +36,8 @@ export default function FaqSection({
     ),
     description = 'Check out how our tailored services can help you succeed in your career.',
     faqs = defaultFaqs,
+    pandaImageUrl = faqPanda,
+    pandaImageClassName = 'w-full h-auto drop-shadow-xl',
 }: FaqSectionProps) {
     const [openIndex, setOpenIndex] = useState<number | null>(0);
 
@@ -56,7 +60,7 @@ export default function FaqSection({
 
                     {/* Panda Image - Desktop Position (Left Column) */}
                     <div className="hidden lg:block relative w-full max-w-[180px] xl:max-w-[230px] mt-auto mb-8 xl:mb-10 ml-2 lg:ml-3 xl:ml-4">
-                        <img src={faqPanda} alt="Thinking Panda" className="w-full h-auto drop-shadow-xl" />
+                        <img src={pandaImageUrl} alt="Thinking Panda" className={pandaImageClassName} />
                     </div>
                 </div>
 

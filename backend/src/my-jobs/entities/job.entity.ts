@@ -170,6 +170,9 @@ export class Job {
     @Column({ name: 'updated_on', type: 'timestamp', nullable: true })
     updatedOn: Date | null;
 
+    @Column({ name: 'acted_by_agent_id', type: 'bigint', nullable: true })
+    actedByAgentId: number | null;
+
     @CreateDateColumn({
         name: 'created_on',
         type: 'timestamp',

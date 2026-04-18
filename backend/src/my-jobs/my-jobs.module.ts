@@ -7,11 +7,12 @@ import { RawJob } from '../schedulingjobs/jobs/entities/raw-job.entity';
 import { Company } from '../schedulingjobs/jobs/entities/company.entity';
 import { Resume } from '../profile/entities/resume.entity';
 import { CoverLetter } from '../cover-letters/entities/cover-letter.entity';
+import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
 import { UsersModule } from '../users/users.module';
 
 @Module({
     imports: [
-        TypeOrmModule.forFeature([Job, RawJob, Company, Resume, CoverLetter]),
+        TypeOrmModule.forFeature([Job, RawJob, Company, Resume, CoverLetter, AgentAssignment]),
         UsersModule,
     ],
     controllers: [MyJobsController],

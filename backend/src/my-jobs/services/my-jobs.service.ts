@@ -135,10 +135,11 @@ export class MyJobsService {
         return null;
     }
 
-    private buildTrackedJobFromRaw(userId: number, rawJob: RawJob, markSaved: boolean): Partial<Job> {
+    private buildTrackedJobFromRaw(userId: number, rawJob: RawJob, markSaved: boolean, agentId?: number): Partial<Job> {
         return {
             apiJobId: rawJob.api_job_id ? String(rawJob.api_job_id).substring(0, 100) : undefined,
             userId,
+            actedByAgentId: agentId ?? null,
             jobLink: rawJob.job_link,
             companyName: (rawJob.company?.company_name || rawJob.role || 'Unknown Company').substring(0, 200),
             companyId: rawJob.company?.id,
@@ -527,7 +528,7 @@ export class MyJobsService {
     /**
      * Create a new job tracking entry (save a job)
      */
-    async createTracking(userId: number, jobId: number): Promise<Job> {
+    async createTracking(userId: number, jobId: number, agentId?: number): Promise<Job> {
         // Find the original job posting in api.raw_jobs
         const originalJob = await this.rawJobRepository.findOne({
             where: { id: jobId },
@@ -554,7 +555,7 @@ export class MyJobsService {
         }
 
         // Create a new Job entry (cp.jobs) by copying data from RawJob
-        const newJob = this.jobRepository.create(this.buildTrackedJobFromRaw(userId, originalJob, true));
+        const newJob = this.jobRepository.create(this.buildTrackedJobFromRaw(userId, originalJob, true, agentId));
 
         return await this.jobRepository.save(newJob);
     }
@@ -563,7 +564,7 @@ export class MyJobsService {
      * Ensure a job has a tracking row in cp.jobs for context flows
      * (cover letters / tailored resume entry points) without applying status updates.
      */
-    async ensureTracking(userId: number, jobId: number): Promise<Job> {
+    async ensureTracking(userId: number, jobId: number, agentId?: number): Promise<Job> {
         const originalJob = await this.rawJobRepository.findOne({
             where: { id: jobId },
             relations: ['company'],
@@ -582,7 +583,7 @@ export class MyJobsService {
             return existing;
         }
 
-        const newJob = this.jobRepository.create(this.buildTrackedJobFromRaw(userId, originalJob, false));
+        const newJob = this.jobRepository.create(this.buildTrackedJobFromRaw(userId, originalJob, false, agentId));
 
         return await this.jobRepository.save(newJob);
     }
@@ -675,3 +676,4 @@ export class MyJobsService {
         return job;
     }
 }
+

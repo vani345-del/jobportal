@@ -1,67 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '@clerk/clerk-react';
 import Navbar from '../../../components/layout/Navbar';
+import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import Footer from '../../../components/layout/Footer';
 import CompanyLogos from '../../../components/homepage/CompanyLogos';
 import smallGrass from '../../../assets/homepage/smallgraces.png';
+import { fetchMyEventRegistrations, fetchPublicEvents } from '../../../services/eventsApi';
+import { formatEventDateLabel } from '../../events/utils';
+import type { MyEventRegistrationItem, PublicEvent } from '../../../types/event';
 
-type EventCard = {
-  date: string;
-  duration: string;
-  title: string;
-  description: string;
-  interestedCount: string;
-};
-
-const curatedEventCards: EventCard[] = [
-  {
-    date: 'May 20, 2024',
-    duration: '45 Minutes',
-    title: 'Navigating Product-Led Growth in SaaS',
-    description:
-      'Join former Apple lead designers for an in-depth session on how to transition from sales-led to product-led growth.',
-    interestedCount: '22+ interested',
-  },
-  {
-    date: 'Apr 2, 2024',
-    duration: '40 Minutes',
-    title: 'AI & The Future of Creative Direction',
-    description:
-      'Explore the ethical and practical integration of generative tools in modern creative workflows.',
-    interestedCount: '22+ interested',
-  },
-  {
-    date: 'Apr 15, 2024',
-    duration: '30 Minutes',
-    title: 'Designing Authority: Visual Systems for Leaders',
-    description:
-      'Why visual identity is the silent partner in executive presence and thought leadership.',
-    interestedCount: '22+ interested',
-  },
-  {
-    date: 'Apr 23, 2024',
-    duration: '120 Minutes',
-    title: 'The Precision of Management: Data Analytics',
-    description:
-      'Learn how to build high-precision reporting dashboards that drive executive-level decisions.',
-    interestedCount: '22+ interested',
-  },
-  {
-    date: 'May 3, 2024',
-    duration: '45 Minutes',
-    title: 'Mastering Vertical Leadership',
-    description:
-      'Developing the mental agility and perspective needed to lead in increasingly complex global teams.',
-    interestedCount: '22+ interested',
-  },
-  {
-    date: 'May 12, 2024',
-    duration: '30 Minutes',
-    title: 'The Art of Concise Communication',
-    description:
-      'How to trim the noise and deliver high-impact messages that resonate in the C-suite.',
-    interestedCount: '22+ interested',
-  },
-];
+type EventsLandingPageMode = 'discover' | 'my';
 
 const eventFaqs = [
   {
@@ -118,12 +67,124 @@ const newsletterImage =
 const faqPanda =
   'https://res.cloudinary.com/dinjlr7se/image/upload/v1770113182/faqpanda1_aypehh.png';
 
-export default function EventsLandingPage() {
+export default function EventsLandingPage({ mode = 'discover' }: { mode?: EventsLandingPageMode }) {
+  const { isSignedIn, getToken } = useAuth();
+  const isMyView = mode === 'my';
+
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [myPageTab, setMyPageTab] = useState<'all' | 'my'>('all');
+  const [publicEvents, setPublicEvents] = useState<PublicEvent[]>([]);
+  const [myEvents, setMyEvents] = useState<MyEventRegistrationItem[]>([]);
+  const [loadingPublicEvents, setLoadingPublicEvents] = useState(false);
+  const [loadingMyEvents, setLoadingMyEvents] = useState(false);
+
+  const stripHtml = (value: string) =>
+    String(value || '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadDiscoverEvents = async () => {
+      setLoadingPublicEvents(true);
+      try {
+        const response = await fetchPublicEvents({ page: 1, limit: 6 });
+        if (mounted) {
+          setPublicEvents(response.data || []);
+        }
+      } catch {
+        if (mounted) {
+          setPublicEvents([]);
+        }
+      } finally {
+        if (mounted) {
+          setLoadingPublicEvents(false);
+        }
+      }
+    };
+
+    void loadDiscoverEvents();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadRegisteredEvents = async () => {
+      if (!isSignedIn) {
+        setMyEvents([]);
+        return;
+      }
+
+      setLoadingMyEvents(true);
+      try {
+        const token = await getToken();
+        if (!token) {
+          throw new Error('Missing token');
+        }
+
+        const response = await fetchMyEventRegistrations(token);
+        if (mounted) {
+          setMyEvents(response.data || []);
+        }
+      } catch {
+        if (mounted) {
+          setMyEvents([]);
+        }
+      } finally {
+        if (mounted) {
+          setLoadingMyEvents(false);
+        }
+      }
+    };
+
+    if (isMyView) {
+      void loadRegisteredEvents();
+    }
+
+    return () => {
+      mounted = false;
+    };
+  }, [getToken, isMyView, isSignedIn]);
+
+  const activeSource = useMemo(() => {
+    if (!isMyView) {
+      return publicEvents;
+    }
+
+    return myPageTab === 'my' ? myEvents : publicEvents;
+  }, [isMyView, myEvents, myPageTab, publicEvents]);
+
+  const dynamicCards = useMemo(() => {
+    return activeSource.map((event) => ({
+      id: event.id,
+      date: formatEventDateLabel(event.start_date, event.start_time),
+      duration: `${Number(event.duration_min || 60)} Minutes`,
+      title: event.event_name,
+      image: event.cover_image || cardImage,
+      description:
+        stripHtml(event.event_description || '') ||
+        'Join this session to explore actionable insights from industry experts.',
+      interestedCount: `${Number(event.total_registered || 0)}+ interested`,
+      canJoin: Boolean((event as MyEventRegistrationItem).can_join),
+      meetingLink: (event as MyEventRegistrationItem).meeting_link || null,
+    }));
+  }, [activeSource]);
+
+  const loadingEvents = isMyView
+    ? myPageTab === 'my'
+      ? loadingMyEvents
+      : loadingPublicEvents
+    : loadingPublicEvents;
 
   return (
     <div className="min-h-screen bg-[#F3F1E4] text-[#0F1729] selection:bg-gray-800 selection:text-white overflow-x-hidden">
-      <Navbar />
+      {isSignedIn ? <DashboardNavbar /> : <Navbar />}
 
       <main>
         <section className="w-full bg-[#F3F1E4] px-4 sm:px-6 lg:px-8 pt-7 sm:pt-10 md:pt-14 pb-0">
@@ -171,36 +232,75 @@ export default function EventsLandingPage() {
         <section id="events-grid" className="w-full bg-[#F3F1E4] px-4 sm:px-6 lg:px-8 py-12 md:py-16 lg:py-20">
           <div className="mx-auto max-w-[1280px]">
             <h2 className="text-[clamp(1.95rem,3.6vw,3.35rem)] leading-[1.05] font-bold tracking-[-0.02em] max-w-[740px]">
-              Curated insights for the next generation of leadership.
+              {isMyView
+                ? 'Your registered events in one clean view.'
+                : 'Curated insights for the next generation of leadership.'}
             </h2>
+
+            {isMyView && (
+              <div className="mt-6 inline-flex items-center rounded-full border border-[#D0D5DD] bg-white p-1">
+                <button
+                  type="button"
+                  onClick={() => setMyPageTab('all')}
+                  className={`rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+                    myPageTab === 'all'
+                      ? 'bg-[#111827] text-white'
+                      : 'text-[#344054] hover:bg-[#F9FAFB]'
+                  }`}
+                >
+                  All Events
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMyPageTab('my')}
+                  className={`rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+                    myPageTab === 'my'
+                      ? 'bg-[#111827] text-white'
+                      : 'text-[#344054] hover:bg-[#F9FAFB]'
+                  }`}
+                >
+                  My Events
+                </button>
+              </div>
+            )}
 
             <div className="mt-7 flex flex-wrap items-center gap-2.5 md:gap-3">
               <span className="text-[10px] sm:text-[11px] tracking-[0.18em] text-[#64748B] uppercase font-semibold">
                 Explore:
               </span>
-              {filterTags.map((tag, index) => (
-                <button
-                  key={tag}
-                  type="button"
-                  className={`rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors ${
-                    index === 0
-                      ? 'bg-[#16A34A] text-white'
-                      : 'bg-[#DBF6D8] text-[#135D3A] hover:bg-[#C8F0C5]'
-                  }`}
-                >
-                  {tag}
-                </button>
-              ))}
+              {!isMyView &&
+                filterTags.map((tag, index) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    className={`rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors ${
+                      index === 0
+                        ? 'bg-[#16A34A] text-white'
+                        : 'bg-[#DBF6D8] text-[#135D3A] hover:bg-[#C8F0C5]'
+                    }`}
+                  >
+                    {tag}
+                  </button>
+                ))}
             </div>
 
             <div className="mt-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {curatedEventCards.map((event) => (
+              {loadingEvents ? (
+                <div className="col-span-full rounded-xl border border-[#E4E7EC] bg-white p-8 text-center text-[#64748B]">
+                  Loading events...
+                </div>
+              ) : dynamicCards.length === 0 ? (
+                <div className="col-span-full rounded-xl border border-[#E4E7EC] bg-white p-8 text-center text-[#64748B]">
+                  {isMyView ? 'No registered events yet.' : 'No events found right now.'}
+                </div>
+              ) : (
+                dynamicCards.map((event) => (
                 <article
-                  key={event.title}
+                  key={event.id}
                   className="overflow-hidden rounded-xl border border-[#E4E7EC] bg-white shadow-[0_1px_0_rgba(16,24,40,0.04)]"
                 >
                   <img
-                    src={cardImage}
+                    src={event.image}
                     alt="Event card preview"
                     className="h-36 sm:h-40 w-full object-cover"
                     loading="lazy"
@@ -241,26 +341,40 @@ export default function EventsLandingPage() {
                         <span className="font-medium">{event.interestedCount}</span>
                       </div>
 
-                      <button
-                        type="button"
-                        className="inline-flex items-center justify-center rounded-full bg-[#111827] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-black"
-                      >
-                        Book Ticket
-                      </button>
+                      {isMyView && event.canJoin && event.meetingLink ? (
+                        <a
+                          href={event.meetingLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center rounded-full bg-[#111827] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-black"
+                        >
+                          Join Event
+                        </a>
+                      ) : (
+                        <Link
+                          to={`/events/${event.id}`}
+                          className="inline-flex items-center justify-center rounded-full bg-[#111827] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-black"
+                        >
+                          {isMyView ? 'View Details' : 'Book Ticket'}
+                        </Link>
+                      )}
                     </div>
                   </div>
                 </article>
-              ))}
+                ))
+              )}
             </div>
 
-            <div className="mt-10 text-center">
-              <button
-                type="button"
-                className="inline-flex items-center justify-center rounded-full bg-[#111827] px-8 py-3 text-sm font-semibold text-white transition-colors hover:bg-black"
-              >
-                View All Events
-              </button>
-            </div>
+            {!isMyView && (
+              <div className="mt-10 text-center">
+                <Link
+                  to="/events"
+                  className="inline-flex items-center justify-center rounded-full bg-[#111827] px-8 py-3 text-sm font-semibold text-white transition-colors hover:bg-black"
+                >
+                  View All Events
+                </Link>
+              </div>
+            )}
           </div>
         </section>
 

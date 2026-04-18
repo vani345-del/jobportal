@@ -121,8 +121,10 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
             if (tracked) {
                 await dispatch(updateJobStatus({ jobId: tracked.id, status: 'applied', token })).unwrap();
             } else {
-                const newTracking = await dispatch(createJobTracking({ jobId: job._rawId || job.id, token })).unwrap();
-                await dispatch(updateJobStatus({ jobId: newTracking.id, status: 'applied', token })).unwrap();
+                const newTracking = await dispatch(ensureJobTracking({ jobId: job._rawId || job.id, token })).unwrap();
+                if (!newTracking.applied) {
+                    await dispatch(updateJobStatus({ jobId: newTracking.id, status: 'applied', token })).unwrap();
+                }
             }
             showToast('Application recorded successfully!', 'success');
         } catch (err: any) {

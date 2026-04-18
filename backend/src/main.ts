@@ -102,7 +102,8 @@ async function bootstrap() {
     },
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
-    allowedHeaders: 'Content-Type, Accept, Authorization, X-Timezone, X-Time-Zone, x-timezone, x-time-zone',
+    allowedHeaders:
+      'Content-Type, Accept, Authorization, X-Timezone, X-Time-Zone, x-timezone, x-time-zone, Last-Event-ID, last-event-id, X-Acting-As-User-Id, x-acting-as-user-id',
   });
 
   app.setGlobalPrefix('api');

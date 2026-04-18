@@ -67,6 +67,16 @@ export class ConsultationService {
   private static readonly REFUND_TYPE_REFUND = 'REFUND';
   private static readonly REFUND_TYPE_RESCHEDULE = 'RESCHEDULE';
 
+  private isTransientDbDisconnectError(error: any): boolean {
+    const message = String(error?.message || '').toLowerCase();
+    return (
+      message.includes('connection terminated unexpectedly') ||
+      message.includes('connection terminated') ||
+      message.includes('ecconnreset') ||
+      message.includes('server closed the connection unexpectedly')
+    );
+  }
+
   constructor(
     @InjectRepository(ServiceCategory)
     private readonly categoryRepo: Repository<ServiceCategory>,
@@ -1930,17 +1940,33 @@ export class ConsultationService {
         limit = 6,
       } = query;
 
-    const profiles = await this.consultantProfileRepo.find({
-      relations: [
-        'consultant',
-        'services',
-        'services.service',
-        'services.category',
-        'availability',
-        'feedback',
-        'feedback.user',
-      ],
-    });
+    const loadProfiles = () =>
+      this.consultantProfileRepo.find({
+        relations: [
+          'consultant',
+          'services',
+          'services.service',
+          'services.category',
+          'availability',
+          'feedback',
+          'feedback.user',
+        ],
+      });
+
+    let profiles = [] as ConsultantProfile[];
+
+    try {
+      profiles = await loadProfiles();
+    } catch (initialError) {
+      if (!this.isTransientDbDisconnectError(initialError)) {
+        throw initialError;
+      }
+
+      this.logger.warn(
+        'Transient DB disconnect while listing consultants. Retrying once.',
+      );
+      profiles = await loadProfiles();
+    }
 
     const nowTs = Date.now();
 
@@ -2216,6 +2242,19 @@ export class ConsultationService {
   }
 
   private mapAdminSessionRow(row: any): any {
+    const hasPendingRefundReview =
+      row.pending_refund_review === true ||
+      row.pending_refund_review === 'true' ||
+      row.pending_refund_review === 't' ||
+      row.pending_refund_review === 1 ||
+      row.pending_refund_review === '1';
+
+    const rawStatus = Number(row.status || 0);
+    const normalizedStatus =
+      hasPendingRefundReview && rawStatus === ConsultationStatus.CANCELLED
+        ? ConsultationStatus.REFUND_REQUESTED
+        : rawStatus;
+
     const userId = row.user_id ? Number(row.user_id) : null;
     const consultantProfileId = row.consultant_profile_id
       ? Number(row.consultant_profile_id)
@@ -2244,7 +2283,7 @@ export class ConsultationService {
       paid_amount: Number(row.paid_amount || 0),
       currency: row.currency || null,
       time_zone: row.time_zone || null,
-      status: Number(row.status || 0),
+      status: normalizedStatus,
       invoice_url: row.invoice_url || null,
       meeting_link: row.meeting_link || null,
       notes_from_user: row.notes_from_user || null,
@@ -2252,6 +2291,10 @@ export class ConsultationService {
       resume_url: row.resume_url || null,
       consultant_message: row.consultant_message || null,
       user_admin_request: row.user_admin_request || null,
+      cancelled_by:
+        row.cancelled_by !== null && row.cancelled_by !== undefined
+          ? Number(row.cancelled_by)
+          : null,
       cancelled_reason: row.cancelled_reason || null,
       rescheduled_reason: row.rescheduled_reason || null,
       user: userId
@@ -2430,11 +2473,18 @@ export class ConsultationService {
         uc.time_zone,
         uc.currency,
         uc.status,
+        EXISTS (
+          SELECT 1
+          FROM cp.refund_requests rr
+          WHERE rr.consultation_booking_id = uc.id
+            AND rr.status = ${RefundRequestStatus.PENDING}
+        ) AS pending_refund_review,
         uc.invoice_url,
         uc.meeting_link,
         uc.notes_from_user,
         uc.notes_for_consultant,
         ${optionalColumnsSelect}
+        uc.cancelled_by,
         uc.cancelled_reason,
         uc.rescheduled_reason,
         cp.id AS consultant_profile_id,
@@ -2490,11 +2540,18 @@ export class ConsultationService {
         uc.time_zone,
         uc.currency,
         uc.status,
+        EXISTS (
+          SELECT 1
+          FROM cp.refund_requests rr
+          WHERE rr.consultation_booking_id = uc.id
+            AND rr.status = ${RefundRequestStatus.PENDING}
+        ) AS pending_refund_review,
         uc.invoice_url,
         uc.meeting_link,
         uc.notes_from_user,
         uc.notes_for_consultant,
         ${optionalColumnsSelect}
+        uc.cancelled_by,
         uc.cancelled_reason,
         uc.rescheduled_reason,
         cp.id AS consultant_profile_id,
@@ -3606,25 +3663,6 @@ export class ConsultationService {
       consultation.status = ConsultationStatus.CANCELLED;
       consultation.cancelled_on = now;
       consultation.cancelled_by = consultantUserId;
-      
-      // Create a refund request if there's a transaction
-      if (consultation.transaction_id) {
-        const existingRefund = await this.refundRequestRepo.findOne({
-          where: { consultation_booking_id: consultation.id }
-        });
-        if (!existingRefund) {
-          const refund = this.refundRequestRepo.create({
-            consultation_booking_id: consultation.id,
-            transaction_id: consultation.transaction_id,
-            requested_by: consultation.user_id,
-            refund_reason: dto.reason ?? 'Consultant rejected reschedule request',
-            status: RefundRequestStatus.PENDING,
-            refund_type: 'full', // Default to full refund
-            requested_on: now,
-          });
-          await this.refundRequestRepo.save(refund);
-        }
-      }
     } else if (dto.status === ConsultationStatus.CANCELLED) {
       consultation.cancelled_on = now;
       consultation.cancelled_by = consultantUserId; // Track who cancelled
@@ -3698,7 +3736,7 @@ export class ConsultationService {
       consultation.completed_on = now;
     }
 
-    const savedConsultation = await this.userConsultationRepo.save(consultation);
+    let savedConsultation = await this.userConsultationRepo.save(consultation);
 
     if (savedConsultation.status === ConsultationStatus.COMPLETED) {
       await this.distributeConsultantPayoutIfEligible(savedConsultation);
@@ -3739,8 +3777,67 @@ export class ConsultationService {
     }
 
     if (
-      savedConsultation.status === ConsultationStatus.CANCELLED
+      savedConsultation.status === ConsultationStatus.CANCELLED ||
+      savedConsultation.status === ConsultationStatus.REFUND_REQUESTED
     ) {
+      let hasPendingRefundReview = false;
+      const shouldCreateRefundRequest =
+        Boolean(savedConsultation.transaction_id) ||
+        Number(savedConsultation.paid_amount || 0) > 0;
+
+      // Paid cancellations should stay in REFUND_REQUESTED while admin review is pending.
+      if (shouldCreateRefundRequest) {
+        try {
+          const latestRefund = await this.refundRequestRepo.findOne({
+            where: {
+              consultation_booking_id: savedConsultation.id,
+            },
+            order: { created_on: 'DESC' },
+          });
+
+          const latestStatus = Number(latestRefund?.status || 0) as RefundRequestStatus;
+          const hasOpenRefund =
+            latestRefund &&
+            [
+              RefundRequestStatus.PENDING,
+              RefundRequestStatus.APPROVED,
+              RefundRequestStatus.RESCHEDULED,
+            ].includes(latestStatus);
+
+          if (!hasOpenRefund) {
+            const cancelReason =
+              String(dto.reason || savedConsultation.cancelled_reason || '').trim() ||
+              'Consultant cancelled the session';
+
+            const refundEntry = this.refundRequestRepo.create({
+              consultation_booking_id: savedConsultation.id,
+              transaction_id: savedConsultation.transaction_id,
+              requested_by: savedConsultation.user_id,
+              refund_reason: cancelReason,
+              status: RefundRequestStatus.PENDING,
+              refund_type: ConsultationService.REFUND_TYPE_REFUND,
+              requested_on: new Date(),
+            });
+            await this.refundRequestRepo.save(refundEntry);
+            hasPendingRefundReview = true;
+          } else if (latestStatus === RefundRequestStatus.PENDING) {
+            hasPendingRefundReview = true;
+          }
+
+          if (
+            hasPendingRefundReview &&
+            savedConsultation.status !== ConsultationStatus.REFUND_REQUESTED
+          ) {
+            savedConsultation.status = ConsultationStatus.REFUND_REQUESTED;
+            savedConsultation = await this.userConsultationRepo.save(savedConsultation);
+          }
+        } catch (refundErr: any) {
+          this.logger.error(
+            `Failed to create/update refund review state after consultant cancellation for consultation #${savedConsultation.id}: ${refundErr?.message}`,
+          );
+        }
+      }
+
       // Notify user when consultant cancels or rejects
       try {
         await this.notificationService.createPair({
@@ -3748,7 +3845,9 @@ export class ConsultationService {
           consultantUserId,
           type: NotificationTypeId.SESSION_CANCELLED,
           userSubject: 'Session Cancelled',
-          userMessage: 'Your consultation session has been cancelled. A refund request has been automatically initiated.',
+          userMessage: hasPendingRefundReview
+            ? 'Your consultant cancelled this session. Your refund request is now in admin review.'
+            : 'Your consultation session has been cancelled.',
           consultantSubject: 'Session Cancelled',
           consultantMessage: 'You have cancelled a consultation session.',
         });
@@ -3771,47 +3870,22 @@ export class ConsultationService {
         );
       }
 
-      // Create a pending refund request so admin can process the refund
-      try {
-        const existingRefund = await this.refundRequestRepo.findOne({
-          where: {
-            consultation_booking_id: savedConsultation.id,
-            status: RefundRequestStatus.PENDING,
-          },
-        });
-        if (!existingRefund && savedConsultation.transaction_id) {
-          const cancelReason = String(dto.reason || '').trim() || 'Consultant cancelled the session';
-          const refundEntry = this.refundRequestRepo.create({
-            consultation_booking_id: savedConsultation.id,
-            transaction_id: savedConsultation.transaction_id,
-            requested_by: savedConsultation.user_id,
-            refund_reason: cancelReason,
-            status: RefundRequestStatus.PENDING,
-            refund_type: ConsultationService.REFUND_TYPE_REFUND,
-            requested_on: new Date(),
-          });
-          await this.refundRequestRepo.save(refundEntry);
+      // Notify admin only when there is a pending refund to review.
+      if (hasPendingRefundReview) {
+        try {
+          const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+          if (adminUserId) {
+            await this.notificationService.createForUser({
+              userId: adminUserId,
+              senderId: consultantUserId,
+              type: NotificationTypeId.REFUND_REQUESTED,
+              subject: 'Consultant Cancelled Session – Refund Required',
+              message: 'A consultant has cancelled a consultation. A refund request is pending your review.',
+            });
+          }
+        } catch (notifErr) {
+          this.logger.error('Failed to send admin notification after consultant cancellation', notifErr?.stack ?? notifErr);
         }
-      } catch (refundErr: any) {
-        this.logger.error(
-          `Failed to create refund request after consultant cancellation for consultation #${savedConsultation.id}: ${refundErr?.message}`,
-        );
-      }
-
-      // Notify admin of consultant-initiated cancellation requiring refund review
-      try {
-        const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
-        if (adminUserId) {
-          await this.notificationService.createForUser({
-            userId: adminUserId,
-            senderId: consultantUserId,
-            type: NotificationTypeId.REFUND_REQUESTED,
-            subject: 'Consultant Cancelled Session – Refund Required',
-            message: 'A consultant has cancelled a consultation. A refund request has been created and requires your review.',
-          });
-        }
-      } catch (notifErr) {
-        this.logger.error('Failed to send admin notification after consultant cancellation', notifErr?.stack ?? notifErr);
       }
     }
 
@@ -3995,11 +4069,54 @@ export class ConsultationService {
     });
     if (!consultation) throw new NotFoundException('Consultation not found');
 
+    const normalizedReason =
+      String(reason || consultation.cancelled_reason || '').trim() ||
+      'Session cancelled by user';
+
     consultation.status = ConsultationStatus.CANCELLED;
     consultation.cancelled_on = new Date();
     consultation.cancelled_by = userId;
-    consultation.cancelled_reason =
-      reason ?? consultation.cancelled_reason ?? '';
+    consultation.cancelled_reason = normalizedReason;
+
+    let createdRefundRequest = false;
+    const shouldCreateRefundRequest =
+      Boolean(consultation.transaction_id) ||
+      Number(consultation.paid_amount || 0) > 0;
+
+    if (shouldCreateRefundRequest) {
+      const existingRefund = await this.refundRequestRepo.findOne({
+        where: {
+          consultation_booking_id: consultation.id,
+          requested_by: userId,
+          refund_type: ConsultationService.REFUND_TYPE_REFUND,
+        },
+        order: { created_on: 'DESC' },
+      });
+
+      const hasOpenRefund =
+        existingRefund &&
+        [
+          RefundRequestStatus.PENDING,
+          RefundRequestStatus.APPROVED,
+          RefundRequestStatus.RESCHEDULED,
+        ].includes(Number(existingRefund.status) as RefundRequestStatus);
+
+      if (!hasOpenRefund) {
+        const refundEntity = this.refundRequestRepo.create({
+          consultation_booking_id: consultation.id,
+          transaction_id: consultation.transaction_id,
+          requested_by: userId,
+          refund_reason: normalizedReason,
+          status: RefundRequestStatus.PENDING,
+          refund_type: ConsultationService.REFUND_TYPE_REFUND,
+          requested_on: new Date(),
+        });
+        await this.refundRequestRepo.save(refundEntity);
+        createdRefundRequest = true;
+      }
+
+      consultation.status = ConsultationStatus.REFUND_REQUESTED;
+    }
 
     const saved = await this.userConsultationRepo.save(consultation);
 
@@ -4022,6 +4139,28 @@ export class ConsultationService {
       }
     } catch (notifErr) {
       this.logger.error('Failed to send cancel notifications', notifErr?.stack ?? notifErr);
+    }
+
+    // Notify admin only when a new refund request is created from cancellation.
+    if (createdRefundRequest) {
+      try {
+        const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+        if (adminUserId) {
+          await this.notificationService.createForUser({
+            userId: adminUserId,
+            senderId: userId,
+            type: NotificationTypeId.REFUND_REQUESTED,
+            subject: 'New Refund Request Submitted',
+            message:
+              'A user has cancelled a consultation and a refund request is pending review.',
+          });
+        }
+      } catch (notifErr) {
+        this.logger.error(
+          'Failed to send admin refund-requested notification from cancellation flow',
+          notifErr?.stack ?? notifErr,
+        );
+      }
     }
 
     // Delete Google Calendar event so attendees receive cancellation email

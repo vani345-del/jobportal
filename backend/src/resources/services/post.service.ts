@@ -53,6 +53,7 @@ export interface AdminArticleReviewQuery {
 export class PostService {
   private readonly logger = new Logger(PostService.name);
   private readonly articlePreviewTextLimit = 220;
+  private postColumnsCache: Set<string> | null = null;
 
   constructor(
     @InjectRepository(Post) private postRepo: Repository<Post>,
@@ -420,6 +421,80 @@ export class PostService {
     }
   }
 
+  private async getPostColumns(): Promise<Set<string>> {
+    if (this.postColumnsCache) {
+      return this.postColumnsCache;
+    }
+
+    try {
+      const rows: Array<{ column_name: string }> = await this.dataSource.query(
+        `
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'cp' AND table_name = 'posts'
+        `,
+      );
+
+      this.postColumnsCache = new Set(
+        rows
+          .map((row) => String(row.column_name || '').trim().toLowerCase())
+          .filter((name) => !!name),
+      );
+      return this.postColumnsCache;
+    } catch (error) {
+      this.logger.warn(
+        `Failed to inspect cp.posts columns, falling back to entity metadata: ${error?.message ?? error}`,
+      );
+      this.postColumnsCache = new Set(
+        this.postRepo.metadata.columns
+          .map((column) => String(column.databaseName || '').trim().toLowerCase())
+          .filter((name) => !!name),
+      );
+      return this.postColumnsCache;
+    }
+  }
+
+  private buildPublicPostSelectColumns(existingColumns: Set<string>): string[] {
+    const columns: Array<[property: string, columnName: string]> = [
+      ['id', 'id'],
+      ['authorId', 'author_id'],
+      ['title', 'title'],
+      ['slug', 'slug'],
+      ['excerpt', 'excerpt'],
+      ['thumbnailUrl', 'hero_image_url'],
+      ['contentHtml', 'content_html'],
+      ['contentJson', 'content_json'],
+      ['postType', 'post_type'],
+      ['status', 'status'],
+      ['reviewStatus', 'review_status'],
+      ['isApproved', 'is_approved'],
+      ['reviewSubmittedAt', 'review_submitted_at'],
+      ['reviewedById', 'reviewed_by_id'],
+      ['reviewedAt', 'reviewed_at'],
+      ['reviewNotes', 'review_notes'],
+      ['enableComments', 'allow_comments'],
+      ['isFeatured', 'is_featured'],
+      ['pinWeight', 'pin_weight'],
+      ['shareCount', 'share_count'],
+      ['subscriptionPlan', 'subscription_plan'],
+      ['accessLevelId', 'access_level_id'],
+      ['accessRoleId', 'access_role_id'],
+      ['viewCount', 'view_count'],
+      ['likeCount', 'like_count'],
+      ['commentCount', 'comment_count'],
+      ['readTimeMinutes', 'read_time_minutes'],
+      ['publishedAt', 'published_at'],
+      ['pdfUrl', 'pdf_url'],
+      ['pdfLabel', 'pdf_label'],
+      ['createdOn', 'created_on'],
+      ['updatedOn', 'updated_on'],
+    ];
+
+    return columns
+      .filter(([, columnName]) => existingColumns.has(columnName))
+      .map(([property]) => `p.${property}`);
+  }
+
   // ── Author CRUD ───────────────────────────────────────────────────────────
 
   async createPost(authorId: number, dto: CreatePostDto): Promise<Post> {
@@ -770,22 +845,55 @@ export class PostService {
     const { page = 1, limit = 12, postType, search, tag, categoryId, sortBy, authorId } = query;
     const skip = (page - 1) * limit;
 
+    const postColumns = await this.getPostColumns();
+    const hasReviewStatus = postColumns.has('review_status');
+    const hasIsApproved = postColumns.has('is_approved');
+    const hasPublishedAt = postColumns.has('published_at');
+    const hasViewCount = postColumns.has('view_count');
+    const selectColumns = this.buildPublicPostSelectColumns(postColumns);
+
     const qb = this.postRepo.createQueryBuilder('p')
+      .select(selectColumns.length > 0 ? selectColumns : ['p.id'])
       .leftJoinAndSelect('p.postTerms', 'pt')
       .leftJoinAndSelect('pt.term', 't')
       .leftJoinAndSelect('p.author', 'a')
       .where('p.status = :status', { status: 'published' })
-      .andWhere(
-        `(
-          LOWER(COALESCE(p.postType, 'article')) != 'article'
-          OR LOWER(COALESCE(p.reviewStatus, 'none')) = :approvedStatus
-          OR p.isApproved = true
-        )`,
-        { approvedStatus: 'approved' },
-      )
-      .orderBy(sortBy === 'trending' ? 'p.viewCount' : 'p.publishedAt', 'DESC')
       .skip(skip)
       .take(limit);
+
+    if (hasReviewStatus && hasIsApproved) {
+      qb.andWhere(
+        `(
+          LOWER(COALESCE(p.postType, 'article')) != 'article'
+          OR LOWER(COALESCE(p.reviewStatus, :noneStatus)) = :approvedStatus
+          OR p.isApproved = true
+        )`,
+        { noneStatus: 'none', approvedStatus: 'approved' },
+      );
+    } else if (hasReviewStatus) {
+      qb.andWhere(
+        `(
+          LOWER(COALESCE(p.postType, 'article')) != 'article'
+          OR LOWER(COALESCE(p.reviewStatus, :noneStatus)) = :approvedStatus
+        )`,
+        { noneStatus: 'none', approvedStatus: 'approved' },
+      );
+    } else if (hasIsApproved) {
+      qb.andWhere(
+        `(
+          LOWER(COALESCE(p.postType, 'article')) != 'article'
+          OR p.isApproved = true
+        )`,
+      );
+    }
+
+    if (sortBy === 'trending' && hasViewCount) {
+      qb.orderBy('p.viewCount', 'DESC');
+    } else if (hasPublishedAt) {
+      qb.orderBy('p.publishedAt', 'DESC');
+    } else {
+      qb.orderBy('p.createdOn', 'DESC');
+    }
 
     if (postType) qb.andWhere('p.postType = :postType', { postType });
     if (search) qb.andWhere('(p.title ILIKE :search OR p.excerpt ILIKE :search)', { search: `%${search}%` });

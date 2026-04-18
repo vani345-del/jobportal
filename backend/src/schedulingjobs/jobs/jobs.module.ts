@@ -14,6 +14,7 @@ import { CompanyModule } from '../../company/company.module';
 import { UsersModule } from '../../users/users.module';
 import { Industry } from '../../profile/entities/industry.entity';
 import { JobRole } from '../../profile/entities/job-role.entity';
+import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
 
 const isSchedulerEnabled =
   process.env.ENABLE_SCHEDULER === 'true' &&
@@ -21,7 +22,7 @@ const isSchedulerEnabled =
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Company, RawJob, Industry, JobRole]),
+    TypeOrmModule.forFeature([Company, RawJob, Industry, JobRole, AgentAssignment]),
     ...(isSchedulerEnabled
       ? [
         BullModule.registerQueue({

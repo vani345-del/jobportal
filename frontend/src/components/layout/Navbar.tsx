@@ -37,6 +37,7 @@ export default function Navbar(): React.JSX.Element {
           <NavLink to="/ai-resume-builder">AI Resume Builder</NavLink>
           <NavLink to="/consultation-landing">Consultation</NavLink>
           <NavLink to="/resources-landing">Resources</NavLink>
+          <NavLink to="/events">Events</NavLink>
           <NavLink to="/ats-score-checker">ATS Score Checker</NavLink>
           <NavLink to="/blog">Blog</NavLink>
         </div>
@@ -170,6 +171,14 @@ export default function Navbar(): React.JSX.Element {
               onClick={() => setIsMenuOpen(false)}
             >
               Resources
+            </Link>
+
+            <Link
+              to="/events"
+              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              onClick={() => setIsMenuOpen(false)}
+            >
+              Events
             </Link>
 
             <Link

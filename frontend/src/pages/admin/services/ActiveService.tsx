@@ -13,7 +13,7 @@ import {
     Star,
     Users,
 } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import axios from 'axios';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
@@ -65,8 +65,15 @@ interface EnrolledConsultant {
 export default function ActiveService() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const location = useLocation();
     const { getToken } = useAuth();
     const { showToast } = useToast();
+
+    const returnToConsultationApprovals =
+        new URLSearchParams(location.search).get('from') === 'consultation-approvals';
+    const backTarget = returnToConsultationApprovals
+        ? '/admin/approvals?tab=consultation&consultationTab=services-approvals'
+        : '/admin/users';
 
     const [activeTab, setActiveTab] = useState<ConsultantTab>('All');
     const [service, setService] = useState<MasterService | null>(null);
@@ -313,10 +320,10 @@ export default function ActiveService() {
                 <AlertCircle className="w-12 h-12 text-red-500 mb-4" />
                 <p className="text-slate-600 font-medium mb-4">{pageError || 'Service not found.'}</p>
                 <button
-                    onClick={() => navigate('/admin/users')}
+                    onClick={() => navigate(backTarget)}
                     className="px-6 py-2 bg-[#009A6A] text-white rounded-lg font-semibold"
                 >
-                    Back to User Management
+                    {returnToConsultationApprovals ? 'Back to Services Approvals' : 'Back to User Management'}
                 </button>
             </div>
         );

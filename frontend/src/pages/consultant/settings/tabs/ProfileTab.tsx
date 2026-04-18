@@ -18,11 +18,7 @@ import { getApiUrl } from '../../../../config/api';
 import WorkExperienceModal from '../modals/WorkExperienceModal';
 import type { WorkExperience } from '../modals/WorkExperienceModal';
 
-interface ProfileTabProps {
-  onShowAvailability: () => void;
-}
-
-const ProfileTab: React.FC<ProfileTabProps> = ({ onShowAvailability }) => {
+const ProfileTab: React.FC = () => {
   const { getToken } = useAuth();
 
   const [loading, setLoading] = useState(true);
@@ -306,13 +302,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ onShowAvailability }) => {
                 <p className="text-gray-500 text-sm">PNG, JPEG under 12MB</p>
               </div>
             </div>
-            <button
-              type="button"
-              className="px-5 py-2 rounded-full text-white font-medium text-sm transition-colors hover:opacity-90 shadow-md transform active:scale-95 bg-[#009A66]"
-              onClick={onShowAvailability}
-            >
-              Set Your Availability
-            </button>
           </div>
 
           <div className="mb-8">

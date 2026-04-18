@@ -157,6 +157,18 @@ const getInitials = (name: string) => {
     return initials || 'NA';
 };
 
+const normalizeBoolean = (value: unknown, fallback = false): boolean => {
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'number') return value !== 0;
+    if (typeof value === 'string') {
+        const normalized = value.trim().toLowerCase();
+        if (['true', 't', '1', 'yes', 'y'].includes(normalized)) return true;
+        if (['false', 'f', '0', 'no', 'n'].includes(normalized)) return false;
+    }
+
+    return fallback;
+};
+
 export default function ConsultantDetails() {
     const { getToken } = useAuth();
     const { showToast } = useToast();
@@ -266,7 +278,9 @@ export default function ConsultantDetails() {
 
             setCommissionTypeDraft(incomingCommissionType);
             setCommissionDraft(String(incomingCustomCommission));
-            setAvailabilityDraft(Boolean(profileData.is_available));
+            setAvailabilityDraft(
+                normalizeBoolean(profileData.is_available, true),
+            );
             await fetchCommissionHistory(token);
         } catch (err: any) {
             console.error('[AdminConsultantDetails] failed to load data', err);
@@ -340,10 +354,15 @@ export default function ConsultantDetails() {
     const isCommissionChanged = isCommissionTypeChanged || isCustomCommissionChanged;
 
     const isAvailabilityChanged = profile
-        ? availabilityDraft !== Boolean(profile.is_available)
+        ? availabilityDraft !== normalizeBoolean(profile.is_available, true)
         : false;
 
     const hasUnsavedChanges = isCommissionChanged || isAvailabilityChanged;
+    const shouldShowSaveBar = hasUnsavedChanges || savingChanges;
+    const unsavedAreas = [
+        isCommissionChanged ? 'commission settings' : null,
+        isAvailabilityChanged ? 'account access' : null,
+    ].filter(Boolean).join(' and ');
 
     const handleSaveChanges = async () => {
         if (!consultantId || !profile) return;
@@ -375,7 +394,7 @@ export default function ConsultantDetails() {
                     : Number(profile.consultant_profile_commission_percentage);
             let nextServiceCommission = Number(profile.service_commission_percentage || 0);
             let nextCommission = currentCommission;
-            let nextAvailability = Boolean(profile.is_available);
+            let nextAvailability = normalizeBoolean(profile.is_available, true);
 
             if (isCommissionChanged) {
                 const commissionResponse = await axios.patch(
@@ -428,8 +447,9 @@ export default function ConsultantDetails() {
                     { isAvailable: availabilityDraft },
                     { headers: { Authorization: `Bearer ${token}` } },
                 );
-                nextAvailability = Boolean(
-                    availabilityResponse.data?.is_available ?? availabilityDraft,
+                nextAvailability = normalizeBoolean(
+                    availabilityResponse.data?.is_available,
+                    availabilityDraft,
                 );
             }
 
@@ -484,7 +504,7 @@ export default function ConsultantDetails() {
 
         setCommissionTypeDraft(resetType);
         setCommissionDraft(String(resetCommissionValue));
-        setAvailabilityDraft(Boolean(profile.is_available));
+        setAvailabilityDraft(normalizeBoolean(profile.is_available, true));
     };
 
     if (loading) {
@@ -533,7 +553,7 @@ export default function ConsultantDetails() {
         : `${currentCommission.toFixed(1)}%`;
 
     return (
-        <div className="min-h-screen bg-[#F3F1E7] pb-36">
+        <div className={`min-h-screen bg-[#F3F1E7] ${shouldShowSaveBar ? 'pb-36' : 'pb-12'}`}>
             <DashboardNavbar />
 
             <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 pb-12 space-y-6">
@@ -958,7 +978,7 @@ export default function ConsultantDetails() {
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <div>
                             <h2 className="text-base font-bold text-slate-900">Disable Account</h2>
-                            <p className="text-xs text-red-500 mt-1">Prevent user from accessing the platform</p>
+                            <p className="text-xs text-red-500 mt-1">Prevent this consultant from accessing consultant dashboard routes</p>
                         </div>
                         <button
                             type="button"
@@ -980,27 +1000,37 @@ export default function ConsultantDetails() {
                 </section>
             </main>
 
-            <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-end gap-2">
-                    <button
-                        type="button"
-                        onClick={handleCancelChanges}
-                        disabled={!hasUnsavedChanges || savingChanges}
-                        className="px-5 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleSaveChanges}
-                        disabled={!hasUnsavedChanges || savingChanges}
-                        className="px-5 py-2 rounded-lg bg-[#00A859] text-sm font-semibold text-white hover:bg-[#008a4a] disabled:opacity-50 inline-flex items-center gap-2"
-                    >
-                        {savingChanges ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                        Save Changes
-                    </button>
+            {shouldShowSaveBar && (
+                <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <p className="text-sm text-slate-700 font-medium">
+                            {savingChanges
+                                ? 'Saving your consultant updates...'
+                                : `You have unsaved changes in ${unsavedAreas || 'this profile'}.`}
+                        </p>
+
+                        <div className="flex items-center justify-end gap-2">
+                            <button
+                                type="button"
+                                onClick={handleCancelChanges}
+                                disabled={savingChanges}
+                                className="px-5 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleSaveChanges}
+                                disabled={!hasUnsavedChanges || savingChanges}
+                                className="px-5 py-2 rounded-lg bg-[#00A859] text-sm font-semibold text-white hover:bg-[#008a4a] disabled:opacity-50 inline-flex items-center gap-2"
+                            >
+                                {savingChanges ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                                Save Changes
+                            </button>
+                        </div>
+                    </div>
                 </div>
-            </div>
+            )}
         </div>
     );
 }

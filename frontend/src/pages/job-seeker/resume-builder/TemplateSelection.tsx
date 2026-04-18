@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+
+
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import TemplateCard from './components/TemplateCard';
@@ -196,6 +198,16 @@ export const TemplateSelection: React.FC = () => {
         undefined,
         selectedTemplate?.template_type
     );
+
+    // Inject padding into resume HTML so content doesn't touch the edges
+    const previewDoc = useMemo(() => {
+        if (!previewHtml) return undefined;
+        const paddingStyle = `<style>html,body{margin:0;padding:0;box-sizing:border-box;}body{padding:24px 28px !important;}</style>`;
+        if (previewHtml.includes('</head>')) {
+            return previewHtml.replace('</head>', `${paddingStyle}</head>`);
+        }
+        return paddingStyle + previewHtml;
+    }, [previewHtml]);
 
     const persistDefaultTemplate = async (templateId: number): Promise<boolean> => {
         if (!templateId || isSavingDefault) return false;
@@ -521,7 +533,7 @@ export const TemplateSelection: React.FC = () => {
                                 <div className="preview-container">
                                     {selectedTemplate ? (
                                         <>
-                                            <div className="mb-2">
+                                            <div className="mb-2 flex-shrink-0">
                                                 <h3 className="text-lg font-semibold text-gray-900 m-0">
                                                     {selectedTemplate.template_name}:
                                                 </h3>
@@ -534,9 +546,9 @@ export const TemplateSelection: React.FC = () => {
                                                     {selectedTemplate.description}
                                                 </p>
                                             </div>
-                                            <div className="preview-iframe-container shadow-[0_0_15px_rgba(0,0,0,0.1)] rounded-sm border border-gray-200">
+                                            <div className="preview-iframe-container">
                                                 <iframe
-                                                    srcDoc={previewHtml}
+                                                    srcDoc={previewDoc}
                                                     title="Resume Preview"
                                                     sandbox="allow-scripts"
                                                     className="preview-iframe"
@@ -668,17 +680,15 @@ export const TemplateSelection: React.FC = () => {
 
             .preview-iframe-container {
                 flex: 1;
-                position: relative;
-                background: #fff;
-                overflow: hidden;
+                min-height: 0;
+                overflow-y: auto;
+                overflow-x: hidden;
             }
 
             .preview-iframe {
-                position: absolute;
-                top: 0;
-                left: 0;
+                display: block;
                 width: 100%;
-                height: 100%;
+                height: 1500px;
                 border: none;
                 background: white;
             }
@@ -723,6 +733,13 @@ export const TemplateSelection: React.FC = () => {
                     overflow: hidden;
                     display: flex;
                     flex-direction: column;
+                }
+
+                .preview-iframe-container {
+                    flex: 1;
+                    min-height: 0;
+                    overflow-y: auto;
+                    overflow-x: hidden;
                 }
             }
 

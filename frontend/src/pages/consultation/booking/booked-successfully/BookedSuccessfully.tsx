@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "@clerk/clerk-react";
+import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { getApiUrl } from "../../../../config/api";
 import { uploadConsultationResume } from '../../../../pages/resources/services/cloudinaryService';
 import { formatUtcToLocal, parseUtcTimestamp } from '../../../../lib/dateTime';
@@ -119,10 +120,10 @@ const BookedSuccessfully: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F9F8F4] font-sans text-slate-800">
+      <DashboardNavbar />
       <main className="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6 md:pt-5 md:pb-8">
-        <div className="max-w-3xl mx-auto">
-          {/* Header / Navigation */}
-          <nav className="mb-6 md:mb-8 w-full flex justify-start">
+        <div className="relative w-full">
+          <div className="mb-6 md:mb-8 sm:absolute sm:left-0 sm:top-1 sm:mb-0">
             <Link
               to="/consultation"
               className="inline-flex items-center text-[#00A859] font-bold hover:opacity-80 transition-opacity"
@@ -130,22 +131,25 @@ const BookedSuccessfully: React.FC = () => {
               <ArrowLeft className="w-5 h-5 mr-2" />
               Go to Consultation Hub
             </Link>
-          </nav>
-
-          <section className="flex flex-col items-center">
-        {/* Success Icon and Title */}
-        <div className="mb-10 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-[#E6F7ED] rounded-full mb-6">
-            <CheckCircle2 className="w-10 h-10 text-[#00A859]" />
           </div>
-          <h1 className="text-3xl md:text-4xl font-bold mb-3 text-gray-900">
-            Consultation Successfully Booked!
-          </h1>
-          <p className="text-gray-500 max-w-lg mx-auto text-lg leading-relaxed">
-            Your session is confirmed. We've sent a calendar invitation and
-            receipt to your email address.
-          </p>
+
+          {/* Success Icon and Title */}
+          <div className="mx-auto mb-10 max-w-lg text-center">
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-[#E6F7ED] rounded-full mb-6">
+              <CheckCircle2 className="w-10 h-10 text-[#00A859]" />
+            </div>
+            <h1 className="text-3xl md:text-4xl font-bold mb-3 text-gray-900">
+              Consultation Successfully Booked!
+            </h1>
+            <p className="text-gray-500 max-w-lg mx-auto text-lg leading-relaxed">
+              Your session is confirmed. We've sent a calendar invitation and
+              receipt to your email address.
+            </p>
+          </div>
         </div>
+
+        <div className="max-w-3xl mx-auto">
+          <section className="flex flex-col items-center">
 
         {/* Session Summary Card */}
         <div className="w-full bg-white rounded-[32px] shadow-sm border border-gray-100 p-8 mb-6">

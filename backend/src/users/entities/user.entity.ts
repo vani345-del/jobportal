@@ -82,6 +82,9 @@ export class User {
     @Column({ default: false })
     is_linkedin: boolean;
 
+    @Column({ default: false })
+    is_agent: boolean;
+
     @Column({ name: 'default_resume_template_id', type: 'integer', nullable: true })
     default_resume_template_id: number | null;
 

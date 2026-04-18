@@ -9,13 +9,16 @@ import {
     ParseIntPipe,
     Post,
     Req,
-    UnauthorizedException,
     UseGuards,
 } from '@nestjs/common';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
 import { UsersService } from '../../users/users.service';
 import { AtsScannerService } from '../services/ats-scanner.service';
 import { AtsAnalyzeDto } from '../dto/ats-analyze.dto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
+import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 
 @Controller('ats')
 @UseGuards(ClerkAuthGuard)
@@ -23,6 +26,8 @@ export class AtsScannerController {
     constructor(
         private readonly atsScannerService: AtsScannerService,
         private readonly usersService: UsersService,
+        @InjectRepository(AgentAssignment)
+        private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
 
     /**
@@ -32,16 +37,10 @@ export class AtsScannerController {
     @Post('analyze')
     async analyze(@Body() dto: AtsAnalyzeDto, @Req() req: any) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'ats.read');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-            const { resume, report } = await this.atsScannerService.analyzeResume(user.id, dto.resume_id);
+            const { resume, report } = await this.atsScannerService.analyzeResume(delegation.userId, dto.resume_id);
 
             return {
                 success: true,
@@ -70,17 +69,10 @@ export class AtsScannerController {
     @Get('reports')
     async listReports(@Req() req: any) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'ats.read');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-
-            const summaries = await this.atsScannerService.getUserAtsSummaries(user.id);
+            const summaries = await this.atsScannerService.getUserAtsSummaries(delegation.userId);
 
             return {
                 success: true,
@@ -110,17 +102,10 @@ export class AtsScannerController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new UnauthorizedException('User not authenticated');
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'ats.read');
+            if (!delegation) throw new NotFoundException('User not found');
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new NotFoundException('User not found');
-            }
-
-            const { resume, report } = await this.atsScannerService.getReportForResume(user.id, resumeId);
+            const { resume, report } = await this.atsScannerService.getReportForResume(delegation.userId, resumeId);
 
             return {
                 success: true,

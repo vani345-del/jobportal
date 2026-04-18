@@ -5,6 +5,7 @@ import { ConfigModule } from '@nestjs/config';
 import { JobMatchResult } from './entities/job-match-result.entity';
 import { Resume } from '../profile/entities/resume.entity';
 import { Job } from '../my-jobs/entities/job.entity';
+import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
 
 import { JobMatchController } from './controllers/job-match.controller';
 import { JobMatchService } from './services/job-match.service';
@@ -14,7 +15,7 @@ import { UsersModule } from '../users/users.module';
 
 @Module({
     imports: [
-        TypeOrmModule.forFeature([JobMatchResult, Resume, Job]),
+        TypeOrmModule.forFeature([JobMatchResult, Resume, Job, AgentAssignment]),
         ConfigModule,
         UsersModule,
     ],

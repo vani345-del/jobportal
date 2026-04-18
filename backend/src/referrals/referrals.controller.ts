@@ -1,7 +1,14 @@
-import { Controller, Get, Post, Body, Req, UseGuards, Query, Ip, UnauthorizedException } from '@nestjs/common';
+import { Controller, Get, Post, Body, Req, UseGuards, Query, Ip, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 import { ReferralsService } from './referrals.service';
 import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
 import { UsersService } from '../users/users.service';
+
+/** Rejects requests made in an agent delegation session. */
+function blockDelegationSession(req: any) {
+    if (req.headers?.['x-acting-as-user-id']) {
+        throw new ForbiddenException('This action is not available in agent sessions');
+    }
+}
 
 @Controller('referrals')
 export class ReferralsController {
@@ -16,6 +23,7 @@ export class ReferralsController {
     @UseGuards(ClerkAuthGuard)
     @Get('link')
     async getLink(@Req() req: any) {
+        blockDelegationSession(req);
         const user = await this.usersService.findByClerkId(req.user.sub);
         if (!user) throw new UnauthorizedException('User not found');
         return this.referralsService.getReferralLink(user.id);
@@ -24,6 +32,7 @@ export class ReferralsController {
     @UseGuards(ClerkAuthGuard)
     @Get('analytics')
     async getAnalytics(@Req() req: any) {
+        blockDelegationSession(req);
         const user = await this.usersService.findByClerkId(req.user.sub);
         if (!user) throw new UnauthorizedException('User not found');
         return this.referralsService.getAnalytics(user.id);
@@ -32,6 +41,7 @@ export class ReferralsController {
     @UseGuards(ClerkAuthGuard)
     @Get('history')
     async getHistory(@Req() req: any) {
+        blockDelegationSession(req);
         const user = await this.usersService.findByClerkId(req.user.sub);
         if (!user) throw new UnauthorizedException('User not found');
         return this.referralsService.getHistory(user.id);

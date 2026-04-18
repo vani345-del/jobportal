@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     Users,
     X,
@@ -10,12 +10,16 @@ import {
     Clock,
     Briefcase,
     CheckCircle2,
+    BarChart2,
 } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
+import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
-import { API_BASE_URL } from '../../../config/api';
+import { API_BASE_URL, API_ENDPOINTS } from '../../../config/api';
 import ConsultationDataTab from './components/ConsultationDataTab';
+import EventManagementTab from '../events/EventManagementTab';
+import AllUsersTab from './components/AllUsersTab';
 
 const PAYMENT_FREQUENCY_OPTIONS = ['Monthly', 'Weekly', 'Per Session'];
 const CURRENCY_OPTIONS = ['USD - US Dollar', 'EUR - Euro', 'GBP - British Pound', 'CAD - Canadian Dollar'];
@@ -32,36 +36,32 @@ interface InviteResult {
     inviteLink: string;
 }
 
-const statsData = [
-    {
-        title: 'Total Revenue',
-        value: '$42,500.00',
-        trend: '+ 22%',
-        icon: Wallet,
-        iconBg: 'bg-emerald-500',
-    },
-    {
-        title: 'Avg Session Time',
-        value: '45.2 min',
-        trend: '+ 22%',
-        icon: Clock,
-        iconBg: 'bg-emerald-500',
-    },
-    {
-        title: 'Active Consultants',
-        value: '128',
-        trend: '+ 18.2%',
-        icon: Briefcase,
-        iconBg: 'bg-emerald-500',
-    },
-    {
-        title: 'Client Satisfaction',
-        value: '94.8%',
-        trend: '',
-        icon: CheckCircle2,
-        iconBg: 'bg-emerald-500',
-    },
+type StatCard = {
+    title: string;
+    value: string;
+    trend: string | null;
+    isNegative?: boolean;
+    icon: React.ElementType;
+    iconBg: string;
+};
+
+const CONSULTATION_STATS_DEFAULT: StatCard[] = [
+    { title: 'Total Revenue', value: '$42,500.00', trend: '+ 22%', icon: Wallet, iconBg: 'bg-emerald-500' },
+    { title: 'Avg Session Time', value: '45.2 min', trend: '+ 22%', icon: Clock, iconBg: 'bg-emerald-500' },
+    { title: 'Active Consultants', value: '128', trend: '+ 18.2%', icon: Briefcase, iconBg: 'bg-emerald-500' },
+    { title: 'Client Satisfaction', value: '94.8%', trend: null, icon: CheckCircle2, iconBg: 'bg-emerald-500' },
 ];
+
+const STAT_ICONS: Record<string, { icon: React.ElementType; bg: string }> = {
+    'Job Applied': { icon: BarChart2, bg: 'bg-blue-500' },
+    'Interviewed': { icon: Users, bg: 'bg-purple-500' },
+    'Offer Made': { icon: CheckCircle2, bg: 'bg-emerald-500' },
+    'Rejected People': { icon: AlertCircle, bg: 'bg-red-500' },
+    'Total Revenue': { icon: Wallet, bg: 'bg-emerald-500' },
+    'Completed Sessions': { icon: Clock, bg: 'bg-emerald-500' },
+    'Active Consultants': { icon: Briefcase, bg: 'bg-emerald-500' },
+    'Client Satisfaction': { icon: CheckCircle2, bg: 'bg-emerald-500' },
+};
 
 function AddConsultantModal({ onClose }: { onClose: () => void }) {
     const { getToken } = useAuth();
@@ -308,12 +308,99 @@ function AddConsultantModal({ onClose }: { onClose: () => void }) {
 }
 
 export default function UserManagement() {
+    const { getToken } = useAuth();
     const [showModal, setShowModal] = useState(false);
-    const [activeTab, setActiveTab] = useState<'all' | 'consultation' | 'directory'>('consultation');
+    const [searchParams, setSearchParams] = useSearchParams();
+    const [statsData, setStatsData] = useState<StatCard[]>(CONSULTATION_STATS_DEFAULT);
+    const [statsLoading, setStatsLoading] = useState(false);
+
+    type UserManagementTab = 'all' | 'consultation' | 'directory' | 'events';
+
+    const resolveTabFromQuery = (tabValue: string | null): UserManagementTab => {
+        if (tabValue === 'all' || tabValue === 'directory' || tabValue === 'events') {
+            return tabValue;
+        }
+
+        return 'consultation';
+    };
+
+    const [activeTab, setActiveTab] = useState<UserManagementTab>(() =>
+        resolveTabFromQuery(searchParams.get('tab')),
+    );
+
+    useEffect(() => {
+        const nextTab = resolveTabFromQuery(searchParams.get('tab'));
+        setActiveTab((prevTab) => (prevTab === nextTab ? prevTab : nextTab));
+    }, [searchParams]);
+
+    // Fetch tab-specific stats
+    useEffect(() => {
+        if (activeTab === 'directory' || activeTab === 'events') {
+            setStatsData(CONSULTATION_STATS_DEFAULT);
+            return;
+        }
+        let cancelled = false;
+        const fetchStats = async () => {
+            setStatsLoading(true);
+            try {
+                const token = await getToken();
+                const tab = activeTab === 'all' ? 'all' : 'consultation';
+                const res = await axios.get(
+                    `${API_BASE_URL}${API_ENDPOINTS.admin.userStats}?tab=${tab}`,
+                    { headers: { Authorization: `Bearer ${token}` } },
+                );
+                if (cancelled) return;
+                const raw: any[] = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
+                const cards: StatCard[] = raw.map((item: any) => {
+                    const meta = STAT_ICONS[item.title] ?? { icon: BarChart2, bg: 'bg-emerald-500' };
+                    return {
+                        title: item.title,
+                        value: item.value,
+                        trend: item.trend ?? null,
+                        isNegative: item.isNegative ?? false,
+                        icon: meta.icon,
+                        iconBg: meta.bg,
+                    };
+                });
+                if (cards.length > 0) setStatsData(cards);
+                else setStatsData(CONSULTATION_STATS_DEFAULT);
+            } catch {
+                if (!cancelled) setStatsData(CONSULTATION_STATS_DEFAULT);
+            } finally {
+                if (!cancelled) setStatsLoading(false);
+            }
+        };
+        fetchStats();
+        return () => { cancelled = true; };
+    }, [activeTab]);
+
+    const handleTabChange = (nextTab: UserManagementTab) => {
+        setActiveTab(nextTab);
+        if (nextTab !== 'consultation') {
+            setShowModal(false);
+        }
+        const nextParams = new URLSearchParams(searchParams);
+
+        if (nextTab === 'consultation') {
+            nextParams.delete('tab');
+        } else {
+            nextParams.set('tab', nextTab);
+        }
+
+        setSearchParams(nextParams, { replace: true });
+    };
 
     const renderTabContent = () => {
+        if (activeTab === 'all') {
+            return <AllUsersTab />;
+        }
+
         if (activeTab === 'consultation') {
             return <ConsultationDataTab onAddConsultant={() => setShowModal(true)} />;
+        }
+
+        if (activeTab === 'events') {
+            return <EventManagementTab />;
         }
 
         return (
@@ -323,7 +410,7 @@ export default function UserManagement() {
                 </div>
                 <h3 className="text-[18px] font-bold text-gray-900 mb-2">Coming Soon</h3>
                 <p className="text-[13px] text-gray-500 max-w-md mx-auto">
-                    This section will be implemented next. Consultation Data is fully active now.
+                    This section will be implemented next.
                 </p>
             </div>
         );
@@ -345,14 +432,18 @@ export default function UserManagement() {
                     {statsData.map((stat, idx) => (
                         <div
                             key={idx}
-                            className="bg-white rounded-xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-gray-100 flex items-center justify-between"
+                            className={`bg-white rounded-xl p-5 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border flex items-center justify-between transition-all ${
+                                stat.isNegative ? 'border-red-200' : 'border-gray-100'
+                            } ${statsLoading ? 'opacity-60' : ''}`}
                         >
                             <div>
                                 <p className="text-gray-500 text-xs font-medium mb-2">{stat.title}</p>
                                 <h3 className="text-2xl font-bold text-gray-900 mb-2">{stat.value}</h3>
                                 {stat.trend ? (
-                                    <p className="text-xs text-emerald-600 font-medium flex items-center gap-1">
-                                        <span className="text-emerald-500">↑</span>
+                                    <p className={`text-xs font-medium flex items-center gap-1 ${
+                                        stat.isNegative ? 'text-red-500' : 'text-emerald-600'
+                                    }`}>
+                                        <span>{stat.isNegative ? '↓' : '↑'}</span>
                                         {stat.trend} <span className="text-gray-400 font-normal">vs last month</span>
                                     </p>
                                 ) : null}
@@ -366,7 +457,7 @@ export default function UserManagement() {
 
                 <div className="inline-flex bg-white rounded-full p-1 mb-6 shadow-sm border border-gray-100">
                     <button
-                        onClick={() => setActiveTab('all')}
+                        onClick={() => handleTabChange('all')}
                         className={`px-6 py-2 rounded-full text-sm font-medium transition-colors ${
                             activeTab === 'all' ? 'bg-[#0B9D6E] text-white shadow-sm' : 'text-gray-500 hover:text-gray-700'
                         }`}
@@ -374,7 +465,7 @@ export default function UserManagement() {
                         All User
                     </button>
                     <button
-                        onClick={() => setActiveTab('consultation')}
+                        onClick={() => handleTabChange('consultation')}
                         className={`px-6 py-2 rounded-full text-sm font-medium transition-colors ${
                             activeTab === 'consultation'
                                 ? 'bg-[#0B9D6E] text-white shadow-sm'
@@ -384,7 +475,17 @@ export default function UserManagement() {
                         Consultant data
                     </button>
                     <button
-                        onClick={() => setActiveTab('directory')}
+                        onClick={() => handleTabChange('events')}
+                        className={`px-6 py-2 rounded-full text-sm font-medium transition-colors ${
+                            activeTab === 'events'
+                                ? 'bg-[#0B9D6E] text-white shadow-sm'
+                                : 'text-gray-500 hover:text-gray-700'
+                        }`}
+                    >
+                        Event Management
+                    </button>
+                    <button
+                        onClick={() => handleTabChange('directory')}
                         className={`px-6 py-2 rounded-full text-sm font-medium transition-colors ${
                             activeTab === 'directory'
                                 ? 'bg-[#0B9D6E] text-white shadow-sm'

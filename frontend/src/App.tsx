@@ -76,6 +76,7 @@ import AuthorProfile from './pages/resources/author/profile/AuthorProfile'
 // Admin pages
 import AdminDashboard from './pages/admin/dashboard/AdminDashboard'
 import UserManagement from './pages/admin/users/UserManagement'
+import EventEditorPage from './pages/admin/events/EventEditorPage'
 import AdminConsultantDetails from './pages/admin/users/ConsultantDetails'
 import AdminServiceEnrolled from './pages/admin/users/ServiceEnrolled'
 import Approvals from './pages/admin/approvals/Approvals'
@@ -84,6 +85,7 @@ import Campaigns from './pages/admin/campaigns/Campaigns'
 import Finance from './pages/admin/finance/Finance'
 import ConsultantFinancialHistory from './pages/admin/finance/ConsultantFinancialHistory'
 import AdminMeetings from './pages/admin/meetings/AdminMeetings'
+import AdminSelfMarketing from './pages/admin/self-marketing/AdminSelfMarketing'
 import AddService from './pages/admin/services/AddService'
 import ActiveService from './pages/admin/services/ActiveService'
 
@@ -99,6 +101,7 @@ import {
 } from './pages/consultant/expertise'
 import ConsultantEarnings from './pages/consultant/dashboard/ConsultantEarnings'
 import ConsultantCalendar from './pages/consultant/dashboard/ConsultantCalendar'
+import ConsultantAvailabilityPage from './pages/consultant/dashboard/ConsultantAvailabilityPage'
 import ConsultantScheduledDetails from './pages/consultant/dashboard/ConsultantScheduledDetails'
 import ConsultantFeedback from './pages/consultant/dashboard/ConsultantFeedback'
 import ConsultantSettings from './pages/consultant/settings/ConsultantSettings'
@@ -128,6 +131,25 @@ import ConsultantVerifyEmail from './pages/signup-roles/ConsultantVerifyEmail'
 import ConsultantInfo from './pages/signup-roles/ConsultantInfo.tsx'
 import PendingVerification from './pages/PendingVerification'
 import RecruiterDashboard from './pages/recruiter/RecruiterDashboard'
+
+// Self-Marketing pages
+import SelfMarketingLanding from './pages/self-marketing/SelfMarketingLanding'
+import SelfMarketingCheckout from './pages/self-marketing/SelfMarketingCheckout'
+import SelfMarketingSuccess from './pages/self-marketing/SelfMarketingSuccess'
+import SelfMarketingDashboard from './pages/self-marketing/SelfMarketingDashboard'
+import SelfMarketingManagement from './pages/self-marketing/SelfMarketingManagement'
+
+// Agent pages
+import AgentGuard from './components/guards/AgentGuard'
+import BlockAgentGuard from './components/guards/BlockAgentGuard'
+import AgentLayout from './components/agent/AgentLayout'
+import AgentDashboard from './pages/agent/AgentDashboard'
+import AgentUserView from './pages/agent/AgentUserView'
+import {
+  EventBookingSuccessPage,
+  EventDetailPage,
+  EventPaymentCallbackPage,
+} from './pages/events'
 import {
   HomeLandingPage,
   AiResumeBuilderLandingPage,
@@ -170,16 +192,16 @@ export default function App() {
             <Routes>
               {/* Dashboard & Onboarding Routes - ALL PROTECTED */}
               <Route path="/" element={<HomeLandingPage />} />
-              <Route path="/dashboard" element={<ProtectedRoute><RequireOnboardingGuard><Dashboard /></RequireOnboardingGuard></ProtectedRoute>} />
-              <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-              <Route path="/my-vault" element={<ProtectedRoute><MyVaultPage /></ProtectedRoute>} />
-              <Route path="/account-settings" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
+              <Route path="/dashboard" element={<ProtectedRoute><BlockAgentGuard><RequireOnboardingGuard><Dashboard /></RequireOnboardingGuard></BlockAgentGuard></ProtectedRoute>} />
+              <Route path="/profile" element={<ProtectedRoute><BlockAgentGuard><ProfilePage /></BlockAgentGuard></ProtectedRoute>} />
+              <Route path="/my-vault" element={<ProtectedRoute><BlockAgentGuard><MyVaultPage /></BlockAgentGuard></ProtectedRoute>} />
+              <Route path="/account-settings" element={<ProtectedRoute><BlockAgentGuard><AccountSettings /></BlockAgentGuard></ProtectedRoute>} />
 
               {/* Pricing, Billing, Referrals Routes */}
-              <Route path="/pricing" element={<ProtectedRoute><PricingPage /></ProtectedRoute>} />
-              <Route path="/billing" element={<ProtectedRoute><BillingPage /></ProtectedRoute>} />
-              <Route path="/referrals" element={<ProtectedRoute><ReferralsPage /></ProtectedRoute>} />
-              <Route path="/payment-callback" element={<ProtectedRoute><PaymentCallbackPage /></ProtectedRoute>} />
+              <Route path="/pricing" element={<ProtectedRoute><BlockAgentGuard><PricingPage /></BlockAgentGuard></ProtectedRoute>} />
+              <Route path="/billing" element={<ProtectedRoute><BlockAgentGuard><BillingPage /></BlockAgentGuard></ProtectedRoute>} />
+              <Route path="/referrals" element={<ProtectedRoute><BlockAgentGuard><ReferralsPage /></BlockAgentGuard></ProtectedRoute>} />
+              <Route path="/payment-callback" element={<ProtectedRoute><BlockAgentGuard><PaymentCallbackPage /></BlockAgentGuard></ProtectedRoute>} />
 
               <Route path="/onboarding">
                 <Route path="step-1" element={<ProtectedRoute><OnboardingGuard><OnboardingOne /></OnboardingGuard></ProtectedRoute>} />
@@ -227,6 +249,8 @@ export default function App() {
               {/* Admin Routes — Protected with AdminGuard */}
               <Route path="/admin/dashboard" element={<ProtectedRoute><AdminGuard><AdminDashboard /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/users" element={<ProtectedRoute><AdminGuard><UserManagement /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/events/create" element={<ProtectedRoute><AdminGuard><EventEditorPage mode="create" /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/events/:id/edit" element={<ProtectedRoute><AdminGuard><EventEditorPage mode="edit" /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/users/:consultantId" element={<ProtectedRoute><AdminGuard><AdminConsultantDetails /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/users/:consultantId/services" element={<ProtectedRoute><AdminGuard><AdminServiceEnrolled /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/services/details/:id" element={<ProtectedRoute><AdminGuard><ActiveService /></AdminGuard></ProtectedRoute>} />
@@ -234,6 +258,7 @@ export default function App() {
               <Route path="/admin/services/edit/:id" element={<ProtectedRoute><AdminGuard><AddService /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/approvals" element={<ProtectedRoute><AdminGuard><Approvals /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/approvals/articles/:id" element={<ProtectedRoute><AdminGuard><ArticleReviewDetailPage /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/self-marketing" element={<ProtectedRoute><AdminGuard><AdminSelfMarketing /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/campaigns" element={<ProtectedRoute><AdminGuard><Campaigns /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/finance" element={<ProtectedRoute><AdminGuard><Finance /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/finance/consultant/:userId" element={<ProtectedRoute><AdminGuard><ConsultantFinancialHistory /></AdminGuard></ProtectedRoute>} />
@@ -247,6 +272,7 @@ export default function App() {
               <Route path="/consultant/profile/expertise/enroll/:id" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceEnrollStep /></ConsultantGuard></ProtectedRoute>} />
               <Route path="/consultant/profile/expertise/request-pending" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceRequestPending /></ConsultantGuard></ProtectedRoute>} />
               <Route path="/consultant/profile/earnings" element={<ProtectedRoute><ConsultantGuard><ConsultantEarnings /></ConsultantGuard></ProtectedRoute>} />
+              <Route path="/consultant/profile/availability" element={<ProtectedRoute><ConsultantGuard><ConsultantAvailabilityPage /></ConsultantGuard></ProtectedRoute>} />
               <Route path="/consultant/profile/settings" element={<ProtectedRoute><ConsultantGuard><ConsultantSettings /></ConsultantGuard></ProtectedRoute>} />
               <Route path="/consultant/profile/calendar" element={<ProtectedRoute><ConsultantGuard><ConsultantCalendar /></ConsultantGuard></ProtectedRoute>} />
               <Route path="/consultant/profile/scheduled" element={<ProtectedRoute><ConsultantGuard><ConsultantScheduledDetails /></ConsultantGuard></ProtectedRoute>} />
@@ -254,6 +280,19 @@ export default function App() {
 
               {/* Recruiter Routes */}
               <Route path="/recruiter/dashboard" element={<ProtectedRoute><RecruiterDashboard /></ProtectedRoute>} />
+
+              {/* Self-Marketing Routes */}
+              <Route path="/self-marketing" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingLanding /></RequireOnboardingGuard></ProtectedRoute>} />
+              <Route path="/self-marketing/checkout" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingCheckout /></RequireOnboardingGuard></ProtectedRoute>} />
+              <Route path="/self-marketing/success" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingSuccess /></RequireOnboardingGuard></ProtectedRoute>} />
+              <Route path="/self-marketing/dashboard" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingDashboard /></RequireOnboardingGuard></ProtectedRoute>} />
+              <Route path="/self-marketing/management" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingManagement /></RequireOnboardingGuard></ProtectedRoute>} />
+
+              {/* Agent Routes — protected with AgentGuard */}
+              <Route path="/agent" element={<ProtectedRoute><AgentGuard><AgentLayout /></AgentGuard></ProtectedRoute>}>
+                <Route path="dashboard" element={<AgentDashboard />} />
+                <Route path="users/:userId" element={<AgentUserView />} />
+              </Route>
 
               {SHOW_SUCCESS_STORIES && <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />}
               
@@ -287,6 +326,10 @@ export default function App() {
               <Route path="/consultation/session/:id" element={<ProtectedRoute><SessionDetails /></ProtectedRoute>} />
               <Route path="/consultation/session/:id/cancelled" element={<ProtectedRoute><CancellationSuccess /></ProtectedRoute>} />
               <Route path="/consultation/session/:id/invoice" element={<ProtectedRoute><ConsultationInvoiceRedirect /></ProtectedRoute>} />
+
+              <Route path="/events/my" element={<ProtectedRoute><EventsLandingPage mode="my" /></ProtectedRoute>} />
+              <Route path="/events/payment-callback" element={<ProtectedRoute><EventPaymentCallbackPage /></ProtectedRoute>} />
+              <Route path="/events/success" element={<ProtectedRoute><EventBookingSuccessPage /></ProtectedRoute>} />
 
               {/* Legacy consultation URLs kept as aliases to avoid broken links */}
               <Route path="/consultation/:id" element={<ProtectedRoute><ConsultationProfileDetails /></ProtectedRoute>} />
@@ -325,8 +368,10 @@ export default function App() {
               <Route path="/careers" element={<CareersLandingPage />} />
               <Route path="/career" element={<Navigate to="/careers" replace />} />
               <Route path="/contact" element={<ContactLandingPage />} />
-              <Route path="/events" element={<EventsLandingPage />} />
-              <Route path="/evenst" element={<EventsLandingPage />} />
+              <Route path="/events" element={<EventsLandingPage mode="discover" />} />
+              <Route path="/events/:id" element={<EventDetailPage />} />
+              <Route path="/events-landing" element={<EventsLandingPage />} />
+              <Route path="/evenst" element={<Navigate to="/events" replace />} />
               <Route path="/referral" element={<ReferralLandingPage />} />
               <Route path="/refferal" element={<ReferralLandingPage />} />
               <Route path="/referrals-landing" element={<ReferralLandingPage />} />

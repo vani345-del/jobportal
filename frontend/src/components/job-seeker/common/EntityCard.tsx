@@ -12,7 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import type { AppDispatch } from '../../../store';
-import { createJobTracking, updateJobStatus, selectMyJobs } from '../../../store/slices/myJobsSlice';
+import { createJobTracking, ensureJobTracking, updateJobStatus, selectMyJobs } from '../../../store/slices/myJobsSlice';
 import { ConfirmationPopup } from '../../../pages/job-seeker/my-jobs/components/ConfirmationPopup';
 import type { Company } from "../../../store/slices/companiesSlice";
 import type { DashboardCompany } from "../../../pages/job-seeker/dashboard/types";
@@ -95,8 +95,10 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | n
             if (trackedJob) {
                 await dispatch(updateJobStatus({ jobId: trackedJob.id, status: 'applied', token })).unwrap();
             } else {
-                const newTracking = await dispatch(createJobTracking({ jobId: (jobData as any)._rawId || (jobData as any).id, token })).unwrap();
-                await dispatch(updateJobStatus({ jobId: newTracking.id, status: 'applied', token })).unwrap();
+                const newTracking = await dispatch(ensureJobTracking({ jobId: (jobData as any)._rawId || (jobData as any).id, token })).unwrap();
+                if (!newTracking.applied) {
+                    await dispatch(updateJobStatus({ jobId: newTracking.id, status: 'applied', token })).unwrap();
+                }
             }
             showToast('Application recorded!', 'success');
         } catch (err: any) {

@@ -306,6 +306,55 @@ export class UsersService {
         });
     }
 
+    async findRoleByClerkId(clerkId: string) {
+        return this.usersRepository.findOne({
+            where: { clerk_user_id: clerkId },
+            relations: ['role'],
+        });
+    }
+
+    private parseDbBoolean(value: unknown): boolean | null {
+        if (typeof value === 'boolean') return value;
+        if (typeof value === 'number') return value !== 0;
+        if (typeof value === 'string') {
+            const normalized = value.trim().toLowerCase();
+            if (['true', 't', '1', 'yes', 'y'].includes(normalized)) return true;
+            if (['false', 'f', '0', 'no', 'n'].includes(normalized)) return false;
+        }
+        return null;
+    }
+
+    async isConsultantAccountEnabled(userId: number, roleName?: string | null): Promise<boolean> {
+        const normalizedRole = String(roleName || '').trim().toLowerCase();
+        if (normalizedRole !== 'consultant') {
+            return true;
+        }
+
+        const numericUserId = Number(userId);
+        if (!Number.isFinite(numericUserId) || numericUserId <= 0) {
+            return true;
+        }
+
+        const rows: Array<{ is_available: unknown }> = await this.usersRepository.query(
+            `
+            SELECT is_available
+            FROM cp.consultant_profiles
+            WHERE consultant_id = $1
+            ORDER BY updated_on DESC NULLS LAST, id DESC
+            LIMIT 1
+            `,
+            [numericUserId],
+        );
+
+        if (!rows.length) {
+            // Legacy consultant rows may not have a profile yet; treat as enabled.
+            return true;
+        }
+
+        const parsedAvailability = this.parseDbBoolean(rows[0]?.is_available);
+        return parsedAvailability !== false;
+    }
+
     async findBasicByClerkId(clerkId: string) {
         return this.usersRepository.findOne({
             where: { clerk_user_id: clerkId },

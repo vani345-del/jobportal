@@ -66,7 +66,7 @@ export class JobMatchAiService {
             };
 
             if (this.model.includes('gpt-5-nano')) {
-                apiParams.max_completion_tokens = 4096;
+                apiParams.max_completion_tokens = 16384;
             } else {
                 apiParams.temperature = 0.3;
                 apiParams.max_tokens = 2000;

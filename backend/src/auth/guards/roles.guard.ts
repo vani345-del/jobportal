@@ -30,10 +30,28 @@ export class RolesGuard implements CanActivate {
       return false;
     }
 
-    const user = await this.usersService.findByClerkId(clerkUser.sub);
+    const user = await this.usersService.findRoleByClerkId(clerkUser.sub);
 
     if (!user || !user.role || !requiredRoles.includes(user.role.name)) {
       throw new ForbiddenException('Insufficient permissions');
+    }
+
+    const roleName = String(user.role?.name || '').toLowerCase();
+    const consultantRoleRequired = requiredRoles.some(
+      (role) => String(role).toLowerCase() === 'consultant',
+    );
+
+    if (roleName === 'consultant' && consultantRoleRequired) {
+      const consultantAccountEnabled = await this.usersService.isConsultantAccountEnabled(
+        user.id,
+        user.role?.name,
+      );
+
+      if (!consultantAccountEnabled) {
+        throw new ForbiddenException(
+          'Consultant account disabled. Please contact support or admin.',
+        );
+      }
     }
 
     return true;

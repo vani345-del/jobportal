@@ -41,6 +41,6 @@ import { ReferralsModule } from '../referrals/referrals.module';
   ],
   controllers: [SubscriptionsController],
   providers: [SubscriptionsService, PaypalService, StripeService, RazorpayService, PaymentGatewayFactory],
-  exports: [SubscriptionsService]
+  exports: [SubscriptionsService, PaymentGatewayFactory]
 })
 export class SubscriptionsModule { }

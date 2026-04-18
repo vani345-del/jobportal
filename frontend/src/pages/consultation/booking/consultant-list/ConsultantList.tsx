@@ -17,6 +17,7 @@ import {
   Lock,
   Sparkles,
   CheckSquare,
+  Info,
   X,
 } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
@@ -95,7 +96,7 @@ export default function ConsultantList() {
   
   // My Sessions State
   const [mySessions, setMySessions] = useState<any[]>([]);
-  const [activeTab, setActiveTab] = useState<'upcoming' | 'completed' | 'pending'>('upcoming');
+  const [activeTab, setActiveTab] = useState<'upcoming' | 'completed' | 'pending' | 'cancelled'>('upcoming');
 
   // Filter & Sort State
   const [searchQuery, setSearchQuery] = useState('');
@@ -233,6 +234,26 @@ export default function ConsultantList() {
       RESCHEDULE_REQUESTED: 8,
   };
 
+  const getStatusLabel = (status: number) => {
+    const statusKey = Object.keys(STATUS).find(
+      (key) => STATUS[key as keyof typeof STATUS] === status,
+    );
+
+    return (statusKey || 'UNKNOWN').replaceAll('_', ' ');
+  };
+
+  const isConsultantRequestedCancellation = (session: any) => {
+    const cancelledBy = Number(session?.cancelled_by || 0);
+    const consultantUserId = Number(session?.consultant?.consultant?.id || 0);
+
+    return (
+      Number(session?.status) === STATUS.REFUND_REQUESTED &&
+      cancelledBy > 0 &&
+      consultantUserId > 0 &&
+      cancelledBy === consultantUserId
+    );
+  };
+
   const toUtcMs = (value: unknown) => parseUtcTimestamp(value)?.valueOf() ?? Number.NaN;
 
   const isPaymentConfirmedSession = (session: any) => {
@@ -267,10 +288,17 @@ export default function ConsultantList() {
     s.status === STATUS.REFUND_REQUESTED && isPaymentConfirmedSession(s),
   );
 
+  // Cancelled Sessions = final cancelled state only.
+  // Refunds pending admin review stay in the "Pending Requests" tab.
+  const cancelledSessions = mySessions.filter(
+    (s) => s.status === STATUS.CANCELLED && isPaymentConfirmedSession(s),
+  );
+
   const displayedSessions = (
     activeTab === 'upcoming' ? upcomingSessions
     : activeTab === 'completed' ? completedSessions
-    : pendingSessions
+    : activeTab === 'pending' ? pendingSessions
+    : cancelledSessions
   ).slice(0, 3);
 
   // Reset to page 1 when filters change (using a separate effect)
@@ -565,6 +593,13 @@ export default function ConsultantList() {
                 Pending Requests
                 {pendingSessions.length > 0 && <span className="bg-amber-100 text-amber-600 text-[10px] font-bold px-1.5 py-0.5 rounded-full">{pendingSessions.length}</span>}
               </button>
+              <button
+                onClick={() => setActiveTab('cancelled')}
+                className={`pb-3 text-sm font-semibold transition-colors flex items-center gap-2 ${activeTab === 'cancelled' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
+              >
+                Cancelled Sessions
+                {cancelledSessions.length > 0 && <span className="bg-rose-100 text-rose-600 text-[10px] font-bold px-1.5 py-0.5 rounded-full">{cancelledSessions.length}</span>}
+              </button>
             </div>
 
             <div className="space-y-4">
@@ -575,6 +610,7 @@ export default function ConsultantList() {
               ) : displayedSessions.map((session) => {
                 const name = `${session.consultant?.consultant?.first_name || ''} ${session.consultant?.consultant?.last_name || ''}`.trim() || 'Consultant';
                 const role = session.consultant?.current_position || 'Expert Consultant';
+                const consultantRequestedCancellation = isConsultantRequestedCancellation(session);
                 return (
                 <div 
                   key={session.id} 
@@ -587,7 +623,7 @@ export default function ConsultantList() {
                       <div className="flex items-center flex-wrap gap-2 mb-1">
                         <h3 className="font-bold text-gray-900">{session.service?.title || 'Consultation'}</h3>
                         <Badge variant={session.status === STATUS.PENDING ? 'primary' : 'success'}>
-                           {Object.keys(STATUS).find(key => STATUS[key as keyof typeof STATUS] === session.status) || 'UNKNOWN'}
+                          {getStatusLabel(session.status)}
                         </Badge>
                         {session.consultant_message && (
                           <span
@@ -598,12 +634,28 @@ export default function ConsultantList() {
                             Consultant Request
                           </span>
                         )}
+                        {consultantRequestedCancellation && (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 border border-amber-200"
+                            title="Consultant requested cancellation and refund review is pending"
+                          >
+                            Consultant Cancellation Request
+                          </span>
+                        )}
                       </div>
                       <p className="text-sm text-gray-600 mb-2">{name} • {role}</p>
                       <div className="flex items-center text-xs text-gray-500 gap-4 font-medium">
                         <span className="flex items-center gap-1.5"><Calendar size={14} className="text-gray-400" /> {formatUtcToLocal(session.scheduled_at, { format: 'MMM D, YYYY', fallback: '' })}</span>
                         <span className="flex items-center gap-1.5"><Clock size={14} className="text-gray-400" /> {formatUtcToLocal(session.scheduled_at, { format: 'hh:mm A', fallback: '' })} ({session.duration_min}m)</span>
                       </div>
+                      {session.status === STATUS.REFUND_REQUESTED && (
+                        <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
+                          <Info size={13} className="text-amber-600" />
+                          {consultantRequestedCancellation
+                            ? 'Consultant requested cancellation. Admin review pending. You will get your refund soon.'
+                            : 'Cancellation is in admin review. Refund will be processed soon.'}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-3 w-full sm:w-auto relative">
@@ -636,6 +688,22 @@ export default function ConsultantList() {
                         className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-[#00A859] hover:bg-[#00904C] text-white text-sm font-medium rounded-lg transition-colors"
                       >
                         <Star size={16} /> {session.has_feedback ? 'View Feedback' : 'Give Review'}
+                      </button>
+                    ) : session.status === STATUS.REFUND_REQUESTED ? (
+                      <button
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-100 text-amber-700 text-sm font-medium rounded-lg cursor-not-allowed"
+                      >
+                        <Lock size={16} className="text-amber-600" />
+                        Refund In Review
+                      </button>
+                    ) : session.status === STATUS.CANCELLED ? (
+                      <button
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-rose-100 text-rose-700 text-sm font-medium rounded-lg cursor-not-allowed"
+                      >
+                        <X size={16} className="text-rose-600" />
+                        Session Cancelled
                       </button>
                     ) : (
                       <button 

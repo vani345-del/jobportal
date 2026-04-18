@@ -5,7 +5,7 @@ const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\
 
 export const RESUME_AUTH_EXPIRED_EVENT = 'resume-builder:auth-expired';
 
-const resumeApi = axios.create();
+export const resumeApi = axios.create();
 let recent401Timestamps: number[] = [];
 
 resumeApi.interceptors.response.use(

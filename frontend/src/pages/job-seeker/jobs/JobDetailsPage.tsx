@@ -372,31 +372,13 @@ export default function JobDetailsPage() {
                     })).unwrap();
                 }
             } else {
-                try {
-                    const newTracking = await dispatch(createJobTracking({ jobId: selectedJob.id, token })).unwrap();
+                const newTracking = await dispatch(ensureJobTracking({ jobId: selectedJob.id, token })).unwrap();
+                if (!newTracking.applied) {
                     await dispatch(updateJobStatus({
                         jobId: newTracking.id,
                         status: 'applied',
                         token
                     })).unwrap();
-                } catch (createErr: any) {
-                    if (createErr?.statusCode === 409 || createErr?.status === 409 || createErr?.response?.status === 409) {
-                        const refreshedJobs = await dispatch(fetchMyJobs({ token })).unwrap();
-                        trackedJob = findTrackedJob(refreshedJobs);
-                        if (trackedJob) {
-                            if (!trackedJob.applied) {
-                                await dispatch(updateJobStatus({
-                                    jobId: trackedJob.id,
-                                    status: 'applied',
-                                    token
-                                })).unwrap();
-                            }
-                        } else {
-                            throw createErr;
-                        }
-                    } else {
-                        throw createErr;
-                    }
                 }
             }
 
@@ -445,31 +427,13 @@ export default function JobDetailsPage() {
                     })).unwrap();
                 }
             } else {
-                try {
-                    const newTracking = await dispatch(createJobTracking({ jobId: selectedJob.id, token })).unwrap();
+                const newTracking = await dispatch(ensureJobTracking({ jobId: selectedJob.id, token })).unwrap();
+                if (!newTracking.applied) {
                     await dispatch(updateJobStatus({
                         jobId: newTracking.id,
                         status: 'applied',
                         token
                     })).unwrap();
-                } catch (createErr: any) {
-                    if (createErr?.statusCode === 409 || createErr?.status === 409 || createErr?.response?.status === 409) {
-                        const refreshedJobs = await dispatch(fetchMyJobs({ token })).unwrap();
-                        trackedJob = findTrackedJob(refreshedJobs);
-                        if (trackedJob) {
-                            if (!trackedJob.applied) {
-                                await dispatch(updateJobStatus({
-                                    jobId: trackedJob.id,
-                                    status: 'applied',
-                                    token
-                                })).unwrap();
-                            }
-                        } else {
-                            throw createErr;
-                        }
-                    } else {
-                        throw createErr;
-                    }
                 }
             }
 

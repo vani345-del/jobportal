@@ -11,12 +11,17 @@ import {
     ParseIntPipe,
     HttpCode,
     HttpStatus,
+    NotFoundException,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
 import { UsersService } from '../../users/users.service';
 import { JobMatchService } from '../services/job-match.service';
 import { CreateJobMatchDto } from '../dto/create-job-match.dto';
 import { UpdateJobMatchStatusDto } from '../dto/update-job-match-status.dto';
+import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
+import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 
 @Controller('job-match')
 @UseGuards(ClerkAuthGuard)
@@ -24,6 +29,8 @@ export class JobMatchController {
     constructor(
         private readonly jobMatchService: JobMatchService,
         private readonly usersService: UsersService,
+        @InjectRepository(AgentAssignment)
+        private readonly assignmentRepo: Repository<AgentAssignment>,
     ) {}
 
     /**
@@ -32,10 +39,9 @@ export class JobMatchController {
      */
     @Post('analyze')
     async analyze(@Req() req: any, @Body() dto: CreateJobMatchDto) {
-        const clerkUserId = req.user?.sub;
-        const user = await this.usersService.findByClerkId(clerkUserId);
-        if (!user) throw new Error('User not found');
-        const result = await this.jobMatchService.createAndAnalyze(user.id, dto);
+        const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'job-match.write');
+        if (!delegation) throw new NotFoundException('User not found');
+        const result = await this.jobMatchService.createAndAnalyze(delegation.userId, dto);
         return { success: true, data: result };
     }
 
@@ -49,11 +55,10 @@ export class JobMatchController {
         @Query('limit') limit?: string,
         @Query('offset') offset?: string,
     ) {
-        const clerkUserId = req.user?.sub;
-        const user = await this.usersService.findByClerkId(clerkUserId);
-        if (!user) throw new Error('User not found');
+        const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'job-match.read');
+        if (!delegation) throw new NotFoundException('User not found');
         const result = await this.jobMatchService.findByUser(
-            user.id,
+            delegation.userId,
             limit ? parseInt(limit) : 20,
             offset ? parseInt(offset) : 0,
         );
@@ -66,10 +71,9 @@ export class JobMatchController {
      */
     @Get('result/:id')
     async getResult(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
-        const clerkUserId = req.user?.sub;
-        const user = await this.usersService.findByClerkId(clerkUserId);
-        if (!user) throw new Error('User not found');
-        const result = await this.jobMatchService.findOne(id, user.id);
+        const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'job-match.read');
+        if (!delegation) throw new NotFoundException('User not found');
+        const result = await this.jobMatchService.findOne(id, delegation.userId);
         return { success: true, data: result };
     }
 
@@ -83,10 +87,9 @@ export class JobMatchController {
         @Param('id', ParseIntPipe) id: number,
         @Body() dto: UpdateJobMatchStatusDto,
     ) {
-        const clerkUserId = req.user?.sub;
-        const user = await this.usersService.findByClerkId(clerkUserId);
-        if (!user) throw new Error('User not found');
-        const result = await this.jobMatchService.updateStatus(id, user.id, dto);
+        const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'job-match.write');
+        if (!delegation) throw new NotFoundException('User not found');
+        const result = await this.jobMatchService.updateStatus(id, delegation.userId, dto);
         return { success: true, data: result };
     }
 
@@ -97,10 +100,9 @@ export class JobMatchController {
     @Post('result/:id/apply')
     @HttpCode(HttpStatus.OK)
     async applyFromMatch(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
-        const clerkUserId = req.user?.sub;
-        const user = await this.usersService.findByClerkId(clerkUserId);
-        if (!user) throw new Error('User not found');
-        const { result, jobLink } = await this.jobMatchService.applyFromMatch(id, user.id);
+        const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'job-match.write');
+        if (!delegation) throw new NotFoundException('User not found');
+        const { result, jobLink } = await this.jobMatchService.applyFromMatch(id, delegation.userId);
         return { success: true, data: result, jobLink };
     }
 
@@ -110,10 +112,9 @@ export class JobMatchController {
      */
     @Get('saved-jobs')
     async getSavedJobs(@Req() req: any) {
-        const clerkUserId = req.user?.sub;
-        const user = await this.usersService.findByClerkId(clerkUserId);
-        if (!user) throw new Error('User not found');
-        const jobs = await this.jobMatchService.getSavedJobsForUser(user.id);
+        const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'job-match.read');
+        if (!delegation) throw new NotFoundException('User not found');
+        const jobs = await this.jobMatchService.getSavedJobsForUser(delegation.userId);
         return { success: true, data: jobs };
     }
 
@@ -123,10 +124,9 @@ export class JobMatchController {
      */
     @Get('resumes')
     async getResumes(@Req() req: any) {
-        const clerkUserId = req.user?.sub;
-        const user = await this.usersService.findByClerkId(clerkUserId);
-        if (!user) throw new Error('User not found');
-        const resumes = await this.jobMatchService.getResumesForUser(user.id);
+        const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'job-match.read');
+        if (!delegation) throw new NotFoundException('User not found');
+        const resumes = await this.jobMatchService.getResumesForUser(delegation.userId);
         return { success: true, data: resumes };
     }
 }

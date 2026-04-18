@@ -356,6 +356,11 @@ export class AuthController {
         order: { created_at: 'DESC' },
       });
 
+      const consultantAccountEnabled = await this.usersService.isConsultantAccountEnabled(
+        user.id,
+        user.role?.name,
+      );
+
       return {
         user: {
           id: user.id,
@@ -364,6 +369,7 @@ export class AuthController {
           onboardingCompleted: user.onboarding_completed,
           applicationStatus: latestRequest?.status ?? null,
           applicationProfileType: latestRequest?.profile_type ?? null,
+          consultantAccountEnabled,
         },
         isNewUser,
         token: req.headers.authorization?.split(' ')[1] || '',

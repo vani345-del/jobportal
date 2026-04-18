@@ -59,12 +59,23 @@ import { ConsultationFeedback } from '../consultation/entities/consultation-feed
 import { RefundRequest } from '../consultation/entities/refund-request.entity';
 import { WithdrawalRequest } from '../consultation/entities/withdrawal-request.entity';
 import { Notification } from '../notifications/entities/notification.entity';
+import { SelfMarketingRequest } from '../self-marketing/entities/self-marketing-request.entity';
+import { AgentProfile } from '../self-marketing/entities/agent-profile.entity';
+import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
+import { SelfMarketingApplication } from '../self-marketing/entities/self-marketing-application.entity';
 
 config();
 
 const isProduction = process.env.NODE_ENV === 'production';
 const enableQueryLogging =
   (process.env.TYPEORM_LOGGING || '').trim().toLowerCase() === 'true';
+const dbPoolMax = parseInt(process.env.DB_POOL_MAX || '20', 10);
+const dbPoolMin = parseInt(process.env.DB_POOL_MIN || '2', 10);
+const dbIdleTimeoutMs = parseInt(process.env.DB_IDLE_TIMEOUT_MS || '30000', 10);
+const dbConnectionTimeoutMs = parseInt(
+  process.env.DB_CONNECTION_TIMEOUT_MS || '15000',
+  10,
+);
 
 console.log('--- Database Connection Debug ---');
 console.log('NODE_ENV:', process.env.NODE_ENV);
@@ -148,10 +159,22 @@ export const connectionSource = new DataSource({
     RefundRequest,
     WithdrawalRequest,
     Notification,
+    SelfMarketingRequest,
+    AgentProfile,
+    AgentAssignment,
+    SelfMarketingApplication,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development
   // Keep query logging opt-in to avoid very noisy startup logs in local watch mode.
   logging: isProduction ? false : enableQueryLogging,
   ssl: isProduction ? { rejectUnauthorized: false } : false, // Enable SSL for Railway production
+  extra: {
+    max: dbPoolMax,
+    min: dbPoolMin,
+    idleTimeoutMillis: dbIdleTimeoutMs,
+    connectionTimeoutMillis: dbConnectionTimeoutMs,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+  },
 });

@@ -1,12 +1,19 @@
-import { Controller, Get, Patch, Body, UseGuards, Req, Param } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Patch, Body, UseGuards, Req, Param } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
+
+/** Rejects requests made in an agent delegation session. */
+function blockDelegationSession(req: any) {
+  if (req.headers?.['x-acting-as-user-id']) {
+    throw new ForbiddenException('This action is not available in agent sessions');
+  }
+}
 
 @Controller('users')
 export class UsersController {
     constructor(private readonly usersService: UsersService) { }
 
-    private mapUserResponse(user: any) {
+    private mapUserResponse(user: any, consultantAccountEnabled = true) {
         const activeSubRecord = user.subscriptions?.find((s: any) => s.status === 'active');
         const subscriptionName = activeSubRecord?.subscription?.name || 'free';
 
@@ -54,6 +61,8 @@ export class UsersController {
             defaultResumeTemplateId: user.default_resume_template_id ?? null,
 
             role: user.role?.name || 'job seeker',
+            consultant_account_enabled: consultantAccountEnabled,
+            consultantAccountEnabled: consultantAccountEnabled,
             subscription: subscriptionName,
             subscriptionDetails: activeSubRecord ? {
                 name: subscriptionName,
@@ -71,18 +80,27 @@ export class UsersController {
         const clerkId = req.user.sub;
         const user = await this.usersService.findByClerkId(clerkId);
         if (!user) return null;
+        const consultantAccountEnabled = await this.usersService.isConsultantAccountEnabled(
+            user.id,
+            user.role?.name,
+        );
         console.log('DEBUG: User fetched from DB:', JSON.stringify(user, null, 2));
-        return this.mapUserResponse(user);
+        return this.mapUserResponse(user, consultantAccountEnabled);
     }
 
     @Patch('me')
     @UseGuards(ClerkAuthGuard)
     async updateMe(@Req() req: any, @Body() body: any) {
+        blockDelegationSession(req);
         const clerkId = req.user.sub;
         console.log('DEBUG updateMe - Received body:', JSON.stringify(body, null, 2));
         console.log('DEBUG updateMe - About field:', body.about);
         const user = await this.usersService.updateProfile(clerkId, body);
-        return this.mapUserResponse(user);
+        const consultantAccountEnabled = await this.usersService.isConsultantAccountEnabled(
+            user.id,
+            user.role?.name,
+        );
+        return this.mapUserResponse(user, consultantAccountEnabled);
     }
 
     // TEMPORARY TEST ENDPOINT - Remove after debugging
@@ -93,7 +111,11 @@ export class UsersController {
             return { error: 'User not found' };
         }
         console.log('TEST: Raw user from DB:', JSON.stringify(user, null, 2));
-        const mapped = this.mapUserResponse(user);
+        const consultantAccountEnabled = await this.usersService.isConsultantAccountEnabled(
+            user.id,
+            user.role?.name,
+        );
+        const mapped = this.mapUserResponse(user, consultantAccountEnabled);
         console.log('TEST: Mapped response:', JSON.stringify(mapped, null, 2));
         return mapped;
     }

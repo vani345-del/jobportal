@@ -10,7 +10,11 @@ import {
 import axios from 'axios';
 import { useAuth } from '@clerk/clerk-react';
 import dayjs, { type Dayjs } from 'dayjs';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { StaticTimePicker } from '@mui/x-date-pickers/StaticTimePicker';
 import { getApiUrl } from '../../../../config/api';
+import { useToast } from '../../../../context/ToastContext';
 import { getViewerTimeZone, parseUtcTimestamp } from '../../../../lib/dateTime';
 
 interface ConsultantAvailabilityProps {
@@ -40,6 +44,23 @@ const fromMinutes = (minutes: number) => {
   const hh = String(Math.floor(minutes / 60)).padStart(2, '0');
   const mm = String(minutes % 60).padStart(2, '0');
   return `${hh}:${mm}`;
+};
+
+const dayjsToTimeString = (dayjsTime: Dayjs | null): string | null => {
+  if (!dayjsTime || !dayjsTime.isValid()) return null;
+  return dayjsTime.format('HH:mm');
+};
+
+const dayjsToDisplayTime = (dayjsTime: Dayjs | null): string => {
+  if (!dayjsTime || !dayjsTime.isValid()) return '--:--';
+  return dayjsTime.format('hh:mm A');
+};
+
+const timeStringToDayjs = (timeStr: string): Dayjs | null => {
+  if (!timeStr) return null;
+  const [h, m] = timeStr.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  return dayjs(`2000-01-01 ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
 };
 
 const addMinutes = (time: string, minutes: number) => {
@@ -88,13 +109,26 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
   const [selectedDate, setSelectedDate] = useState(dayjs().format('YYYY-MM-DD'));
   const [availability, setAvailability] = useState<Record<string, AvailabilitySlot[]>>({});
   const [slotModalDate, setSlotModalDate] = useState<string | null>(null);
-  const [slotModalStartTime, setSlotModalStartTime] = useState('09:00');
-  const [slotModalEndTime, setSlotModalEndTime] = useState('10:00');
+  const [slotPickerMode, setSlotPickerMode] = useState<'start' | 'end'>('start');
+  const [isClockSectionOpen, setIsClockSectionOpen] = useState(false);
+  const [slotModalStartTime, setSlotModalStartTime] = useState<Dayjs | null>(dayjs('2000-01-01 09:00'));
+  const [slotModalEndTime, setSlotModalEndTime] = useState<Dayjs | null>(dayjs('2000-01-01 10:00'));
+  const [clockStartSnapshot, setClockStartSnapshot] = useState<Dayjs | null>(null);
+  const [clockEndSnapshot, setClockEndSnapshot] = useState<Dayjs | null>(null);
+  const [isMobileView, setIsMobileView] = useState(window.innerWidth < 768);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { getToken } = useAuth();
+  const { showToast } = useToast();
   const userTimeZone = useMemo(() => getViewerTimeZone('UTC'), []);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobileView(window.innerWidth < 768);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
 
   const getMinimumStartTimeForDate = (date: string): string | null => {
     const day = dayjs(date);
@@ -303,7 +337,7 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       await fetchAvailability();
 
       setError(null);
-      if (onBack) onBack();
+      showToast('Availability saved successfully.', 'success');
     } catch (err: any) {
       console.error('Error saving availability:', err);
       const message = err.response?.data?.message || 'Failed to save availability. Please check your data.';
@@ -362,13 +396,33 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
     }
 
     setSlotModalDate(date);
-    setSlotModalStartTime(normalizedSuggestedStart);
-    setSlotModalEndTime(suggestedEnd);
+    setSlotPickerMode('start');
+    setIsClockSectionOpen(false);
+    setSlotModalStartTime(timeStringToDayjs(normalizedSuggestedStart));
+    setSlotModalEndTime(timeStringToDayjs(suggestedEnd));
     setError(null);
   };
 
   const closeSlotModal = () => {
     setSlotModalDate(null);
+    setIsClockSectionOpen(false);
+  };
+
+  const openClockSection = (mode: 'start' | 'end') => {
+    setSlotPickerMode(mode);
+    setClockStartSnapshot(slotModalStartTime);
+    setClockEndSnapshot(slotModalEndTime);
+    setIsClockSectionOpen(true);
+  };
+
+  const handleClockOk = () => {
+    setIsClockSectionOpen(false);
+  };
+
+  const handleClockCancel = () => {
+    setSlotModalStartTime(clockStartSnapshot);
+    setSlotModalEndTime(clockEndSnapshot);
+    setIsClockSectionOpen(false);
   };
 
   const confirmAddSlot = () => {
@@ -376,8 +430,16 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       return;
     }
 
-    const normalizedStart = normalizeTimeToStep(slotModalStartTime);
-    const normalizedEnd = normalizeTimeToStep(slotModalEndTime);
+    const slotModalStartTimeStr = dayjsToTimeString(slotModalStartTime);
+    const slotModalEndTimeStr = dayjsToTimeString(slotModalEndTime);
+
+    if (!slotModalStartTimeStr || !slotModalEndTimeStr) {
+      setError('Invalid slot time selected.');
+      return;
+    }
+
+    const normalizedStart = normalizeTimeToStep(slotModalStartTimeStr);
+    const normalizedEnd = normalizeTimeToStep(slotModalEndTimeStr);
     if (!normalizedStart || !normalizedEnd) {
       setError('Invalid slot time selected.');
       return;
@@ -428,6 +490,7 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       [slotModalDate]: updatedForDay,
     }));
     setError(null);
+    showToast('Slot added successfully.', 'success');
 
     closeSlotModal();
   };
@@ -761,44 +824,130 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       </div>
 
       {slotModalDate ? (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white border border-gray-100 shadow-2xl">
-            <div className="px-5 py-4 border-b border-gray-100">
+        <div
+          className={`fixed inset-0 z-40 bg-black/35 flex justify-center px-4 transition-all duration-300 ${
+            isClockSectionOpen ? 'items-start pt-20 md:pt-24' : 'items-center'
+          }`}
+        >
+          <div className="w-full max-w-xl rounded-2xl bg-white border border-gray-100 shadow-2xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-gray-100 bg-white">
               <h3 className="text-lg font-bold text-[#1E1E4B]">Add Availability Slot</h3>
               <p className="text-xs text-gray-500 mt-1">
                 {dayjs(slotModalDate).format('ddd, MMM D, YYYY')} in {userTimeZone}
               </p>
             </div>
 
-            <div className="p-5 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
-                  Availability Start
-                </label>
-                <input
-                  type="time"
-                  value={slotModalStartTime}
-                  onChange={(e) => setSlotModalStartTime(e.target.value)}
-                  min={modalMinimumStartTime || undefined}
-                  step={SLOT_TIME_STEP_MINUTES * 60}
-                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm font-semibold text-[#1E1E4B]"
-                />
+            <div className="p-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  onClick={() => openClockSection('start')}
+                  className={`rounded-xl border px-3 py-2 text-left transition-colors ${
+                    slotPickerMode === 'start'
+                      ? 'border-[#0BA376] bg-emerald-50'
+                      : 'border-gray-200 bg-white hover:bg-gray-50'
+                  }`}
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500">Start Time</p>
+                  <p className="text-lg font-bold text-[#1E1E4B] mt-0.5">{dayjsToDisplayTime(slotModalStartTime)}</p>
+                </button>
+
+                <button
+                  onClick={() => openClockSection('end')}
+                  className={`rounded-xl border px-3 py-2 text-left transition-colors ${
+                    slotPickerMode === 'end'
+                      ? 'border-[#0BA376] bg-emerald-50'
+                      : 'border-gray-200 bg-white hover:bg-gray-50'
+                  }`}
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500">End Time</p>
+                  <p className="text-lg font-bold text-[#1E1E4B] mt-0.5">{dayjsToDisplayTime(slotModalEndTime)}</p>
+                </button>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
-                  Availability End
-                </label>
-                <input
-                  type="time"
-                  value={slotModalEndTime}
-                  onChange={(e) => setSlotModalEndTime(e.target.value)}
-                  step={SLOT_TIME_STEP_MINUTES * 60}
-                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm font-semibold text-[#1E1E4B]"
-                />
+              <div
+                className="grid transition-[grid-template-rows,opacity,transform] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{
+                  gridTemplateRows: isClockSectionOpen ? '1fr' : '0fr',
+                  opacity: isClockSectionOpen ? 1 : 0,
+                  transform: isClockSectionOpen ? 'translateY(0)' : 'translateY(-6px)',
+                }}
+              >
+                <div className="min-h-0 overflow-hidden border border-gray-200 rounded-xl bg-gray-50">
+                  <div className="px-3 py-2 border-b border-gray-200 bg-white flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wide text-[#0BA376] bg-emerald-50 border border-emerald-200 rounded-md px-2 py-1">
+                      Select Time
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={handleClockCancel}
+                        className="px-2.5 py-1.5 rounded-md border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handleClockOk}
+                        className="px-2.5 py-1.5 rounded-md bg-[#0BA376] text-white text-xs font-semibold hover:bg-[#099267] transition-colors"
+                      >
+                        OK
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-center">
+                    <LocalizationProvider dateAdapter={AdapterDayjs}>
+                      <StaticTimePicker
+                        value={slotPickerMode === 'start' ? slotModalStartTime : slotModalEndTime}
+                        onChange={(newValue) => {
+                          if (slotPickerMode === 'start') {
+                            setSlotModalStartTime(newValue);
+                          } else {
+                            setSlotModalEndTime(newValue);
+                          }
+                        }}
+                        orientation={isMobileView ? 'portrait' : 'landscape'}
+                        slotProps={{
+                          toolbar: {
+                            hidden: isMobileView,
+                          },
+                          actionBar: {
+                            actions: [],
+                          },
+                        }}
+                        sx={{
+                          width: '100%',
+                          '& .MuiClock-root': {
+                            width: isMobileView ? 150 : 210,
+                            height: isMobileView ? 150 : 210,
+                          },
+                          '& .MuiClockPointer-root': {
+                            backgroundColor: '#0BA376',
+                          },
+                          '& .MuiClock-pin': {
+                            backgroundColor: '#0BA376',
+                          },
+                          '& .Mui-selected': {
+                            backgroundColor: '#0BA376 !important',
+                            color: 'white !important',
+                          },
+                          '& .MuiPickersToolbar-root': {
+                            backgroundColor: '#0BA376',
+                            color: 'white',
+                          },
+                          '& .MuiClock-squareMask': {
+                            backgroundColor: 'transparent',
+                          },
+                          '& .MuiClockNumber-root:hover': {
+                            backgroundColor: 'rgba(11, 163, 118, 0.1)',
+                          },
+                        }}
+                      />
+                    </LocalizationProvider>
+                  </div>
+                </div>
               </div>
 
-              <div className="rounded-xl bg-[#F5F7FA] border border-gray-100 px-3.5 py-3 text-xs text-gray-600">
+              {/* Info Box */}
+              <div className="hidden md:block rounded-xl bg-[#F5F7FA] border border-gray-100 px-3.5 py-2.5 text-xs text-gray-600 mb-3">
                 <p>
                   Example: Set 09:00-12:00 as one availability window.
                 </p>
@@ -808,7 +957,7 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
               </div>
             </div>
 
-            <div className="px-5 py-4 border-t border-gray-100 flex items-center justify-end gap-3">
+            <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-end gap-3 bg-white">
               <button
                 onClick={closeSlotModal}
                 className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50"

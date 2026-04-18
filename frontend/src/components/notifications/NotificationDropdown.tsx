@@ -126,7 +126,7 @@ function NotificationRow({
 }
 
 export default function NotificationDropdown() {
-    const { getToken } = useAuth();
+    const { getToken, isLoaded, isSignedIn } = useAuth();
     const dispatch = useDispatch<AppDispatch>();
 
     const { notifications, unreadCount, loading } = useSelector(
@@ -148,11 +148,16 @@ export default function NotificationDropdown() {
     // On every (re)connection we re-fetch the unread count to catch any
     // notifications that arrived while the connection was being established.
     useEffect(() => {
+        if (!isLoaded || !isSignedIn) {
+            return;
+        }
+
         const ctrl = new AbortController();
+        const UNAUTHORIZED_SSE_ERROR = 'SSE_UNAUTHORIZED';
 
         const connect = async (): Promise<void> => {
             try {
-                const token = await getToken();
+                const token = await getToken({ skipCache: true });
                 if (!token || ctrl.signal.aborted) return;
 
                 // Sync badge count on every (re)connect
@@ -162,12 +167,15 @@ export default function NotificationDropdown() {
                     headers: { Authorization: `Bearer ${token}` },
                     signal: ctrl.signal,
                     async onopen(response) {
+                        if (response.status === 401 || response.status === 403) {
+                            // Auth may be stale or missing; stop auto-retries to avoid noisy console errors.
+                            throw new Error(UNAUTHORIZED_SSE_ERROR);
+                        }
                         if (!response.ok) {
-                            // 401/403 → get a fresh token on next reconnect attempt
                             throw new Error(`SSE open failed: ${response.status}`);
                         }
                         // Refresh badge on reconnect (may have missed events)
-                        const t = await getToken();
+                        const t = await getToken({ skipCache: true });
                         if (t && !ctrl.signal.aborted) dispatch(fetchUnreadCount(t));
                     },
                     onmessage(ev) {
@@ -183,8 +191,14 @@ export default function NotificationDropdown() {
                         throw new Error('SSE error');
                     },
                 });
-            } catch {
+            } catch (err: any) {
                 if (ctrl.signal.aborted) return; // Intentional abort (unmount)
+
+                // Unauthorized stream attempts should not spin reconnect loops.
+                if (err?.message === UNAUTHORIZED_SSE_ERROR) {
+                    return;
+                }
+
                 // Wait 3s then reconnect — Clerk's getToken() will refresh the JWT
                 await new Promise<void>((res) => setTimeout(res, 3_000));
                 if (!ctrl.signal.aborted) void connect();
@@ -193,7 +207,7 @@ export default function NotificationDropdown() {
 
         void connect();
         return () => ctrl.abort();
-    }, [dispatch, getToken]);
+    }, [dispatch, getToken, isLoaded, isSignedIn]);
 
     // ── Load list when panel opens + auto-mark all read ──────────────────────
     useEffect(() => {

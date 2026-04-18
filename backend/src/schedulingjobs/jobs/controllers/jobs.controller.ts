@@ -16,6 +16,9 @@ import { MasterDataService } from '../services/master-data.service';
 import { UsersService } from '../../../users/users.service';
 import { createClerkClient } from '@clerk/clerk-sdk-node';
 import { ConfigService } from '@nestjs/config';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { AgentAssignment } from '../../../self-marketing/entities/agent-assignment.entity';
 
 @Controller('jobs')
 export class JobsController {
@@ -27,6 +30,8 @@ export class JobsController {
     private readonly masterDataService: MasterDataService,
     private readonly usersService: UsersService,
     private readonly configService: ConfigService,
+    @InjectRepository(AgentAssignment)
+    private readonly assignmentRepo: Repository<AgentAssignment>,
   ) {
     this.clerkClient = createClerkClient({
       secretKey: this.configService.get<string>('CLERK_SECRET_KEY'),
@@ -52,7 +57,23 @@ export class JobsController {
           if (token) {
             const sessionClaims = await this.clerkClient.verifyToken(token);
             const dbUser = await this.usersService.findByClerkId(sessionClaims.sub);
-            if (dbUser) userId = dbUser.id;
+            if (dbUser) {
+              userId = dbUser.id;
+              // Delegation: if agent is acting as another user, enrich artifacts for that user
+              const actingAsRaw = request.headers['x-acting-as-user-id'];
+              if (actingAsRaw && dbUser.role?.name === 'agent') {
+                const targetUserId = Number(actingAsRaw);
+                if (!isNaN(targetUserId) && targetUserId > 0) {
+                  const assignment = await this.assignmentRepo.findOne({
+                    where: { agent_id: dbUser.id, status: 'active', request: { user_id: targetUserId } },
+                    relations: ['request'],
+                  });
+                  if (assignment && (!assignment.expires_at || assignment.expires_at >= new Date())) {
+                    userId = targetUserId;
+                  }
+                }
+              }
+            }
           }
         }
       } catch {

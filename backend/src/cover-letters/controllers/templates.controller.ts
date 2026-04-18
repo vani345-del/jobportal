@@ -7,7 +7,6 @@ import {
     UseGuards,
     HttpException,
     HttpStatus,
-    UnauthorizedException,
     NotFoundException,
     BadRequestException,
 } from '@nestjs/common';
@@ -17,6 +16,8 @@ import { CoverLetterTemplate } from '../entities/cover-letter-template.entity';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
 import { UsersService } from '../../users/users.service';
 import { SetDefaultCoverTemplateDto } from '../dto/set-default-cover-template.dto';
+import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
+import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 
 @Controller('cover-letters/templates')
 @UseGuards(ClerkAuthGuard)
@@ -25,6 +26,8 @@ export class TemplatesController {
         @InjectRepository(CoverLetterTemplate)
         private templateRepo: Repository<CoverLetterTemplate>,
         private readonly usersService: UsersService,
+        @InjectRepository(AgentAssignment)
+        private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
 
     /**
@@ -33,15 +36,11 @@ export class TemplatesController {
      */
     @Get('default')
     async getDefaultTemplate(@Req() req: any) {
-        const clerkUserId = req.user?.sub;
-        if (!clerkUserId) {
-            throw new UnauthorizedException('User not authenticated');
-        }
+        const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.read');
+        if (!delegation) throw new NotFoundException('User not found');
 
-        const user = await this.usersService.findByClerkId(clerkUserId);
-        if (!user) {
-            throw new NotFoundException('User not found');
-        }
+        const user = await this.usersService.findById(delegation.userId);
+        if (!user) throw new NotFoundException('User not found');
 
         return {
             success: true,
@@ -57,15 +56,8 @@ export class TemplatesController {
      */
     @Put('default')
     async setDefaultTemplate(@Req() req: any, @Body() dto: SetDefaultCoverTemplateDto) {
-        const clerkUserId = req.user?.sub;
-        if (!clerkUserId) {
-            throw new UnauthorizedException('User not authenticated');
-        }
-
-        const user = await this.usersService.findByClerkId(clerkUserId);
-        if (!user) {
-            throw new NotFoundException('User not found');
-        }
+        const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.write');
+        if (!delegation) throw new NotFoundException('User not found');
 
         const templateId = dto.template_id ?? null;
 
@@ -79,7 +71,7 @@ export class TemplatesController {
             }
         }
 
-        const updatedUser = await this.usersService.updateDefaultCoverLetterTemplate(user.id, templateId);
+        const updatedUser = await this.usersService.updateDefaultCoverLetterTemplate(delegation.userId, templateId);
 
         return {
             success: true,

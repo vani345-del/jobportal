@@ -772,7 +772,8 @@ export class ConsultationController {
   // STRIPE CONNECT — consultant bank onboarding
   // ─────────────────────────────────────────────
 
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('consultant')
   @Post('stripe-connect/onboard')
   async stripeConnectOnboard(@Req() req: any) {
     const user = await this.usersService.findByClerkId(req.user.sub);
@@ -781,7 +782,8 @@ export class ConsultationController {
     return this.consultationService.initiateStripeOnboarding(user.id, frontendUrl);
   }
 
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('consultant')
   @Get('stripe-connect/status')
   async stripeConnectStatus(@Req() req: any) {
     const user = await this.usersService.findByClerkId(req.user.sub);
@@ -806,7 +808,8 @@ export class ConsultationController {
   // CONSULTANT BALANCE
   // ─────────────────────────────────────────────
 
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('consultant')
   @Get('consultant/balance')
   async getConsultantBalance(@Req() req: any) {
     const user = await this.usersService.findByClerkId(req.user.sub);
@@ -818,7 +821,8 @@ export class ConsultationController {
   // WITHDRAWAL V2 — validates bank + min $200
   // ─────────────────────────────────────────────
 
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('consultant')
   @Post('withdrawals/v2')
   async createWithdrawalV2(@Req() req: any, @Body() dto: CreateWithdrawalRequestDto) {
     const user = await this.usersService.findByClerkId(req.user.sub);

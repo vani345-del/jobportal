@@ -31,11 +31,16 @@ import {
     CircleDollarSign,
     Wallet,
     Calendar,
+    Clock3,
+    Ticket,
     UserCheck,
+    Rocket,
+    TrendingUp,
 } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import logo from '../../assets/CareerPanda-final-logo.png';
 import NotificationDropdown from '../notifications/NotificationDropdown';
+import ActingAsBanner from '../agent/ActingAsBanner';
 
 export default function DashboardNavbar() {
     const SHOW_SUCCESS_STORIES = false;
@@ -121,6 +126,7 @@ export default function DashboardNavbar() {
         { label: 'User Manage', path: '/admin/users', icon: Users2 },
         { label: 'Meetings', path: '/admin/meetings', icon: Calendar },
         { label: 'Approval', path: '/admin/approvals', icon: ClipboardCheck },
+        { label: 'Self Marketing', path: '/admin/self-marketing', icon: TrendingUp },
         { label: 'Campaign', path: '/admin/campaigns', icon: Megaphone },
         { label: 'Finance', path: '/admin/finance', icon: CircleDollarSign },
     ];
@@ -129,6 +135,7 @@ export default function DashboardNavbar() {
         { label: 'Dashboard', path: '/consultant/profile/dashboard', icon: LayoutGrid },
         { label: 'Services', path: '/consultant/profile/expertise', icon: UserCheck },
         { label: 'Calendar', path: '/consultant/profile/calendar', icon: Calendar },
+        { label: 'Availability', path: '/consultant/profile/availability', icon: Clock3 },
         { label: 'Earnings', path: '/consultant/profile/earnings', icon: Wallet },
         { label: 'Settings', path: '/consultant/profile/settings', icon: Settings },
     ];
@@ -157,10 +164,12 @@ export default function DashboardNavbar() {
     const profileMenuItems = [
         { label: 'Profile', path: '/profile', icon: User },
         { label: 'My Vault', path: '/my-vault', icon: FileText },
+        { label: 'My Events', path: '/events/my', icon: Ticket },
         { label: 'Account Settings', path: '/account-settings', icon: Settings },
         { label: 'Billing', path: '/billing', icon: CreditCard },
         { label: 'Pricing', path: '/pricing', icon: DollarSign },
         { label: 'Referrals', path: '/referrals', icon: Users2 },
+        { label: 'Self Marketing', path: '/self-marketing', icon: Rocket },
     ];
     const isProfileSectionActive = profileMenuItems.some((item) => isActive(item.path));
 
@@ -193,6 +202,8 @@ export default function DashboardNavbar() {
     }, [isMenuOpen]);
 
     return (
+        <>
+        <ActingAsBanner />
         <nav className="sticky top-0 z-[9999] w-full bg-white/80 backdrop-blur-md border-b border-gray-200 shadow-sm overflow-visible">
             <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex items-center justify-between h-20">
@@ -743,5 +754,6 @@ export default function DashboardNavbar() {
                 )}
             </div>
         </nav>
+        </>
     );
 }

@@ -18,6 +18,7 @@ import { Skill } from '../profile/entities/skill.entity';
 import { User } from '../users/entities/user.entity';
 import { JobRole } from '../profile/entities/job-role.entity';
 import { FieldOfStudy } from '../profile/entities/field-of-study.entity';
+import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
 
 // Controllers
 import { ResumeTemplatesController } from './controllers/resume-templates.controller';
@@ -50,6 +51,7 @@ import { AtsScannerService } from './services/ats-scanner.service';
             User,
             JobRole,
             FieldOfStudy,
+            AgentAssignment,
         ]),
         ConfigModule,
         UsersModule,

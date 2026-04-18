@@ -32,6 +32,14 @@ const ConsultantGuard = ({ children }: { children: React.ReactNode }) => {
         return <Navigate to="/dashboard" replace />;
     }
 
+    const consultantAccountEnabled =
+        profile?.consultantAccountEnabled ?? profile?.consultant_account_enabled;
+
+    if (consultantAccountEnabled === false) {
+        console.warn('[ConsultantGuard] Consultant account disabled by admin. Blocking consultant routes.');
+        return <Navigate to="/dashboard" replace />;
+    }
+
     return <>{children}</>;
 };
 

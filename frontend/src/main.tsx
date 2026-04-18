@@ -15,12 +15,15 @@ import { ClerkProvider } from '@clerk/clerk-react'
 import './index.css'
 import App from './App.tsx'
 import './utils/clearFiltersDebug'  // Load debug utilities
+import { setupDelegationInterceptor } from './utils/axiosDelegationInterceptor'
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
 
 if (!PUBLISHABLE_KEY) {
   throw new Error("Missing Publishable Key")
 }
+
+setupDelegationInterceptor(store)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,4 +1,5 @@
 export { default as adminConsultationReducer } from './adminConsultationSlice';
+export { default as adminEventsReducer } from './adminEventsSlice';
 
 export {
     clearAdminConsultationErrors,
@@ -6,6 +7,19 @@ export {
     fetchAdminConsultants,
     fetchAdminServices,
 } from './adminConsultationSlice';
+
+export {
+    clearAdminEventsErrors,
+    clearSelectedAdminEvent,
+    createAdminEventThunk,
+    createEventCategoryThunk,
+    deleteAdminEventThunk,
+    fetchAdminEventDetail,
+    fetchAdminEventsList,
+    fetchEventCategoriesThunk,
+    updateAdminEventThunk,
+    updateEventCategoryThunk,
+} from './adminEventsSlice';
 
 export type {
     ConsultantDataRow,

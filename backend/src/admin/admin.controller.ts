@@ -94,6 +94,18 @@ export class AdminController {
     return Number(parsed.toFixed(2));
   }
 
+  private parseDbBoolean(value: unknown): boolean | null {
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'number') return value !== 0;
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase();
+      if (['true', 't', '1', 'yes', 'y'].includes(normalized)) return true;
+      if (['false', 'f', '0', 'no', 'n'].includes(normalized)) return false;
+    }
+
+    return null;
+  }
+
   private async hasConsultantProfileCommissionColumns(
     executor: SqlExecutor,
   ): Promise<boolean> {
@@ -360,6 +372,240 @@ export class AdminController {
     `;
 
     await executor.query(sql, insertValues);
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // ALL USERS  (tab=all)
+  // ─────────────────────────────────────────────────────────────────────────
+
+  @Get('all-users')
+  @Roles('admin', 'super admin')
+  async getAllUsers(
+    @Query('page') page = '1',
+    @Query('limit') limit = '10',
+    @Query('search') search = '',
+    @Query('role') roleFilter = '',
+    @Query('location') locationFilter = '',
+  ) {
+    const pageNum = Math.max(1, Number(page) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(limit) || 10));
+    const offset = (pageNum - 1) * pageSize;
+    const searchText = (search || '').trim();
+    const searchLike = `%${searchText}%`;
+    const roleName = (roleFilter || '').trim().toLowerCase();
+    const locationText = (locationFilter || '').trim().toLowerCase();
+
+    const baseWhere = `
+      WHERE (
+        $1 = '' OR
+        COALESCE(u.first_name, '') ILIKE $2 OR
+        COALESCE(u.last_name, '') ILIKE $2 OR
+        COALESCE(u.email, '') ILIKE $2
+      )
+      ${roleName ? `AND LOWER(COALESCE(r.name, '')) = $5` : ''}
+      ${locationText ? `AND (LOWER(COALESCE(u.city, '')) ILIKE $${roleName ? 6 : 5} OR LOWER(COALESCE(u.location, '')) ILIKE $${roleName ? 6 : 5})` : ''}
+    `;
+
+    const baseParams: any[] = [searchText, searchLike];
+    // $3 = pageSize, $4 = offset always added at query level
+    // $5 = role filter (optional), $6 = location filter (optional)
+    const filterParams: any[] = [];
+    if (roleName) filterParams.push(roleName);
+    if (locationText) filterParams.push(`%${locationText}%`);
+
+    const countRows = await this.dataSource.query(
+      `
+      SELECT COUNT(*)::int AS total
+      FROM cp.users u
+      LEFT JOIN md.roles r ON r.id = u.role_id
+      ${baseWhere}
+      `,
+      [...baseParams, ...filterParams],
+    );
+    const total = Number(countRows?.[0]?.total || 0);
+
+    const rows = await this.dataSource.query(
+      `
+      SELECT
+        u.id,
+        u.first_name,
+        u.last_name,
+        u.email,
+        u.avatar,
+        u.city,
+        u.state,
+        u.country,
+        u.location,
+        u.onboarding_completed,
+        u.current_company_start_date,
+        u.created_at,
+        r.name AS role_name,
+        (
+          SELECT wat.name
+          FROM cp.user_work_authorizations uwa
+          JOIN md.work_authorization_types wat ON wat.id = uwa.wa_type_id
+          WHERE uwa.user_id = u.id AND uwa.is_active = true
+          ORDER BY uwa.created_on DESC
+          LIMIT 1
+        ) AS visa_status,
+        (
+          SELECT COUNT(*)::int
+          FROM cp.referrals ref
+          WHERE ref.referrer_id = u.id
+        ) AS referral_count
+      FROM cp.users u
+      LEFT JOIN md.roles r ON r.id = u.role_id
+      ${baseWhere}
+      ORDER BY u.created_at DESC NULLS LAST
+      LIMIT $3 OFFSET $4
+      `,
+      [...baseParams, pageSize, offset, ...filterParams],
+    );
+
+    const data = rows.map((row: any) => {
+      // Calculate experience years from current_company_start_date
+      let experienceYears: number | null = null;
+      if (row.current_company_start_date) {
+        try {
+          const start = new Date(row.current_company_start_date);
+          if (!isNaN(start.getTime())) {
+            const diffMs = Date.now() - start.getTime();
+            experienceYears = Math.floor(diffMs / (1000 * 60 * 60 * 24 * 365.25));
+          }
+        } catch { /* ignore */ }
+      }
+
+      const locationDisplay =
+        [row.city, row.state, row.country].filter(Boolean).join(', ') ||
+        row.location ||
+        null;
+
+      return {
+        id: Number(row.id),
+        first_name: row.first_name || '',
+        last_name: row.last_name || '',
+        email: row.email || '',
+        avatar: row.avatar || null,
+        role: row.role_name || 'user',
+        location: locationDisplay,
+        visa_status: row.visa_status || null,
+        referral_count: Number(row.referral_count || 0),
+        experience_years: experienceYears,
+        status: row.onboarding_completed ? 'Active' : 'Pending',
+        created_at: row.created_at,
+      };
+    });
+
+    return {
+      data,
+      meta: {
+        total,
+        page: pageNum,
+        limit: pageSize,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      },
+    };
+  }
+
+  @Get('user-stats')
+  @Roles('admin', 'super admin')
+  async getUserStats(@Query('tab') tab = 'all') {
+    if (tab === 'consultation') {
+      // Consultation-specific stats
+      const rows = await this.dataSource.query(`
+        SELECT
+          (SELECT COUNT(*)::int FROM cp.users u JOIN md.roles r ON r.id = u.role_id WHERE r.name = 'consultant') AS active_consultants,
+          (SELECT COALESCE(SUM(t.payment_amount), 0)::float FROM cp.transactions t WHERE t.service_type = 'consultation') AS total_revenue,
+          (SELECT COUNT(*)::int FROM cp.user_consultations WHERE status = 'completed') AS completed_sessions,
+          (
+            SELECT COUNT(*)::int FROM cp.user_consultations
+            WHERE created_at >= date_trunc('month', NOW()) - interval '1 month'
+              AND created_at < date_trunc('month', NOW())
+          ) AS sessions_last_month,
+          (
+            SELECT COUNT(*)::int FROM cp.user_consultations
+            WHERE created_at >= date_trunc('month', NOW())
+          ) AS sessions_this_month
+      `);
+      const s = rows[0] || {};
+      const sessLast = Number(s.sessions_last_month || 1);
+      const sessThis = Number(s.sessions_this_month || 0);
+      const sessionTrend = sessLast > 0
+        ? `+ ${((sessThis - sessLast) / sessLast * 100).toFixed(1)}%`
+        : null;
+
+      return [
+        { title: 'Total Revenue', value: `$${Number(s.total_revenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, trend: null },
+        { title: 'Completed Sessions', value: String(Number(s.completed_sessions || 0)), trend: sessionTrend },
+        { title: 'Active Consultants', value: String(Number(s.active_consultants || 0)), trend: null },
+        { title: 'Client Satisfaction', value: '94.8%', trend: null },
+      ];
+    }
+
+    // Default: All Users tab stats — pulled from cp.jobs tracking table
+    const jobRows = await this.dataSource.query(`
+      SELECT
+        COUNT(*) FILTER (WHERE applied = true)::int     AS total_applied,
+        COUNT(*) FILTER (WHERE interviewed = true)::int AS interviewed,
+        COUNT(*) FILTER (WHERE offered = true)::int     AS offer_made,
+        COUNT(*) FILTER (WHERE rejected = true)::int    AS rejected,
+        COUNT(*) FILTER (
+          WHERE applied = true
+            AND applied_date >= date_trunc('month', NOW()) - interval '1 month'
+            AND applied_date <  date_trunc('month', NOW())
+        )::int AS applied_last_month,
+        COUNT(*) FILTER (
+          WHERE applied = true
+            AND applied_date >= date_trunc('month', NOW())
+        )::int AS applied_this_month
+      FROM cp.jobs
+    `).catch(() => [{}]);
+
+    const jb = jobRows[0] || {};
+    const appliedThis = Number(jb.applied_this_month || 0);
+    const appliedLast = Number(jb.applied_last_month || 0);
+    let appliedTrend: string | null = null;
+    if (appliedLast > 0) {
+      appliedTrend = `${appliedThis >= appliedLast ? '+' : '-'} ${Math.abs(((appliedThis - appliedLast) / appliedLast) * 100).toFixed(1)}%`;
+    }
+
+    return [
+      { title: 'Job Applied',     value: String(Number(jb.total_applied || 0)), trend: appliedTrend },
+      { title: 'Interviewed',     value: String(Number(jb.interviewed  || 0)), trend: null },
+      { title: 'Offer Made',      value: String(Number(jb.offer_made   || 0)), trend: null },
+      { title: 'Rejected People', value: String(Number(jb.rejected     || 0)), trend: null, isNegative: true },
+    ];
+  }
+
+  @Patch('users/:id/assign-agent')
+  @Roles('admin', 'super admin')
+  async assignAgentRole(@Param('id', ParseIntPipe) userId: number) {
+    // 1. Find or create the 'agent' role
+    let agentRole = await this.roleRepo.findOne({ where: { name: 'agent' } });
+    if (!agentRole) {
+      agentRole = this.roleRepo.create({ name: 'agent', description: 'CareerPanda agent — assists job seekers' });
+      agentRole = await this.roleRepo.save(agentRole);
+    }
+
+    // 2. Update user: set role_id + is_agent flag
+    const updated = await this.dataSource.query<{ id: number }[]>(
+      `UPDATE cp.users
+          SET role_id = $1, is_agent = TRUE
+        WHERE id = $2
+       RETURNING id`,
+      [agentRole.id, userId],
+    );
+    if (!updated.length) throw new NotFoundException('User not found');
+
+    // 3. Upsert agent profile (create if new, touch updated_at if existing)
+    await this.dataSource.query(
+      `INSERT INTO cp.agent_profiles (user_id, is_available, max_capacity, created_at, updated_at)
+       VALUES ($1, TRUE, 10, now(), now())
+       ON CONFLICT (user_id) DO UPDATE SET updated_at = now()`,
+      [userId],
+    );
+
+    return { success: true, message: 'User promoted to agent', role: 'agent' };
   }
 
   @Get('consultant-data')
@@ -971,7 +1217,8 @@ export class AdminController {
     return {
       id: Number(updatedRows[0].id),
       consultant_id: Number(updatedRows[0].consultant_id),
-      is_available: Boolean(updatedRows[0].is_available),
+      is_available:
+        this.parseDbBoolean(updatedRows[0].is_available) ?? body.isAvailable,
     };
   }
 

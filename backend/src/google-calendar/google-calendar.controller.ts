@@ -310,8 +310,9 @@ export class GoogleCalendarController {
   @UseGuards(ClerkAuthGuard, RolesGuard)
   @Roles('admin', 'super admin')
   async adminStatus() {
-    const connected = await this.googleCalendarService.isAdminGoogleConnected();
-    return { connected, mode: 'admin' };
+    const details =
+      await this.googleCalendarService.getAdminConnectionStatusDetails();
+    return { ...details, mode: 'admin' };
   }
 
   @Post('admin/disconnect')

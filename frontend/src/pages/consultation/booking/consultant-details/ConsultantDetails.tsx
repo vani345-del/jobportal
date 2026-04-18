@@ -129,19 +129,10 @@ function toLocalDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function formatSlotRange(startIso?: string, endIso?: string): string {
-  const startLabel = startIso
+function formatSlotStartTime(startIso?: string): string {
+  return startIso
     ? formatUtcToLocal(startIso, { format: "hh:mm A", fallback: "" })
     : "";
-  const endLabel = endIso
-    ? formatUtcToLocal(endIso, { format: "hh:mm A", fallback: "" })
-    : "";
-
-  if (startLabel && endLabel) {
-    return `${startLabel} - ${endLabel}`;
-  }
-
-  return startLabel || endLabel || "";
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -286,6 +277,21 @@ export default function ConsultantDetails() {
     () => (selectedDate ? (uniqueDatesMap.get(selectedDate)?.slots ?? []) : []),
     [selectedDate, uniqueDatesMap],
   );
+
+  const bookedSlotMinuteKeys = useMemo(() => {
+    const slots = Array.isArray(consultant?.booked_slots) ? consultant.booked_slots : [];
+    return new Set(
+      slots
+        .map((slot) => {
+          const parsed = parseUtcTimestamp(slot?.scheduled_at);
+          if (!parsed) {
+            return '';
+          }
+          return String(Math.floor(parsed.valueOf() / 60_000));
+        })
+        .filter(Boolean),
+    );
+  }, [consultant?.booked_slots]);
 
   const bookingStartingPrice = consultant?.services?.length
     ? Math.min(...consultant.services.map((s) => Number(s.pricing)))
@@ -851,11 +857,17 @@ export default function ConsultantDetails() {
 
                               const isPast =
                                 startTimeMs < nowMs + 2 * 60_000;
-                              const isDisabled = isPast;
+                              const slotMinuteKey = String(Math.floor(startTimeMs / 60_000));
+                              const isBooked = bookedSlotMinuteKeys.has(slotMinuteKey);
+                              const isDisabled = isPast || isBooked;
+                              const disabledReason = isPast
+                                ? 'Time elapsed'
+                                : isBooked
+                                  ? 'Already booked'
+                                  : '';
 
-                              const formattedTime = formatSlotRange(
+                              const formattedTime = formatSlotStartTime(
                                 t.start_time,
-                                t.end_time,
                               );
 
                               return (
@@ -863,9 +875,12 @@ export default function ConsultantDetails() {
                                   key={`${t.id}-${i}`}
                                   disabled={isDisabled}
                                   onClick={() => setSelectedTime(t)}
+                                  title={disabledReason || undefined}
                                   className={`py-2 px-1 rounded-lg text-[10px] font-bold transition-all border-2 ${
-                                    isDisabled
+                                    isPast
                                       ? "border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed line-through"
+                                      : isBooked
+                                        ? "border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed"
                                       : isActive
                                         ? "border-[#00966D] text-[#00966D] bg-[#F4FDF7]"
                                         : "border-gray-100 bg-white text-gray-600 hover:border-gray-200 shadow-sm"

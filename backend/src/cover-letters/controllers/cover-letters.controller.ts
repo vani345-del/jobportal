@@ -22,6 +22,10 @@ import { GenerateCoverLetterDto } from '../dto/generate-cover-letter.dto';
 import { UpdateCoverLetterDto } from '../dto/update-cover-letter.dto';
 import { SwitchTemplateDto } from '../dto/switch-template.dto';
 import { CoverLetterTemplate } from '../entities/cover-letter-template.entity';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
+import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 
 function normalizePreviewText(value?: string | null, maxLength = 280): string {
     const cleaned = (value || '')
@@ -83,6 +87,8 @@ export class CoverLettersController {
     constructor(
         private readonly coverLettersService: CoverLettersService,
         private readonly usersService: UsersService,
+        @InjectRepository(AgentAssignment)
+        private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
 
     /**
@@ -94,32 +100,11 @@ export class CoverLettersController {
     @Throttle({ default: { limit: 10, ttl: 3600000 } }) // 10 requests per hour
     async generate(@Body() dto: GenerateCoverLetterDto, @Req() req: any) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.write');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
 
             const coverLetter = await this.coverLettersService.generateCoverLetter(
-                user.id,
+                delegation.userId,
                 dto,
             );
 
@@ -174,29 +159,10 @@ export class CoverLettersController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.read');
+            if (!delegation) return { success: true, data: { exists: false, cover_letter: null } };
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
-
-            const existing = await this.coverLettersService.findExistingCoverLetterForJob(user.id, jobId);
+            const existing = await this.coverLettersService.findExistingCoverLetterForJob(delegation.userId, jobId);
 
             return {
                 success: true,
@@ -238,30 +204,11 @@ export class CoverLettersController {
     @Get('user')
     async getUserCoverLetters(@Req() req: any) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                // New user — return empty data instead of 404
-                return {
-                    success: true,
-                    data: [],
-                };
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.read');
+            if (!delegation) return { success: true, data: [] };
 
             const coverLetters = await this.coverLettersService.getUserCoverLetters(
-                user.id,
+                delegation.userId,
             );
 
             return {
@@ -304,32 +251,11 @@ export class CoverLettersController {
         @Req() req: any,
     ) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.read');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
 
             const coverLetter = await this.coverLettersService.getCoverLetterById(
-                user.id,
+                delegation.userId,
                 id,
             );
 
@@ -382,32 +308,11 @@ export class CoverLettersController {
         @Req() req: any,
     ) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.write');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
 
             const coverLetter = await this.coverLettersService.updateCoverLetter(
-                user.id,
+                delegation.userId,
                 id,
                 dto,
             );
@@ -445,29 +350,10 @@ export class CoverLettersController {
         @Req() req: any,
     ) {
         try {
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.write');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
 
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
-
-            const coverLetter = await this.coverLettersService.regenerateCoverLetterWithAI(user.id, id);
+            const coverLetter = await this.coverLettersService.regenerateCoverLetterWithAI(delegation.userId, id);
 
             return {
                 success: true,
@@ -507,32 +393,11 @@ export class CoverLettersController {
         @Req() req: any,
     ) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
-
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.write');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
 
             const coverLetter = await this.coverLettersService.switchTemplate(
-                user.id,
+                delegation.userId,
                 id,
                 dto.template_id,
             );
@@ -578,31 +443,10 @@ export class CoverLettersController {
         @Req() req: any,
     ) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.write');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
 
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
-
-            await this.coverLettersService.deleteCoverLetter(user.id, id);
+            await this.coverLettersService.deleteCoverLetter(delegation.userId, id);
 
             return {
                 success: true,
@@ -634,33 +478,15 @@ export class CoverLettersController {
         @Res() res: Response,
     ) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.write');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
 
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
+            const user = await this.usersService.findById(delegation.userId);
+            if (!user) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
 
-            const pdf = await this.coverLettersService.downloadPDF(user.id, id);
+            const pdf = await this.coverLettersService.downloadPDF(delegation.userId, id);
             const coverLetter = await this.coverLettersService.getCoverLetterById(
-                user.id,
+                delegation.userId,
                 id,
             );
 
@@ -699,33 +525,15 @@ export class CoverLettersController {
         @Res() res: Response,
     ) {
         try {
-            // Extract user ID from Clerk session
-            const clerkUserId = req.user?.sub;
-            if (!clerkUserId) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not authenticated',
-                    },
-                    HttpStatus.UNAUTHORIZED,
-                );
-            }
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.write');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
 
-            // Get internal user ID
-            const user = await this.usersService.findByClerkId(clerkUserId);
-            if (!user) {
-                throw new HttpException(
-                    {
-                        success: false,
-                        message: 'User not found',
-                    },
-                    HttpStatus.NOT_FOUND,
-                );
-            }
+            const user = await this.usersService.findById(delegation.userId);
+            if (!user) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
 
-            const docx = await this.coverLettersService.downloadDOCX(user.id, id);
+            const docx = await this.coverLettersService.downloadDOCX(delegation.userId, id);
             const coverLetter = await this.coverLettersService.getCoverLetterById(
-                user.id,
+                delegation.userId,
                 id,
             );
 

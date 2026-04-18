@@ -38,6 +38,14 @@ export default function PaymentCallbackPage() {
             if (sessionId) {
                 // Stripe callback
                 planId = searchParams.get('planId');
+
+                // Self-marketing checkout uses planId=0 as sentinel.
+                // Detect it early and hand off to the dedicated success page.
+                if (planId === '0' && sessionStorage.getItem('sm_verifyPayload')) {
+                    navigate(`/self-marketing/success?session_id=${sessionId}`, { replace: true });
+                    return;
+                }
+
                 paymentDetails = { sessionId };
             } else if (razorpayPaymentId) {
                 // Razorpay callback

@@ -358,32 +358,13 @@ export default function JobCard({ job }: JobCardProps) {
                     })).unwrap();
                 }
             } else {
-                try {
-                    const newTracking = await dispatch(createJobTracking({ jobId: job._rawId || job.id, token })).unwrap();
+                const newTracking = await dispatch(ensureJobTracking({ jobId: job._rawId || job.id, token })).unwrap();
+                if (!newTracking.applied) {
                     await dispatch(updateJobStatus({
                         jobId: newTracking.id,
                         status: 'applied',
                         token
                     })).unwrap();
-                } catch (createErr: any) {
-                    // If tracking already exists (409), refresh and update that existing row.
-                    if (createErr?.statusCode === 409 || createErr?.status === 409 || createErr?.response?.status === 409) {
-                        const refreshedJobs = await dispatch(fetchMyJobs({ token })).unwrap();
-                        trackedJob = getTrackedJob(refreshedJobs);
-                        if (trackedJob) {
-                            if (!trackedJob.applied) {
-                                await dispatch(updateJobStatus({
-                                    jobId: trackedJob.id,
-                                    status: 'applied',
-                                    token
-                                })).unwrap();
-                            }
-                        } else {
-                            throw createErr;
-                        }
-                    } else {
-                        throw createErr;
-                    }
                 }
             }
             // Refresh tracked jobs so status chips/bookmark state stay in sync.

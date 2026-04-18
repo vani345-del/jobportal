@@ -1,7 +1,7 @@
 import { useAuth } from '@clerk/clerk-react';
 import axios from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Ban,
   CheckCircle2,
@@ -30,7 +30,7 @@ import ArticleManagementTab from './articles/ArticleManagementTab';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type OuterTab = 'profile' | 'articles' | 'consultation';
-type ApprovalTab = 'all' | 'pending' | 'history';
+type ApprovalTab = 'all' | 'pending' | 'history' | 'services-approvals';
 type HistoryStatusFilter = 'ALL' | 'APPROVED' | 'REJECTED' | 'RESCHEDULED';
 type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'RESCHEDULED';
 type ActionLoading = 'approve' | 'deny' | 'reschedule' | null;
@@ -166,6 +166,20 @@ interface SlotItem {
   id: string;
   start_time: string;
   end_time: string;
+}
+
+type ConsultantServiceStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+interface ServiceApprovalItem {
+  consultant_service_id: number;
+  service_id: number;
+  service_name: string;
+  category_name: string | null;
+  consultant_name: string;
+  consultant_email: string | null;
+  consultant_position: string | null;
+  requested_on: string;
+  status: ConsultantServiceStatus;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -348,27 +362,65 @@ const getRoleBadge = (profileType: number | null | undefined) => {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function Approvals() {
+  const navigate = useNavigate();
   const { getToken } = useAuth();
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const resolveConsultationTabFromQuery = (tabValue: string | null): ApprovalTab => {
+    if (
+      tabValue === 'all' ||
+      tabValue === 'pending' ||
+      tabValue === 'history' ||
+      tabValue === 'services-approvals'
+    ) {
+      return tabValue;
+    }
+    return 'all';
+  };
+
   // ── Outer tab ──────────────────────────────────────────────────────────────
   const [outerTab, setOuterTab] = useState<OuterTab>(() => {
     const tab = searchParams.get('tab');
-    if (tab === 'articles' || tab === 'consultation' || tab === 'profile') {
+    if (
+      tab === 'articles' ||
+      tab === 'consultation' ||
+      tab === 'profile'
+    ) {
       return tab;
     }
     return 'profile';
   });
 
-  useEffect(() => {
-    const current = searchParams.get('tab');
-    if (current === outerTab) return;
+  const [activeTab, setActiveTab] = useState<ApprovalTab>(() =>
+    resolveConsultationTabFromQuery(searchParams.get('consultationTab')),
+  );
 
+  useEffect(() => {
+    if (searchParams.get('tab') !== 'consultation') return;
+
+    const nextConsultationTab = resolveConsultationTabFromQuery(
+      searchParams.get('consultationTab'),
+    );
+    setActiveTab((prev) => (prev === nextConsultationTab ? prev : nextConsultationTab));
+  }, [searchParams]);
+
+  useEffect(() => {
     const next = new URLSearchParams(searchParams);
-    next.set('tab', outerTab);
+    if (next.get('tab') !== outerTab) {
+      next.set('tab', outerTab);
+    }
+
+    if (outerTab === 'consultation') {
+      if (next.get('consultationTab') !== activeTab) {
+        next.set('consultationTab', activeTab);
+      }
+    } else {
+      next.delete('consultationTab');
+    }
+
     setSearchParams(next, { replace: true });
-  }, [outerTab, searchParams, setSearchParams]);
+  }, [outerTab, activeTab, searchParams, setSearchParams]);
 
   // ── Profile Approvals state ────────────────────────────────────────────────
   const [applications, setApplications] = useState<ConsultantApplicationRecord[]>([]);
@@ -379,7 +431,6 @@ export default function Approvals() {
   const [appActionLoading, setAppActionLoading] = useState<Record<number, 'approve' | 'reject' | null>>({});
 
   // ── Consultation Manage state ──────────────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<ApprovalTab>('all');
   const [loading, setLoading] = useState(false);
   const [searchValue, setSearchValue] = useState('');
 
@@ -402,6 +453,8 @@ export default function Approvals() {
 
   const [actionLoading, setActionLoading] = useState<ActionLoading>(null);
   const [pendingInlineLoading, setPendingInlineLoading] = useState<Record<number, 'approve' | null>>({});
+  const [serviceApprovalsLoading, setServiceApprovalsLoading] = useState(false);
+  const [serviceApprovals, setServiceApprovals] = useState<ServiceApprovalItem[]>([]);
 
   // ── Feedback Section state ─────────────────────────────────────────────────
   const [allFeedbacks, setAllFeedbacks] = useState<AdminFeedback[]>([]);
@@ -485,6 +538,88 @@ export default function Approvals() {
     }
   }, [getToken, historyDate, historyStatus, searchValue, showToast]);
 
+  const fetchServiceApprovalRequests = useCallback(async () => {
+    setServiceApprovalsLoading(true);
+    try {
+      const token = await getToken();
+      const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+
+      const servicesResponse = await axios.get(getApiUrl(API_ENDPOINTS.admin.consultationServices), {
+        headers,
+      });
+
+      const services = Array.isArray(servicesResponse.data) ? servicesResponse.data : [];
+      if (services.length === 0) {
+        setServiceApprovals([]);
+        return;
+      }
+
+      const requestsByService = await Promise.allSettled(
+        services.map((service: any) =>
+          axios.get(
+            getApiUrl(
+              API_ENDPOINTS.consultations.adminEnrolledConsultants.replace(
+                ':serviceId',
+                String(service.id),
+              ),
+            ),
+            { headers },
+          ),
+        ),
+      );
+
+      const pendingRows: ServiceApprovalItem[] = [];
+
+      requestsByService.forEach((result, index) => {
+        if (result.status !== 'fulfilled') return;
+
+        const service = services[index];
+        const serviceRows = Array.isArray(result.value.data) ? result.value.data : [];
+
+        serviceRows.forEach((row: any) => {
+          const normalizedStatus = String(row?.status || '').trim().toUpperCase();
+          const fallbackStatus = row?.is_active ? 'APPROVED' : 'PENDING';
+          const status =
+            normalizedStatus === 'PENDING' ||
+            normalizedStatus === 'APPROVED' ||
+            normalizedStatus === 'REJECTED'
+              ? (normalizedStatus as ConsultantServiceStatus)
+              : (fallbackStatus as ConsultantServiceStatus);
+
+          if (status !== 'PENDING') return;
+
+          const consultantProfile = row?.consultant || {};
+          const consultantUser = consultantProfile?.consultant || consultantProfile;
+          const consultantName =
+            `${consultantUser?.first_name || ''} ${consultantUser?.last_name || ''}`.trim() ||
+            consultantUser?.email ||
+            'Unknown Consultant';
+
+          pendingRows.push({
+            consultant_service_id: Number(row?.id || 0),
+            service_id: Number(service?.id || row?.service_id || 0),
+            service_name: String(service?.service || row?.service?.service || row?.title || 'Service'),
+            category_name: service?.category?.category || null,
+            consultant_name: consultantName,
+            consultant_email: consultantUser?.email || null,
+            consultant_position: consultantUser?.current_position || null,
+            requested_on: row?.created_on || '',
+            status,
+          });
+        });
+      });
+
+      pendingRows.sort((a, b) => new Date(b.requested_on).getTime() - new Date(a.requested_on).getTime());
+      setServiceApprovals(pendingRows);
+    } catch (error) {
+      console.error('[AdminApprovals] failed to load service approval requests', error);
+      showToast('Failed to load services approvals.', 'error');
+      setServiceApprovals([]);
+    } finally {
+      setServiceApprovalsLoading(false);
+    }
+  }, [getToken, showToast]);
+
   useEffect(() => {
     fetchApplications();
   }, [fetchApplications]);
@@ -493,9 +628,10 @@ export default function Approvals() {
     if (outerTab === 'consultation') {
       fetchData();
       fetchFeedbacks();
+      fetchServiceApprovalRequests();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [outerTab, fetchData]);
+  }, [outerTab, fetchData, fetchServiceApprovalRequests]);
 
   const fetchFeedbacks = useCallback(async () => {
     setFeedbackLoading(true);
@@ -590,6 +726,7 @@ export default function Approvals() {
   const consultationTabs = [
     { key: 'all' as const, label: 'All Sessions', count: sessions.length },
     { key: 'pending' as const, label: 'Pending Requests', count: pendingRequests.length },
+    { key: 'services-approvals' as const, label: 'Services Approvals', count: serviceApprovals.length },
     { key: 'history' as const, label: 'Approval History', count: historyRequests.length },
   ];
 
@@ -764,6 +901,30 @@ export default function Approvals() {
   }, [applications, priorityFilter]);
 
   const pendingAppsCount = applications.filter((a) => a.status === 'PENDING').length;
+
+  const filteredServiceApprovals = useMemo(() => {
+    const keyword = searchValue.trim().toLowerCase();
+    if (!keyword) return serviceApprovals;
+
+    return serviceApprovals.filter((item) => {
+      const haystack = [
+        item.service_name,
+        item.category_name || '',
+        item.consultant_name,
+        item.consultant_email || '',
+        item.consultant_position || '',
+      ]
+        .join(' ')
+        .toLowerCase();
+
+      return haystack.includes(keyword);
+    });
+  }, [searchValue, serviceApprovals]);
+
+  const handleOpenServiceDetails = (serviceId: number) => {
+    if (!serviceId) return;
+    navigate(`/admin/services/details/${serviceId}?from=consultation-approvals`);
+  };
 
   // ── Feedback derived data ──────────────────────────────────────────────────
   const feedbackConsultants = useMemo(() => {
@@ -1228,7 +1389,12 @@ export default function Approvals() {
                 )}
 
                 <button
-                  onClick={fetchData}
+                  onClick={() => {
+                    fetchData();
+                    if (activeTab === 'services-approvals') {
+                      fetchServiceApprovalRequests();
+                    }
+                  }}
                   className="h-10 px-4 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-slate-600 inline-flex items-center gap-2"
                 >
                   <Filter className="w-4 h-4" />
@@ -1436,6 +1602,72 @@ export default function Approvals() {
                           })}
                         </tbody>
                       </table>
+                    </div>
+                  )}
+
+                  {/* ── Services Approvals ───────────────────────────────── */}
+                  {activeTab === 'services-approvals' && (
+                    <div className="overflow-x-auto">
+                      {serviceApprovalsLoading ? (
+                        <div className="h-64 flex items-center justify-center">
+                          <Loader2 className="w-7 h-7 animate-spin text-[#00A16A]" />
+                        </div>
+                      ) : (
+                        <table className="min-w-full text-sm">
+                          <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] tracking-wide">
+                            <tr>
+                              <th className="text-left px-5 py-3">Consultant</th>
+                              <th className="text-left px-5 py-3">Service</th>
+                              <th className="text-left px-5 py-3">Category</th>
+                              <th className="text-left px-5 py-3">Requested On</th>
+                              <th className="text-left px-5 py-3">Status</th>
+                              <th className="text-right px-5 py-3">Actions</th>
+                            </tr>
+                          </thead>
+
+                          <tbody className="divide-y divide-slate-100">
+                            {filteredServiceApprovals.length === 0 && (
+                              <tr>
+                                <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                                  No pending service approvals found.
+                                </td>
+                              </tr>
+                            )}
+
+                            {filteredServiceApprovals.map((item) => (
+                              <tr key={item.consultant_service_id} className="hover:bg-slate-50/70">
+                                <td className="px-5 py-3 text-slate-700">
+                                  <p className="font-semibold text-slate-900 leading-tight">{item.consultant_name}</p>
+                                  {item.consultant_email && (
+                                    <p className="text-[11px] text-slate-500 mt-0.5">{item.consultant_email}</p>
+                                  )}
+                                </td>
+                                <td className="px-5 py-3 text-slate-800 font-semibold">{item.service_name}</td>
+                                <td className="px-5 py-3 text-slate-600">{item.category_name || '-'}</td>
+                                <td className="px-5 py-3 text-slate-600">
+                                  {formatUtcToLocal(item.requested_on, {
+                                    format: 'MMM D, YYYY · hh:mm A',
+                                    fallback: '-',
+                                  })}
+                                </td>
+                                <td className="px-5 py-3">
+                                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide bg-amber-50 text-amber-700 border border-amber-200">
+                                    Pending
+                                  </span>
+                                </td>
+                                <td className="px-5 py-3 text-right">
+                                  <button
+                                    onClick={() => handleOpenServiceDetails(item.service_id)}
+                                    className="inline-flex items-center justify-center rounded-lg border border-[#00A16A]/30 bg-[#E8F7F0] text-[#008A59] px-3 py-1.5 text-xs font-semibold hover:bg-[#D8F2E5] transition-colors"
+                                  >
+                                    View Request
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
                     </div>
                   )}
 
@@ -1853,6 +2085,8 @@ export default function Approvals() {
             </section>
           </div>
         )}
+
+
       </main>
 
       {/* ══ Session Detail Modal ════════════════════════════════════════════ */}

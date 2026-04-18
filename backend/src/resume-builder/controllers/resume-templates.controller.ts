@@ -11,7 +11,6 @@ import {
     NotFoundException,
     InternalServerErrorException,
     ParseIntPipe,
-    UnauthorizedException,
     BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -20,6 +19,8 @@ import { ResumeTemplate } from '../entities/resume-template.entity';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
 import { UsersService } from '../../users/users.service';
 import { SetDefaultTemplateDto } from '../dto/set-default-template.dto';
+import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
+import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 
 @Controller('resume-builder/templates')
 export class ResumeTemplatesController {
@@ -27,6 +28,8 @@ export class ResumeTemplatesController {
         @InjectRepository(ResumeTemplate)
         private templateRepo: Repository<ResumeTemplate>,
         private readonly usersService: UsersService,
+        @InjectRepository(AgentAssignment)
+        private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
 
     /**
@@ -36,15 +39,11 @@ export class ResumeTemplatesController {
     @Get('default')
     @UseGuards(ClerkAuthGuard)
     async getDefaultTemplate(@Req() req: any) {
-        const clerkUserId = req.user?.sub;
-        if (!clerkUserId) {
-            throw new UnauthorizedException('User not authenticated');
-        }
+        const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.read');
+        if (!delegation) throw new NotFoundException('User not found');
 
-        const user = await this.usersService.findByClerkId(clerkUserId);
-        if (!user) {
-            throw new NotFoundException('User not found');
-        }
+        const user = await this.usersService.findById(delegation.userId);
+        if (!user) throw new NotFoundException('User not found');
 
         return {
             success: true,
@@ -61,15 +60,8 @@ export class ResumeTemplatesController {
     @Put('default')
     @UseGuards(ClerkAuthGuard)
     async setDefaultTemplate(@Req() req: any, @Body() dto: SetDefaultTemplateDto) {
-        const clerkUserId = req.user?.sub;
-        if (!clerkUserId) {
-            throw new UnauthorizedException('User not authenticated');
-        }
-
-        const user = await this.usersService.findByClerkId(clerkUserId);
-        if (!user) {
-            throw new NotFoundException('User not found');
-        }
+        const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
+        if (!delegation) throw new NotFoundException('User not found');
 
         const templateId = dto.template_id ?? null;
 
@@ -83,7 +75,7 @@ export class ResumeTemplatesController {
             }
         }
 
-        const updatedUser = await this.usersService.updateDefaultResumeTemplate(user.id, templateId);
+        const updatedUser = await this.usersService.updateDefaultResumeTemplate(delegation.userId, templateId);
 
         return {
             success: true,

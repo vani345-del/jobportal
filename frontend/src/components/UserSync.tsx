@@ -16,6 +16,7 @@ interface SyncResponse {
         onboardingCompleted: boolean;
         applicationStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
         applicationProfileType?: 1 | 2 | 3 | null;
+        consultantAccountEnabled?: boolean;
     };
     isNewUser: boolean;
     token: string;
@@ -100,6 +101,7 @@ export default function UserSync() {
                             onboardingCompleted: userData.onboardingCompleted,
                             applicationStatus: userData.applicationStatus ?? null,
                             applicationProfileType: userData.applicationProfileType ?? null,
+                            consultantAccountEnabled: userData.consultantAccountEnabled !== false,
                         }));
                     }
 
@@ -130,17 +132,20 @@ export default function UserSync() {
                         consultant: '/consultant/profile/dashboard',
                         author: '/author/resources/dashboard',
                         recruiter: '/recruiter/dashboard',
+                        agent: '/agent/dashboard',
                     };
                     const roleRoutePrefixMap: Record<string, string> = {
                         consultant: '/consultant/profile',
                         author: '/author/resources',
                         recruiter: '/recruiter',
+                        agent: '/agent',
                     };
                     const roleDashboardPath = roleDashboardMap[normalizedRole] || '';
                     const roleRoutePrefix = roleRoutePrefixMap[normalizedRole] || roleDashboardPath;
                     const isRoleDashboardRoute = roleRoutePrefix
                         ? location.pathname.startsWith(roleRoutePrefix)
                         : false;
+                    const consultantAccountEnabled = userData?.consultantAccountEnabled !== false;
 
                     const hasPendingApplication = userData?.applicationStatus === 'PENDING';
                     const hasProfileRequestStatus =
@@ -149,6 +154,7 @@ export default function UserSync() {
                         || userData?.applicationStatus === 'REJECTED';
                     const isApprovedRoleUser =
                         Boolean(roleDashboardPath) &&
+                        (normalizedRole !== 'consultant' || consultantAccountEnabled) &&
                         (
                             userData?.applicationStatus === 'APPROVED'
                             || userData?.applicationStatus == null

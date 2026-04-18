@@ -15,6 +15,9 @@ export default function AdminMeetings() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [connected, setConnected] = useState(false);
+  const [needsReconnect, setNeedsReconnect] = useState(false);
+  const [tokenState, setTokenState] = useState('missing');
+  const [lastTokenError, setLastTokenError] = useState('');
   const [status, setStatus] = useState<StatusState>('idle');
   const [statusMessage, setStatusMessage] = useState('');
 
@@ -64,9 +67,28 @@ export default function AdminMeetings() {
       const res = await axios.get(getApiUrl('/api/google-calendar/admin/status'), {
         headers: { Authorization: `Bearer ${token}` },
       });
-      setConnected(Boolean(res.data?.connected));
+      const connectedValue = Boolean(res.data?.connected);
+      const needsReconnectValue = Boolean(res.data?.needsReconnect);
+      const tokenStateValue = String(res.data?.state || (connectedValue ? 'connected' : 'missing'));
+      const tokenErrorValue = String(res.data?.lastError || '');
+
+      setConnected(connectedValue);
+      setNeedsReconnect(needsReconnectValue);
+      setTokenState(tokenStateValue);
+      setLastTokenError(tokenErrorValue);
+
+      if (needsReconnectValue) {
+        setStatus('error');
+        setStatusMessage(
+          tokenErrorValue
+            ? `Google Calendar needs reconnect: ${tokenErrorValue}`
+            : 'Google Calendar token is missing or invalid. Please reconnect.',
+        );
+      }
     } catch (err: any) {
       setConnected(false);
+      setNeedsReconnect(true);
+      setTokenState('missing');
       setStatus('error');
       setStatusMessage(err?.response?.data?.message || 'Unable to read admin meeting status.');
     } finally {
@@ -152,6 +174,12 @@ export default function AdminMeetings() {
                   <span className={`w-2 h-2 rounded-full ${connected ? 'bg-emerald-600' : 'bg-gray-400'}`} />
                   {connected ? 'Connected' : 'Not connected'}
                 </div>
+                {needsReconnect && (
+                  <p className="mt-3 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                    Reconnect required. Token state: {tokenState}
+                    {lastTokenError ? ` (${lastTokenError})` : ''}
+                  </p>
+                )}
               </div>
             </div>
 

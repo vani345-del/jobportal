@@ -45,6 +45,8 @@ export interface User {
     about?: string;
     avatar?: string;
     role: string;
+    consultant_account_enabled?: boolean;
+    consultantAccountEnabled?: boolean;
     subscription: string;
     subscriptionDetails?: {
         name: string;
