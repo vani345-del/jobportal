@@ -9,11 +9,13 @@ import { Resume } from '../profile/entities/resume.entity';
 import { CoverLetter } from '../cover-letters/entities/cover-letter.entity';
 import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
 import { UsersModule } from '../users/users.module';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 
 @Module({
     imports: [
         TypeOrmModule.forFeature([Job, RawJob, Company, Resume, CoverLetter, AgentAssignment]),
         UsersModule,
+        SubscriptionsModule,
     ],
     controllers: [MyJobsController],
     providers: [MyJobsService],

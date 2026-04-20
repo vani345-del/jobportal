@@ -4,6 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 
 // Import UsersModule for authentication
 import { UsersModule } from '../users/users.module';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 
 // Entities
 import { ResumeTemplate } from './entities/resume-template.entity';
@@ -55,6 +56,7 @@ import { AtsScannerService } from './services/ats-scanner.service';
         ]),
         ConfigModule,
         UsersModule,
+        SubscriptionsModule,
     ],
     controllers: [ResumeTemplatesController, ResumeBuilderController, JobOptimizerController, AiResumeController, AtsScannerController],
     providers: [ResumeBuilderService, TemplateRendererService, DownloadService, CompletenessService, AIOptimizerService, AiSummaryService, AtsScannerService],

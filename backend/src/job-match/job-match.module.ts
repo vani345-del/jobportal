@@ -12,12 +12,14 @@ import { JobMatchService } from './services/job-match.service';
 import { JobMatchAiService } from './services/job-match-ai.service';
 
 import { UsersModule } from '../users/users.module';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 
 @Module({
     imports: [
         TypeOrmModule.forFeature([JobMatchResult, Resume, Job, AgentAssignment]),
         ConfigModule,
         UsersModule,
+        SubscriptionsModule,
     ],
     controllers: [JobMatchController],
     providers: [JobMatchService, JobMatchAiService],

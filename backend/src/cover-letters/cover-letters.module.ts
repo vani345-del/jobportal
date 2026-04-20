@@ -21,6 +21,7 @@ import { DownloadService } from './services/download.service';
 
 // Import UsersModule for authentication
 import { UsersModule } from '../users/users.module';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
 
 @Module({
@@ -28,6 +29,7 @@ import { AgentAssignment } from '../self-marketing/entities/agent-assignment.ent
         TypeOrmModule.forFeature([CoverLetter, CoverLetterTemplate, Resume, AgentAssignment]),
         ConfigModule,
         UsersModule,
+        SubscriptionsModule,
     ],
     controllers: [TemplatesController, ResumesController, CoverLettersController],
     providers: [
