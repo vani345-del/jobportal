@@ -25,6 +25,12 @@ export class Subscription {
   @Column('jsonb', { nullable: true })
   features: any;
 
+  @Column({ name: 'is_trial', type: 'boolean', default: false })
+  is_trial: boolean;
+
+  @Column({ name: 'trial_duration_days', type: 'integer', default: 0 })
+  trial_duration_days: number;
+
   @CreateDateColumn()
   created_at: Date;
 

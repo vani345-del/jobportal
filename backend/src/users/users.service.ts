@@ -174,18 +174,23 @@ export class UsersService {
                     user = await this.usersRepository.save(user);
                     console.log('New user saved successfully. ID:', user.id);
 
-                    // Assign default free subscription
-                    const freeSub = await this.subscriptionRepository.findOne({ where: { name: 'free' } });
-                    if (freeSub) {
+                    // ASSIGN 15-DAY TRIAL SUBSCRIPTION to new users
+                    const trialPlan = await this.subscriptionRepository.findOne({ where: { name: 'basic' } });
+                    if (trialPlan) {
+                        const now = new Date();
+                        const trialEndDate = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000); // 15 days
+
                         const userSub = this.userSubscriptionRepository.create({
                             user: user,
-                            subscription: freeSub,
-                            start_date: new Date(),
-                            end_date: new Date(Date.now() + freeSub.duration_days * 24 * 60 * 60 * 1000),
+                            subscription: trialPlan,
+                            start_date: now,
+                            end_date: trialEndDate,
                             status: SubscriptionStatus.ACTIVE,
+                            trial_active: true,
+                            trial_end_date: trialEndDate,
                         });
                         await this.userSubscriptionRepository.save(userSub);
-                        console.log('Subscription saved for user:', user.id);
+                        console.log(`[Users] 15-day trial assigned to new user ${user.id}, expires: ${trialEndDate}`);
                     }
 
                     // Create system placeholder resume (non-default) immediately to prevent race conditions
@@ -247,18 +252,23 @@ export class UsersService {
 
             // Check if user has any subscriptions
             if (!user.subscriptions || user.subscriptions.length === 0) {
-                console.log('User exists but has no subscription. Assigning default free subscription.');
-                const freeSub = await this.subscriptionRepository.findOne({ where: { name: 'free' } });
-                if (freeSub) {
+                console.log('User exists but has no subscription. Assigning 15-day trial.');
+                const trialPlan = await this.subscriptionRepository.findOne({ where: { name: 'basic' } });
+                if (trialPlan) {
+                    const now = new Date();
+                    const trialEndDate = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000); // 15 days
+
                     const userSub = this.userSubscriptionRepository.create({
                         user: user,
-                        subscription: freeSub,
-                        start_date: new Date(),
-                        end_date: new Date(Date.now() + freeSub.duration_days * 24 * 60 * 60 * 1000),
+                        subscription: trialPlan,
+                        start_date: now,
+                        end_date: trialEndDate,
                         status: SubscriptionStatus.ACTIVE,
+                        trial_active: true,
+                        trial_end_date: trialEndDate,
                     });
                     await this.userSubscriptionRepository.save(userSub);
-                    console.log('Default free subscription assigned to existing user.');
+                    console.log(`[Users] 15-day trial assigned to existing user without subscription. User ID: ${user.id}`);
 
                     // Reload user to include the new subscription
                     user = await this.usersRepository.findOne({

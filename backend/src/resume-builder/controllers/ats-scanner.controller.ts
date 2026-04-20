@@ -12,6 +12,8 @@ import {
     UseGuards,
 } from '@nestjs/common';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
+import { RequireValidTrialGuard } from '../../subscriptions/decorators/check-subscription.decorator';
+import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 import { UsersService } from '../../users/users.service';
 import { AtsScannerService } from '../services/ats-scanner.service';
 import { AtsAnalyzeDto } from '../dto/ats-analyze.dto';
@@ -26,6 +28,7 @@ export class AtsScannerController {
     constructor(
         private readonly atsScannerService: AtsScannerService,
         private readonly usersService: UsersService,
+        private readonly subscriptionsService: SubscriptionsService,
         @InjectRepository(AgentAssignment)
         private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
@@ -35,10 +38,24 @@ export class AtsScannerController {
      * POST /api/ats/analyze
      */
     @Post('analyze')
+    @UseGuards(RequireValidTrialGuard)
     async analyze(@Body() dto: AtsAnalyzeDto, @Req() req: any) {
         try {
             const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'ats.read');
             if (!delegation) throw new NotFoundException('User not found');
+
+            // SUBSCRIPTION CHECK: Can user run ATS analysis?
+            const canAnalyze = await this.subscriptionsService.canPerformAction(
+                delegation.userId,
+                'ats'
+            );
+
+            if (!canAnalyze.allowed) {
+                throw new HttpException(
+                    { success: false, message: canAnalyze.message || 'ATS scan limit reached' },
+                    402
+                );
+            }
 
             const { resume, report } = await this.atsScannerService.analyzeResume(delegation.userId, dto.resume_id);
 

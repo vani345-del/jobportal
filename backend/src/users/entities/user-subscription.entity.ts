@@ -65,6 +65,12 @@ export class UserSubscription {
   @Column({ name: 'transaction_id', type: 'varchar', nullable: true })
   transaction_id: string;
 
+  @Column({ name: 'trial_active', type: 'boolean', default: false })
+  trial_active: boolean;
+
+  @Column({ name: 'trial_end_date', type: 'timestamp', nullable: true })
+  trial_end_date: Date | null;
+
   @CreateDateColumn()
   created_at: Date;
 }

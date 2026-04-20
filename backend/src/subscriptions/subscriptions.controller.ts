@@ -45,4 +45,31 @@ export class SubscriptionsController {
         if (!user) throw new UnauthorizedException('User not found');
         return this.subscriptionsService.verifyPayment(user.id, body.planId, body.paymentDetails);
     }
+
+    @Get('trial-status')
+    @UseGuards(ClerkAuthGuard)
+    async getTrialStatus(@Req() req: any) {
+        const user = await this.usersService.findByClerkId(req.user.sub);
+        if (!user) throw new UnauthorizedException('User not found');
+        return this.subscriptionsService.getTrialStatus(user.id);
+    }
+
+    @Get('usage')
+    @UseGuards(ClerkAuthGuard)
+    async getUsageStats(@Req() req: any) {
+        const user = await this.usersService.findByClerkId(req.user.sub);
+        if (!user) throw new UnauthorizedException('User not found');
+        return this.subscriptionsService.getUsageStatsWithTrial(user.id);
+    }
+
+    @Post('extend-trial')
+    @UseGuards(ClerkAuthGuard)
+    async extendTrial(@Req() req: any, @Body() body: { additionalDays: number }) {
+        if (!body.additionalDays || body.additionalDays < 1) {
+            throw new BadRequestException('additionalDays must be >= 1');
+        }
+        const user = await this.usersService.findByClerkId(req.user.sub);
+        if (!user) throw new UnauthorizedException('User not found');
+        return this.subscriptionsService.extendTrial(user.id, body.additionalDays);
+    }
 }

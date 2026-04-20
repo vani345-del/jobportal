@@ -20,6 +20,8 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
+import { RequireValidTrialGuard } from '../../subscriptions/decorators/check-subscription.decorator';
+import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 import { UsersService } from '../../users/users.service';
 import { ResumeBuilderService } from '../services/resume-builder.service';
 import { CreateResumeDto } from '../dto/create-resume.dto';
@@ -100,6 +102,7 @@ export class ResumeBuilderController {
     constructor(
         private readonly resumeBuilderService: ResumeBuilderService,
         private readonly usersService: UsersService,
+        private readonly subscriptionsService: SubscriptionsService,
         @InjectRepository(AgentAssignment)
         private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
@@ -109,10 +112,21 @@ export class ResumeBuilderController {
      * POST /api/resume-builder/resumes
      */
     @Post()
+    @UseGuards(RequireValidTrialGuard)
     async createResume(@Body() dto: CreateResumeDto, @Req() req: any) {
         try {
             const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
             if (!delegation) throw new NotFoundException('User not found');
+
+            // SUBSCRIPTION CHECK: Can user create resume?
+            const canCreate = await this.subscriptionsService.canPerformAction(
+                delegation.userId,
+                'resume'
+            );
+
+            if (!canCreate.allowed) {
+                throw new BadRequestException(canCreate.message || 'Cannot create resume - limit reached');
+            }
 
             const resume = await this.resumeBuilderService.createResume(delegation.userId, dto);
 
@@ -229,20 +243,10 @@ export class ResumeBuilderController {
                     completeness_percent: resume.completeness_percent,
                     is_default: resume.is_default,
                     is_manual: resume.is_manual,
-                    is_version: resume.is_version,
                     version: resume.version,
-                    status: resume.status || 'draft',
                     pdf_path: resume.pdf_path,
                     file_name: resume.file_name,
                     parsed_text: resume.parsed_text,
-                    first_name: resume.first_name,
-                    last_name: resume.last_name,
-                    mobile_no: resume.mobile_no,
-                    email: resume.email,
-                    linkedin_url: resume.linkedin_url,
-                    github_url: resume.github_url,
-                    website_url: resume.website_url,
-                    city: resume.city,
                     experiences: resume.experiences,
                     educations: resume.educations,
                     projects: resume.projects,

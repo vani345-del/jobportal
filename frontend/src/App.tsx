@@ -10,6 +10,7 @@ import Dashboard from './pages/job-seeker/dashboard'
 import { OnboardingProvider } from './context/OnboardingContext'
 import { SSOProvider } from './context/SSOContext'
 import { ToastProvider } from './context/ToastContext'
+import { SubscriptionProvider } from './context/SubscriptionContext'
 import OnboardingOne from './pages/onboarding/OnboardingOne'
 import OnboardingTwo from './pages/onboarding/OnboardingTwo'
 import OnboardingThree from './pages/onboarding/OnboardingThree'
@@ -191,7 +192,8 @@ export default function App() {
         <UserSync />
         <ToastProvider>
           <OnboardingProvider>
-            <Routes>
+            <SubscriptionProvider>
+              <Routes>
               {/* Dashboard & Onboarding Routes - ALL PROTECTED */}
               <Route path="/" element={<HomeLandingPage />} />
               <Route path="/dashboard" element={<ProtectedRoute><BlockAgentGuard><RequireOnboardingGuard><Dashboard /></RequireOnboardingGuard></BlockAgentGuard></ProtectedRoute>} />
@@ -393,6 +395,7 @@ export default function App() {
               <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
             </Routes>
+            </SubscriptionProvider>
           </OnboardingProvider>
         </ToastProvider>
 

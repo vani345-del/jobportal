@@ -16,6 +16,8 @@ import {
 import type { Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
+import { RequireValidTrialGuard } from '../../subscriptions/decorators/check-subscription.decorator';
+import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 import { UsersService } from '../../users/users.service';
 import { CoverLettersService } from '../services/cover-letters.service';
 import { GenerateCoverLetterDto } from '../dto/generate-cover-letter.dto';
@@ -87,6 +89,7 @@ export class CoverLettersController {
     constructor(
         private readonly coverLettersService: CoverLettersService,
         private readonly usersService: UsersService,
+        private readonly subscriptionsService: SubscriptionsService,
         @InjectRepository(AgentAssignment)
         private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
@@ -97,11 +100,25 @@ export class CoverLettersController {
      * Rate limited to 10 requests per hour per user
      */
     @Post('generate')
+    @UseGuards(RequireValidTrialGuard)
     @Throttle({ default: { limit: 10, ttl: 3600000 } }) // 10 requests per hour
     async generate(@Body() dto: GenerateCoverLetterDto, @Req() req: any) {
         try {
             const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.write');
             if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+
+            // SUBSCRIPTION CHECK: Can user generate cover letter?
+            const canGenerate = await this.subscriptionsService.canPerformAction(
+                delegation.userId,
+                'cover_letter'
+            );
+
+            if (!canGenerate.allowed) {
+                throw new HttpException(
+                    { success: false, message: canGenerate.message || 'Cover letter limit reached' },
+                    HttpStatus.PAYMENT_REQUIRED
+                );
+            }
 
             const coverLetter = await this.coverLettersService.generateCoverLetter(
                 delegation.userId,

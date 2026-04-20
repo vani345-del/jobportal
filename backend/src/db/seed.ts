@@ -106,6 +106,8 @@ async function seed() {
       name: 'free',
       price: 0,
       duration_days: 365,
+      is_trial: false,
+      trial_duration_days: 0,
       features: {
         resumes: 1,
         applications: 10,
@@ -117,6 +119,8 @@ async function seed() {
       name: 'basic',
       price: 9.99,
       duration_days: 30,
+      is_trial: true,
+      trial_duration_days: 15,
       features: {
         resumes: 3,
         applications: 50,
@@ -129,6 +133,8 @@ async function seed() {
       name: 'premium',
       price: 19.99,
       duration_days: 30,
+      is_trial: true,
+      trial_duration_days: 15,
       features: {
         resumes: 'unlimited',
         applications: 'unlimited',
@@ -152,6 +158,95 @@ async function seed() {
       );
     } else {
       console.log(`  ⏭️  Subscription already exists: ${subData.name}`);
+    }
+  }
+
+  // Seed Subscription Configurations
+  console.log('\n⚙️  Seeding Subscription Configurations...');
+  const configurationRepo = AppDataSource.getRepository(SubscriptionConfiguration);
+
+  const configurations = [
+    {
+      subscription: { name: 'free' },
+      max_resumes_per_day: 0,
+      max_resumes_per_week: 0,
+      max_resumes_per_month: 1,
+      max_cover_letters_per_day: 0,
+      max_cover_letters_per_week: 0,
+      max_cover_letters_per_month: 1,
+      max_ats_runs_per_day: 0,
+      max_ats_runs_per_week: 0,
+      max_ats_runs_per_month: 3,
+      max_job_matches_per_day: 0,
+      max_job_matches_per_week: 0,
+      max_job_matches_per_month: 5,
+      max_job_applies_per_day: 0,
+      max_job_applies_per_week: 0,
+      max_job_applies_per_month: 10,
+    },
+    {
+      subscription: { name: 'basic' },
+      max_resumes_per_day: 0,
+      max_resumes_per_week: 0,
+      max_resumes_per_month: 3,
+      max_cover_letters_per_day: 0,
+      max_cover_letters_per_week: 0,
+      max_cover_letters_per_month: 10,
+      max_ats_runs_per_day: 0,
+      max_ats_runs_per_week: 0,
+      max_ats_runs_per_month: 20,
+      max_job_matches_per_day: 0,
+      max_job_matches_per_week: 0,
+      max_job_matches_per_month: 50,
+      max_job_applies_per_day: 0,
+      max_job_applies_per_week: 0,
+      max_job_applies_per_month: 50,
+    },
+    {
+      subscription: { name: 'premium' },
+      max_resumes_per_day: 0,
+      max_resumes_per_week: 0,
+      max_resumes_per_month: 999,
+      max_cover_letters_per_day: 0,
+      max_cover_letters_per_week: 0,
+      max_cover_letters_per_month: 999,
+      max_ats_runs_per_day: 0,
+      max_ats_runs_per_week: 0,
+      max_ats_runs_per_month: 999,
+      max_job_matches_per_day: 0,
+      max_job_matches_per_week: 0,
+      max_job_matches_per_month: 999,
+      max_job_applies_per_day: 0,
+      max_job_applies_per_week: 0,
+      max_job_applies_per_month: 999,
+    },
+  ];
+
+  for (const configData of configurations) {
+    const subscription = await subscriptionRepo.findOne({
+      where: { name: (configData.subscription as any).name },
+    });
+
+    if (subscription) {
+      const existingConfig = await configurationRepo.findOne({
+        where: { subscription_id: subscription.id },
+      });
+
+      if (!existingConfig) {
+        const config = configurationRepo.create({
+          ...configData,
+          subscription,
+          subscription_id: subscription.id,
+        });
+        await configurationRepo.save(config);
+        console.log(
+          `  ✅ Created configuration for: ${subscription.name}`,
+        );
+      } else {
+        console.log(
+          `  ⏭️  Configuration already exists for: ${subscription.name}`,
+        );
+      }
     }
   }
 

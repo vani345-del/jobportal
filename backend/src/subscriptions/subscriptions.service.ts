@@ -519,4 +519,214 @@ export class SubscriptionsService {
 
         return txResult.response;
     }
+
+    /**
+     * AUTO-ASSIGN 15-DAY TRIAL TO NEW USERS
+     * Called during user creation in UsersService.findOrCreateByClerkId()
+     */
+    async assignTrialSubscription(userId: number): Promise<UserSubscription> {
+        // Get Basic plan for trial (assuming Basic plan has is_trial=true)
+        const trialPlan = await this.subscriptionRepo.findOne({
+            where: { name: 'basic', is_trial: true }
+        });
+
+        if (!trialPlan) {
+            throw new NotFoundException('Trial plan (Basic) not found or not configured for trial');
+        }
+
+        const user = await this.userSubscriptionRepo.manager.findOne(User, { where: { id: userId } });
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+
+        // Remove any existing subscriptions to replace with trial
+        const existingSubs = await this.userSubscriptionRepo.find({ where: { user_id: userId } });
+        if (existingSubs.length > 0) {
+            await this.userSubscriptionRepo.remove(existingSubs);
+        }
+
+        const now = new Date();
+        const trialEndDate = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000); // 15 days
+
+        const userSubscription = this.userSubscriptionRepo.create({
+            user: user,
+            subscription: trialPlan,
+            start_date: now,
+            end_date: trialEndDate,
+            status: SubscriptionStatus.ACTIVE,
+            trial_active: true,
+            trial_end_date: trialEndDate,
+        });
+
+        const saved = await this.userSubscriptionRepo.save(userSubscription);
+        console.log(`[Subscriptions] 15-day trial assigned to user ${userId}, expires on ${trialEndDate}`);
+        return saved;
+    }
+
+    /**
+     * GET TRIAL STATUS AND REMAINING DAYS
+     */
+    async getTrialStatus(userId: number): Promise<{
+        isTrialActive: boolean;
+        daysRemaining: number;
+        trialEndDate: Date | null;
+        message: string;
+    }> {
+        const activeSub = await this.getActiveSubscription(userId);
+
+        if (!activeSub) {
+            return {
+                isTrialActive: false,
+                daysRemaining: 0,
+                trialEndDate: null,
+                message: 'No active subscription',
+            };
+        }
+
+        if (!activeSub.trial_active || !activeSub.trial_end_date) {
+            return {
+                isTrialActive: false,
+                daysRemaining: 0,
+                trialEndDate: null,
+                message: `You are on the ${activeSub.subscription.name} plan (paid)`,
+            };
+        }
+
+        const now = new Date();
+        const trialEndDate = new Date(activeSub.trial_end_date);
+        const diffInMs = trialEndDate.getTime() - now.getTime();
+        const daysRemaining = Math.ceil(diffInMs / (1000 * 60 * 60 * 24));
+
+        if (daysRemaining <= 0) {
+            // Trial has expired
+            return {
+                isTrialActive: false,
+                daysRemaining: 0,
+                trialEndDate: trialEndDate,
+                message: `Your 15-day trial has expired on ${trialEndDate.toDateString()}`,
+            };
+        }
+
+        return {
+            isTrialActive: true,
+            daysRemaining: Math.max(0, daysRemaining),
+            trialEndDate: trialEndDate,
+            message: `Your trial expires in ${daysRemaining} day(s) on ${trialEndDate.toDateString()}`,
+        };
+    }
+
+    /**
+     * CHECK IF TRIAL IS EXPIRING SOON (for warning banners)
+     */
+    async isTrialExpiringWarning(userId: number): Promise<boolean> {
+        const trialStatus = await this.getTrialStatus(userId);
+        return trialStatus.isTrialActive && trialStatus.daysRemaining <= 3;
+    }
+
+    /**
+     * ENFORCE TRIAL RESTRICTIONS
+     * Block premium features if trial has expired
+     */
+    async enforceTrialRestrictions(userId: number): Promise<{ allowed: boolean; message?: string }> {
+        const activeSub = await this.getActiveSubscription(userId);
+
+        if (!activeSub) {
+            return { allowed: false, message: 'No active subscription found. Please upgrade to continue.' };
+        }
+
+        const now = new Date();
+        if (activeSub.trial_active && activeSub.trial_end_date && now > new Date(activeSub.trial_end_date)) {
+            // Trial has expired - mark as expired
+            activeSub.status = SubscriptionStatus.EXPIRED;
+            activeSub.trial_active = false;
+            await this.userSubscriptionRepo.save(activeSub);
+
+            return {
+                allowed: false,
+                message: `Your 15-day trial has expired. Please upgrade to continue using premium features.`,
+            };
+        }
+
+        return { allowed: true };
+    }
+
+    /**
+     * EXTEND TRIAL BY N DAYS (for promotions/referrals)
+     */
+    async extendTrial(userId: number, additionalDays: number): Promise<UserSubscription> {
+        const activeSub = await this.getActiveSubscription(userId);
+
+        if (!activeSub || !activeSub.trial_active) {
+            throw new BadRequestException('User does not have an active trial to extend');
+        }
+
+        const currentTrialEndDate = new Date(activeSub.trial_end_date || new Date());
+        const newTrialEndDate = new Date(currentTrialEndDate.getTime() + additionalDays * 24 * 60 * 60 * 1000);
+
+        activeSub.trial_end_date = newTrialEndDate;
+        activeSub.end_date = newTrialEndDate;
+
+        const updated = await this.userSubscriptionRepo.save(activeSub);
+        console.log(`[Subscriptions] Trial extended for user ${userId} by ${additionalDays} days, new end date: ${newTrialEndDate}`);
+        return updated;
+    }
+
+    /**
+     * CONVERT TRIAL TO PAID PLAN
+     * Called when user upgrades from trial to paid plan
+     */
+    async convertTrialToPaid(userId: number, planId: number): Promise<UserSubscription> {
+        const plan = await this.subscriptionRepo.findOne({ where: { id: planId } });
+        if (!plan) {
+            throw new NotFoundException('Plan not found');
+        }
+
+        const activeSub = await this.getActiveSubscription(userId);
+        if (!activeSub) {
+            throw new BadRequestException('No active subscription to convert');
+        }
+
+        const user = await this.userSubscriptionRepo.manager.findOne(User, { where: { id: userId } });
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+
+        // Create new paid subscription
+        const now = new Date();
+        const paidEndDate = new Date(now.getTime() + plan.duration_days * 24 * 60 * 60 * 1000);
+
+        const paidSubscription = this.userSubscriptionRepo.create({
+            user: user,
+            subscription: plan,
+            start_date: now,
+            end_date: paidEndDate,
+            status: SubscriptionStatus.ACTIVE,
+            trial_active: false,
+            trial_end_date: null,
+            paid_amount: plan.price,
+        });
+
+        // Deactivate old trial subscription
+        activeSub.status = SubscriptionStatus.EXPIRED;
+        await this.userSubscriptionRepo.save(activeSub);
+
+        const saved = await this.userSubscriptionRepo.save(paidSubscription);
+        console.log(`[Subscriptions] Trial converted to paid ${plan.name} plan for user ${userId}`);
+        return saved;
+    }
+
+    /**
+     * USAGE STATS WITH TRIAL INFO
+     */
+    async getUsageStatsWithTrial(userId: number) {
+        const usageStats = await this.getUsageStats(userId);
+        if (!usageStats) return null;
+
+        const trialStatus = await this.getTrialStatus(userId);
+
+        return {
+            ...usageStats,
+            trial: trialStatus,
+        };
+    }
 }

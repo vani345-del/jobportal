@@ -16,6 +16,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
+import { RequireValidTrialGuard } from '../../subscriptions/decorators/check-subscription.decorator';
+import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 import { UsersService } from '../../users/users.service';
 import { JobMatchService } from '../services/job-match.service';
 import { CreateJobMatchDto } from '../dto/create-job-match.dto';
@@ -29,6 +31,7 @@ export class JobMatchController {
     constructor(
         private readonly jobMatchService: JobMatchService,
         private readonly usersService: UsersService,
+        private readonly subscriptionsService: SubscriptionsService,
         @InjectRepository(AgentAssignment)
         private readonly assignmentRepo: Repository<AgentAssignment>,
     ) {}
@@ -38,9 +41,21 @@ export class JobMatchController {
      * Start a new AI job match analysis
      */
     @Post('analyze')
+    @UseGuards(RequireValidTrialGuard)
     async analyze(@Req() req: any, @Body() dto: CreateJobMatchDto) {
         const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'job-match.write');
         if (!delegation) throw new NotFoundException('User not found');
+
+        // SUBSCRIPTION CHECK: Can user run job match analysis?
+        const canMatch = await this.subscriptionsService.canPerformAction(
+            delegation.userId,
+            'match'
+        );
+
+        if (!canMatch.allowed) {
+            throw new NotFoundException(canMatch.message || 'Job match limit reached');
+        }
+
         const result = await this.jobMatchService.createAndAnalyze(delegation.userId, dto);
         return { success: true, data: result };
     }
