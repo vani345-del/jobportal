@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import { useDispatch } from 'react-redux';
 import axios from 'axios';
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
 import { API_BASE_URL, API_ENDPOINTS } from '../../config/api';
-import { setDelegation } from '../../store/slices/delegationSlice';
-import type { AppDispatch } from '../../store';
-import { Loader2, Users2, Rocket, TrendingUp, ArrowRight, UserCheck } from 'lucide-react';
+import { Loader2, Users2, Rocket, TrendingUp, ArrowRight } from 'lucide-react';
 
 interface AssignedUser {
     assignment_id: number;
@@ -22,10 +19,14 @@ interface AssignedUser {
     scopes: string[];
 }
 
+type AgentMyUsersResponse =
+    | AssignedUser[]
+    | { users?: AssignedUser[] }
+    | { data?: AssignedUser[] | { users?: AssignedUser[] } };
+
 export default function AgentDashboard() {
     const { getToken } = useAuth();
     const navigate = useNavigate();
-    const dispatch = useDispatch<AppDispatch>();
     const [users, setUsers] = useState<AssignedUser[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -38,7 +39,8 @@ export default function AgentDashboard() {
                     `${API_BASE_URL}${API_ENDPOINTS.selfMarketing.agentMyUsers}`,
                     { headers: { Authorization: `Bearer ${token}` }, withCredentials: true },
                 );
-                const data = (res.data as any)?.data ?? res.data;
+                const payload = res.data as AgentMyUsersResponse;
+                const data = 'data' in payload ? payload.data : payload;
                 if (mounted) setUsers(Array.isArray(data) ? data : data?.users ?? []);
             } catch {
                 if (mounted) setUsers([]);
@@ -48,19 +50,19 @@ export default function AgentDashboard() {
         };
         load();
         return () => { mounted = false; };
-    }, []);
+    }, [getToken]);
 
     const totalApps = users.reduce((sum, u) => sum + (u.total_applications ?? 0), 0);
 
-    const enterSession = (user: AssignedUser) => {
-        dispatch(setDelegation({
-            userId: user.user_id,
-            userName: user.user_name,
-            userAvatar: user.user_avatar ?? undefined,
-            scopes: user.scopes,
-            assignmentId: user.assignment_id,
-        }));
-        navigate('/jobs');
+    const openUserDetails = (user: AssignedUser) => {
+        navigate(`/agent/users/${user.user_id}`, {
+            state: {
+                assignmentId: user.assignment_id,
+                scopes: user.scopes,
+                userName: user.user_name,
+                userAvatar: user.user_avatar,
+            },
+        });
     };
 
     return (
@@ -113,14 +115,13 @@ export default function AgentDashboard() {
                         <h2 className="font-bold text-slate-700 mb-4 text-lg">Your Assigned Users</h2>
                         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
                             {users.map((user) => (
-                                <div
+                                <button
+                                    type="button"
                                     key={user.user_id}
-                                    className="bg-white rounded-2xl border border-slate-100 p-5 hover:border-emerald-300 hover:shadow-md transition-all group flex flex-col gap-4"
+                                    onClick={() => openUserDetails(user)}
+                                    className="text-left bg-white rounded-2xl border border-slate-100 p-5 hover:border-emerald-300 hover:shadow-md transition-all group flex flex-col gap-4"
                                 >
-                                    <div
-                                        className="flex items-start gap-4 cursor-pointer"
-                                        onClick={() => navigate(`/agent/users/${user.user_id}`)}
-                                    >
+                                    <div className="flex items-start gap-4">
                                         {user.user_avatar ? (
                                             <img src={user.user_avatar} alt="" className="w-12 h-12 rounded-full object-cover" />
                                         ) : (
@@ -145,15 +146,11 @@ export default function AgentDashboard() {
                                             )}
                                         </div>
                                     </div>
-                                    <button
-                                        onClick={() => enterSession(user)}
-                                        className="w-full flex items-center justify-center gap-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl px-4 py-2.5 transition-colors"
-                                    >
-                                        <UserCheck size={15} />
-                                        Enter Session
-                                        <ArrowRight size={14} />
-                                    </button>
-                                </div>
+                                    <div className="w-full flex items-center justify-end text-emerald-600 text-sm font-semibold">
+                                        View Details
+                                        <ArrowRight size={14} className="ml-1" />
+                                    </div>
+                                </button>
                             ))}
                         </div>
                     </div>

@@ -89,7 +89,11 @@ export class ResumeBuilderService {
      * Sets created_on timestamp automatically via TypeORM
      * Clones data from the user's default resume if it exists
      */
-    async createResume(userId: number, dto: CreateResumeDto): Promise<Resume> {
+    async createResume(
+        userId: number,
+        dto: CreateResumeDto,
+        actedByAgentId?: number | null,
+    ): Promise<Resume> {
         this.logger.log(`Creating resume for user ${userId}`);
 
         const resume = this.resumeRepo.create({
@@ -102,6 +106,7 @@ export class ResumeBuilderService {
             version: 1,
             completeness_percent: 0,
             template_id: dto.template_id,
+            acted_by_agent_id: actedByAgentId ?? null,
             resume_origin: 'user_builder'
         } as any);
 

@@ -11,6 +11,7 @@ import { User } from '../users/entities/user.entity';
 import { Role } from '../users/entities/role.entity';
 import { Transaction } from '../billing/entities/transaction.entity';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
+import { EmailModule } from '../email/email.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
     ]),
     UsersModule,
     SubscriptionsModule,
+    EmailModule,
   ],
   controllers: [SelfMarketingController],
   providers: [SelfMarketingService, DelegationGuard],

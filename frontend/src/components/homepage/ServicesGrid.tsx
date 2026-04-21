@@ -1,5 +1,34 @@
-﻿
+﻿import { useAuth } from '@clerk/clerk-react';
+import { useNavigate } from 'react-router-dom';
+
 const ServicesGrid = () => {
+  const { isSignedIn } = useAuth();
+  const navigate = useNavigate();
+
+  const serviceRoutes: { [key: number]: string | null } = {
+    0: '/jobs',           // Job Listings
+    1: '/cover-letters',  // Cover Letter Generator
+    2: '/careers',        // Hot Hiring
+    3: null,              // Visa Categories - no route
+    4: '/consultation-booking', // Attorney Consultation
+    5: '/consultation-booking', // 1-to-1 Professional consult
+    6: null,              // Mock Interviews - no route
+    7: null,              // Salary Calculator - no route
+    8: null,              // File Your Taxes - no route
+  };
+
+  const handleProtectedNavigation = (index: number) => {
+    const route = serviceRoutes[index];
+    if (!route) return; // Do nothing if no route defined
+
+    if (!isSignedIn) {
+      navigate(`/login?redirect=${encodeURIComponent(route)}`);
+      return;
+    }
+
+    navigate(route);
+  };
+
     const services = [
         {
             title: "Job Listings",
@@ -211,7 +240,10 @@ const ServicesGrid = () => {
                                     </div>
 
                                     {/* Action Link */}
-                                    <button className={`${service.color} font-bold text-[9px] md:text-[10px] lg:text-[10px] xl:text-[11px] flex items-center hover:opacity-80 gap-1 transition-all group-hover:gap-2 mt-2 md:mt-3 lg:mt-2 xl:mt-2.5 shrink-0`}>
+                                    <button
+                                      onClick={() => handleProtectedNavigation(index)}
+                                      className={`${service.color} font-bold text-[9px] md:text-[10px] lg:text-[10px] xl:text-[11px] flex items-center hover:opacity-80 gap-1 transition-all group-hover:gap-2 mt-2 md:mt-3 lg:mt-2 xl:mt-2.5 shrink-0 cursor-pointer`}
+                                    >
                                         {service.action}
                                     </button>
                                 </div>

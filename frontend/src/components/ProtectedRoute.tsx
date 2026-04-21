@@ -1,10 +1,14 @@
 import { SignedIn, SignedOut, useAuth } from "@clerk/clerk-react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useSSO } from "../context/SSOContext";
 
 export default function ProtectedRoute({ children }: { children: React.ReactNode }) {
     const { isProcessingSSO } = useSSO();
     const { isLoaded } = useAuth();
+    const location = useLocation();
+
+    const redirectTarget = `${location.pathname}${location.search}${location.hash}`;
+    const loginPath = `/login?redirect=${encodeURIComponent(redirectTarget)}`;
 
     // Block rendering while Clerk or SSO is processing.
     if (!isLoaded || isProcessingSSO) {
@@ -21,7 +25,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
                 {children}
             </SignedIn>
             <SignedOut>
-                <Navigate to="/login" replace />
+                <Navigate to={loginPath} replace />
             </SignedOut>
         </>
     );

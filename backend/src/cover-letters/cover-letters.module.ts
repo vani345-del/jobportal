@@ -23,6 +23,7 @@ import { DownloadService } from './services/download.service';
 import { UsersModule } from '../users/users.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
+import { EmailModule } from '../email/email.module';
 
 @Module({
     imports: [
@@ -30,6 +31,7 @@ import { AgentAssignment } from '../self-marketing/entities/agent-assignment.ent
         ConfigModule,
         UsersModule,
         SubscriptionsModule,
+        EmailModule,
     ],
     controllers: [TemplatesController, ResumesController, CoverLettersController],
     providers: [

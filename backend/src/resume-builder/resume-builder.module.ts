@@ -36,6 +36,7 @@ import { CompletenessService } from './services/completeness.service';
 import { AIOptimizerService } from './services/ai-optimizer.service';
 import { AiSummaryService } from './services/ai-summary.service';
 import { AtsScannerService } from './services/ats-scanner.service';
+import { EmailModule } from '../email/email.module';
 
 @Module({
     imports: [
@@ -57,6 +58,7 @@ import { AtsScannerService } from './services/ats-scanner.service';
         ConfigModule,
         UsersModule,
         SubscriptionsModule,
+        EmailModule,
     ],
     controllers: [ResumeTemplatesController, ResumeBuilderController, JobOptimizerController, AiResumeController, AtsScannerController],
     providers: [ResumeBuilderService, TemplateRendererService, DownloadService, CompletenessService, AIOptimizerService, AiSummaryService, AtsScannerService],

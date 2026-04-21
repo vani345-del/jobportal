@@ -15,6 +15,7 @@ import { UsersModule } from '../../users/users.module';
 import { Industry } from '../../profile/entities/industry.entity';
 import { JobRole } from '../../profile/entities/job-role.entity';
 import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
+import { EmailModule } from '../../email/email.module';
 
 const isSchedulerEnabled =
   process.env.ENABLE_SCHEDULER === 'true' &&
@@ -33,6 +34,7 @@ const isSchedulerEnabled =
     SchedulerModule,
     CompanyModule,
     UsersModule,
+    EmailModule,
   ],
   controllers: [JobsController],
   providers: [

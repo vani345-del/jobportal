@@ -1,4 +1,6 @@
 ﻿import { useState, type ReactNode } from 'react';
+import { useAuth } from '@clerk/clerk-react';
+import { useNavigate } from 'react-router-dom';
 const headpanda = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1770107131/headpanda_yhhkgq.png';
 const magicStick = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770374949/magicstick_eobs2m.png";
 const magicIcon = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770374949/magicicon_gdcrdh.png";
@@ -11,6 +13,7 @@ interface AtsScannerProps {
     subtitle?: string;
     badgeText?: string;
     compactHome?: boolean;
+    checkResumePath?: string;
 }
 
 export default function AtsScanner({
@@ -20,9 +23,20 @@ export default function AtsScanner({
     subtitle = "Personalized AI coaching to scale your career canopy. Stop wandering the woods. Step into a smarter ecosystem",
     badgeText = "How Panda AI magic...",
     compactHome = false,
+    checkResumePath = '/ats-check',
 }: AtsScannerProps) {
     const [openIndex, setOpenIndex] = useState(0);
     const [fixedItems, setFixedItems] = useState<number[]>([]);
+    const { isSignedIn } = useAuth();
+    const navigate = useNavigate();
+
+    const handleCheckResume = () => {
+        if (!isSignedIn) {
+            navigate(`/login?redirect=${encodeURIComponent(checkResumePath)}`);
+            return;
+        }
+        navigate(checkResumePath);
+    };
 
     const handleFix = (e: React.MouseEvent, idx: number) => {
         e.stopPropagation();
@@ -171,7 +185,7 @@ export default function AtsScanner({
                                     Explore all 26 metrics with a detailed breakdown and actionable tips to help you level up, one smart move at a time
                                 </p>
                                 {/* Custom Layered Button: Container */}
-                                <div className="relative w-full h-[44px] lg:h-[48px] xl:h-[52px] group cursor-pointer select-none">
+                                <div className="relative w-full h-[44px] lg:h-[48px] xl:h-[52px] group cursor-pointer select-none" onClick={handleCheckResume}>
                                     {/* Back Layer (Shadow/Stroke) */}
                                     <div className="absolute top-[6px] left-[6px] w-[calc(100%-6px)] h-[38px] lg:h-[42px] xl:h-[46px] bg-white border border-black z-0 transition-all duration-200 ease-out"></div>
 

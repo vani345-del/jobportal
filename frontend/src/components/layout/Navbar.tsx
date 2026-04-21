@@ -1,9 +1,15 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { SignedIn, SignedOut, useAuth } from '@clerk/clerk-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { SignedIn, SignedOut, useAuth, useUser } from '@clerk/clerk-react';
 import logo from '../../assets/CareerPanda-final-logo.png';
 
 interface NavLinkProps {
+  to: string;
+  children: React.ReactNode;
+  requiresAuth?: boolean;
+}
+
+interface ProtectedNavLinkProps {
   to: string;
   children: React.ReactNode;
 }
@@ -34,11 +40,11 @@ export default function Navbar(): React.JSX.Element {
         {/* CENTER: NAV LINKS — HIDDEN ON MOBILE/TABLET, VISIBLE ON LARGE+ */}
         <div className="hidden lg:flex flex-1 justify-center items-center gap-4 xl:gap-6 2xl:gap-8 min-w-0">
           <NavLink to="/">Home</NavLink>
-          <NavLink to="/ai-resume-builder">AI Resume Builder</NavLink>
-          <NavLink to="/consultation-landing">Consultation</NavLink>
+          <ProtectedNavLink to="/ai-resume-builder">AI Resume Builder</ProtectedNavLink>
+          <ProtectedNavLink to="/consultation-landing">Consultation</ProtectedNavLink>
           <NavLink to="/resources-landing">Resources</NavLink>
-          <NavLink to="/events">Events</NavLink>
-          <NavLink to="/ats-score-checker">ATS Score Checker</NavLink>
+          <ProtectedNavLink to="/events">Events</ProtectedNavLink>
+          <ProtectedNavLink to="/ats-score-checker">ATS Score Checker</ProtectedNavLink>
           <NavLink to="/blog">Blog</NavLink>
         </div>
 
@@ -149,21 +155,19 @@ export default function Navbar(): React.JSX.Element {
               Home
             </Link>
 
-            <Link
+            <ProtectedMobileNavLink
               to="/ai-resume-builder"
-              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               AI Resume Builder
-            </Link>
+            </ProtectedMobileNavLink>
 
-            <Link
+            <ProtectedMobileNavLink
               to="/consultation-landing"
-              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Consultation
-            </Link>
+            </ProtectedMobileNavLink>
 
             <Link
               to="/resources-landing"
@@ -173,21 +177,19 @@ export default function Navbar(): React.JSX.Element {
               Resources
             </Link>
 
-            <Link
+            <ProtectedMobileNavLink
               to="/events"
-              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Events
-            </Link>
+            </ProtectedMobileNavLink>
 
-            <Link
+            <ProtectedMobileNavLink
               to="/ats-score-checker"
-              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               ATS Score Checker
-            </Link>
+            </ProtectedMobileNavLink>
 
             <Link
               to="/blog"
@@ -258,6 +260,63 @@ function NavLink({ to, children }: NavLinkProps): React.JSX.Element {
         whitespace-nowrap
         transition-colors
       "
+    >
+      {children}
+    </Link>
+  );
+}
+
+function ProtectedNavLink({ to, children }: ProtectedNavLinkProps): React.JSX.Element {
+  const { isSignedIn } = useAuth();
+  const navigate = useNavigate();
+
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!isSignedIn) {
+      e.preventDefault();
+      navigate(`/login?redirect=${encodeURIComponent(to)}`);
+    }
+  };
+
+  return (
+    <Link
+      to={to}
+      onClick={handleClick}
+      className="
+        font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal
+        text-[#65758B]
+        hover:text-[#0F1729]
+        whitespace-nowrap
+        transition-colors
+      "
+    >
+      {children}
+    </Link>
+  );
+}
+
+interface ProtectedMobileNavLinkProps {
+  to: string;
+  children: React.ReactNode;
+  onClick?: () => void;
+}
+
+function ProtectedMobileNavLink({ to, children, onClick }: ProtectedMobileNavLinkProps): React.JSX.Element {
+  const { isSignedIn } = useAuth();
+  const navigate = useNavigate();
+
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!isSignedIn) {
+      e.preventDefault();
+      navigate(`/login?redirect=${encodeURIComponent(to)}`);
+    }
+    onClick?.();
+  };
+
+  return (
+    <Link
+      to={to}
+      onClick={handleClick}
+      className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
     >
       {children}
     </Link>

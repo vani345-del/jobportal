@@ -7,6 +7,7 @@ import {
     Loader2, AlertCircle, Download, SlidersHorizontal, Search,
 } from 'lucide-react';
 import { useToast } from '../../../../context/ToastContext';
+import AdminSelfMarketingAgentsPanel from './AdminSelfMarketingAgentsPanel';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -42,7 +43,7 @@ interface AdminStats {
     sla_adherence_pct: number;
 }
 
-type TabFilter = 'all' | 'pending' | 'assigned';
+type TabFilter = 'all' | 'pending' | 'assigned' | 'agents';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -197,7 +198,11 @@ export default function SelfMarketingQueueTab() {
     }, [page, tab]);
 
     useEffect(() => { fetchStats(); }, [fetchStats]);
-    useEffect(() => { fetchQueue(); }, [fetchQueue]);
+    useEffect(() => {
+        if (tab !== 'agents') {
+            fetchQueue();
+        }
+    }, [fetchQueue, tab]);
 
     const filtered = search.trim()
         ? items.filter((item) => {
@@ -264,7 +269,7 @@ export default function SelfMarketingQueueTab() {
                         <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                         <input
                             type="text"
-                            placeholder="Search Student"
+                            placeholder={tab === 'agents' ? 'Search Agents' : 'Search Student'}
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             className="pl-8 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-white w-52 focus:outline-none focus:ring-2 focus:ring-emerald-400"
@@ -277,6 +282,7 @@ export default function SelfMarketingQueueTab() {
                                 { key: 'all', label: 'All Requests' },
                                 { key: 'pending', label: 'Pending' },
                                 { key: 'assigned', label: 'Assigned' },
+                                { key: 'agents', label: 'Agents' },
                             ] as { key: TabFilter; label: string }[]).map((t) => (
                                 <button
                                     key={t.key}
@@ -288,17 +294,23 @@ export default function SelfMarketingQueueTab() {
                                 </button>
                             ))}
                         </div>
-                        <button className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 border border-slate-200">
-                            <SlidersHorizontal size={14} />
-                        </button>
-                        <button className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 border border-slate-200">
-                            <Download size={14} />
-                        </button>
+                        {tab !== 'agents' && (
+                            <>
+                                <button className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 border border-slate-200">
+                                    <SlidersHorizontal size={14} />
+                                </button>
+                                <button className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 border border-slate-200">
+                                    <Download size={14} />
+                                </button>
+                            </>
+                        )}
                     </div>
                 </div>
 
                 {/* Table */}
-                {loading ? (
+                {tab === 'agents' ? (
+                    <AdminSelfMarketingAgentsPanel searchTerm={search} />
+                ) : loading ? (
                     <div className="flex justify-center py-16">
                         <Loader2 size={28} className="animate-spin text-emerald-500" />
                     </div>
@@ -384,64 +396,68 @@ export default function SelfMarketingQueueTab() {
                 )}
 
                 {/* Pagination */}
-                <div className="flex items-center justify-between px-5 py-3 border-t border-slate-100">
-                    <p className="text-xs text-slate-400">
-                        Showing 1–{Math.min(page * LIMIT, total)} of {total} requests
-                    </p>
-                    <div className="flex items-center gap-1">
-                        <button
-                            onClick={() => setPage((p) => Math.max(1, p - 1))}
-                            disabled={page === 1}
-                            className="w-7 h-7 rounded flex items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30 text-sm"
-                        >‹</button>
-                        {Array.from({ length: Math.min(totalPages || 1, 5) }, (_, i) => {
-                            const p = totalPages <= 5 ? i + 1 : Math.max(1, page - 2) + i;
-                            if (p > totalPages) return null;
-                            return (
-                                <button key={p} onClick={() => setPage(p)}
-                                    className={`w-7 h-7 rounded text-xs font-semibold border transition-colors
-                                        ${page === p ? 'bg-slate-800 text-white border-slate-800' : 'border-slate-200 text-slate-500 hover:bg-slate-50'}`}>
-                                    {p}
+                {tab !== 'agents' && (
+                    <div className="flex items-center justify-between px-5 py-3 border-t border-slate-100">
+                        <p className="text-xs text-slate-400">
+                            Showing 1–{Math.min(page * LIMIT, total)} of {total} requests
+                        </p>
+                        <div className="flex items-center gap-1">
+                            <button
+                                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                disabled={page === 1}
+                                className="w-7 h-7 rounded flex items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30 text-sm"
+                            >‹</button>
+                            {Array.from({ length: Math.min(totalPages || 1, 5) }, (_, i) => {
+                                const p = totalPages <= 5 ? i + 1 : Math.max(1, page - 2) + i;
+                                if (p > totalPages) return null;
+                                return (
+                                    <button key={p} onClick={() => setPage(p)}
+                                        className={`w-7 h-7 rounded text-xs font-semibold border transition-colors
+                                            ${page === p ? 'bg-slate-800 text-white border-slate-800' : 'border-slate-200 text-slate-500 hover:bg-slate-50'}`}>
+                                        {p}
+                                    </button>
+                                );
+                            })}
+                            {totalPages > 5 && (
+                                <button onClick={() => setPage(totalPages)}
+                                    className="w-7 h-7 rounded text-xs font-semibold border border-slate-200 text-slate-500 hover:bg-slate-50">
+                                    {totalPages}
                                 </button>
-                            );
-                        })}
-                        {totalPages > 5 && (
-                            <button onClick={() => setPage(totalPages)}
-                                className="w-7 h-7 rounded text-xs font-semibold border border-slate-200 text-slate-500 hover:bg-slate-50">
-                                {totalPages}
-                            </button>
-                        )}
-                        <button
-                            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                            disabled={page >= totalPages}
-                            className="w-7 h-7 rounded flex items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30 text-sm"
-                        >›</button>
+                            )}
+                            <button
+                                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                                disabled={page >= totalPages}
+                                className="w-7 h-7 rounded flex items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-30 text-sm"
+                            >›</button>
+                        </div>
                     </div>
-                </div>
+                )}
             </div>
 
             {/* ── Bottom row: Chart + Queue Insights ── */}
-            <div className="grid lg:grid-cols-[1fr_320px] gap-6">
-                <RequestDistributionChart items={items} />
+            {tab !== 'agents' && (
+                <div className="grid lg:grid-cols-[1fr_320px] gap-6">
+                    <RequestDistributionChart items={items} />
 
-                {/* Queue Insights */}
-                <div className="bg-[#1A5C45] rounded-2xl p-6 text-white flex flex-col justify-between">
-                    <div>
-                        <p className="font-bold text-white text-base mb-0.5">Queue Insights</p>
-                        <p className="text-emerald-200 text-xs">Predicted peak for today</p>
-                    </div>
-                    <div className="my-4">
-                        <p className="text-5xl font-extrabold text-white">2:00 PM</p>
-                        <div className="mt-3 w-full h-1.5 bg-white/20 rounded-full overflow-hidden">
-                            <div className="h-full bg-white/70 rounded-full" style={{ width: '65%' }} />
+                    {/* Queue Insights */}
+                    <div className="bg-[#1A5C45] rounded-2xl p-6 text-white flex flex-col justify-between">
+                        <div>
+                            <p className="font-bold text-white text-base mb-0.5">Queue Insights</p>
+                            <p className="text-emerald-200 text-xs">Predicted peak for today</p>
                         </div>
+                        <div className="my-4">
+                            <p className="text-5xl font-extrabold text-white">2:00 PM</p>
+                            <div className="mt-3 w-full h-1.5 bg-white/20 rounded-full overflow-hidden">
+                                <div className="h-full bg-white/70 rounded-full" style={{ width: '65%' }} />
+                            </div>
+                        </div>
+                        <p className="text-emerald-200 text-xs flex items-center gap-1.5">
+                            <span className="w-4 h-4 rounded-full border border-emerald-300 inline-flex items-center justify-center text-[9px] font-bold">i</span>
+                            Add {Math.max(0, (stats?.new_requests ?? 0) > 10 ? 2 : 1)} agents to maintain SLA
+                        </p>
                     </div>
-                    <p className="text-emerald-200 text-xs flex items-center gap-1.5">
-                        <span className="w-4 h-4 rounded-full border border-emerald-300 inline-flex items-center justify-center text-[9px] font-bold">i</span>
-                        Add {Math.max(0, (stats?.new_requests ?? 0) > 10 ? 2 : 1)} agents to maintain SLA
-                    </p>
                 </div>
-            </div>
+            )}
 
             {/* Assign Modal */}
             {assignModal && (

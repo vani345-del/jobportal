@@ -57,6 +57,7 @@ export const TemplateSelection: React.FC = () => {
     const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
     const [filterExp, setFilterExp] = useState('All');
     const [sortType, setSortType] = useState('Trending');
+    const [errorModal, setErrorModal] = useState<{ title: string; message: string; type: 'limit' | 'error' } | null>(null);
 
     useEffect(() => {
         if (isOptimizerMode && (!optimizerResumeId || !optimizerJobContext)) {
@@ -202,7 +203,7 @@ export const TemplateSelection: React.FC = () => {
     // Inject padding into resume HTML so content doesn't touch the edges
     const previewDoc = useMemo(() => {
         if (!previewHtml) return undefined;
-        const paddingStyle = `<style>html,body{margin:0;padding:0;box-sizing:border-box;}body{padding:24px 28px !important;width:100%;max-width:980px;margin:0 auto !important;}</style>`;
+        const paddingStyle = `<style>html,body{margin:0;padding:0;box-sizing:border-box;}body{padding:24px 28px !important;}</style>`;
         if (previewHtml.includes('</head>')) {
             return previewHtml.replace('</head>', `${paddingStyle}</head>`);
         }
@@ -249,8 +250,29 @@ export const TemplateSelection: React.FC = () => {
                 ).unwrap();
                 navigate(`/resume-builder/editor/${result.id}`);
             }
-        } catch (err) {
+        } catch (err: any) {
             console.error('Failed to create resume:', err);
+
+            // Extract error message - err is the payload from rejectWithValue
+            const errorMessage = typeof err === 'string'
+                ? err
+                : err?.message || 'Failed to create resume. Please try again.';
+
+            // Check if it's a monthly limit error
+            if (errorMessage.toLowerCase().includes('monthly limit')) {
+                setErrorModal({
+                    title: 'Monthly Limit Reached',
+                    message: errorMessage,
+                    type: 'limit',
+                });
+            } else {
+                setErrorModal({
+                    title: 'Error Creating Resume',
+                    message: errorMessage,
+                    type: 'error',
+                });
+            }
+
             setIsCreating(false);
         }
     };
@@ -529,7 +551,7 @@ export const TemplateSelection: React.FC = () => {
                             </div>
 
                             {/* Right Panel - Live Preview (desktop only) */}
-                            <div className="preview-panel md:pl-4">
+                            <div className="preview-panel pl-2">
                                 <div className="preview-container">
                                     {selectedTemplate ? (
                                         <>
@@ -641,6 +663,85 @@ export const TemplateSelection: React.FC = () => {
                     </div>
                 )}
 
+                {errorModal && (
+                    <div className="fixed inset-0 z-[1250] bg-black/50 backdrop-blur-[2px] flex items-center justify-center px-4">
+                        <div className={`w-full max-w-md rounded-2xl shadow-2xl border p-6 ${
+                            errorModal.type === 'limit'
+                                ? 'bg-yellow-50 border-yellow-200'
+                                : 'bg-red-50 border-red-200'
+                        }`}>
+                            <div className="flex items-start gap-4 mb-4">
+                                <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
+                                    errorModal.type === 'limit'
+                                        ? 'bg-yellow-200'
+                                        : 'bg-red-200'
+                                }`}>
+                                    {errorModal.type === 'limit' ? (
+                                        <svg className="w-6 h-6 text-yellow-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4v2m0 4v2M6.25 9.75h11.5M6.25 14.25h11.5M6.25 18.75h11.5M6 7a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H8a2 2 0 01-2-2V7z" />
+                                        </svg>
+                                    ) : (
+                                        <svg className="w-6 h-6 text-red-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                    )}
+                                </div>
+                                <div className="flex-1">
+                                    <h3 className={`text-lg font-bold mb-1 ${
+                                        errorModal.type === 'limit'
+                                            ? 'text-yellow-900'
+                                            : 'text-red-900'
+                                    }`}>
+                                        {errorModal.title}
+                                    </h3>
+                                    <p className={`text-sm leading-relaxed ${
+                                        errorModal.type === 'limit'
+                                            ? 'text-yellow-800'
+                                            : 'text-red-800'
+                                    }`}>
+                                        {errorModal.message}
+                                    </p>
+                                </div>
+                            </div>
+
+                            {errorModal.type === 'limit' && (
+                                <div className="mb-4 p-3 rounded-lg bg-yellow-100 border border-yellow-300">
+                                    <p className="text-xs text-yellow-900 font-medium">
+                                        💡 <strong>Tip:</strong> Your monthly resume creation limit has been reached.
+                                        You can still edit existing resumes or upgrade your plan for more creations.
+                                    </p>
+                                </div>
+                            )}
+
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={() => setErrorModal(null)}
+                                    className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
+                                        errorModal.type === 'limit'
+                                            ? 'bg-yellow-200 text-yellow-900 hover:bg-yellow-300'
+                                            : 'bg-red-200 text-red-900 hover:bg-red-300'
+                                    }`}
+                                >
+                                    Got it
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setErrorModal(null);
+                                        navigate('/resume-builder');
+                                    }}
+                                    className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-colors ${
+                                        errorModal.type === 'limit'
+                                            ? 'bg-yellow-600 hover:bg-yellow-700'
+                                            : 'bg-red-600 hover:bg-red-700'
+                                    }`}
+                                >
+                                    Go Back
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 {toast && (
                     <div className={`fixed right-6 top-6 z-[1300] rounded-lg px-4 py-3 text-sm font-semibold shadow-lg ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
                         {toast.message}
@@ -681,16 +782,13 @@ export const TemplateSelection: React.FC = () => {
             .preview-iframe-container {
                 flex: 1;
                 min-height: 0;
-                display: flex;
-                justify-content: center;
-                align-items: flex-start;
-                width: 100%;
+                overflow-y: auto;
+                overflow-x: hidden;
             }
 
             .preview-iframe {
                 display: block;
                 width: 100%;
-                max-width: 980px;
                 height: 1500px;
                 border: none;
                 background: white;
@@ -728,15 +826,12 @@ export const TemplateSelection: React.FC = () => {
                     display: flex;
                     flex-direction: column;
                     width: 60%;
-                    min-width: 0;
-                    overflow-y: auto;
-                    overflow-x: hidden;
+                    overflow: hidden;
                 }
 
                 .preview-container {
                     flex: 1;
-                    min-height: 0;
-                    overflow: visible;
+                    overflow: hidden;
                     display: flex;
                     flex-direction: column;
                 }
@@ -744,6 +839,8 @@ export const TemplateSelection: React.FC = () => {
                 .preview-iframe-container {
                     flex: 1;
                     min-height: 0;
+                    overflow-y: auto;
+                    overflow-x: hidden;
                 }
             }
 

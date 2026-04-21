@@ -119,6 +119,9 @@ export class Resume {
     @Column({ name: 'ats_report', type: 'text', nullable: true })
     ats_report: string | null;
 
+    @Column({ name: 'acted_by_agent_id', type: 'bigint', nullable: true })
+    acted_by_agent_id: number | null;
+
     // When this resume was last scanned by the ATS evaluator.
     @CreateDateColumn({ name: 'ats_last_scanned_on', nullable: true })
     ats_last_scanned_on: Date | null;

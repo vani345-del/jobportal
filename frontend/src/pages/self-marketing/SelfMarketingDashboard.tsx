@@ -6,7 +6,7 @@ import DashboardNavbar from '../../components/layout/DashboardNavbar';
 import { API_BASE_URL, API_ENDPOINTS } from '../../config/api';
 import {
     Rocket, UserCheck, AlertCircle, Loader2, ArrowRight, Clock,
-    Search, SlidersHorizontal, Send, Eye, MessageSquare, ExternalLink,
+    Search, ExternalLink, CalendarDays,
 } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -31,11 +31,19 @@ interface Analytics {
     interviews: number;
     offers: number;
     total_views: number;
+    resumes_created_by_agent: number;
+    cover_letters_created_by_agent: number;
     velocity: { month: string; applied: number; replied: number }[];
     top_matches: TopMatch[];
     agent: Agent | null;
     service_momentum?: number;
     days_remaining?: number | null;
+    filters?: {
+        range: 'all' | 'yesterday' | 'last_7_days' | 'custom';
+        start_date: string | null;
+        end_date: string | null;
+        is_filtered: boolean;
+    };
 }
 
 type AppStatus = 'applied' | 'interview_scheduled' | 'offer' | 'rejected';
@@ -58,6 +66,7 @@ interface Application {
 
 type Stage = 'loading' | 'no_request' | 'pending' | 'active' | 'error';
 type TabFilter = 'all' | 'applied' | 'interview';
+type AnalyticsRange = 'all' | 'yesterday' | 'last_7_days' | 'custom';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -110,6 +119,14 @@ function StatusBadge({ status }: { status: AppStatus }) {
 
 const LIMIT = 4;
 
+function getTodayDateString(): string {
+    const now = new Date();
+    const year = String(now.getFullYear());
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
 export default function SelfMarketingDashboard() {
     const { getToken } = useAuth();
     const navigate = useNavigate();
@@ -125,6 +142,30 @@ export default function SelfMarketingDashboard() {
     const [appsPage, setAppsPage] = useState(1);
     const [tabFilter, setTabFilter] = useState<TabFilter>('all');
     const [search, setSearch] = useState('');
+    const [analyticsLoading, setAnalyticsLoading] = useState(false);
+    const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>('custom');
+    const [customStartDate, setCustomStartDate] = useState(() => getTodayDateString());
+    const [customEndDate, setCustomEndDate] = useState(() => getTodayDateString());
+
+    const selectedLedgerDate =
+        analyticsRange === 'custom' && customStartDate === customEndDate
+            ? customStartDate
+            : '';
+    const todayDate = getTodayDateString();
+    const isTodaySelected = selectedLedgerDate === todayDate;
+
+    const handleLedgerDateChange = (value: string) => {
+        if (!value) {
+            setAnalyticsRange('all');
+            setCustomStartDate('');
+            setCustomEndDate('');
+            return;
+        }
+
+        setAnalyticsRange('custom');
+        setCustomStartDate(value);
+        setCustomEndDate(value);
+    };
 
     // ── Load analytics once ───────────────────────────────────────────────────
     useEffect(() => {
@@ -141,14 +182,6 @@ export default function SelfMarketingDashboard() {
                 if (!reqData) { setStage('no_request'); return; }
                 setRequestPlan(reqData.plan ?? null);
                 if (reqData.request_status === 'pending_assignment') { setStage('pending'); return; }
-
-                const anRes = await axios.get(
-                    `${API_BASE_URL}${API_ENDPOINTS.selfMarketing.analytics}`,
-                    { headers: { Authorization: `Bearer ${token}` }, withCredentials: true },
-                );
-                const anData = (anRes.data as any)?.data ?? anRes.data;
-                if (!mounted) return;
-                setAnalytics(anData);
                 setStage('active');
             } catch (err: any) {
                 if (!mounted) return;
@@ -159,15 +192,72 @@ export default function SelfMarketingDashboard() {
         return () => { mounted = false; };
     }, []);
 
+    const hasValidCustomRange =
+        analyticsRange !== 'custom'
+        || (Boolean(customStartDate) && Boolean(customEndDate) && customStartDate <= customEndDate);
+
+    const activeFilterLabel = (() => {
+        if (analyticsRange === 'custom' && customStartDate && customEndDate) {
+            return customStartDate === customEndDate
+                ? customStartDate
+                : `${customStartDate} to ${customEndDate}`;
+        }
+        return 'All time';
+    })();
+
+    const fetchAnalytics = useCallback(async () => {
+        if (stage !== 'active' || !hasValidCustomRange) return;
+        setAnalyticsLoading(true);
+        try {
+            const token = await getToken();
+            const params = new URLSearchParams({ range: analyticsRange });
+            if (analyticsRange === 'custom' && customStartDate && customEndDate) {
+                params.set('startDate', customStartDate);
+                params.set('endDate', customEndDate);
+            }
+
+            const anRes = await axios.get(
+                `${API_BASE_URL}${API_ENDPOINTS.selfMarketing.analytics}?${params.toString()}`,
+                { headers: { Authorization: `Bearer ${token}` }, withCredentials: true },
+            );
+            const anData = (anRes.data as any)?.data ?? anRes.data;
+            setAnalytics(anData);
+        } catch {
+            // Preserve the existing dashboard state on filter fetch failures.
+        } finally {
+            setAnalyticsLoading(false);
+        }
+    }, [
+        stage,
+        hasValidCustomRange,
+        getToken,
+        analyticsRange,
+        customStartDate,
+        customEndDate,
+    ]);
+
+    useEffect(() => {
+        fetchAnalytics();
+    }, [fetchAnalytics]);
+
+    useEffect(() => {
+        setAppsPage(1);
+    }, [analyticsRange, customStartDate, customEndDate]);
+
     // ── Load applications (paginated + filtered) ──────────────────────────────
     const fetchApps = useCallback(async () => {
-        if (stage !== 'active') return;
+        if (stage !== 'active' || !hasValidCustomRange) return;
         setAppsLoading(true);
         try {
             const token = await getToken();
             const params = new URLSearchParams({ page: String(appsPage), limit: String(LIMIT) });
             const apiStatus = tabFilter === 'interview' ? 'interview_scheduled' : tabFilter === 'applied' ? 'applied' : '';
             if (apiStatus) params.set('status', apiStatus);
+            params.set('range', analyticsRange);
+            if (analyticsRange === 'custom' && customStartDate && customEndDate) {
+                params.set('startDate', customStartDate);
+                params.set('endDate', customEndDate);
+            }
             const res = await axios.get(
                 `${API_BASE_URL}${API_ENDPOINTS.selfMarketing.applications}?${params}`,
                 { headers: { Authorization: `Bearer ${token}` }, withCredentials: true },
@@ -180,7 +270,16 @@ export default function SelfMarketingDashboard() {
         } finally {
             setAppsLoading(false);
         }
-    }, [stage, appsPage, tabFilter]);
+    }, [
+        stage,
+        appsPage,
+        tabFilter,
+        getToken,
+        hasValidCustomRange,
+        analyticsRange,
+        customStartDate,
+        customEndDate,
+    ]);
 
     useEffect(() => { fetchApps(); }, [fetchApps]);
 
@@ -282,6 +381,7 @@ export default function SelfMarketingDashboard() {
                             <h2 className="font-bold text-slate-800 text-base">Application Ledger</h2>
                             <p className="text-slate-400 text-xs mt-0.5">
                                 Tracking {appsTotal} active high-intent {appsTotal === 1 ? 'opportunity' : 'opportunities'}
+                                <span className="ml-1">| Filter: {activeFilterLabel}</span>
                             </p>
                         </div>
                         <div className="flex items-center gap-3 flex-wrap">
@@ -296,6 +396,30 @@ export default function SelfMarketingDashboard() {
                                     className="pl-8 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 w-52 focus:outline-none focus:ring-2 focus:ring-emerald-400"
                                 />
                             </div>
+                            <div className="relative">
+                                <CalendarDays size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                                <input
+                                    type="date"
+                                    value={selectedLedgerDate}
+                                    onChange={(e) => handleLedgerDateChange(e.target.value)}
+                                    className="pl-7 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                                />
+                            </div>
+                            <button
+                                onClick={() => handleLedgerDateChange(todayDate)}
+                                disabled={isTodaySelected}
+                                className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                            >
+                                Today
+                            </button>
+                            {analyticsRange === 'custom' && (
+                                <button
+                                    onClick={() => handleLedgerDateChange('')}
+                                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:bg-slate-100 transition-colors"
+                                >
+                                    Clear
+                                </button>
+                            )}
                             {/* Tab filters */}
                             {(['all', 'applied', 'interview'] as TabFilter[]).map((t) => (
                                 <button
@@ -310,21 +434,19 @@ export default function SelfMarketingDashboard() {
                                     {t === 'interview' ? 'Interview' : t === 'applied' ? 'Applied' : 'All'}
                                 </button>
                             ))}
-                            <button className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 transition-colors">
-                                <SlidersHorizontal size={15} />
-                            </button>
                         </div>
                     </div>
 
                     {/* Stats row */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-slate-100">
+                    <div className="grid grid-cols-2 md:grid-cols-5 border-b border-slate-100">
                         {[
                             { label: 'TOTAL APPLIED', value: analytics?.total_applied ?? 0, accent: 'text-emerald-600' },
-                            { label: 'INTERVIEWS',    value: analytics?.interviews ?? 0,    accent: 'text-cyan-600'    },
-                            { label: 'TASKS DUE',     value: 0,                             accent: 'text-amber-600'   },
-                            { label: 'OFFERS',        value: analytics?.offers ?? 0,        accent: 'text-violet-600'  },
-                        ].map((s, i) => (
-                            <div key={s.label} className={`px-6 py-4 ${i < 3 ? 'border-r border-slate-100' : ''}`}>
+                            { label: 'INTERVIEWS', value: analytics?.interviews ?? 0, accent: 'text-cyan-600' },
+                            { label: 'OFFERS', value: analytics?.offers ?? 0, accent: 'text-violet-600' },
+                            { label: 'AGENT RESUMES', value: analytics?.resumes_created_by_agent ?? 0, accent: 'text-indigo-600' },
+                            { label: 'AGENT COVER LETTERS', value: analytics?.cover_letters_created_by_agent ?? 0, accent: 'text-amber-600' },
+                        ].map((s, i, arr) => (
+                            <div key={s.label} className={`px-6 py-4 ${i < arr.length - 1 ? 'border-r border-slate-100' : ''}`}>
                                 <p className="text-[10px] font-bold text-slate-400 tracking-widest">{s.label}</p>
                                 <p className={`text-3xl font-extrabold mt-0.5 ${s.accent}`}>{s.value}</p>
                             </div>
@@ -451,16 +573,31 @@ export default function SelfMarketingDashboard() {
                 <div className="grid lg:grid-cols-[1fr_280px] gap-6">
                     {/* Velocity chart */}
                     <div className="bg-white rounded-2xl border border-slate-100 p-6">
-                        <div className="flex items-center justify-between mb-5">
-                            <h3 className="font-bold text-slate-800">Application Velocity</h3>
-                            <span className="text-[10px] font-bold text-slate-400 tracking-widest uppercase">Monthly Applied</span>
+                        <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+                            <div>
+                                <h3 className="font-bold text-slate-800">Application Velocity</h3>
+                                <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase mt-1">
+                                    {analytics?.filters?.is_filtered ? 'Filtered Applied Trend' : 'Monthly Applied'}
+                                </p>
+                            </div>
                         </div>
-                        {analytics?.velocity?.length ? (
+
+                        <p className="text-[11px] text-slate-500 mb-4">Active filter: {activeFilterLabel}</p>
+
+                        {!hasValidCustomRange ? (
+                            <div className="text-center py-8 text-amber-600 text-sm font-semibold">
+                                Select a valid custom date range.
+                            </div>
+                        ) : analyticsLoading ? (
+                            <div className="flex items-center justify-center py-12">
+                                <Loader2 size={24} className="animate-spin text-emerald-500" />
+                            </div>
+                        ) : analytics?.velocity?.length ? (
                             <div className="flex items-end gap-3 h-32">
-                                {analytics.velocity.map((m) => {
+                                {analytics.velocity.map((m, idx) => {
                                     const pct = (m.applied / maxVelocity) * 100;
                                     return (
-                                        <div key={m.month} className="flex-1 flex flex-col items-center gap-1.5">
+                                        <div key={`${m.month}-${idx}`} className="flex-1 flex flex-col items-center gap-1.5">
                                             <span className="text-[9px] font-semibold text-slate-500">{m.applied || ''}</span>
                                             <div className="w-full flex items-end" style={{ height: '96px' }}>
                                                 <div
@@ -479,17 +616,16 @@ export default function SelfMarketingDashboard() {
                         )}
 
                         {/* Mini stats */}
-                        <div className="grid grid-cols-3 gap-3 mt-5 pt-5 border-t border-slate-100">
+                        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-5 pt-5 border-t border-slate-100">
                             {[
-                                { icon: Send,          label: 'SENT TODAY', value: analytics?.sent_today ?? 0  },
-                                { icon: Eye,           label: 'VIEWS',      value: analytics?.total_views ?? 0 },
-                                { icon: MessageSquare, label: 'REPLIES',    value: analytics?.interviews ?? 0  },
-                            ].map(({ icon: Icon, label, value }) => (
+                                { label: 'APPLIED', value: analytics?.total_applied ?? 0 },
+                                { label: 'INTERVIEWS', value: analytics?.interviews ?? 0 },
+                                { label: 'OFFERS', value: analytics?.offers ?? 0 },
+                                { label: 'AGENT RESUMES', value: analytics?.resumes_created_by_agent ?? 0 },
+                                { label: 'AGENT COVER LETTERS', value: analytics?.cover_letters_created_by_agent ?? 0 },
+                            ].map(({ label, value }) => (
                                 <div key={label} className="bg-slate-50 rounded-xl p-3">
-                                    <div className="flex items-center gap-1.5 mb-1">
-                                        <Icon size={12} className="text-slate-400" />
-                                        <span className="text-[9px] font-bold text-slate-400 tracking-wider">{label}</span>
-                                    </div>
+                                    <span className="text-[9px] font-bold text-slate-400 tracking-wider">{label}</span>
                                     <p className="text-xl font-extrabold text-slate-800">{value}</p>
                                 </div>
                             ))}

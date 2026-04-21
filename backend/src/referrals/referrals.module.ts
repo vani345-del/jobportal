@@ -10,12 +10,14 @@ import { Transaction } from '../billing/entities/transaction.entity';
 import { UsersModule } from '../users/users.module';
 import { ReferralRequest } from './entities/referral-request.entity';
 import { NotificationModule } from '../notifications/notification.module';
+import { EmailModule } from '../email/email.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Referral, User, Transaction, ReferralRequest]),
     UsersModule,
     NotificationModule,
+    EmailModule,
   ],
   controllers: [ReferralsController, ReferralsAdminController],
   providers: [ReferralsService, CommissionService],

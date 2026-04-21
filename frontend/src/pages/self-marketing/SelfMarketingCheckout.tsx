@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import axios from 'axios';
 import logo from '../../assets/logo.png';
@@ -10,8 +9,71 @@ import { ArrowRight, BriefcaseBusiness, CheckCircle2, FileText, Github, Linkedin
 const PLAN_ID = 'self_marketing_400';
 const PLAN_PRICE_USD = 400;
 
+type CreateOrderResponse = {
+    data?: {
+        redirectUrl?: string;
+        orderId?: string;
+    };
+    redirectUrl?: string;
+    orderId?: string;
+};
+
+const isDomainOrSubdomain = (hostname: string, domain: string): boolean => {
+    return hostname === domain || hostname.endsWith(`.${domain}`);
+};
+
+const validateOptionalProfileUrl = (
+    value: string,
+    expectedDomain: string,
+    label: string,
+): { normalizedValue?: string; error?: string } => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+        return {};
+    }
+
+    let parsed: URL;
+    try {
+        parsed = new URL(trimmed);
+    } catch {
+        return { error: `${label} must be a valid URL including https://` };
+    }
+
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return { error: `${label} must start with http:// or https://` };
+    }
+
+    if (!isDomainOrSubdomain(parsed.hostname.toLowerCase(), expectedDomain)) {
+        return { error: `${label} must be a ${expectedDomain} URL` };
+    }
+
+    return { normalizedValue: parsed.toString() };
+};
+
+const getErrorMessage = (error: unknown, fallback: string): string => {
+    if (axios.isAxiosError(error)) {
+        const apiMessage = error.response?.data?.message;
+        if (Array.isArray(apiMessage)) {
+            const joined = apiMessage
+                .filter((item): item is string => typeof item === 'string')
+                .join('. ');
+            if (joined) {
+                return joined;
+            }
+        }
+        if (typeof apiMessage === 'string' && apiMessage.trim()) {
+            return apiMessage;
+        }
+    }
+
+    if (error instanceof Error && error.message.trim()) {
+        return error.message;
+    }
+
+    return fallback;
+};
+
 export default function SelfMarketingCheckout() {
-    const navigate = useNavigate();
     const { getToken } = useAuth();
 
     const plan = PLAN_ID;
@@ -48,8 +110,8 @@ export default function SelfMarketingCheckout() {
             const url = await uploadSelfMarketingFile(file, 'resume');
             setResumeUrl(url);
             setResumeFileName(file.name);
-        } catch (err: any) {
-            setResumeUploadError(err?.message ?? 'Upload failed. Please try again.');
+        } catch (err: unknown) {
+            setResumeUploadError(getErrorMessage(err, 'Upload failed. Please try again.'));
             setResumeUrl('');
             setResumeFileName('');
         } finally {
@@ -68,8 +130,8 @@ export default function SelfMarketingCheckout() {
             const url = await uploadSelfMarketingFile(file, 'cover-letter');
             setCoverLetterUrl(url);
             setCoverLetterFileName(file.name);
-        } catch (err: any) {
-            setCoverLetterUploadError(err?.message ?? 'Upload failed. Please try again.');
+        } catch (err: unknown) {
+            setCoverLetterUploadError(getErrorMessage(err, 'Upload failed. Please try again.'));
             setCoverLetterUrl('');
             setCoverLetterFileName('');
         } finally {
@@ -87,6 +149,26 @@ export default function SelfMarketingCheckout() {
             return;
         }
 
+        const linkedinValidation = validateOptionalProfileUrl(
+            linkedin,
+            'linkedin.com',
+            'LinkedIn URL',
+        );
+        if (linkedinValidation.error) {
+            setError(linkedinValidation.error);
+            return;
+        }
+
+        const githubValidation = validateOptionalProfileUrl(
+            github,
+            'github.com',
+            'GitHub URL',
+        );
+        if (githubValidation.error) {
+            setError(githubValidation.error);
+            return;
+        }
+
         setLoading(true);
         try {
             const token = await getToken();
@@ -96,10 +178,10 @@ export default function SelfMarketingCheckout() {
                 { plan, origin },
                 { headers: { Authorization: `Bearer ${token}` }, withCredentials: true },
             );
-            const orderData = (orderRes.data as any)?.data ?? orderRes.data;
+            const orderData = orderRes.data as CreateOrderResponse;
             // Backend returns `redirectUrl` (Stripe checkout URL) and `orderId` (Stripe session ID)
-            const checkoutUrl: string = orderData?.redirectUrl;
-            const sessionId: string = orderData?.orderId;
+            const checkoutUrl: string | undefined = orderData.data?.redirectUrl ?? orderData.redirectUrl;
+            const sessionId: string | undefined = orderData.data?.orderId ?? orderData.orderId;
 
             if (!checkoutUrl) {
                 setError('Could not create checkout session. Please try again.');
@@ -113,16 +195,15 @@ export default function SelfMarketingCheckout() {
                 amount_cents: price * 100,
                 resume_url: resumeUrl,
                 cover_letter_url: coverLetterUrl || undefined,
-                linkedin: linkedin.trim() || undefined,
-                github: github.trim() || undefined,
+                linkedin: linkedinValidation.normalizedValue || undefined,
+                github: githubValidation.normalizedValue || undefined,
                 session_id: sessionId,
             }));
 
             // Redirect to Stripe
             window.location.href = checkoutUrl;
-        } catch (err: any) {
-            const msg = err?.response?.data?.message ?? 'Something went wrong. Please try again.';
-            setError(Array.isArray(msg) ? msg.join('. ') : msg);
+        } catch (err: unknown) {
+            setError(getErrorMessage(err, 'Something went wrong. Please try again.'));
             setLoading(false);
         }
     };

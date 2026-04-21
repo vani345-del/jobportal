@@ -4,20 +4,22 @@ import type { RootState } from '../../store';
 import { useAuth } from '@clerk/clerk-react';
 
 /**
- * BlockAgentGuard — wraps pages that agents must NOT access.
- * If the signed-in user has role 'agent', they are redirected to /agent/dashboard.
- * All other roles pass through normally.
+ * BlockAgentGuard — blocks sensitive pages only while an agent is actively
+ * acting as an assigned user. Outside delegation, agents can access their
+ * own account pages normally.
  */
 const BlockAgentGuard = ({ children }: { children: React.ReactNode }) => {
     const { isLoaded: authLoaded } = useAuth();
-    const { profile, status } = useSelector((state: RootState) => state.user);
+    const profile = useSelector((state: RootState) => state.user.profile);
+    const status = useSelector((state: RootState) => state.user.status);
+    const delegation = useSelector((state: RootState) => state.delegation);
 
     if (!authLoaded || status === 'loading' || status === 'idle') {
         return <>{children}</>;
     }
 
-    if (profile?.role === 'agent') {
-        return <Navigate to="/agent/dashboard" replace />;
+    if (profile?.role === 'agent' && Boolean(delegation.userId)) {
+        return <Navigate to="/jobs" replace />;
     }
 
     return <>{children}</>;

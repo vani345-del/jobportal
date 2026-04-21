@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
+import { useAuth } from '@clerk/clerk-react';
 import { setSelectedTemplate } from '../../../../store/slices/resume-builder/templatesSlice';
 import type { ResumeTemplate } from '../api/resumeBuilderApi';
 import { useTemplateRenderer } from '../hooks/useTemplateRenderer';
@@ -23,7 +24,9 @@ const getTemplateTypeBadge = (templateType: string): { label: string; bgColor: s
 const TemplatePreviewCard: React.FC<TemplatePreviewCardProps> = ({ template }) => {
     const navigate = useNavigate();
     const dispatch = useDispatch();
+    const { isSignedIn } = useAuth();
     const badge = getTemplateTypeBadge(template.template_type);
+    const resumeBuilderTemplatePath = '/resume-builder/templates';
 
     // Use the same renderer as TemplateSelection page — fills all placeholders with persona sample data
     const { renderedHtml } = useTemplateRenderer(
@@ -82,8 +85,13 @@ const TemplatePreviewCard: React.FC<TemplatePreviewCardProps> = ({ template }) =
             <div className="absolute bottom-6 left-0 right-0 flex justify-center w-full z-10 px-8">
                 <button
                     onClick={() => {
+                        if (!isSignedIn) {
+                            navigate(`/login?redirect=${encodeURIComponent(resumeBuilderTemplatePath)}`);
+                            return;
+                        }
+
                         dispatch(setSelectedTemplate(template.id));
-                        navigate('/resume-builder/templates');
+                        navigate(resumeBuilderTemplatePath);
                     }}
                     className="w-full bg-[#00A36C] text-white px-8 py-3 rounded-full text-sm md:text-base font-bold shadow-lg shadow-black/20 hover:bg-[#008f5d] transition-transform hover:scale-105"
                 >

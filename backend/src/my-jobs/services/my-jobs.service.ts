@@ -307,6 +307,7 @@ export class MyJobsService {
         userId: number,
         jobId: number,
         status: JobStatus,
+        agentId?: number,
     ): Promise<Job> {
         // Fetch existing job
         const job = await this.jobRepository.findOne({
@@ -327,6 +328,9 @@ export class MyJobsService {
         // Apply status changes
         const updates = this.buildStatusUpdates(job, status);
         Object.assign(job, updates);
+        if (agentId && !job.actedByAgentId) {
+            job.actedByAgentId = agentId;
+        }
         job.updatedOn = new Date();
 
         // Save and return

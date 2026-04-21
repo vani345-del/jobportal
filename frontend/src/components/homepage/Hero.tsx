@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import YouTubeModal from './YouTubeModal'
 
 const cloudinaryBase = "https://res.cloudinary.com/dinjlr7se/image/upload/q_auto,f_auto"
 
@@ -34,6 +35,7 @@ export default function Hero() {
   const [visible, setVisible] = useState(0)
   const [barFrame, setBarFrame] = useState(0)
   const [animationsReady, setAnimationsReady] = useState(false)
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -147,7 +149,9 @@ export default function Hero() {
             >
               Start Free trial
             </Link>
-            <button className="hero-btn-large h-9 sm:h-9 md:h-10 lg:h-12 px-5 sm:px-5 md:px-7 xl:px-10 rounded-full border border-gray-300 bg-white text-[11px] sm:text-xs md:text-sm lg:text-base font-bold hover:bg-gray-50 transition-colors whitespace-nowrap">
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="hero-btn-large h-9 sm:h-9 md:h-10 lg:h-12 px-5 sm:px-5 md:px-7 xl:px-10 rounded-full border border-gray-300 bg-white text-[11px] sm:text-xs md:text-sm lg:text-base font-bold hover:bg-gray-50 transition-colors whitespace-nowrap">
               Watch Demo
             </button>
           </div>
@@ -216,6 +220,14 @@ export default function Hero() {
         </div>
 
       </div>
+
+      {/* YouTube Demo Modal */}
+      <YouTubeModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        videoId="9u3_S9OBm7U"
+        title="CareerPanda - Watch Demo"
+      />
     </section>
   )
 }

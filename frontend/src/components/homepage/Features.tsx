@@ -1,4 +1,7 @@
-﻿const worldmap = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091686/worldmap_tywkxp.png";
+﻿import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
+
+const worldmap = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091686/worldmap_tywkxp.png";
 const roundedWorldMap = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091686/roundworldmap_q8hdgn.png";
 const orangeCircle = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091685/orangecircle_xsmozh.png";
 const blueSquare = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091684/bluesquare_swv1tm.png";
@@ -14,7 +17,6 @@ const manIcon = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091684/m
 
 const resumeCover = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/resumecover_k9xmio.png";
 const textBar = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770091812/textbar_avi2vh.png";
-import { motion } from 'framer-motion';
 
 export default function Features() {
     return (
@@ -156,9 +158,9 @@ export default function Features() {
                                     AI-powered job matching to find your perfect role
                                 </p>
                             </div>
-                            <button className="flex h-[32px] md:h-[40px] lg:h-[36px] xl:h-[42px] w-auto px-3 md:px-5 lg:px-3 xl:px-5 items-center justify-center gap-[8px] xl:gap-[10px] border border-black bg-white text-[12px] md:text-[14px] lg:text-[12px] xl:text-[14px] font-bold leading-[24px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] xl:shadow-[5px_5px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[8px] xl:rounded-[10px] whitespace-nowrap flex-shrink-0">
+                            <Link to="/job-match" className="flex h-[32px] md:h-[40px] lg:h-[36px] xl:h-[42px] w-auto px-3 md:px-5 lg:px-3 xl:px-5 items-center justify-center gap-[8px] xl:gap-[10px] border border-black bg-white text-[12px] md:text-[14px] lg:text-[12px] xl:text-[14px] font-bold leading-[24px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] xl:shadow-[5px_5px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[8px] xl:rounded-[10px] whitespace-nowrap flex-shrink-0">
                                 View Jobs
-                            </button>
+                            </Link>
                         </div>
 
                     </div>
@@ -212,9 +214,9 @@ export default function Features() {
                                     Check how your resume performs with ATS systems
                                 </p>
                             </div>
-                            <button className="flex h-[32px] md:h-[40px] lg:h-[36px] xl:h-[42px] w-auto px-3 md:px-5 lg:px-3 xl:px-5 items-center justify-center gap-[8px] xl:gap-[10px] border border-black bg-white text-[12px] md:text-[14px] lg:text-[12px] xl:text-[14px] font-bold leading-[24px] text-[#0F1729] shadow-[2px_2px_0px_0px_#000000] md:shadow-[3px_3px_0px_0px_#000000] xl:shadow-[4px_4px_0px_0px_#000000] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[1px_1px_0px_0px_#000000] rounded-[8px] xl:rounded-[10px] whitespace-nowrap flex-shrink-0">
+                            <Link to="/ats-score-checker" className="flex h-[32px] md:h-[40px] lg:h-[36px] xl:h-[42px] w-auto px-3 md:px-5 lg:px-3 xl:px-5 items-center justify-center gap-[8px] xl:gap-[10px] border border-black bg-white text-[12px] md:text-[14px] lg:text-[12px] xl:text-[14px] font-bold leading-[24px] text-[#0F1729] shadow-[2px_2px_0px_0px_#000000] md:shadow-[3px_3px_0px_0px_#000000] xl:shadow-[4px_4px_0px_0px_#000000] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[1px_1px_0px_0px_#000000] rounded-[8px] xl:rounded-[10px] whitespace-nowrap flex-shrink-0">
                                 View Details
-                            </button>
+                            </Link>
                         </div>
                     </div>
 
@@ -303,9 +305,9 @@ export default function Features() {
                                     Create professional resumes in minutes
                                 </p>
                             </div>
-                            <button className="flex h-[32px] md:h-[40px] lg:h-[36px] xl:h-[42px] w-auto px-3 md:px-5 lg:px-3 xl:px-5 items-center justify-center gap-[8px] xl:gap-[10px] border border-black bg-white text-[12px] md:text-[14px] lg:text-[12px] xl:text-[14px] font-bold leading-[24px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] xl:shadow-[5px_5px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[8px] xl:rounded-[10px] whitespace-nowrap flex-shrink-0">
+                            <Link to="/ai-resume-builder" className="flex h-[32px] md:h-[40px] lg:h-[36px] xl:h-[42px] w-auto px-3 md:px-5 lg:px-3 xl:px-5 items-center justify-center gap-[8px] xl:gap-[10px] border border-black bg-white text-[12px] md:text-[14px] lg:text-[12px] xl:text-[14px] font-bold leading-[24px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] xl:shadow-[5px_5px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[8px] xl:rounded-[10px] whitespace-nowrap flex-shrink-0">
                                 Build Now
-                            </button>
+                            </Link>
                         </div>
                     </div>
 
@@ -420,9 +422,9 @@ export default function Features() {
                                     Get expert career guidance from professionals
                                 </p>
                             </div>
-                            <button className="flex h-[32px] md:h-[40px] lg:h-[36px] xl:h-[42px] w-auto px-3 md:px-5 lg:px-3 xl:px-5 items-center justify-center gap-[8px] xl:gap-[10px] border border-black bg-white text-[12px] md:text-[14px] lg:text-[12px] xl:text-[14px] font-bold leading-[24px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] xl:shadow-[5px_5px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[8px] xl:rounded-[10px] whitespace-nowrap flex-shrink-0">
+                            <Link to="/consultation-landing" className="flex h-[32px] md:h-[40px] lg:h-[36px] xl:h-[42px] w-auto px-3 md:px-5 lg:px-3 xl:px-5 items-center justify-center gap-[8px] xl:gap-[10px] border border-black bg-white text-[12px] md:text-[14px] lg:text-[12px] xl:text-[14px] font-bold leading-[24px] text-[#0F1729] shadow-[3px_3px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] xl:shadow-[5px_5px_0px_0px_#000000] transition-all hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[2px_2px_0px_0px_#000000] rounded-[8px] xl:rounded-[10px] whitespace-nowrap flex-shrink-0">
                                 Consult Now
-                            </button>
+                            </Link>
                         </div>
                     </div>
 

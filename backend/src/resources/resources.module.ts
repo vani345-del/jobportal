@@ -28,6 +28,7 @@ import { UsersModule } from '../users/users.module';
 import { NotificationModule } from '../notifications/notification.module';
 import { Job } from '../my-jobs/entities/job.entity';
 import { User } from '../users/entities/user.entity';
+import { EmailModule } from '../email/email.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { User } from '../users/entities/user.entity';
     ]),
     UsersModule,
     NotificationModule,
+    EmailModule,
   ],
   controllers: [
     AuthorController,

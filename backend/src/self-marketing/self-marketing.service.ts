@@ -22,6 +22,13 @@ const SELF_MARKETING_PRICE_CENTS = SELF_MARKETING_PRICE_USD * 100;
 
 @Injectable()
 export class SelfMarketingService {
+  private readonly allowedAnalyticsRanges = new Set([
+    'all',
+    'yesterday',
+    'last_7_days',
+    'custom',
+  ]);
+
   constructor(
     @InjectRepository(SelfMarketingRequest)
     private requestRepo: Repository<SelfMarketingRequest>,
@@ -76,6 +83,136 @@ export class SelfMarketingService {
       redirectUrl: result.redirectUrl,
       amount: SELF_MARKETING_PRICE_USD,
       currency: 'USD',
+    };
+  }
+
+  private toUtcDateString(date: Date): string {
+    return date.toISOString().slice(0, 10);
+  }
+
+  private parseIsoDateInput(value: string): Date | null {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return this.toUtcDateString(parsed) === value ? parsed : null;
+  }
+
+  private resolveAnalyticsDateRange(
+    range = 'all',
+    startDate?: string,
+    endDate?: string,
+  ): {
+    range: 'all' | 'yesterday' | 'last_7_days' | 'custom';
+    startDate: string | null;
+    endDate: string | null;
+    isFiltered: boolean;
+  } {
+    const normalizedRange = String(range || 'all').toLowerCase();
+    if (!this.allowedAnalyticsRanges.has(normalizedRange)) {
+      throw new BadRequestException('Invalid analytics range');
+    }
+
+    const now = new Date();
+    const todayUtc = new Date(Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+    ));
+
+    if (normalizedRange === 'all') {
+      return {
+        range: 'all',
+        startDate: null,
+        endDate: null,
+        isFiltered: false,
+      };
+    }
+
+    if (normalizedRange === 'yesterday') {
+      const yesterday = new Date(todayUtc);
+      yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+      const date = this.toUtcDateString(yesterday);
+      return {
+        range: 'yesterday',
+        startDate: date,
+        endDate: date,
+        isFiltered: true,
+      };
+    }
+
+    if (normalizedRange === 'last_7_days') {
+      const start = new Date(todayUtc);
+      start.setUTCDate(start.getUTCDate() - 6);
+      return {
+        range: 'last_7_days',
+        startDate: this.toUtcDateString(start),
+        endDate: this.toUtcDateString(todayUtc),
+        isFiltered: true,
+      };
+    }
+
+    if (!startDate || !endDate) {
+      throw new BadRequestException(
+        'startDate and endDate are required for custom range',
+      );
+    }
+
+    const parsedStart = this.parseIsoDateInput(startDate);
+    const parsedEnd = this.parseIsoDateInput(endDate);
+
+    if (!parsedStart || !parsedEnd) {
+      throw new BadRequestException('Dates must be in YYYY-MM-DD format');
+    }
+
+    if (parsedStart.getTime() > parsedEnd.getTime()) {
+      throw new BadRequestException('startDate must be less than or equal to endDate');
+    }
+
+    return {
+      range: 'custom',
+      startDate,
+      endDate,
+      isFiltered: true,
+    };
+  }
+
+  private computeServiceWindowMetrics(
+    request: SelfMarketingRequest | null,
+  ): { serviceMomentum: number; daysRemaining: number | null } {
+    if (!request) {
+      return {
+        serviceMomentum: 0,
+        daysRemaining: null,
+      };
+    }
+
+    const startSource = request.subscription_start_date || request.payment_date || request.created_at;
+    if (!startSource) {
+      return {
+        serviceMomentum: 0,
+        daysRemaining: null,
+      };
+    }
+
+    const start = new Date(startSource).getTime();
+    const end = request.subscription_end_date
+      ? new Date(request.subscription_end_date).getTime()
+      : start + 30 * 24 * 60 * 60 * 1000;
+
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+      return {
+        serviceMomentum: 0,
+        daysRemaining: null,
+      };
+    }
+
+    const now = Date.now();
+    const totalMs = end - start;
+    const elapsedMs = Math.max(0, now - start);
+
+    return {
+      serviceMomentum: Math.max(0, Math.min(100, Math.round((elapsedMs / totalMs) * 100))),
+      daysRemaining: Math.max(0, Math.ceil((end - now) / (1000 * 60 * 60 * 24))),
     };
   }
 
@@ -180,7 +317,12 @@ export class SelfMarketingService {
   // ─────────────────────────────────────────────────────────────────────────────
   // USER: Analytics (only when assignment active)
   // ─────────────────────────────────────────────────────────────────────────────
-  async getAnalytics(userId: number) {
+  async getAnalytics(
+    userId: number,
+    range = 'all',
+    startDate?: string,
+    endDate?: string,
+  ) {
     const req = await this.requestRepo.findOne({
       where: {
         user_id: userId,
@@ -196,33 +338,105 @@ export class SelfMarketingService {
       );
     }
 
+    const dateRange = this.resolveAnalyticsDateRange(range, startDate, endDate);
+    const hasDateFilter = dateRange.isFiltered;
+
+    const statsParams: Array<number | string> = [userId];
+    let appliedRangeFilter = '';
+    let viewedRangeFilter = '';
+    let sentWindowCondition = 'j.applied_date::date = CURRENT_DATE';
+
+    if (hasDateFilter) {
+      statsParams.push(dateRange.startDate as string, dateRange.endDate as string);
+      appliedRangeFilter = ' AND j.applied_date::date BETWEEN $2::date AND $3::date';
+      viewedRangeFilter = ' AND j.last_viewed_date::date BETWEEN $2::date AND $3::date';
+      sentWindowCondition = 'j.applied_date::date BETWEEN $2::date AND $3::date';
+    }
+
     // Pull real stats from cp.jobs (where agent activity is actually tracked)
     const [statsRow] = await this.dataSource.query(
       `SELECT
-         COUNT(*) FILTER (WHERE applied = true)                                          AS total_applied,
-         COUNT(*) FILTER (WHERE interviewed = true)                                      AS interviews,
-         COUNT(*) FILTER (WHERE offered = true)                                          AS offers,
-         COUNT(*) FILTER (WHERE viewed = true)                                           AS total_views,
-         COUNT(*) FILTER (WHERE applied = true AND applied_date::date = CURRENT_DATE)    AS sent_today
-       FROM cp.jobs
-       WHERE user_id = $1`,
-      [userId],
+         COUNT(*) FILTER (WHERE j.applied = true${appliedRangeFilter}) AS total_applied,
+         COUNT(*) FILTER (WHERE j.interviewed = true${appliedRangeFilter}) AS interviews,
+         COUNT(*) FILTER (WHERE j.offered = true${appliedRangeFilter}) AS offers,
+         COUNT(*) FILTER (WHERE j.viewed = true${viewedRangeFilter}) AS total_views,
+         COUNT(*) FILTER (WHERE j.applied = true AND ${sentWindowCondition}) AS sent_today
+       FROM cp.jobs j
+       WHERE j.user_id = $1`,
+      statsParams,
     );
 
-    // Velocity: last 6 months grouped by month
-    const velocityRows = await this.dataSource.query(
-      `SELECT
-         TO_CHAR(applied_date, 'Mon') AS month,
-         DATE_TRUNC('month', applied_date) AS month_date,
-         COUNT(*) AS applied,
-         COUNT(*) FILTER (WHERE interviewed = true OR offered = true) AS replied
-       FROM cp.jobs
-       WHERE user_id = $1 AND applied = true AND applied_date IS NOT NULL
-       GROUP BY TO_CHAR(applied_date, 'Mon'), DATE_TRUNC('month', applied_date)
-       ORDER BY DATE_TRUNC('month', applied_date) DESC
-       LIMIT 6`,
-      [userId],
-    );
+    const velocityRows = hasDateFilter
+      ? await this.dataSource.query(
+          `SELECT
+             TO_CHAR(j.applied_date::date, 'Mon DD') AS period_label,
+             j.applied_date::date AS period_date,
+             COUNT(*) AS applied,
+             COUNT(*) FILTER (WHERE j.interviewed = true OR j.offered = true) AS replied
+           FROM cp.jobs j
+           WHERE j.user_id = $1
+             AND j.applied = true
+             AND j.applied_date IS NOT NULL
+             AND j.applied_date::date BETWEEN $2::date AND $3::date
+           GROUP BY j.applied_date::date
+           ORDER BY j.applied_date::date ASC`,
+          [userId, dateRange.startDate as string, dateRange.endDate as string],
+        )
+      : await this.dataSource.query(
+          `SELECT
+             TO_CHAR(j.applied_date, 'Mon') AS period_label,
+             DATE_TRUNC('month', j.applied_date) AS period_date,
+             COUNT(*) AS applied,
+             COUNT(*) FILTER (WHERE j.interviewed = true OR j.offered = true) AS replied
+           FROM cp.jobs j
+           WHERE j.user_id = $1
+             AND j.applied = true
+             AND j.applied_date IS NOT NULL
+           GROUP BY TO_CHAR(j.applied_date, 'Mon'), DATE_TRUNC('month', j.applied_date)
+           ORDER BY DATE_TRUNC('month', j.applied_date) DESC
+           LIMIT 6`,
+          [userId],
+        );
+
+    const normalizedVelocityRows = hasDateFilter
+      ? velocityRows
+      : velocityRows.slice().reverse();
+
+    let resumesCreatedByAgent = 0;
+    let coverLettersCreatedByAgent = 0;
+    if (req.assigned_agent) {
+      const generatedContentRows = hasDateFilter
+        ? await this.dataSource.query(
+            `SELECT
+               (SELECT COUNT(*)
+                FROM cp.resumes r
+                WHERE r.user_id = $1
+                  AND r.acted_by_agent_id = $2
+                  AND r.created_on::date BETWEEN $3::date AND $4::date) AS resumes_created_by_agent,
+               (SELECT COUNT(*)
+                FROM cp.cover_letters cl
+                WHERE cl.user_id = $1
+                  AND cl.acted_by_agent_id = $2
+                  AND cl.created_on::date BETWEEN $3::date AND $4::date) AS cover_letters_created_by_agent`,
+            [userId, req.assigned_agent, dateRange.startDate, dateRange.endDate],
+          )
+        : await this.dataSource.query(
+            `SELECT
+               (SELECT COUNT(*)
+                FROM cp.resumes r
+                WHERE r.user_id = $1
+                  AND r.acted_by_agent_id = $2) AS resumes_created_by_agent,
+               (SELECT COUNT(*)
+                FROM cp.cover_letters cl
+                WHERE cl.user_id = $1
+                  AND cl.acted_by_agent_id = $2) AS cover_letters_created_by_agent`,
+            [userId, req.assigned_agent],
+          );
+
+      const [generatedCounts] = generatedContentRows;
+      resumesCreatedByAgent = parseInt(generatedCounts?.resumes_created_by_agent) || 0;
+      coverLettersCreatedByAgent = parseInt(generatedCounts?.cover_letters_created_by_agent) || 0;
+    }
 
     // Top matches from job_match_results
     const topMatchRows = await this.dataSource.query(
@@ -269,14 +483,13 @@ export class SelfMarketingService {
       offers: parseInt(statsRow.offers) || 0,
       total_views: parseInt(statsRow.total_views) || 0,
       sent_today: parseInt(statsRow.sent_today) || 0,
-      velocity: velocityRows
-        .slice()
-        .reverse()
-        .map((r: any) => ({
-          month: r.month,
+      velocity: normalizedVelocityRows.map((r: any) => ({
+          month: r.period_label,
           applied: parseInt(r.applied) || 0,
           replied: parseInt(r.replied) || 0,
         })),
+      resumes_created_by_agent: resumesCreatedByAgent,
+      cover_letters_created_by_agent: coverLettersCreatedByAgent,
       top_matches: topMatchRows.map((r: any) => ({
         company_name: r.company_name,
         company_logo_url: r.company_logo_url || null,
@@ -294,6 +507,12 @@ export class SelfMarketingService {
       service_momentum: serviceMomentum,
       days_remaining: daysRemaining,
       subscription_end_date: req.subscription_end_date,
+      filters: {
+        range: dateRange.range,
+        start_date: dateRange.startDate,
+        end_date: dateRange.endDate,
+        is_filtered: hasDateFilter,
+      },
     };
   }
 
@@ -305,6 +524,9 @@ export class SelfMarketingService {
     page = 1,
     limit = 15,
     status?: string,
+    range = 'all',
+    startDate?: string,
+    endDate?: string,
   ) {
     // Whitelist status values to prevent injection
     const ALLOWED = ['applied', 'interview', 'interview_scheduled', 'offer', 'rejected', ''];
@@ -312,18 +534,30 @@ export class SelfMarketingService {
 
     let statusFilter: string;
     if (safeStatus === 'applied') {
-      statusFilter = 'AND j.applied = true AND (j.interviewed IS NOT TRUE) AND (j.offered IS NOT TRUE) AND (j.rejected IS NOT TRUE)';
+      statusFilter = 'j.applied = true AND (j.interviewed IS NOT TRUE) AND (j.offered IS NOT TRUE) AND (j.rejected IS NOT TRUE)';
     } else if (safeStatus === 'interview' || safeStatus === 'interview_scheduled') {
-      statusFilter = 'AND j.interviewed = true';
+      statusFilter = 'j.interviewed = true';
     } else if (safeStatus === 'offer') {
-      statusFilter = 'AND j.offered = true';
+      statusFilter = 'j.offered = true';
     } else if (safeStatus === 'rejected') {
-      statusFilter = 'AND j.rejected = true';
+      statusFilter = 'j.rejected = true';
     } else {
-      statusFilter = 'AND (j.applied = true OR j.interviewed = true OR j.offered = true OR j.rejected = true)';
+      statusFilter = '(j.applied = true OR j.interviewed = true OR j.offered = true OR j.rejected = true)';
+    }
+
+    const dateRange = this.resolveAnalyticsDateRange(range, startDate, endDate);
+    const whereParts = ['j.user_id = $1', `(${statusFilter})`];
+    const baseParams: Array<number | string> = [userId];
+    let nextParam = 2;
+
+    if (dateRange.isFiltered) {
+      whereParts.push(`j.applied_date::date BETWEEN $${nextParam}::date AND $${nextParam + 1}::date`);
+      baseParams.push(dateRange.startDate as string, dateRange.endDate as string);
+      nextParam += 2;
     }
 
     const offset = (page - 1) * limit;
+    const rowsParams = [...baseParams, limit, offset];
 
     const rows = await this.dataSource.query(
       `SELECT
@@ -354,16 +588,15 @@ export class SelfMarketingService {
          ORDER BY job_score DESC NULLS LAST
          LIMIT 1
        ) jmr ON true
-       WHERE j.user_id = $1
-       ${statusFilter}
+       WHERE ${whereParts.join(' AND ')}
        ORDER BY j.applied_date DESC NULLS LAST, j.created_on DESC
-       LIMIT $2 OFFSET $3`,
-      [userId, limit, offset],
+       LIMIT $${nextParam} OFFSET $${nextParam + 1}`,
+      rowsParams,
     );
 
     const [countRow] = await this.dataSource.query(
-      `SELECT COUNT(*) FROM cp.jobs j WHERE j.user_id = $1 ${statusFilter}`,
-      [userId],
+      `SELECT COUNT(*) FROM cp.jobs j WHERE ${whereParts.join(' AND ')}`,
+      baseParams,
     );
 
     const total = parseInt(countRow.count) || 0;
@@ -507,6 +740,84 @@ export class SelfMarketingService {
     );
 
     return result.filter(Boolean);
+  }
+
+  private async getActiveAssignmentForAgentUser(agentId: number, userId: number) {
+    const assignment = await this.assignmentRepo.findOne({
+      where: {
+        agent_id: agentId,
+        status: 'active',
+        request: { user_id: userId },
+      },
+      relations: ['request'],
+    });
+
+    if (!assignment) {
+      throw new NotFoundException('No active assignment found for this agent and user');
+    }
+
+    if (assignment.expires_at && assignment.expires_at < new Date()) {
+      throw new ForbiddenException('Assignment has expired');
+    }
+
+    return assignment;
+  }
+
+  async getAdminAgentAssignedUsers(agentId: number) {
+    const agent = await this.userRepo.findOne({
+      where: { id: agentId },
+      relations: ['role'],
+    });
+
+    if (!agent || agent.role?.name !== 'agent') {
+      throw new NotFoundException('Agent not found');
+    }
+
+    return this.getAgentAssignedUsers(agentId);
+  }
+
+  async getAdminAgentUserProfile(agentId: number, userId: number) {
+    await this.getActiveAssignmentForAgentUser(agentId, userId);
+    return this.getSafeUserProfile(userId);
+  }
+
+  async getAdminAgentUserMetrics(
+    agentId: number,
+    userId: number,
+    range = 'all',
+    startDate?: string,
+    endDate?: string,
+  ) {
+    const assignment = await this.getActiveAssignmentForAgentUser(agentId, userId);
+    return this.getAgentUserMetrics(
+      userId,
+      agentId,
+      assignment.id,
+      range,
+      startDate,
+      endDate,
+    );
+  }
+
+  async getAdminAgentUserApplications(
+    agentId: number,
+    userId: number,
+    page = 1,
+    limit = 15,
+    range = 'all',
+    startDate?: string,
+    endDate?: string,
+  ) {
+    await this.getActiveAssignmentForAgentUser(agentId, userId);
+    return this.getApplicationsForUser(
+      userId,
+      agentId,
+      page,
+      limit,
+      range,
+      startDate,
+      endDate,
+    );
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -733,10 +1044,216 @@ export class SelfMarketingService {
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
+  // AGENT: Date-filtered metrics for a single assigned user
+  // ─────────────────────────────────────────────────────────────────────────────
+  async getAgentUserMetrics(
+    userId: number,
+    agentId: number,
+    assignmentId: number,
+    range = 'all',
+    startDate?: string,
+    endDate?: string,
+  ) {
+    const assignment = await this.assignmentRepo.findOne({
+      where: {
+        id: assignmentId,
+        agent_id: agentId,
+        status: 'active',
+        request: { user_id: userId },
+      },
+      relations: ['request'],
+    });
+
+    if (!assignment) {
+      throw new ForbiddenException('No active assignment found for this user');
+    }
+
+    if (assignment.expires_at && assignment.expires_at < new Date()) {
+      throw new ForbiddenException('Assignment has expired');
+    }
+
+    const dateRange = this.resolveAnalyticsDateRange(range, startDate, endDate);
+    const hasDateFilter = dateRange.isFiltered;
+
+    const jobParams: Array<number | string> = [userId, agentId];
+    let jobsRangeFilter = '';
+
+    if (hasDateFilter) {
+      jobParams.push(dateRange.startDate as string, dateRange.endDate as string);
+      jobsRangeFilter = ' AND j.applied_date::date BETWEEN $3::date AND $4::date';
+    }
+
+    const [jobStats] = await this.dataSource.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE j.applied = true${jobsRangeFilter}) AS applications,
+         COUNT(*) FILTER (WHERE j.interviewed = true${jobsRangeFilter}) AS interviews,
+         COUNT(*) FILTER (WHERE j.offered = true${jobsRangeFilter}) AS offers
+       FROM cp.jobs j
+       WHERE j.user_id = $1
+         AND j.acted_by_agent_id = $2`,
+      jobParams,
+    );
+
+    const [todayStats] = await this.dataSource.query(
+      `SELECT COUNT(*)::int AS applications_today
+       FROM cp.jobs j
+       WHERE j.user_id = $1
+         AND j.acted_by_agent_id = $2
+         AND j.applied = true
+         AND j.applied_date::date = CURRENT_DATE`,
+      [userId, agentId],
+    );
+
+    const [generatedContentStats] = hasDateFilter
+      ? await this.dataSource.query(
+          `SELECT
+             (SELECT COUNT(*)
+              FROM cp.resumes r
+              WHERE r.user_id = $1
+                AND r.acted_by_agent_id = $2
+                AND r.created_on::date BETWEEN $3::date AND $4::date) AS resumes_created_by_agent,
+             (SELECT COUNT(*)
+              FROM cp.cover_letters cl
+              WHERE cl.user_id = $1
+                AND cl.acted_by_agent_id = $2
+                AND cl.created_on::date BETWEEN $3::date AND $4::date) AS cover_letters_created_by_agent`,
+          [userId, agentId, dateRange.startDate, dateRange.endDate],
+        )
+      : await this.dataSource.query(
+          `SELECT
+             (SELECT COUNT(*)
+              FROM cp.resumes r
+              WHERE r.user_id = $1
+                AND r.acted_by_agent_id = $2) AS resumes_created_by_agent,
+             (SELECT COUNT(*)
+              FROM cp.cover_letters cl
+              WHERE cl.user_id = $1
+                AND cl.acted_by_agent_id = $2) AS cover_letters_created_by_agent`,
+          [userId, agentId],
+        );
+
+    const velocityRows = hasDateFilter
+      ? await this.dataSource.query(
+          `SELECT
+             TO_CHAR(j.applied_date::date, 'Mon DD') AS period_label,
+             j.applied_date::date AS period_date,
+             COUNT(*) FILTER (WHERE j.applied = true) AS applied,
+             COUNT(*) FILTER (WHERE j.interviewed = true OR j.offered = true) AS replied
+           FROM cp.jobs j
+           WHERE j.user_id = $1
+             AND j.acted_by_agent_id = $2
+             AND j.applied = true
+             AND j.applied_date IS NOT NULL
+             AND j.applied_date::date BETWEEN $3::date AND $4::date
+           GROUP BY j.applied_date::date
+           ORDER BY j.applied_date::date ASC`,
+          [userId, agentId, dateRange.startDate as string, dateRange.endDate as string],
+        )
+      : await this.dataSource.query(
+          `SELECT
+             TO_CHAR(j.applied_date, 'Mon') AS period_label,
+             DATE_TRUNC('month', j.applied_date) AS period_date,
+             COUNT(*) FILTER (WHERE j.applied = true) AS applied,
+             COUNT(*) FILTER (WHERE j.interviewed = true OR j.offered = true) AS replied
+           FROM cp.jobs j
+           WHERE j.user_id = $1
+             AND j.acted_by_agent_id = $2
+             AND j.applied = true
+             AND j.applied_date IS NOT NULL
+           GROUP BY TO_CHAR(j.applied_date, 'Mon'), DATE_TRUNC('month', j.applied_date)
+           ORDER BY DATE_TRUNC('month', j.applied_date) DESC
+           LIMIT 6`,
+          [userId, agentId],
+        );
+
+    const applicationsCount = parseInt(jobStats?.applications, 10) || 0;
+    const interviewsCount = parseInt(jobStats?.interviews, 10) || 0;
+    const offersCount = parseInt(jobStats?.offers, 10) || 0;
+    const resumesCreatedByAgent = parseInt(generatedContentStats?.resumes_created_by_agent, 10) || 0;
+    const coverLettersCreatedByAgent = parseInt(generatedContentStats?.cover_letters_created_by_agent, 10) || 0;
+    const todayApplications = parseInt(todayStats?.applications_today, 10) || 0;
+
+    const isSingleDayFilter = hasDateFilter
+      && dateRange.startDate !== null
+      && dateRange.endDate !== null
+      && dateRange.startDate === dateRange.endDate;
+
+    const dailyTarget = 30;
+    const dailyActual = isSingleDayFilter ? applicationsCount : todayApplications;
+    const dailyRemaining = Math.max(0, dailyTarget - dailyActual);
+    const dailyProgressPercent = Math.min(100, Math.round((dailyActual / dailyTarget) * 100));
+
+    const normalizedVelocityRows = hasDateFilter
+      ? velocityRows
+      : velocityRows.slice().reverse();
+
+    const serviceWindow = this.computeServiceWindowMetrics(assignment.request || null);
+
+    return {
+      user_id: userId,
+      assignment_id: assignment.id,
+      counts: {
+        applications: applicationsCount,
+        interviews: interviewsCount,
+        offers: offersCount,
+        resumes_created_by_agent: resumesCreatedByAgent,
+        cover_letters_created_by_agent: coverLettersCreatedByAgent,
+      },
+      daily_target: {
+        target: dailyTarget,
+        actual: dailyActual,
+        remaining: dailyRemaining,
+        progress_percent: dailyProgressPercent,
+      },
+      velocity: normalizedVelocityRows.map((row: any) => ({
+        month: row.period_label,
+        applied: parseInt(row.applied, 10) || 0,
+        replied: parseInt(row.replied, 10) || 0,
+      })),
+      service: {
+        days_remaining: serviceWindow.daysRemaining,
+        service_momentum: serviceWindow.serviceMomentum,
+        subscription_end_date: assignment.request?.subscription_end_date || null,
+      },
+      filters: {
+        range: dateRange.range,
+        start_date: dateRange.startDate,
+        end_date: dateRange.endDate,
+        is_filtered: hasDateFilter,
+      },
+    };
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
   // AGENT: Get applications (from cp.jobs) for an assigned user
   // ─────────────────────────────────────────────────────────────────────────────
-  async getApplicationsForUser(userId: number, _agentId: number, page = 1, limit = 15) {
+  async getApplicationsForUser(
+    userId: number,
+    agentId: number,
+    page = 1,
+    limit = 15,
+    range = 'all',
+    startDate?: string,
+    endDate?: string,
+  ) {
+    const dateRange = this.resolveAnalyticsDateRange(range, startDate, endDate);
+    const whereParts = [
+      'j.user_id = $1',
+      'j.acted_by_agent_id = $2',
+      'j.applied = true',
+    ];
+    const baseParams: Array<number | string> = [userId, agentId];
+    let nextParam = 3;
+
+    if (dateRange.isFiltered) {
+      whereParts.push(`j.applied_date::date BETWEEN $${nextParam}::date AND $${nextParam + 1}::date`);
+      baseParams.push(dateRange.startDate as string, dateRange.endDate as string);
+      nextParam += 2;
+    }
+
     const offset = (page - 1) * limit;
+    const rowsParams = [...baseParams, limit, offset];
+
     const [rows, countRes] = await Promise.all([
       this.dataSource.query(
         `SELECT id,
@@ -750,25 +1267,33 @@ export class SelfMarketingService {
                   ELSE 'applied'
                 END             AS application_status,
                 NULL::text      AS notes,
-                created_on      AS created_at
-         FROM cp.jobs
-         WHERE user_id = $1 AND applied = true
-         ORDER BY created_on DESC
-         LIMIT $2 OFFSET $3`,
-        [userId, limit, offset],
+                COALESCE(applied_date, created_on) AS created_at
+         FROM cp.jobs j
+         WHERE ${whereParts.join(' AND ')}
+         ORDER BY j.applied_date DESC NULLS LAST, j.created_on DESC
+         LIMIT $${nextParam} OFFSET $${nextParam + 1}`,
+        rowsParams,
       ),
       this.dataSource.query(
-        `SELECT COUNT(*)::int AS cnt FROM cp.jobs WHERE user_id = $1 AND applied = true`,
-        [userId],
+        `SELECT COUNT(*)::int AS cnt FROM cp.jobs j WHERE ${whereParts.join(' AND ')}`,
+        baseParams,
       ),
     ]);
+
     const total = countRes[0]?.cnt ?? 0;
+
     return {
       items: rows,
       total,
       page,
       limit,
       pages: Math.ceil(total / limit),
+      filters: {
+        range: dateRange.range,
+        start_date: dateRange.startDate,
+        end_date: dateRange.endDate,
+        is_filtered: dateRange.isFiltered,
+      },
     };
   }
 }

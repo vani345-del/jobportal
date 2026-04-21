@@ -127,36 +127,6 @@ const ResourcesPage = () => {
     }
   ];
 
-  const questionCards: ResourceQuestionCard[] = [
-    {
-      title: "BlockChain Fundamental Interview Questions",
-      description: "Blockchain technology has become one of the most talked-about innovations in recent years. It...",
-      badge: "Read Now",
-      date: "Feb 15, 2025",
-      reads: "22 mins Read",
-      questions: "51 Questions",
-      href: "/resources/articles"
-    },
-    {
-      title: "AI & Machine Learning Essentials",
-      description: "Brush up on core AI and ML concepts, practical usecases, and top tips to impress in interviews for data science...",
-      badge: "Read Now",
-      date: "07 Docs Read",
-      reads: "",
-      questions: "51 Docs",
-      href: "/resources/articles"
-    },
-    {
-      title: "Cloud & DevOps Fundamentals",
-      description: "Master cloud platforms, CICD pipelines, and operational practices that optimize both perf...",
-      badge: "Read Now",
-      date: "Feb 15, 2025",
-      reads: "42 mins Read",
-      questions: "51 Things",
-      href: "/resources/articles"
-    }
-  ];
-
   const resourceHeroCards = [
     {
       title: 'Article Picks',
@@ -232,19 +202,27 @@ const ResourcesPage = () => {
   ];
 
   const [latestArticles, setLatestArticles] = useState<Post[]>([]);
+  const [articlesLoading, setArticlesLoading] = useState(true);
+  const [articlesError, setArticlesError] = useState('');
 
   useEffect(() => {
     let isMounted = true;
+
+    setArticlesLoading(true);
+    setArticlesError('');
 
     fetchPublicArticles({ page: 1, limit: 3 })
       .then((response) => {
         if (isMounted) {
           setLatestArticles(response.data ?? []);
+          setArticlesLoading(false);
         }
       })
       .catch(() => {
         if (isMounted) {
           setLatestArticles([]);
+          setArticlesError('Could not load fresh articles right now.');
+          setArticlesLoading(false);
         }
       });
 
@@ -253,18 +231,15 @@ const ResourcesPage = () => {
     };
   }, []);
 
-  const questionCardsToShow: ResourceQuestionCard[] =
-    latestArticles.length === 0
-      ? questionCards
-      : latestArticles.map((article) => ({
-          title: article.title,
-          description: article.excerpt?.trim() || 'Explore this latest career resource article.',
-          badge: 'Read Now',
-          date: formatUtcToLocal(article.publishedAt ?? article.createdOn, { format: 'DD MMM, YYYY' }) || 'Recently posted',
-          reads: `${article.readTimeMinutes ?? 5} mins Read`,
-          questions: article.postTerms?.length ? `${article.postTerms.length} Topics` : 'Career Article',
-          href: article.slug ? `/resources/articles/${article.slug}` : '/resources/articles',
-        }));
+  const questionCardsToShow: ResourceQuestionCard[] = latestArticles.map((article) => ({
+    title: article.title,
+    description: article.excerpt?.trim() || 'Explore this latest career resource article.',
+    badge: 'Read Now',
+    date: formatUtcToLocal(article.publishedAt ?? article.createdOn, { format: 'DD MMM, YYYY' }) || 'Recently posted',
+    reads: `${article.readTimeMinutes ?? 5} mins Read`,
+    questions: article.postTerms?.length ? `${article.postTerms.length} Topics` : 'Career Article',
+    href: article.slug ? `/resources/articles/${article.slug}` : '/resources/articles',
+  }));
 
   return (
     <div className="min-h-screen bg-[#F3F1E4] text-[#000000] selection:bg-gray-800 selection:text-white overflow-x-hidden flex flex-col">
@@ -312,7 +287,7 @@ const ResourcesPage = () => {
               Start Learning
             </Link>
             <Link
-              to="/resources"
+              to="/resources/articles"
               className="inline-flex items-center justify-center h-[42px] sm:h-[44px] bg-white text-[#0F172A] font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.25rem,3vw,1.8rem)] rounded-full border border-gray-200 hover:border-gray-300 transition-all duration-300"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
@@ -459,7 +434,7 @@ const ResourcesPage = () => {
           {/* View All Button */}
           <div className="text-center">
             <Link
-              to="/resources/rankings"
+              to="/companies"
               className="inline-flex items-center justify-center bg-[#0F172A] text-white font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.5rem,3vw,2rem)] py-[clamp(0.6rem,1.5vw,0.75rem)] rounded-full hover:bg-black transition-all duration-300 shadow-md"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
@@ -498,56 +473,69 @@ const ResourcesPage = () => {
 
           {/* Question Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-[clamp(1rem,2.5vw,1.5rem)] mb-[clamp(2rem,4vw,3rem)]">
-            {questionCardsToShow.map((card, idx) => (
-              <Link
-                key={`${card.title}-${idx}`}
-                to={card.href || '/resources/articles'}
-                className="block bg-[#059669] rounded-[clamp(0.75rem,1.5vw,1rem)] p-[clamp(1.25rem,2.5vw,1.75rem)] text-white hover:bg-[#047857] transition-colors duration-300 cursor-pointer"
-              >
-                {/* Title */}
-                <h4 
-                  className="font-bold text-[clamp(1.1rem,2vw,1.3rem)] leading-[1.3] mb-[clamp(0.75rem,1.5vw,1rem)]"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            {articlesLoading ? (
+              [0, 1, 2].map((idx) => (
+                <div
+                  key={`article-skeleton-${idx}`}
+                  className="h-[296px] rounded-[clamp(0.75rem,1.5vw,1rem)] bg-[#059669]/20 animate-pulse"
+                />
+              ))
+            ) : questionCardsToShow.length > 0 ? (
+              questionCardsToShow.map((card, idx) => (
+                <Link
+                  key={`${card.title}-${idx}`}
+                  to={card.href || '/resources/articles'}
+                  className="block bg-[#059669] rounded-[clamp(0.75rem,1.5vw,1rem)] p-[clamp(1.25rem,2.5vw,1.75rem)] text-white hover:bg-[#047857] transition-colors duration-300 cursor-pointer"
                 >
-                  {card.title}
-                </h4>
+                  {/* Title */}
+                  <h4
+                    className="font-bold text-[clamp(1.1rem,2vw,1.3rem)] leading-[1.3] mb-[clamp(0.75rem,1.5vw,1rem)]"
+                    style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  >
+                    {card.title}
+                  </h4>
 
-                {/* Description */}
-                <p 
-                  className="text-[clamp(0.8rem,1.3vw,0.9rem)] leading-[1.5] mb-[clamp(1rem,2vw,1.5rem)] opacity-90"
-                  style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                >
-                  {card.description}
-                </p>
+                  {/* Description */}
+                  <p
+                    className="text-[clamp(0.8rem,1.3vw,0.9rem)] leading-[1.5] mb-[clamp(1rem,2vw,1.5rem)] opacity-90"
+                    style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                  >
+                    {card.description}
+                  </p>
 
-                {/* Badge */}
-                <div className="inline-flex items-center bg-white/20 backdrop-blur-sm text-white text-[clamp(0.7rem,1vw,0.8rem)] font-medium px-3 py-1.5 rounded-full mb-[clamp(0.75rem,1.5vw,1rem)]">
-                  <span className="mr-2">📖</span>
-                  {card.badge}
-                </div>
+                  {/* Badge */}
+                  <div className="inline-flex items-center bg-white/20 backdrop-blur-sm text-white text-[clamp(0.7rem,1vw,0.8rem)] font-medium px-3 py-1.5 rounded-full mb-[clamp(0.75rem,1.5vw,1rem)]">
+                    <span className="mr-2">📖</span>
+                    {card.badge}
+                  </div>
 
-                {/* Meta Info */}
-                <div className="flex flex-wrap gap-3 text-[clamp(0.7rem,1vw,0.8rem)] opacity-90">
-                  <span className="inline-flex items-center gap-1">
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                    {card.date}
-                  </span>
-                  {card.reads && (
+                  {/* Meta Info */}
+                  <div className="flex flex-wrap gap-3 text-[clamp(0.7rem,1vw,0.8rem)] opacity-90">
                     <span className="inline-flex items-center gap-1">
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                       </svg>
-                      {card.reads}
+                      {card.date}
                     </span>
-                  )}
-                  <span className="inline-flex items-center gap-1 bg-white/20 px-2 py-0.5 rounded">
-                    {card.questions}
-                  </span>
-                </div>
-              </Link>
-            ))}
+                    {card.reads && (
+                      <span className="inline-flex items-center gap-1">
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        {card.reads}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 bg-white/20 px-2 py-0.5 rounded">
+                      {card.questions}
+                    </span>
+                  </div>
+                </Link>
+              ))
+            ) : (
+              <div className="md:col-span-3 rounded-[clamp(0.75rem,1.5vw,1rem)] border border-dashed border-gray-300 bg-white/70 p-8 text-center text-gray-600">
+                {articlesError || 'No published articles are available yet.'}
+              </div>
+            )}
           </div>
 
           {/* View All Button */}

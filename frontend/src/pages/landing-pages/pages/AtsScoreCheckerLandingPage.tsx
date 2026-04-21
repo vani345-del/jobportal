@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
+import { useNavigate } from 'react-router-dom';
 import Navbar from '../../../components/layout/Navbar';
 import Footer from '../../../components/layout/Footer';
 import CompanyLogos from '../../../components/homepage/CompanyLogos';
@@ -17,7 +18,19 @@ import type { AppDispatch } from '../../../store';
 
 const AtsScoreCheckerPage = () => {
   const { getToken, isSignedIn } = useAuth();
+  const navigate = useNavigate();
   const dispatch = useDispatch<AppDispatch>();
+
+  const handleResumeBuilderNavigation = () => {
+    const targetPath = '/resume-builder';
+
+    if (!isSignedIn) {
+      navigate(`/login?redirect=${encodeURIComponent(targetPath)}`);
+      return;
+    }
+
+    navigate(targetPath);
+  };
   
   // Fetch templates on mount
   const templates = useSelector(selectResumeTemplates);
@@ -425,6 +438,7 @@ const AtsScoreCheckerPage = () => {
           {/* CTA Button */}
           <div className="text-center">
             <button
+              onClick={handleResumeBuilderNavigation}
               className="bg-[#0F1729] text-white font-semibold text-sm md:text-base px-6 md:px-7 py-3 rounded-lg hover:bg-black transition-all duration-300 shadow-md inline-flex items-center gap-2"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
@@ -437,7 +451,7 @@ const AtsScoreCheckerPage = () => {
       </section>
 
       {/* ATS Scanner Section (Reused from Homepage) */}
-      <AtsScanner bgColor="bg-[#F3F1E4]" hideRightColumn={false} />
+      <AtsScanner bgColor="bg-[#F3F1E4]" hideRightColumn={false} checkResumePath="/resume-builder" />
 
       {/* Resume Templates Section */}
       <section className="w-full py-8 md:py-12 lg:py-16 px-4 md:px-8 lg:px-12 bg-[#059669]">

@@ -123,6 +123,7 @@ export class CoverLettersController {
             const coverLetter = await this.coverLettersService.generateCoverLetter(
                 delegation.userId,
                 dto,
+                delegation.agentId,
             );
 
             return {
@@ -176,7 +177,7 @@ export class CoverLettersController {
         @Req() req: any,
     ) {
         try {
-            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.read');
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.read');
             if (!delegation) return { success: true, data: { exists: false, cover_letter: null } };
 
             const existing = await this.coverLettersService.findExistingCoverLetterForJob(delegation.userId, jobId);
@@ -221,7 +222,7 @@ export class CoverLettersController {
     @Get('user')
     async getUserCoverLetters(@Req() req: any) {
         try {
-            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.read');
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.read');
             if (!delegation) return { success: true, data: [] };
 
             const coverLetters = await this.coverLettersService.getUserCoverLetters(
@@ -268,7 +269,7 @@ export class CoverLettersController {
         @Req() req: any,
     ) {
         try {
-            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.read');
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.read');
             if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
 
             const coverLetter = await this.coverLettersService.getCoverLetterById(

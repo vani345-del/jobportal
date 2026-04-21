@@ -18,6 +18,7 @@ import { User } from '../users/entities/user.entity';
 import { UsersModule } from '../users/users.module';
 import { ConfigKey } from '../config/entities/config-key.entity';
 import { NotificationModule } from '../notifications/notification.module';
+import { EmailModule } from '../email/email.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { NotificationModule } from '../notifications/notification.module';
     UsersModule,
     GoogleCalendarModule,
     NotificationModule,
+    EmailModule,
   ],
   controllers: [ConsultationController],
   providers: [ConsultationService, StripeConnectService],

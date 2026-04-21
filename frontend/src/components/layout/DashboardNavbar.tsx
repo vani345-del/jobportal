@@ -7,10 +7,8 @@ import {
     Building2,
     FileText,
     FileEdit,
-    FilePlus2,
     FileCheck,
     FileSearch,
-    LifeBuoy,
     MessageCircleQuestion,
     Star,
     BookOpen,
@@ -26,6 +24,8 @@ import {
     DollarSign,
     PenSquare,
     Settings,
+    RefreshCcw,
+    MessageSquare,
     Shield,
     Megaphone,
     CircleDollarSign,
@@ -37,12 +37,21 @@ import {
     Rocket,
     TrendingUp,
 } from 'lucide-react';
+import { useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import logo from '../../assets/CareerPanda-final-logo.png';
 import NotificationDropdown from '../notifications/NotificationDropdown';
 import ActingAsBanner from '../agent/ActingAsBanner';
+import type { RootState } from '../../store';
+import { hasAnyDelegationScope } from '../../utils/delegationScopes';
 
-const DASHBOARD_PROFILE_ICON_URL = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1776518613/Group_10_xtdpcn.png';
+type NavItem = {
+    label: string;
+    path: string;
+    icon: typeof LayoutGrid;
+    requiredScopes?: string[];
+    hideInDelegation?: boolean;
+};
 
 export default function DashboardNavbar() {
     const SHOW_SUCCESS_STORIES = false;
@@ -73,12 +82,37 @@ export default function DashboardNavbar() {
     const isAdmin = currentRole === 'admin' || currentRole === 'super admin' || currentRole === 'superadmin';
     const isConsultant = currentRole === 'consultant';
     const isRecruiter = currentRole === 'recruiter';
+    const isAgent = currentRole === 'agent';
+    const delegation = useSelector((state: RootState) => state.delegation);
+    const isDelegatedAgentSession = isAgent && Boolean(delegation.userId);
+
+    const isDelegatedFeatureAllowed = (requiredScopes?: string[]) => {
+        if (!isDelegatedAgentSession || !requiredScopes?.length) {
+            return true;
+        }
+
+        return hasAnyDelegationScope(delegation.scopes, requiredScopes);
+    };
+
+    const filterDelegatedNavItems = (items: NavItem[]) =>
+        items.filter((item) => {
+            if (!isDelegatedAgentSession) {
+                return true;
+            }
+
+            if (item.hideInDelegation) {
+                return false;
+            }
+
+            return isDelegatedFeatureAllowed(item.requiredScopes);
+        });
+
     const isAuthorRoute = location.pathname.startsWith('/author/resources');
     const isAdminRoute = location.pathname.startsWith('/admin');
     const isConsultantRoute = location.pathname.startsWith('/consultant/profile');
     const isRecruiterRoute = location.pathname.startsWith('/recruiter');
+    const isAgentRoute = location.pathname.startsWith('/agent');
     const shouldShowRoleApplyActions = !isAdminRoute && isJobSeeker;
-    const isCareerHubActive = ['/jobmatch', '/job-match', '/ats-check', '/cover-letters'].some(isActive);
     const isResourcesActive = ['/resources'].some(
         (p) => isActive(p) && !location.pathname.startsWith('/author/resources')
     );
@@ -100,20 +134,56 @@ export default function DashboardNavbar() {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    // Close dropdowns on route change
-    useEffect(() => {
-        setIsCareerHubOpen(false);
-        setIsResourcesOpen(false);
-        setIsProfileOpen(false);
-    }, [location.pathname]);
-
-    const navItemsBefore = [
-        { label: 'Dashboard', path: '/dashboard', icon: LayoutGrid },
-        { label: 'Jobs', path: '/jobs', icon: Briefcase },
-        { label: 'My Jobs', path: '/my-jobs', icon: ClipboardCheck },
-        { label: 'Companies', path: '/companies', icon: Building2 },
-        { label: 'AI Resume Builder', path: '/resume-builder', icon: FilePlus2 },
+    const navItemsBefore: NavItem[] = [
+        { label: 'Dashboard', path: '/dashboard', icon: LayoutGrid, hideInDelegation: true },
+        { label: 'Jobs', path: '/jobs', icon: Briefcase, requiredScopes: ['jobs.read'] },
+        { label: 'My Jobs', path: '/my-jobs', icon: ClipboardCheck, requiredScopes: ['jobs.read'] },
+        { label: 'Companies', path: '/companies', icon: Building2, requiredScopes: ['jobs.read'] },
+        { label: 'AI Resume Builder', path: '/resume-builder', icon: FileEdit, requiredScopes: ['resume.read', 'resume.write'] },
     ];
+
+    const navItemsAfter: NavItem[] = [
+        { label: 'Consultation', path: '/consultation-booking', icon: MessageSquare, hideInDelegation: true },
+        ...(SHOW_SUCCESS_STORIES ? [{ label: 'Success Stories', path: '/success-stories', icon: Star, hideInDelegation: true }] : []),
+    ];
+
+    const careerHubItems: NavItem[] = [
+        { label: 'ATS Scanner', path: '/ats-check', icon: FileCheck, requiredScopes: ['ats.read'] },
+        { label: 'Job Match', path: '/jobmatch', icon: FileSearch, requiredScopes: ['job-match.read', 'job-match.write'] },
+        { label: 'Cover letter', path: '/cover-letters', icon: FileEdit, requiredScopes: ['coverletter.read', 'coverletter.write'] },
+    ];
+
+    const profileMenuItems: NavItem[] = [
+        { label: 'Profile', path: '/profile', icon: User, hideInDelegation: true },
+        { label: 'My Vault', path: '/my-vault', icon: FileText, hideInDelegation: true },
+        { label: 'My Events', path: '/events/my', icon: Ticket, hideInDelegation: true },
+        { label: 'Account Settings', path: '/account-settings', icon: Settings, hideInDelegation: true },
+        { label: 'Billing', path: '/billing', icon: CreditCard, hideInDelegation: true },
+        { label: 'Pricing', path: '/pricing', icon: DollarSign, hideInDelegation: true },
+        { label: 'Referral Request', path: '/referral-request', icon: UserCheck, hideInDelegation: true },
+        { label: 'Referrals', path: '/referrals', icon: Users2, hideInDelegation: true },
+        { label: 'Self Marketing', path: '/self-marketing', icon: Rocket, hideInDelegation: true },
+    ];
+
+    const visibleNavItemsBefore = filterDelegatedNavItems(navItemsBefore);
+    const visibleNavItemsAfter = filterDelegatedNavItems(navItemsAfter);
+    const visibleCareerHubItems = filterDelegatedNavItems(careerHubItems);
+    const visibleProfileMenuItems = filterDelegatedNavItems(profileMenuItems);
+
+    const isCareerHubPathActive = (path: string) => {
+        if (path === '/jobmatch') {
+            return (
+                location.pathname.startsWith('/jobmatch') ||
+                location.pathname.startsWith('/job-match')
+            );
+        }
+
+        return isActive(path);
+    };
+
+    const isCareerHubActive = visibleCareerHubItems.some((item) =>
+        isCareerHubPathActive(item.path),
+    );
 
     const authorNavItems = [
         { label: 'Dashboard', path: '/author/resources/dashboard', icon: LayoutGrid },
@@ -149,33 +219,25 @@ export default function DashboardNavbar() {
         { label: 'Companies', path: '/companies', icon: Building2 },
     ];
 
-    const activeNavItems = isConsultantRoute
-        ? consultantNavItems
-        : isAdminRoute
-            ? adminNavItems
-            : isAuthorRoute
-                ? authorNavItems
-                : isRecruiterRoute
-                    ? recruiterNavItems
-                    : navItemsBefore;
-
-    const navItemsAfter = [
-        { label: 'Consultation', path: '/consultation-booking', icon: MessageCircleQuestion },
-        ...(SHOW_SUCCESS_STORIES ? [{ label: 'Success Stories', path: '/success-stories', icon: Star }] : []),
+    const agentNavItems = [
+        { label: 'Dashboard', path: '/agent/dashboard', icon: LayoutGrid },
     ];
 
-    const profileMenuItems = [
-        { label: 'Profile', path: '/profile', icon: User },
-        { label: 'My Vault', path: '/my-vault', icon: FileText },
-        { label: 'My Events', path: '/events/my', icon: Ticket },
-        { label: 'Account Settings', path: '/account-settings', icon: Settings },
-        { label: 'Billing', path: '/billing', icon: CreditCard },
-        { label: 'Pricing', path: '/pricing', icon: DollarSign },
-        { label: 'Referral Request', path: '/referral-request', icon: UserCheck },
-        { label: 'Referrals', path: '/referrals', icon: Users2 },
-        { label: 'Self Marketing', path: '/self-marketing', icon: Rocket },
-    ];
-    const isProfileSectionActive = profileMenuItems.some((item) => isActive(item.path));
+    const activeNavItems = isAgentRoute
+        ? agentNavItems
+        : isConsultantRoute
+            ? consultantNavItems
+            : isAdminRoute
+                ? adminNavItems
+                : isAuthorRoute
+                    ? authorNavItems
+                    : isRecruiterRoute
+                        ? recruiterNavItems
+                        : visibleNavItemsBefore;
+
+    const isProfileSectionActive = visibleProfileMenuItems.some((item) =>
+        isActive(item.path),
+    );
 
     const handleLogOut = async () => {
         setIsProfileOpen(false);
@@ -191,15 +253,17 @@ export default function DashboardNavbar() {
         navigate('/profile/info');
     };
 
-    const allMobileItems = isConsultantRoute
-        ? consultantNavItems
-        : isAdminRoute
-            ? adminNavItems
-            : isAuthorRoute
-                ? authorNavItems
-                : isRecruiterRoute
-                    ? recruiterNavItems
-                    : [...navItemsBefore, ...navItemsAfter];
+    const allMobileItems = isAgentRoute
+        ? agentNavItems
+        : isConsultantRoute
+            ? consultantNavItems
+            : isAdminRoute
+                ? adminNavItems
+                : isAuthorRoute
+                    ? authorNavItems
+                    : isRecruiterRoute
+                        ? recruiterNavItems
+                        : [...visibleNavItemsBefore, ...visibleNavItemsAfter];
 
     useEffect(() => {
         document.body.style.overflow = isMenuOpen ? 'hidden' : 'auto';
@@ -215,15 +279,17 @@ export default function DashboardNavbar() {
                     {/* Logo */}
                     <div className="flex-shrink-0 flex items-center gap-2">
                         <Link to={
-                            isConsultantRoute
-                                ? '/consultant/profile/dashboard'
-                                : isAdminRoute
-                                    ? '/admin/dashboard'
-                                    : isAuthorRoute
-                                        ? '/author/resources/dashboard'
-                                        : isRecruiterRoute
-                                            ? '/recruiter/dashboard'
-                                            : '/dashboard'
+                            isAgentRoute
+                                ? '/agent/dashboard'
+                                : isConsultantRoute
+                                    ? '/consultant/profile/dashboard'
+                                    : isAdminRoute
+                                        ? '/admin/dashboard'
+                                        : isAuthorRoute
+                                            ? '/author/resources/dashboard'
+                                            : isRecruiterRoute
+                                                ? '/recruiter/dashboard'
+                                                : '/dashboard'
                         }>
                             <img
                                 src={logo}
@@ -258,7 +324,7 @@ export default function DashboardNavbar() {
                             })}
 
                             {/* Career Hub dropdown — only on job-seeker routes */}
-                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && (
+                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && visibleCareerHubItems.length > 0 && (
                                 <div ref={careerHubRef} className="relative flex items-center h-full">
                                     <button
                                         type="button"
@@ -267,7 +333,7 @@ export default function DashboardNavbar() {
                                 ${isCareerHubActive ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
                                     >
                                         <div className="flex items-center gap-0.5 mb-1">
-                                            <LifeBuoy size={18} strokeWidth={isCareerHubActive ? 2.5 : 2}
+                                            <RefreshCcw size={18} strokeWidth={isCareerHubActive ? 2.5 : 2}
                                                 className={`transition-transform group-hover:scale-110 ${isCareerHubActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
                                             />
                                             <ChevronDown size={12}
@@ -281,31 +347,27 @@ export default function DashboardNavbar() {
 
                                     {isCareerHubOpen && (
                                         <div className="absolute left-0 top-[calc(100%+1px)] w-48 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
-                                            <Link to="/ats-check" onClick={() => setIsCareerHubOpen(false)}
-                                                className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-gray-700 hover:bg-gray-50`}
-                                            >
-                                                <FileCheck className="w-4 h-4 text-gray-600" />
-                                                ATS Scanner
-                                            </Link>
-                                            <Link to="/jobmatch" onClick={() => setIsCareerHubOpen(false)}
-                                                className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-gray-700 hover:bg-gray-50`}
-                                            >
-                                                <FileSearch className="w-4 h-4 text-gray-600" />
-                                                Job Match
-                                            </Link>
-                                            <Link to="/cover-letters" onClick={() => setIsCareerHubOpen(false)}
-                                                className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-gray-700 hover:bg-gray-50`}
-                                            >
-                                                <FileEdit className="w-4 h-4 text-gray-600" />
-                                                Cover letter
-                                            </Link>
+                                            {visibleCareerHubItems.map((item) => {
+                                                const Icon = item.icon;
+                                                return (
+                                                    <Link
+                                                        key={item.path}
+                                                        to={item.path}
+                                                        onClick={() => setIsCareerHubOpen(false)}
+                                                        className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-gray-700 hover:bg-gray-50"
+                                                    >
+                                                        <Icon className="w-4 h-4 text-gray-600" />
+                                                        {item.label}
+                                                    </Link>
+                                                );
+                                            })}
                                         </div>
                                     )}
                                 </div>
                             )}
 
                             {/* Resources dropdown — only on job-seeker routes */}
-                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && (
+                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && !isDelegatedAgentSession && (
                                 <div ref={resourcesRef} className="relative flex items-center h-full">
                                     <button
                                         type="button"
@@ -352,7 +414,7 @@ export default function DashboardNavbar() {
                             )}
 
                             {/* Items after Resources — only on job-seeker routes */}
-                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && navItemsAfter.map((item) => {
+                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && visibleNavItemsAfter.map((item) => {
                                 const active = isActive(item.path);
                                 const Icon = item.icon;
                                 return (
@@ -387,10 +449,8 @@ export default function DashboardNavbar() {
                                     ${isProfileSectionActive || isProfileOpen ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
                             >
                                 <div className="flex items-center gap-0.5 mb-1">
-                                    <img
-                                        src={DASHBOARD_PROFILE_ICON_URL}
-                                        alt="Profile"
-                                        className={`w-[18px] h-[18px] object-contain transition-transform group-hover:scale-110 ${isProfileSectionActive || isProfileOpen ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'}`}
+                                    <User size={18} strokeWidth={isProfileSectionActive ? 2.5 : 2}
+                                        className={`transition-transform group-hover:scale-110 ${isProfileSectionActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
                                     />
                                     <ChevronDown size={12}
                                         className={`transition-transform ${isProfileOpen ? 'rotate-180' : ''} ${isProfileSectionActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
@@ -403,7 +463,7 @@ export default function DashboardNavbar() {
 
                             {isProfileOpen && (
                                 <div className="absolute right-0 top-[calc(100%+1px)] w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
-                                    {profileMenuItems.map((item) => {
+                                    {visibleProfileMenuItems.map((item) => {
                                         const Icon = item.icon;
                                         return (
                                             <Link
@@ -501,6 +561,27 @@ export default function DashboardNavbar() {
                                         </Link>
                                     )}
 
+                                    {/* Agent Mode Switching */}
+                                    {isAgent && !isAdminRoute && (
+                                        <Link
+                                            to={isAgentRoute ? '/dashboard' : '/agent/dashboard'}
+                                            onClick={() => setIsProfileOpen(false)}
+                                            className="flex items-center gap-3 px-4 py-2.5 text-sm text-indigo-700 hover:bg-indigo-50 transition-colors"
+                                        >
+                                            {isAgentRoute ? (
+                                                <>
+                                                    <Briefcase className="w-4 h-4 text-indigo-600" />
+                                                    Switch to Job Seeker
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <UserCheck className="w-4 h-4 text-indigo-600" />
+                                                    Switch to Agent Mode
+                                                </>
+                                            )}
+                                        </Link>
+                                    )}
+
                                     {shouldShowRoleApplyActions && (
                                         <>
                                             <div className="my-1 border-t border-gray-100" />
@@ -574,7 +655,7 @@ export default function DashboardNavbar() {
                                 <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
                                     Account
                                 </div>
-                                {profileMenuItems.map((item) => (
+                                {visibleProfileMenuItems.map((item) => (
                                     <Link
                                         key={item.label}
                                         to={item.path}
@@ -664,6 +745,26 @@ export default function DashboardNavbar() {
                                     </Link>
                                 )}
 
+                                {isAgent && !isAdminRoute && (
+                                    <Link
+                                        to={isAgentRoute ? '/dashboard' : '/agent/dashboard'}
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-indigo-700 hover:bg-indigo-50 transition-colors"
+                                    >
+                                        {isAgentRoute ? (
+                                            <>
+                                                <Briefcase size={20} />
+                                                Switch to Job Seeker
+                                            </>
+                                        ) : (
+                                            <>
+                                                <UserCheck size={20} />
+                                                Switch to Agent Mode
+                                            </>
+                                        )}
+                                    </Link>
+                                )}
+
                                 {shouldShowRoleApplyActions && (
                                     <>
                                         <button
@@ -699,7 +800,7 @@ export default function DashboardNavbar() {
                             </div>
 
                                 {/* Resources section in mobile menu — only on job-seeker routes */}
-                                {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && (
+                                {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && !isDelegatedAgentSession && (
                                 <div className="mt-2 border-t border-gray-100 pt-3">
                                     <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
                                         Resources
@@ -724,35 +825,22 @@ export default function DashboardNavbar() {
                             )}
 
                             {/* Career Hub section in mobile menu — only on job-seeker routes */}
-                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && (
+                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && visibleCareerHubItems.length > 0 && (
                                 <div className="mt-2 border-t border-gray-100 pt-3">
                                     <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
                                         Career Hub
                                     </div>
-                                    <Link
-                                        to="/ats-check"
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
-                                ${location.pathname.startsWith('/ats-check') ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
-                                    >
-                                        ATS Scanner
-                                    </Link>
-                                    <Link
-                                        to="/jobmatch"
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
-                                ${(location.pathname.startsWith('/job-match') || location.pathname.startsWith('/jobmatch')) ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
-                                    >
-                                        Job Match
-                                    </Link>
-                                    <Link
-                                        to="/cover-letters"
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
-                                ${location.pathname.startsWith('/cover-letters') ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
-                                    >
-                                        Cover Letter
-                                    </Link>
+                                    {visibleCareerHubItems.map((item) => (
+                                        <Link
+                                            key={item.path}
+                                            to={item.path}
+                                            onClick={() => setIsMenuOpen(false)}
+                                            className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
+                                ${isCareerHubPathActive(item.path) ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                                        >
+                                            {item.label}
+                                        </Link>
+                                    ))}
                                 </div>
                             )}
                         </div>

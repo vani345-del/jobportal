@@ -33,10 +33,13 @@ import { NotificationModule } from './notifications/notification.module';
 import { EventsModule } from './events/events.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { SelfMarketingModule } from './self-marketing/self-marketing.module';
+import { EmailModule } from './email/email.module';
 
 const isJobQueueEnabled =
   process.env.ENABLE_SCHEDULER === 'true' &&
   process.env.JOB_FETCH_ENABLED === 'true';
+const isEmailQueueEnabled = process.env.EMAIL_QUEUE_ENABLED === 'true';
+const isBullEnabled = isJobQueueEnabled || isEmailQueueEnabled;
 
 @Module({
   imports: [
@@ -49,7 +52,7 @@ const isJobQueueEnabled =
       ttl: 60000, // 1 minute
       limit: 1000, // 1000 requests per minute
     }]),
-    ...(isJobQueueEnabled
+    ...(isBullEnabled
       ? [
         BullModule.forRootAsync({
           imports: [ConfigModule],
@@ -78,6 +81,7 @@ const isJobQueueEnabled =
     GoogleCalendarModule,
     NotificationModule,
     SelfMarketingModule,
+    EmailModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -6,9 +6,17 @@ import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import Footer from '../../../components/layout/Footer';
 import CompanyLogos from '../../../components/homepage/CompanyLogos';
 import smallGrass from '../../../assets/homepage/smallgraces.png';
-import { fetchMyEventRegistrations, fetchPublicEvents } from '../../../services/eventsApi';
+import {
+  fetchMyEventRegistrations,
+  fetchPublicEventCategories,
+  fetchPublicEvents,
+} from '../../../services/eventsApi';
 import { formatEventDateLabel } from '../../events/utils';
-import type { MyEventRegistrationItem, PublicEvent } from '../../../types/event';
+import type {
+  AdminEventCategory,
+  MyEventRegistrationItem,
+  PublicEvent,
+} from '../../../types/event';
 
 type EventsLandingPageMode = 'discover' | 'my';
 
@@ -45,15 +53,6 @@ const eventFaqs = [
   },
 ];
 
-const filterTags = [
-  'All Events',
-  'UI/UX Design',
-  'Artificial Intelligence',
-  'Product Management',
-  'Executive Coaching',
-  'Financial Strategy',
-];
-
 const cardImage =
   'https://res.cloudinary.com/dinjlr7se/image/upload/v1776229566/Frame_4577_1_2_lmcya4.png';
 const heroImage =
@@ -75,8 +74,11 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
   const [myPageTab, setMyPageTab] = useState<'all' | 'my'>('all');
   const [publicEvents, setPublicEvents] = useState<PublicEvent[]>([]);
   const [myEvents, setMyEvents] = useState<MyEventRegistrationItem[]>([]);
+  const [eventCategories, setEventCategories] = useState<AdminEventCategory[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [loadingPublicEvents, setLoadingPublicEvents] = useState(false);
   const [loadingMyEvents, setLoadingMyEvents] = useState(false);
+  const [loadingEventCategories, setLoadingEventCategories] = useState(false);
 
   const stripHtml = (value: string) =>
     String(value || '')
@@ -90,7 +92,11 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
     const loadDiscoverEvents = async () => {
       setLoadingPublicEvents(true);
       try {
-        const response = await fetchPublicEvents({ page: 1, limit: 6 });
+        const response = await fetchPublicEvents({
+          page: 1,
+          limit: 6,
+          category_id: selectedCategoryId ?? undefined,
+        });
         if (mounted) {
           setPublicEvents(response.data || []);
         }
@@ -110,7 +116,47 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [selectedCategoryId]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadEventCategories = async () => {
+      setLoadingEventCategories(true);
+      try {
+        const categories = await fetchPublicEventCategories();
+        if (mounted) {
+          const eventOnlyCategories = (categories || []).filter((category) => {
+            const categoryType = String(category.category_type || '').trim().toLowerCase();
+
+            if (!categoryType) {
+              return true;
+            }
+
+            return categoryType === 'events' || categoryType === 'event';
+          });
+
+          setEventCategories(eventOnlyCategories);
+        }
+      } catch {
+        if (mounted) {
+          setEventCategories([]);
+        }
+      } finally {
+        if (mounted) {
+          setLoadingEventCategories(false);
+        }
+      }
+    };
+
+    if (!isMyView) {
+      void loadEventCategories();
+    }
+
+    return () => {
+      mounted = false;
+    };
+  }, [isMyView]);
 
   useEffect(() => {
     let mounted = true;
@@ -176,6 +222,22 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
     }));
   }, [activeSource]);
 
+  const featuredEvent = useMemo(() => {
+    if (publicEvents.length === 0) {
+      return null;
+    }
+
+    const toStartTimestamp = (event: PublicEvent) =>
+      Date.parse(`${String(event.start_date || '').slice(0, 10)}T${String(event.start_time || '00:00:00').slice(0, 8)}Z`);
+
+    return [...publicEvents].sort((left, right) => toStartTimestamp(right) - toStartTimestamp(left))[0] || null;
+  }, [publicEvents]);
+
+  const featuredEventDescription =
+    featuredEvent && stripHtml(featuredEvent.event_description || '')
+      ? stripHtml(featuredEvent.event_description || '')
+      : 'Join our exclusive executive deep-dive into how AI is reshaping the interface landscape. Led by industry veterans from Silicon Valley.';
+
   const loadingEvents = isMyView
     ? myPageTab === 'my'
       ? loadingMyEvents
@@ -184,7 +246,7 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
 
   return (
     <div className="min-h-screen bg-[#F3F1E4] text-[#0F1729] selection:bg-gray-800 selection:text-white overflow-x-hidden">
-      {isSignedIn ? <DashboardNavbar /> : <Navbar />}
+      {isMyView ? <DashboardNavbar /> : <Navbar />}
 
       <main>
         <section className="w-full bg-[#F3F1E4] px-4 sm:px-6 lg:px-8 pt-7 sm:pt-10 md:pt-14 pb-0">
@@ -268,20 +330,44 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
               <span className="text-[10px] sm:text-[11px] tracking-[0.18em] text-[#64748B] uppercase font-semibold">
                 Explore:
               </span>
-              {!isMyView &&
-                filterTags.map((tag, index) => (
+              {!isMyView && (
+                <>
                   <button
-                    key={tag}
                     type="button"
+                    onClick={() => setSelectedCategoryId(null)}
                     className={`rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors ${
-                      index === 0
+                      selectedCategoryId === null
                         ? 'bg-[#16A34A] text-white'
                         : 'bg-[#DBF6D8] text-[#135D3A] hover:bg-[#C8F0C5]'
                     }`}
                   >
-                    {tag}
+                    All Events
                   </button>
-                ))}
+                  {loadingEventCategories ? (
+                    <span className="text-xs text-[#64748B]">Loading categories...</span>
+                  ) : (
+                    eventCategories.map((category) => {
+                      const categoryId = Number(category.id);
+                      const isSelected = selectedCategoryId === categoryId;
+
+                      return (
+                        <button
+                          key={categoryId}
+                          type="button"
+                          onClick={() => setSelectedCategoryId(categoryId)}
+                          className={`rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors ${
+                            isSelected
+                              ? 'bg-[#16A34A] text-white'
+                              : 'bg-[#DBF6D8] text-[#135D3A] hover:bg-[#C8F0C5]'
+                          }`}
+                        >
+                          {category.category}
+                        </button>
+                      );
+                    })
+                  )}
+                </>
+              )}
             </div>
 
             <div className="mt-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -368,7 +454,7 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
             {!isMyView && (
               <div className="mt-10 text-center">
                 <Link
-                  to="/events"
+                  to="/events/my"
                   className="inline-flex items-center justify-center rounded-full bg-[#111827] px-8 py-3 text-sm font-semibold text-white transition-colors hover:bg-black"
                 >
                   View All Events
@@ -397,22 +483,40 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
               <div className="rounded-3xl bg-[#E7E8F1] p-7 md:p-9 flex flex-col justify-center">
                 <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#1D4ED8]">Featured Workshop</p>
                 <h3 className="mt-3 text-[clamp(1.9rem,2.7vw,3.2rem)] leading-[1.03] font-extrabold tracking-[-0.02em] text-[#111827] max-w-[520px]">
-                  Mastering Neural Networks in Modern UI
+                  {featuredEvent?.event_name || 'Mastering Neural Networks in Modern UI'}
                 </h3>
                 <p className="mt-4 text-[0.98rem] leading-relaxed text-[#4B5563] max-w-[520px]">
-                  Join our exclusive executive deep-dive into how AI is reshaping the interface landscape. Led by industry veterans from Silicon Valley.
+                  {featuredEventDescription}
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-end gap-5">
-                  <button
-                    type="button"
-                    className="inline-flex items-center justify-center rounded-xl bg-[#22C55E] px-6 py-3 text-[0.96rem] font-semibold text-white transition-colors hover:bg-[#16A34A]"
-                  >
-                    Reserve Your Spot
-                  </button>
+                  {featuredEvent ? (
+                    <Link
+                      to={`/events/${featuredEvent.id}`}
+                      className="inline-flex items-center justify-center rounded-xl bg-[#22C55E] px-6 py-3 text-[0.96rem] font-semibold text-white transition-colors hover:bg-[#16A34A]"
+                    >
+                      Book Ticket
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex items-center justify-center rounded-xl bg-[#94A3B8] px-6 py-3 text-[0.96rem] font-semibold text-white"
+                    >
+                      Coming Soon
+                    </button>
+                  )}
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#6B7280]">Date</p>
-                    <p className="text-lg font-semibold text-[#111827]">Oct 24, 2024</p>
+                    <p className="text-lg font-semibold text-[#111827]">
+                      {featuredEvent ? formatEventDateLabel(featuredEvent.start_date, featuredEvent.start_time) : 'Date TBA'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#6B7280]">Duration</p>
+                    <p className="text-lg font-semibold text-[#111827]">
+                      {featuredEvent ? `${Number(featuredEvent.duration_min || 60)} Minutes` : 'TBA'}
+                    </p>
                   </div>
                 </div>
               </div>

@@ -14,9 +14,10 @@ import { UserTargetCompany } from '../profile/entities/user-target-company.entit
 import { ProfileRequest } from '../users/entities/profile-request.entity';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/entities/role.entity';
+import { EmailModule } from '../email/email.module';
 
 @Module({
-  imports: [ConfigModule, UsersModule, TypeOrmModule.forFeature([WorkAuthorizationType, UserWorkAuthorization, UserWorkAuthSummary, UserTargetRole, UserTargetCompany, ProfileRequest, User, Role])],
+  imports: [ConfigModule, UsersModule, EmailModule, TypeOrmModule.forFeature([WorkAuthorizationType, UserWorkAuthorization, UserWorkAuthSummary, UserTargetRole, UserTargetCompany, ProfileRequest, User, Role])],
   providers: [ClerkAuthGuard, RolesGuard, SubscriptionGuard],
   controllers: [AuthController],
   exports: [ClerkAuthGuard, RolesGuard, SubscriptionGuard],

@@ -19,6 +19,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AgentAssignment } from '../../../self-marketing/entities/agent-assignment.entity';
+import { resolveEffectiveDelegation } from '../../../self-marketing/delegation.guard';
 
 @Controller('jobs')
 export class JobsController {
@@ -48,7 +49,9 @@ export class JobsController {
     @Req() request: any,
   ): Promise<SearchJobsResponse> {
     try {
-      // Optionally extract DB user ID from auth token (no guard - search works for anonymous too)
+      // Optionally resolve DB user ID from auth token (search still works for anonymous users).
+      // If delegation header is provided, auth + scope checks are enforced strictly.
+      const hasDelegationHeader = Boolean(request.headers['x-acting-as-user-id']);
       let userId = 0;
       try {
         const authHeader = request.headers.authorization;
@@ -56,28 +59,45 @@ export class JobsController {
           const token = authHeader.split(' ')[1];
           if (token) {
             const sessionClaims = await this.clerkClient.verifyToken(token);
-            const dbUser = await this.usersService.findByClerkId(sessionClaims.sub);
-            if (dbUser) {
-              userId = dbUser.id;
-              // Delegation: if agent is acting as another user, enrich artifacts for that user
-              const actingAsRaw = request.headers['x-acting-as-user-id'];
-              if (actingAsRaw && dbUser.role?.name === 'agent') {
-                const targetUserId = Number(actingAsRaw);
-                if (!isNaN(targetUserId) && targetUserId > 0) {
-                  const assignment = await this.assignmentRepo.findOne({
-                    where: { agent_id: dbUser.id, status: 'active', request: { user_id: targetUserId } },
-                    relations: ['request'],
-                  });
-                  if (assignment && (!assignment.expires_at || assignment.expires_at >= new Date())) {
-                    userId = targetUserId;
-                  }
-                }
-              }
+            const delegation = await resolveEffectiveDelegation(
+              {
+                ...request,
+                user: { sub: sessionClaims.sub },
+              },
+              this.assignmentRepo,
+              this.usersService,
+              'jobs.read',
+            );
+            if (delegation) {
+              userId = delegation.userId;
             }
           }
+        } else if (hasDelegationHeader) {
+          throw new HttpException(
+            {
+              success: false,
+              message: 'Delegation requires authentication',
+            },
+            HttpStatus.UNAUTHORIZED,
+          );
         }
-      } catch {
-        // Auth extraction failed silently - proceed with userId=0
+      } catch (error: unknown) {
+        // Delegated requests must fail closed if auth/scope validation fails.
+        if (hasDelegationHeader) {
+          if (error instanceof HttpException) {
+            throw error;
+          }
+
+          throw new HttpException(
+            {
+              success: false,
+              message: error instanceof Error ? error.message : 'Delegation validation failed',
+            },
+            HttpStatus.FORBIDDEN,
+          );
+        }
+
+        // Auth extraction failed for non-delegated request: proceed anonymously.
       }
 
       // Call JobsService.searchJobs() method

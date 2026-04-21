@@ -44,6 +44,9 @@ export class CoverLetter {
     @Column({ name: 'job_description', type: 'text', nullable: true })
     jobDescription: string;
 
+    @Column({ name: 'acted_by_agent_id', type: 'bigint', nullable: true })
+    actedByAgentId: number | null;
+
     @Column({ name: 'body_json', type: 'jsonb', nullable: true })
     bodyJson: Record<string, any>;
 

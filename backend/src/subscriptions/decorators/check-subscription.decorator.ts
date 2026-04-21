@@ -4,9 +4,31 @@ import {
   BadRequestException,
   Injectable,
   CanActivate,
-  Inject,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
+import { UsersService } from '../../users/users.service';
+import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
+import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
+
+async function resolveSubscriptionUserId(
+  req: any,
+  assignmentRepo: Repository<AgentAssignment>,
+  usersService: UsersService,
+): Promise<number> {
+  const delegation = await resolveEffectiveDelegation(
+    req,
+    assignmentRepo,
+    usersService,
+  );
+
+  if (!delegation?.userId) {
+    throw new BadRequestException('User ID not found');
+  }
+
+  return delegation.userId;
+}
 
 /**
  * SUBSCRIPTION CHECK DECORATOR
@@ -68,15 +90,20 @@ export const CheckSubscription = createParamDecorator(
  */
 @Injectable()
 export class RequirePaidPlanGuard implements CanActivate {
-  constructor(private subscriptionsService: SubscriptionsService) {}
+  constructor(
+    private subscriptionsService: SubscriptionsService,
+    private usersService: UsersService,
+    @InjectRepository(AgentAssignment)
+    private assignmentRepo: Repository<AgentAssignment>,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest();
-    const userId = req.user?.id;
-
-    if (!userId) {
-      throw new BadRequestException('User ID not found');
-    }
+    const userId = await resolveSubscriptionUserId(
+      req,
+      this.assignmentRepo,
+      this.usersService,
+    );
 
     const activeSub = await this.subscriptionsService.getActiveSubscription(userId);
     if (!activeSub) {
@@ -98,15 +125,20 @@ export class RequirePaidPlanGuard implements CanActivate {
  */
 @Injectable()
 export class RequireValidTrialGuard implements CanActivate {
-  constructor(private subscriptionsService: SubscriptionsService) {}
+  constructor(
+    private subscriptionsService: SubscriptionsService,
+    private usersService: UsersService,
+    @InjectRepository(AgentAssignment)
+    private assignmentRepo: Repository<AgentAssignment>,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest();
-    const userId = req.user?.id;
-
-    if (!userId) {
-      throw new BadRequestException('User ID not found');
-    }
+    const userId = await resolveSubscriptionUserId(
+      req,
+      this.assignmentRepo,
+      this.usersService,
+    );
 
     const restriction = await this.subscriptionsService.enforceTrialRestrictions(userId);
     if (!restriction.allowed) {

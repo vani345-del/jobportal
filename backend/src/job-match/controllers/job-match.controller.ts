@@ -117,7 +117,7 @@ export class JobMatchController {
     async applyFromMatch(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
         const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'job-match.write');
         if (!delegation) throw new NotFoundException('User not found');
-        const { result, jobLink } = await this.jobMatchService.applyFromMatch(id, delegation.userId);
+        const { result, jobLink } = await this.jobMatchService.applyFromMatch(id, delegation.userId, delegation.agentId);
         return { success: true, data: result, jobLink };
     }
 

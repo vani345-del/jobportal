@@ -75,6 +75,7 @@ export class JobOptimizerController {
             const optimizationResult = await this.aiOptimizerService.optimizeResume(
                 delegation.userId,
                 dto,
+                delegation.agentId,
             );
             const optimizedResume = optimizationResult.resume;
 

@@ -20,6 +20,7 @@ import { StripeService } from './stripe.service';
 import { RazorpayService } from './razorpay.service';
 import { PaymentGatewayFactory } from './payment-gateway.factory';
 import { ReferralsModule } from '../referrals/referrals.module';
+import { EmailModule } from '../email/email.module';
 
 @Module({
   imports: [
@@ -37,7 +38,8 @@ import { ReferralsModule } from '../referrals/referrals.module';
       Transaction
     ]),
     UsersModule,
-    ReferralsModule
+    ReferralsModule,
+    EmailModule,
   ],
   controllers: [SubscriptionsController],
   providers: [SubscriptionsService, PaypalService, StripeService, RazorpayService, PaymentGatewayFactory],

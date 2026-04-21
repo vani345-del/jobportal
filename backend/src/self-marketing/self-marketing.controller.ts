@@ -65,10 +65,15 @@ export class SelfMarketingController {
   /** Analytics page — only available after agent is assigned */
   @Get('self-marketing/analytics')
   @UseGuards(ClerkAuthGuard)
-  async getAnalytics(@Req() req: any) {
+  async getAnalytics(
+    @Req() req: any,
+    @Query('range') range = 'all',
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
-    return this.smService.getAnalytics(user.id);
+    return this.smService.getAnalytics(user.id, range, startDate, endDate);
   }
 
   /** User's own application ledger */
@@ -79,6 +84,9 @@ export class SelfMarketingController {
     @Query('page') page = '1',
     @Query('limit') limit = '15',
     @Query('status') status?: string,
+    @Query('range') range = 'all',
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
   ) {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
@@ -87,6 +95,9 @@ export class SelfMarketingController {
       parseInt(page, 10),
       parseInt(limit, 10),
       status,
+      range,
+      startDate,
+      endDate,
     );
   }
 
@@ -116,6 +127,69 @@ export class SelfMarketingController {
   @Roles('admin', 'super admin')
   async getAgentList(@Query('specialty') specialty?: string) {
     return this.smService.getAgentList(specialty);
+  }
+
+  /** Admin: list active users assigned to a specific agent */
+  @Get('admin/self-marketing/agents/:agentId/users')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async getAgentUsersForAdmin(@Param('agentId', ParseIntPipe) agentId: number) {
+    return this.smService.getAdminAgentAssignedUsers(agentId);
+  }
+
+  /** Admin: safe user profile scoped to a specific agent assignment */
+  @Get('admin/self-marketing/agents/:agentId/users/:userId/profile')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async getAdminAgentUserProfile(
+    @Param('agentId', ParseIntPipe) agentId: number,
+    @Param('userId', ParseIntPipe) userId: number,
+  ) {
+    return this.smService.getAdminAgentUserProfile(agentId, userId);
+  }
+
+  /** Admin: metrics for a specific agent and assigned user */
+  @Get('admin/self-marketing/agents/:agentId/users/:userId/metrics')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async getAdminAgentUserMetrics(
+    @Param('agentId', ParseIntPipe) agentId: number,
+    @Param('userId', ParseIntPipe) userId: number,
+    @Query('range') range = 'all',
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.smService.getAdminAgentUserMetrics(
+      agentId,
+      userId,
+      range,
+      startDate,
+      endDate,
+    );
+  }
+
+  /** Admin: applications for a specific agent and assigned user */
+  @Get('admin/self-marketing/agents/:agentId/users/:userId/applications')
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async getAdminAgentUserApplications(
+    @Param('agentId', ParseIntPipe) agentId: number,
+    @Param('userId', ParseIntPipe) userId: number,
+    @Query('page') page = '1',
+    @Query('limit') limit = '15',
+    @Query('range') range = 'all',
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.smService.getAdminAgentUserApplications(
+      agentId,
+      userId,
+      parseInt(page, 10),
+      parseInt(limit, 10),
+      range,
+      startDate,
+      endDate,
+    );
   }
 
   /** Dashboard stats card */
@@ -175,6 +249,29 @@ export class SelfMarketingController {
   }
 
   /**
+   * Agent: Date-filtered metrics for a single assigned user.
+   */
+  @Get('agent/users/:userId/metrics')
+  @UseGuards(ClerkAuthGuard, DelegationGuard)
+  @RequireScope('profile.read')
+  async getUserMetrics(
+    @Param('userId', ParseIntPipe) _userId: number,
+    @Req() req: any,
+    @Query('range') range = 'all',
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.smService.getAgentUserMetrics(
+      req.delegation.userId,
+      req.delegation.agentId,
+      req.delegation.assignmentId,
+      range,
+      startDate,
+      endDate,
+    );
+  }
+
+  /**
    * Agent: Get applications submitted for an assigned user (reads from cp.jobs)
    */
   @Get('agent/users/:userId/applications')
@@ -185,12 +282,18 @@ export class SelfMarketingController {
     @Req() req: any,
     @Query('page') page = '1',
     @Query('limit') limit = '15',
+    @Query('range') range = 'all',
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
   ) {
     return this.smService.getApplicationsForUser(
       req.delegation.userId,
       req.delegation.agentId,
       parseInt(page, 10),
       parseInt(limit, 10),
+      range,
+      startDate,
+      endDate,
     );
   }
 }

@@ -81,6 +81,7 @@ export class AIOptimizerService {
     async optimizeResume(
         userId: number,
         dto: OptimizeResumeDto,
+        actedByAgentId?: number | null,
     ): Promise<{ resume: Resume; reusedExisting: boolean }> {
         this.logger.log(`Starting resume optimization for user ${userId}`);
         this.logger.log(`Resume ID: ${dto.resume_id}, Template ID: ${dto.template_id}`);
@@ -171,6 +172,7 @@ export class AIOptimizerService {
             optimizedContent,
             sourceResume,
             dto.job_title,
+            actedByAgentId,
         );
 
         this.logger.log(`Successfully created optimized resume ${newResume.id} for user ${userId}`);
@@ -545,6 +547,7 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
         optimizedContent: OptimizedContent,
         sourceResume?: Resume,
         jobTitle?: string,
+        actedByAgentId?: number | null,
     ): Promise<Resume> {
         this.logger.log(`Creating new optimized resume for user ${userId} with template ${templateId}`);
 
@@ -580,6 +583,7 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             version: 1,
             completeness_percent: 0,
             status: 'completed',
+            acted_by_agent_id: actedByAgentId ?? null,
             file_name: generatedFileName,
             pdf_path: null, // AI-generated resumes don't have a pre-existing PDF
             parsed_text: null, // AI-generated resumes don't need source parsed text

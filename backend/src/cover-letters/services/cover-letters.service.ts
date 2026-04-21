@@ -60,6 +60,7 @@ export class CoverLettersService {
     async generateCoverLetter(
         userId: number,
         dto: GenerateCoverLetterDto,
+        actedByAgentId?: number | null,
     ): Promise<CoverLetter> {
         try {
             this.logger.log(`Generating cover letter for user ${userId}`);
@@ -158,6 +159,7 @@ export class CoverLettersService {
                 companyName: dto.company_name,
                 jobId: dto.job_id ?? undefined,
                 jobDescription: dto.job_description,
+                actedByAgentId: actedByAgentId ?? null,
                 bodyJson: fullContent,
                 status: 'completed',
             });

@@ -17,8 +17,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MyJobsService } from '../services/my-jobs.service';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
-import { RequireValidTrialGuard } from '../../subscriptions/decorators/check-subscription.decorator';
-import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 import { UpdateJobStatusDto } from '../dto/update-job-status.dto';
 import { TabFilter } from '../dto/job-filters.dto';
 import { UsersService } from '../../users/users.service';
@@ -31,7 +29,6 @@ export class MyJobsController {
     constructor(
         private readonly myJobsService: MyJobsService,
         private readonly usersService: UsersService,
-        private readonly subscriptionsService: SubscriptionsService,
         @InjectRepository(AgentAssignment)
         private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
@@ -115,7 +112,7 @@ export class MyJobsController {
         try {
             const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.write');
             if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
-            const job = await this.myJobsService.updateStatus(delegation.userId, id, updateStatusDto.status);
+            const job = await this.myJobsService.updateStatus(delegation.userId, id, updateStatusDto.status, delegation.agentId);
             return { success: true, message: 'Job status updated successfully', data: job };
         } catch (error) {
             if (error instanceof HttpException) throw error;
@@ -145,24 +142,10 @@ export class MyJobsController {
      * POST /api/my-jobs
      */
     @Post()
-    @UseGuards(RequireValidTrialGuard)
     async createTracking(@Body('jobId') jobId: number, @Req() req?: any) {
         try {
             const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'jobs.write');
             if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
-
-            // SUBSCRIPTION CHECK: Can user apply/save jobs?
-            const canApply = await this.subscriptionsService.canPerformAction(
-                delegation.userId,
-                'apply'
-            );
-
-            if (!canApply.allowed) {
-                throw new HttpException(
-                    { success: false, message: canApply.message || 'Job application limit reached' },
-                    HttpStatus.PAYMENT_REQUIRED
-                );
-            }
 
             const job = await this.myJobsService.createTracking(delegation.userId, jobId, delegation.agentId);
             return { success: true, message: 'Job saved successfully', data: job };

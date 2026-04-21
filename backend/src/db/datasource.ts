@@ -63,6 +63,7 @@ import { SelfMarketingRequest } from '../self-marketing/entities/self-marketing-
 import { AgentProfile } from '../self-marketing/entities/agent-profile.entity';
 import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
 import { ReferralRequest } from '../referrals/entities/referral-request.entity';
+import { EmailLog } from '../email/entities/email-log.entity';
 
 config();
 
@@ -163,6 +164,7 @@ export const connectionSource = new DataSource({
     AgentProfile,
     AgentAssignment,
     ReferralRequest,
+    EmailLog,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development

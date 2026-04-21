@@ -95,6 +95,8 @@ export default function JobPage() {
     };
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
+    const profileRole = useSelector((s: RootState) => s.user.profile?.role);
+    const delegatedUserId = useSelector((s: RootState) => s.delegation.userId);
     const jobsState = useSelector((s: RootState) => s.jobs);
     const pagination = useSelector(selectJobsPagination);
     const status = useSelector(selectJobsStatus);
@@ -104,6 +106,8 @@ export default function JobPage() {
     const [sortColumn, setSortColumn] = useState(currentFilters.sortColumn || 'post_date');
     const [sortOrder, setSortOrder] = useState(currentFilters.sortOrder || 'DESC');
     const hasActiveFilters = Object.keys(currentFilters).length > 0;
+    const isDelegatedAgentSession =
+        String(profileRole || '').toLowerCase() === 'agent' && Boolean(delegatedUserId);
 
     const roleNameById = useMemo(() => {
         const map = new Map<number, string>();
@@ -605,8 +609,8 @@ export default function JobPage() {
                     <div className="hidden lg:block lg:col-span-4 space-y-8 pb-10">
                         <ResumeBuilderWidget />
                         <CoverLetterWidget />
-                        <FreshArticlesWidget />
-                        <ConsultationWidget />
+                        {!isDelegatedAgentSession && <FreshArticlesWidget />}
+                        {!isDelegatedAgentSession && <ConsultationWidget />}
                         <InterviewQuestionsWidget />
                     </div>
 

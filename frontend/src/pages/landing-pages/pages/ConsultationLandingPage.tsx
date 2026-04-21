@@ -22,9 +22,6 @@ const PLANNING_ICON_URL = 'https://res.cloudinary.com/dinjlr7se/image/upload/v17
 const CONSULTANT_ICON_URL = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1776257867/strategy_1_ydvoni.png';
 const DISCUSSION_ICON_URL = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1776257866/discussion_1_jikxpz.png';
 
-const CONSULTATION_INTENT_KEY = 'cp_consultation_landing_intent';
-const POST_AUTH_REDIRECT_KEY = 'cp_post_auth_redirect';
-
 interface ConsultationCategory {
   category?: string;
 }
@@ -92,33 +89,6 @@ const fallbackServiceCards: ConsultationService[] = [
     description:
       'Personalized consultation to define goals, remove blockers, and create a practical action roadmap.',
     category: { category: 'Soft Skills' },
-  },
-];
-
-const fallbackConsultants: ConsultantSummary[] = [
-  {
-    id: 0,
-    first_name: 'Leonal',
-    last_name: 'James',
-    current_position: 'LinkedIn Expert',
-    rating: 4.9,
-    feedback: new Array(132),
-  },
-  {
-    id: 0,
-    first_name: 'Dexter',
-    last_name: 'Matin',
-    current_position: 'Interview Expert',
-    rating: 4.8,
-    feedback: new Array(108),
-  },
-  {
-    id: 0,
-    first_name: 'Sophie',
-    last_name: 'Trent',
-    current_position: 'Career Coach',
-    rating: 4.8,
-    feedback: new Array(95),
   },
 ];
 
@@ -213,27 +183,6 @@ const ConsultationLandingPage = () => {
   const [pendingIntent, setPendingIntent] = useState<PendingConsultationIntent | null>(null);
 
   useEffect(() => {
-    const rawIntent = localStorage.getItem(CONSULTATION_INTENT_KEY);
-
-    if (!isSignedIn || !rawIntent) {
-      return;
-    }
-
-    try {
-      const intent = JSON.parse(rawIntent) as PendingConsultationIntent;
-      localStorage.removeItem(CONSULTATION_INTENT_KEY);
-      localStorage.removeItem(POST_AUTH_REDIRECT_KEY);
-
-      if (intent?.path) {
-        navigate(intent.path, { replace: true });
-      }
-    } catch {
-      localStorage.removeItem(CONSULTATION_INTENT_KEY);
-      localStorage.removeItem(POST_AUTH_REDIRECT_KEY);
-    }
-  }, [isSignedIn, navigate]);
-
-  useEffect(() => {
     let isMounted = true;
 
     const fetchLandingData = async () => {
@@ -272,7 +221,7 @@ const ConsultationLandingPage = () => {
         setConsultants(consultantRows);
       } catch (error) {
         if (!isMounted) return;
-        setDataError('Could not load live consultation data. Showing fallback content.');
+        setDataError('Could not load live consultation data right now.');
       } finally {
         if (isMounted) {
           setLoadingData(false);
@@ -288,9 +237,7 @@ const ConsultationLandingPage = () => {
   }, []);
 
   const rankedConsultants = useMemo(() => {
-    const source = consultants.length > 0 ? consultants : fallbackConsultants;
-
-    return [...source].sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
+    return [...consultants].sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
   }, [consultants]);
 
   const spotlightConsultants = useMemo(() => rankedConsultants.slice(0, 3), [rankedConsultants]);
@@ -333,10 +280,7 @@ const ConsultationLandingPage = () => {
       return;
     }
 
-    localStorage.setItem(CONSULTATION_INTENT_KEY, JSON.stringify(pendingIntent));
-    localStorage.setItem(POST_AUTH_REDIRECT_KEY, '/consultation-landing');
-
-    const redirectQuery = encodeURIComponent('/consultation-landing');
+    const redirectQuery = encodeURIComponent(pendingIntent.path);
     setAuthPromptOpen(false);
     navigate(`/${mode}?redirect=${redirectQuery}`);
   };
@@ -469,6 +413,12 @@ const ConsultationLandingPage = () => {
               {[0, 1, 2].map((item) => (
                 <div key={item} className="h-[260px] rounded-2xl border border-gray-200 bg-white/70 animate-pulse" />
               ))}
+            </div>
+          ) : spotlightConsultants.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-gray-300 bg-white/70 p-8 text-center">
+              <p className="text-sm text-gray-600">
+                No consultant profiles are published yet. New expert profiles will appear here as soon as they are created.
+              </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

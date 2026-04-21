@@ -128,7 +128,11 @@ export class ResumeBuilderController {
                 throw new BadRequestException(canCreate.message || 'Cannot create resume - limit reached');
             }
 
-            const resume = await this.resumeBuilderService.createResume(delegation.userId, dto);
+            const resume = await this.resumeBuilderService.createResume(
+                delegation.userId,
+                dto,
+                delegation.agentId,
+            );
 
             return {
                 success: true,

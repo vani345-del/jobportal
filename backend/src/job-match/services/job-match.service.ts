@@ -166,7 +166,11 @@ export class JobMatchService {
         });
     }
 
-    async applyFromMatch(id: number, userId: number): Promise<{ result: JobMatchResult; jobLink: string | null }> {
+    async applyFromMatch(
+        id: number,
+        userId: number,
+        agentId?: number,
+    ): Promise<{ result: JobMatchResult; jobLink: string | null }> {
         const record = await this.jobMatchRepo.findOne({ where: { id, userId } });
         if (!record) throw new NotFoundException('Job match result not found');
 
@@ -179,6 +183,9 @@ export class JobMatchService {
                 savedJob.applied = true;
                 savedJob.appliedDate = new Date();
                 savedJob.saved = false;
+                if (agentId && !savedJob.actedByAgentId) {
+                    savedJob.actedByAgentId = agentId;
+                }
                 savedJob.updatedOn = new Date();
                 await this.jobRepo.save(savedJob);
                 jobLink = savedJob.jobLink || null;
@@ -192,6 +199,7 @@ export class JobMatchService {
                 jobDescription: record.jobDescription,
                 applied: true,
                 appliedDate: new Date(),
+                actedByAgentId: agentId ?? null,
             });
             await this.jobRepo.save(newJob);
         }

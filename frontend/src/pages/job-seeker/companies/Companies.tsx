@@ -423,6 +423,8 @@ const Companies = () => {
     const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
     const profileId = useSelector((state: RootState) => state.user.profile?.id);
+    const profileRole = useSelector((state: RootState) => state.user.profile?.role);
+    const delegatedUserId = useSelector((state: RootState) => state.delegation.userId);
     const {
         companies,
         featuredCompanies,
@@ -438,6 +440,14 @@ const Companies = () => {
     } = useSelector((state: RootState) => state.companies);
 
     const hasRefetchedForProfile = useRef(false);
+    const isDelegatedAgentSession = String(profileRole || '').toLowerCase() === 'agent' && Boolean(delegatedUserId);
+
+    const handleConsultationBannerClick = () => {
+        if (isDelegatedAgentSession) {
+            return;
+        }
+        navigate('/consultation-booking');
+    };
 
     // Load featured companies and industries on mount
     useEffect(() => {
@@ -645,11 +655,11 @@ const Companies = () => {
 
                                     return (
                                         <React.Fragment key={`company-${safeKey}-${index}`}>
-                                            {index === 6 && (
+                                            {index === 6 && !isDelegatedAgentSession && (
                                                 <div className="col-span-full py-4">
                                                     <button
                                                         type="button"
-                                                        onClick={() => navigate('/consultation-booking')}
+                                                        onClick={handleConsultationBannerClick}
                                                         className="w-full rounded-2xl overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#059669]/40"
                                                         aria-label="Go to consultation booking"
                                                     >
