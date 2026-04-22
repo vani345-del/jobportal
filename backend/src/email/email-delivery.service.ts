@@ -1,13 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Repository } from 'typeorm';
-import * as sendgridMail from '@sendgrid/mail';
-import { EmailLog } from './entities/email-log.entity';
+import sendgridMail from '@sendgrid/mail';
 import { EMAIL_CONFIG_KEYS } from './email.constants';
 import { EmailConfigService } from './email-config.service';
 import { EmailTemplateService } from './email-template.service';
 import { EmailRendererService } from './email-renderer.service';
+import { TemplatedEmailDeliveryPayload } from './email.types';
+
+interface SendGridActivityQuery {
+  recipientEmail?: string;
+  customTag?: string;
+  fromDate?: Date;
+  toDate?: Date;
+  limit?: number;
+}
 
 @Injectable()
 export class EmailDeliveryService {
@@ -15,40 +21,26 @@ export class EmailDeliveryService {
   private loadedApiKey: string | null = null;
 
   constructor(
-    @InjectRepository(EmailLog)
-    private readonly emailLogRepo: Repository<EmailLog>,
     private readonly emailConfigService: EmailConfigService,
     private readonly emailTemplateService: EmailTemplateService,
     private readonly emailRendererService: EmailRendererService,
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
-  async processLog(logId: number): Promise<void> {
-    const log = await this.emailLogRepo.findOne({ where: { id: logId } });
-    if (!log) {
-      return;
-    }
-
-    if (log.status === 'sent' || log.status === 'duplicate' || log.status === 'skipped') {
-      return;
-    }
-
-    log.status = 'processing';
-    log.attempts = Number(log.attempts || 0) + 1;
-    await this.emailLogRepo.save(log);
-
-    if (!this.isValidEmail(log.recipient_email)) {
-      await this.markFailure(log, 'Invalid recipient email address', null, false);
+  async processTemplatedEmail(payload: TemplatedEmailDeliveryPayload): Promise<void> {
+    const recipientEmail = this.normalizeEmail(payload.recipientEmail);
+    if (!recipientEmail) {
+      this.markFailure(payload, 'Invalid recipient email address', null, false);
       return;
     }
 
     const template = await this.emailTemplateService.getTemplate(
-      log.template_custom_tag,
-      (log.template_role || 'SYSTEM') as any,
+      payload.customTag,
+      payload.templateRole,
     );
 
     if (!template) {
-      await this.markFailure(log, 'No active template found for custom tag and role', null, false);
+      this.markFailure(payload, 'No active template found', null, false);
       return;
     }
 
@@ -57,51 +49,101 @@ export class EmailDeliveryService {
       null,
     );
 
-    if (!senderEmail || !this.isValidEmail(senderEmail)) {
-      await this.markFailure(log, 'Missing or invalid SENDGRID_SENDER_EMAIL', null, false);
+    const normalizedSender = this.normalizeEmail(senderEmail);
+    if (!normalizedSender) {
+      this.markFailure(payload, 'Missing or invalid SENDGRID_SENDER_EMAIL', null, false);
       return;
     }
 
-    const variables = (log.variables_json || {}) as Record<string, unknown>;
+    const variables = payload.variables || {};
     const subject = this.emailRendererService.renderSubject(template.subject, variables);
     const renderedHtml = this.emailRendererService.renderTemplate(template.html, variables);
-
-    log.template_id = template.id;
-    log.subject = subject || template.subject;
-    log.rendered_html = renderedHtml;
 
     try {
       await this.ensureApiKeyConfigured();
 
       const [response] = await sendgridMail.send({
-        to: log.recipient_email,
-        from: senderEmail,
-        subject: log.subject || template.subject,
+        to: recipientEmail,
+        from: normalizedSender,
+        subject: subject || template.subject,
         html: renderedHtml,
+        customArgs: {
+          user_id: payload.targetUserId ? String(payload.targetUserId) : '',
+          custom_tag: payload.customTag,
+          event_name: payload.eventName || '',
+          entity_id: payload.entityId || '',
+          idempotency_key: payload.idempotencyKey,
+        },
       });
 
       const messageId = this.extractMessageId(response?.headers);
 
-      log.status = 'sent';
-      log.provider_message_id = messageId;
-      log.sent_on = new Date();
-      log.error_message = null;
-      log.error_payload = null;
-      await this.emailLogRepo.save(log);
+      this.logger.log(
+        `Email send attempt status=sent user_id=${payload.targetUserId || ''} custom_tag=${payload.customTag} recipient_email=${recipientEmail} sendgrid_message_id=${messageId || ''}`,
+      );
 
       this.eventEmitter.emit('email.sent', {
-        logId: log.id,
-        userId: log.target_user_id,
-        customTag: log.template_custom_tag,
-        recipient: log.recipient_email,
+        userId: payload.targetUserId,
+        customTag: payload.customTag,
+        recipient: recipientEmail,
+        eventName: payload.eventName,
+        entityId: payload.entityId,
+        messageId,
+        idempotencyKey: payload.idempotencyKey,
       });
     } catch (error) {
       const shouldRetry = this.isTransientProviderError(error);
-      await this.markFailure(log, error?.message || 'SendGrid delivery failure', error, shouldRetry);
+      this.markFailure(payload, error?.message || 'SendGrid delivery failure', error, shouldRetry);
       if (shouldRetry) {
         throw error;
       }
     }
+  }
+
+  async queryActivityByRecipient(recipientEmail: string, limit = 50): Promise<unknown> {
+    return this.queryActivity({ recipientEmail, limit });
+  }
+
+  async queryActivityByCustomTag(customTag: string, limit = 50): Promise<unknown> {
+    return this.queryActivity({ customTag, limit });
+  }
+
+  async queryActivityByDateRange(fromDate: Date, toDate: Date, limit = 50): Promise<unknown> {
+    return this.queryActivity({ fromDate, toDate, limit });
+  }
+
+  async queryActivity(filters: SendGridActivityQuery): Promise<unknown> {
+    await this.ensureApiKeyConfigured();
+
+    const queryParts: string[] = [];
+    if (filters.recipientEmail) {
+      queryParts.push(`to_email=\"${this.normalizeEmail(filters.recipientEmail) || ''}\"`);
+    }
+    if (filters.customTag) {
+      queryParts.push(`custom_args.custom_tag=\"${String(filters.customTag).trim()}\"`);
+    }
+    if (filters.fromDate) {
+      queryParts.push(`last_event_time>=TIMESTAMP \"${filters.fromDate.toISOString()}\"`);
+    }
+    if (filters.toDate) {
+      queryParts.push(`last_event_time<=TIMESTAMP \"${filters.toDate.toISOString()}\"`);
+    }
+
+    const request = {
+      method: 'GET',
+      url: '/v3/messages',
+      qs: {
+        limit: Math.max(1, Math.min(filters.limit || 50, 200)),
+        ...(queryParts.length ? { query: queryParts.join(' AND ') } : {}),
+      },
+    };
+
+    const [response, body] = await (sendgridMail as any).client.request(request);
+
+    return {
+      statusCode: response?.statusCode || null,
+      body,
+    };
   }
 
   private async ensureApiKeyConfigured(): Promise<void> {
@@ -116,10 +158,17 @@ export class EmailDeliveryService {
     }
   }
 
-  private isValidEmail(email: string | null | undefined): boolean {
-    if (!email) return false;
-    const normalized = String(email).trim().toLowerCase();
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized);
+  private normalizeEmail(email: string | null | undefined): string | null {
+    const normalized = String(email || '').trim().toLowerCase();
+    if (!normalized) {
+      return null;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+      return null;
+    }
+
+    return normalized;
   }
 
   private extractMessageId(headers: Record<string, any> | undefined): string | null {
@@ -151,33 +200,25 @@ export class EmailDeliveryService {
     );
   }
 
-  private async markFailure(
-    log: EmailLog,
+  private markFailure(
+    payload: TemplatedEmailDeliveryPayload,
     message: string,
     error: any,
     retryable: boolean,
-  ): Promise<void> {
-    log.status = 'failed';
-    log.error_message = message;
-    log.error_payload = error
-      ? {
-          message: error?.message || String(error),
-          code: error?.code || error?.response?.statusCode || null,
-          retryable,
-        }
-      : { retryable };
-
-    await this.emailLogRepo.save(log);
-
-    this.logger.warn(
-      `Email delivery failed for log ${log.id} (${log.template_custom_tag}) to ${log.recipient_email}: ${message}`,
+  ): void {
+    const code = error?.code || error?.response?.statusCode || null;
+    const level = retryable ? 'warn' : 'error';
+    this.logger[level](
+      `Email send attempt status=failed user_id=${payload.targetUserId || ''} custom_tag=${payload.customTag} recipient_email=${payload.recipientEmail} retryable=${retryable} code=${code || ''} message=${message}`,
     );
 
     this.eventEmitter.emit('email.failed', {
-      logId: log.id,
-      userId: log.target_user_id,
-      customTag: log.template_custom_tag,
-      recipient: log.recipient_email,
+      userId: payload.targetUserId,
+      customTag: payload.customTag,
+      recipient: payload.recipientEmail,
+      eventName: payload.eventName,
+      entityId: payload.entityId,
+      idempotencyKey: payload.idempotencyKey,
       retryable,
       message,
     });

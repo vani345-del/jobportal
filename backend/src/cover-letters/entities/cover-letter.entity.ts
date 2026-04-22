@@ -65,14 +65,35 @@ export class CoverLetter {
     @CreateDateColumn({
         name: 'created_on',
         type: 'timestamp',
-        default: () => "(now() AT TIME ZONE 'UTC')",
+        default: () => "CURRENT_TIMESTAMP",
+        // Force UTC timezone for all timestamp operations
+        transformer: {
+            to: (value: Date) => value,
+            from: (value: string | Date) => {
+                if (!value) return value;
+                // Ensure all timestamps are treated as UTC
+                const date = new Date(value);
+                return new Date(date.getTime() + date.getTimezoneOffset() * 60000);
+            }
+        }
     })
     createdOn: Date;
 
     @UpdateDateColumn({
         name: 'updated_on',
         type: 'timestamp',
+        default: () => "CURRENT_TIMESTAMP",
         nullable: true,
+        // Force UTC timezone for all timestamp operations
+        transformer: {
+            to: (value: Date) => value,
+            from: (value: string | Date) => {
+                if (!value) return value;
+                // Ensure all timestamps are treated as UTC
+                const date = new Date(value);
+                return new Date(date.getTime() + date.getTimezoneOffset() * 60000);
+            }
+        }
     })
     updatedOn: Date;
 }

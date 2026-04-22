@@ -30,10 +30,20 @@ export interface QueueTemplatedEmailPayload {
   idempotencyKey?: string;
 }
 
+export interface TemplatedEmailDeliveryPayload {
+  customTag: string;
+  templateRole: EmailTemplateRole;
+  recipientEmail: string;
+  targetUserId: number | null;
+  variables: Record<string, unknown>;
+  eventName: string | null;
+  entityId: string | null;
+  idempotencyKey: string;
+}
+
 export interface QueueEmailResult {
   queued: boolean;
   duplicate?: boolean;
   reason?: string;
   idempotencyKey?: string;
-  logId?: number;
 }

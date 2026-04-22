@@ -5,8 +5,11 @@ import { Repository } from 'typeorm';
 import OpenAI from 'openai';
 
 import { Resume } from '../../profile/entities/resume.entity';
+import { AtsRun } from '../../profile/entities/ats-run.entity';
 import { ResumeBuilderService } from './resume-builder.service';
 import { AtsAnalyzeDto } from '../dto/ats-analyze.dto';
+import { EmailNotificationService } from '../../email/email-notification.service';
+import { EmailCustomTags } from '../../email/email-custom-tags';
 
 interface AtsCategoryScores {
     resume_structure: number; // 20%
@@ -86,6 +89,9 @@ export class AtsScannerService {
         private readonly configService: ConfigService,
         @InjectRepository(Resume)
         private readonly resumeRepository: Repository<Resume>,
+        @InjectRepository(AtsRun)
+        private readonly atsRunRepository: Repository<AtsRun>,
+        private readonly emailNotificationService: EmailNotificationService,
     ) {
         const apiKey = this.configService.get('OPENAI_API_KEY');
         const baseURL = this.configService.get('OPENAI_BASE_URL');
@@ -102,7 +108,10 @@ export class AtsScannerService {
     /**
      * Analyze a resume for ATS compatibility and job match.
      * Does NOT modify the resume content – it only stores analysis metadata
-     * (score + JSON report) on the resume record.
+     * in the cp.ats_runs table (PRIMARY storage).
+     * 
+     * Note: Resume table ATS columns (ats_score, ats_report, ats_last_scanned_on) 
+     * are NOT written to. They can be safely deleted after verification.
      */
     async analyzeResume(userId: number, resumeId: number): Promise<{ resume: Resume; report: AtsAnalysisResult; }> {
         this.logger.log(`Starting ATS analysis for resume ${resumeId} (user ${userId})`);
@@ -114,48 +123,71 @@ export class AtsScannerService {
 
         const report = await this.callOpenAI(resumeText);
 
-        // Persist ATS metadata explicitly without triggering the @UpdateDateColumn 
-        // on the resume entity, so it doesn't bump the "Last edited" timestamp.
-        const atsScore = report.overall_score;
-        const atsReportStr = JSON.stringify(report);
-        const atsScannedOn = new Date();
-
-        await this.resumeRepository.update(resume.id, {
-            ats_score: atsScore,
-            ats_report: atsReportStr,
-            ats_last_scanned_on: atsScannedOn,
+        // Store ATS results ONLY in cp.ats_runs table (no writes to resume table)
+        const atsRun = this.atsRunRepository.create({
+            user_id: userId,
+            resume_id: resumeId,
+            snapshot_version: resume.version,
+            score: report.overall_score,
+            score_band: this.calculateScoreBand(report.overall_score),
+            result_json: report,
+            source: 'builder',
         });
+        
+        await this.atsRunRepository.save(atsRun);
 
-        // Patch the returned object for the frontend so it immediately has the data
-        resume.ats_score = atsScore;
-        resume.ats_report = atsReportStr;
-        resume.ats_last_scanned_on = atsScannedOn;
+        // Populate resume object IN-MEMORY for API response (no DB write)
+        resume.ats_score = report.overall_score;
+        resume.ats_report = JSON.stringify(report);
+        resume.ats_last_scanned_on = atsRun.created_on;
 
-        this.logger.log(`ATS analysis stored for resume ${resume.id} with score ${atsScore}`);
+        this.logger.log(`ATS analysis stored in ats_runs table for resume ${resume.id} with score ${report.overall_score}`);
+
+        await this.emailNotificationService.sendToUserByTag({
+            userId,
+            customTag: EmailCustomTags.STUDENT_ATS_READY,
+            role: 'STUDENT',
+            variables: {
+                ats_score: report.overall_score,
+                resume_headline: resume.headline || '',
+            },
+            eventName: 'ats_ready',
+            entityId: `${resume.id}`,
+            featureFlagKey: 'EMAIL_FEATURE_RESUME_TOOLS_ENABLED',
+        });
 
         return { resume, report };
     }
 
     /**
      * List all resumes for a user that have ATS analysis data.
+     * Reads from cp.ats_runs table (PRIMARY storage).
      */
     async getUserAtsSummaries(userId: number): Promise<Array<{ resume: Resume; report: AtsAnalysisResult }>> {
-        const resumes = await this.resumeRepository.find({
+        const atsRuns = await this.atsRunRepository.find({
             where: { user_id: userId },
-            order: { updated_on: 'DESC' },
+            relations: ['resume'],
+            order: { created_on: 'DESC' },
         });
 
         const results: Array<{ resume: Resume; report: AtsAnalysisResult }> = [];
 
-        for (const resume of resumes) {
-            if (resume.ats_score != null && resume.ats_report) {
-                try {
-                    const report: AtsAnalysisResult = JSON.parse(resume.ats_report);
-                    results.push({ resume, report });
-                } catch (err) {
-                    this.logger.warn(`Failed to parse ats_report for resume ${resume.id}: ${err.message}`);
-                }
+        for (const atsRun of atsRuns) {
+            // Handle deleted resumes (resume_id is NULL)
+            if (!atsRun.resume) {
+                this.logger.warn(`AtsRun ${atsRun.id} has no associated resume (deleted)`);
+                continue;
             }
+
+            // Populate resume object with ATS data from atsRun
+            atsRun.resume.ats_score = atsRun.score;
+            atsRun.resume.ats_report = JSON.stringify(atsRun.result_json);
+            atsRun.resume.ats_last_scanned_on = atsRun.created_on;
+
+            results.push({ 
+                resume: atsRun.resume, 
+                report: atsRun.result_json 
+            });
         }
 
         return results;
@@ -163,23 +195,26 @@ export class AtsScannerService {
 
     /**
      * Get a single ATS report for a resume, ensuring it belongs to the user.
+     * Reads from cp.ats_runs table (PRIMARY storage).
      */
     async getReportForResume(userId: number, resumeId: number): Promise<{ resume: Resume; report: AtsAnalysisResult }> {
         const resume = await this.resumeBuilderService.getResumeById(userId, resumeId);
 
-        if (!resume.ats_report) {
+        const latestAtsRun = await this.atsRunRepository.findOne({
+            where: { resume_id: resumeId, user_id: userId },
+            order: { created_on: 'DESC' },
+        });
+
+        if (!latestAtsRun) {
             throw new InternalServerErrorException('No ATS report found for this resume. Please run a scan first.');
         }
 
-        let report: AtsAnalysisResult;
-        try {
-            report = JSON.parse(resume.ats_report);
-        } catch (err) {
-            this.logger.error(`Failed to parse ats_report for resume ${resume.id}: ${err.message}`);
-            throw new InternalServerErrorException('Stored ATS report is corrupted. Please run a new scan.');
-        }
+        // Populate resume object with ATS data from atsRun
+        resume.ats_score = latestAtsRun.score;
+        resume.ats_report = JSON.stringify(latestAtsRun.result_json);
+        resume.ats_last_scanned_on = latestAtsRun.created_on;
 
-        return { resume, report };
+        return { resume, report: latestAtsRun.result_json };
     }
 
     private buildResumeText(resume: Resume): string {
@@ -227,6 +262,19 @@ export class AtsScannerService {
         }
 
         return parts.join('\n');
+    }
+
+    /**
+     * Calculate score band based on ATS score.
+     * @param score - ATS score (0-100)
+     * @returns Score band: 'poor', 'average', 'good', or 'excellent'
+     */
+    private calculateScoreBand(score: number): string {
+        if (score >= 0 && score <= 39) return 'poor';
+        if (score >= 40 && score <= 59) return 'average';
+        if (score >= 60 && score <= 79) return 'good';
+        if (score >= 80 && score <= 100) return 'excellent';
+        return 'unknown';
     }
 
     private async callOpenAI(resumeText: string): Promise<AtsAnalysisResult> {

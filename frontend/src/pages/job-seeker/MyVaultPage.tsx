@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { ChevronLeft, FileUp, FileText, FileType2, Search, Pencil, Download } from 'lucide-react';
@@ -8,7 +8,7 @@ import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
 import type { DashboardCareerDoc } from './dashboard/types';
 import { isEligibleCareerResume } from './dashboard/utils/resumeVisibility';
 
-type FilterKey = 'all' | 'resume' | 'cover-letter';
+type FilterKey = 'all' | 'resume' | 'cover-letter' | 'uploaded-resume';
 
 const formatDate = (value?: string) => {
     if (!value) return '-';
@@ -37,21 +37,47 @@ const MyVaultPage: React.FC = () => {
     const { getToken } = useAuth();
     const { data, loading, error, retry } = useCareerDocs({ includeDefaultResumes: true });
     const [downloadingId, setDownloadingId] = useState<string | null>(null);
+    const [isUploading, setIsUploading] = useState(false);
+    const [uploadError, setUploadError] = useState<string | null>(null);
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const [filter, setFilter] = useState<FilterKey>('all');
     const [query, setQuery] = useState('');
 
     const allDocs = useMemo(
-        () => (data ?? []).filter((doc) => doc.type === 'cover-letter' || isEligibleCareerResume(doc)),
+        () => {
+            if (!data) return [];
+            return data.filter((doc) => {
+                // Include all cover letters
+                if (doc.type === 'cover-letter') return true;
+                
+                // For resumes, include uploaded resumes OR eligible career resumes
+                if (doc.type === 'resume') {
+                    // Include uploaded resumes (is_manual: true)
+                    if (doc.isUploaded === true) return true;
+                    
+                    // Include other eligible resumes (builder resumes)
+                    return isEligibleCareerResume(doc);
+                }
+                
+                return false;
+            });
+        },
         [data],
     );
     const resumeCount = allDocs.filter((d) => d.type === 'resume').length;
+    const uploadedResumeCount = allDocs.filter((d) => d.type === 'resume' && d.isUploaded === true).length;
     const coverLetterCount = allDocs.filter((d) => d.type === 'cover-letter').length;
 
     const filteredDocs = useMemo(() => {
         const normalizedQuery = query.trim().toLowerCase();
         return allDocs
-            .filter((d) => (filter === 'all' ? true : d.type === filter))
+            .filter((d) => {
+                if (filter === 'all') return true;
+                if (filter === 'uploaded-resume') return d.type === 'resume' && d.isUploaded === true;
+                return d.type === filter;
+            })
             .filter((d) => !normalizedQuery || d.name.toLowerCase().includes(normalizedQuery))
             .sort((a, b) => {
                 const aTs = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
@@ -63,6 +89,7 @@ const MyVaultPage: React.FC = () => {
     const folders = [
         { key: 'all' as const, label: 'All Documents', count: allDocs.length },
         { key: 'resume' as const, label: 'Resumes', count: resumeCount },
+        { key: 'uploaded-resume' as const, label: 'Uploaded Resumes', count: uploadedResumeCount },
         { key: 'cover-letter' as const, label: 'Cover Letters', count: coverLetterCount },
     ];
 
@@ -77,9 +104,19 @@ const MyVaultPage: React.FC = () => {
             let filename: string;
 
             if (doc.type === 'resume') {
-                const res = await resumeBuilderApi.downloadPDF(doc.id, token);
-                blob = res.data as Blob;
-                filename = `${(doc.name || 'resume').replace(/\s+/g, '_')}.pdf`;
+                // Check if it's an uploaded resume with Cloudinary URL
+                if (doc.isUploaded && doc.pdfPath) {
+                    // Download directly from Cloudinary
+                    const res = await fetch(doc.pdfPath);
+                    if (!res.ok) throw new Error('Download failed');
+                    blob = await res.blob();
+                    filename = `${(doc.name || 'resume').replace(/\s+/g, '_')}.pdf`;
+                } else {
+                    // Download from backend API for builder resumes
+                    const res = await resumeBuilderApi.downloadPDF(doc.id, token);
+                    blob = res.data as Blob;
+                    filename = `${(doc.name || 'resume').replace(/\s+/g, '_')}.pdf`;
+                }
             } else {
                 const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
                 const res = await fetch(`${baseUrl}/api/cover-letters/${doc.id}/download/pdf`, {
@@ -106,6 +143,57 @@ const MyVaultPage: React.FC = () => {
         }
     };
 
+    const handleUploadClick = () => {
+        setUploadError(null);
+        fileInputRef.current?.click();
+    };
+
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        
+        // Reset input so same file can be selected again
+        e.target.value = '';
+
+        // Validate file size (5MB max)
+        const maxSize = 5 * 1024 * 1024;
+        if (file.size > maxSize) {
+            setUploadError('File size must be under 5 MB.');
+            return;
+        }
+
+        // Validate file type
+        const allowedTypes = ['.pdf', '.doc', '.docx'];
+        const fileExt = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+        if (!allowedTypes.includes(fileExt)) {
+            setUploadError('Please upload a PDF, DOC, or DOCX file.');
+            return;
+        }
+
+        setIsUploading(true);
+        setUploadError(null);
+
+        try {
+            const token = await getToken();
+            if (!token) throw new Error('Authentication required');
+
+            // Upload using the same API as resume-builder
+            await resumeBuilderApi.uploadResumeForOptimizer(file, token);
+
+            // Refresh the documents list
+            retry();
+
+            // Show success message
+            setSuccessMessage('Resume uploaded successfully!');
+            setTimeout(() => setSuccessMessage(null), 3000);
+        } catch (error: any) {
+            console.error('Upload failed:', error);
+            setUploadError(error.response?.data?.message || 'Failed to upload. Please try again.');
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
     return (
         <div className="min-h-screen bg-[#F3F1E4]">
             <DashboardNavbar />
@@ -125,6 +213,38 @@ const MyVaultPage: React.FC = () => {
                 </div>
 
                 <section className="bg-white/75 border border-gray-200 rounded-2xl p-4 md:p-6">
+                    {/* Success Message */}
+                    {successMessage && (
+                        <div className="mb-4 rounded-lg bg-green-50 p-4 border border-green-200">
+                            <div className="flex">
+                                <div className="flex-shrink-0">
+                                    <svg className="h-5 w-5 text-green-400" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                                    </svg>
+                                </div>
+                                <div className="ml-3">
+                                    <p className="text-sm font-medium text-green-800">{successMessage}</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Upload Error Message */}
+                    {uploadError && (
+                        <div className="mb-4 rounded-lg bg-red-50 p-4 border border-red-200">
+                            <div className="flex">
+                                <div className="flex-shrink-0">
+                                    <svg className="h-5 w-5 text-red-400" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                                    </svg>
+                                </div>
+                                <div className="ml-3">
+                                    <p className="text-sm font-medium text-red-800">{uploadError}</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     <div className="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-5">
                         <aside className="bg-white border border-gray-200 rounded-xl p-3">
                             <p className="text-lg font-bold text-gray-800 mb-3">Your Folder</p>
@@ -152,28 +272,61 @@ const MyVaultPage: React.FC = () => {
                         </aside>
 
                         <div className="space-y-4">
-                            <div className="rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/30 p-7 text-center">
+                            {/* Hidden file input */}
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept=".pdf,.doc,.docx"
+                                onChange={handleFileChange}
+                                className="hidden"
+                            />
+
+                            {/* Upload Area - Now Clickable */}
+                            <button
+                                type="button"
+                                onClick={handleUploadClick}
+                                disabled={isUploading}
+                                className={`w-full rounded-xl border-2 border-dashed p-7 text-center transition-all ${
+                                    isUploading
+                                        ? 'border-gray-300 bg-gray-50 cursor-not-allowed opacity-60'
+                                        : 'border-emerald-300 bg-emerald-50/30 hover:bg-emerald-50 hover:border-emerald-400 cursor-pointer'
+                                }`}
+                            >
                                 <div className="mx-auto w-10 h-10 rounded-full bg-white border border-emerald-200 flex items-center justify-center mb-2">
-                                    <FileUp size={20} className="text-emerald-600" />
+                                    {isUploading ? (
+                                        <div className="w-5 h-5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
+                                    ) : (
+                                        <FileUp size={20} className="text-emerald-600" />
+                                    )}
                                 </div>
-                                <p className="text-sm text-emerald-700 font-medium">Drag and drop your resume here, or click to create one</p>
-                                <div className="mt-3 flex items-center justify-center gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => navigate('/resume-builder/templates')}
-                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 border border-emerald-300 bg-white rounded-full px-3 py-1"
-                                    >
-                                        <FileText size={13} /> PDF/Resume
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => navigate('/cover-letters')}
-                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 border border-emerald-300 bg-white rounded-full px-3 py-1"
-                                    >
-                                        <FileType2 size={13} /> Cover Letter
-                                    </button>
-                                </div>
-                            </div>
+                                <p className="text-sm text-emerald-700 font-medium">
+                                    {isUploading ? 'Uploading your resume...' : 'Click to upload your resume (PDF, DOC, DOCX)'}
+                                </p>
+                                {!isUploading && (
+                                    <div className="mt-3 flex items-center justify-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                navigate('/resume-builder/templates');
+                                            }}
+                                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 border border-emerald-300 bg-white rounded-full px-3 py-1 hover:bg-emerald-50 transition-colors"
+                                        >
+                                            <FileText size={13} /> Or Create Resume
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                navigate('/cover-letters');
+                                            }}
+                                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 border border-emerald-300 bg-white rounded-full px-3 py-1 hover:bg-emerald-50 transition-colors"
+                                        >
+                                            <FileType2 size={13} /> Cover Letter
+                                        </button>
+                                    </div>
+                                )}
+                            </button>
 
                             <div className="relative max-w-sm">
                                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -225,13 +378,16 @@ const MyVaultPage: React.FC = () => {
                                                 </div>
                                                 <div className="text-sm text-gray-600">{formatDate(doc.updatedAt)}</div>
                                                 <div className="flex items-center justify-end gap-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => navigate(routeForDoc(doc))}
-                                                        className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                                    >
-                                                        <Pencil size={12} /> Edit
-                                                    </button>
+                                                    {/* Only show Edit button for non-uploaded resumes and cover letters */}
+                                                    {!doc.isUploaded && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => navigate(routeForDoc(doc))}
+                                                            className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                                        >
+                                                            <Pencil size={12} /> Edit
+                                                        </button>
+                                                    )}
                                                     <button
                                                         type="button"
                                                         onClick={() => handleDownload(doc)}

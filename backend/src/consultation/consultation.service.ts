@@ -51,6 +51,8 @@ import { GoogleCalendarService } from '../google-calendar/google-calendar.servic
 import { ConsultantServiceStatus } from './entities/consultant-service.entity';
 import { NotificationService } from '../notifications/notification.service';
 import { NotificationTypeId } from '../notifications/entities/notification.entity';
+import { EmailNotificationService } from '../email/email-notification.service';
+import { EmailCustomTags } from '../email/email-custom-tags';
 
 
 @Injectable()
@@ -104,6 +106,7 @@ export class ConsultationService {
     private readonly configKeyRepo: Repository<ConfigKey>,
     private readonly googleCalendarService: GoogleCalendarService,
     private readonly notificationService: NotificationService,
+    private readonly emailNotificationService: EmailNotificationService,
     private readonly stripeConnectService: StripeConnectService,
   ) {}
 
@@ -3394,6 +3397,79 @@ export class ConsultationService {
       this.logger.error('Failed to send admin booking notification', notifErr?.stack ?? notifErr);
     }
 
+    try {
+      const consultantUserId = booking.consultant?.consultant_id
+        ? Number(booking.consultant.consultant_id)
+        : null;
+      const consultationDate = new Date(savedBooking.scheduled_at);
+
+      await this.emailNotificationService.sendToUserByTag({
+        userId,
+        customTag: EmailCustomTags.STUDENT_CONSULTATION_BOOKED,
+        role: 'STUDENT',
+        variables: {
+          consultation_date: consultationDate.toISOString(),
+          consultation_time: consultationDate.toISOString(),
+          consultant_name: [
+            booking.consultant?.consultant?.first_name,
+            booking.consultant?.consultant?.last_name,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .trim(),
+        },
+        eventName: 'consultation_booked',
+        entityId: `${savedBooking.id}`,
+        featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+      });
+
+      await this.emailNotificationService.sendToUserByTag({
+        userId,
+        customTag: EmailCustomTags.STUDENT_CONSULTATION_PAYMENT_DETAILS,
+        role: 'STUDENT',
+        variables: {
+          paid_amount: Number(savedBooking.paid_amount || 0),
+          currency: savedBooking.currency || 'USD',
+          invoice_url: savedBooking.invoice_url || '',
+        },
+        eventName: 'consultation_payment_processed',
+        entityId: `${savedBooking.id}`,
+        featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+      });
+
+      if (consultantUserId) {
+        await this.emailNotificationService.sendToUserByTag({
+          userId: consultantUserId,
+          customTag: EmailCustomTags.CONSULTANT_NEW_BOOKING,
+          role: 'CONSULTANT',
+          variables: {
+            consultation_date: consultationDate.toISOString(),
+            consultation_time: consultationDate.toISOString(),
+          },
+          eventName: 'consultation_booked',
+          entityId: `${savedBooking.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+        });
+      }
+
+      await this.emailNotificationService.sendToAdminsByTag({
+        customTag: EmailCustomTags.ADMIN_NEW_CONSULTATION_BOOKED,
+        role: 'ADMIN',
+        variables: {
+          consultation_id: savedBooking.id,
+          paid_amount: Number(savedBooking.paid_amount || 0),
+          currency: savedBooking.currency || 'USD',
+        },
+        eventName: 'consultation_booked',
+        entityId: `${savedBooking.id}`,
+        featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+      });
+    } catch (emailErr) {
+      this.logger.warn(
+        `Failed to enqueue consultation booking emails for booking #${savedBooking.id}: ${emailErr?.message || emailErr}`,
+      );
+    }
+
     // Re-fetch with all relations so the response includes meeting_link
     return this.userConsultationRepo.findOne({
       where: { id: savedBooking.id },
@@ -3754,6 +3830,22 @@ export class ConsultationService {
       } catch (notifErr) {
         this.logger.error('Failed to send session-completed notifications', notifErr?.stack ?? notifErr);
       }
+
+      try {
+        await this.emailNotificationService.sendToUserByTag({
+          userId: savedConsultation.user_id,
+          customTag:
+            EmailCustomTags.STUDENT_CONSULTATION_COMPLETED_FEEDBACK_THANKS,
+          role: 'STUDENT',
+          eventName: 'consultation_completed',
+          entityId: `${savedConsultation.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+        });
+      } catch (emailErr) {
+        this.logger.warn(
+          `Failed to enqueue completion email for consultation #${savedConsultation.id}: ${emailErr?.message || emailErr}`,
+        );
+      }
     }
 
     if (savedConsultation.status === ConsultationStatus.RESCHEDULED) {
@@ -3855,6 +3947,24 @@ export class ConsultationService {
         this.logger.error('Failed to send session-cancelled notifications', notifErr?.stack ?? notifErr);
       }
 
+      try {
+        await this.emailNotificationService.sendToUserByTag({
+          userId: savedConsultation.user_id,
+          customTag: EmailCustomTags.STUDENT_CONSULTATION_CANCELLED,
+          role: 'STUDENT',
+          variables: {
+            cancellation_reason: savedConsultation.cancelled_reason || '',
+          },
+          eventName: 'consultation_cancelled',
+          entityId: `${savedConsultation.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+        });
+      } catch (emailErr) {
+        this.logger.warn(
+          `Failed to enqueue cancellation email for consultation #${savedConsultation.id}: ${emailErr?.message || emailErr}`,
+        );
+      }
+
       // Delete Google Calendar event so attendees receive cancellation email
       try {
         const calendarDetails = await this.getCalendarDetailsForConsultation(savedConsultation.id);
@@ -3881,6 +3991,18 @@ export class ConsultationService {
               type: NotificationTypeId.REFUND_REQUESTED,
               subject: 'Consultant Cancelled Session – Refund Required',
               message: 'A consultant has cancelled a consultation. A refund request is pending your review.',
+            });
+
+            await this.emailNotificationService.sendToAdminsByTag({
+              customTag: EmailCustomTags.ADMIN_REFUND_REQUEST_RECEIVED,
+              role: 'ADMIN',
+              variables: {
+                consultation_id: savedConsultation.id,
+                refund_reason: savedConsultation.cancelled_reason || '',
+              },
+              eventName: 'consultation_refund_requested',
+              entityId: `${savedConsultation.id}`,
+              featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
             });
           }
         } catch (notifErr) {
@@ -4137,6 +4259,32 @@ export class ConsultationService {
           consultantMessage: 'A user has cancelled their consultation session with you.',
         });
       }
+
+      await this.emailNotificationService.sendToUserByTag({
+        userId,
+        customTag: EmailCustomTags.STUDENT_CONSULTATION_CANCELLED,
+        role: 'STUDENT',
+        variables: {
+          cancellation_reason: normalizedReason,
+        },
+        eventName: 'consultation_cancelled',
+        entityId: `${saved.id}`,
+        featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+      });
+
+      if (consultantUserId) {
+        await this.emailNotificationService.sendToUserByTag({
+          userId: consultantUserId,
+          customTag: EmailCustomTags.CONSULTANT_BOOKING_CANCELLED,
+          role: 'CONSULTANT',
+          variables: {
+            cancellation_reason: normalizedReason,
+          },
+          eventName: 'consultation_cancelled',
+          entityId: `${saved.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+        });
+      }
     } catch (notifErr) {
       this.logger.error('Failed to send cancel notifications', notifErr?.stack ?? notifErr);
     }
@@ -4153,6 +4301,18 @@ export class ConsultationService {
             subject: 'New Refund Request Submitted',
             message:
               'A user has cancelled a consultation and a refund request is pending review.',
+          });
+
+          await this.emailNotificationService.sendToAdminsByTag({
+            customTag: EmailCustomTags.ADMIN_REFUND_REQUEST_RECEIVED,
+            role: 'ADMIN',
+            variables: {
+              consultation_id: saved.id,
+              refund_reason: normalizedReason,
+            },
+            eventName: 'consultation_refund_requested',
+            entityId: `${saved.id}`,
+            featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
           });
         }
       } catch (notifErr) {
@@ -4244,6 +4404,50 @@ export class ConsultationService {
     profile.rating = Number(avg.toFixed(2));
     await this.consultantProfileRepo.save(profile);
 
+    // Send thank you email notification to the user
+    try {
+      const user = await this.userRepo.findOne({
+        where: { id: userId },
+        select: ['id', 'first_name', 'last_name', 'email'],
+      });
+
+      const consultantUser = await this.userRepo.findOne({
+        where: { id: profile.consultant_id },
+        select: ['id', 'first_name', 'last_name'],
+      });
+
+      if (user && consultantUser) {
+        const userName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim() || 'User';
+        const consultantName = [consultantUser.first_name, consultantUser.last_name].filter(Boolean).join(' ').trim() || 'Consultant';
+        
+        // Format consultation date
+        const consultationDate = consultation.scheduled_at 
+          ? new Date(consultation.scheduled_at).toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric'
+            })
+          : 'Recent consultation';
+
+        await this.emailNotificationService.sendToUserByTag({
+          userId: userId,
+          customTag: EmailCustomTags.STUDENT_CONSULTATION_COMPLETED_FEEDBACK_THANKS,
+          role: 'STUDENT',
+          variables: {
+            name: userName,
+            consultant_name: consultantName,
+            consultation_date: consultationDate,
+          },
+          eventName: 'consultation_feedback_submitted',
+          entityId: `${saved.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_FEEDBACK_ENABLED',
+        });
+      }
+    } catch (emailError) {
+      // Log email error but don't fail the feedback submission
+      this.logger.warn(`Failed to send feedback thank you email for consultation ${consultation.id}: ${emailError.message}`);
+    }
+
     return saved;
   }
 
@@ -4319,6 +4523,18 @@ export class ConsultationService {
           type: NotificationTypeId.REFUND_REQUESTED,
           subject: 'New Refund Request Submitted',
           message: 'A user has submitted a refund request for a consultation. Please review it in the Pending Requests section.',
+        });
+
+        await this.emailNotificationService.sendToAdminsByTag({
+          customTag: EmailCustomTags.ADMIN_REFUND_REQUEST_RECEIVED,
+          role: 'ADMIN',
+          variables: {
+            consultation_id: consultation.id,
+            refund_reason: normalizedReason,
+          },
+          eventName: 'consultation_refund_requested',
+          entityId: `${result.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
         });
       }
     } catch (notifErr) {
@@ -4523,6 +4739,32 @@ export class ConsultationService {
           subject: 'Refund Approved',
           message: 'Great news! Your refund request has been approved. The amount will be credited to your original payment method.',
         });
+
+        await this.emailNotificationService.sendToUserByTag({
+          userId,
+          customTag: EmailCustomTags.STUDENT_REFUND_PROCESSED,
+          role: 'STUDENT',
+          variables: {
+            refund_amount: Number(consultation.paid_amount || 0),
+            currency: consultation.currency || 'USD',
+          },
+          eventName: 'consultation_refund_processed',
+          entityId: `${refundRequest.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+        });
+
+        await this.emailNotificationService.sendToAdminsByTag({
+          customTag: EmailCustomTags.ADMIN_REFUND_PROCESSED,
+          role: 'ADMIN',
+          variables: {
+            refund_amount: Number(consultation.paid_amount || 0),
+            currency: consultation.currency || 'USD',
+            consultation_id: consultation.id,
+          },
+          eventName: 'consultation_refund_processed',
+          entityId: `${refundRequest.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+        });
       }
     } catch (notifErr) {
       this.logger.error('Failed to send refund-approved notification', notifErr?.stack ?? notifErr);
@@ -4637,7 +4879,27 @@ export class ConsultationService {
       currency: dto.currency,
       timezone: dto.timezone,
     });
-    return this.withdrawalRequestRepo.save(entity);
+    const saved = await this.withdrawalRequestRepo.save(entity);
+
+    try {
+      await this.emailNotificationService.sendToAdminsByTag({
+        customTag: EmailCustomTags.ADMIN_WITHDRAWAL_REQUESTED,
+        role: 'ADMIN',
+        variables: {
+          withdrawal_amount: Number(saved.withdrawal_amount || 0),
+          currency: saved.currency || 'USD',
+        },
+        eventName: 'withdrawal_requested',
+        entityId: `${saved.id}`,
+        featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+      });
+    } catch (emailErr) {
+      this.logger.warn(
+        `Failed to enqueue withdrawal-requested email for request #${saved.id}: ${emailErr?.message || emailErr}`,
+      );
+    }
+
+    return saved;
   }
 
   async getWithdrawalHistory(userId: number) {
@@ -5309,6 +5571,24 @@ export class ConsultationService {
       this.logger.warn('Failed to send withdrawal-requested notification', notifErr);
     }
 
+    try {
+      await this.emailNotificationService.sendToAdminsByTag({
+        customTag: EmailCustomTags.ADMIN_WITHDRAWAL_REQUESTED,
+        role: 'ADMIN',
+        variables: {
+          withdrawal_amount: Number(saved.withdrawal_amount || 0),
+          currency: saved.currency || 'USD',
+        },
+        eventName: 'withdrawal_requested',
+        entityId: `${saved.id}`,
+        featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+      });
+    } catch (emailErr) {
+      this.logger.warn(
+        `Failed to enqueue withdrawal-requested admin email for request #${saved.id}: ${emailErr?.message || emailErr}`,
+      );
+    }
+
     return saved;
   }
 
@@ -5385,6 +5665,38 @@ export class ConsultationService {
           message: `Your payout of $${Number(request.withdrawal_amount).toFixed(2)} has been sent to your bank account.`,
         });
       } catch { /* non-fatal */ }
+
+      try {
+        await this.emailNotificationService.sendToUserByTag({
+          userId: user.id,
+          customTag: EmailCustomTags.CONSULTANT_WITHDRAWAL_PROCESSED,
+          role: 'CONSULTANT',
+          variables: {
+            withdrawal_amount: Number(request.withdrawal_amount || 0),
+            currency: request.currency || 'USD',
+          },
+          eventName: 'withdrawal_processed',
+          entityId: `${request.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+        });
+
+        await this.emailNotificationService.sendToAdminsByTag({
+          customTag: EmailCustomTags.ADMIN_WITHDRAWAL_PROCESSED,
+          role: 'ADMIN',
+          variables: {
+            withdrawal_amount: Number(request.withdrawal_amount || 0),
+            currency: request.currency || 'USD',
+            consultant_user_id: user.id,
+          },
+          eventName: 'withdrawal_processed',
+          entityId: `${request.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+        });
+      } catch (emailErr) {
+        this.logger.warn(
+          `Failed to enqueue withdrawal processed emails for request #${request.id}: ${emailErr?.message || emailErr}`,
+        );
+      }
 
       return { success: true, withdrawal: request, transfer_id: transferId };
     } catch (error) {

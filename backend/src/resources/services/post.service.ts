@@ -18,6 +18,8 @@ import { Comment } from '../entities/comment.entity';
 import { Follower } from '../entities/follower.entity';
 import { NotificationService } from '../../notifications/notification.service';
 import { NotificationTypeId } from '../../notifications/entities/notification.entity';
+import { EmailNotificationService } from '../../email/email-notification.service';
+import { EmailCustomTags } from '../../email/email-custom-tags';
 import { CreatePostDto } from '../dto/create-post.dto';
 import { UpdatePostDto } from '../dto/update-post.dto';
 import { PostQueryDto } from '../dto/post-query.dto';
@@ -65,6 +67,7 @@ export class PostService {
     @InjectRepository(Follower) private followerRepo: Repository<Follower>,
     private dataSource: DataSource,
     private notificationService: NotificationService,
+    private readonly emailNotificationService: EmailNotificationService,
   ) { }
 
   // ── Utility ──────────────────────────────────────────────────────────────
@@ -381,6 +384,17 @@ export class PostService {
           }),
         ),
       );
+
+      await this.emailNotificationService.sendToAdminsByTag({
+        customTag: EmailCustomTags.ADMIN_ARTICLE_SUBMITTED,
+        role: 'ADMIN',
+        variables: {
+          article_title: post.title,
+        },
+        eventName: 'article_submitted',
+        entityId: `${post.id}`,
+        featureFlagKey: 'EMAIL_FEATURE_RESOURCES_ENABLED',
+      });
     } catch (error) {
       this.logger.error('Failed to notify admins about article submission', error?.stack ?? error);
     }
@@ -415,6 +429,21 @@ export class PostService {
         type,
         subject,
         message,
+      });
+
+      await this.emailNotificationService.sendToUserByTag({
+        userId: Number(post.authorId),
+        customTag: approved
+          ? EmailCustomTags.AUTHOR_ARTICLE_APPROVED
+          : EmailCustomTags.AUTHOR_ARTICLE_REJECTED,
+        role: 'AUTHOR',
+        variables: {
+          article_title: post.title,
+          review_notes: reviewNotes || '',
+        },
+        eventName: approved ? 'article_approved' : 'article_rejected',
+        entityId: `${post.id}`,
+        featureFlagKey: 'EMAIL_FEATURE_RESOURCES_ENABLED',
       });
     } catch (error) {
       this.logger.error('Failed to notify article author about moderation decision', error?.stack ?? error);

@@ -105,7 +105,7 @@ async function seed() {
     {
       name: 'free',
       price: 0,
-      duration_days: 365,
+      duration_days: 15,  // Free plan lasts 15 days only
       is_trial: false,
       trial_duration_days: 0,
       features: {
@@ -118,9 +118,9 @@ async function seed() {
     {
       name: 'basic',
       price: 9.99,
-      duration_days: 30,
-      is_trial: true,
-      trial_duration_days: 15,
+      duration_days: 30,  // Basic plan lasts 30 days
+      is_trial: false,
+      trial_duration_days: 0,
       features: {
         resumes: 3,
         applications: 50,
@@ -132,9 +132,9 @@ async function seed() {
     {
       name: 'premium',
       price: 19.99,
-      duration_days: 30,
-      is_trial: true,
-      trial_duration_days: 15,
+      duration_days: 30,  // Premium plan lasts 30 days
+      is_trial: false,
+      trial_duration_days: 0,
       features: {
         resumes: 'unlimited',
         applications: 'unlimited',

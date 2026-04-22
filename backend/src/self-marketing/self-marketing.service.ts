@@ -16,6 +16,8 @@ import { User } from '../users/entities/user.entity';
 import { Role } from '../users/entities/role.entity';
 import { Transaction, TransactionType } from '../billing/entities/transaction.entity';
 import { PaymentGatewayFactory } from '../subscriptions/payment-gateway.factory';
+import { EmailNotificationService } from '../email/email-notification.service';
+import { EmailCustomTags } from '../email/email-custom-tags';
 
 const SELF_MARKETING_PRICE_USD = 400;
 const SELF_MARKETING_PRICE_CENTS = SELF_MARKETING_PRICE_USD * 100;
@@ -43,6 +45,7 @@ export class SelfMarketingService {
     @InjectRepository(Transaction)
     private transactionRepo: Repository<Transaction>,
     private paymentGatewayFactory: PaymentGatewayFactory,
+    private readonly emailNotificationService: EmailNotificationService,
     private dataSource: DataSource,
   ) {}
 
@@ -908,6 +911,22 @@ export class SelfMarketingService {
     smRequest.assigned_by = adminId;
     smRequest.request_status = 'assigned';
     await this.requestRepo.save(smRequest);
+
+    await this.emailNotificationService.sendToUserByTag({
+      userId: dto.agent_id,
+      customTag: EmailCustomTags.AGENT_NEW_JOBSEEKER_ASSIGNED,
+      role: 'AGENT',
+      variables: {
+        jobseeker_name: [smRequest.user?.first_name, smRequest.user?.last_name]
+          .filter(Boolean)
+          .join(' ')
+          .trim(),
+        jobseeker_email: smRequest.user?.email || '',
+      },
+      eventName: 'agent_assignment_created',
+      entityId: `${savedAssignment.id}`,
+      featureFlagKey: 'EMAIL_FEATURE_SELF_MARKETING_ENABLED',
+    });
 
     return {
       assignment: savedAssignment,

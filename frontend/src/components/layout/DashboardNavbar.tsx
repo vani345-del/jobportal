@@ -197,6 +197,7 @@ export default function DashboardNavbar() {
         { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutGrid },
         { label: 'User Manage', path: '/admin/users', icon: Users2 },
         { label: 'Meetings', path: '/admin/meetings', icon: Calendar },
+        { label: 'Careers', path: '/admin/careers', icon: Briefcase },
         { label: 'Approval', path: '/admin/approvals', icon: ClipboardCheck },
         { label: 'Referral Requests', path: '/admin/referral-requests', icon: UserCheck },
         { label: 'Self Marketing', path: '/admin/self-marketing', icon: TrendingUp },

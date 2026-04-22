@@ -55,55 +55,9 @@ export class AddEmailNotificationInfrastructure1789000000000
       CREATE INDEX IF NOT EXISTS idx_templates_type_role
       ON md.templates (template_type_id, template_role)
     `);
-
-    await queryRunner.query(`
-      CREATE TABLE IF NOT EXISTS cp.email_logs (
-        id BIGSERIAL PRIMARY KEY,
-        idempotency_key VARCHAR(200) NOT NULL UNIQUE,
-        template_id BIGINT NULL,
-        template_custom_tag VARCHAR(120) NOT NULL,
-        template_role VARCHAR(30) NULL,
-        target_user_id BIGINT NULL,
-        recipient_email VARCHAR(255) NOT NULL,
-        event_name VARCHAR(120) NULL,
-        entity_id VARCHAR(120) NULL,
-        status VARCHAR(30) NOT NULL DEFAULT 'pending',
-        attempts INT NOT NULL DEFAULT 0,
-        provider_message_id VARCHAR(255) NULL,
-        provider_event VARCHAR(80) NULL,
-        subject VARCHAR(255) NULL,
-        rendered_html TEXT NULL,
-        variables_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-        error_message TEXT NULL,
-        error_payload JSONB NULL,
-        sent_on TIMESTAMPTZ NULL,
-        created_on TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_on TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `);
-
-    await queryRunner.query(`
-      CREATE INDEX IF NOT EXISTS idx_email_logs_status
-      ON cp.email_logs (status)
-    `);
-
-    await queryRunner.query(`
-      CREATE INDEX IF NOT EXISTS idx_email_logs_recipient_status
-      ON cp.email_logs (recipient_email, status)
-    `);
-
-    await queryRunner.query(`
-      CREATE INDEX IF NOT EXISTS idx_email_logs_provider_message_id
-      ON cp.email_logs (provider_message_id)
-    `);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP INDEX IF EXISTS cp.idx_email_logs_provider_message_id`);
-    await queryRunner.query(`DROP INDEX IF EXISTS cp.idx_email_logs_recipient_status`);
-    await queryRunner.query(`DROP INDEX IF EXISTS cp.idx_email_logs_status`);
-    await queryRunner.query(`DROP TABLE IF EXISTS cp.email_logs`);
-
     await queryRunner.query(`DROP INDEX IF EXISTS md.idx_templates_type_role`);
     await queryRunner.query(`DROP INDEX IF EXISTS md.idx_templates_custom_tag_lower`);
 

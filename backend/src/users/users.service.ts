@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
@@ -13,9 +13,13 @@ import { UserWorkAuthSummary } from '../profile/entities/user-work-auth-summary.
 import { UserTargetRole } from '../profile/entities/user-target-role.entity';
 import { UserTargetCompany } from '../profile/entities/user-target-company.entity';
 import { UserNotificationPreferences } from './entities/user-notification-preferences.entity';
+import { EmailNotificationService } from '../email/email-notification.service';
+import { EmailCustomTags } from '../email/email-custom-tags';
 
 @Injectable()
 export class UsersService {
+    private readonly logger = new Logger(UsersService.name);
+
     constructor(
         @InjectRepository(User)
         private usersRepository: Repository<User>,
@@ -41,6 +45,7 @@ export class UsersService {
         private referralRepository: Repository<Referral>,
         @InjectRepository(UserNotificationPreferences)
         private notifPrefsRepository: Repository<UserNotificationPreferences>,
+        private readonly emailNotificationService: EmailNotificationService,
     ) { }
 
     async createReferralAttributionForUser(userId: number, referralCode?: string): Promise<void> {
@@ -81,6 +86,17 @@ export class UsersService {
             await this.referralRepository.save(referral);
 
             await this.usersRepository.increment({ id: referrer.id }, 'referral_click_count', 1);
+            await this.emailNotificationService.sendToUserByTag({
+                userId: referrer.id,
+                customTag: EmailCustomTags.STUDENT_NEW_REFERRAL_ADDED,
+                role: 'STUDENT',
+                variables: {
+                    referred_user_email: user.email || '',
+                },
+                eventName: 'referral_code_used',
+                entityId: `${referral.id}`,
+                featureFlagKey: 'EMAIL_FEATURE_REFERRALS_ENABLED',
+            });
             console.log(`[Referral] Attribution created: referrer ${referrer.id} -> user ${user.id} (code: ${normalizedReferralCode})`);
         } catch (refError: any) {
             if (refError?.code === '23505') {
@@ -174,23 +190,41 @@ export class UsersService {
                     user = await this.usersRepository.save(user);
                     console.log('New user saved successfully. ID:', user.id);
 
-                    // ASSIGN 15-DAY TRIAL SUBSCRIPTION to new users
-                    const trialPlan = await this.subscriptionRepository.findOne({ where: { name: 'basic' } });
-                    if (trialPlan) {
-                        const now = new Date();
-                        const trialEndDate = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000); // 15 days
+                    // ASSIGN FREE PLAN to new users (subscription_id = 1)
+                    // Free plan should be permanent until user upgrades to a paid plan
+                    const freePlan = await this.subscriptionRepository.findOne({ 
+                        where: { id: 1 } // Always use Free plan (subscription_id = 1)
+                    });
+                    
+                    if (!freePlan) {
+                        console.error('[Users] CRITICAL: Free plan (id=1) not found in database!');
+                        throw new Error('Free plan not found. Please ensure subscription_id=1 exists in md.subscriptions table.');
+                    }
+                    
+                    if (freePlan) {
+                        // TIMESTAMP SYNCHRONIZATION STRATEGY:
+                        // Let database set start_date automatically using CURRENT_TIMESTAMP.
+                        // This ensures perfect sync with cover letter created_on timestamps,
+                        // which also use database CURRENT_TIMESTAMP. If we use JavaScript
+                        // new Date() here, timezone conversions create a temporal mismatch
+                        // where cover letters appear to be created BEFORE the subscription
+                        // started, causing subscription limit checks to fail.
+                        //
+                        // CORRECT: Do not assign start_date (let database default handle it)
+                        // INCORRECT: start_date: new Date() // DO NOT DO THIS
+                        const freeEndDate = new Date(Date.now() + freePlan.duration_days * 24 * 60 * 60 * 1000);
 
                         const userSub = this.userSubscriptionRepository.create({
                             user: user,
-                            subscription: trialPlan,
-                            start_date: now,
-                            end_date: trialEndDate,
+                            subscription: freePlan,
+                            // start_date will be set automatically by database default
+                            end_date: freeEndDate,
                             status: SubscriptionStatus.ACTIVE,
-                            trial_active: true,
-                            trial_end_date: trialEndDate,
+                            trial_active: false, // Free plan is not a trial
+                            trial_end_date: null,
                         });
-                        await this.userSubscriptionRepository.save(userSub);
-                        console.log(`[Users] 15-day trial assigned to new user ${user.id}, expires: ${trialEndDate}`);
+                        const savedSub = await this.userSubscriptionRepository.save(userSub);
+                        console.log(`[Users] Free plan (id=${freePlan.id}) assigned to new user ${user.id}, duration: ${freePlan.duration_days} days, start: ${savedSub.start_date.toISOString()}, expires: ${freeEndDate.toISOString()}`);
                     }
 
                     // Create system placeholder resume (non-default) immediately to prevent race conditions
@@ -252,23 +286,24 @@ export class UsersService {
 
             // Check if user has any subscriptions
             if (!user.subscriptions || user.subscriptions.length === 0) {
-                console.log('User exists but has no subscription. Assigning 15-day trial.');
-                const trialPlan = await this.subscriptionRepository.findOne({ where: { name: 'basic' } });
-                if (trialPlan) {
+                console.log('User exists but has no subscription. Assigning free plan.');
+                const freePlan = await this.subscriptionRepository.findOne({ where: { name: 'free' } });
+                if (freePlan) {
                     const now = new Date();
-                    const trialEndDate = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000); // 15 days
+                    // Use the plan's duration_days from database
+                    const freeEndDate = new Date(now.getTime() + freePlan.duration_days * 24 * 60 * 60 * 1000);
 
                     const userSub = this.userSubscriptionRepository.create({
                         user: user,
-                        subscription: trialPlan,
+                        subscription: freePlan,
                         start_date: now,
-                        end_date: trialEndDate,
+                        end_date: freeEndDate,
                         status: SubscriptionStatus.ACTIVE,
-                        trial_active: true,
-                        trial_end_date: trialEndDate,
+                        trial_active: false,
+                        trial_end_date: null,
                     });
                     await this.userSubscriptionRepository.save(userSub);
-                    console.log(`[Users] 15-day trial assigned to existing user without subscription. User ID: ${user.id}`);
+                    console.log(`[Users] Free plan assigned to existing user without subscription. User ID: ${user.id}, duration: ${freePlan.duration_days} days`);
 
                     // Reload user to include the new subscription
                     user = await this.usersRepository.findOne({
@@ -297,6 +332,34 @@ export class UsersService {
         // 1) fully new user row, 2) existing email row linked to Clerk for first sync.
         if (referralCode && (isNewUser || linkedExistingUserDuringSync)) {
             await this.createReferralAttributionForUser(user.id, referralCode);
+        }
+
+        if (isNewUser) {
+            try {
+                await this.emailNotificationService.sendToUserByTag({
+                    userId: user.id,
+                    customTag: EmailCustomTags.STUDENT_WELCOME,
+                    role: 'STUDENT',
+                    eventName: 'user_registered',
+                    entityId: `${user.id}`,
+                    featureFlagKey: 'EMAIL_FEATURE_USERS_ENABLED',
+                });
+
+                await this.emailNotificationService.sendToAdminsByTag({
+                    customTag: EmailCustomTags.ADMIN_NEW_USER_REGISTERED,
+                    role: 'ADMIN',
+                    variables: {
+                        new_user_email: user.email || '',
+                    },
+                    eventName: 'user_registered',
+                    entityId: `${user.id}`,
+                    featureFlagKey: 'EMAIL_FEATURE_USERS_ENABLED',
+                });
+            } catch (error: any) {
+                this.logger.warn(
+                    `Failed to enqueue registration emails for user ${user.id}: ${error?.message || error}`,
+                );
+            }
         }
 
         return { user, isNewUser };

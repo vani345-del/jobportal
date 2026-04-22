@@ -12,6 +12,8 @@ import { Job } from '../../my-jobs/entities/job.entity';
 import { CreateJobMatchDto } from '../dto/create-job-match.dto';
 import { UpdateJobMatchStatusDto } from '../dto/update-job-match-status.dto';
 import { JobMatchAiService } from './job-match-ai.service';
+import { EmailNotificationService } from '../../email/email-notification.service';
+import { EmailCustomTags } from '../../email/email-custom-tags';
 
 @Injectable()
 export class JobMatchService {
@@ -26,6 +28,7 @@ export class JobMatchService {
         @InjectRepository(Job)
         private readonly jobRepo: Repository<Job>,
         private readonly jobMatchAiService: JobMatchAiService,
+        private readonly emailNotificationService: EmailNotificationService,
     ) {}
 
     async createAndAnalyze(userId: number, dto: CreateJobMatchDto): Promise<JobMatchResult> {
@@ -115,7 +118,22 @@ export class JobMatchService {
             saved.aiAnalysis = analysis as unknown as Record<string, any>;
             saved.status = 'complete';
 
-            return await this.jobMatchRepo.save(saved);
+            const completed = await this.jobMatchRepo.save(saved);
+
+            await this.emailNotificationService.sendToUserByTag({
+                userId,
+                customTag: EmailCustomTags.STUDENT_JOB_MATCH_READY,
+                role: 'STUDENT',
+                variables: {
+                    job_title: jobTitle || completed.jobTitle || 'Job Match',
+                    match_score: completed.matchScore || 0,
+                },
+                eventName: 'job_match_ready',
+                entityId: `${completed.id}`,
+                featureFlagKey: 'EMAIL_FEATURE_JOB_MATCH_ENABLED',
+            });
+
+            return completed;
         } catch (error) {
             this.logger.error(`AI analysis failed for job match ${saved.id}: ${error.message}`);
             saved.status = 'failed';

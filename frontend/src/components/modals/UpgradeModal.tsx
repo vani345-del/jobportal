@@ -1,0 +1,252 @@
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { X, Sparkles, TrendingUp, Zap } from 'lucide-react';
+
+interface UpgradeModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    message?: string;
+    current?: number;
+    max?: number;
+    planName?: string;
+    featureType?: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply';
+    usageStats?: any;
+}
+
+const UpgradeModal: React.FC<UpgradeModalProps> = ({
+    isOpen,
+    onClose,
+    message,
+    current = 0,
+    max = 1,
+    planName = 'free',
+    featureType = 'resume',
+    usageStats,
+}) => {
+    const navigate = useNavigate();
+
+    if (!isOpen) return null;
+
+    const handleUpgrade = () => {
+        navigate('/pricing');
+        onClose();
+    };
+
+    // Get current and max values from usageStats based on featureType
+    const getCurrentAndMax = () => {
+        if (usageStats) {
+            switch (featureType) {
+                case 'cover_letter':
+                    return {
+                        current: usageStats.coverLetters?.current || 0,
+                        max: usageStats.coverLetters?.max || 1,
+                        planName: usageStats.planName || 'free'
+                    };
+                case 'resume':
+                    return {
+                        current: usageStats.resumes?.current || 0,
+                        max: usageStats.resumes?.max || 1,
+                        planName: usageStats.planName || 'free'
+                    };
+                case 'ats':
+                    return {
+                        current: usageStats.atsRuns?.current || 0,
+                        max: usageStats.atsRuns?.max || 1,
+                        planName: usageStats.planName || 'free'
+                    };
+                case 'match':
+                    return {
+                        current: usageStats.jobMatches?.current || 0,
+                        max: usageStats.jobMatches?.max || 1,
+                        planName: usageStats.planName || 'free'
+                    };
+                case 'apply':
+                    return {
+                        current: usageStats.jobApplies?.current || 0,
+                        max: usageStats.jobApplies?.max || 1,
+                        planName: usageStats.planName || 'free'
+                    };
+                default:
+                    return { current, max, planName };
+            }
+        }
+        return { current, max, planName };
+    };
+
+    const { current: actualCurrent, max: actualMax, planName: actualPlanName } = getCurrentAndMax();
+
+    // Dynamic content based on feature type
+    const getFeatureDisplayName = () => {
+        switch (featureType) {
+            case 'cover_letter':
+                return 'Cover Letters';
+            case 'resume':
+                return 'Resumes';
+            case 'ats':
+                return 'ATS Scans';
+            case 'match':
+                return 'Job Matches';
+            case 'apply':
+                return 'Job Applications';
+            default:
+                return 'Resumes';
+        }
+    };
+
+    const getFeatureUsageText = () => {
+        const featureName = getFeatureDisplayName();
+        return `${actualCurrent} / ${actualMax} ${featureName} Used`;
+    };
+
+    const getDefaultMessage = () => {
+        const featureName = getFeatureDisplayName().toLowerCase();
+        return `You've reached your plan limit. Upgrade to continue creating professional ${featureName} and unlock premium features!`;
+    };
+
+    const getFeatureCards = () => {
+        switch (featureType) {
+            case 'cover_letter':
+                return [
+                    {
+                        icon: TrendingUp,
+                        color: 'emerald',
+                        title: 'More Cover Letters',
+                        description: 'Create up to 10 cover letters per month'
+                    },
+                    {
+                        icon: Zap,
+                        color: 'blue',
+                        title: 'AI Optimization',
+                        description: 'Unlimited AI-powered cover letter tailoring'
+                    },
+                    {
+                        icon: Sparkles,
+                        color: 'purple',
+                        title: 'Premium Support',
+                        description: 'Priority email and chat support'
+                    }
+                ];
+            case 'resume':
+            default:
+                return [
+                    {
+                        icon: TrendingUp,
+                        color: 'emerald',
+                        title: 'More Resumes',
+                        description: 'Create up to 10 resumes per month'
+                    },
+                    {
+                        icon: Zap,
+                        color: 'blue',
+                        title: 'AI Optimization',
+                        description: 'Unlimited AI-powered resume tailoring'
+                    },
+                    {
+                        icon: Sparkles,
+                        color: 'purple',
+                        title: 'Premium Support',
+                        description: 'Priority email and chat support'
+                    }
+                ];
+        }
+    };
+
+    const featureCards = getFeatureCards();
+
+    return (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+            <div className="relative w-full max-w-2xl mx-4 bg-white rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300">
+                {/* Close Button */}
+                <button
+                    onClick={onClose}
+                    className="absolute top-4 right-4 z-10 p-2 rounded-full bg-white/80 hover:bg-white transition-colors"
+                >
+                    <X size={20} className="text-gray-600" />
+                </button>
+
+                {/* Header Image */}
+                <div className="relative h-48 bg-gradient-to-br from-emerald-500 to-teal-600 overflow-hidden">
+                    <img
+                        src="https://res.cloudinary.com/dinjlr7se/image/upload/v1774852687/articles/applying-more-isn-t-always-the-best-job-strategy-1774852685756.png"
+                        alt="Upgrade"
+                        className="w-full h-full object-cover opacity-20"
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="text-center text-white">
+                            <Sparkles size={48} className="mx-auto mb-3" />
+                            <h2 className="text-3xl font-bold">Upgrade Your Plan</h2>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Content */}
+                <div className="p-8">
+                    {/* Usage Stats */}
+                    <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                        <div className="flex items-center justify-between mb-2">
+                            <span className="text-sm font-semibold text-amber-900">
+                                Current Plan: <span className="uppercase">{actualPlanName}</span>
+                            </span>
+                            <span className="text-sm font-semibold text-amber-900">
+                                {getFeatureUsageText()}
+                            </span>
+                        </div>
+                        <div className="w-full bg-amber-200 rounded-full h-2">
+                            <div
+                                className="bg-amber-600 h-2 rounded-full transition-all duration-500"
+                                style={{ width: `${Math.min((actualCurrent / actualMax) * 100, 100)}%` }}
+                            />
+                        </div>
+                    </div>
+
+                    {/* Message */}
+                    <div className="mb-6 text-center">
+                        <p className="text-lg text-gray-700 leading-relaxed">
+                            {message || getDefaultMessage()}
+                        </p>
+                    </div>
+
+                    {/* Features */}
+                    <div className="mb-8 grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {featureCards.map((card, index) => {
+                            const IconComponent = card.icon;
+                            const colorClasses = {
+                                emerald: 'bg-emerald-50 text-emerald-600',
+                                blue: 'bg-blue-50 text-blue-600',
+                                purple: 'bg-purple-50 text-purple-600'
+                            };
+                            
+                            return (
+                                <div key={index} className={`flex items-start gap-3 p-4 ${colorClasses[card.color as keyof typeof colorClasses].split(' ')[0]} rounded-lg`}>
+                                    <IconComponent size={24} className={`${colorClasses[card.color as keyof typeof colorClasses].split(' ')[1]} flex-shrink-0 mt-1`} />
+                                    <div>
+                                        <h4 className="font-semibold text-gray-900 mb-1">{card.title}</h4>
+                                        <p className="text-sm text-gray-600">{card.description}</p>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex gap-3">
+                        <button
+                            onClick={onClose}
+                            className="flex-1 px-6 py-3 border-2 border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition-colors"
+                        >
+                            Go Back
+                        </button>
+                        <button
+                            onClick={handleUpgrade}
+                            className="flex-1 px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-semibold rounded-lg hover:from-emerald-700 hover:to-teal-700 transition-all shadow-lg hover:shadow-xl"
+                        >
+                            View Plans & Upgrade
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default UpgradeModal;

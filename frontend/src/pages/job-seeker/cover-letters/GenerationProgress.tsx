@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
+import UpgradeModal from '../../../components/modals/UpgradeModal';
 import {
     generateCoverLetter,
     selectGenerateStatus,
@@ -54,6 +55,8 @@ export const GenerationProgress: React.FC = () => {
     const [completedSteps, setCompletedSteps] = useState<number[]>([]);
     const [progress, setProgress] = useState(0);
     const [generatedCoverLetterId, setGeneratedCoverLetterId] = useState<number | null>(null);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const [usageStats, setUsageStats] = useState<any>(null);
     const hasTriggeredGenerationRef = useRef(false);
     // Prevents the routing effect from firing a second time after resetWizard() sets
     // entryPointSource to null, which would otherwise re-evaluate isJobCardFlow as false
@@ -141,7 +144,20 @@ export const GenerationProgress: React.FC = () => {
 
                 const result = await dispatch(generateCoverLetter({ dto, token })).unwrap();
                 setGeneratedCoverLetterId(result.id);
-            } catch (error) {
+            } catch (error: any) {
+                // Check if it's a subscription limit error
+                if (error?.includes?.('limit') || error?.includes?.('upgrade')) {
+                    // Fetch usage stats for upgrade modal
+                    try {
+                        const response = await coverLettersApi.canCreateCoverLetter(token);
+                        if (!response.data.allowed && response.data.usageStats) {
+                            setUsageStats(response.data.usageStats);
+                            setShowUpgradeModal(true);
+                        }
+                    } catch (statsError) {
+                        console.error('Failed to fetch usage stats:', statsError);
+                    }
+                }
                 // Error is handled by Redux state
                 console.error('Generation failed:', error);
             }
@@ -226,6 +242,10 @@ export const GenerationProgress: React.FC = () => {
 
         const errorLower = generateError.toLowerCase();
 
+        if (errorLower.includes('limit') || errorLower.includes('upgrade')) {
+            return 'You have reached your cover letter limit for this month. Please upgrade your plan to continue.';
+        }
+
         if (errorLower.includes('rate limit') || errorLower.includes('too many requests')) {
             return 'You have reached the generation limit (10 per hour). Please try again later.';
         }
@@ -238,6 +258,12 @@ export const GenerationProgress: React.FC = () => {
         }
 
         return generateError;
+    };
+
+    const isSubscriptionError = (): boolean => {
+        if (!generateError) return false;
+        const errorLower = generateError.toLowerCase();
+        return errorLower.includes('limit') && errorLower.includes('upgrade');
     };
 
     return (
@@ -365,22 +391,50 @@ export const GenerationProgress: React.FC = () => {
 
                         {/* Action Buttons */}
                         <div className="mx-auto max-w-md space-y-3">
-                            <button
-                                onClick={handleRetry}
-                                className="w-full rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white hover:bg-panda-green shadow-md hover:shadow-lg transition-all"
-                            >
-                                Try Again
-                            </button>
-                            <button
-                                onClick={handleBackToJobDetails}
-                                className="w-full rounded-lg border-2 border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
-                            >
-                                Back to Job Details
-                            </button>
+                            {isSubscriptionError() ? (
+                                <>
+                                    <button
+                                        onClick={() => setShowUpgradeModal(true)}
+                                        className="w-full rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white hover:bg-panda-green shadow-md hover:shadow-lg transition-all"
+                                    >
+                                        Upgrade Plan
+                                    </button>
+                                    <button
+                                        onClick={() => navigate('/dashboard')}
+                                        className="w-full rounded-lg border-2 border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
+                                    >
+                                        Back to Dashboard
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    <button
+                                        onClick={handleRetry}
+                                        className="w-full rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white hover:bg-panda-green shadow-md hover:shadow-lg transition-all"
+                                    >
+                                        Try Again
+                                    </button>
+                                    <button
+                                        onClick={handleBackToJobDetails}
+                                        className="w-full rounded-lg border-2 border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
+                                    >
+                                        Back to Job Details
+                                    </button>
+                                </>
+                            )}
                         </div>
                     </>
                 ) : null}
             </div>
+
+            {showUpgradeModal && (
+                <UpgradeModal
+                    isOpen={showUpgradeModal}
+                    onClose={() => setShowUpgradeModal(false)}
+                    usageStats={usageStats}
+                    featureType="cover_letter"
+                />
+            )}
         </div>
     );
 };

@@ -19,6 +19,7 @@ interface ResumeApiItem {
     updated_on?: string;
     updated_at?: string;
     created_at?: string;
+    pdf_path?: string; // Cloudinary URL for uploaded resumes
 }
 
 interface ResumesApiResponse {
@@ -67,6 +68,7 @@ export function transformResumes(
             resumeStatus: r.status,
             resumeOrigin: r.resume_origin,
             completenessPercent: r.completeness_percent,
+            pdfPath: r.pdf_path, // Include Cloudinary URL
         }));
 }
 

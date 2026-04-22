@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { atsApi, type AtsIssue, type AtsReport } from "../../../services/atsApi";
 import type { RootState } from "../../../store";
+import { useSubscriptionUsage } from "../../../hooks/useSubscriptionUsage";
+import SubscriptionLimitOverlay from "../../../components/subscription/SubscriptionLimitOverlay";
 
 type PlanTier = "free" | "basic" | "premium";
 
@@ -280,11 +282,39 @@ const LockedFeature: React.FC<{
     );
 };
 
+const AtsLimitLockedFeature: React.FC<{
+    atsLimitReached: boolean;
+    onUpgrade: () => void;
+    children: React.ReactNode;
+}> = ({ atsLimitReached, onUpgrade, children }) => {
+    if (!atsLimitReached) {
+        return <>{children}</>;
+    }
+
+    return (
+        <div className="group relative overflow-hidden rounded-2xl">
+            <div className="pointer-events-none select-none opacity-45 blur-[1.5px]">{children}</div>
+            <div className="pointer-events-none absolute inset-0 bg-white/30 transition-opacity duration-200 md:bg-white/20 md:group-hover:bg-white/35" />
+            <div className="absolute inset-0 flex items-center justify-center p-3 sm:p-4">
+                <button
+                    type="button"
+                    onClick={onUpgrade}
+                    className="pointer-events-auto inline-flex items-center justify-center gap-2 rounded-lg bg-black px-4 py-2 text-xs font-bold text-white shadow-lg transition-all duration-250 ease-out hover:bg-gray-800 md:transform-gpu md:opacity-0 md:scale-90 md:group-hover:opacity-100 md:group-hover:scale-100 md:group-focus-within:opacity-100 md:group-focus-within:scale-100"
+                >
+                    <img src={LOCK_STRIP_ICON_URL} alt="Upgrade" className="h-4 w-4 shrink-0 object-contain" />
+                    Upgrade to Premium
+                </button>
+            </div>
+        </div>
+    );
+};
+
 export const AtsReportPage: React.FC = () => {
     const { resumeId } = useParams<{ resumeId: string }>();
     const navigate = useNavigate();
     const location = useLocation();
     const { getToken } = useAuth();
+    const { usage, checkLimit } = useSubscriptionUsage();
 
     const profileSubscription = useSelector((state: RootState) => state.user.profile?.subscription);
     const billingPlanName = useSelector((state: RootState) => {
@@ -303,6 +333,25 @@ export const AtsReportPage: React.FC = () => {
     const editorResumeId = state?.editor_resume_id;
 
     const activePlan = useMemo(() => normalizePlan(billingPlanName || profileSubscription), [billingPlanName, profileSubscription]);
+
+    // Check if user has reached ATS limit
+    const atsLimitReached = useMemo(() => {
+        console.log('[ATS Debug] Usage object:', usage);
+        if (!usage) {
+            console.log('[ATS Debug] No usage data - returning false');
+            return false;
+        }
+        
+        const current = usage.atsRuns.current;
+        const max = usage.atsRuns.max;
+        // Only restrict when EXCEEDED (current > max), not when reached (current >= max)
+        const limitExceeded = current > max && max > 0;
+        
+        console.log('[ATS Debug] ATS Runs:', { current, max, limitExceeded });
+        console.log('[ATS Debug] Plan name:', usage.planName);
+        
+        return limitExceeded;
+    }, [usage]);
 
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: "auto" });
@@ -711,7 +760,7 @@ export const AtsReportPage: React.FC = () => {
 
                         <section id="content-quality" className={sectionCardClass(contentQualityIssues)}>
                             <SectionHeader title="Content Quality" score={scores.contentQuality} issues={contentQualityIssues} />
-                            <LockedFeature requiredPlan="basic" activePlan={activePlan} onUpgrade={() => navigate("/pricing")}>
+                            <AtsLimitLockedFeature atsLimitReached={atsLimitReached} onUpgrade={() => navigate("/pricing")}>
                                 <p className="mb-3 text-sm text-gray-600">Checks clarity, professionalism, and first-impression quality for recruiters.</p>
 
                                 <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
@@ -761,10 +810,10 @@ export const AtsReportPage: React.FC = () => {
                                         />
                                     </div>
                                 </div>
-                            </LockedFeature>
+                            </AtsLimitLockedFeature>
                         </section>
 
-                        {activePlan === "free" && (
+                        {atsLimitReached && (
                             <section className="overflow-hidden rounded-2xl">
                                 <button
                                     type="button"
@@ -783,7 +832,7 @@ export const AtsReportPage: React.FC = () => {
 
                         <section id="work-experience" className={sectionCardClass(workExperienceIssues)}>
                             <SectionHeader title="Work Experience Quality" score={scores.workExperience} issues={workExperienceIssues} />
-                            <LockedFeature requiredPlan="basic" activePlan={activePlan} onUpgrade={() => navigate("/pricing")}>
+                            <AtsLimitLockedFeature atsLimitReached={atsLimitReached} onUpgrade={() => navigate("/pricing")}>
                                 <p className="mb-3 text-sm text-gray-600">Checks if your experience entries are chronological and impact-oriented.</p>
 
                                 <div className={`rounded-xl border px-4 py-3 ${best_practices.experience_order_ok ? "border-emerald-200 bg-emerald-50" : "border-rose-200 bg-rose-50"}`}>
@@ -801,7 +850,7 @@ export const AtsReportPage: React.FC = () => {
                                     <p className="text-sm font-bold text-gray-900">Experience Feedback</p>
                                     <p className="mt-1 text-xs text-gray-600">{experienceFeedback}</p>
                                 </div>
-                            </LockedFeature>
+                            </AtsLimitLockedFeature>
                         </section>
 
                         <section id="grammar" className={sectionCardClass(grammarIssuesCount)}>
@@ -863,7 +912,7 @@ export const AtsReportPage: React.FC = () => {
 
                         <section id="achievements" className={sectionCardClass(achievementsIssues)}>
                             <SectionHeader title="Achievements & Metrics" score={scores.achievements} issues={achievementsIssues} />
-                            <LockedFeature requiredPlan="basic" activePlan={activePlan} onUpgrade={() => navigate("/pricing")}>
+                            <AtsLimitLockedFeature atsLimitReached={atsLimitReached} onUpgrade={() => navigate("/pricing")}>
                                 <p className="mb-3 text-sm text-gray-600">Recruiters trust quantified impact. Add numbers, percentages, and outcomes where possible.</p>
                                 <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
                                     <p className="text-sm font-bold text-gray-900">Impactful Results & Powerful Action Verbs</p>
@@ -872,7 +921,7 @@ export const AtsReportPage: React.FC = () => {
                                     </p>
                                     <FixButton label="Add measurable achievements" onClick={() => navigate(fixTarget)} />
                                 </div>
-                            </LockedFeature>
+                            </AtsLimitLockedFeature>
                         </section>
 
                         <section id="skills" className={sectionCardClass(skillsIssues)}>
@@ -886,7 +935,7 @@ export const AtsReportPage: React.FC = () => {
 
                         <section id="action-verbs" className={sectionCardClass(actionVerbIssues)}>
                             <SectionHeader title="Action Verbs" score={scores.actionVerbs} issues={actionVerbIssues} />
-                            <LockedFeature requiredPlan="premium" activePlan={activePlan} onUpgrade={() => navigate("/pricing")}>
+                            <AtsLimitLockedFeature atsLimitReached={atsLimitReached} onUpgrade={() => navigate("/pricing")}>
                                 <p className="mb-3 text-sm text-gray-600">Strong action verbs improve impact and readability in every work-experience bullet.</p>
                                 <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
                                     <p className="text-sm font-bold text-gray-900">Why this matters</p>
@@ -895,12 +944,12 @@ export const AtsReportPage: React.FC = () => {
                                     </p>
                                     <FixButton label="Improve action verbs" onClick={() => navigate(fixTarget)} />
                                 </div>
-                            </LockedFeature>
+                            </AtsLimitLockedFeature>
                         </section>
 
                         <section id="buzzwords" className={sectionCardClass(buzzwordIssues)}>
                             <SectionHeader title="Buzzword Detection" score={scores.buzzwords} issues={buzzwordIssues} />
-                            <LockedFeature requiredPlan="premium" activePlan={activePlan} onUpgrade={() => navigate("/pricing")}>
+                            <AtsLimitLockedFeature atsLimitReached={atsLimitReached} onUpgrade={() => navigate("/pricing")}>
                                 <p className="mb-3 text-sm text-gray-600">Replace vague buzzwords with specific achievements and measurable results.</p>
                                 {buzzwordTags.length > 0 ? (
                                     <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
@@ -921,7 +970,7 @@ export const AtsReportPage: React.FC = () => {
                                         <p className="text-xs font-medium text-emerald-800">No major buzzwords detected. Your language is specific and clear.</p>
                                     </div>
                                 )}
-                            </LockedFeature>
+                            </AtsLimitLockedFeature>
                         </section>
                     </div>
                 </div>

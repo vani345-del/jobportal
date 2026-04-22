@@ -70,6 +70,70 @@ $ mau deploy
 
 With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
 
+## SendGrid email setup (production)
+
+### 1. Create and configure SendGrid
+
+1. Create a SendGrid account at https://sendgrid.com.
+2. Verify the sending domain (`careerpanda.ai`) in SendGrid sender authentication.
+3. Create an API key with at least `Mail Send` permission.
+4. In the database (`md.config_keys`), set:
+  - `SENDGRID_API_KEY` = your SendGrid API key
+  - `SENDGRID_SENDER_EMAIL` = `hello@careerpanda.ai`
+  - `SENDGRID_WEBHOOK_SIGNING_KEY` = SendGrid Event Webhook public key
+
+### 2. Configure webhook events
+
+1. In SendGrid Dashboard: `Settings` -> `Mail Settings` -> `Event Webhook`.
+2. Enable signed webhook verification.
+3. Set webhook URL to:
+
+```text
+https://<your-railway-domain>/webhooks/sendgrid
+```
+
+4. Enable events:
+  - `processed`, `delivered`, `bounce`, `dropped`
+  - `opened`, `clicked`, `spam_report`, `unsubscribe`
+
+### 3. Railway + Redis setup
+
+1. In Railway, add a Redis service to the project.
+2. Ensure backend service has these environment variables from Railway Redis:
+  - `REDIS_HOST`
+  - `REDIS_PORT`
+  - `REDIS_PASSWORD`
+3. Keep `EMAIL_QUEUE_ENABLED=true` to use background queue delivery.
+
+### 4. Validate in staging
+
+1. Run DB migrations in staging.
+2. Set `EMAIL_EVENTS_GLOBAL_ENABLED=true` in `md.config_keys`.
+3. Trigger flows like registration, referral request, and consultation booking.
+4. Verify:
+  - backend logs include `sendgrid_message_id`
+  - webhook events appear in backend logs
+  - SendGrid Activity Feed shows email history with custom args
+
+### 5. Troubleshooting
+
+1. `401/403` from SendGrid:
+  - verify `SENDGRID_API_KEY` value in `md.config_keys`
+  - confirm API key has `Mail Send` permission
+2. Webhook `401 Unauthorized`:
+  - verify `SENDGRID_WEBHOOK_SIGNING_KEY`
+  - confirm webhook signing is enabled in SendGrid
+3. Queue not processing:
+  - ensure Redis env vars are present
+  - ensure `EMAIL_QUEUE_ENABLED=true`
+4. Missing template delivery:
+  - ensure `md.templates` row exists with `custom_tag`, `template_role`, `template_type_id=3`, and `status=true`
+
+### 6. Activity Feed as source of truth
+
+Email delivery tracking is intentionally handled through SendGrid Activity Feed and webhook logs.
+The application does not persist an `email_logs` database table.
+
 ## Resources
 
 Check out a few resources that may come in handy when working with NestJS:

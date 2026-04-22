@@ -13,6 +13,7 @@ import {
     InternalServerErrorException,
     ForbiddenException,
     GatewayTimeoutException,
+    BadRequestException,
 } from '@nestjs/common';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
 import { UsersService } from '../../users/users.service';
@@ -23,6 +24,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
 import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
+import { EmailNotificationService } from '../../email/email-notification.service';
+import { EmailCustomTags } from '../../email/email-custom-tags';
+import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 
 /**
  * JobOptimizerController
@@ -41,6 +45,8 @@ export class JobOptimizerController {
         private readonly aiOptimizerService: AIOptimizerService,
         private readonly resumeBuilderService: ResumeBuilderService,
         private readonly usersService: UsersService,
+        private readonly emailNotificationService: EmailNotificationService,
+        private readonly subscriptionsService: SubscriptionsService,
         @InjectRepository(AgentAssignment)
         private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
@@ -71,6 +77,16 @@ export class JobOptimizerController {
             const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
             if (!delegation) throw new NotFoundException('User not found');
 
+            // SUBSCRIPTION CHECK: Can user create AI-optimized resume?
+            const canCreate = await this.subscriptionsService.canPerformAction(
+                delegation.userId,
+                'resume'
+            );
+
+            if (!canCreate.allowed) {
+                throw new BadRequestException(canCreate.message || 'Cannot create resume - limit reached');
+            }
+
             // Call AI optimizer service to optimize the resume
             const optimizationResult = await this.aiOptimizerService.optimizeResume(
                 delegation.userId,
@@ -78,6 +94,25 @@ export class JobOptimizerController {
                 delegation.agentId,
             );
             const optimizedResume = optimizationResult.resume;
+
+            // Send email notification for AI-generated resume completion
+            try {
+                await this.emailNotificationService.sendToUserByTag({
+                    userId: delegation.userId,
+                    customTag: EmailCustomTags.STUDENT_RESUME_GENERATED,
+                    role: 'STUDENT',
+                    variables: {
+                        name: optimizedResume.user?.first_name || optimizedResume.user?.email || 'User',
+                        resume_headline: optimizedResume.headline || 'Your AI-Optimized Resume',
+                    },
+                    eventName: 'ai_resume_completed',
+                    entityId: `${optimizedResume.id}`,
+                    featureFlagKey: 'EMAIL_FEATURE_RESUME_TOOLS_ENABLED',
+                });
+            } catch (emailError) {
+                // Log email error but don't fail the optimization
+                console.error('Failed to send resume completion email:', emailError);
+            }
 
             // Return success response with optimized resume data
             return {
@@ -173,5 +208,64 @@ export class JobOptimizerController {
                     resume: null,
                 },
         };
+    }
+
+    /**
+     * Check if user can create a resume (subscription limit check)
+     * GET /api/resume-builder/can-create-resume
+     * 
+     * Returns whether the user has reached their subscription limit
+     * Used to show upgrade modal BEFORE user starts the optimization process
+     */
+    @Get('can-create-resume')
+    async canCreateResume(@Req() req: any) {
+        try {
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.read');
+            if (!delegation) throw new NotFoundException('User not found');
+
+            // Check subscription limits
+            const canCreate = await this.subscriptionsService.canPerformAction(
+                delegation.userId,
+                'resume'
+            );
+
+            if (!canCreate.allowed) {
+                // Get usage stats for the upgrade modal
+                const usageStats = await this.subscriptionsService.getUsageStats(delegation.userId);
+                
+                return {
+                    success: false,
+                    allowed: false,
+                    message: canCreate.message || 'Resume limit reached',
+                    featureType: 'resume',
+                    usageStats,
+                };
+            }
+
+            // Get usage stats for detailed information
+            const usageStats = await this.subscriptionsService.getUsageStats(delegation.userId);
+
+            return {
+                success: true,
+                allowed: true,
+                message: 'You can create a resume',
+                data: {
+                    canCreate: canCreate.allowed,
+                    message: canCreate.message || null,
+                    usage: usageStats ? {
+                        current: usageStats.resumes.current,
+                        max: usageStats.resumes.max,
+                        planName: usageStats.planName,
+                        planDurationDays: usageStats.planDurationDays,
+                        endDate: usageStats.endDate,
+                    } : null,
+                },
+            };
+        } catch (error) {
+            if (error instanceof HttpException) {
+                throw error;
+            }
+            throw new InternalServerErrorException('Failed to check subscription limits');
+        }
     }
 }

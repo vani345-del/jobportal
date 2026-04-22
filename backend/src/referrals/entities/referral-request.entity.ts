@@ -13,6 +13,7 @@ export enum ReferralRequestStatus {
   PENDING = 'pending',
   ELIGIBLE = 'eligible',
   SHORTLISTED = 'shortlisted',
+  PLACED = 'placed',
   REJECTED = 'rejected',
 }
 
@@ -107,6 +108,18 @@ export class ReferralRequest {
 
   @Column({ type: 'numeric', name: 'expected_salary', nullable: true })
   expected_salary!: string | null;
+
+  @Column({ type: 'numeric', name: 'commission_percentage', nullable: true })
+  commission_percentage!: string | null;
+
+  @Column({ type: 'numeric', name: 'commission_amount', nullable: true })
+  commission_amount!: string | null;
+
+  @Column({ type: 'text', name: 'rejection_reason', nullable: true })
+  rejection_reason!: string | null;
+
+  @Column({ type: 'smallint', name: 'referral_attempt_number', nullable: true, default: 1 })
+  referral_attempt_number!: number | null;
 
   @Column({
     type: 'varchar',

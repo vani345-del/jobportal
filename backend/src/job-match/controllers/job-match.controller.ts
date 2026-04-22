@@ -37,6 +37,40 @@ export class JobMatchController {
     ) {}
 
     /**
+     * GET /api/job-match/can-create
+     * Check if user can create a job match (subscription pre-check)
+     */
+    @Get('can-create')
+    async canCreateJobMatch(@Req() req: any) {
+        const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'job-match.read');
+        if (!delegation) throw new NotFoundException('User not found');
+
+        const canCreate = await this.subscriptionsService.canPerformAction(
+            delegation.userId,
+            'match'
+        );
+
+        if (!canCreate.allowed) {
+            // Get usage stats for the upgrade modal
+            const usageStats = await this.subscriptionsService.getUsageStats(delegation.userId);
+            
+            return {
+                success: false,
+                allowed: false,
+                message: canCreate.message || 'Job match limit reached',
+                featureType: 'match',
+                usageStats,
+            };
+        }
+
+        return {
+            success: true,
+            allowed: true,
+            message: 'You can create a job match',
+        };
+    }
+
+    /**
      * POST /api/job-match/analyze
      * Start a new AI job match analysis
      */

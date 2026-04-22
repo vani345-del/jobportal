@@ -14,15 +14,19 @@ const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => 
         (state: RootState) => state.user.profile?.applicationStatus,
     );
 
+    // Check if UserSync is still syncing (prevents flash of dashboard before redirect)
+    const isUserSyncing = typeof document !== 'undefined' && document.body.dataset.userSyncing === 'true';
+
     // Pending/rejected/approved profile requests skip onboarding.
     const hasProfileRequest =
         applicationStatus === 'PENDING'
         || applicationStatus === 'REJECTED'
         || applicationStatus === 'APPROVED';
 
-    if (loading && !hasProfileRequest) {
+    // Show loading while checking onboarding status OR while UserSync is processing
+    if ((loading || isUserSyncing) && !hasProfileRequest) {
         return (
-            <div className="w-screen h-screen flex items-center justify-center bg-linear-to-br from-cyan-50 to-teal-50">
+            <div className="w-screen h-screen flex items-center justify-center bg-gradient-to-br from-cyan-50 to-teal-50">
                 <div className="text-center">
                     <div className="w-16 h-16 border-4 border-teal-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
                     <p className="text-gray-600">Loading...</p>

@@ -21,6 +21,8 @@ import {
   ProfileType,
 } from '../users/entities/profile-request.entity';
 import { SaveWorkAuthDto } from './dto/save-work-auth.dto';
+import { EmailNotificationService } from '../email/email-notification.service';
+import { EmailCustomTags } from '../email/email-custom-tags';
 
 @Controller('auth')
 export class AuthController {
@@ -35,6 +37,7 @@ export class AuthController {
     private userRepo: Repository<User>,
     @InjectRepository(Role)
     private roleRepo: Repository<Role>,
+    private readonly emailNotificationService: EmailNotificationService,
   ) {
     this.clerkClient = createClerkClient({
       secretKey: this.configService.get<string>('CLERK_SECRET_KEY'),
@@ -174,6 +177,8 @@ export class AuthController {
       existingPending.status = ProfileRequestStatus.PENDING;
       const savedExisting = await this.profileRequestRepo.save(existingPending);
 
+      await this.notifyAdminsProfileRequest(userId, profileType, savedExisting.id);
+
       return {
         success: true,
         status: savedExisting.status,
@@ -188,11 +193,48 @@ export class AuthController {
     });
     const saved = await this.profileRequestRepo.save(request);
 
+    await this.notifyAdminsProfileRequest(userId, profileType, saved.id);
+
     return {
       success: true,
       status: saved.status,
       applicationId: saved.id,
     };
+  }
+
+  private async notifyAdminsProfileRequest(
+    userId: number,
+    profileType: ProfileType,
+    applicationId: number,
+  ): Promise<void> {
+    let customTag: string | null = null;
+    if (profileType === ProfileType.AUTHOR) {
+      customTag = EmailCustomTags.ADMIN_NEW_AUTHOR_REQUEST;
+    }
+    if (profileType === ProfileType.CONSULTANT) {
+      customTag = EmailCustomTags.ADMIN_NEW_CONSULTANT_REQUEST;
+    }
+
+    if (!customTag) {
+      return;
+    }
+
+    const user = await this.userRepo.findOne({
+      where: { id: userId },
+      select: ['id', 'first_name', 'last_name', 'email'],
+    });
+
+    await this.emailNotificationService.sendToAdminsByTag({
+      customTag,
+      role: 'ADMIN',
+      variables: {
+        applicant_name: [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim(),
+        applicant_email: user?.email || '',
+      },
+      eventName: 'profile_request_submitted',
+      entityId: `${applicationId}`,
+      featureFlagKey: 'EMAIL_FEATURE_PROFILE_REQUESTS_ENABLED',
+    });
   }
 
   @Post('sync')

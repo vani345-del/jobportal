@@ -9,6 +9,7 @@ import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 // Entities
 import { ResumeTemplate } from './entities/resume-template.entity';
 import { Resume } from '../profile/entities/resume.entity';
+import { AtsRun } from '../profile/entities/ats-run.entity';
 import { Experience } from '../profile/entities/experience.entity';
 import { Education } from '../profile/entities/education.entity';
 import { Project } from '../profile/entities/project.entity';
@@ -43,6 +44,7 @@ import { EmailModule } from '../email/email.module';
         TypeOrmModule.forFeature([
             ResumeTemplate,
             Resume,
+            AtsRun,
             Experience,
             Education,
             Project,

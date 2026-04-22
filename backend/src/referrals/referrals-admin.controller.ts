@@ -81,12 +81,74 @@ export class ReferralsAdminController {
       id,
       {
         status: ReferralRequestStatus.SHORTLISTED,
-        is_placed: true,
         placed_company: dto.placed_company,
         refered_by: dto.refered_by,
         placed_salary: dto.placed_salary,
       },
       handledBy,
     );
+  }
+
+  @Patch(':id/placed')
+  @Roles('admin', 'super admin')
+  async markPlaced(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: Pick<UpdateReferralRequestDto, 'commission_percentage' | 'commission_amount'>,
+    @Req() req: any,
+  ) {
+    const actingAdmin = await this.usersService.findRoleByClerkId(req.user.sub);
+    const handledBy = [actingAdmin?.first_name, actingAdmin?.last_name]
+      .filter(Boolean)
+      .join(' ')
+      .trim() || actingAdmin?.email || 'Admin';
+
+    return this.referralsService.updateReferralRequestByAdmin(
+      id,
+      {
+        status: ReferralRequestStatus.PLACED,
+        is_placed: true,
+        commission_percentage: dto.commission_percentage,
+        commission_amount: dto.commission_amount,
+      },
+      handledBy,
+    );
+  }
+
+  @Patch(':id/rejected')
+  @Roles('admin', 'super admin')
+  async markRejected(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: Pick<UpdateReferralRequestDto, 'rejection_reason'>,
+    @Req() req: any,
+  ) {
+    const actingAdmin = await this.usersService.findRoleByClerkId(req.user.sub);
+    const handledBy = [actingAdmin?.first_name, actingAdmin?.last_name]
+      .filter(Boolean)
+      .join(' ')
+      .trim() || actingAdmin?.email || 'Admin';
+
+    return this.referralsService.updateReferralRequestByAdmin(
+      id,
+      {
+        status: ReferralRequestStatus.REJECTED,
+        rejection_reason: dto.rejection_reason,
+      },
+      handledBy,
+    );
+  }
+
+  @Patch(':id/retry-referral')
+  @Roles('admin', 'super admin')
+  async retryReferral(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: any,
+  ) {
+    const actingAdmin = await this.usersService.findRoleByClerkId(req.user.sub);
+    const handledBy = [actingAdmin?.first_name, actingAdmin?.last_name]
+      .filter(Boolean)
+      .join(' ')
+      .trim() || actingAdmin?.email || 'Admin';
+
+    return this.referralsService.retryReferralRequest(id, handledBy);
   }
 }

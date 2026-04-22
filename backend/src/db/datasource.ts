@@ -9,6 +9,7 @@ import { Role } from '../users/entities/role.entity';
 import { Subscription } from '../users/entities/subscription.entity';
 import { UserSubscription } from '../users/entities/user-subscription.entity';
 import { Resume } from '../profile/entities/resume.entity';
+import { AtsRun } from '../profile/entities/ats-run.entity';
 import { Education } from '../profile/entities/education.entity';
 import { Experience } from '../profile/entities/experience.entity';
 import { Project } from '../profile/entities/project.entity';
@@ -63,18 +64,21 @@ import { SelfMarketingRequest } from '../self-marketing/entities/self-marketing-
 import { AgentProfile } from '../self-marketing/entities/agent-profile.entity';
 import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
 import { ReferralRequest } from '../referrals/entities/referral-request.entity';
-import { EmailLog } from '../email/entities/email-log.entity';
 
 config();
 
 const isProduction = process.env.NODE_ENV === 'production';
 const enableQueryLogging =
   (process.env.TYPEORM_LOGGING || '').trim().toLowerCase() === 'true';
-const dbPoolMax = parseInt(process.env.DB_POOL_MAX || '20', 10);
-const dbPoolMin = parseInt(process.env.DB_POOL_MIN || '2', 10);
-const dbIdleTimeoutMs = parseInt(process.env.DB_IDLE_TIMEOUT_MS || '30000', 10);
+const dbPoolMax = parseInt(process.env.DB_POOL_MAX || '30', 10);
+const dbPoolMin = parseInt(process.env.DB_POOL_MIN || '5', 10);
+const dbIdleTimeoutMs = parseInt(process.env.DB_IDLE_TIMEOUT_MS || '60000', 10);
 const dbConnectionTimeoutMs = parseInt(
-  process.env.DB_CONNECTION_TIMEOUT_MS || '15000',
+  process.env.DB_CONNECTION_TIMEOUT_MS || '30000',
+  10,
+);
+const dbStatementTimeoutMs = parseInt(
+  process.env.DB_STATEMENT_TIMEOUT_MS || '60000',
   10,
 );
 
@@ -106,6 +110,7 @@ export const connectionSource = new DataSource({
     Subscription,
     UserSubscription,
     Resume,
+    AtsRun,
     Education,
     Experience,
     Project,
@@ -164,7 +169,6 @@ export const connectionSource = new DataSource({
     AgentProfile,
     AgentAssignment,
     ReferralRequest,
-    EmailLog,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development
@@ -172,10 +176,13 @@ export const connectionSource = new DataSource({
   logging: isProduction ? false : enableQueryLogging,
   ssl: isProduction ? { rejectUnauthorized: false } : false, // Enable SSL for Railway production
   extra: {
+    timezone: 'UTC',
     max: dbPoolMax,
     min: dbPoolMin,
     idleTimeoutMillis: dbIdleTimeoutMs,
     connectionTimeoutMillis: dbConnectionTimeoutMs,
+    statement_timeout: dbStatementTimeoutMs,
+    query_timeout: dbStatementTimeoutMs,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000,
   },

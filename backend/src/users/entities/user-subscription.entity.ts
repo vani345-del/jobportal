@@ -37,7 +37,19 @@ export class UserSubscription {
   @Column()
   subscription_id: number;
 
-  @Column({ type: 'timestamp' })
+  // CRITICAL: start_date MUST use database CURRENT_TIMESTAMP default
+  // DO NOT manually assign start_date in service code using JavaScript new Date()
+  // 
+  // WHY: Cover letters use database CURRENT_TIMESTAMP for created_on timestamps.
+  // If subscription start_date uses JavaScript new Date(), timezone conversions
+  // create a temporal mismatch where cover letters appear to be created BEFORE
+  // the subscription started, causing subscription limit checks to fail.
+  //
+  // CORRECT: Let database set start_date automatically using @CreateDateColumn
+  // INCORRECT: userSub.start_date = new Date() // DO NOT DO THIS
+  //
+  // See: .kiro/specs/subscription-timing-fix/design.md for full details
+  @CreateDateColumn({ name: 'start_date', type: 'timestamp' })
   start_date: Date;
 
   @Column({ type: 'timestamp', nullable: true })
@@ -71,6 +83,9 @@ export class UserSubscription {
   @Column({ name: 'trial_end_date', type: 'timestamp', nullable: true })
   trial_end_date: Date | null;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ 
+    type: 'timestamp',
+    default: () => "CURRENT_TIMESTAMP"
+  })
   created_at: Date;
 }

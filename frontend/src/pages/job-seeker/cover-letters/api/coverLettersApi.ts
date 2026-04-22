@@ -35,6 +35,18 @@ export interface DefaultCoverTemplateResponse {
     default_clt_id: number | null;
 }
 
+export interface CanCreateCoverLetterResponse {
+    success: boolean;
+    allowed: boolean;
+    message: string;
+    featureType?: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply';
+    usageStats?: {
+        resume: { used: number; limit: number };
+        cover_letter: { used: number; limit: number };
+        startDate: string;
+    };
+}
+
 export const coverLettersApi = {
     // Templates
     fetchTemplates: async () => {
@@ -76,6 +88,15 @@ export const coverLettersApi = {
     },
 
     // Cover Letters
+    canCreateCoverLetter: async (token: string) => {
+        return await axios.get<CanCreateCoverLetterResponse>(
+            `${API_URL}/cover-letters/can-create`,
+            {
+                headers: { Authorization: `Bearer ${token}` },
+            }
+        );
+    },
+
     generateCoverLetter: async (dto: GenerateCoverLetterDto) => {
         return await axios.post(`${API_URL}/cover-letters/generate`, dto, {
             timeout: 35000, // 35-second timeout

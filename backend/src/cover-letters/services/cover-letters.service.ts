@@ -9,6 +9,8 @@ import { TemplateRendererService } from './template-renderer.service';
 import { DownloadService } from './download.service';
 import { GenerateCoverLetterDto } from '../dto/generate-cover-letter.dto';
 import { UpdateCoverLetterDto } from '../dto/update-cover-letter.dto';
+import { EmailNotificationService } from '../../email/email-notification.service';
+import { EmailCustomTags } from '../../email/email-custom-tags';
 
 /**
  * Removes date strings like "February 28, 2026" or "28 February 2026"
@@ -43,6 +45,7 @@ export class CoverLettersService {
         private aiOrchestratorService: AiOrchestratorService,
         private templateRendererService: TemplateRendererService,
         private downloadService: DownloadService,
+        private readonly emailNotificationService: EmailNotificationService,
     ) { }
 
     async findExistingCoverLetterForJob(userId: number, jobId: number): Promise<CoverLetter | null> {
@@ -165,6 +168,19 @@ export class CoverLettersService {
             });
 
             await this.coverLetterRepo.save(coverLetter);
+
+            await this.emailNotificationService.sendToUserByTag({
+                userId,
+                customTag: EmailCustomTags.STUDENT_COVER_LETTER_GENERATED,
+                role: 'STUDENT',
+                variables: {
+                    job_title: dto.job_title || '',
+                    company_name: dto.company_name || '',
+                },
+                eventName: 'cover_letter_generated',
+                entityId: `${coverLetter.id}`,
+                featureFlagKey: 'EMAIL_FEATURE_RESUME_TOOLS_ENABLED',
+            });
 
             this.logger.log(`Successfully generated cover letter ${coverLetter.id}`);
             return coverLetter;

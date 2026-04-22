@@ -1,22 +1,24 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
-import { InjectRepository } from '@nestjs/typeorm';
 import { createHash } from 'crypto';
 import type { Queue } from 'bull';
-import { Repository } from 'typeorm';
 import { EMAIL_CONFIG_KEYS, EMAIL_QUEUE_JOB_NAME, EMAIL_QUEUE_NAME } from './email.constants';
-import { EmailLog } from './entities/email-log.entity';
-import { QueueEmailResult, QueueTemplatedEmailPayload } from './email.types';
+import {
+  QueueEmailResult,
+  QueueTemplatedEmailPayload,
+  TemplatedEmailDeliveryPayload,
+} from './email.types';
 import { EmailDeliveryService } from './email-delivery.service';
 import { EmailConfigService } from './email-config.service';
+
+const INLINE_IDEMPOTENCY_TTL_MS = 10 * 60_000;
 
 @Injectable()
 export class EmailQueueService {
   private readonly logger = new Logger(EmailQueueService.name);
+  private readonly inlineSeenIdempotency = new Map<string, number>();
 
   constructor(
-    @InjectRepository(EmailLog)
-    private readonly emailLogRepo: Repository<EmailLog>,
     @Optional()
     @InjectQueue(EMAIL_QUEUE_NAME)
     private readonly emailQueue?: Queue,
@@ -42,34 +44,16 @@ export class EmailQueueService {
         payload.entityId,
       );
 
-    const log = this.emailLogRepo.create({
-      idempotency_key: idempotencyKey,
-      template_custom_tag: payload.customTag,
-      template_role: payload.templateRole,
-      target_user_id: payload.targetUserId ?? null,
-      recipient_email: recipientEmail,
-      event_name: payload.eventName || null,
-      entity_id: payload.entityId || null,
-      status: 'pending',
-      attempts: 0,
-      variables_json: payload.variables || {},
-    });
-
-    let saved: EmailLog;
-
-    try {
-      saved = await this.emailLogRepo.save(log);
-    } catch (error: any) {
-      if (error?.code === '23505') {
-        return {
-          queued: false,
-          duplicate: true,
-          reason: 'Duplicate idempotency key',
-          idempotencyKey,
-        };
-      }
-      throw error;
-    }
+    const deliveryPayload: TemplatedEmailDeliveryPayload = {
+      customTag: payload.customTag,
+      templateRole: payload.templateRole,
+      recipientEmail,
+      targetUserId: payload.targetUserId ?? null,
+      variables: payload.variables || {},
+      eventName: payload.eventName || null,
+      entityId: payload.entityId || null,
+      idempotencyKey,
+    };
 
     const queueEnabled = await this.emailConfigService?.getBoolean(
       EMAIL_CONFIG_KEYS.queueEnabled,
@@ -77,34 +61,56 @@ export class EmailQueueService {
     );
 
     if (queueEnabled && this.emailQueue) {
-      await this.emailQueue.add(
-        EMAIL_QUEUE_JOB_NAME,
-        { logId: saved.id },
-        {
-          jobId: idempotencyKey,
-          attempts: 3,
-          backoff: {
-            type: 'exponential',
-            delay: 2000,
+      try {
+        await this.emailQueue.add(
+          EMAIL_QUEUE_JOB_NAME,
+          deliveryPayload,
+          {
+            jobId: idempotencyKey,
+            attempts: 3,
+            backoff: {
+              type: 'exponential',
+              delay: 2000,
+            },
+            removeOnComplete: true,
+            removeOnFail: false,
           },
-          removeOnComplete: true,
-          removeOnFail: false,
-        },
-      );
+        );
+      } catch (error) {
+        if (this.isDuplicateQueueJobError(error)) {
+          return {
+            queued: false,
+            duplicate: true,
+            reason: 'Duplicate idempotency key',
+            idempotencyKey,
+          };
+        }
+        throw error;
+      }
 
       return {
         queued: true,
         idempotencyKey,
-        logId: saved.id,
       };
     }
 
+    this.pruneInlineIdempotencyCache();
+    if (this.inlineSeenIdempotency.has(idempotencyKey)) {
+      return {
+        queued: false,
+        duplicate: true,
+        reason: 'Duplicate idempotency key',
+        idempotencyKey,
+      };
+    }
+    this.inlineSeenIdempotency.set(idempotencyKey, Date.now() + INLINE_IDEMPOTENCY_TTL_MS);
+
     setImmediate(() => {
       this.emailDeliveryService
-        ?.processLog(saved.id)
+        ?.processTemplatedEmail(deliveryPayload)
         .catch((error) => {
           this.logger.error(
-            `Inline email processing failed for log ${saved.id}: ${error?.message || error}`,
+            `Inline email processing failed for ${payload.customTag} to ${recipientEmail}: ${error?.message || error}`,
           );
         });
     });
@@ -112,7 +118,6 @@ export class EmailQueueService {
     return {
       queued: true,
       idempotencyKey,
-      logId: saved.id,
     };
   }
 
@@ -133,5 +138,19 @@ export class EmailQueueService {
     if (!normalized) return null;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) return null;
     return normalized;
+  }
+
+  private isDuplicateQueueJobError(error: any): boolean {
+    const message = String(error?.message || '').toLowerCase();
+    return message.includes('job') && message.includes('exists');
+  }
+
+  private pruneInlineIdempotencyCache(): void {
+    const now = Date.now();
+    for (const [key, expiresAt] of this.inlineSeenIdempotency.entries()) {
+      if (expiresAt <= now) {
+        this.inlineSeenIdempotency.delete(key);
+      }
+    }
   }
 }

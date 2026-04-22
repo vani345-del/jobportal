@@ -27,6 +27,8 @@ import { TemplateRendererService, ResumeRenderData } from './template-renderer.s
 import { DownloadService } from './download.service';
 import { CompletenessService } from './completeness.service';
 import { User } from '../../users/entities/user.entity';
+import { EmailNotificationService } from '../../email/email-notification.service';
+import { EmailCustomTags } from '../../email/email-custom-tags';
 
 @Injectable()
 export class ResumeBuilderService {
@@ -61,6 +63,7 @@ export class ResumeBuilderService {
         private templateRendererService: TemplateRendererService,
         private downloadService: DownloadService,
         private completenessService: CompletenessService,
+        private readonly emailNotificationService: EmailNotificationService,
     ) { }
 
     private isSystemGeneratedResume(resume: Resume): boolean {
@@ -74,6 +77,17 @@ export class ResumeBuilderService {
     }
 
     private shouldExposeResumeInSelector(resume: Resume): boolean {
+        // Show uploaded resumes (is_manual=true) regardless of status
+        // because they are complete files uploaded by the user
+        if (resume.is_manual) {
+            return true;
+        }
+
+        // For builder resumes, only show completed ones
+        if (resume.status !== 'completed') {
+            return false;
+        }
+
         if (!this.isSystemGeneratedResume(resume)) {
             return true;
         }
@@ -114,6 +128,8 @@ export class ResumeBuilderService {
         const newResume = Array.isArray(savedResume) ? savedResume[0] : savedResume;
 
         this.logger.log(`Created empty resume ${newResume.id} for user ${userId} with template ${dto.template_id}`);
+
+        // Email notification removed - will be sent when resume is completed (downloaded)
 
         return newResume;
     }
@@ -215,12 +231,32 @@ export class ResumeBuilderService {
     }
 
     /**
-     * Update resume status (e.g. 'draft' -> 'downloaded')
+     * Update resume status (e.g. 'draft' -> 'completed')
+     * Sends email notification when status becomes 'completed'
      */
     async updateResumeStatus(userId: number, resumeId: number, status: string): Promise<void> {
         const resume = await this.getResumeById(userId, resumeId);
+        const previousStatus = resume.status;
         resume.status = status;
         await this.resumeRepo.save(resume);
+
+        // Send email notification when resume is completed (downloaded)
+        if (status === 'completed' && previousStatus !== 'completed') {
+            this.logger.log(`Resume ${resumeId} completed for user ${userId}, sending email notification`);
+            
+            await this.emailNotificationService.sendToUserByTag({
+                userId,
+                customTag: EmailCustomTags.STUDENT_RESUME_GENERATED,
+                role: 'STUDENT',
+                variables: {
+                    name: resume.user?.first_name || resume.user?.email || 'User',
+                    resume_headline: resume.headline || 'Your Resume',
+                },
+                eventName: 'resume_completed',
+                entityId: `${resumeId}`,
+                featureFlagKey: 'EMAIL_FEATURE_RESUME_TOOLS_ENABLED',
+            });
+        }
     }
 
     /**

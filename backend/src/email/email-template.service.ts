@@ -31,6 +31,7 @@ export class EmailTemplateService {
   private metadata: TemplateMetadata | null = null;
   private readonly metadataTtlMs = 5 * 60_000;
   private readonly cache = new Map<string, TemplateCacheRecord>();
+  private readonly roleIdCache = new Map<string, number | null>();
 
   constructor(
     private readonly dataSource: DataSource,
@@ -43,6 +44,7 @@ export class EmailTemplateService {
   ): Promise<ResolvedEmailTemplate | null> {
     const normalizedTag = String(customTag || '').trim();
     const normalizedRole = String(role || '').trim().toUpperCase();
+    const normalizedRoleId = await this.resolveRoleId(normalizedRole);
     if (!normalizedTag) {
       return null;
     }
@@ -64,8 +66,10 @@ export class EmailTemplateService {
       : `COALESCE(t.template_name, 'CareerPanda Update')`;
 
     const selectTemplateRole = metadata.templateColumns.has('template_role')
-      ? `t.template_role`
+      ? `t.template_role::text`
       : `NULL::varchar`;
+
+    const templateRoleTextExpr = `COALESCE(NULLIF(TRIM(t.template_role::text), ''), '')`;
 
     const params: unknown[] = [];
     const pushParam = (value: unknown): string => {
@@ -89,9 +93,12 @@ export class EmailTemplateService {
     }
 
     if (metadata.templateColumns.has('template_role')) {
-      whereParts.push(
-        `(UPPER(COALESCE(t.template_role, '')) = ${pushParam(normalizedRole)} OR t.template_role IS NULL OR TRIM(t.template_role) = '')`,
-      );
+      const roleConditions: string[] = [];
+      if (normalizedRoleId !== null) {
+        roleConditions.push(`${templateRoleTextExpr} = ${pushParam(String(normalizedRoleId))}`);
+      }
+      roleConditions.push(`UPPER(${templateRoleTextExpr}) = ${pushParam(normalizedRole)}`);
+      whereParts.push(`((${roleConditions.join(' OR ')}) OR ${templateRoleTextExpr} = '')`);
     }
 
     if (metadata.hasTemplateTypeTable && metadata.templateTypeColumns.has('status')) {
@@ -100,10 +107,15 @@ export class EmailTemplateService {
 
     const orderParts: string[] = [];
     if (metadata.templateColumns.has('template_role')) {
+      const roleRankingClauses: string[] = [];
+      if (normalizedRoleId !== null) {
+        roleRankingClauses.push(`WHEN ${templateRoleTextExpr} = ${pushParam(String(normalizedRoleId))} THEN 0`);
+      }
+      roleRankingClauses.push(`WHEN UPPER(${templateRoleTextExpr}) = ${pushParam(normalizedRole)} THEN 0`);
       orderParts.push(
         `CASE
-          WHEN UPPER(COALESCE(t.template_role, '')) = ${pushParam(normalizedRole)} THEN 0
-          WHEN t.template_role IS NULL OR TRIM(t.template_role) = '' THEN 1
+          ${roleRankingClauses.join('\n          ')}
+          WHEN ${templateRoleTextExpr} = '' THEN 1
           ELSE 2
         END`,
       );
@@ -170,6 +182,62 @@ export class EmailTemplateService {
     return resolved;
   }
 
+  private async resolveRoleId(normalizedRole: string): Promise<number | null> {
+    if (!normalizedRole) {
+      return null;
+    }
+
+    if (this.roleIdCache.has(normalizedRole)) {
+      return this.roleIdCache.get(normalizedRole) ?? null;
+    }
+
+    let candidates: string[] = [];
+
+    switch (normalizedRole) {
+      case 'ADMIN':
+        candidates = ['admin'];
+        break;
+      case 'STUDENT':
+        candidates = ['job seeker', 'student'];
+        break;
+      case 'AUTHOR':
+        candidates = ['author'];
+        break;
+      case 'CONSULTANT':
+        candidates = ['consultant'];
+        break;
+      case 'AGENT':
+        candidates = ['agent'];
+        break;
+      default:
+        candidates = [normalizedRole.toLowerCase()];
+        break;
+    }
+
+    try {
+      const placeholders = candidates.map((_, idx) => `$${idx + 1}`).join(', ');
+      const preferred = candidates[0];
+
+      const rows: Array<{ id: number }> = await this.dataSource.query(
+        `
+        SELECT id
+        FROM md.roles
+        WHERE LOWER(name) IN (${placeholders})
+        ORDER BY CASE WHEN LOWER(name) = $${candidates.length + 1} THEN 0 ELSE 1 END
+        LIMIT 1
+        `,
+        [...candidates, preferred],
+      );
+
+      const roleId = rows.length ? Number(rows[0].id) : null;
+      this.roleIdCache.set(normalizedRole, roleId);
+      return roleId;
+    } catch {
+      this.roleIdCache.set(normalizedRole, null);
+      return null;
+    }
+  }
+
   private async getMetadata(): Promise<TemplateMetadata> {
     if (this.metadata && this.metadata.loadedAt + this.metadataTtlMs > Date.now()) {
       return this.metadata;
@@ -212,5 +280,6 @@ export class EmailTemplateService {
   clearCache(): void {
     this.cache.clear();
     this.metadata = null;
+    this.roleIdCache.clear();
   }
 }

@@ -115,7 +115,10 @@ export class User {
     @Column({ type: 'varchar', length: 30, default: 'not_connected' })
     stripe_account_status: string;
 
-    @CreateDateColumn()
+    @CreateDateColumn({ 
+        type: 'timestamp',
+        default: () => "CURRENT_TIMESTAMP"
+    })
     created_at: Date;
 
     @ManyToOne(() => Role, (role) => role.users)

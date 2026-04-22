@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import UpgradeModal from '../../../components/modals/UpgradeModal';
 import axios from 'axios';
 import { TemplateCard } from './components/TemplateCard';
 import { coverLettersApi } from './api/coverLettersApi';
@@ -175,6 +176,9 @@ export const TemplateSelection: React.FC = () => {
     const [isSavingDefault, setIsSavingDefault] = useState(false);
     const [localSelectedTemplateId, setLocalSelectedTemplateId] = useState<number | null>(null);
     const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const [usageStats, setUsageStats] = useState<any>(null);
+    const [isCheckingSubscription, setIsCheckingSubscription] = useState(false);
 
     const showToast = (type: 'success' | 'error', message: string) => {
         setToast({ type, message });
@@ -357,15 +361,49 @@ export const TemplateSelection: React.FC = () => {
         }
     };
 
-    const handleTemplateSelect = (templateId: number) => {
-        dispatch(selectTemplate(templateId));
-        navigate('/cover-letters/resumes');
+    const handleTemplateSelect = async (templateId: number) => {
+        setIsCheckingSubscription(true);
+        
+        try {
+            const token = await getToken();
+            if (!token) {
+                showToast('error', 'Authentication required. Please sign in again.');
+                setIsCheckingSubscription(false);
+                return;
+            }
+
+            // Check subscription before proceeding
+            const response = await coverLettersApi.canCreateCoverLetter(token);
+            
+            if (!response.data.allowed) {
+                // Show upgrade modal with usage stats
+                setUsageStats(response.data.usageStats || null);
+                setShowUpgradeModal(true);
+                setIsCheckingSubscription(false);
+                return;
+            }
+
+            // Subscription check passed, proceed with template selection
+            dispatch(selectTemplate(templateId));
+            navigate('/cover-letters/resumes');
+        } catch (error: any) {
+            console.error('Subscription check error:', error);
+            
+            // Check if it's a limit error (402 Payment Required)
+            if (error.response?.status === 402 || error.response?.data?.usageStats) {
+                setUsageStats(error.response?.data?.usageStats || null);
+                setShowUpgradeModal(true);
+            } else {
+                showToast('error', 'Failed to check subscription. Please try again.');
+            }
+        } finally {
+            setIsCheckingSubscription(false);
+        }
     };
 
-    const handleUseDefaultAndContinue = () => {
+    const handleUseDefaultAndContinue = async () => {
         if (!defaultTemplateId) return;
-        dispatch(selectTemplate(defaultTemplateId));
-        navigate('/cover-letters/resumes');
+        await handleTemplateSelect(defaultTemplateId);
     };
 
     const defaultTemplateName = useMemo(() => {
@@ -377,12 +415,12 @@ export const TemplateSelection: React.FC = () => {
 
     if (isDefaultPickerMode) {
         return (
-            <div className="min-h-screen bg-black/45 flex items-center justify-center p-4">
-                <div className="w-full max-w-400 max-h-[92vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-gray-200 flex flex-col">
+            <div className="min-h-screen bg-black/45 flex items-center justify-center p-1 sm:p-3">
+                <div className="w-full max-w-[1600px] max-h-[98vh] sm:max-h-[94vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-gray-200 flex flex-col">
                     <div className="border-b border-gray-200 bg-white">
-                        <div className="max-w-360 xl:max-w-400 2xl:max-w-480 mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-start justify-between">
+                        <div className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-start justify-between">
                             <div className="flex items-start gap-4 flex-1 min-w-0">
-                                <div className="w-12 h-12 shrink-0 flex items-center justify-center relative">
+                                <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center relative">
                                     <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772427712/resume_14678722_1_tuv7qa.png" alt="Cover Letter Icon" className="w-full h-full object-contain" />
                                 </div>
                                 <div>
@@ -401,7 +439,7 @@ export const TemplateSelection: React.FC = () => {
                         </div>
                     </div>
 
-                    <main className="w-full px-4 sm:px-6 lg:px-8 py-4 flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:py-6">
+                    <main className="w-full px-4 sm:px-6 lg:px-8 py-3 flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:py-4">
                         {isInitialPageLoading && (
                             <div className="flex items-center justify-center py-12">
                                 <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
@@ -651,6 +689,15 @@ export const TemplateSelection: React.FC = () => {
                             background: transparent;
                         }
                     `}</style>
+
+                    {showUpgradeModal && (
+                        <UpgradeModal
+                            isOpen={showUpgradeModal}
+                            onClose={() => setShowUpgradeModal(false)}
+                            usageStats={usageStats}
+                            featureType="cover_letter"
+                        />
+                    )}
                 </div>
             </div>
         );
@@ -658,18 +705,18 @@ export const TemplateSelection: React.FC = () => {
 
     if (isContextPopupMode) {
         return (
-            <div className="min-h-screen bg-black/45 flex items-center justify-center p-4">
-                <div className="w-full max-w-400 max-h-[92vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-gray-200 flex flex-col">
+            <div className="min-h-screen bg-black/45 flex items-center justify-center p-1 sm:p-3">
+                <div className="w-full max-w-[1600px] max-h-[98vh] sm:max-h-[94vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-gray-200 flex flex-col">
                     <div className="border-b border-gray-200 bg-white">
-                        <div className="max-w-360 xl:max-w-400 2xl:max-w-480 mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-start justify-between">
+                        <div className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-start justify-between">
                             <div className="flex items-start gap-4 flex-1 min-w-0">
-                                <div className="w-12 h-12 shrink-0 flex items-center justify-center relative">
+                                <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center relative">
                                     <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1772427712/resume_14678722_1_tuv7qa.png" alt="Cover Letter Icon" className="w-full h-full object-contain" />
                                 </div>
                                 <div>
-                                    <h1 className="text-2xl md:text-3xl font-bold text-gray-900 m-0">Set Default Cover Letter Template</h1>
+                                    <h1 className="text-2xl md:text-3xl font-bold text-gray-900 m-0">Choose a Cover Letter Template</h1>
                                     <p className="text-sm text-gray-500 mt-1">
-                                        Choose one template to become your default for one-click cover letter generation.
+                                        Select a template to create your professional cover letter.
                                     </p>
                                 </div>
                             </div>
@@ -682,7 +729,7 @@ export const TemplateSelection: React.FC = () => {
                         </div>
                     </div>
 
-                    <main className="w-full px-4 sm:px-6 lg:px-8 py-4 flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:py-6">
+                    <main className="w-full px-4 sm:px-6 lg:px-8 py-3 flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:py-4">
                         {isInitialPageLoading && (
                             <div className="flex items-center justify-center py-12">
                                 <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#10B981] border-t-transparent"></div>
@@ -777,13 +824,13 @@ export const TemplateSelection: React.FC = () => {
                                         </button>
                                         <button
                                             onClick={() => selectedTemplateForContextPicker && handleTemplateSelect(selectedTemplateForContextPicker.id)}
-                                            disabled={!selectedTemplateForContextPicker}
-                                            className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${selectedTemplateForContextPicker
+                                            disabled={!selectedTemplateForContextPicker || isCheckingSubscription}
+                                            className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${selectedTemplateForContextPicker && !isCheckingSubscription
                                                 ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
                                                 : 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
                                                 }`}
                                         >
-                                            Continue
+                                            {isCheckingSubscription ? 'Checking...' : 'Continue'}
                                         </button>
                                     </div>
                                 </div>
@@ -834,13 +881,13 @@ export const TemplateSelection: React.FC = () => {
                                 </button>
                                 <button
                                     onClick={() => selectedTemplateForContextPicker && handleTemplateSelect(selectedTemplateForContextPicker.id)}
-                                    disabled={!selectedTemplateForContextPicker}
-                                    className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${selectedTemplateForContextPicker
+                                    disabled={!selectedTemplateForContextPicker || isCheckingSubscription}
+                                    className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${selectedTemplateForContextPicker && !isCheckingSubscription
                                         ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
                                         : 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
                                         }`}
                                 >
-                                    Continue
+                                    {isCheckingSubscription ? 'Checking...' : 'Continue'}
                                 </button>
                             </div>
                         )}
@@ -955,6 +1002,15 @@ export const TemplateSelection: React.FC = () => {
                             background: transparent;
                         }
                     `}</style>
+
+                    {showUpgradeModal && (
+                        <UpgradeModal
+                            isOpen={showUpgradeModal}
+                            onClose={() => setShowUpgradeModal(false)}
+                            usageStats={usageStats}
+                            featureType="cover_letter"
+                        />
+                    )}
                 </div>
             </div>
         );
@@ -968,6 +1024,15 @@ export const TemplateSelection: React.FC = () => {
                     <div className={`mb-6 rounded-lg px-4 py-3 text-sm font-semibold ${toast.type === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
                         {toast.message}
                     </div>
+                )}
+
+                {showUpgradeModal && (
+                    <UpgradeModal
+                        isOpen={showUpgradeModal}
+                        onClose={() => setShowUpgradeModal(false)}
+                        usageStats={usageStats}
+                        featureType="cover_letter"
+                    />
                 )}
 
                 <div className="mb-8 text-center">

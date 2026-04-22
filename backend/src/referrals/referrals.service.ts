@@ -10,6 +10,8 @@ import { Referral, ReferralStatus, ReferralStatusLabel } from '../users/entities
 import { User } from '../users/entities/user.entity';
 import { NotificationService } from '../notifications/notification.service';
 import { NotificationTypeId } from '../notifications/entities/notification.entity';
+import { EmailNotificationService } from '../email/email-notification.service';
+import { EmailCustomTags } from '../email/email-custom-tags';
 import {
     ReferralRequest,
     ReferralRequestStatus,
@@ -37,6 +39,7 @@ export class ReferralsService {
         @InjectRepository(ReferralRequest)
         private referralRequestRepo: Repository<ReferralRequest>,
         private readonly notificationService: NotificationService,
+        private readonly emailNotificationService: EmailNotificationService,
     ) {}
 
     private normalizeNullableString(value: unknown): string | null {
@@ -64,6 +67,9 @@ export class ReferralsService {
         }
         if (normalized === ReferralRequestStatus.SHORTLISTED) {
             return ReferralRequestStatus.SHORTLISTED;
+        }
+        if (normalized === ReferralRequestStatus.PLACED) {
+            return ReferralRequestStatus.PLACED;
         }
         if (normalized === ReferralRequestStatus.REJECTED) {
             return ReferralRequestStatus.REJECTED;
@@ -112,6 +118,12 @@ export class ReferralsService {
             handled_by: request.handled_by,
             expected_salary:
                 request.expected_salary != null ? Number(request.expected_salary) : null,
+            commission_percentage:
+                request.commission_percentage != null ? Number(request.commission_percentage) : null,
+            commission_amount:
+                request.commission_amount != null ? Number(request.commission_amount) : null,
+            rejection_reason: request.rejection_reason,
+            referral_attempt_number: request.referral_attempt_number || 1,
             status: this.normalizeStatus(request.status),
             created_at: request.created_at,
             updated_at: request.updated_at,
@@ -134,14 +146,17 @@ export class ReferralsService {
             return true;
         }
 
-        if (currentStatus === ReferralRequestStatus.REJECTED) {
+        // Rejected and Placed are terminal states
+        if (currentStatus === ReferralRequestStatus.REJECTED || currentStatus === ReferralRequestStatus.PLACED) {
             return false;
         }
 
+        // From Shortlisted, can only go to Placed or Rejected
         if (currentStatus === ReferralRequestStatus.SHORTLISTED) {
-            return nextStatus === ReferralRequestStatus.REJECTED;
+            return nextStatus === ReferralRequestStatus.PLACED || nextStatus === ReferralRequestStatus.REJECTED;
         }
 
+        // From Eligible, can go to Shortlisted or Rejected
         if (currentStatus === ReferralRequestStatus.ELIGIBLE) {
             return (
                 nextStatus === ReferralRequestStatus.SHORTLISTED ||
@@ -149,6 +164,7 @@ export class ReferralsService {
             );
         }
 
+        // From Pending, can go to Eligible, Shortlisted, or Rejected
         return (
             nextStatus === ReferralRequestStatus.ELIGIBLE ||
             nextStatus === ReferralRequestStatus.SHORTLISTED ||
@@ -199,6 +215,19 @@ export class ReferralsService {
                     }),
                 ),
             );
+
+            await this.emailNotificationService.sendToAdminsByTag({
+                customTag: EmailCustomTags.ADMIN_REFERRAL_REQUEST_SUBMITTED,
+                role: 'ADMIN',
+                variables: {
+                    candidate_name: candidateName,
+                    requested_role: requestedRole,
+                    sender_email: sender.email || '',
+                },
+                eventName: 'referral_request_submitted',
+                entityId: `${(request as any).id || ''}`,
+                featureFlagKey: 'EMAIL_FEATURE_REFERRALS_ENABLED',
+            });
         } catch (error) {
             this.logger.error(
                 'Failed to notify admins about referral request submission',
@@ -332,6 +361,18 @@ export class ReferralsService {
         const savedRequest = await this.referralRequestRepo.save(payload);
         await this.notifyAdminsReferralRequestSubmitted(savedRequest, user);
 
+        await this.emailNotificationService.sendToUserByTag({
+            userId: user.id,
+            customTag: EmailCustomTags.STUDENT_REFERRAL_REQUEST_RECEIVED,
+            role: 'STUDENT',
+            variables: {
+                requested_role: savedRequest.appling_position || '',
+            },
+            eventName: 'referral_request_submitted',
+            entityId: `${savedRequest.id}`,
+            featureFlagKey: 'EMAIL_FEATURE_REFERRALS_ENABLED',
+        });
+
         return {
             success: true,
             message: 'Referral request submitted successfully.',
@@ -440,8 +481,24 @@ export class ReferralsService {
 
         if (dto.is_placed !== undefined) {
             request.is_placed = dto.is_placed;
-        } else if (nextStatus === ReferralRequestStatus.SHORTLISTED) {
+        } else if (nextStatus === ReferralRequestStatus.PLACED) {
             request.is_placed = true;
+        }
+
+        if (dto.commission_percentage !== undefined) {
+            request.commission_percentage = this.toNullableNumericString(dto.commission_percentage);
+        }
+
+        if (dto.commission_amount !== undefined) {
+            request.commission_amount = this.toNullableNumericString(dto.commission_amount);
+        }
+
+        if (dto.rejection_reason !== undefined) {
+            request.rejection_reason = this.normalizeNullableString(dto.rejection_reason);
+        }
+
+        if (dto.referral_attempt_number !== undefined) {
+            request.referral_attempt_number = dto.referral_attempt_number;
         }
 
         request.handled_by =
@@ -453,6 +510,52 @@ export class ReferralsService {
         return {
             success: true,
             message: 'Referral request updated successfully.',
+            data: this.mapReferralRequestRecord(savedRequest),
+        };
+    }
+
+    async retryReferralRequest(
+        id: number,
+        handledBy: string,
+    ) {
+        const request = await this.referralRequestRepo.findOne({
+            where: { id },
+            relations: ['user'],
+        });
+
+        if (!request) {
+            throw new NotFoundException('Referral request not found.');
+        }
+
+        const currentStatus = this.normalizeStatus(request.status);
+
+        // Only allow retry from rejected or placed status
+        if (currentStatus !== ReferralRequestStatus.REJECTED && currentStatus !== ReferralRequestStatus.PLACED) {
+            throw new BadRequestException(
+                'Can only retry referrals that are rejected or placed.',
+            );
+        }
+
+        // Reset to pending and increment attempt number
+        request.status = ReferralRequestStatus.PENDING;
+        request.referral_attempt_number = (request.referral_attempt_number || 1) + 1;
+        
+        // Clear shortlisting and placement details for fresh start
+        request.placed_company = null;
+        request.refered_by = null;
+        request.placed_salary = null;
+        request.is_placed = false;
+        request.commission_percentage = null;
+        request.commission_amount = null;
+        request.rejection_reason = null;
+        
+        request.handled_by = this.normalizeNullableString(handledBy);
+
+        const savedRequest = await this.referralRequestRepo.save(request);
+
+        return {
+            success: true,
+            message: `Referral request reset to pending. This is attempt #${savedRequest.referral_attempt_number}.`,
             data: this.mapReferralRequestRecord(savedRequest),
         };
     }

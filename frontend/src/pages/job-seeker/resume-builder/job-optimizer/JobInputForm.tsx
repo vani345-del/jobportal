@@ -121,6 +121,7 @@ const JobInputForm: React.FC = () => {
     const [touched, setTouched] = useState({ jobTitle: false, jobDescription: false });
     const [localSelectedResumeId, setLocalSelectedResumeId] = useState<number | null>(reduxSelectedResumeId);
     const [activeResumeTab, setActiveResumeTab] = useState<'uploaded' | 'saved'>('saved');
+    const [isManualTabSwitch, setIsManualTabSwitch] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
     const [fileError, setFileError] = useState<string | null>(null);
     const [isHydratingJobContext, setIsHydratingJobContext] = useState(false);
@@ -311,7 +312,7 @@ const JobInputForm: React.FC = () => {
 
     // Initial tab sync only once for preselected resume (prevents tab ping-pong on manual tab clicks).
     useEffect(() => {
-        if (initialTabSyncRef.current || isLoadingResumes || !localSelectedResumeId) return;
+        if (initialTabSyncRef.current || isLoadingResumes || !localSelectedResumeId || isManualTabSwitch) return;
         const selectedResume = resumes.find((r: any) => r.id === localSelectedResumeId);
         if (!selectedResume) return;
 
@@ -320,18 +321,18 @@ const JobInputForm: React.FC = () => {
             setActiveResumeTab(shouldBeTab);
         }
         initialTabSyncRef.current = true;
-    }, [isLoadingResumes, localSelectedResumeId, resumes, activeResumeTab]);
+    }, [isLoadingResumes, localSelectedResumeId, resumes, activeResumeTab, isManualTabSwitch]);
 
     /* ── Auto-select a sensible tab when data loads ── */
     useEffect(() => {
-        if (isLoadingResumes) return;
+        if (isLoadingResumes || isManualTabSwitch) return;
         const hasExplicitSelection = !!localSelectedResumeId && resumes.some((r: any) => r.id === localSelectedResumeId);
         if (hasExplicitSelection) return;
         // Switch to uploaded tab if no saved resumes but has uploaded ones
         if (activeResumeTab !== 'uploaded' && savedResumes.length === 0 && uploadedResumes.length > 0) {
             setActiveResumeTab('uploaded');
         }
-    }, [savedResumes.length, uploadedResumes.length, isLoadingResumes, localSelectedResumeId, resumes, activeResumeTab]);
+    }, [savedResumes.length, uploadedResumes.length, isLoadingResumes, localSelectedResumeId, resumes, activeResumeTab, isManualTabSwitch]);
 
     /* ── Auto-select first visible resume if none selected in current tab ── */
     useEffect(() => {
@@ -633,7 +634,10 @@ const JobInputForm: React.FC = () => {
                                 {!isLoadingResumes && !resumesError && (
                                     <div className="flex gap-2 mb-4 bg-gray-50 rounded-xl p-1.5 border border-gray-100">
                                         <button
-                                            onClick={() => setActiveResumeTab('uploaded')}
+                                            onClick={() => {
+                                                setActiveResumeTab('uploaded');
+                                                setIsManualTabSwitch(true);
+                                            }}
                                             className={`flex-1 text-xs sm:text-sm font-semibold py-2 rounded-lg transition-all ${activeResumeTab === 'uploaded'
                                                 ? 'bg-white text-emerald-700 shadow-sm border border-gray-200'
                                                 : 'text-gray-500 hover:text-gray-700'
@@ -643,7 +647,10 @@ const JobInputForm: React.FC = () => {
                                             <span className="hidden sm:inline">Uploaded Resumes</span>
                                         </button>
                                         <button
-                                            onClick={() => setActiveResumeTab('saved')}
+                                            onClick={() => {
+                                                setActiveResumeTab('saved');
+                                                setIsManualTabSwitch(true);
+                                            }}
                                             className={`flex-1 text-xs sm:text-sm font-semibold py-2 rounded-lg transition-all ${activeResumeTab === 'saved'
                                                 ? 'bg-white text-emerald-700 shadow-sm border border-gray-200'
                                                 : 'text-gray-500 hover:text-gray-700'
@@ -667,7 +674,10 @@ const JobInputForm: React.FC = () => {
                                         </p>
                                         <div className="flex flex-wrap gap-2">
                                             <button
-                                                onClick={() => setActiveResumeTab('uploaded')}
+                                                onClick={() => {
+                                                    setActiveResumeTab('uploaded');
+                                                    setIsManualTabSwitch(true);
+                                                }}
                                                 className="inline-flex items-center gap-2 border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
                                             >
                                                 <Upload size={14} /> Upload Resume

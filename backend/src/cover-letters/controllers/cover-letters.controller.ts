@@ -95,6 +95,54 @@ export class CoverLettersController {
     ) { }
 
     /**
+     * Check if user can create a cover letter (subscription pre-check)
+     * GET /api/cover-letters/can-create
+     */
+    @Get('can-create')
+    async canCreateCoverLetter(@Req() req: any) {
+        try {
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.read');
+            if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+
+            const canCreate = await this.subscriptionsService.canPerformAction(
+                delegation.userId,
+                'cover_letter'
+            );
+
+            if (!canCreate.allowed) {
+                // Get usage stats for the upgrade modal
+                const usageStats = await this.subscriptionsService.getUsageStats(delegation.userId);
+                
+                return {
+                    success: false,
+                    allowed: false,
+                    message: canCreate.message || 'Cover letter limit reached',
+                    featureType: 'cover_letter',
+                    usageStats,
+                };
+            }
+
+            return {
+                success: true,
+                allowed: true,
+                message: 'You can create a cover letter',
+            };
+        } catch (error) {
+            if (error instanceof HttpException) {
+                throw error;
+            }
+            throw new HttpException(
+                {
+                    success: false,
+                    message: 'Failed to check cover letter creation permission',
+                    error: error.message,
+                },
+                HttpStatus.INTERNAL_SERVER_ERROR,
+            );
+        }
+    }
+
+    /**
      * Generate AI cover letter content
      * POST /api/cover-letters/generate
      * Rate limited to 10 requests per hour per user
@@ -107,18 +155,25 @@ export class CoverLettersController {
             const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'coverletter.write');
             if (!delegation) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
 
+            console.log(`[CoverLetters] Checking subscription for user ${delegation.userId}`);
+
             // SUBSCRIPTION CHECK: Can user generate cover letter?
             const canGenerate = await this.subscriptionsService.canPerformAction(
                 delegation.userId,
                 'cover_letter'
             );
 
+            console.log(`[CoverLetters] Subscription check result: allowed=${canGenerate.allowed}, message=${canGenerate.message}`);
+
             if (!canGenerate.allowed) {
+                console.log(`[CoverLetters] BLOCKING user ${delegation.userId} - ${canGenerate.message}`);
                 throw new HttpException(
                     { success: false, message: canGenerate.message || 'Cover letter limit reached' },
                     HttpStatus.PAYMENT_REQUIRED
                 );
             }
+
+            console.log(`[CoverLetters] Subscription check PASSED for user ${delegation.userId}, proceeding with generation`);
 
             const coverLetter = await this.coverLettersService.generateCoverLetter(
                 delegation.userId,

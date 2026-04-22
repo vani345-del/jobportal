@@ -93,6 +93,7 @@ import AdminSelfMarketingAgentDetails from './pages/admin/self-marketing/AdminSe
 import AdminSelfMarketingUserTracking from './pages/admin/self-marketing/AdminSelfMarketingUserTracking'
 import AddService from './pages/admin/services/AddService'
 import ActiveService from './pages/admin/services/ActiveService'
+import AdminCareers from './pages/admin/careers/AdminCareers'
 
 // Consultant pages
 import ConsultantDashboard from './pages/consultant/dashboard/ConsultantDashboard'
@@ -290,6 +291,7 @@ export default function App() {
               <Route path="/admin/finance" element={<ProtectedRoute><AdminGuard><Finance /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/finance/consultant/:userId" element={<ProtectedRoute><AdminGuard><ConsultantFinancialHistory /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/meetings" element={<ProtectedRoute><AdminGuard><AdminMeetings /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/careers" element={<ProtectedRoute><AdminGuard><AdminCareers /></AdminGuard></ProtectedRoute>} />
 
               {/* Consultant Routes — Protected with ConsultantGuard (APPROVED role only) */}
               <Route path="/consultant/profile/dashboard" element={<ProtectedRoute><ConsultantGuard><ConsultantDashboard /></ConsultantGuard></ProtectedRoute>} />

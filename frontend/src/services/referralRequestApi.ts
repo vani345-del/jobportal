@@ -5,6 +5,7 @@ export type ReferralRequestStatus =
   | 'pending'
   | 'eligible'
   | 'shortlisted'
+  | 'placed'
   | 'rejected';
 
 export type CreateReferralRequestPayload = {
@@ -71,6 +72,10 @@ export type AdminReferralRequestRecord = {
   refered_by: string | null;
   handled_by: string | null;
   is_placed: boolean | null;
+  commission_percentage: number | null;
+  commission_amount: number | null;
+  rejection_reason: string | null;
+  referral_attempt_number: number | null;
   status: ReferralRequestStatus;
   created_at: string;
   updated_at: string;
@@ -184,6 +189,56 @@ export async function markAdminReferralRequestShortlisted(
   const response = await axios.patch(
     getApiUrl(endpoint),
     payload,
+    {
+      headers: getAuthHeaders(token),
+    },
+  );
+
+  return response.data;
+}
+
+export async function markAdminReferralRequestPlaced(
+  token: string,
+  id: number,
+  payload: { commission_percentage?: number; commission_amount?: number },
+): Promise<{ success: boolean; message: string; data: AdminReferralRequestRecord }> {
+  const endpoint = API_ENDPOINTS.admin.referralRequestPlaced.replace(':id', String(id));
+  const response = await axios.patch(
+    getApiUrl(endpoint),
+    payload,
+    {
+      headers: getAuthHeaders(token),
+    },
+  );
+
+  return response.data;
+}
+
+export async function markAdminReferralRequestRejected(
+  token: string,
+  id: number,
+  payload: { rejection_reason?: string },
+): Promise<{ success: boolean; message: string; data: AdminReferralRequestRecord }> {
+  const endpoint = API_ENDPOINTS.admin.referralRequestRejected.replace(':id', String(id));
+  const response = await axios.patch(
+    getApiUrl(endpoint),
+    payload,
+    {
+      headers: getAuthHeaders(token),
+    },
+  );
+
+  return response.data;
+}
+
+export async function retryAdminReferralRequest(
+  token: string,
+  id: number,
+): Promise<{ success: boolean; message: string; data: AdminReferralRequestRecord }> {
+  const endpoint = API_ENDPOINTS.admin.referralRequestRetry.replace(':id', String(id));
+  const response = await axios.patch(
+    getApiUrl(endpoint),
+    {},
     {
       headers: getAuthHeaders(token),
     },

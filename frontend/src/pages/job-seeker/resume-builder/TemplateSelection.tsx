@@ -7,6 +7,7 @@ import { useAuth } from '@clerk/clerk-react';
 import TemplateCard from './components/TemplateCard';
 import { useTemplateRenderer } from './hooks/useTemplateRenderer';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import UpgradeModal from '../../../components/modals/UpgradeModal';
 
 import {
     fetchResumeTemplates,
@@ -58,6 +59,16 @@ export const TemplateSelection: React.FC = () => {
     const [filterExp, setFilterExp] = useState('All');
     const [sortType, setSortType] = useState('Trending');
     const [errorModal, setErrorModal] = useState<{ title: string; message: string; type: 'limit' | 'error' } | null>(null);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const [subscriptionData, setSubscriptionData] = useState<{
+        canCreate: boolean;
+        message: string | null;
+        current: number;
+        max: number;
+        planName: string;
+        usageStats?: any;
+    } | null>(null);
+    const [isCheckingSubscription, setIsCheckingSubscription] = useState(false);
 
     useEffect(() => {
         if (isOptimizerMode && (!optimizerResumeId || !optimizerJobContext)) {
@@ -258,14 +269,59 @@ export const TemplateSelection: React.FC = () => {
                 ? err
                 : err?.message || 'Failed to create resume. Please try again.';
 
-            // Check if it's a monthly limit error
-            if (errorMessage.toLowerCase().includes('monthly limit')) {
-                setErrorModal({
-                    title: 'Monthly Limit Reached',
-                    message: errorMessage,
-                    type: 'limit',
-                });
+            // Check if it's a limit error (daily, weekly, or plan period)
+            const isLimitError = errorMessage.toLowerCase().includes('limit') && 
+                                 errorMessage.toLowerCase().includes('reached');
+
+            if (isLimitError) {
+                // Parse the error message to extract limit info
+                // Format: "Daily limit of X reached for resume. Please upgrade your plan."
+                const limitMatch = errorMessage.match(/limit of (\d+) reached/i);
+                const max = limitMatch ? parseInt(limitMatch[1]) : 1;
+
+                // Fetch current usage stats
+                const token = await getToken();
+                if (token) {
+                    try {
+                        const response = await resumeBuilderApi.canCreateResume(token);
+                        if (response.data.success && response.data.data) {
+                            const { usage } = response.data.data;
+                            setSubscriptionData({
+                                canCreate: false,
+                                message: errorMessage,
+                                current: usage?.current || max,
+                                max: usage?.max || max,
+                                planName: usage?.planName || 'free',
+                                usageStats: null, // Legacy format
+                            });
+                            setShowUpgradeModal(true);
+                        } else {
+                            // Fallback if API call fails
+                            setSubscriptionData({
+                                canCreate: false,
+                                message: errorMessage,
+                                current: max,
+                                max: max,
+                                planName: 'free',
+                                usageStats: null,
+                            });
+                            setShowUpgradeModal(true);
+                        }
+                    } catch (apiError) {
+                        // Fallback if API call fails
+                        setSubscriptionData({
+                            canCreate: false,
+                            message: errorMessage,
+                            current: max,
+                            max: max,
+                            planName: 'free',
+                            usageStats: null,
+                        });
+                        setShowUpgradeModal(true);
+                    }
+                }
             } else {
+                // Non-limit errors - show old error modal
                 setErrorModal({
                     title: 'Error Creating Resume',
                     message: errorMessage,
@@ -280,9 +336,64 @@ export const TemplateSelection: React.FC = () => {
     const handleContinue = async () => {
         if (!selectedTemplateId) return;
 
+        // Check subscription limits BEFORE proceeding (optimizer mode only)
         if (isOptimizerMode) {
-            dispatch(setOptimizerSelectedTemplateId(selectedTemplateId));
-            navigate('/resume-builder/job-optimizer/progress');
+            setIsCheckingSubscription(true);
+            try {
+                const token = await getToken();
+                if (!token) {
+                    setIsCheckingSubscription(false);
+                    return;
+                }
+
+                const response = await resumeBuilderApi.canCreateResume(token);
+                
+                // Handle new format (when limit is reached)
+                if (response.data.success === false && !response.data.allowed) {
+                    setSubscriptionData({
+                        canCreate: false,
+                        message: response.data.message || 'You have reached your plan limit.',
+                        current: response.data.usageStats?.resumes?.current || 0,
+                        max: response.data.usageStats?.resumes?.max || 1,
+                        planName: response.data.usageStats?.planName || 'free',
+                        usageStats: response.data.usageStats,
+                    });
+                    setShowUpgradeModal(true);
+                    setIsCheckingSubscription(false);
+                    return;
+                }
+                
+                // Handle legacy format (when allowed) or new format success
+                if (response.data.success && response.data.data) {
+                    const { canCreate, message, usage } = response.data.data;
+                    
+                    if (!canCreate) {
+                        // Show upgrade modal and STOP - do not proceed
+                        setSubscriptionData({
+                            canCreate: false,
+                            message: message || 'You have reached your plan limit.',
+                            current: usage?.current || 0,
+                            max: usage?.max || 1,
+                            planName: usage?.planName || 'free',
+                            usageStats: null, // Legacy format doesn't have usageStats
+                        });
+                        setShowUpgradeModal(true);
+                        setIsCheckingSubscription(false);
+                        return;
+                    }
+                }
+
+                // Only proceed if subscription check passed
+                setIsCheckingSubscription(false);
+                dispatch(setOptimizerSelectedTemplateId(selectedTemplateId));
+                navigate('/resume-builder/job-optimizer/progress');
+            } catch (error) {
+                console.error('Failed to check subscription:', error);
+                setIsCheckingSubscription(false);
+                // Continue anyway if check fails (don't block user)
+                dispatch(setOptimizerSelectedTemplateId(selectedTemplateId));
+                navigate('/resume-builder/job-optimizer/progress');
+            }
             return;
         }
 
@@ -540,11 +651,11 @@ export const TemplateSelection: React.FC = () => {
                                     ) : (
                                         <button
                                             onClick={handleContinue}
-                                            disabled={!selectedTemplateId || isCreating}
-                                            className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
+                                            disabled={!selectedTemplateId || isCreating || isCheckingSubscription}
+                                            className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating && !isCheckingSubscription ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
                                         >
-                                            {isCreating && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
-                                            {isOptimizerMode ? 'Analyze & Tailor' : 'Next'}
+                                            {(isCreating || isCheckingSubscription) && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
+                                            {isCheckingSubscription ? 'Checking...' : (isOptimizerMode ? 'Analyze & Tailor' : 'Next')}
                                         </button>
                                     )}
                                 </div>
@@ -618,11 +729,11 @@ export const TemplateSelection: React.FC = () => {
                             ) : (
                                 <button
                                     onClick={handleContinue}
-                                    disabled={!selectedTemplateId || isCreating}
-                                    className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
+                                    disabled={!selectedTemplateId || isCreating || isCheckingSubscription}
+                                    className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating && !isCheckingSubscription ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
                                 >
-                                    {isCreating && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
-                                    {isOptimizerMode ? 'Analyze & Tailor' : 'Continue'}
+                                    {(isCreating || isCheckingSubscription) && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
+                                    {isCheckingSubscription ? 'Checking...' : (isOptimizerMode ? 'Analyze & Tailor' : 'Continue')}
                                 </button>
                             )}
                         </div>
@@ -663,64 +774,29 @@ export const TemplateSelection: React.FC = () => {
                     </div>
                 )}
 
-                {errorModal && (
+                {errorModal && errorModal.type === 'error' && (
                     <div className="fixed inset-0 z-[1250] bg-black/50 backdrop-blur-[2px] flex items-center justify-center px-4">
-                        <div className={`w-full max-w-md rounded-2xl shadow-2xl border p-6 ${
-                            errorModal.type === 'limit'
-                                ? 'bg-yellow-50 border-yellow-200'
-                                : 'bg-red-50 border-red-200'
-                        }`}>
+                        <div className="w-full max-w-md rounded-2xl shadow-2xl border p-6 bg-red-50 border-red-200">
                             <div className="flex items-start gap-4 mb-4">
-                                <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
-                                    errorModal.type === 'limit'
-                                        ? 'bg-yellow-200'
-                                        : 'bg-red-200'
-                                }`}>
-                                    {errorModal.type === 'limit' ? (
-                                        <svg className="w-6 h-6 text-yellow-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4v2m0 4v2M6.25 9.75h11.5M6.25 14.25h11.5M6.25 18.75h11.5M6 7a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H8a2 2 0 01-2-2V7z" />
-                                        </svg>
-                                    ) : (
-                                        <svg className="w-6 h-6 text-red-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                        </svg>
-                                    )}
+                                <div className="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center bg-red-200">
+                                    <svg className="w-6 h-6 text-red-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
                                 </div>
                                 <div className="flex-1">
-                                    <h3 className={`text-lg font-bold mb-1 ${
-                                        errorModal.type === 'limit'
-                                            ? 'text-yellow-900'
-                                            : 'text-red-900'
-                                    }`}>
+                                    <h3 className="text-lg font-bold mb-1 text-red-900">
                                         {errorModal.title}
                                     </h3>
-                                    <p className={`text-sm leading-relaxed ${
-                                        errorModal.type === 'limit'
-                                            ? 'text-yellow-800'
-                                            : 'text-red-800'
-                                    }`}>
+                                    <p className="text-sm leading-relaxed text-red-800">
                                         {errorModal.message}
                                     </p>
                                 </div>
                             </div>
 
-                            {errorModal.type === 'limit' && (
-                                <div className="mb-4 p-3 rounded-lg bg-yellow-100 border border-yellow-300">
-                                    <p className="text-xs text-yellow-900 font-medium">
-                                        💡 <strong>Tip:</strong> Your monthly resume creation limit has been reached.
-                                        You can still edit existing resumes or upgrade your plan for more creations.
-                                    </p>
-                                </div>
-                            )}
-
                             <div className="flex gap-2">
                                 <button
                                     onClick={() => setErrorModal(null)}
-                                    className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
-                                        errorModal.type === 'limit'
-                                            ? 'bg-yellow-200 text-yellow-900 hover:bg-yellow-300'
-                                            : 'bg-red-200 text-red-900 hover:bg-red-300'
-                                    }`}
+                                    className="flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors bg-red-200 text-red-900 hover:bg-red-300"
                                 >
                                     Got it
                                 </button>
@@ -729,11 +805,7 @@ export const TemplateSelection: React.FC = () => {
                                         setErrorModal(null);
                                         navigate('/resume-builder');
                                     }}
-                                    className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-colors ${
-                                        errorModal.type === 'limit'
-                                            ? 'bg-yellow-600 hover:bg-yellow-700'
-                                            : 'bg-red-600 hover:bg-red-700'
-                                    }`}
+                                    className="flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-colors bg-red-600 hover:bg-red-700"
                                 >
                                     Go Back
                                 </button>
@@ -747,6 +819,18 @@ export const TemplateSelection: React.FC = () => {
                         {toast.message}
                     </div>
                 )}
+
+                {/* Upgrade Modal */}
+                <UpgradeModal
+                    isOpen={showUpgradeModal}
+                    onClose={() => setShowUpgradeModal(false)}
+                    message={subscriptionData?.message || undefined}
+                    current={subscriptionData?.current}
+                    max={subscriptionData?.max}
+                    planName={subscriptionData?.planName}
+                    featureType="resume"
+                    usageStats={subscriptionData?.usageStats}
+                />
 
                 {/* Responsive Styles */}
                 <style>{`

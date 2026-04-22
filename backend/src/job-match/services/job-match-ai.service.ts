@@ -63,19 +63,14 @@ export class JobMatchAiService {
                         content: prompt,
                     },
                 ],
+                temperature: 0.3,
+                max_tokens: 2000,
             };
-
-            if (this.model.includes('gpt-5-nano')) {
-                apiParams.max_completion_tokens = 16384;
-            } else {
-                apiParams.temperature = 0.3;
-                apiParams.max_tokens = 2000;
-            }
 
             const completion = await Promise.race([
                 this.openai.chat.completions.create(apiParams),
                 new Promise<never>((_, reject) =>
-                    setTimeout(() => reject(new Error('AI analysis timeout (45s)')), 45000),
+                    setTimeout(() => reject(new Error('AI analysis timeout (60s)')), 60000),
                 ),
             ]);
 
@@ -89,6 +84,11 @@ export class JobMatchAiService {
             return this.parseAnalysisResponse(responseText);
         } catch (error) {
             this.logger.error(`AI analysis error (attempt ${retryCount + 1}): ${error.message}`);
+            
+            // Log additional error details for debugging
+            if (error.response) {
+                this.logger.error(`OpenAI API Error: ${JSON.stringify(error.response.data)}`);
+            }
 
             if (retryCount < MAX_RETRIES && !error.message.includes('timeout')) {
                 await new Promise(resolve => setTimeout(resolve, 1000 * (retryCount + 1)));

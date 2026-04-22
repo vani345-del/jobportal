@@ -6,6 +6,7 @@ import { UserSubscription, SubscriptionStatus } from '../users/entities/user-sub
 import { ConfigKey } from '../config/entities/config-key.entity';
 import { SubscriptionConfiguration } from '../users/entities/subscription-configuration.entity';
 import { Resume } from '../profile/entities/resume.entity';
+import { AtsRun } from '../profile/entities/ats-run.entity';
 import { CoverLetter } from '../cover-letters/entities/cover-letter.entity';
 import { JobMatchResult } from '../job-match/entities/job-match-result.entity';
 import { Job } from '../my-jobs/entities/job.entity';
@@ -15,6 +16,8 @@ import { Transaction, TransactionType } from '../billing/entities/transaction.en
 import { Between, MoreThanOrEqual } from 'typeorm';
 import { PaymentGatewayFactory } from './payment-gateway.factory';
 import { CommissionService } from '../referrals/commission/commission.service';
+import { EmailNotificationService } from '../email/email-notification.service';
+import { EmailCustomTags } from '../email/email-custom-tags';
 
 @Injectable()
 export class SubscriptionsService {
@@ -29,6 +32,8 @@ export class SubscriptionsService {
         private configRepo: Repository<SubscriptionConfiguration>,
         @InjectRepository(Resume)
         private resumeRepo: Repository<Resume>,
+        @InjectRepository(AtsRun)
+        private atsRunRepo: Repository<AtsRun>,
         @InjectRepository(Referral)
         private referralRepo: Repository<Referral>,
         @InjectRepository(CoverLetter)
@@ -41,6 +46,7 @@ export class SubscriptionsService {
         private transactionRepo: Repository<Transaction>,
         private paymentGatewayFactory: PaymentGatewayFactory,
         private commissionService: CommissionService,
+        private readonly emailNotificationService: EmailNotificationService,
     ) { }
 
     async getPlans() {
@@ -73,74 +79,205 @@ export class SubscriptionsService {
 
     async canPerformAction(userId: number, action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply'): Promise<{ allowed: boolean; message?: string }> {
         const activeSub = await this.getActiveSubscription(userId);
-        if (!activeSub) return { allowed: false, message: 'No active subscription found.' };
+        if (!activeSub) return { allowed: false, message: 'No active subscription found. Please upgrade your plan.' };
+
+        // Check if subscription has expired
+        if (activeSub.end_date && new Date() > new Date(activeSub.end_date)) {
+            return { allowed: false, message: 'Your subscription has expired. Please upgrade your plan.' };
+        }
 
         const config = await this.configRepo.findOne({
-            where: { subscription_id: activeSub.subscription_id }
+            where: { subscription_id: activeSub.subscription_id },
+            relations: ['subscription']
         });
 
         if (!config) return { allowed: true }; // If no config, allow by default (safety fallback)
 
-        const now = new Date();
-        const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-        const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-        const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        // Count usage from subscription start_date (not rolling window)
+        // This ensures limits are tied to the actual subscription period
+        const subscriptionStartDate = new Date(activeSub.start_date);
 
-        let dailyCount = 0;
-        let weeklyCount = 0;
         let monthlyCount = 0;
-
-        let maxDaily = 0;
-        let maxWeekly = 0;
         let maxMonthly = 0;
 
         switch (action) {
             case 'resume':
-                dailyCount = await this.resumeRepo.count({ where: { user_id: userId, created_on: MoreThanOrEqual(oneDayAgo) } });
-                weeklyCount = await this.resumeRepo.count({ where: { user_id: userId, created_on: MoreThanOrEqual(oneWeekAgo) } });
-                monthlyCount = await this.resumeRepo.count({ where: { user_id: userId, created_on: MoreThanOrEqual(oneMonthAgo) } });
-                maxDaily = config.max_resumes_per_day;
-                maxWeekly = config.max_resumes_per_week;
+                // Only count completed resumes that are NOT manually uploaded (is_manual !== true)
+                // This includes user-created resumes and AI-generated resumes
+                monthlyCount = await this.resumeRepo.count({ 
+                    where: { 
+                        user_id: userId, 
+                        created_on: MoreThanOrEqual(subscriptionStartDate),
+                        is_manual: false,
+                        status: 'completed'
+                    } 
+                });
                 maxMonthly = config.max_resumes_per_month;
                 break;
             case 'cover_letter':
-                dailyCount = await this.coverLetterRepo.count({ where: { userId: userId as any, createdOn: MoreThanOrEqual(oneDayAgo) } });
-                weeklyCount = await this.coverLetterRepo.count({ where: { userId: userId as any, createdOn: MoreThanOrEqual(oneWeekAgo) } });
-                monthlyCount = await this.coverLetterRepo.count({ where: { userId: userId as any, createdOn: MoreThanOrEqual(oneMonthAgo) } });
-                maxDaily = config.max_cover_letters_per_day;
-                maxWeekly = config.max_cover_letters_per_week;
+                // Enhanced logging for subscription timing debugging
+                console.log(`[Subscriptions] Cover Letter Limit Check - User: ${userId}`);
+                console.log(`[Subscriptions]   Subscription Start Date: ${subscriptionStartDate.toISOString()}`);
+                console.log(`[Subscriptions]   Subscription ID: ${activeSub.subscription_id}, Plan: ${activeSub.subscription.name}`);
+                
+                // PRODUCTION FIX: Use raw SQL with explicit UTC timezone handling
+                // This ensures consistent timezone comparison regardless of database/app timezone settings
+                const coverLetterQuery = `
+                    SELECT cl.id, cl.created_on, cl.user_id
+                    FROM cp.cover_letters cl
+                    WHERE cl.user_id = $1 
+                    AND cl.created_on AT TIME ZONE 'UTC' >= $2 AT TIME ZONE 'UTC'
+                    ORDER BY cl.created_on ASC
+                `;
+                
+                const coverLetterResults = await this.coverLetterRepo.query(coverLetterQuery, [
+                    userId,
+                    subscriptionStartDate.toISOString()
+                ]);
+                
+                monthlyCount = coverLetterResults.length;
                 maxMonthly = config.max_cover_letters_per_month;
+                
+                console.log(`[Subscriptions]   DEBUG: Found ${coverLetterResults.length} total cover letters for user ${userId}`);
+                
+                // Enhanced debugging: Show all cover letters with their timestamps
+                if (coverLetterResults.length > 0) {
+                    coverLetterResults.forEach((cl: any, index: number) => {
+                        const createdDate = new Date(cl.created_on);
+                        console.log(`[Subscriptions]   Cover Letter ${index + 1}: ID=${cl.id}, Created=${createdDate.toISOString()}, UserId=${cl.user_id}`);
+                    });
+                } else {
+                    console.log(`[Subscriptions]   No cover letters found after subscription start`);
+                }
+                
+                // Additional debugging: Check for timing issues by querying all cover letters
+                const allCoverLettersQuery = `
+                    SELECT cl.id, cl.created_on, cl.user_id
+                    FROM cp.cover_letters cl
+                    WHERE cl.user_id = $1 
+                    ORDER BY cl.created_on ASC
+                `;
+                
+                const allCoverLetters = await this.coverLetterRepo.query(allCoverLettersQuery, [userId]);
+                
+                if (allCoverLetters.length > 0) {
+                    console.log(`[Subscriptions]   DEBUG: Query with startDate filter returned ${coverLetterResults.length} results`);
+                    console.log(`[Subscriptions]   DEBUG: Subscription start date: ${subscriptionStartDate.toISOString()}`);
+                    console.log(`[Subscriptions]   DEBUG: Subscription start date type: ${typeof subscriptionStartDate}`);
+                    
+                    // Check for cover letters created before subscription start (indicates timing bug)
+                    const beforeSubscription = allCoverLetters.filter((cl: any) => 
+                        new Date(cl.created_on) < subscriptionStartDate
+                    );
+                    
+                    if (beforeSubscription.length > 0) {
+                        console.warn(`[Subscriptions]   WARNING: ${beforeSubscription.length} cover letters created BEFORE subscription start!`);
+                        console.warn(`[Subscriptions]   This indicates a subscription timing bug.`);
+                        beforeSubscription.forEach((cl: any, index: number) => {
+                            const createdDate = new Date(cl.created_on);
+                            console.warn(`[Subscriptions]   Before Sub ${index + 1}: ID=${cl.id}, Created=${createdDate.toISOString()}`);
+                        });
+                    }
+                }
+                
+                console.log(`[Subscriptions]   Cover Letters Found: ${monthlyCount}/${maxMonthly}`);
                 break;
             case 'ats':
-                // For ATS, we check how many resumes were scanned
-                dailyCount = await this.resumeRepo.count({ where: { user_id: userId, ats_last_scanned_on: MoreThanOrEqual(oneDayAgo) } });
-                weeklyCount = await this.resumeRepo.count({ where: { user_id: userId, ats_last_scanned_on: MoreThanOrEqual(oneWeekAgo) } });
-                monthlyCount = await this.resumeRepo.count({ where: { user_id: userId, ats_last_scanned_on: MoreThanOrEqual(oneMonthAgo) } });
-                maxDaily = config.max_ats_runs_per_day;
-                maxWeekly = config.max_ats_runs_per_week;
+                // Enhanced logging for subscription timing debugging
+                console.log(`[Subscriptions] ATS Run Limit Check - User: ${userId}`);
+                console.log(`[Subscriptions]   Subscription Start Date: ${subscriptionStartDate.toISOString()}`);
+                console.log(`[Subscriptions]   Subscription ID: ${activeSub.subscription_id}, Plan: ${activeSub.subscription.name}`);
+                
+                // PRODUCTION FIX: Use raw SQL with explicit UTC timezone handling
+                // This ensures consistent timezone comparison regardless of database/app timezone settings
+                const atsRunQuery = `
+                    SELECT ar.id, ar.created_on, ar.user_id
+                    FROM cp.ats_runs ar
+                    WHERE ar.user_id = $1 
+                    AND ar.created_on AT TIME ZONE 'UTC' >= $2 AT TIME ZONE 'UTC'
+                    ORDER BY ar.created_on ASC
+                `;
+                
+                const atsRunResults = await this.atsRunRepo.query(atsRunQuery, [
+                    userId,
+                    subscriptionStartDate.toISOString()
+                ]);
+                
+                monthlyCount = atsRunResults.length;
                 maxMonthly = config.max_ats_runs_per_month;
+                
+                console.log(`[Subscriptions]   DEBUG: Found ${atsRunResults.length} total ATS runs for user ${userId}`);
+                
+                // Enhanced debugging: Show all ATS runs with their timestamps
+                if (atsRunResults.length > 0) {
+                    atsRunResults.forEach((ar: any, index: number) => {
+                        const createdDate = new Date(ar.created_on);
+                        console.log(`[Subscriptions]   ATS Run ${index + 1}: ID=${ar.id}, Created=${createdDate.toISOString()}, UserId=${ar.user_id}`);
+                    });
+                } else {
+                    console.log(`[Subscriptions]   No ATS runs found after subscription start`);
+                }
+                
+                // Additional debugging: Check for timing issues by querying all ATS runs
+                const allAtsRunsQuery = `
+                    SELECT ar.id, ar.created_on, ar.user_id
+                    FROM cp.ats_runs ar
+                    WHERE ar.user_id = $1 
+                    ORDER BY ar.created_on ASC
+                `;
+                
+                const allAtsRuns = await this.atsRunRepo.query(allAtsRunsQuery, [userId]);
+                
+                if (allAtsRuns.length > 0) {
+                    console.log(`[Subscriptions]   DEBUG: Query with startDate filter returned ${atsRunResults.length} results`);
+                    console.log(`[Subscriptions]   DEBUG: Subscription start date: ${subscriptionStartDate.toISOString()}`);
+                    console.log(`[Subscriptions]   DEBUG: Subscription start date type: ${typeof subscriptionStartDate}`);
+                    
+                    // Check for ATS runs created before subscription start (indicates timing bug)
+                    const beforeSubscription = allAtsRuns.filter((ar: any) => 
+                        new Date(ar.created_on) < subscriptionStartDate
+                    );
+                    
+                    if (beforeSubscription.length > 0) {
+                        console.warn(`[Subscriptions]   WARNING: ${beforeSubscription.length} ATS runs created BEFORE subscription start!`);
+                        console.warn(`[Subscriptions]   This indicates a subscription timing bug.`);
+                        beforeSubscription.forEach((ar: any, index: number) => {
+                            const createdDate = new Date(ar.created_on);
+                            console.warn(`[Subscriptions]   Before Sub ${index + 1}: ID=${ar.id}, Created=${createdDate.toISOString()}`);
+                        });
+                    }
+                }
+                
+                console.log(`[Subscriptions]   ATS Runs Found: ${monthlyCount}/${maxMonthly}`);
                 break;
             case 'match':
-                dailyCount = await this.jobMatchRepo.count({ where: { userId: userId as any, createdOn: MoreThanOrEqual(oneDayAgo) } });
-                weeklyCount = await this.jobMatchRepo.count({ where: { userId: userId as any, createdOn: MoreThanOrEqual(oneWeekAgo) } });
-                monthlyCount = await this.jobMatchRepo.count({ where: { userId: userId as any, createdOn: MoreThanOrEqual(oneMonthAgo) } });
-                maxDaily = config.max_job_matches_per_day;
-                maxWeekly = config.max_job_matches_per_week;
+                monthlyCount = await this.jobMatchRepo.count({ 
+                    where: { 
+                        userId: userId, 
+                        createdOn: MoreThanOrEqual(subscriptionStartDate) 
+                    } 
+                });
                 maxMonthly = config.max_job_matches_per_month;
                 break;
             case 'apply':
-                dailyCount = await this.jobRepo.count({ where: { userId: userId as any, createdOn: MoreThanOrEqual(oneDayAgo) } });
-                weeklyCount = await this.jobRepo.count({ where: { userId: userId as any, createdOn: MoreThanOrEqual(oneWeekAgo) } });
-                monthlyCount = await this.jobRepo.count({ where: { userId: userId as any, createdOn: MoreThanOrEqual(oneMonthAgo) } });
-                maxDaily = config.max_job_applies_per_day;
-                maxWeekly = config.max_job_applies_per_week;
+                monthlyCount = await this.jobRepo.count({ 
+                    where: { 
+                        userId: userId, 
+                        createdOn: MoreThanOrEqual(subscriptionStartDate) 
+                    } 
+                });
                 maxMonthly = config.max_job_applies_per_month;
                 break;
         }
 
-        if (maxDaily > 0 && dailyCount >= maxDaily) return { allowed: false, message: `Daily limit of ${maxDaily} reached for ${action}.` };
-        if (maxWeekly > 0 && weeklyCount >= maxWeekly) return { allowed: false, message: `Weekly limit of ${maxWeekly} reached for ${action}.` };
-        if (maxMonthly > 0 && monthlyCount >= maxMonthly) return { allowed: false, message: `Monthly limit of ${maxMonthly} reached for ${action}.` };
+        // Check monthly limit for current subscription period
+        // Only prevent when EXCEEDED (>) the limit, not when reached (>=)
+        if (maxMonthly > 0 && monthlyCount > maxMonthly) {
+            return { 
+                allowed: false, 
+                message: `Monthly limit of ${maxMonthly} exceeded for ${action}. Please upgrade your plan.` 
+            };
+        }
 
         return { allowed: true };
     }
@@ -150,19 +287,62 @@ export class SubscriptionsService {
         if (!activeSub) return null;
 
         const config = await this.configRepo.findOne({
-            where: { subscription_id: activeSub.subscription_id }
+            where: { subscription_id: activeSub.subscription_id },
+            relations: ['subscription']
         });
 
         if (!config) return null;
 
-        const now = new Date();
-        const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        // Count usage from subscription start_date (not rolling window)
+        const subscriptionStartDate = new Date(activeSub.start_date);
 
-        const resumeCount = await this.resumeRepo.count({ where: { user_id: userId, created_on: MoreThanOrEqual(oneMonthAgo) } });
-        const coverLetterCount = await this.coverLetterRepo.count({ where: { userId: userId as any, createdOn: MoreThanOrEqual(oneMonthAgo) } });
-        const atsCount = await this.resumeRepo.count({ where: { user_id: userId, ats_last_scanned_on: MoreThanOrEqual(oneMonthAgo) } });
-        const matchCount = await this.jobMatchRepo.count({ where: { userId: userId as any, createdOn: MoreThanOrEqual(oneMonthAgo) } });
-        const applyCount = await this.jobRepo.count({ where: { userId: userId as any, createdOn: MoreThanOrEqual(oneMonthAgo) } });
+        // Only count completed resumes that are NOT manually uploaded (is_manual !== true)
+        const resumeCount = await this.resumeRepo.count({ 
+            where: { 
+                user_id: userId, 
+                created_on: MoreThanOrEqual(subscriptionStartDate),
+                is_manual: false,
+                status: 'completed'
+            } 
+        });
+        const coverLetterCount = await this.coverLetterRepo.count({ 
+            where: { 
+                userId: userId as any, 
+                createdOn: MoreThanOrEqual(subscriptionStartDate) 
+            } 
+        });
+        
+        // PRODUCTION FIX: Count ATS runs using raw SQL with explicit UTC timezone handling
+        // This ensures consistent timezone comparison regardless of database/app timezone settings
+        const atsRunQuery = `
+            SELECT ar.id, ar.created_on, ar.user_id
+            FROM cp.ats_runs ar
+            WHERE ar.user_id = $1 
+            AND ar.created_on AT TIME ZONE 'UTC' >= $2 AT TIME ZONE 'UTC'
+            ORDER BY ar.created_on ASC
+        `;
+        
+        const atsRunResults = await this.atsRunRepo.query(atsRunQuery, [
+            userId,
+            subscriptionStartDate.toISOString()
+        ]);
+        
+        const atsCount = atsRunResults.length;
+        
+        console.log(`[Subscriptions] getUsageStats - ATS Runs: ${atsCount} for user ${userId} since ${subscriptionStartDate.toISOString()}`);
+        
+        const matchCount = await this.jobMatchRepo.count({ 
+            where: { 
+                userId: userId as any, 
+                createdOn: MoreThanOrEqual(subscriptionStartDate) 
+            } 
+        });
+        const applyCount = await this.jobRepo.count({ 
+            where: { 
+                userId: userId as any, 
+                createdOn: MoreThanOrEqual(subscriptionStartDate) 
+            } 
+        });
 
         return {
             resumes: { current: resumeCount, max: config.max_resumes_per_month },
@@ -171,6 +351,8 @@ export class SubscriptionsService {
             jobMatches: { current: matchCount, max: config.max_job_matches_per_month },
             jobApplies: { current: applyCount, max: config.max_job_applies_per_month },
             planName: activeSub.subscription.name,
+            planDurationDays: activeSub.subscription.duration_days,
+            startDate: activeSub.start_date,
             endDate: activeSub.end_date
         };
     }
@@ -185,8 +367,11 @@ export class SubscriptionsService {
         const diffInMs = now.getTime() - startDate.getTime();
         const diffInDays = Math.max(0, Math.floor(diffInMs / (1000 * 60 * 60 * 24)));
 
-        // Consumed_Price = (Current_Date - Plan_Start_Date) * (Current_Plan_Price / 30)
-        const dailyRate = Number(currentSub.subscription.price) / 30;
+        // Use the current plan's duration_days instead of hardcoded 30
+        const planDurationDays = currentSub.subscription.duration_days || 30;
+        
+        // Consumed_Price = (Current_Date - Plan_Start_Date) * (Current_Plan_Price / Plan_Duration_Days)
+        const dailyRate = Number(currentSub.subscription.price) / planDurationDays;
         const consumedPrice = diffInDays * dailyRate;
 
         // Remaining_Amount = Current_Plan_Price - Consumed_Price
@@ -387,9 +572,9 @@ export class SubscriptionsService {
             const newSub = transactionalManager.create(UserSubscription, {
                 user_id: userId,
                 subscription_id: plan.id,
-                start_date: new Date(),
-                // Paid plans last 30 days
-                end_date: new Date(new Date().getTime() + plan.duration_days * 24 * 60 * 60 * 1000),
+                // start_date will be set automatically by database default (CURRENT_TIMESTAMP)
+                // This ensures perfect sync with cover letter/resume timestamps
+                end_date: new Date(Date.now() + plan.duration_days * 24 * 60 * 60 * 1000),
                 status: SubscriptionStatus.ACTIVE,
                 invoice_url: safeInvoiceUrl,
                 paid_amount: capturedAmount,
@@ -400,7 +585,7 @@ export class SubscriptionsService {
 
             console.log(`[Subscriptions] Activating new subscription: ${plan.name} with invoice_url: ${invoiceUrl || paymentDetails.invoiceUrl || 'NULL'}, referrer_id: ${referrerId}, referral_amount: ${referralAmount}`);
             const result = await transactionalManager.save(UserSubscription, newSub);
-            console.log(`[Subscriptions] Subscription saved with ID: ${result.id}, invoice_url: ${result.invoice_url}`);
+            console.log(`[Subscriptions] Subscription saved with ID: ${result.id}, start_date: ${result.start_date.toISOString()}, invoice_url: ${result.invoice_url}`);
 
             // Create transaction record for the payment (USER pays subscription)
             const existingUserDebitTxn = await transactionalManager.findOne(Transaction, {
@@ -517,21 +702,57 @@ export class SubscriptionsService {
                 });
         }
 
+        try {
+            await this.emailNotificationService.sendToUserByTag({
+                userId,
+                customTag: EmailCustomTags.STUDENT_PLAN_PURCHASED,
+                role: 'STUDENT',
+                variables: {
+                    plan_name: plan.name,
+                    amount: txResult.response?.amount || capturedAmount,
+                },
+                eventName: 'subscription_plan_purchased',
+                entityId: `${txResult.response?.id || plan.id}`,
+                featureFlagKey: 'EMAIL_FEATURE_SUBSCRIPTIONS_ENABLED',
+            });
+
+            await this.emailNotificationService.sendToAdminsByTag({
+                customTag: EmailCustomTags.ADMIN_NEW_USER_REGISTERED,
+                role: 'ADMIN',
+                variables: {
+                    plan_name: plan.name,
+                    purchaser_user_id: userId,
+                    amount: txResult.response?.amount || capturedAmount,
+                },
+                eventName: 'subscription_plan_purchased',
+                entityId: `${txResult.response?.id || plan.id}`,
+                featureFlagKey: 'EMAIL_FEATURE_SUBSCRIPTIONS_ENABLED',
+            });
+        } catch (error) {
+            console.warn(
+                `[Subscriptions] Failed to enqueue subscription emails for user ${userId}: ${
+                    (error as any)?.message || error
+                }`,
+            );
+        }
+
         return txResult.response;
     }
 
     /**
-     * AUTO-ASSIGN 15-DAY TRIAL TO NEW USERS
+     * AUTO-ASSIGN FREE PLAN TO NEW USERS
      * Called during user creation in UsersService.findOrCreateByClerkId()
+     * Always assigns subscription_id = 1 (Free plan)
      */
     async assignTrialSubscription(userId: number): Promise<UserSubscription> {
-        // Get Basic plan for trial (assuming Basic plan has is_trial=true)
-        const trialPlan = await this.subscriptionRepo.findOne({
-            where: { name: 'basic', is_trial: true }
+        // Get Free plan (subscription_id = 1)
+        const freePlan = await this.subscriptionRepo.findOne({
+            where: { id: 1 } // Always use Free plan (subscription_id = 1)
         });
 
-        if (!trialPlan) {
-            throw new NotFoundException('Trial plan (Basic) not found or not configured for trial');
+        if (!freePlan) {
+            console.error('[Subscriptions] CRITICAL: Free plan (id=1) not found in database!');
+            throw new NotFoundException('Free plan (id=1) not found. Please ensure subscription_id=1 exists in md.subscriptions table.');
         }
 
         const user = await this.userSubscriptionRepo.manager.findOne(User, { where: { id: userId } });
@@ -539,27 +760,28 @@ export class SubscriptionsService {
             throw new NotFoundException('User not found');
         }
 
-        // Remove any existing subscriptions to replace with trial
+        // Remove any existing subscriptions to replace with free plan
         const existingSubs = await this.userSubscriptionRepo.find({ where: { user_id: userId } });
         if (existingSubs.length > 0) {
             await this.userSubscriptionRepo.remove(existingSubs);
         }
 
-        const now = new Date();
-        const trialEndDate = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000); // 15 days
+        // Let database set start_date automatically using CURRENT_TIMESTAMP
+        // This ensures perfect sync with cover letter created_on timestamps
+        const freeEndDate = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000); // 365 days (permanent until upgrade)
 
         const userSubscription = this.userSubscriptionRepo.create({
             user: user,
-            subscription: trialPlan,
-            start_date: now,
-            end_date: trialEndDate,
+            subscription: freePlan,
+            // start_date will be set automatically by database default
+            end_date: freeEndDate,
             status: SubscriptionStatus.ACTIVE,
-            trial_active: true,
-            trial_end_date: trialEndDate,
+            trial_active: false, // Free plan is not a trial
+            trial_end_date: null,
         });
 
         const saved = await this.userSubscriptionRepo.save(userSubscription);
-        console.log(`[Subscriptions] 15-day trial assigned to user ${userId}, expires on ${trialEndDate}`);
+        console.log(`[Subscriptions] Free plan (id=${freePlan.id}) assigned to user ${userId}, start: ${saved.start_date.toISOString()}, expires: ${freeEndDate.toISOString()}`);
         return saved;
     }
 

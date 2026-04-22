@@ -482,4 +482,40 @@ export const resumeBuilderApi = {
             { headers: { Authorization: `Bearer ${token}` } }
         );
     },
+
+    // Subscription check
+    canCreateResume: async (token: string) => {
+        return await resumeApi.get<{ 
+            success: boolean;
+            allowed: boolean;
+            message: string;
+            featureType?: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply';
+            usageStats?: {
+                resumes: { current: number; max: number };
+                coverLetters: { current: number; max: number };
+                atsRuns: { current: number; max: number };
+                jobMatches: { current: number; max: number };
+                jobApplies: { current: number; max: number };
+                planName: string;
+                planDurationDays: number;
+                startDate: string;
+                endDate: string;
+            };
+            // Legacy format for backward compatibility
+            data?: {
+                canCreate: boolean;
+                message: string | null;
+                usage: {
+                    current: number;
+                    max: number;
+                    planName: string;
+                    planDurationDays: number;
+                    endDate: string;
+                } | null;
+            }
+        }>(
+            `${API_URL}/resume-builder/can-create-resume`,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+    },
 };

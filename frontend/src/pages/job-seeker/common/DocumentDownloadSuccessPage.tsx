@@ -256,115 +256,181 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
     }
 
     return (
-        <div className="h-screen flex flex-col bg-[#FDFEFF] overflow-hidden">
+        <div className="min-h-screen flex flex-col bg-gray-50">
             <DashboardNavbar />
+            
+            <main className="flex-1 py-8 px-4 sm:px-6 lg:px-8">
+                {/* Back to Dashboard Link */}
+                <div className="max-w-3xl mx-auto mb-8">
+                    <button
+                        onClick={() => navigate('/dashboard')}
+                        className="flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors"
+                    >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                        </svg>
+                        <span className="text-sm font-medium">Back to Dashboard</span>
+                    </button>
+                </div>
 
-            <div className="flex-1 flex flex-col items-center justify-center px-4 py-3">
-                <div className="w-full max-w-xl">
-                    <div className="flex justify-center mb-2">
-                        <div className="w-11 h-11 rounded-full bg-emerald-100 flex items-center justify-center shadow-md shadow-emerald-200/40">
-                            <svg className="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                {/* Main Content Container */}
+                <div className="max-w-3xl mx-auto">
+                    {/* Success Icon */}
+                    <div className="flex justify-center mb-6">
+                        <div className="w-16 h-16 rounded-full bg-emerald-500 flex items-center justify-center shadow-lg">
+                            <svg className="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                             </svg>
                         </div>
                     </div>
 
-                    <h1 className="text-center text-xl sm:text-2xl font-bold text-gray-900 mb-1">
-                        {kind === 'resume' ? 'Nailed it! Your resume is optimized ⚡' : 'You are good to go! Your cover letter is ready 🌟'}
+                    {/* Heading */}
+                    <h1 className="text-center text-3xl sm:text-4xl font-bold text-gray-900 mb-3">
+                        {kind === 'resume' ? (
+                            <>
+                                <span className="text-emerald-500">Nailed it!</span> Your resume is optimized and ready to go ⚡
+                            </>
+                        ) : (
+                            <>
+                                <span className="text-emerald-500">You're all set!</span> Your cover letter is ready to go 🌟
+                            </>
+                        )}
                     </h1>
-                    <p className="text-center text-xs text-gray-500 mb-4">
-                        {subtitle}
-                        {' '}
+
+                    {/* Subtitle */}
+                    <p className="text-center text-base text-gray-600 mb-10">
+                        You're all set to apply with confidence for{' '}
                         <span className="font-semibold text-emerald-600">{docTitle}</span>
                     </p>
 
-                    <div className="grid grid-cols-2 gap-3 mb-4">
-                        <div className="bg-white rounded-xl border border-gray-100 p-3 shadow-sm">
-                            <div className="flex justify-center mb-2">
-                                <div className="w-9 h-9 rounded-lg bg-red-50 flex items-center justify-center">
-                                    <svg className="w-5 h-5 text-red-500" viewBox="0 0 24 24" fill="currentColor">
+                    {/* Download Cards */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
+                        {/* PDF Card */}
+                        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow">
+                            <div className="flex justify-center mb-4">
+                                <div className="w-14 h-14 rounded-xl bg-red-50 flex items-center justify-center">
+                                    <svg className="w-8 h-8 text-red-500" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm-1 2l5 5h-5V4z" />
                                     </svg>
                                 </div>
                             </div>
-                            <h3 className="text-center font-bold text-gray-900 text-sm mb-0.5">Download PDF</h3>
-                            <p className="text-center text-[10px] text-gray-500 mb-2">Preserves formatting across all devices.</p>
-                            <button onClick={() => void handleDownload('pdf')} disabled={isDownloadingPDF} className="w-full py-2 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 hover:border-emerald-300 hover:text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 transition-all">
+                            <h3 className="text-center font-bold text-gray-900 text-lg mb-2">Download PDF</h3>
+                            <p className="text-center text-sm text-gray-500 mb-4">
+                                Designed for direct submission, preserving formatting across all devices.
+                            </p>
+                            <button
+                                onClick={() => void handleDownload('pdf')}
+                                disabled={isDownloadingPDF}
+                                className="w-full py-3 rounded-xl border-2 border-gray-300 text-sm font-semibold text-gray-700 hover:border-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                            >
                                 {isDownloadingPDF ? 'Downloading...' : 'Get PDF'}
                             </button>
                         </div>
-                        <div className="bg-white rounded-xl border border-gray-100 p-3 shadow-sm relative">
-                            <div className="absolute top-2 right-2">
-                                <span className="text-[9px] font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-full">💚 Pro</span>
+
+                        {/* Word Card */}
+                        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow relative">
+                            <div className="absolute top-4 right-4">
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
+                                    💚 Pro
+                                </span>
                             </div>
-                            <div className="flex justify-center mb-2">
-                                <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center">
-                                    <svg className="w-5 h-5 text-blue-600" viewBox="0 0 24 24" fill="currentColor">
+                            <div className="flex justify-center mb-4">
+                                <div className="w-14 h-14 rounded-xl bg-blue-50 flex items-center justify-center">
+                                    <svg className="w-8 h-8 text-blue-600" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm-1 2l5 5h-5V4z" />
                                     </svg>
                                 </div>
                             </div>
-                            <h3 className="text-center font-bold text-gray-900 text-sm mb-0.5">Download Word</h3>
-                            <p className="text-center text-[10px] text-gray-500 mb-2">Editable .docx for manual tweaks.</p>
-                            <button onClick={() => void handleDownload('docx')} disabled={isDownloadingDOCX} className="w-full py-2 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 hover:border-emerald-300 hover:text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 transition-all">
-                                {isDownloadingDOCX ? 'Downloading...' : 'Get WORD'}
+                            <h3 className="text-center font-bold text-gray-900 text-lg mb-2">Download Word</h3>
+                            <p className="text-center text-sm text-gray-500 mb-4">
+                                Fully editable .docx format - best if you need to make final manual tweaks.
+                            </p>
+                            <button
+                                onClick={() => void handleDownload('docx')}
+                                disabled={isDownloadingDOCX}
+                                className="w-full py-3 rounded-xl border-2 border-gray-300 text-sm font-semibold text-gray-700 hover:border-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                            >
+                                {isDownloadingDOCX ? 'Downloading...' : 'Get Word'}
                             </button>
                         </div>
                     </div>
 
+                    {/* Error Banner */}
                     {downloadError && !showErrorModal && (
-                        <div className="mb-3 rounded-lg bg-red-50 border border-red-200 p-2.5 flex items-center gap-2">
-                            {downloadError}
-                            <button onClick={() => setDownloadError(null)} className="text-red-400 hover:text-red-600 font-bold">x</button>
+                        <div className="rounded-xl bg-red-50 border border-red-200 p-4 flex items-center gap-3 mb-6">
+                            <svg className="w-5 h-5 text-red-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                            </svg>
+                            <p className="text-sm text-red-700 flex-1">{downloadError}</p>
+                            <button onClick={() => setDownloadError(null)} className="text-red-400 hover:text-red-600 font-bold text-xl">×</button>
                         </div>
                     )}
 
-                    <div className="grid grid-cols-2 gap-3 mb-3">
+                    {/* Action Buttons */}
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-6">
                         <button
                             onClick={() => navigate(editRoute)}
-                            className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-500 text-white font-semibold text-xs hover:bg-emerald-600 transition-all"
+                            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-emerald-500 bg-emerald-500 text-white font-semibold text-sm hover:bg-emerald-600 hover:border-emerald-600 transition-all min-w-[180px]"
                         >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
                             Edit Manually
                         </button>
                         <button
                             onClick={() => navigate(listRoute)}
-                            className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl border-2 border-gray-200 bg-white text-gray-700 font-semibold text-xs hover:bg-gray-50 transition-all"
+                            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-gray-300 bg-white text-gray-700 font-semibold text-sm hover:bg-gray-50 hover:border-gray-400 transition-all min-w-[180px]"
                         >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                            </svg>
                             View All Build
                         </button>
                     </div>
 
-                    <div className="flex items-center justify-center gap-4 mb-3">
-                        <button onClick={handleCreateAnother} className="text-xs text-emerald-600 hover:text-emerald-700 font-medium hover:underline">
+                    {/* Tailor Another Link */}
+                    <div className="flex justify-center mb-10">
+                        <button
+                            onClick={handleCreateAnother}
+                            className="inline-flex items-center gap-2 text-emerald-600 hover:text-emerald-700 font-medium text-sm transition-colors"
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
                             {kind === 'resume' ? 'Tailor Another Resume?' : 'Tailor Another Cover Letter?'}
-                        </button>
-                        <span className="text-gray-300">|</span>
-                        <button onClick={() => navigate('/dashboard')} className="text-xs text-gray-500 hover:text-gray-700 font-medium hover:underline">
-                            Back to Dashboard
                         </button>
                     </div>
 
-                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
-                        <h3 className="flex items-center gap-1.5 text-sm font-bold text-gray-900 mb-0.5">
-                            <span>💡</span> What's Next?
+                    {/* What's NEXT Box */}
+                    <div className="bg-gradient-to-br from-cyan-50 to-blue-50 border-2 border-cyan-200 rounded-2xl p-6 shadow-sm">
+                        <h3 className="flex items-center gap-2 text-lg font-bold text-gray-900 mb-3">
+                            <span className="text-2xl">💡</span>
+                            <span>What's NEXT DEXTER?</span>
                         </h3>
-                        <p className="text-xs text-gray-600">
-                            Apply within 24 hours for best visibility.
-                            {' '}
+                        <p className="text-sm text-gray-700 leading-relaxed">
+                            Apply within 24 hours for the best chances of visibility. {kind === 'resume' ? "We've also generated a matching cover letter draft for you" : "Make sure your resume is also optimized"}{' '}
                             <button
                                 onClick={() => navigate(kind === 'resume' ? '/cover-letters' : '/resume-builder')}
                                 className="text-emerald-600 hover:text-emerald-700 font-semibold hover:underline"
                             >
-                                {kind === 'resume' ? 'Generate Cover Letter' : 'Build Resume'}
+                                {kind === 'resume' ? 'view Cover Letter' : 'view Resume'}
                             </button>
                         </p>
                     </div>
                 </div>
-            </div>
+            </main>
 
+            {/* Error Modal */}
             {showErrorModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
                     <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+                        <div className="flex justify-center mb-4">
+                            <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center">
+                                <svg className="w-6 h-6 text-red-600" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                                </svg>
+                            </div>
+                        </div>
                         <h3 className="text-center text-xl font-bold text-gray-900 mb-2">
                             {lastFailedAction === 'pdf' ? 'PDF Generation Failed' : 'Document Generation Failed'}
                         </h3>
@@ -372,8 +438,18 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
                             {downloadError || 'We encountered an error. Please try again.'}
                         </p>
                         <div className="flex gap-3 justify-center">
-                            <button onClick={() => { setShowErrorModal(false); setDownloadError(null); }} className="px-6 py-2.5 border-2 border-gray-200 rounded-xl text-gray-700 font-semibold text-sm hover:bg-gray-50">Cancel</button>
-                            <button onClick={handleRetryDownload} className="px-6 py-2.5 bg-emerald-600 text-white rounded-xl font-semibold text-sm hover:bg-emerald-700">Try Again</button>
+                            <button
+                                onClick={() => { setShowErrorModal(false); setDownloadError(null); }}
+                                className="px-6 py-2.5 border-2 border-gray-200 rounded-xl text-gray-700 font-semibold text-sm hover:bg-gray-50 transition-colors"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleRetryDownload}
+                                className="px-6 py-2.5 bg-emerald-600 text-white rounded-xl font-semibold text-sm hover:bg-emerald-700 transition-colors"
+                            >
+                                Try Again
+                            </button>
                         </div>
                     </div>
                 </div>

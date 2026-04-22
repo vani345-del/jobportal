@@ -38,4 +38,24 @@ export class UpdateReferralRequestDto {
   @IsString()
   @MaxLength(120)
   handled_by?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @Min(0)
+  commission_percentage?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @Min(0)
+  commission_amount?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  rejection_reason?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @Min(1)
+  referral_attempt_number?: number;
 }

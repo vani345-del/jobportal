@@ -1,14 +1,21 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import Footer from '../../../components/layout/Footer';
 import Navbar from '../../../components/layout/Navbar';
+import axios from 'axios';
 
 type JobOpening = {
-  id: string;
+  id: number;
   title: string;
   description: string;
   department: string;
   location: string;
-  tags: string[];
+  employment_type: string;
+  requirements?: string;
+  responsibilities?: string;
+  salary_range?: string;
+  tags?: string[];
+  is_active: boolean;
+  created_at: string;
 };
 
 type PerkCard = {
@@ -16,63 +23,6 @@ type PerkCard = {
   title: string;
   description: string;
 };
-
-const openJobs: JobOpening[] = [
-  {
-    id: 'graphic-designer',
-    title: 'Graphic Designer',
-    description:
-      "Are you a creative powerhouse with a passion for design? Join our team as a full-time Graphic Designer and unleash your talent from anywhere in the world. In this role, you'll be responsible for creating visually...",
-    department: 'Design',
-    location: 'Remote',
-    tags: ['Full-time', 'Remote', 'Competitive salary'],
-  },
-  {
-    id: 'social-media-manager',
-    title: 'Social Media Manager',
-    description:
-      "Are you passionate about social media and its potential to drive engagement and growth? We're seeking a talented Social Media Manager to join our team on a remote basis, with a focus on our London operations...",
-    department: 'Marketing',
-    location: 'Remote',
-    tags: ['Full-time', 'Remote', 'Competitive salary'],
-  },
-  {
-    id: 'marketing-coordinator',
-    title: 'Marketing Coordinator',
-    description:
-      "Seeking an organized and proactive individual to join our team as a part-time Marketing Coordinator in the vibrant city of New York. In this role, you'll play a pivotal role in coordinating and executing marketing campaigns...",
-    department: 'Marketing',
-    location: 'New York City',
-    tags: ['Part-time', 'New York City', 'Flexible Hours'],
-  },
-  {
-    id: 'software-developer',
-    title: 'Software Developer',
-    description:
-      'Are you passionate about coding and innovation? Join our team in the tech capital of San Francisco as a full-time Software Developer and be part of a dynamic environment where your ideas come to life. In this role...',
-    department: 'Engineering',
-    location: 'San Francisco',
-    tags: ['Full-time', 'San Francisco', 'Competitive salary'],
-  },
-  {
-    id: 'content-writer',
-    title: 'Content Writer',
-    description:
-      "Are you a wordsmith with a passion for storytelling? Join our team as a Freelance Content Writer in the picturesque city of Sydney and unleash your creativity on a...",
-    department: 'Content',
-    location: 'Sydney',
-    tags: ['Freelance', 'Sydney', 'Flexible Hours'],
-  },
-  {
-    id: 'ui-ux-designer',
-    title: 'UI UX Designer',
-    description:
-      'Are you obsessed with creating seamless user experiences and stunning interfaces? Join our team in the vibrant city of Berlin as an UX/UI Designer on a...',
-    department: 'Design',
-    location: 'Berlin',
-    tags: ['Full-time', 'Berlin', 'Competitive salary'],
-  },
-];
 
 const providedPerks: PerkCard[] = [
   {
@@ -95,32 +45,86 @@ const providedPerks: PerkCard[] = [
   },
 ];
 
-const departmentOptions = ['All Departments', 'Design', 'Marketing', 'Engineering', 'Content'];
-
-const locationOptions = ['All Locations', 'Remote', 'New York City', 'San Francisco', 'Sydney', 'Berlin'];
-
 export default function CareersLandingPage() {
+  const [openJobs, setOpenJobs] = useState<JobOpening[]>([]);
+  const [loading, setLoading] = useState(true);
   const [department, setDepartment] = useState('All Departments');
   const [location, setLocation] = useState('All Locations');
   const [showAllRoles, setShowAllRoles] = useState(false);
+
+  useEffect(() => {
+    fetchJobs();
+  }, []);
+
+  const fetchJobs = async () => {
+    try {
+      setLoading(true);
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+      const response = await axios.get(`${API_URL}/api/careers/public`);
+      setOpenJobs(response.data);
+    } catch (error) {
+      console.error('Error fetching jobs:', error);
+      setOpenJobs([]); // Set empty array on error
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const departmentOptions = useMemo(() => {
+    const departments = new Set(openJobs.map((job) => job.department));
+    return ['All Departments', ...Array.from(departments)];
+  }, [openJobs]);
+
+  const locationOptions = useMemo(() => {
+    const locations = new Set(openJobs.map((job) => job.location));
+    return ['All Locations', ...Array.from(locations)];
+  }, [openJobs]);
 
   const filteredJobs = useMemo(() => {
     return openJobs.filter((job) => {
       const departmentMatch = department === 'All Departments' || job.department === department;
       const locationMatch = location === 'All Locations' || job.location === location;
-
       return departmentMatch && locationMatch;
     });
-  }, [department, location]);
+  }, [openJobs, department, location]);
 
   const visibleJobs = showAllRoles ? filteredJobs : filteredJobs.slice(0, 4);
 
   const handleSearchOpenRoles = () => {
     const section = document.getElementById('recent-openings');
-
     if (section) {
       section.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  };
+
+  const handleApplyClick = (job: JobOpening) => {
+    const emailTo = job.application_email || 'hello@careerpanda.ai';
+    const subject = `Application for ${job.title} - ${job.department}`;
+    const body = `Dear Hiring Team,
+
+I am writing to express my interest in the ${job.title} position at CareerPanda.
+
+Position Details:
+- Title: ${job.title}
+- Department: ${job.department}
+- Location: ${job.location}
+- Employment Type: ${job.employment_type}
+
+Please find my application details below:
+
+[Your Name]
+[Your Email]
+[Your Phone]
+[Your Resume Link]
+[Your LinkedIn Profile]
+
+Why I'm a great fit:
+[Your cover letter here]
+
+Best regards`;
+
+    const mailtoLink = `mailto:${emailTo}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.location.href = mailtoLink;
   };
 
   return (
@@ -181,55 +185,80 @@ export default function CareersLandingPage() {
               Recently Openings Jobs
             </h2>
 
-            <div className="mt-7 grid grid-cols-1 md:grid-cols-2 gap-6">
-              {visibleJobs.map((job) => (
-                <article
-                  key={job.id}
-                  className="rounded-xl border border-[#A8A8A8] bg-[#F9F9FA] p-5 md:p-6 shadow-[0_1px_0_rgba(16,24,40,0.06)]"
-                >
-                  <h3 className="text-[clamp(1.65rem,2.9vw,3rem)] leading-[1.06] tracking-[-0.02em] font-semibold text-[#069A6E]">
-                    {job.title}
-                  </h3>
-
-                  <p className="mt-3 text-[0.95rem] md:text-[1rem] leading-relaxed text-[#374151]">{job.description}</p>
-
-                  <div className="mt-4 flex flex-wrap gap-2.5">
-                    {job.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="inline-flex items-center rounded-full border border-[#10A36A] px-3 py-1 text-[0.84rem] font-medium text-[#0E9F6E]"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    className="mt-4 inline-flex items-center gap-2 text-[1.02rem] font-medium text-[#111827] hover:text-[#0E9F6E] transition-colors"
-                  >
-                    <span>Apply Now</span>
-                    <span aria-hidden>&gt;</span>
-                  </button>
-                </article>
-              ))}
-            </div>
-
-            {filteredJobs.length === 0 ? (
-              <p className="mt-8 text-[1rem] text-[#475467]">No roles found for the selected filters.</p>
-            ) : null}
-
-            {filteredJobs.length > 4 ? (
-              <div className="mt-8 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => setShowAllRoles((prev) => !prev)}
-                  className="inline-flex h-10 items-center justify-center border border-[#111827] bg-white px-6 text-[0.9rem] font-semibold text-[#111827] shadow-[4px_4px_0_#111827] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_#111827]"
-                >
-                  {showAllRoles ? 'View Less Roles' : 'View All Roles'}
-                </button>
+            {loading ? (
+              <div className="mt-7 text-center py-12">
+                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[#059669]"></div>
               </div>
-            ) : null}
+            ) : (
+              <>
+                <div className="mt-7 grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {visibleJobs.map((job) => (
+                    <article
+                      key={job.id}
+                      className="rounded-xl border border-[#A8A8A8] bg-[#F9F9FA] p-5 md:p-6 shadow-[0_1px_0_rgba(16,24,40,0.06)]"
+                    >
+                      <h3 className="text-[clamp(1.65rem,2.9vw,3rem)] leading-[1.06] tracking-[-0.02em] font-semibold text-[#069A6E]">
+                        {job.title}
+                      </h3>
+
+                      <p className="mt-3 text-[0.95rem] md:text-[1rem] leading-relaxed text-[#374151]">{job.description}</p>
+
+                      <div className="mt-4 flex flex-wrap gap-2.5">
+                        {job.tags && job.tags.length > 0 ? (
+                          job.tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="inline-flex items-center rounded-full border border-[#10A36A] px-3 py-1 text-[0.84rem] font-medium text-[#0E9F6E]"
+                            >
+                              {tag}
+                            </span>
+                          ))
+                        ) : (
+                          <>
+                            <span className="inline-flex items-center rounded-full border border-[#10A36A] px-3 py-1 text-[0.84rem] font-medium text-[#0E9F6E]">
+                              {job.employment_type}
+                            </span>
+                            <span className="inline-flex items-center rounded-full border border-[#10A36A] px-3 py-1 text-[0.84rem] font-medium text-[#0E9F6E]">
+                              {job.location}
+                            </span>
+                            {job.salary_range && (
+                              <span className="inline-flex items-center rounded-full border border-[#10A36A] px-3 py-1 text-[0.84rem] font-medium text-[#0E9F6E]">
+                                {job.salary_range}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleApplyClick(job)}
+                        className="mt-4 inline-flex items-center gap-2 text-[1.02rem] font-medium text-[#111827] hover:text-[#0E9F6E] transition-colors"
+                      >
+                        <span>Apply Now</span>
+                        <span aria-hidden>&gt;</span>
+                      </button>
+                    </article>
+                  ))}
+                </div>
+
+                {filteredJobs.length === 0 ? (
+                  <p className="mt-8 text-[1rem] text-[#475467]">No roles found for the selected filters.</p>
+                ) : null}
+
+                {filteredJobs.length > 4 ? (
+                  <div className="mt-8 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllRoles((prev) => !prev)}
+                      className="inline-flex h-10 items-center justify-center border border-[#111827] bg-white px-6 text-[0.9rem] font-semibold text-[#111827] shadow-[4px_4px_0_#111827] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_#111827]"
+                    >
+                      {showAllRoles ? 'View Less Roles' : 'View All Roles'}
+                    </button>
+                  </div>
+                ) : null}
+              </>
+            )}
           </div>
         </section>
 
@@ -249,12 +278,18 @@ export default function CareersLandingPage() {
                   key={perk.title}
                   className="rounded-lg border border-[#E5E7EB] bg-[#F8F8FA] px-4 py-5 text-center"
                 >
-                  <img
-                    src={perk.image}
-                    alt={perk.title}
-                    className="mx-auto h-[128px] w-auto object-contain"
-                    loading="lazy"
-                  />
+                  {perk.image ? (
+                    <img
+                      src={perk.image}
+                      alt={perk.title}
+                      className="mx-auto h-[128px] w-auto object-contain"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="mx-auto h-[128px] w-auto flex items-center justify-center bg-gray-100 rounded">
+                      <span className="text-gray-400">No image</span>
+                    </div>
+                  )}
 
                   <h3 className="mt-4 text-[1.12rem] font-semibold text-[#111827]">{perk.title}</h3>
                   <p className="mt-2 text-[0.88rem] leading-relaxed text-[#374151]">{perk.description}</p>

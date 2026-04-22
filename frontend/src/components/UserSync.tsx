@@ -208,12 +208,9 @@ export default function UserSync() {
     useEffect(() => {
         if (syncing && !synced) {
             document.body.dataset.userSyncing = 'true';
-            return () => {
-                delete document.body.dataset.userSyncing;
-            };
+        } else {
+            delete document.body.dataset.userSyncing;
         }
-
-        delete document.body.dataset.userSyncing;
         return () => {
             delete document.body.dataset.userSyncing;
         };

@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
+import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import * as express from 'express';
 import cookieParser from 'cookie-parser';
@@ -53,6 +53,10 @@ function normalizeTimestampPayload(payload: unknown): unknown {
 }
 
 async function bootstrap() {
+  // PRODUCTION FIX: Force UTC timezone for all operations
+  // This prevents timezone-related bugs in timestamp handling
+  process.env.TZ = 'UTC';
+  
   // Disable built-in body parser so we can set our own 10mb limit
   const app = await NestFactory.create(AppModule, { bodyParser: false });
 
@@ -106,7 +110,9 @@ async function bootstrap() {
       'Content-Type, Accept, Authorization, X-Timezone, X-Time-Zone, x-timezone, x-time-zone, Last-Event-ID, last-event-id, X-Acting-As-User-Id, x-acting-as-user-id',
   });
 
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix('api', {
+    exclude: [{ path: 'webhooks/sendgrid', method: RequestMethod.POST }],
+  });
 
   const port = process.env.PORT ?? 3000;
   await app.listen(port);

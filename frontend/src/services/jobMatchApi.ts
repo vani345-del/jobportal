@@ -85,6 +85,18 @@ export interface ResumeItem {
 const authHeader = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 export const jobMatchApi = {
+    canCreateJobMatch: async (token: string) =>
+        axios.get<{ 
+            success: boolean; 
+            allowed: boolean;
+            message?: string;
+            featureType?: string;
+            usageStats?: any;
+        }>(
+            `${API_URL}/job-match/can-create`,
+            { headers: authHeader(token) },
+        ),
+
     analyze: async (dto: CreateJobMatchDto, token: string) =>
         axios.post<{ success: boolean; data: JobMatchResult }>(
             `${API_URL}/job-match/analyze`,

@@ -3,8 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { ChevronLeft, UploadCloud, CheckCircle2, MapPin, Briefcase, Calendar, X } from 'lucide-react';
+import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import UpgradeModal from '../../../components/modals/UpgradeModal';
 import type { AppDispatch, RootState } from '../../../store';
 import { resumeBuilderApi } from '../resume-builder/api/resumeBuilderApi';
+import { jobMatchApi } from '../../../services/jobMatchApi';
 import {
     fetchSavedJobsForMatch,
     fetchResumesForMatch,
@@ -14,6 +17,7 @@ import {
     setJobTitle,
     setJobDescriptionSource,
     setSelectedResumeId,
+    resetAnalyzerForm,
 } from '../../../store/slices/jobMatchSlice';
 import type { SavedJob, ResumeItem } from '../../../services/jobMatchApi';
 import { formatUtcToLocal } from '../../../lib/dateTime';
@@ -144,6 +148,16 @@ export const JobMatchAnalyzer: React.FC = () => {
     const [uploadError, setUploadError] = useState<string | null>(null);
     const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
     const [uploadToast, setUploadToast] = useState<string | null>(null);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const [subscriptionData, setSubscriptionData] = useState<{
+        canCreate: boolean;
+        message: string | null;
+        current: number;
+        max: number;
+        planName: string;
+        usageStats?: any;
+    } | null>(null);
+    const [isCheckingSubscription, setIsCheckingSubscription] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Auto-dismiss toast after 3 s
@@ -152,6 +166,11 @@ export const JobMatchAnalyzer: React.FC = () => {
         const t = setTimeout(() => setUploadToast(null), 3000);
         return () => clearTimeout(t);
     }, [uploadToast]);
+
+    // Reset form when component mounts to clear old data
+    useEffect(() => {
+        dispatch(resetAnalyzerForm());
+    }, [dispatch]);
 
     useEffect(() => {
         const load = async () => {
@@ -238,17 +257,54 @@ export const JobMatchAnalyzer: React.FC = () => {
         const token = await getToken();
         if (!token) return;
 
-        const dto = {
-            resumeId: selectedResumeId || undefined,
-            jobId: selectedJob?.id,
-            jobTitle: selectedJob?.jobTitle || jobTitle,
-            jobDescription: selectedJob?.jobDescription || jobDescriptionText,
-            companyName: selectedJob?.companyName,
-            jobDescriptionSource: (activeTab === 'saved' ? 'saved_job' : 'manual') as 'manual' | 'saved_job',
-        };
+        // SUBSCRIPTION CHECK: Can user create job match?
+        setIsCheckingSubscription(true);
+        try {
+            const response = await jobMatchApi.canCreateJobMatch(token);
+            
+            // Handle new format (when limit is reached)
+            if (response.data.success === false && !response.data.allowed) {
+                setSubscriptionData({
+                    canCreate: false,
+                    message: response.data.message || 'You have reached your plan limit.',
+                    current: response.data.usageStats?.jobMatches?.current || 0,
+                    max: response.data.usageStats?.jobMatches?.max || 1,
+                    planName: response.data.usageStats?.planName || 'free',
+                    usageStats: response.data.usageStats,
+                });
+                setShowUpgradeModal(true);
+                setIsCheckingSubscription(false);
+                return;
+            }
 
-        // Navigate to processing screen immediately
-        navigate('/job-match/processing', { state: { dto, token } });
+            // Only proceed if subscription check passed
+            setIsCheckingSubscription(false);
+
+            const dto = {
+                resumeId: selectedResumeId || undefined,
+                jobId: selectedJob?.id,
+                jobTitle: selectedJob?.jobTitle || jobTitle,
+                jobDescription: selectedJob?.jobDescription || jobDescriptionText,
+                companyName: selectedJob?.companyName,
+                jobDescriptionSource: (activeTab === 'saved' ? 'saved_job' : 'manual') as 'manual' | 'saved_job',
+            };
+
+            // Navigate to processing screen
+            navigate('/job-match/processing', { state: { dto, token } });
+        } catch (error) {
+            console.error('Failed to check subscription:', error);
+            setIsCheckingSubscription(false);
+            // Continue anyway if check fails (don't block user)
+            const dto = {
+                resumeId: selectedResumeId || undefined,
+                jobId: selectedJob?.id,
+                jobTitle: selectedJob?.jobTitle || jobTitle,
+                jobDescription: selectedJob?.jobDescription || jobDescriptionText,
+                companyName: selectedJob?.companyName,
+                jobDescriptionSource: (activeTab === 'saved' ? 'saved_job' : 'manual') as 'manual' | 'saved_job',
+            };
+            navigate('/job-match/processing', { state: { dto, token } });
+        }
     };
 
     const canStart =
@@ -258,9 +314,10 @@ export const JobMatchAnalyzer: React.FC = () => {
 
     return (
         <div className="min-h-screen bg-[#F6F5EE] font-['Plus_Jakarta_Sans',sans-serif]">
+            <DashboardNavbar />
             {/* Upload Toast */}
             {uploadToast && (
-                <div className="fixed top-5 right-5 z-50 flex items-center gap-3 bg-emerald-600 text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-lg animate-in slide-in-from-top-2 transition-all">
+                <div className="fixed top-20 right-5 z-40 flex items-center gap-3 bg-emerald-600 text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-lg animate-in slide-in-from-top-2 transition-all">
                     <CheckCircle2 size={16} className="shrink-0" />
                     <span>{uploadToast}</span>
                     <button onClick={() => setUploadToast(null)} className="ml-1 hover:opacity-75">
@@ -492,14 +549,15 @@ export const JobMatchAnalyzer: React.FC = () => {
                                 </div>
                             </div>
                             <button
-                                disabled={!canStart || analysisLoading}
+                                disabled={!canStart || analysisLoading || isCheckingSubscription}
                                 onClick={handleMatchNow}
-                                className={`inline-flex items-center gap-2 px-7 py-2.5 rounded-xl font-bold text-sm transition-all shadow-md ${canStart && !analysisLoading
+                                className={`inline-flex items-center gap-2 px-7 py-2.5 rounded-xl font-bold text-sm transition-all shadow-md ${canStart && !analysisLoading && !isCheckingSubscription
                                         ? 'bg-emerald-600 hover:bg-emerald-700 text-white hover:shadow-lg'
                                         : 'bg-gray-200 text-gray-400 cursor-not-allowed'
                                     }`}
                             >
-                                ✨ Match Now with AI
+                                {isCheckingSubscription && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
+                                {isCheckingSubscription ? 'Checking...' : '✨ Match Now with AI'}
                             </button>
                         </div>
 
@@ -513,6 +571,18 @@ export const JobMatchAnalyzer: React.FC = () => {
                 <RecentMatchesPreview navigate={navigate} />
 
             </main>
+
+            {/* Upgrade Modal */}
+            <UpgradeModal
+                isOpen={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                message={subscriptionData?.message || undefined}
+                current={subscriptionData?.current}
+                max={subscriptionData?.max}
+                planName={subscriptionData?.planName}
+                featureType="match"
+                usageStats={subscriptionData?.usageStats}
+            />
         </div>
     );
 };

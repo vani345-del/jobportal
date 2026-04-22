@@ -50,6 +50,7 @@ export interface DashboardCareerDoc {
     resumeStatus?: string;
     resumeOrigin?: string;
     completenessPercent?: number;
+    pdfPath?: string; // Cloudinary URL for uploaded resumes
 }
 
 export type FetchStatus = 'idle' | 'loading' | 'succeeded' | 'failed';

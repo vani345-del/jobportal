@@ -9,6 +9,7 @@ import { UsersModule } from '../users/users.module';
 import { ConfigKey } from '../config/entities/config-key.entity';
 import { SubscriptionConfiguration } from '../users/entities/subscription-configuration.entity';
 import { Resume } from '../profile/entities/resume.entity';
+import { AtsRun } from '../profile/entities/ats-run.entity';
 import { CoverLetter } from '../cover-letters/entities/cover-letter.entity';
 import { JobMatchResult } from '../job-match/entities/job-match-result.entity';
 import { Job } from '../my-jobs/entities/job.entity';
@@ -31,6 +32,7 @@ import { EmailModule } from '../email/email.module';
       ConfigKey,
       SubscriptionConfiguration,
       Resume,
+      AtsRun,
       CoverLetter,
       JobMatchResult,
       Job,

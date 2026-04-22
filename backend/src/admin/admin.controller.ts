@@ -31,6 +31,8 @@ import { Role } from '../users/entities/role.entity';
 import { CreateServiceCategoryDto } from './dto/create-service-category.dto';
 import { CreateConsultationServiceDto } from './dto/create-consultation-service.dto';
 import { UpdateConsultationServiceDto } from './dto/update-consultation-service.dto';
+import { EmailNotificationService } from '../email/email-notification.service';
+import { EmailCustomTags } from '../email/email-custom-tags';
 
 type ConsultantCommissionType = 'service' | 'consultant_profile';
 
@@ -63,6 +65,7 @@ export class AdminController {
     private userRepo: Repository<User>,
     @InjectRepository(Role)
     private roleRepo: Repository<Role>,
+    private readonly emailNotificationService: EmailNotificationService,
     private configService: ConfigService,
     private dataSource: DataSource,
   ) {
@@ -1796,6 +1799,21 @@ export class AdminController {
         );
       }
     });
+
+    if (Number(app.profile_type) === ProfileType.AUTHOR) {
+      try {
+        await this.emailNotificationService.sendToUserByTag({
+          userId: targetUserId,
+          customTag: EmailCustomTags.AUTHOR_REQUEST_APPROVED,
+          role: 'AUTHOR',
+          eventName: 'author_request_approved',
+          entityId: `${app.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_PROFILE_REQUESTS_ENABLED',
+        });
+      } catch {
+        // Non-blocking: approval should succeed even if email enqueue fails.
+      }
+    }
 
     return { success: true, applicationId: app.id };
   }

@@ -1,8 +1,10 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@clerk/clerk-react";
-import { ChevronLeft, Upload, FileText, Zap, CheckCircle } from "lucide-react";
+import { ChevronLeft, Upload, FileText, CheckCircle2, X } from "lucide-react";
 import DashboardNavbar from "../../../components/layout/DashboardNavbar";
+import { useSubscriptionUsage } from "../../../hooks/useSubscriptionUsage";
+import SubscriptionLimitOverlay from "../../../components/subscription/SubscriptionLimitOverlay";
 
 import { resumeBuilderApi, type ResumeListItem } from "../resume-builder/api/resumeBuilderApi";
 import { formatUtcToLocal } from '../../../lib/dateTime';
@@ -20,7 +22,8 @@ const fmtDate = (iso?: string) => iso ? formatUtcToLocal(iso, { format: 'MMM DD,
 export const AtsAnalyzePage: React.FC = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
-    const [tab, setTab] = useState<"upload" | "saved">("upload");
+    const { usage, checkLimit } = useSubscriptionUsage();
+    const [tab, setTab] = useState<"upload" | "saved">("saved");
     const [resumes, setResumes] = useState<ResumeListItem[]>([]);
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [loadingResumes, setLoadingResumes] = useState(false);
@@ -28,6 +31,8 @@ export const AtsAnalyzePage: React.FC = () => {
     const [uploadedFile, setUploadedFile] = useState<{ id: number; name: string } | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [dragging, setDragging] = useState(false);
+    const [jobTitle, setJobTitle] = useState('');
+    const [jobDescription, setJobDescription] = useState('');
     const fileRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -41,9 +46,12 @@ export const AtsAnalyzePage: React.FC = () => {
                 const token = await getToken();
                 if (!token) return;
                 const res = await resumeBuilderApi.fetchUserResumesForSelection(token);
-                setResumes(res.data.data || []);
+                const resumeData = res.data.data || [];
+                console.log('[ATS Debug] Loaded resumes:', resumeData);
+                console.log('[ATS Debug] Resume count:', resumeData.length);
+                setResumes(resumeData);
             } catch (e: any) {
-                console.error(e);
+                console.error('[ATS Debug] Error loading resumes:', e);
             } finally {
                 setLoadingResumes(false);
             }
@@ -97,178 +105,281 @@ export const AtsAnalyzePage: React.FC = () => {
         if (f) void doUpload(f);
     };
 
-    const handleSubmit = () => {
+    const handleSubmit = async () => {
         if (!selectedId) { setError("Please select a resume."); return; }
+        
+        // Check ATS limit before proceeding
+        const limitCheck = await checkLimit('ats');
+        if (!limitCheck.allowed) {
+            setError(limitCheck.message || "ATS analysis limit reached. Please upgrade your plan.");
+            return;
+        }
+        
         navigate("/ats-check/generating", {
-            state: { resume_id: selectedId },
+            state: { 
+                resume_id: selectedId,
+            },
         });
     };
 
     // Uploaded/manual resumes for the Upload tab
     const manualResumes = resumes.filter(r => r.is_manual);
-    // Show all non-manual resumes in Saved tab so default resume is always visible regardless of status.
+    // Show all non-manual resumes in Saved tab - backend already filters for completed resumes
     const savedResumes = resumes.filter(r => !r.is_manual);
+    
+    console.log('[ATS Debug] Manual resumes:', manualResumes.length);
+    console.log('[ATS Debug] Saved resumes:', savedResumes.length);
+    console.log('[ATS Debug] Saved resumes data:', savedResumes);
+
+    const isFormValid = selectedId !== null;
 
     return (
         <div className="min-h-screen bg-[#F6F5EE] font-['Plus_Jakarta_Sans',sans-serif]">
             <DashboardNavbar />
 
-            <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-6 space-y-5 md:space-y-6">
+            <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-6">
 
-                {/* Header */}
-                <div className="bg-white/70 border border-[#EAE8DD] rounded-2xl px-4 py-4 md:px-6 md:py-5 shadow-sm flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                    <button
-                        onClick={() => navigate('/ats-check')}
-                        className="inline-flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-gray-800 transition-colors shrink-0 w-fit"
-                    >
-                        <ChevronLeft size={16} /> Back to ATS Check
-                    </button>
+                {/* Back Button */}
+                <button
+                    onClick={() => navigate('/ats-check')}
+                    className="inline-flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-gray-800 transition-colors mb-4"
+                >
+                    <ChevronLeft size={16} /> Back to Resume Builder
+                </button>
 
-                    <div className="md:text-right md:max-w-[70%]">
-                        <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-gray-900 leading-tight">
-                            Panda-Powered <span className="text-emerald-600">Resume Score</span> 🐼
-                        </h1>
-                        <p className="text-sm text-gray-600 mt-1.5 max-w-lg md:ml-auto leading-relaxed">
-                            Let Panda take a peek! AI scans your resume for keywords, formatting, and content quality.
-                        </p>
+                {/* Main Content Card */}
+                <SubscriptionLimitOverlay
+                    isLimitReached={usage ? usage.atsRuns.current >= usage.atsRuns.max && usage.atsRuns.max > 0 : false}
+                    current={usage?.atsRuns.current || 0}
+                    max={usage?.atsRuns.max || 0}
+                    planName={usage?.planName || 'free'}
+                    featureName="ATS Analysis"
+                    className="rounded-2xl"
+                >
+                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    {/* Header inside card */}
+                    <div className="p-6 md:p-8 border-b border-gray-100">
+                        <div className="text-center">
+                            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 leading-tight flex items-center justify-center gap-2">
+                                Panda-Powered Resume Score <span className="text-2xl">🐼</span>
+                            </h1>
+                            <p className="text-sm text-gray-600 mt-2 max-w-2xl mx-auto">
+                                Let Panda take a peek! Our AI scans your resume for keywords, formatting, and content quality to give you a clear score.
+                            </p>
+                        </div>
                     </div>
-                </div>
 
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden max-w-3xl mx-auto">
-                    <div className="flex flex-col">
-                        <div className="p-6 md:p-8">
-                            {/* Tabs */}
-                            <div className="flex gap-2 mb-6 bg-gray-50 rounded-xl p-1.5 border border-gray-100">
-                                <button
-                                    onClick={() => setTab("upload")}
-                                    className={`flex-1 text-sm font-semibold py-2 rounded-lg transition-all ${tab === "upload" ? "bg-white text-emerald-700 shadow-sm border border-gray-200" : "text-gray-500 hover:text-gray-700"}`}
-                                >Upload New</button>
-                                <button
-                                    onClick={() => setTab("saved")}
-                                    className={`flex-1 text-sm font-semibold py-2 rounded-lg transition-all ${tab === "saved" ? "bg-white text-emerald-700 shadow-sm border border-gray-200" : "text-gray-500 hover:text-gray-700"}`}
-                                >Select Saved</button>
-                            </div>
+                    {/* Resume Selection Section */}
+                    <div className="p-6 md:p-8">
+                        <div className="space-y-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center flex-shrink-0">
+                                        <FileText size={20} className="text-emerald-600" />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <h3 className="text-lg font-bold text-emerald-600">Select a resume to Analyse</h3>
+                                        <p className="text-xs text-gray-500">Choose which resume you want to optimize</p>
+                                    </div>
+                                </div>
 
-                            {tab === "upload" && (
-                                <div className="space-y-4">
-                                    {/* Upload success message */}
-                                    {uploadedFile && (
-                                        <div className="flex items-center gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
-                                            <CheckCircle size={20} className="text-emerald-600 shrink-0" />
-                                            <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-bold text-emerald-800">Resume uploaded successfully!</p>
-                                                <p className="text-xs text-emerald-600 truncate">{uploadedFile.name}</p>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {/* Drop zone */}
-                                    <div
-                                        onDragOver={e => { e.preventDefault(); setDragging(true); }}
-                                        onDragLeave={() => setDragging(false)}
-                                        onDrop={handleDrop}
-                                        onClick={() => fileRef.current?.click()}
-                                        className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all min-h-[160px] ${dragging ? "border-emerald-500 bg-emerald-50" : "border-gray-300 hover:border-emerald-400 hover:bg-emerald-50/30"}`}
+                                {/* Tabs */}
+                                <div className="flex gap-2 bg-gray-50 rounded-xl p-1.5 border border-gray-100">
+                                    <button
+                                        onClick={() => setTab("upload")}
+                                        className={`flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                                            tab === "upload"
+                                                ? "bg-white text-emerald-600 shadow-sm"
+                                                : "text-gray-600 hover:text-gray-900"
+                                        }`}
                                     >
-                                        <input ref={fileRef} type="file" className="hidden" accept={ALLOWED_TYPES.join(",")} onChange={handleFileChange} />
-                                        <Upload size={32} className="text-gray-400 mb-3" />
-                                        <p className="text-sm font-bold text-gray-700 mb-2">Drag and drop, or click to select</p>
-                                        {uploading ? (
-                                            <p className="text-sm text-emerald-600 font-semibold">Uploading…</p>
-                                        ) : (
-                                            <div className="flex gap-2 mt-1">
-                                                <span className="text-xs bg-gray-100 text-gray-600 px-3 py-1 rounded-md font-semibold">PDF File</span>
-                                                <span className="text-xs bg-gray-100 text-gray-600 px-3 py-1 rounded-md font-semibold">DOCX File</span>
+                                        Upload New
+                                    </button>
+                                    <button
+                                        onClick={() => setTab("saved")}
+                                        className={`flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                                            tab === "saved"
+                                                ? "bg-white text-emerald-600 shadow-sm"
+                                                : "text-gray-600 hover:text-gray-900"
+                                        }`}
+                                    >
+                                        Select Saved
+                                    </button>
+                                </div>
+
+                                {tab === "upload" && (
+                                    <div className="space-y-4">
+                                        {/* Upload success message */}
+                                        {uploadedFile && (
+                                            <div className="flex items-center gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+                                                <CheckCircle2 size={20} className="text-emerald-600 shrink-0" />
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="text-sm font-bold text-emerald-800">Resume uploaded successfully!</p>
+                                                    <p className="text-xs text-emerald-600 truncate">{uploadedFile.name}</p>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Drop zone */}
+                                        <div
+                                            onDragOver={e => { e.preventDefault(); setDragging(true); }}
+                                            onDragLeave={() => setDragging(false)}
+                                            onDrop={handleDrop}
+                                            onClick={() => fileRef.current?.click()}
+                                            className={`border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+                                                dragging 
+                                                    ? "border-emerald-500 bg-emerald-50" 
+                                                    : uploading
+                                                    ? "border-gray-300 bg-gray-50 cursor-not-allowed"
+                                                    : "border-gray-300 hover:border-emerald-400 hover:bg-emerald-50/50"
+                                            }`}
+                                        >
+                                            <input ref={fileRef} type="file" className="hidden" accept={ALLOWED_TYPES.join(",")} onChange={handleFileChange} />
+                                            <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mb-3">
+                                                {uploading ? (
+                                                    <div className="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+                                                ) : (
+                                                    <Upload size={24} className="text-emerald-600" />
+                                                )}
+                                            </div>
+                                            <p className="text-sm font-semibold text-gray-700 mb-1">
+                                                {uploading ? 'Uploading...' : 'Drag and drop your resume here, or click to select file'}
+                                            </p>
+                                            <p className="text-xs text-gray-500">PDF File • DOCX File</p>
+                                        </div>
+
+                                        {/* Previously uploaded (manual) resumes */}
+                                        {manualResumes.length > 0 && (
+                                            <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                                                {manualResumes.map(r => (
+                                                    <button 
+                                                        key={r.id} 
+                                                        type="button" 
+                                                        onClick={() => { setSelectedId(r.id); setUploadedFile(null); }}
+                                                        className={`w-full text-left rounded-xl border-2 px-3 py-3 flex items-center gap-3 transition-all ${
+                                                            selectedId === r.id 
+                                                                ? "border-emerald-500 bg-emerald-50" 
+                                                                : "border-gray-200 bg-white hover:border-emerald-300 hover:bg-emerald-50/30"
+                                                        }`}
+                                                    >
+                                                        <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-red-100">
+                                                            <FileText size={20} className="text-red-600" />
+                                                        </div>
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="flex items-center gap-2">
+                                                                <p className="text-sm font-semibold text-gray-900 truncate">
+                                                                    {r.file_name || r.headline || "Uploaded Resume"}
+                                                                </p>
+                                                                {selectedId === r.id && (
+                                                                    <span className="px-2 py-0.5 bg-emerald-500 text-white text-[10px] font-bold rounded-full flex-shrink-0">
+                                                                        SELECTED
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <p className="text-xs text-gray-500">Uploaded {fmtDate(r.created_on)} • 2.4 MB</p>
+                                                        </div>
+                                                        {selectedId === r.id && (
+                                                            <CheckCircle2 size={20} className="text-emerald-600 flex-shrink-0" />
+                                                        )}
+                                                    </button>
+                                                ))}
                                             </div>
                                         )}
                                     </div>
+                                )}
 
-                                    {/* Previously uploaded (manual) resumes */}
-                                    {manualResumes.length > 0 && (
-                                        <div className="space-y-2">
-                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Previously Uploaded</p>
-                                            {manualResumes.map(r => (
-                                                <button key={r.id} type="button" onClick={() => { setSelectedId(r.id); setUploadedFile(null); }}
-                                                    className={`w-full text-left rounded-xl border-2 px-4 py-3 flex items-center gap-4 transition-all ${selectedId === r.id ? "border-emerald-500 bg-emerald-50 shadow-sm" : "border-gray-100 bg-white hover:border-gray-300 hover:bg-gray-50"}`}>
-                                                    <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-red-50 text-red-500">
-                                                        <FileText size={20} />
-                                                    </div>
-                                                    <div className="flex-1 min-w-0">
-                                                        <div className="flex items-center gap-2 min-w-0">
-                                                            <p className="text-sm font-bold text-gray-900 truncate">{r.file_name || r.headline || "Uploaded Resume"}</p>
-                                                            {r.is_default && (
-                                                                <span className="shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded uppercase tracking-wide">
-                                                                    Default
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                        <p className="text-xs text-gray-500 font-medium mt-0.5">Uploaded {fmtDate(r.created_on)}</p>
-                                                    </div>
-                                                    {selectedId === r.id && (
-                                                        <span className="shrink-0 text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded uppercase tracking-wider">Selected</span>
-                                                    )}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            {tab === "saved" && (
-                                <div className="space-y-3 max-h-80 overflow-y-auto pr-2">
-                                    {loadingResumes && <p className="text-sm text-gray-500 text-center py-6 font-medium">Loading your resumes…</p>}
-                                    {!loadingResumes && savedResumes.length === 0 && (
-                                        <div className="text-center py-8">
-                                            <p className="text-sm text-gray-500 font-medium">No resumes found.</p>
-                                            <p className="text-xs text-gray-400 mt-1">Upload one to get started.</p>
-                                        </div>
-                                    )}
-                                    {!loadingResumes && savedResumes.map(r => (
-                                        <button key={r.id} type="button" onClick={() => setSelectedId(r.id)}
-                                            className={`w-full text-left rounded-xl border-2 px-4 py-3 flex items-center gap-4 transition-all ${selectedId === r.id ? "border-emerald-500 bg-emerald-50 shadow-sm" : "border-gray-100 bg-white hover:border-gray-300 hover:bg-gray-50"}`}>
-                                            <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${r.file_name?.endsWith(".pdf") ? "bg-red-50 text-red-500" : "bg-blue-50 text-blue-500"}`}>
-                                                <FileText size={20} />
+                                {tab === "saved" && (
+                                    <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                                        {loadingResumes && (
+                                            <div className="flex items-center justify-center py-12">
+                                                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600" />
                                             </div>
-                                            <div className="flex-1 min-w-0">
-                                                <div className="flex items-center gap-2 min-w-0">
-                                                    <p className="text-sm font-bold text-gray-900 truncate">{r.file_name || r.headline || "Resume"}</p>
-                                                    {r.is_default && (
-                                                        <span className="shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded uppercase tracking-wide">
-                                                            Default
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div className="flex items-center gap-2 mt-1">
-                                                    <p className="text-xs text-gray-500 font-medium tracking-wide">Updated {fmtDate(r.updated_on)}</p>
-                                                    <span className="text-gray-300 mx-1">•</span>
-                                                    <p className="text-xs text-gray-400">{fmt(r.file_size)}</p>
-                                                </div>
+                                        )}
+                                        {!loadingResumes && savedResumes.length === 0 && (
+                                            <div className="text-center py-8">
+                                                <p className="text-sm text-gray-500 font-medium">No completed resumes found.</p>
+                                                <p className="text-xs text-gray-400 mt-1">Upload one or complete a resume to get started.</p>
                                             </div>
-                                            {selectedId === r.id && (
-                                                <span className="shrink-0 text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded uppercase tracking-wider">Selected</span>
-                                            )}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
+                                        )}
+                                        {!loadingResumes && savedResumes.map(r => (
+                                            <button 
+                                                key={r.id} 
+                                                type="button" 
+                                                onClick={() => setSelectedId(r.id)}
+                                                className={`w-full text-left rounded-xl border-2 px-3 py-3 flex items-center gap-3 transition-all ${
+                                                    selectedId === r.id 
+                                                        ? "border-emerald-500 bg-emerald-50" 
+                                                        : "border-gray-200 bg-white hover:border-emerald-300 hover:bg-emerald-50/30"
+                                                }`}
+                                            >
+                                                <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-blue-100">
+                                                    <FileText size={20} className="text-blue-600" />
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center gap-2">
+                                                        <p className="text-sm font-semibold text-gray-900 truncate">
+                                                            {r.file_name || r.headline || "Resume"}
+                                                        </p>
+                                                        {selectedId === r.id && (
+                                                            <span className="px-2 py-0.5 bg-emerald-500 text-white text-[10px] font-bold rounded-full flex-shrink-0">
+                                                                SELECTED
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <p className="text-xs text-gray-500">
+                                                        {fmtDate(r.updated_on) ? `1 week ago • ${fmt(r.file_size)}` : '2.4 MB'}
+                                                    </p>
+                                                </div>
+                                                {selectedId === r.id && (
+                                                    <CheckCircle2 size={20} className="text-emerald-600 flex-shrink-0" />
+                                                )}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
                         </div>
                     </div>
 
-                    {/* Footer / CTA */}
-                    <div className="p-6 md:p-8 bg-white border-t border-gray-100">
-                        {error && <div className="mb-4 bg-red-50 text-red-600 text-sm font-medium px-4 py-3 rounded-lg border border-red-100 flex items-center gap-2"><Zap size={16} /> {error}</div>}
+                    {/* Footer */}
+                    <div className="border-t border-gray-200 p-6 md:p-8 bg-gray-50">
+                        {error && (
+                            <div className="mb-4 bg-red-50 text-red-600 text-sm font-medium px-4 py-3 rounded-lg border border-red-100">
+                                {error}
+                            </div>
+                        )}
 
-                        <div className="flex flex-col items-center">
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <div className="flex items-center gap-2 text-sm">
+                                <div className="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center">
+                                    <span className="text-xs font-bold text-emerald-600">i</span>
+                                </div>
+                                <p className="text-gray-600">
+                                    You've used <span className="font-bold text-gray-900">
+                                        {usage?.atsRuns.current || 0} out of {usage?.atsRuns.max || 3}
+                                    </span> ATS analysis credits this month.
+                                </p>
+                                <button 
+                                    onClick={() => navigate('/pricing')}
+                                    className="text-emerald-600 font-semibold hover:text-emerald-700 transition-colors flex items-center gap-1"
+                                >
+                                    💚 Upgrade to pro!
+                                </button>
+                            </div>
                             <button
                                 onClick={handleSubmit}
-                                disabled={!selectedId || uploading}
-                                className="w-full md:w-2/3 rounded-xl bg-emerald-600 py-3.5 text-base font-extrabold text-white hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2"
+                                disabled={!isFormValid || uploading}
+                                className={`px-6 py-3 rounded-lg font-semibold text-white transition-all flex items-center gap-2 ${
+                                    isFormValid && !uploading
+                                        ? 'bg-emerald-600 hover:bg-emerald-700 shadow-lg shadow-emerald-600/30'
+                                        : 'bg-gray-300 cursor-not-allowed'
+                                }`}
                             >
-                                <Zap size={18} /> Analyze Resume
+                                <span>🚀</span>
+                                Check ATS Now!
                             </button>
                         </div>
                     </div>
-                </div>
+                    </div>
+                </SubscriptionLimitOverlay>
             </main>
         </div>
     );

@@ -84,6 +84,9 @@ export const API_ENDPOINTS = {
         referralRequestById: '/api/admin/referral-requests/:id',
         referralRequestEligible: '/api/admin/referral-requests/:id/eligible',
         referralRequestShortlisted: '/api/admin/referral-requests/:id/shortlisted',
+        referralRequestPlaced: '/api/admin/referral-requests/:id/placed',
+        referralRequestRejected: '/api/admin/referral-requests/:id/rejected',
+        referralRequestRetry: '/api/admin/referral-requests/:id/retry-referral',
     },
     referralRequests: {
         create: '/api/referrals/requests',
