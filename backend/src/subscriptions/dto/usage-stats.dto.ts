@@ -22,7 +22,7 @@ export interface UsageStatsDto {
     planName: string;
     planDurationDays: number;
     startDate: Date;
-    endDate: Date;
+    endDate: Date | null;  // Allow null for subscriptions without end date
 }
 
 export interface SubscriptionLimitCheckDto {
