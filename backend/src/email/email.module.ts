@@ -37,6 +37,12 @@ const isEmailQueueEnabled = process.env.EMAIL_QUEUE_ENABLED === 'true';
     SendGridWebhookService,
     ...(isEmailQueueEnabled ? [EmailProcessor] : []),
   ],
-  exports: [EmailQueueService, EmailNotificationService],
+  exports: [
+    EmailQueueService,
+    EmailNotificationService,
+    EmailTemplateService,
+    EmailRendererService,
+    EmailConfigService,
+  ],
 })
 export class EmailModule {}
