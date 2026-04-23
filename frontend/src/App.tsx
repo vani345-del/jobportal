@@ -85,6 +85,8 @@ import Approvals from './pages/admin/approvals/Approvals'
 import AdminReferralRequests from './pages/admin/referrals/AdminReferralRequests'
 import ArticleReviewDetailPage from './pages/admin/approvals/articles/ArticleReviewDetailPage'
 import Campaigns from './pages/admin/campaigns/Campaigns'
+import CreateCampaign from './pages/admin/campaigns/CreateCampaign'
+import CampaignDetail from './pages/admin/campaigns/CampaignDetail'
 import Finance from './pages/admin/finance/Finance'
 import ConsultantFinancialHistory from './pages/admin/finance/ConsultantFinancialHistory'
 import AdminMeetings from './pages/admin/meetings/AdminMeetings'
@@ -288,6 +290,8 @@ export default function App() {
               <Route path="/admin/self-marketing/agents/:agentId" element={<ProtectedRoute><AdminGuard><AdminSelfMarketingAgentDetails /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/self-marketing/agents/:agentId/users/:userId" element={<ProtectedRoute><AdminGuard><AdminSelfMarketingUserTracking /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/campaigns" element={<ProtectedRoute><AdminGuard><Campaigns /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/campaigns/create" element={<ProtectedRoute><AdminGuard><CreateCampaign /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/campaigns/:id" element={<ProtectedRoute><AdminGuard><CampaignDetail /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/finance" element={<ProtectedRoute><AdminGuard><Finance /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/finance/consultant/:userId" element={<ProtectedRoute><AdminGuard><ConsultantFinancialHistory /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/meetings" element={<ProtectedRoute><AdminGuard><AdminMeetings /></AdminGuard></ProtectedRoute>} />
