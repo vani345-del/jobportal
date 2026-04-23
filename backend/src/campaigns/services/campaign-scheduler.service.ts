@@ -307,7 +307,8 @@ export class CampaignSchedulerService implements OnModuleInit {
 
       // Filter to only scheduled campaigns
       const scheduledCampaigns = dueCampaigns.filter(c => {
-        return c.status === CampaignStatusNumeric.SCHEDULED;
+        const numericStatus = typeof c.status === 'string' ? parseInt(c.status, 10) : c.status;
+        return numericStatus === CampaignStatusNumeric.SCHEDULED;
       });
 
       if (scheduledCampaigns.length === 0) {
@@ -354,7 +355,8 @@ export class CampaignSchedulerService implements OnModuleInit {
       const allCampaigns = await this.campaignRepo.find();
       
       const interruptedCampaigns = allCampaigns.filter(c => {
-        return c.status === CampaignStatusNumeric.IN_PROGRESS;
+        const numericStatus = typeof c.status === 'string' ? parseInt(c.status, 10) : c.status;
+        return numericStatus === CampaignStatusNumeric.IN_PROGRESS;
       });
 
       if (interruptedCampaigns.length === 0) {
@@ -422,11 +424,14 @@ export class CampaignSchedulerService implements OnModuleInit {
     }
 
     const status = campaign.status;
+    
+    // Convert to number if it's a string (PostgreSQL bigint returns as string)
+    const numericStatus = typeof status === 'string' ? parseInt(status, 10) : status;
 
     // Only execute if campaign is scheduled or in_progress (for resume)
     if (
-      status !== CampaignStatusNumeric.SCHEDULED &&
-      status !== CampaignStatusNumeric.IN_PROGRESS
+      numericStatus !== CampaignStatusNumeric.SCHEDULED &&
+      numericStatus !== CampaignStatusNumeric.IN_PROGRESS
     ) {
       this.logger.warn(
         `Campaign ${campaignId} is in status ${status}, skipping execution`,
@@ -468,7 +473,8 @@ export class CampaignSchedulerService implements OnModuleInit {
       const allCampaigns = await this.campaignRepo.find();
       
       const scheduledCampaigns = allCampaigns.filter(c => {
-        return c.status === CampaignStatusNumeric.SCHEDULED;
+        const numericStatus = typeof c.status === 'string' ? parseInt(c.status, 10) : c.status;
+        return numericStatus === CampaignStatusNumeric.SCHEDULED;
       });
 
       if (scheduledCampaigns.length === 0) {
