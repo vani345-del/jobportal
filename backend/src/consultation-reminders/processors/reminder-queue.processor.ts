@@ -10,7 +10,7 @@
 
 import { Process, Processor } from '@nestjs/bull';
 import { Injectable, Logger } from '@nestjs/common';
-import { Job } from 'bull';
+import type { Job } from 'bull';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Between } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -432,16 +432,17 @@ export class ReminderQueueProcessor {
       }
 
       // Get user details and time zone
-      const user = await this.userRepo.findOne({
-        where: { id: userId },
-        select: ['id', 'first_name', 'last_name', 'email', 'time_zone'],
-      });
+      const userRows = await this.userRepo.query(
+        `SELECT id, first_name, last_name, email, time_zone FROM cp.users WHERE id = $1 LIMIT 1`,
+        [userId],
+      );
 
-      if (!user) {
+      if (!userRows || userRows.length === 0) {
         this.logger.warn(`User ${userId} not found, skipping expiry reminder`);
         return;
       }
 
+      const user = userRows[0];
       const userTimeZone = this.timeZoneService.normalizeTimeZone(user.time_zone) || 'UTC';
       const formattedExpiry = this.timeZoneService.formatDateTime(
         new Date(expiryDate),
@@ -590,7 +591,7 @@ export class ReminderQueueProcessor {
   /**
    * Validate consultation is eligible for reminder
    */
-  private isValidForReminder(details: ConsultationReminderDetails & { status: ConsultationStatus }, consultationId: number): boolean {
+  private isValidForReminder(details: ConsultationReminderDetails, consultationId: number): boolean {
     if (details.status !== ConsultationStatus.ACCEPTED) {
       this.logger.debug(
         `Consultation ${consultationId} status is ${details.status}, not ACCEPTED, skipping reminder`,

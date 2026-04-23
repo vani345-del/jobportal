@@ -176,43 +176,42 @@ export class ReminderRecoveryService implements OnModuleInit {
     const { id: consultationId, scheduled_at: scheduledAt } = consultation;
     const now = Date.now();
     let recoveredAny = false;
+    const queue = this.reminderQueue;
+
+    if (!queue) {
+      return false;
+    }
 
     try {
-      // Check each reminder interval
       for (const interval of ALL_REMINDER_INTERVALS) {
         const intervalMs = REMINDER_INTERVALS_MS[interval];
         const reminderTime = scheduledAt.getTime() - intervalMs;
         
-        // Skip if reminder time has passed
         if (reminderTime <= now) {
           continue;
         }
 
-        // Check if jobs exist for both student and consultant
         for (const recipientType of ['student', 'consultant'] as const) {
           const jobId = generateReminderIdempotencyKey(consultationId, interval, recipientType);
           
           try {
-            const existingJob = await this.reminderQueue.getJob(jobId);
+            const existingJob = await queue.getJob(jobId);
             if (!existingJob) {
-              // Job is missing, need to schedule
               recoveredAny = true;
             }
           } catch (error) {
-            // Error checking job, assume it needs recovery
             recoveredAny = true;
           }
         }
       }
 
-      // Check "consultation started" jobs
       const startedTime = scheduledAt.getTime();
       if (startedTime > now) {
         for (const recipientType of ['student', 'consultant'] as const) {
           const jobId = generateStartedIdempotencyKey(consultationId, recipientType);
           
           try {
-            const existingJob = await this.reminderQueue.getJob(jobId);
+            const existingJob = await queue.getJob(jobId);
             if (!existingJob) {
               recoveredAny = true;
             }
@@ -222,7 +221,6 @@ export class ReminderRecoveryService implements OnModuleInit {
         }
       }
 
-      // If any jobs are missing, reschedule all reminders for this consultation
       if (recoveredAny) {
         await this.reminderSchedulerService.scheduleReminders(consultationId);
         this.logger.debug(`Recovered reminders for consultation ${consultationId}`);

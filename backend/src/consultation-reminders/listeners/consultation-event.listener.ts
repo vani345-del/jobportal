@@ -16,7 +16,7 @@ import { NotificationTypeId } from '../../notifications/entities/notification.en
 import { ReminderTimeZoneService } from '../services/reminder-time-zone.service';
 
 // Interfaces
-import {
+import type {
   ConsultationBookedEvent,
   ConsultationCancelledEvent,
   ConsultationRescheduledEvent,

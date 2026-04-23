@@ -205,6 +205,7 @@ export class ReminderSchedulerService {
     payload: ConsultationReminderPayload,
     delay: number,
   ): Promise<void> {
+    const queue = this.reminderQueue!;
     const jobId = generateReminderIdempotencyKey(
       payload.consultationId,
       payload.reminderType,
@@ -212,14 +213,13 @@ export class ReminderSchedulerService {
     );
 
     try {
-      // Check if job already exists
-      const existingJob = await this.reminderQueue.getJob(jobId);
+      const existingJob = await queue.getJob(jobId);
       if (existingJob) {
         this.logger.debug(`Reminder job ${jobId} already exists, skipping`);
         return;
       }
 
-      await this.reminderQueue.add(
+      await queue.add(
         ReminderJobType.CONSULTATION_REMINDER,
         payload,
         {
@@ -254,17 +254,16 @@ export class ReminderSchedulerService {
     payload: ConsultationStartedPayload,
     delay: number,
   ): Promise<void> {
-    // Schedule for student
+    const queue = this.reminderQueue!;
     const studentJobId = generateStartedIdempotencyKey(payload.consultationId, 'student');
     const consultantJobId = generateStartedIdempotencyKey(payload.consultationId, 'consultant');
 
     try {
-      // Check if jobs already exist
-      const existingStudentJob = await this.reminderQueue.getJob(studentJobId);
-      const existingConsultantJob = await this.reminderQueue.getJob(consultantJobId);
+      const existingStudentJob = await queue.getJob(studentJobId);
+      const existingConsultantJob = await queue.getJob(consultantJobId);
 
       if (!existingStudentJob) {
-        await this.reminderQueue.add(
+        await queue.add(
           ReminderJobType.CONSULTATION_STARTED,
           { ...payload, recipientType: 'student' },
           { jobId: studentJobId, delay, removeOnComplete: true },
@@ -272,7 +271,7 @@ export class ReminderSchedulerService {
       }
 
       if (!existingConsultantJob) {
-        await this.reminderQueue.add(
+        await queue.add(
           ReminderJobType.CONSULTATION_STARTED,
           { ...payload, recipientType: 'consultant' },
           { jobId: consultantJobId, delay, removeOnComplete: true },
@@ -298,13 +297,12 @@ export class ReminderSchedulerService {
     if (!this.reminderQueue) {
       return 0;
     }
+    const queue = this.reminderQueue;
     let cancelledCount = 0;
 
     try {
-      // Get all jobs for this consultation
       const jobIds: string[] = [];
 
-      // Generate all possible job IDs for this consultation
       for (const interval of ALL_REMINDER_INTERVALS) {
         jobIds.push(generateReminderIdempotencyKey(consultationId, interval, 'student'));
         jobIds.push(generateReminderIdempotencyKey(consultationId, interval, 'consultant'));
@@ -312,10 +310,9 @@ export class ReminderSchedulerService {
       jobIds.push(generateStartedIdempotencyKey(consultationId, 'student'));
       jobIds.push(generateStartedIdempotencyKey(consultationId, 'consultant'));
 
-      // Remove each job
       for (const jobId of jobIds) {
         try {
-          const job = await this.reminderQueue.getJob(jobId);
+          const job = await queue.getJob(jobId);
           if (job) {
             await job.remove();
             cancelledCount++;
@@ -361,7 +358,7 @@ export class ReminderSchedulerService {
     if (!this.isDailySummaryEnabled() || !this.reminderQueue) {
       return;
     }
-
+    const queue = this.reminderQueue;
     const targetHour = this.getDailySummaryHour();
 
     try {
@@ -416,9 +413,9 @@ export class ReminderSchedulerService {
         const jobId = `daily_summary:${consultant.profile_id}:${targetDate}`;
 
         try {
-          const existingJob = await this.reminderQueue.getJob(jobId);
+          const existingJob = await queue.getJob(jobId);
           if (!existingJob) {
-            await this.reminderQueue.add(
+            await queue.add(
               ReminderJobType.DAILY_SUMMARY,
               payload,
               { jobId, removeOnComplete: true },
@@ -453,7 +450,7 @@ export class ReminderSchedulerService {
     if (!this.isPlanExpiryEnabled() || !this.reminderQueue) {
       return;
     }
-
+    const queue = this.reminderQueue;
     const now = new Date();
     const daysToCheck = [7, 3, 1] as const;
 
@@ -494,9 +491,9 @@ export class ReminderSchedulerService {
           const jobId = generatePlanExpiryIdempotencyKey(subscription.subscription_id, days);
 
           try {
-            const existingJob = await this.reminderQueue.getJob(jobId);
+            const existingJob = await queue.getJob(jobId);
             if (!existingJob) {
-              await this.reminderQueue.add(
+              await queue.add(
                 ReminderJobType.PLAN_EXPIRY,
                 payload,
                 { jobId, removeOnComplete: true },
@@ -582,13 +579,14 @@ export class ReminderSchedulerService {
     if (!this.reminderQueue) {
       return { waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0 };
     }
+    const queue = this.reminderQueue;
     try {
       const [waiting, active, completed, failed, delayed] = await Promise.all([
-        this.reminderQueue.getWaitingCount(),
-        this.reminderQueue.getActiveCount(),
-        this.reminderQueue.getCompletedCount(),
-        this.reminderQueue.getFailedCount(),
-        this.reminderQueue.getDelayedCount(),
+        queue.getWaitingCount(),
+        queue.getActiveCount(),
+        queue.getCompletedCount(),
+        queue.getFailedCount(),
+        queue.getDelayedCount(),
       ]);
 
       return { waiting, active, completed, failed, delayed };

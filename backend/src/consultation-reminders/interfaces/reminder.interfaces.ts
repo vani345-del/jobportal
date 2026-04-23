@@ -180,6 +180,7 @@ export interface ConsultationReminderDetails {
   studentEmail: string;
   studentTimeZone: string;
   consultantUserId: number;
+  consultantProfileId: number;
   consultantName: string;
   consultantEmail: string;
   consultantTimeZone: string;
@@ -193,6 +194,7 @@ export interface ConsultationReminderDetails {
   paidAmount?: number;
   currency?: string;
   consultationTimeZone?: string;
+  status: number; // ConsultationStatus numeric value
 }
 
 /**
