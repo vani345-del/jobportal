@@ -11,6 +11,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   Campaign,
   CampaignStatus,
+  CampaignStatusNumeric,
   CampaignRecipient,
   CampaignAuditLog,
   AuditAction,
@@ -83,7 +84,7 @@ export class CampaignService {
       body_content: dto.bodyContent || null,
       target_audience: dto.targetAudience || null,
       location_filter: dto.locationFilter || null,
-      status: CampaignStatus.DRAFT as unknown as number, // Cast for legacy column type
+      status: CampaignStatusNumeric.DRAFT, // Use numeric value for bigint column
       created_by: adminUserId,
     });
 
@@ -281,7 +282,7 @@ export class CampaignService {
     }
 
     // Update campaign status
-    campaign.status = CampaignStatus.IN_PROGRESS as unknown as number;
+    campaign.status = CampaignStatusNumeric.IN_PROGRESS;
     campaign.started_at = new Date();
     campaign.user_count = recipientCount;
 
@@ -346,7 +347,7 @@ export class CampaignService {
     }
 
     // Update campaign status
-    campaign.status = CampaignStatus.SCHEDULED as unknown as number;
+    campaign.status = CampaignStatusNumeric.SCHEDULED;
     campaign.scheduled_at = scheduledAt;
 
     const updatedCampaign = await this.campaignRepo.save(campaign);
@@ -392,7 +393,7 @@ export class CampaignService {
     }
 
     // Update campaign status
-    campaign.status = CampaignStatus.PAUSED as unknown as number;
+    campaign.status = CampaignStatusNumeric.PAUSED;
     campaign.paused_at = new Date();
 
     const updatedCampaign = await this.campaignRepo.save(campaign);
@@ -437,7 +438,7 @@ export class CampaignService {
     }
 
     // Update campaign status
-    campaign.status = CampaignStatus.IN_PROGRESS as unknown as number;
+    campaign.status = CampaignStatusNumeric.IN_PROGRESS;
     campaign.paused_at = null;
 
     const updatedCampaign = await this.campaignRepo.save(campaign);
@@ -489,7 +490,7 @@ export class CampaignService {
     }
 
     // Update campaign status
-    campaign.status = CampaignStatus.CANCELLED as unknown as number;
+    campaign.status = CampaignStatusNumeric.CANCELLED;
     campaign.cancelled_at = new Date();
     campaign.cancelled_by = adminUserId;
 
@@ -658,8 +659,7 @@ export class CampaignService {
     // Count active campaigns (filter in memory to avoid type issues)
     const allCampaigns = await this.campaignRepo.find();
     const activeCampaigns = allCampaigns.filter(c => {
-      const status = c.status as unknown;
-      return status === CampaignStatus.IN_PROGRESS || status === 'in_progress';
+      return c.status === CampaignStatusNumeric.IN_PROGRESS;
     }).length;
 
     // Aggregate metrics from all campaigns this month
@@ -796,16 +796,34 @@ export class CampaignService {
   /**
    * Get campaign status as CampaignStatus enum
    *
-   * Handles both string and numeric status values for compatibility
+   * Converts numeric status values to CampaignStatus enum
    */
   private getCampaignStatus(campaign: Campaign): CampaignStatus {
     const status = campaign.status;
-    if (typeof status === 'string') {
-      return status as CampaignStatus;
+    
+    // Map numeric values to enum
+    switch (status) {
+      case CampaignStatusNumeric.DRAFT:
+        return CampaignStatus.DRAFT;
+      case CampaignStatusNumeric.SCHEDULED:
+        return CampaignStatus.SCHEDULED;
+      case CampaignStatusNumeric.IN_PROGRESS:
+        return CampaignStatus.IN_PROGRESS;
+      case CampaignStatusNumeric.PAUSED:
+        return CampaignStatus.PAUSED;
+      case CampaignStatusNumeric.COMPLETED:
+        return CampaignStatus.COMPLETED;
+      case CampaignStatusNumeric.FAILED:
+        return CampaignStatus.FAILED;
+      case CampaignStatusNumeric.CANCELLED:
+        return CampaignStatus.CANCELLED;
+      default:
+        // Handle string values for backwards compatibility
+        if (typeof status === 'string') {
+          return status as CampaignStatus;
+        }
+        return CampaignStatus.DRAFT;
     }
-    // For numeric status, return as-is (legacy support)
-    // The status column stores the enum string value
-    return status as unknown as CampaignStatus;
   }
 
   /**

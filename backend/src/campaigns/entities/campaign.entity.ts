@@ -16,6 +16,7 @@ import { CampaignAuditLog } from './campaign-audit-log.entity';
 /**
  * Campaign status enum
  * Represents the lifecycle state of a campaign
+ * Note: These are stored as numeric values in the database (bigint column)
  */
 export enum CampaignStatus {
   DRAFT = 'draft',
@@ -26,6 +27,20 @@ export enum CampaignStatus {
   FAILED = 'failed',
   CANCELLED = 'cancelled',
 }
+
+/**
+ * Numeric status values for database storage
+ * The status column is bigint, so we use these numeric values
+ */
+export const CampaignStatusNumeric = {
+  DRAFT: 1,
+  SCHEDULED: 2,
+  IN_PROGRESS: 3,
+  PAUSED: 4,
+  COMPLETED: 5,
+  FAILED: 6,
+  CANCELLED: 7,
+} as const;
 
 /**
  * Campaign type enum

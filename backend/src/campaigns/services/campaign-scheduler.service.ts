@@ -13,6 +13,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import {
   Campaign,
   CampaignStatus,
+  CampaignStatusNumeric,
 } from '../entities';
 import {
   CAMPAIGN_QUEUE_NAME,
@@ -306,8 +307,7 @@ export class CampaignSchedulerService implements OnModuleInit {
 
       // Filter to only scheduled campaigns
       const scheduledCampaigns = dueCampaigns.filter(c => {
-        const status = c.status as unknown;
-        return status === CampaignStatus.SCHEDULED || status === 'scheduled';
+        return c.status === CampaignStatusNumeric.SCHEDULED;
       });
 
       if (scheduledCampaigns.length === 0) {
@@ -354,8 +354,7 @@ export class CampaignSchedulerService implements OnModuleInit {
       const allCampaigns = await this.campaignRepo.find();
       
       const interruptedCampaigns = allCampaigns.filter(c => {
-        const status = c.status as unknown;
-        return status === CampaignStatus.IN_PROGRESS || status === 'in_progress';
+        return c.status === CampaignStatusNumeric.IN_PROGRESS;
       });
 
       if (interruptedCampaigns.length === 0) {
@@ -370,7 +369,7 @@ export class CampaignSchedulerService implements OnModuleInit {
       // Mark each campaign as paused
       for (const campaign of interruptedCampaigns) {
         try {
-          campaign.status = CampaignStatus.PAUSED;
+          campaign.status = CampaignStatusNumeric.PAUSED;
           campaign.paused_at = new Date();
           await this.campaignRepo.save(campaign);
 
@@ -422,15 +421,15 @@ export class CampaignSchedulerService implements OnModuleInit {
       return;
     }
 
-    const status = campaign.status as unknown as CampaignStatus;
+    const status = campaign.status;
 
     // Only execute if campaign is scheduled or in_progress (for resume)
     if (
-      status !== CampaignStatus.SCHEDULED &&
-      status !== CampaignStatus.IN_PROGRESS
+      status !== CampaignStatusNumeric.SCHEDULED &&
+      status !== CampaignStatusNumeric.IN_PROGRESS
     ) {
       this.logger.warn(
-        `Campaign ${campaignId} is in ${status} status, skipping execution`,
+        `Campaign ${campaignId} is in status ${status}, skipping execution`,
       );
       return;
     }
@@ -469,8 +468,7 @@ export class CampaignSchedulerService implements OnModuleInit {
       const allCampaigns = await this.campaignRepo.find();
       
       const scheduledCampaigns = allCampaigns.filter(c => {
-        const status = c.status as unknown;
-        return status === CampaignStatus.SCHEDULED || status === 'scheduled';
+        return c.status === CampaignStatusNumeric.SCHEDULED;
       });
 
       if (scheduledCampaigns.length === 0) {

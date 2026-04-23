@@ -8,6 +8,7 @@
 export {
   Campaign,
   CampaignStatus,
+  CampaignStatusNumeric,
   CampaignType,
   TargetAudience,
 } from './campaign.entity';
