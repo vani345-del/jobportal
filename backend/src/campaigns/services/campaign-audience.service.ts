@@ -213,7 +213,7 @@ export class CampaignAudienceService {
         const placeholders: string[] = [];
 
         batch.forEach((recipient, index) => {
-          const offset = index * 4;
+          const offset = index * 5;  // 5 columns per row
           placeholders.push(
             `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5})`,
           );
