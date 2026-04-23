@@ -48,6 +48,7 @@ import { CAMPAIGN_QUEUE_NAME, CAMPAIGN_QUEUE_OPTIONS } from './constants/campaig
 
 // External modules
 import { EmailModule } from '../email/email.module';
+import { UsersModule } from '../users/users.module';
 import { User } from '../users/entities/user.entity';
 
 /**
@@ -82,6 +83,9 @@ const isCampaignQueueEnabled = process.env.EMAIL_QUEUE_ENABLED === 'true';
 
     // Import EmailModule for email services
     EmailModule,
+
+    // Import UsersModule for RolesGuard dependency
+    UsersModule,
   ],
   controllers: [
     CampaignController,
