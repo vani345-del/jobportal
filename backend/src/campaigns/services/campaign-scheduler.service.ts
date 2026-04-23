@@ -306,9 +306,8 @@ export class CampaignSchedulerService implements OnModuleInit {
 
       // Filter to only scheduled campaigns
       const scheduledCampaigns = dueCampaigns.filter(c => {
-        const status = c.status;
-        return status === CampaignStatus.SCHEDULED || 
-               (typeof status === 'string' && status === 'scheduled');
+        const status = c.status as unknown;
+        return status === CampaignStatus.SCHEDULED || status === 'scheduled';
       });
 
       if (scheduledCampaigns.length === 0) {
@@ -355,9 +354,8 @@ export class CampaignSchedulerService implements OnModuleInit {
       const allCampaigns = await this.campaignRepo.find();
       
       const interruptedCampaigns = allCampaigns.filter(c => {
-        const status = c.status;
-        return status === CampaignStatus.IN_PROGRESS || 
-               (typeof status === 'string' && status === 'in_progress');
+        const status = c.status as unknown;
+        return status === CampaignStatus.IN_PROGRESS || status === 'in_progress';
       });
 
       if (interruptedCampaigns.length === 0) {
@@ -471,9 +469,8 @@ export class CampaignSchedulerService implements OnModuleInit {
       const allCampaigns = await this.campaignRepo.find();
       
       const scheduledCampaigns = allCampaigns.filter(c => {
-        const status = c.status;
-        return status === CampaignStatus.SCHEDULED || 
-               (typeof status === 'string' && status === 'scheduled');
+        const status = c.status as unknown;
+        return status === CampaignStatus.SCHEDULED || status === 'scheduled';
       });
 
       if (scheduledCampaigns.length === 0) {
