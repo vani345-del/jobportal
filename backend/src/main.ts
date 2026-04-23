@@ -93,16 +93,34 @@ async function bootstrap() {
 
   // Explicit CORS configuration
   const frontendUrl = process.env.FRONTEND_URL;
+  const allowedOrigins = new Set(
+    [
+      frontendUrl,
+      'http://localhost:5173',
+      'http://localhost:3001',
+    ].filter(Boolean) as string[],
+  );
+
   app.enableCors({
     origin: (origin, callback) => {
-      // Allow any origin for debugging if FRONTEND_URL is not set, 
-      // otherwise restrict to FRONTEND_URL or allow null (for local requests like postman)
-      if (!frontendUrl || !origin || origin === frontendUrl || frontendUrl === '*' || origin === 'http://localhost:5173') {
-        callback(null, true);
-      } else {
-        console.warn(`Blocked request from unauthorized origin: ${origin}`);
-        callback(new Error('Not allowed by CORS'));
+      // Allow requests with no origin (Postman, server-to-server, mobile apps)
+      if (!origin) {
+        return callback(null, true);
       }
+      // Allow wildcard
+      if (!frontendUrl || frontendUrl === '*') {
+        return callback(null, true);
+      }
+      // Allow exact match
+      if (allowedOrigins.has(origin)) {
+        return callback(null, true);
+      }
+      // Allow any *.up.railway.app subdomain (covers all Railway deployments)
+      if (origin.endsWith('.up.railway.app')) {
+        return callback(null, true);
+      }
+      console.warn(`Blocked request from unauthorized origin: ${origin}`);
+      callback(new Error('Not allowed by CORS'));
     },
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
