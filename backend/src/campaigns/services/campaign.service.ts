@@ -796,13 +796,23 @@ export class CampaignService {
   /**
    * Get campaign status as CampaignStatus enum
    *
-   * Converts numeric status values to CampaignStatus enum
+   * Converts numeric status values to CampaignStatus enum.
+   * Note: PostgreSQL bigint columns return values as strings, so we need to
+   * convert to number first for comparison.
    */
   private getCampaignStatus(campaign: Campaign): CampaignStatus {
     const status = campaign.status;
     
+    // Handle null status
+    if (status === null || status === undefined) {
+      return CampaignStatus.DRAFT;
+    }
+    
+    // Convert to number if it's a string (PostgreSQL bigint returns as string)
+    const numericStatus = typeof status === 'string' ? parseInt(status, 10) : status;
+    
     // Map numeric values to enum
-    switch (status) {
+    switch (numericStatus) {
       case CampaignStatusNumeric.DRAFT:
         return CampaignStatus.DRAFT;
       case CampaignStatusNumeric.SCHEDULED:
@@ -818,8 +828,8 @@ export class CampaignService {
       case CampaignStatusNumeric.CANCELLED:
         return CampaignStatus.CANCELLED;
       default:
-        // Handle string values for backwards compatibility
-        if (typeof status === 'string') {
+        // Handle string enum values for backwards compatibility (e.g., 'draft')
+        if (typeof status === 'string' && isNaN(numericStatus as number)) {
           return status as CampaignStatus;
         }
         return CampaignStatus.DRAFT;
