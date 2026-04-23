@@ -64,6 +64,7 @@ import { SelfMarketingRequest } from '../self-marketing/entities/self-marketing-
 import { AgentProfile } from '../self-marketing/entities/agent-profile.entity';
 import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
 import { ReferralRequest } from '../referrals/entities/referral-request.entity';
+import { Campaign, CampaignRecipient, CampaignFailedDelivery, CampaignAuditLog } from '../campaigns/entities';
 
 config();
 
@@ -169,6 +170,10 @@ export const connectionSource = new DataSource({
     AgentProfile,
     AgentAssignment,
     ReferralRequest,
+    Campaign,
+    CampaignRecipient,
+    CampaignFailedDelivery,
+    CampaignAuditLog,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development

@@ -58,18 +58,19 @@ export default function Campaigns() {
         status: statusFilter || undefined,
         search: searchQuery || undefined,
       });
-      setCampaigns(response.data);
-      setTotalPages(response.totalPages);
+      setCampaigns(response.data || []);
+      setTotalPages(response.totalPages || 1);
 
-      // Calculate stats
-      const activeCampaigns = response.data.filter(
+      // Calculate stats from response data
+      const campaignData = response.data || [];
+      const activeCampaigns = campaignData.filter(
         c => c.status === 'in_progress' || c.status === 'scheduled'
       ).length;
-      const totalSent = response.data.reduce((sum, c) => sum + c.sentCount, 0);
-      const completedCampaigns = response.data.filter(c => c.sentCount > 0);
+      const totalSent = campaignData.reduce((sum, c) => sum + (c.sentCount || 0), 0);
+      const completedCampaigns = campaignData.filter(c => (c.sentCount || 0) > 0);
       const avgDeliveryRate = completedCampaigns.length > 0
         ? completedCampaigns.reduce((sum, c) => {
-            const rate = c.sentCount > 0 ? (c.deliveredCount / c.sentCount) * 100 : 0;
+            const rate = c.sentCount > 0 ? ((c.deliveredCount || 0) / c.sentCount) * 100 : 0;
             return sum + rate;
           }, 0) / completedCampaigns.length
         : 0;
@@ -81,6 +82,7 @@ export default function Campaigns() {
       });
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to load campaigns');
+      setCampaigns([]);
     } finally {
       setIsLoading(false);
     }
