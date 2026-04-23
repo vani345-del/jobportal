@@ -37,6 +37,7 @@ import {
 
 // Processors
 import { CampaignWebhookProcessor } from './processors';
+import { CampaignQueueProcessor } from './processors/campaign-queue.processor';
 
 // Controllers
 import { CampaignController } from './campaigns.controller';
@@ -103,6 +104,7 @@ const isCampaignQueueEnabled = process.env.EMAIL_QUEUE_ENABLED === 'true';
 
     // Processors
     CampaignWebhookProcessor,
+    ...(isCampaignQueueEnabled ? [CampaignQueueProcessor] : []),
   ],
   exports: [
     // Export services that might be needed by other modules
