@@ -78,7 +78,7 @@ export class Campaign {
   location_filter: string[] | null;
 
   @Column({ type: 'bigint', nullable: true })
-  status: number | null;
+  status: CampaignStatus | number | null;
 
   @Column({ type: 'timestamp', nullable: true })
   scheduled_at: Date | null;

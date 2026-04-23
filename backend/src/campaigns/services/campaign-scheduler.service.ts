@@ -7,7 +7,7 @@ import {
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThanOrEqual } from 'typeorm';
+import { Repository } from 'typeorm';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import {
@@ -296,12 +296,14 @@ export class CampaignSchedulerService implements OnModuleInit {
       const now = new Date();
 
       // Find campaigns that are scheduled and due
-      const dueCampaigns = await this.campaignRepo.find({
-        where: {
-          status: CampaignStatus.SCHEDULED as unknown as number,
-          scheduled_at: LessThanOrEqual(now),
-        },
-      });
+      // Use raw query to handle both string and numeric status values
+      const dueCampaigns = await this.campaignRepo
+        .createQueryBuilder('campaign')
+        .where('(campaign.status = :statusStr OR campaign.status::text = :statusStr)', { 
+          statusStr: CampaignStatus.SCHEDULED 
+        })
+        .andWhere('campaign.scheduled_at <= :now', { now })
+        .getMany();
 
       if (dueCampaigns.length === 0) {
         return;
@@ -343,12 +345,13 @@ export class CampaignSchedulerService implements OnModuleInit {
    */
   async recoverInterruptedCampaigns(): Promise<void> {
     try {
-      // Find campaigns that were in_progress
-      const interruptedCampaigns = await this.campaignRepo.find({
-        where: {
-          status: CampaignStatus.IN_PROGRESS as unknown as number,
-        },
-      });
+      // Find campaigns that were in_progress using query builder
+      const interruptedCampaigns = await this.campaignRepo
+        .createQueryBuilder('campaign')
+        .where('(campaign.status = :statusStr OR campaign.status::text = :statusStr)', { 
+          statusStr: CampaignStatus.IN_PROGRESS 
+        })
+        .getMany();
 
       if (interruptedCampaigns.length === 0) {
         this.logger.log('No interrupted campaigns found');
@@ -362,7 +365,7 @@ export class CampaignSchedulerService implements OnModuleInit {
       // Mark each campaign as paused
       for (const campaign of interruptedCampaigns) {
         try {
-          campaign.status = CampaignStatus.PAUSED as unknown as number;
+          campaign.status = CampaignStatus.PAUSED;
           campaign.paused_at = new Date();
           await this.campaignRepo.save(campaign);
 
@@ -457,11 +460,12 @@ export class CampaignSchedulerService implements OnModuleInit {
    */
   private async rescheduleExistingCampaigns(): Promise<void> {
     try {
-      const scheduledCampaigns = await this.campaignRepo.find({
-        where: {
-          status: CampaignStatus.SCHEDULED as unknown as number,
-        },
-      });
+      const scheduledCampaigns = await this.campaignRepo
+        .createQueryBuilder('campaign')
+        .where('(campaign.status = :statusStr OR campaign.status::text = :statusStr)', { 
+          statusStr: CampaignStatus.SCHEDULED 
+        })
+        .getMany();
 
       if (scheduledCampaigns.length === 0) {
         return;
