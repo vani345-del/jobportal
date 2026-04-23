@@ -36,12 +36,14 @@ import { SelfMarketingModule } from './self-marketing/self-marketing.module';
 import { EmailModule } from './email/email.module';
 import { CareersModule } from './careers/careers.module';
 import { CampaignsModule } from './campaigns/campaigns.module';
+import { ConsultationReminderModule } from './consultation-reminders/consultation-reminders.module';
 
 const isJobQueueEnabled =
   process.env.ENABLE_SCHEDULER === 'true' &&
   process.env.JOB_FETCH_ENABLED === 'true';
 const isEmailQueueEnabled = process.env.EMAIL_QUEUE_ENABLED === 'true';
-const isBullEnabled = isJobQueueEnabled || isEmailQueueEnabled;
+const isReminderQueueEnabled = process.env.CONSULTATION_REMINDERS_ENABLED === 'true';
+const isBullEnabled = isJobQueueEnabled || isEmailQueueEnabled || isReminderQueueEnabled;
 
 @Module({
   imports: [
@@ -86,6 +88,7 @@ const isBullEnabled = isJobQueueEnabled || isEmailQueueEnabled;
     EmailModule,
     CareersModule,
     CampaignsModule,
+    ConsultationReminderModule,
   ],
   controllers: [AppController],
   providers: [AppService],

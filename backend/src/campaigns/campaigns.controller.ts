@@ -44,6 +44,7 @@ import {
   CampaignAudienceService,
   CampaignMetricsService,
   CampaignTemplateService,
+  SendGridSuppressionService,
 } from './services';
 import { CampaignWebhookProcessor } from './processors';
 import type { SendGridWebhookEvent } from './services/campaign-metrics.service';
@@ -65,8 +66,6 @@ import {
 } from './dto';
 import {
   Campaign,
-  CampaignFailedDelivery,
-  CampaignAuditLog,
   FailureCategory,
 } from './entities';
 import { PaginatedResponse } from './interfaces';
@@ -101,12 +100,9 @@ export class CampaignController {
     private readonly metricsService: CampaignMetricsService,
     private readonly templateService: CampaignTemplateService,
     private readonly webhookProcessor: CampaignWebhookProcessor,
+    private readonly suppressionService: SendGridSuppressionService,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
-    @InjectRepository(CampaignFailedDelivery)
-    private readonly failedDeliveryRepo: Repository<CampaignFailedDelivery>,
-    @InjectRepository(CampaignAuditLog)
-    private readonly auditLogRepo: Repository<CampaignAuditLog>,
   ) {}
 
   // ============================================================================
@@ -497,6 +493,7 @@ export class CampaignController {
    * Get failed deliveries for a campaign with pagination
    *
    * GET /admin/campaigns/:id/failed-deliveries
+   * Data is sourced from SendGrid Suppression APIs (no local table).
    *
    * @param id - Campaign ID
    * @param query - Pagination parameters
@@ -511,7 +508,6 @@ export class CampaignController {
   ): Promise<PaginatedResponse<FailedDeliveryDto>> {
     const page = query.page || 1;
     const limit = Math.min(query.limit || 10, 100);
-    const skip = (page - 1) * limit;
 
     // Verify campaign exists
     const campaign = await this.campaignService.findById(id);
@@ -519,26 +515,20 @@ export class CampaignController {
       throw new BadRequestException(`Campaign with ID ${id} not found`);
     }
 
-    // Query failed deliveries with pagination
-    const [data, total] = await this.failedDeliveryRepo.findAndCount({
-      where: { campaign_id: id },
-      order: { created_at: 'DESC' },
-      skip,
-      take: limit,
-    });
+    // Fetch from SendGrid Suppression APIs
+    const allFailures = await this.suppressionService.getFailuresForCampaign(
+      id,
+      campaign.started_at,
+      campaign.completed_at,
+    );
 
-    const failedDeliveries: FailedDeliveryDto[] = data.map((fd) => ({
-      id: Number(fd.id),
-      campaignId: Number(fd.campaign_id),
-      recipientEmail: fd.recipient_email,
-      failureReason: fd.failure_reason,
-      failureCategory: fd.failure_category,
-      errorCode: fd.error_code,
-      createdAt: fd.created_at,
-    }));
+    // Apply pagination
+    const skip = (page - 1) * limit;
+    const data = allFailures.slice(skip, skip + limit);
+    const total = allFailures.length;
 
     return {
-      data: failedDeliveries,
+      data,
       meta: {
         total,
         page,
@@ -552,6 +542,7 @@ export class CampaignController {
    * Export failed deliveries for a campaign as CSV
    *
    * GET /admin/campaigns/:id/failed-deliveries/export
+   * Data is sourced from SendGrid Suppression APIs (no local table).
    *
    * @param id - Campaign ID
    * @param response - Express response for streaming CSV
@@ -569,15 +560,15 @@ export class CampaignController {
       throw new BadRequestException(`Campaign with ID ${id} not found`);
     }
 
-    // Query all failed deliveries for the campaign
-    const failedDeliveries = await this.failedDeliveryRepo.find({
-      where: { campaign_id: id },
-      order: { created_at: 'DESC' },
-    });
+    // Fetch all failures from SendGrid
+    const failedDeliveries = await this.suppressionService.getFailuresForCampaign(
+      id,
+      campaign.started_at,
+      campaign.completed_at,
+    );
 
     // Build CSV content
     const csvHeaders = [
-      'ID',
       'Recipient Email',
       'Failure Reason',
       'Failure Category',
@@ -586,12 +577,11 @@ export class CampaignController {
     ];
 
     const csvRows = failedDeliveries.map((fd) => [
-      fd.id,
-      this.escapeCsvField(fd.recipient_email),
-      this.escapeCsvField(fd.failure_reason),
-      fd.failure_category,
-      fd.error_code || '',
-      fd.created_at.toISOString(),
+      this.escapeCsvField(fd.recipientEmail),
+      this.escapeCsvField(fd.failureReason),
+      fd.failureCategory,
+      fd.errorCode || '',
+      fd.createdAt.toISOString(),
     ]);
 
     const csvContent = [
@@ -627,7 +617,6 @@ export class CampaignController {
   ): Promise<PaginatedResponse<AuditLogEntryDto>> {
     const page = query.page || 1;
     const limit = Math.min(query.limit || 10, 100);
-    const skip = (page - 1) * limit;
 
     // Verify campaign exists
     const campaign = await this.campaignService.findById(id);
@@ -635,33 +624,16 @@ export class CampaignController {
       throw new BadRequestException(`Campaign with ID ${id} not found`);
     }
 
-    // Query audit logs with pagination and admin user relation
-    const [data, total] = await this.auditLogRepo.findAndCount({
-      where: { campaign_id: id },
-      relations: ['admin'],
-      order: { created_at: 'DESC' },
-      skip,
-      take: limit,
-    });
+    // Build timeline from campaign timestamps (no audit log table)
+    const allLogs = await this.campaignService.getAuditLog(id);
 
-    const auditLogs: AuditLogEntryDto[] = data.map((log) => ({
-      id: Number(log.id),
-      campaignId: Number(log.campaign_id),
-      adminUserId: Number(log.admin_user_id),
-      action: log.action,
-      previousStatus: log.previous_status,
-      newStatus: log.new_status,
-      details: log.details,
-      createdAt: log.created_at,
-      adminName: log.admin
-        ? `${log.admin.first_name || ''} ${log.admin.last_name || ''}`.trim() ||
-          undefined
-        : undefined,
-      adminEmail: log.admin?.email || undefined,
-    }));
+    // Apply pagination
+    const skip = (page - 1) * limit;
+    const data = allLogs.slice(skip, skip + limit);
+    const total = allLogs.length;
 
     return {
-      data: auditLogs,
+      data,
       meta: {
         total,
         page,

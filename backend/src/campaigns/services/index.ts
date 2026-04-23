@@ -22,7 +22,6 @@ export { CampaignMetricsService } from './campaign-metrics.service';
 export type {
   SendGridEventType,
   SendGridWebhookEvent,
-  FailureAggregation,
 } from './campaign-metrics.service';
 
 // Template service
@@ -31,3 +30,6 @@ export type {
   PreviewSampleData,
   TemplatePreviewResult,
 } from './campaign-template.service';
+
+// SendGrid Suppression service
+export { SendGridSuppressionService } from './sendgrid-suppression.service';

@@ -64,7 +64,7 @@ export class CampaignFailedDelivery {
   // Relations
   // ============================================================================
 
-  @ManyToOne(() => Campaign, (campaign) => campaign.failedDeliveries, {
+  @ManyToOne(() => Campaign, {
     onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'campaign_id' })

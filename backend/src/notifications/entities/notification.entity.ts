@@ -26,6 +26,12 @@ export enum NotificationTypeId {
   WITHDRAWAL_FAILED = 14,
   BANK_VERIFIED = 15,
   REFERRAL_REQUEST_SUBMITTED = 16,
+  // Consultation reminder notification types
+  CONSULTATION_REMINDER = 17,
+  CONSULTATION_STARTED = 18,
+  PLAN_EXPIRY_REMINDER = 19,
+  RESOURCE_SUBMITTED = 20,
+  DAILY_SUMMARY = 21,
 }
 
 /**

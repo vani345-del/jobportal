@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { AudienceFilterDto } from '../dto';
-import { TargetAudience, RecipientStatus } from '../entities';
+import { TargetAudience } from '../entities';
 
 /**
  * Recipient information for campaign population
@@ -34,9 +34,8 @@ interface CacheEntry<T> {
  *
  * Handles audience targeting for email campaigns including:
  * - Estimating reach based on targeting criteria
- * - Fetching recipient data for campaign population
+ * - Fetching recipient data for batch processing
  * - Managing location data with caching
- * - Populating campaign recipients table
  *
  * Uses raw SQL queries via DataSource for better performance with large datasets.
  *
@@ -52,11 +51,6 @@ export class CampaignAudienceService {
    */
   private locationCache: Map<string, CacheEntry<LocationWithCount[]>> = new Map();
   private readonly CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
-
-  /**
-   * Batch size for inserting recipients
-   */
-  private readonly BATCH_INSERT_SIZE = 1000;
 
   constructor(private readonly dataSource: DataSource) {}
 
@@ -125,8 +119,6 @@ export class CampaignAudienceService {
     }
 
     try {
-      // Build query to aggregate locations from both city and location columns
-      // Filter out NULL, empty, and whitespace-only values
       let sql = `
         WITH location_data AS (
           SELECT TRIM(city) as loc FROM cp.users 
@@ -160,7 +152,6 @@ export class CampaignAudienceService {
         userCount: parseInt(row.user_count, 10),
       }));
 
-      // Cache the results
       this.locationCache.set(cacheKey, {
         data: locations,
         expiresAt: Date.now() + this.CACHE_DURATION_MS,
@@ -175,81 +166,49 @@ export class CampaignAudienceService {
   }
 
   /**
-   * Populate the campaign_recipients table with users matching the filter
-   * Uses batch inserts for performance (1000 recipients at a time)
+   * Fetch recipients with offset/limit pagination for batch processing.
+   * Used by CampaignProcessorService to iterate audience in batches
+   * without a campaign_recipients table.
    *
-   * @param campaignId - The campaign ID to populate recipients for
-   * @param filter - Audience filter criteria
-   * @returns Number of recipients inserted
+   * @param options.targetAudience - Audience type filter
+   * @param options.locations - Location filter array
+   * @param options.offset - Number of rows to skip
+   * @param options.limit - Maximum rows to return
+   * @returns Array of recipient information
    *
-   * @requirements 3.3, 3.5
+   * @requirements 4.1, 4.2, 4.3
    */
-  async populateRecipients(
-    campaignId: number,
-    filter: AudienceFilterDto,
-  ): Promise<number> {
+  async getRecipientsWithPagination(options: {
+    targetAudience?: TargetAudience;
+    locations?: string[];
+    offset: number;
+    limit: number;
+  }): Promise<RecipientInfo[]> {
+    const filter: AudienceFilterDto = {
+      targetAudience: options.targetAudience,
+      locations: options.locations,
+    };
+
+    const { sql, params } = this.buildAudienceQuery(filter, false);
+    const limitIdx = params.length + 1;
+    const offsetIdx = params.length + 2;
+    const paginatedSql = `${sql} ORDER BY u.id ASC LIMIT $${limitIdx} OFFSET $${offsetIdx}`;
+
     try {
-      // Get all recipients matching the filter
-      const recipients = await this.getRecipients(filter);
-
-      if (recipients.length === 0) {
-        this.logger.warn(`No recipients found for campaign ${campaignId}`);
-        return 0;
-      }
-
-      this.logger.log(
-        `Populating ${recipients.length} recipients for campaign ${campaignId}`,
-      );
-
-      let totalInserted = 0;
-
-      // Process in batches
-      for (let i = 0; i < recipients.length; i += this.BATCH_INSERT_SIZE) {
-        const batch = recipients.slice(i, i + this.BATCH_INSERT_SIZE);
-        const batchNumber = Math.floor(i / this.BATCH_INSERT_SIZE) + 1;
-
-        // Build batch insert query
-        const values: unknown[] = [];
-        const placeholders: string[] = [];
-
-        batch.forEach((recipient, index) => {
-          const offset = index * 5;  // 5 columns per row
-          placeholders.push(
-            `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5})`,
-          );
-          values.push(
-            campaignId,
-            recipient.userId,
-            recipient.email,
-            RecipientStatus.PENDING,
-            batchNumber,
-          );
-        });
-
-        const insertSql = `
-          INSERT INTO cp.campaign_recipients 
-            (campaign_id, user_id, email, status, batch_number)
-          VALUES ${placeholders.join(', ')}
-          ON CONFLICT DO NOTHING
-        `;
-
-        const result = await this.dataSource.query(insertSql, values);
-        const insertedCount = result?.rowCount || batch.length;
-        totalInserted += insertedCount;
-
-        this.logger.debug(
-          `Inserted batch ${batchNumber}: ${insertedCount} recipients for campaign ${campaignId}`,
-        );
-      }
-
-      this.logger.log(
-        `Successfully populated ${totalInserted} recipients for campaign ${campaignId}`,
-      );
-
-      return totalInserted;
+      const results = await this.dataSource.query(paginatedSql, [
+        ...params,
+        options.limit,
+        options.offset,
+      ]);
+      return results.map((row: any) => ({
+        userId: parseInt(row.id, 10),
+        email: row.email,
+        firstName: row.first_name || null,
+        lastName: row.last_name || null,
+      }));
     } catch (error) {
       this.logger.error(
-        `Failed to populate recipients for campaign ${campaignId}: ${error.message}`,
+        `Failed to get recipients with pagination: ${error.message}`,
         error.stack,
       );
       throw error;
@@ -278,15 +237,12 @@ export class CampaignAudienceService {
     const params: unknown[] = [];
     let paramIndex = 1;
 
-    // Base SELECT clause
     const selectClause = countOnly
       ? 'SELECT COUNT(DISTINCT u.id) as count'
       : 'SELECT DISTINCT u.id, u.email, u.first_name, u.last_name';
 
-    // Base FROM clause
     let sql = `${selectClause} FROM cp.users u`;
 
-    // Join for ACTIVE_SUBSCRIBERS
     if (filter.targetAudience === TargetAudience.ACTIVE_SUBSCRIBERS) {
       sql += `
         INNER JOIN cp.user_subscriptions us 
@@ -294,13 +250,11 @@ export class CampaignAudienceService {
       `;
     }
 
-    // WHERE clause - always require valid email
     sql += `
       WHERE u.email IS NOT NULL 
         AND TRIM(u.email) != ''
     `;
 
-    // Add INACTIVE_USERS filter using NOT EXISTS
     if (filter.targetAudience === TargetAudience.INACTIVE_USERS) {
       sql += `
         AND NOT EXISTS (
@@ -310,13 +264,11 @@ export class CampaignAudienceService {
       `;
     }
 
-    // Add location filter (case-insensitive, matches city OR location)
     if (filter.locations && filter.locations.length > 0) {
       const normalizedLocations = filter.locations.map((loc) =>
         this.normalizeLocation(loc),
       );
 
-      // Build location conditions
       const locationConditions: string[] = [];
 
       normalizedLocations.forEach((loc) => {
@@ -337,9 +289,6 @@ export class CampaignAudienceService {
 
   /**
    * Normalize a location string for consistent matching
-   *
-   * @param location - Raw location string
-   * @returns Normalized location string (trimmed)
    */
   private normalizeLocation(location: string): string {
     return location.trim();

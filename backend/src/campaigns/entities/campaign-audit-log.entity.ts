@@ -67,7 +67,7 @@ export class CampaignAuditLog {
   // Relations
   // ============================================================================
 
-  @ManyToOne(() => Campaign, (campaign) => campaign.auditLogs, {
+  @ManyToOne(() => Campaign, {
     onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'campaign_id' })

@@ -19,10 +19,6 @@ import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import {
   Campaign,
   CampaignStatus,
-  CampaignRecipient,
-  RecipientStatus,
-  CampaignFailedDelivery,
-  FailureCategory,
 } from '../entities';
 import { CircuitBreaker, RateLimiter } from '../utils';
 import { BatchResult, RecipientResult } from '../interfaces';
@@ -35,6 +31,7 @@ import {
   CAMPAIGN_CUSTOM_TAG,
   SENDGRID_CUSTOM_ARGS,
 } from '../constants/campaign.constants';
+import { CampaignAudienceService, RecipientInfo } from './campaign-audience.service';
 
 /**
  * Maximum number of retries for 5xx errors
@@ -78,11 +75,8 @@ export class CampaignProcessorService {
   constructor(
     @InjectRepository(Campaign)
     private readonly campaignRepo: Repository<Campaign>,
-    @InjectRepository(CampaignRecipient)
-    private readonly recipientRepo: Repository<CampaignRecipient>,
-    @InjectRepository(CampaignFailedDelivery)
-    private readonly failedDeliveryRepo: Repository<CampaignFailedDelivery>,
     private readonly emailQueueService: EmailQueueService,
+    private readonly audienceService: CampaignAudienceService,
     private readonly eventEmitter: EventEmitter2,
     private readonly dataSource: DataSource,
   ) {
@@ -125,7 +119,7 @@ export class CampaignProcessorService {
 
       this.logger.log(`Campaign ${campaignId} started processing`);
 
-      let batchNumber = 0;
+      let offset = Number(campaign.sent_count ?? 0);
       let hasMore = true;
 
       while (hasMore) {
@@ -133,13 +127,13 @@ export class CampaignProcessorService {
         const state = this.processingState.get(campaignId);
 
         if (state?.cancelled) {
-          this.logger.log(`Campaign ${campaignId} cancelled at batch ${batchNumber}`);
+          this.logger.log(`Campaign ${campaignId} cancelled at offset ${offset}`);
           this.processingState.delete(campaignId);
           return;
         }
 
         if (state?.paused) {
-          this.logger.log(`Campaign ${campaignId} paused at batch ${batchNumber}`);
+          this.logger.log(`Campaign ${campaignId} paused at offset ${offset}`);
           this.processingState.delete(campaignId);
           return;
         }
@@ -157,9 +151,9 @@ export class CampaignProcessorService {
         }
 
         try {
-          const result = await this.processBatch(campaignId, batchNumber);
+          const result = await this.processBatch(campaign, offset);
           hasMore = result.hasMore;
-          batchNumber++;
+          offset += DEFAULT_BATCH_SIZE;
 
           this.eventEmitter.emit(CAMPAIGN_EVENTS.batchCompleted, {
             campaignId,
@@ -170,7 +164,7 @@ export class CampaignProcessorService {
         } catch (batchError) {
           // Log but don't crash - continue with next batch if possible
           this.logger.error(
-            `Batch ${batchNumber} failed for campaign ${campaignId}: ${batchError?.message}`,
+            `Batch at offset ${offset} failed for campaign ${campaignId}: ${batchError?.message}`,
             batchError?.stack,
           );
 
@@ -184,7 +178,7 @@ export class CampaignProcessorService {
           }
 
           // For other errors, skip to next batch
-          batchNumber++;
+          offset += DEFAULT_BATCH_SIZE;
         }
       }
 
@@ -225,24 +219,22 @@ export class CampaignProcessorService {
   /**
    * Process a batch of recipients
    *
-   * @param campaignId - ID of the campaign
-   * @param batchNumber - Current batch number
+   * @param campaign - The campaign being processed
+   * @param offset - Current offset into the audience
    * @param batchSize - Number of recipients per batch (default: 100)
    * @returns Batch processing result
    *
    * @requirements 7.1, 7.2, 7.3, 7.4
    */
   async processBatch(
-    campaignId: number,
-    batchNumber: number,
+    campaign: Campaign,
+    offset: number,
     batchSize: number = DEFAULT_BATCH_SIZE,
   ): Promise<BatchResult> {
+    const campaignId = campaign.id;
+
     // Load recipients for this batch
-    const recipients = await this.loadRecipientBatch(
-      campaignId,
-      batchNumber,
-      batchSize,
-    );
+    const recipients = await this.loadRecipientBatch(campaign, offset, batchSize);
 
     let processed = 0;
     let failed = 0;
@@ -270,7 +262,7 @@ export class CampaignProcessorService {
       // Check circuit breaker after each send
       if (this.circuitBreaker.isOpen()) {
         this.logger.warn(
-          `Circuit breaker opened during batch ${batchNumber} for campaign ${campaignId}`,
+          `Circuit breaker opened during batch at offset ${offset} for campaign ${campaignId}`,
         );
         break;
       }
@@ -280,7 +272,7 @@ export class CampaignProcessorService {
     const hasMore = recipients.length === batchSize;
 
     return {
-      batchNumber,
+      batchNumber: Math.floor(offset / batchSize),
       processed,
       failed,
       hasMore,
@@ -298,7 +290,7 @@ export class CampaignProcessorService {
    */
   async processRecipient(
     campaignId: number,
-    recipient: CampaignRecipient,
+    recipient: RecipientInfo,
   ): Promise<RecipientResult> {
     try {
       // Get campaign details for email content
@@ -309,45 +301,34 @@ export class CampaignProcessorService {
       if (!campaign) {
         return {
           success: false,
-          recipientId: recipient.id,
+          recipientId: recipient.userId,
           error: 'Campaign not found',
         };
       }
-
-      // Update recipient status to queued
-      await this.updateRecipientStatus(recipient.id, RecipientStatus.QUEUED);
 
       // Send email via EmailQueueService
       const result = await this.emailQueueService.enqueueTemplatedEmail({
         customTag: CAMPAIGN_CUSTOM_TAG,
         templateRole: CAMPAIGN_TEMPLATE_ROLE,
         recipientEmail: recipient.email,
-        targetUserId: recipient.user_id ?? undefined,
+        targetUserId: recipient.userId ?? undefined,
         variables: {
           subject: campaign.subject || '',
           body: campaign.body_content || '',
           campaignName: campaign.name,
           [SENDGRID_CUSTOM_ARGS.campaignId]: campaignId,
-          [SENDGRID_CUSTOM_ARGS.recipientId]: recipient.id,
-          [SENDGRID_CUSTOM_ARGS.userId]: recipient.user_id,
+          [SENDGRID_CUSTOM_ARGS.userId]: recipient.userId,
         },
-        idempotencyKey: `campaign-${campaignId}-recipient-${recipient.id}`,
+        idempotencyKey: `campaign-${campaignId}-recipient-${recipient.userId}`,
       });
 
       if (result.queued) {
-        // Update recipient status to sent
-        await this.updateRecipientStatus(
-          recipient.id,
-          RecipientStatus.SENT,
-          result.idempotencyKey,
-        );
-
         // Increment sent count
         await this.incrementCampaignCount(campaignId, 'sent_count');
 
         return {
           success: true,
-          recipientId: recipient.id,
+          recipientId: recipient.userId,
           messageId: result.idempotencyKey,
         };
       } else {
@@ -356,25 +337,17 @@ export class CampaignProcessorService {
           // Already processed, consider it a success
           return {
             success: true,
-            recipientId: recipient.id,
+            recipientId: recipient.userId,
             messageId: result.idempotencyKey,
           };
         }
 
         // Failed to queue
-        await this.updateRecipientStatus(recipient.id, RecipientStatus.FAILED);
         await this.incrementCampaignCount(campaignId, 'failed_count');
-
-        await this.recordFailedDelivery(
-          campaignId,
-          recipient.email,
-          result.reason || 'Failed to queue email',
-          FailureCategory.OTHER,
-        );
 
         return {
           success: false,
-          recipientId: recipient.id,
+          recipientId: recipient.userId,
           error: result.reason || 'Failed to queue email',
         };
       }
@@ -384,28 +357,23 @@ export class CampaignProcessorService {
   }
 
   /**
-   * Load a batch of recipients with offset-based pagination
+   * Load a batch of recipients using offset-based pagination via the audience service
    *
-   * @param campaignId - ID of the campaign
-   * @param batchNumber - Current batch number
+   * @param campaign - The campaign being processed
+   * @param offset - Number of rows to skip
    * @param batchSize - Number of recipients per batch
    * @returns Array of recipients for this batch
    */
   async loadRecipientBatch(
-    campaignId: number,
-    batchNumber: number,
+    campaign: Campaign,
+    offset: number,
     batchSize: number,
-  ): Promise<CampaignRecipient[]> {
-    const offset = batchNumber * batchSize;
-
-    return this.recipientRepo.find({
-      where: {
-        campaign_id: campaignId,
-        status: RecipientStatus.PENDING,
-      },
-      order: { id: 'ASC' },
-      skip: offset,
-      take: batchSize,
+  ): Promise<RecipientInfo[]> {
+    return this.audienceService.getRecipientsWithPagination({
+      targetAudience: campaign.target_audience ?? undefined,
+      locations: campaign.location_filter ?? [],
+      offset,
+      limit: batchSize,
     });
   }
 
@@ -427,7 +395,7 @@ export class CampaignProcessorService {
    */
   private async handleRecipientError(
     campaignId: number,
-    recipient: CampaignRecipient,
+    recipient: RecipientInfo,
     error: any,
     retryCount: number = 0,
   ): Promise<RecipientResult> {
@@ -435,14 +403,14 @@ export class CampaignProcessorService {
     const errorMessage = error?.message || 'Unknown error';
 
     this.logger.warn(
-      `Error processing recipient ${recipient.id} for campaign ${campaignId}: ${errorMessage}`,
+      `Error processing recipient ${recipient.userId} for campaign ${campaignId}: ${errorMessage}`,
     );
 
     // Check if it's a rate limit error (429)
     if (errorCode === 429) {
       // Rate limit - pause and retry
       this.logger.warn(
-        `Rate limit hit for recipient ${recipient.id}, pausing for ${RATE_LIMIT_PAUSE_DURATION / 1000} seconds`,
+        `Rate limit hit for recipient ${recipient.userId}, pausing for ${RATE_LIMIT_PAUSE_DURATION / 1000} seconds`,
       );
       await this.sleep(RATE_LIMIT_PAUSE_DURATION);
 
@@ -456,7 +424,7 @@ export class CampaignProcessorService {
         // Exponential backoff
         const delay = BASE_BACKOFF_DELAY * Math.pow(2, retryCount);
         this.logger.warn(
-          `5xx error for recipient ${recipient.id}, retrying in ${delay}ms (attempt ${retryCount + 1}/${MAX_RETRIES})`,
+          `5xx error for recipient ${recipient.userId}, retrying in ${delay}ms (attempt ${retryCount + 1}/${MAX_RETRIES})`,
         );
         await this.sleep(delay);
 
@@ -471,82 +439,21 @@ export class CampaignProcessorService {
 
       // Max retries exceeded - mark as failed
       this.logger.error(
-        `Max retries exceeded for recipient ${recipient.id}, marking as failed`,
+        `Max retries exceeded for recipient ${recipient.userId}, marking as failed`,
       );
     }
 
     // 4xx errors (except 429) are permanent failures
     // Also handle max retries exceeded and other errors
 
-    // Update recipient status to failed
-    await this.updateRecipientStatus(recipient.id, RecipientStatus.FAILED);
-
     // Increment failed count
     await this.incrementCampaignCount(campaignId, 'failed_count');
 
-    // Categorize and record the failure
-    const category = CampaignFailedDelivery.categorizeError(
-      errorCode,
-      errorMessage,
-    );
-    await this.recordFailedDelivery(
-      campaignId,
-      recipient.email,
-      errorMessage,
-      category,
-      String(errorCode),
-      { originalError: error?.message, stack: error?.stack },
-    );
-
     return {
       success: false,
-      recipientId: recipient.id,
+      recipientId: recipient.userId,
       error: errorMessage,
     };
-  }
-
-  /**
-   * Record a failed delivery in the database
-   *
-   * @param campaignId - ID of the campaign
-   * @param recipientEmail - Email address that failed
-   * @param failureReason - Reason for the failure
-   * @param failureCategory - Category of the failure
-   * @param errorCode - Optional error code
-   * @param rawError - Optional raw error data
-   *
-   * @requirements 10.1, 10.2
-   */
-  async recordFailedDelivery(
-    campaignId: number,
-    recipientEmail: string,
-    failureReason: string,
-    failureCategory: FailureCategory,
-    errorCode?: string,
-    rawError?: Record<string, unknown>,
-  ): Promise<void> {
-    try {
-      const failedDelivery = this.failedDeliveryRepo.create({
-        campaign_id: campaignId,
-        recipient_email: recipientEmail,
-        failure_reason: failureReason,
-        failure_category: failureCategory,
-        error_code: errorCode || null,
-        raw_error: rawError || null,
-      });
-
-      await this.failedDeliveryRepo.save(failedDelivery);
-
-      this.logger.debug(
-        `Recorded failed delivery for ${recipientEmail} in campaign ${campaignId}: ${failureCategory}`,
-      );
-    } catch (error) {
-      // Log but don't fail the main operation
-      this.logger.error(
-        `Failed to record failed delivery: ${error?.message}`,
-        error?.stack,
-      );
-    }
   }
 
   /**
@@ -721,33 +628,6 @@ export class CampaignProcessorService {
     await this.campaignRepo.update(campaignId, {
       completed_at: new Date(),
     });
-  }
-
-  /**
-   * Update recipient status
-   */
-  private async updateRecipientStatus(
-    recipientId: number,
-    status: RecipientStatus,
-    messageId?: string,
-  ): Promise<void> {
-    const updateData: {
-      status: RecipientStatus;
-      queued_at?: Date;
-      sent_at?: Date;
-      sendgrid_message_id?: string;
-    } = { status };
-
-    if (status === RecipientStatus.QUEUED) {
-      updateData.queued_at = new Date();
-    } else if (status === RecipientStatus.SENT) {
-      updateData.sent_at = new Date();
-      if (messageId) {
-        updateData.sendgrid_message_id = messageId;
-      }
-    }
-
-    await this.recipientRepo.update(recipientId, updateData);
   }
 
   /**

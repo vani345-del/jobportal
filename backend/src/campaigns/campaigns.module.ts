@@ -20,9 +20,6 @@ import { ScheduleModule } from '@nestjs/schedule';
 // Entities
 import {
   Campaign,
-  CampaignRecipient,
-  CampaignFailedDelivery,
-  CampaignAuditLog,
 } from './entities';
 
 // Services
@@ -33,6 +30,7 @@ import {
   CampaignProcessorService,
   CampaignMetricsService,
   CampaignTemplateService,
+  SendGridSuppressionService,
 } from './services';
 
 // Processors
@@ -63,9 +61,6 @@ const isCampaignQueueEnabled = process.env.EMAIL_QUEUE_ENABLED === 'true';
     // Register entities with TypeORM
     TypeOrmModule.forFeature([
       Campaign,
-      CampaignRecipient,
-      CampaignFailedDelivery,
-      CampaignAuditLog,
       User, // Needed for controller's user lookup
     ]),
 
@@ -101,6 +96,7 @@ const isCampaignQueueEnabled = process.env.EMAIL_QUEUE_ENABLED === 'true';
     CampaignProcessorService,
     CampaignMetricsService,
     CampaignTemplateService,
+    SendGridSuppressionService,
 
     // Processors
     CampaignWebhookProcessor,

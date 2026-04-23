@@ -3,15 +3,11 @@ import {
   PrimaryGeneratedColumn,
   Column,
   ManyToOne,
-  OneToMany,
   JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
-import { CampaignRecipient } from './campaign-recipient.entity';
-import { CampaignFailedDelivery } from './campaign-failed-delivery.entity';
-import { CampaignAuditLog } from './campaign-audit-log.entity';
 
 /**
  * Campaign status enum
@@ -160,15 +156,6 @@ export class Campaign {
   @ManyToOne(() => User)
   @JoinColumn({ name: 'cancelled_by' })
   canceller: User | null;
-
-  @OneToMany(() => CampaignRecipient, (recipient) => recipient.campaign)
-  recipients: CampaignRecipient[];
-
-  @OneToMany(() => CampaignFailedDelivery, (failure) => failure.campaign)
-  failedDeliveries: CampaignFailedDelivery[];
-
-  @OneToMany(() => CampaignAuditLog, (log) => log.campaign)
-  auditLogs: CampaignAuditLog[];
 
   // ============================================================================
   // Computed Properties (not stored in DB)

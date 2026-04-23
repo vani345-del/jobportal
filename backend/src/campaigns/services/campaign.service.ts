@@ -12,17 +12,14 @@ import {
   Campaign,
   CampaignStatus,
   CampaignStatusNumeric,
-  CampaignRecipient,
-  CampaignAuditLog,
-  AuditAction,
 } from '../entities';
+import { AuditLogEntryDto } from '../dto';
 import {
   CreateCampaignDto,
   UpdateCampaignDto,
   ListCampaignsQueryDto,
   AudienceFilterDto,
-} from '../dto';
-import {
+} from '../dto';import {
   CampaignMetrics,
   DashboardMetrics,
   ValidationResult,
@@ -50,10 +47,6 @@ export class CampaignService {
   constructor(
     @InjectRepository(Campaign)
     private readonly campaignRepo: Repository<Campaign>,
-    @InjectRepository(CampaignRecipient)
-    private readonly recipientRepo: Repository<CampaignRecipient>,
-    @InjectRepository(CampaignAuditLog)
-    private readonly auditLogRepo: Repository<CampaignAuditLog>,
     private readonly audienceService: CampaignAudienceService,
     private readonly eventEmitter: EventEmitter2,
     private readonly dataSource: DataSource,
@@ -89,16 +82,6 @@ export class CampaignService {
     });
 
     const savedCampaign = await this.campaignRepo.save(campaign);
-
-    // Log audit event
-    await this.logAuditEvent(
-      savedCampaign.id,
-      adminUserId,
-      AuditAction.CREATED,
-      undefined,
-      CampaignStatus.DRAFT,
-      { name: dto.name, campaignType: dto.campaignType },
-    );
 
     this.logger.log(`Campaign ${savedCampaign.id} created by admin ${adminUserId}`);
 
@@ -167,16 +150,6 @@ export class CampaignService {
     }
 
     const updatedCampaign = await this.campaignRepo.save(campaign);
-
-    // Log audit event
-    await this.logAuditEvent(
-      id,
-      adminUserId,
-      AuditAction.UPDATED,
-      undefined,
-      undefined,
-      { changedFields },
-    );
 
     this.logger.log(`Campaign ${id} updated by admin ${adminUserId}: ${changedFields.join(', ')}`);
 
@@ -273,8 +246,12 @@ export class CampaignService {
       );
     }
 
-    // Populate recipients
-    const recipientCount = await this.populateCampaignRecipients(campaign);
+    // Estimate recipient count (no longer populating a recipients table)
+    const filter: AudienceFilterDto = {
+      targetAudience: campaign.target_audience ?? undefined,
+      locations: campaign.location_filter || undefined,
+    };
+    const recipientCount = await this.audienceService.estimateReach(filter);
     if (recipientCount === 0) {
       throw new BadRequestException(
         'Campaign cannot be launched: No recipients match the targeting criteria.',
@@ -287,16 +264,6 @@ export class CampaignService {
     campaign.user_count = recipientCount;
 
     const updatedCampaign = await this.campaignRepo.save(campaign);
-
-    // Log audit event
-    await this.logAuditEvent(
-      id,
-      adminUserId,
-      AuditAction.LAUNCHED,
-      CampaignStatus.DRAFT,
-      CampaignStatus.IN_PROGRESS,
-      { recipientCount },
-    );
 
     // Emit event for processor to start
     this.eventEmitter.emit('campaign.launch', { campaignId: id });
@@ -352,16 +319,6 @@ export class CampaignService {
 
     const updatedCampaign = await this.campaignRepo.save(campaign);
 
-    // Log audit event
-    await this.logAuditEvent(
-      id,
-      adminUserId,
-      AuditAction.SCHEDULED,
-      CampaignStatus.DRAFT,
-      CampaignStatus.SCHEDULED,
-      { scheduledAt: scheduledAt.toISOString() },
-    );
-
     // Emit event for scheduler
     this.eventEmitter.emit('campaign.schedule', { campaignId: id, scheduledAt });
 
@@ -398,15 +355,6 @@ export class CampaignService {
 
     const updatedCampaign = await this.campaignRepo.save(campaign);
 
-    // Log audit event
-    await this.logAuditEvent(
-      id,
-      adminUserId,
-      AuditAction.PAUSED,
-      CampaignStatus.IN_PROGRESS,
-      CampaignStatus.PAUSED,
-    );
-
     // Emit event for processor to pause
     this.eventEmitter.emit('campaign.pause', { campaignId: id });
 
@@ -442,15 +390,6 @@ export class CampaignService {
     campaign.paused_at = null;
 
     const updatedCampaign = await this.campaignRepo.save(campaign);
-
-    // Log audit event
-    await this.logAuditEvent(
-      id,
-      adminUserId,
-      AuditAction.RESUMED,
-      CampaignStatus.PAUSED,
-      CampaignStatus.IN_PROGRESS,
-    );
 
     // Emit event for processor to resume
     this.eventEmitter.emit('campaign.resume', { campaignId: id });
@@ -495,15 +434,6 @@ export class CampaignService {
     campaign.cancelled_by = adminUserId;
 
     const updatedCampaign = await this.campaignRepo.save(campaign);
-
-    // Log audit event
-    await this.logAuditEvent(
-      id,
-      adminUserId,
-      AuditAction.CANCELLED,
-      currentStatus,
-      CampaignStatus.CANCELLED,
-    );
 
     // Emit event for scheduler/processor to cancel
     this.eventEmitter.emit('campaign.cancel', { campaignId: id });
@@ -698,51 +628,104 @@ export class CampaignService {
   }
 
   // ============================================================================
-  // Audit Logging
+  // Audit Timeline
   // ============================================================================
 
   /**
-   * Log an audit event for a campaign action
+   * Get a derived audit timeline for a campaign.
+   * Built from the campaigns table timestamps — no separate audit log table needed.
    *
-   * @param campaignId - Campaign ID
-   * @param adminUserId - Admin user ID who performed the action
-   * @param action - The action performed
-   * @param previousStatus - Previous campaign status (optional)
-   * @param newStatus - New campaign status (optional)
-   * @param details - Additional details (optional)
+   * @param id - Campaign ID
+   * @returns Array of audit log entries derived from campaign timestamps
    *
-   * @requirements 19.1, 19.2, 19.3
+   * @requirements 3.4, 3.5
    */
-  private async logAuditEvent(
-    campaignId: number,
-    adminUserId: number,
-    action: AuditAction,
-    previousStatus?: CampaignStatus,
-    newStatus?: CampaignStatus,
-    details?: Record<string, unknown>,
-  ): Promise<void> {
-    try {
-      const auditLog = this.auditLogRepo.create({
-        campaign_id: campaignId,
-        admin_user_id: adminUserId,
-        action,
-        previous_status: previousStatus || null,
-        new_status: newStatus || null,
-        details: details || null,
-      });
-
-      await this.auditLogRepo.save(auditLog);
-
-      this.logger.debug(
-        `Audit log created for campaign ${campaignId}: ${action}`,
-      );
-    } catch (error) {
-      // Log error but don't fail the main operation
-      this.logger.error(
-        `Failed to create audit log for campaign ${campaignId}: ${error.message}`,
-        error.stack,
-      );
+  async getAuditLog(id: number): Promise<AuditLogEntryDto[]> {
+    const campaign = await this.findById(id);
+    if (!campaign) {
+      return [];
     }
+    return this.buildAuditTimeline(campaign);
+  }
+
+  /**
+   * Build an audit timeline from campaign table timestamps.
+   * Derives events from: created_on, started_at, paused_at, cancelled_at, completed_at.
+   */
+  buildAuditTimeline(campaign: Campaign): AuditLogEntryDto[] {
+    const events: AuditLogEntryDto[] = [];
+    const adminId = Number(campaign.created_by || 0);
+    const cancelledBy = Number(campaign.cancelled_by || adminId);
+
+    if (campaign.created_on) {
+      events.push({
+        id: 0,
+        campaignId: Number(campaign.id),
+        adminUserId: adminId,
+        action: 'created' as any,
+        previousStatus: null,
+        newStatus: CampaignStatus.DRAFT,
+        details: { name: campaign.name },
+        createdAt: new Date(campaign.created_on),
+      });
+    }
+
+    if (campaign.started_at) {
+      events.push({
+        id: 0,
+        campaignId: Number(campaign.id),
+        adminUserId: adminId,
+        action: 'launched' as any,
+        previousStatus: CampaignStatus.DRAFT,
+        newStatus: CampaignStatus.IN_PROGRESS,
+        details: { recipientCount: campaign.user_count },
+        createdAt: new Date(campaign.started_at),
+      });
+    }
+
+    if (campaign.paused_at) {
+      events.push({
+        id: 0,
+        campaignId: Number(campaign.id),
+        adminUserId: cancelledBy,
+        action: 'paused' as any,
+        previousStatus: CampaignStatus.IN_PROGRESS,
+        newStatus: CampaignStatus.PAUSED,
+        details: null,
+        createdAt: new Date(campaign.paused_at),
+      });
+    }
+
+    if (campaign.cancelled_at) {
+      events.push({
+        id: 0,
+        campaignId: Number(campaign.id),
+        adminUserId: cancelledBy,
+        action: 'cancelled' as any,
+        previousStatus: null,
+        newStatus: CampaignStatus.CANCELLED,
+        details: null,
+        createdAt: new Date(campaign.cancelled_at),
+      });
+    }
+
+    if (campaign.completed_at) {
+      events.push({
+        id: 0,
+        campaignId: Number(campaign.id),
+        adminUserId: adminId,
+        action: 'completed' as any,
+        previousStatus: CampaignStatus.IN_PROGRESS,
+        newStatus: CampaignStatus.COMPLETED,
+        details: {
+          sentCount: campaign.sent_count,
+          deliveredCount: campaign.delivered_count,
+        },
+        createdAt: new Date(campaign.completed_at),
+      });
+    }
+
+    return events.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   }
 
   // ============================================================================
@@ -836,22 +819,4 @@ export class CampaignService {
     }
   }
 
-  /**
-   * Populate campaign recipients based on targeting criteria
-   *
-   * @param campaign - Campaign to populate recipients for
-   * @returns Number of recipients populated
-   */
-  private async populateCampaignRecipients(campaign: Campaign): Promise<number> {
-    if (!campaign.target_audience) {
-      return 0;
-    }
-
-    const filter: AudienceFilterDto = {
-      targetAudience: campaign.target_audience,
-      locations: campaign.location_filter || undefined,
-    };
-
-    return this.audienceService.populateRecipients(campaign.id, filter);
-  }
 }

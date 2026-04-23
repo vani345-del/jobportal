@@ -3,25 +3,26 @@
  *
  * Handles metrics calculation and webhook event processing for campaigns:
  * - Process SendGrid webhook events (delivered, bounce, dropped, open, click, spamreport)
- * - Aggregate failures by category for dashboard display
  * - Calculate individual campaign metrics
  * - Calculate dashboard metrics for monthly aggregates
  *
- * @requirements 8.2, 8.3, 8.4, 10.3, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6
+ * Open/click deduplication uses the Bull queue's Redis client via an in-memory
+ * Set as a lightweight fallback (Redis SETNX is used when the queue client is available).
+ *
+ * @requirements 8.2, 8.3, 8.4, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6
  */
 
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
+import { InjectQueue } from '@nestjs/bull';
+import type { Queue } from 'bull';
 import {
   Campaign,
   CampaignStatus,
-  CampaignRecipient,
-  RecipientStatus,
-  CampaignFailedDelivery,
-  FailureCategory,
 } from '../entities';
 import { CampaignMetrics, DashboardMetrics } from '../interfaces';
+import { CAMPAIGN_QUEUE_NAME } from '../constants/campaign.constants';
 
 /**
  * SendGrid webhook event types
@@ -53,29 +54,29 @@ export interface SendGridWebhookEvent {
 }
 
 /**
- * Failure aggregation result
- */
-export interface FailureAggregation {
-  category: FailureCategory;
-  count: number;
-}
-
-/**
  * CampaignMetricsService
  *
  * Provides metrics calculation and webhook event processing for the campaign system.
+ * All per-recipient tracking has been removed — only aggregate counts on the
+ * campaigns table are updated.
  */
 @Injectable()
 export class CampaignMetricsService {
   private readonly logger = new Logger(CampaignMetricsService.name);
 
+  /**
+   * In-memory deduplication sets for opens and clicks.
+   * Key: `campaign:{id}:opens:{email}` or `campaign:{id}:clicks:{email}`
+   * Used as fallback when Redis is unavailable.
+   */
+  private readonly dedupSets = new Set<string>();
+
   constructor(
     @InjectRepository(Campaign)
     private readonly campaignRepo: Repository<Campaign>,
-    @InjectRepository(CampaignRecipient)
-    private readonly recipientRepo: Repository<CampaignRecipient>,
-    @InjectRepository(CampaignFailedDelivery)
-    private readonly failedDeliveryRepo: Repository<CampaignFailedDelivery>,
+    @Optional()
+    @InjectQueue(CAMPAIGN_QUEUE_NAME)
+    private readonly campaignQueue: Queue | undefined,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -88,10 +89,10 @@ export class CampaignMetricsService {
    *
    * Handles the following events:
    * - delivered: Increment delivered_count
-   * - bounce/dropped: Increment failed_count, create failed delivery log
-   * - open: Increment opened_count (deduplicated per recipient)
-   * - click: Increment clicked_count (deduplicated per recipient)
-   * - spamreport: Create failed delivery log with spam_reported category
+   * - bounce/dropped: Increment failed_count
+   * - open: Increment opened_count (deduplicated per email)
+   * - click: Increment clicked_count (deduplicated per email)
+   * - spamreport: Increment failed_count
    *
    * @param event - SendGrid webhook event
    * @returns True if the event was processed successfully
@@ -121,35 +122,27 @@ export class CampaignMetricsService {
         return false;
       }
 
-      // Find recipient by email and campaign
-      const recipient = await this.recipientRepo.findOne({
-        where: {
-          campaign_id: campaignId,
-          email: event.email,
-        },
-      });
-
-      // Process event based on type
+      // Process event based on type — aggregate counts only, no per-recipient writes
       switch (event.event) {
         case 'delivered':
-          await this.handleDeliveredEvent(campaignId, recipient);
+          await this.handleDeliveredEvent(campaignId);
           break;
 
         case 'bounce':
         case 'dropped':
-          await this.handleFailureEvent(campaignId, event, recipient);
+          await this.handleFailureEvent(campaignId, event);
           break;
 
         case 'open':
-          await this.handleOpenEvent(campaignId, recipient);
+          await this.handleOpenEvent(campaignId, event.email);
           break;
 
         case 'click':
-          await this.handleClickEvent(campaignId, recipient);
+          await this.handleClickEvent(campaignId, event.email);
           break;
 
         case 'spamreport':
-          await this.handleSpamReportEvent(campaignId, event, recipient);
+          await this.handleSpamReportEvent(campaignId);
           break;
 
         default:
@@ -170,211 +163,66 @@ export class CampaignMetricsService {
   /**
    * Handle delivered event - increment delivered_count
    */
-  private async handleDeliveredEvent(
-    campaignId: number,
-    recipient: CampaignRecipient | null,
-  ): Promise<void> {
-    // Increment campaign delivered count
+  private async handleDeliveredEvent(campaignId: number): Promise<void> {
     await this.incrementCampaignCount(campaignId, 'delivered_count');
-
-    // Update recipient status if found
-    if (recipient) {
-      await this.recipientRepo.update(recipient.id, {
-        status: RecipientStatus.DELIVERED,
-        delivered_at: new Date(),
-      });
-    }
-
     this.logger.debug(`Delivered event processed for campaign ${campaignId}`);
   }
 
   /**
-   * Handle bounce/dropped event - increment failed_count and create failure log
+   * Handle bounce/dropped event - increment failed_count
    */
   private async handleFailureEvent(
     campaignId: number,
     event: SendGridWebhookEvent,
-    recipient: CampaignRecipient | null,
   ): Promise<void> {
-    // Increment campaign failed count
     await this.incrementCampaignCount(campaignId, 'failed_count');
-
-    // Update recipient status if found
-    if (recipient) {
-      const status =
-        event.event === 'bounce'
-          ? RecipientStatus.BOUNCED
-          : RecipientStatus.FAILED;
-
-      await this.recipientRepo.update(recipient.id, { status });
-    }
-
-    // Categorize and record the failure
-    const category = CampaignFailedDelivery.categorizeWebhookEvent(
-      event.event,
-      event.type,
-      event.reason,
-    );
-
-    await this.recordFailedDelivery(
-      campaignId,
-      event.email,
-      event.reason || `${event.event}: ${event.type || 'unknown'}`,
-      category,
-      event.type,
-      { event: event.event, type: event.type, reason: event.reason },
-    );
-
     this.logger.debug(
-      `Failure event (${event.event}) processed for campaign ${campaignId}: ${category}`,
+      `Failure event (${event.event}) processed for campaign ${campaignId}`,
     );
   }
 
   /**
    * Handle open event - increment opened_count with deduplication
+   * Uses Redis SETNX via the Bull queue client when available,
+   * falls back to an in-memory Set.
    */
-  private async handleOpenEvent(
-    campaignId: number,
-    recipient: CampaignRecipient | null,
-  ): Promise<void> {
-    // Check for deduplication - only count first open per recipient
-    if (recipient && recipient.opened_at) {
+  private async handleOpenEvent(campaignId: number, email: string): Promise<void> {
+    const dedupKey = `campaign:${campaignId}:opens:${email}`;
+    const isNew = await this.deduplicate(dedupKey);
+    if (!isNew) {
       this.logger.debug(
-        `Duplicate open event for recipient ${recipient.id}, skipping`,
+        `Duplicate open event for ${email} in campaign ${campaignId}, skipping`,
       );
       return;
     }
 
-    // Increment campaign opened count
     await this.incrementCampaignCount(campaignId, 'opened_count');
-
-    // Update recipient status if found and not already opened
-    if (recipient && !recipient.opened_at) {
-      await this.recipientRepo.update(recipient.id, {
-        status: RecipientStatus.OPENED,
-        opened_at: new Date(),
-      });
-    }
-
     this.logger.debug(`Open event processed for campaign ${campaignId}`);
   }
 
   /**
    * Handle click event - increment clicked_count with deduplication
    */
-  private async handleClickEvent(
-    campaignId: number,
-    recipient: CampaignRecipient | null,
-  ): Promise<void> {
-    // Check for deduplication - only count first click per recipient
-    if (recipient && recipient.clicked_at) {
+  private async handleClickEvent(campaignId: number, email: string): Promise<void> {
+    const dedupKey = `campaign:${campaignId}:clicks:${email}`;
+    const isNew = await this.deduplicate(dedupKey);
+    if (!isNew) {
       this.logger.debug(
-        `Duplicate click event for recipient ${recipient.id}, skipping`,
+        `Duplicate click event for ${email} in campaign ${campaignId}, skipping`,
       );
       return;
     }
 
-    // Increment campaign clicked count
     await this.incrementCampaignCount(campaignId, 'clicked_count');
-
-    // Update recipient status if found and not already clicked
-    if (recipient && !recipient.clicked_at) {
-      await this.recipientRepo.update(recipient.id, {
-        status: RecipientStatus.CLICKED,
-        clicked_at: new Date(),
-      });
-    }
-
     this.logger.debug(`Click event processed for campaign ${campaignId}`);
   }
 
   /**
-   * Handle spam report event - create failure log with spam_reported category
+   * Handle spam report event - increment failed_count
    */
-  private async handleSpamReportEvent(
-    campaignId: number,
-    event: SendGridWebhookEvent,
-    recipient: CampaignRecipient | null,
-  ): Promise<void> {
-    // Update recipient status if found
-    if (recipient) {
-      await this.recipientRepo.update(recipient.id, {
-        status: RecipientStatus.FAILED,
-      });
-    }
-
-    // Record the spam report as a failed delivery
-    await this.recordFailedDelivery(
-      campaignId,
-      event.email,
-      'Recipient marked email as spam',
-      FailureCategory.SPAM_REPORTED,
-      undefined,
-      { event: event.event },
-    );
-
+  private async handleSpamReportEvent(campaignId: number): Promise<void> {
+    await this.incrementCampaignCount(campaignId, 'failed_count');
     this.logger.debug(`Spam report processed for campaign ${campaignId}`);
-  }
-
-  // ============================================================================
-  // Failure Aggregation
-  // ============================================================================
-
-  /**
-   * Aggregate failures by category for a campaign
-   *
-   * Returns counts of failures grouped by failure category for dashboard display.
-   *
-   * @param campaignId - Campaign ID
-   * @returns Array of failure aggregations by category
-   *
-   * @requirements 10.3
-   */
-  async aggregateFailuresByCategory(
-    campaignId: number,
-  ): Promise<FailureAggregation[]> {
-    const result = await this.failedDeliveryRepo
-      .createQueryBuilder('failure')
-      .select('failure.failure_category', 'category')
-      .addSelect('COUNT(*)', 'count')
-      .where('failure.campaign_id = :campaignId', { campaignId })
-      .groupBy('failure.failure_category')
-      .getRawMany();
-
-    return result.map((row) => ({
-      category: row.category as FailureCategory,
-      count: parseInt(row.count, 10),
-    }));
-  }
-
-  /**
-   * Get failure breakdown as a record for API response
-   *
-   * @param campaignId - Campaign ID
-   * @returns Record mapping failure categories to counts
-   */
-  async getFailureBreakdown(
-    campaignId: number,
-  ): Promise<Record<FailureCategory, number>> {
-    const aggregations = await this.aggregateFailuresByCategory(campaignId);
-
-    // Initialize all categories with 0
-    const breakdown: Record<FailureCategory, number> = {
-      [FailureCategory.INVALID_ADDRESS]: 0,
-      [FailureCategory.MAILBOX_FULL]: 0,
-      [FailureCategory.SERVER_TIMEOUT]: 0,
-      [FailureCategory.RATE_LIMITED]: 0,
-      [FailureCategory.BOUNCED]: 0,
-      [FailureCategory.SPAM_REPORTED]: 0,
-      [FailureCategory.OTHER]: 0,
-    };
-
-    // Populate with actual counts
-    for (const agg of aggregations) {
-      breakdown[agg.category] = agg.count;
-    }
-
-    return breakdown;
   }
 
   // ============================================================================
@@ -383,12 +231,6 @@ export class CampaignMetricsService {
 
   /**
    * Calculate metrics for a specific campaign
-   *
-   * Calculates:
-   * - deliveryRate = (deliveredCount / sentCount) * 100
-   * - failureRate = (failedCount / sentCount) * 100
-   * - openRate = (openedCount / deliveredCount) * 100
-   * - clickRate = (clickedCount / openedCount) * 100
    *
    * @param campaignId - Campaign ID
    * @returns Campaign metrics
@@ -410,8 +252,6 @@ export class CampaignMetricsService {
     const openedCount = campaign.opened_count || 0;
     const clickedCount = campaign.clicked_count || 0;
 
-    // Calculate rates with proper handling of division by zero
-    // Round to 2 decimal places
     const deliveryRate =
       sentCount > 0
         ? Math.round((deliveredCount / sentCount) * 10000) / 100
@@ -452,30 +292,19 @@ export class CampaignMetricsService {
   /**
    * Calculate aggregated dashboard metrics for the current month
    *
-   * Returns:
-   * - Total campaigns sent this month
-   * - Average delivery rate across all campaigns
-   * - Average open rate across all campaigns
-   * - Total recipients reached this month
-   *
-   * Metrics are calculated from completed campaigns only.
-   *
    * @returns Dashboard metrics
    *
    * @requirements 18.1, 18.2, 18.3, 18.4, 18.5, 18.6
    */
   async calculateDashboardMetrics(): Promise<DashboardMetrics> {
-    // Get date range for current month
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-    // Count total and active campaigns
     const totalCampaigns = await this.campaignRepo.count();
     const activeCampaigns = await this.campaignRepo.count({
       where: { status: CampaignStatus.IN_PROGRESS as unknown as number },
     });
 
-    // Aggregate metrics from completed campaigns this month
     const result = await this.campaignRepo
       .createQueryBuilder('campaign')
       .select('SUM(campaign.sent_count)', 'totalSent')
@@ -493,7 +322,6 @@ export class CampaignMetricsService {
     const totalFailed = parseInt(result?.totalFailed || '0', 10);
     const totalOpened = parseInt(result?.totalOpened || '0', 10);
 
-    // Calculate average rates
     const averageDeliveryRate =
       totalSent > 0
         ? Math.round((totalDelivered / totalSent) * 10000) / 100
@@ -517,16 +345,11 @@ export class CampaignMetricsService {
 
   /**
    * Calculate dashboard metrics for a specific date range
-   *
-   * @param startDate - Start of date range
-   * @param endDate - End of date range
-   * @returns Dashboard metrics for the date range
    */
   async calculateDashboardMetricsForRange(
     startDate: Date,
     endDate: Date,
   ): Promise<DashboardMetrics> {
-    // Count total and active campaigns
     const totalCampaigns = await this.campaignRepo
       .createQueryBuilder('campaign')
       .where('campaign.created_on >= :startDate', { startDate })
@@ -542,7 +365,6 @@ export class CampaignMetricsService {
       })
       .getCount();
 
-    // Aggregate metrics from completed campaigns in range
     const result = await this.campaignRepo
       .createQueryBuilder('campaign')
       .select('SUM(campaign.sent_count)', 'totalSent')
@@ -561,7 +383,6 @@ export class CampaignMetricsService {
     const totalFailed = parseInt(result?.totalFailed || '0', 10);
     const totalOpened = parseInt(result?.totalOpened || '0', 10);
 
-    // Calculate average rates
     const averageDeliveryRate =
       totalSent > 0
         ? Math.round((totalDelivered / totalSent) * 10000) / 100
@@ -586,6 +407,42 @@ export class CampaignMetricsService {
   // ============================================================================
   // Helper Methods
   // ============================================================================
+
+  /**
+   * Deduplicate an event using Redis SETNX when available, or in-memory Set as fallback.
+   * Returns true if this is a new (non-duplicate) event.
+   *
+   * @param key - Deduplication key
+   * @returns true if new, false if duplicate
+   */
+  private async deduplicate(key: string): Promise<boolean> {
+    // Try Redis via Bull queue client
+    if (this.campaignQueue) {
+      try {
+        const client = await this.campaignQueue.client;
+        if (client && client.status === 'ready') {
+          const result = await (client as any).setnx(key, '1');
+          if (result === 1) {
+            // Set TTL of 90 days
+            await (client as any).expire(key, 90 * 24 * 3600);
+            return true;
+          }
+          return false;
+        }
+      } catch (redisError) {
+        this.logger.warn(
+          `Redis dedup failed for key ${key}, falling back to in-memory: ${redisError?.message}`,
+        );
+      }
+    }
+
+    // Fallback: in-memory Set (resets on restart, but prevents duplicates within a session)
+    if (this.dedupSets.has(key)) {
+      return false;
+    }
+    this.dedupSets.add(key);
+    return true;
+  }
 
   /**
    * Extract campaign ID from webhook event custom args
@@ -613,41 +470,6 @@ export class CampaignMetricsService {
       .set({ [field]: () => `${field} + 1` })
       .where('id = :id', { id: campaignId })
       .execute();
-  }
-
-  /**
-   * Record a failed delivery in the database
-   */
-  private async recordFailedDelivery(
-    campaignId: number,
-    recipientEmail: string,
-    failureReason: string,
-    failureCategory: FailureCategory,
-    errorCode?: string,
-    rawError?: Record<string, unknown>,
-  ): Promise<void> {
-    try {
-      const failedDelivery = this.failedDeliveryRepo.create({
-        campaign_id: campaignId,
-        recipient_email: recipientEmail,
-        failure_reason: failureReason,
-        failure_category: failureCategory,
-        error_code: errorCode || null,
-        raw_error: rawError || null,
-      });
-
-      await this.failedDeliveryRepo.save(failedDelivery);
-
-      this.logger.debug(
-        `Recorded failed delivery for ${recipientEmail} in campaign ${campaignId}: ${failureCategory}`,
-      );
-    } catch (error) {
-      // Log but don't fail the main operation
-      this.logger.error(
-        `Failed to record failed delivery: ${error?.message}`,
-        error?.stack,
-      );
-    }
   }
 
   /**

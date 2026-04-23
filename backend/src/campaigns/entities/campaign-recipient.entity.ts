@@ -86,7 +86,7 @@ export class CampaignRecipient {
   // Relations
   // ============================================================================
 
-  @ManyToOne(() => Campaign, (campaign) => campaign.recipients, {
+  @ManyToOne(() => Campaign, {
     onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'campaign_id' })
