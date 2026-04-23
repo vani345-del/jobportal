@@ -1,0 +1,869 @@
+/**
+ * Campaign Controller
+ *
+ * REST API controller for managing email campaigns.
+ * Provides endpoints for:
+ * - CRUD operations on campaigns
+ * - Campaign actions (launch, schedule, pause, resume, cancel)
+ * - Metrics and logs retrieval
+ * - Audience estimation and location lookup
+ * - SendGrid webhook processing
+ *
+ * All admin endpoints require authentication via ClerkAuthGuard
+ * and authorization via RolesGuard with admin/super admin roles.
+ *
+ * @requirements 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9, 14.10, 14.11, 14.12
+ */
+
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Param,
+  Body,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+  ParseIntPipe,
+  HttpCode,
+  HttpStatus,
+  Logger,
+  BadRequestException,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { User } from '../users/entities/user.entity';
+import {
+  CampaignService,
+  CampaignAudienceService,
+  CampaignMetricsService,
+  CampaignTemplateService,
+} from './services';
+import { CampaignWebhookProcessor } from './processors';
+import type { SendGridWebhookEvent } from './services/campaign-metrics.service';
+import {
+  CreateCampaignDto,
+  UpdateCampaignDto,
+  ScheduleCampaignDto,
+  ListCampaignsQueryDto,
+  AudienceFilterDto,
+  CampaignResponseDto,
+  CampaignListItemDto,
+  CampaignDetailDto,
+  FailedDeliveryDto,
+  AuditLogEntryDto,
+  AudienceEstimateDto,
+  LocationDto,
+  PreviewCampaignDto,
+  PreviewCampaignResponseDto,
+} from './dto';
+import {
+  Campaign,
+  CampaignFailedDelivery,
+  CampaignAuditLog,
+  FailureCategory,
+} from './entities';
+import { PaginatedResponse } from './interfaces';
+
+/**
+ * Pagination query DTO for generic paginated endpoints
+ */
+class PaginationQueryDto {
+  page?: number = 1;
+  limit?: number = 10;
+}
+
+/**
+ * Interface for authenticated request with user info
+ */
+interface AuthenticatedRequest {
+  user?: {
+    sub?: string;
+    id?: string;
+  };
+}
+
+@Controller('admin/campaigns')
+@UseGuards(ClerkAuthGuard, RolesGuard)
+@Roles('admin', 'super admin')
+export class CampaignController {
+  private readonly logger = new Logger(CampaignController.name);
+
+  constructor(
+    private readonly campaignService: CampaignService,
+    private readonly audienceService: CampaignAudienceService,
+    private readonly metricsService: CampaignMetricsService,
+    private readonly templateService: CampaignTemplateService,
+    private readonly webhookProcessor: CampaignWebhookProcessor,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+    @InjectRepository(CampaignFailedDelivery)
+    private readonly failedDeliveryRepo: Repository<CampaignFailedDelivery>,
+    @InjectRepository(CampaignAuditLog)
+    private readonly auditLogRepo: Repository<CampaignAuditLog>,
+  ) {}
+
+  // ============================================================================
+  // Audience Endpoints (must be before :id routes to avoid conflicts)
+  // ============================================================================
+
+  /**
+   * Get audience estimate based on targeting criteria
+   *
+   * GET /admin/campaigns/audience-estimate
+   *
+   * @param query - Audience filter criteria
+   * @returns Estimated reach and breakdown
+   *
+   * @requirements 14.11
+   */
+  @Get('audience-estimate')
+  async getAudienceEstimate(
+    @Query() query: AudienceFilterDto,
+  ): Promise<AudienceEstimateDto> {
+    const estimatedReach = await this.audienceService.estimateReach(query);
+
+    const result: AudienceEstimateDto = {
+      estimatedReach,
+      targetAudience: query.targetAudience,
+      locations: query.locations,
+    };
+
+    // If locations are specified, get breakdown by location
+    if (query.locations && query.locations.length > 0) {
+      const allLocations = await this.audienceService.getLocations();
+      const locationBreakdown = allLocations
+        .filter((loc) =>
+          query.locations!.some(
+            (l) => l.toLowerCase() === loc.location.toLowerCase(),
+          ),
+        )
+        .map((loc) => ({
+          location: loc.location,
+          count: loc.userCount,
+        }));
+
+      result.locationBreakdown = locationBreakdown;
+    }
+
+    return result;
+  }
+
+  /**
+   * Get available locations for audience targeting
+   *
+   * GET /admin/campaigns/locations
+   *
+   * @param search - Optional search string to filter locations
+   * @returns List of locations with user counts
+   *
+   * @requirements 16.1, 16.6
+   */
+  @Get('locations')
+  async getLocations(
+    @Query('search') search?: string,
+  ): Promise<LocationDto[]> {
+    const locations = await this.audienceService.getLocations(search);
+
+    return locations.map((loc) => ({
+      location: loc.location,
+      userCount: loc.userCount,
+    }));
+  }
+
+  /**
+   * Preview campaign email template with sample data
+   *
+   * POST /admin/campaigns/preview
+   *
+   * @param dto - Preview request with optional sample data
+   * @returns Rendered email preview
+   *
+   * @requirements 15.6
+   */
+  @Post('preview')
+  async previewCampaign(
+    @Body() dto: PreviewCampaignDto,
+  ): Promise<PreviewCampaignResponseDto> {
+    const result = await this.templateService.renderPreview({
+      subject: dto.subject,
+      body: dto.bodyContent,
+      name: dto.sampleName,
+      first_name: dto.sampleFirstName,
+      last_name: dto.sampleLastName,
+      email: dto.sampleEmail,
+    });
+
+    return {
+      html: result.html,
+      subject: result.subject,
+      plainText: result.plainText,
+    };
+  }
+
+  /**
+   * Preview a specific campaign's email
+   *
+   * GET /admin/campaigns/:id/preview
+   *
+   * @param id - Campaign ID
+   * @param dto - Optional sample data for preview
+   * @returns Rendered email preview for the campaign
+   *
+   * @requirements 15.6
+   */
+  @Get(':id/preview')
+  async previewCampaignById(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() dto: PreviewCampaignDto,
+  ): Promise<PreviewCampaignResponseDto> {
+    const campaign = await this.campaignService.findById(id);
+    if (!campaign) {
+      throw new BadRequestException(`Campaign with ID ${id} not found`);
+    }
+
+    const result = await this.templateService.renderCampaignPreview(
+      id,
+      campaign.subject || '',
+      campaign.body_content || '',
+      {
+        name: dto.sampleName,
+        first_name: dto.sampleFirstName,
+        last_name: dto.sampleLastName,
+        email: dto.sampleEmail,
+      },
+    );
+
+    return {
+      html: result.html,
+      subject: result.subject,
+      plainText: result.plainText,
+    };
+  }
+
+  // ============================================================================
+  // CRUD Endpoints
+  // ============================================================================
+
+  /**
+   * List all campaigns with pagination, filtering, and search
+   *
+   * GET /admin/campaigns
+   *
+   * @param query - Pagination and filter parameters
+   * @returns Paginated list of campaigns
+   *
+   * @requirements 14.1, 14.3
+   */
+  @Get()
+  async listCampaigns(
+    @Query() query: ListCampaignsQueryDto,
+  ): Promise<PaginatedResponse<CampaignListItemDto>> {
+    const result = await this.campaignService.findAll(query);
+
+    // Transform campaigns to list item DTOs with computed metrics
+    const data: CampaignListItemDto[] = result.data.map((campaign) =>
+      this.toCampaignListItemDto(campaign),
+    );
+
+    return {
+      data,
+      meta: {
+        total: result.total,
+        page: result.page,
+        limit: result.limit,
+        totalPages: result.totalPages,
+      },
+    };
+  }
+
+  /**
+   * Create a new campaign
+   *
+   * POST /admin/campaigns
+   *
+   * @param dto - Campaign creation data
+   * @param request - Authenticated request with user info
+   * @returns Created campaign
+   *
+   * @requirements 14.2
+   */
+  @Post()
+  async createCampaign(
+    @Body() dto: CreateCampaignDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<CampaignResponseDto> {
+    const adminUserId = await this.resolveAdminUserId(request);
+    const campaign = await this.campaignService.create(dto, adminUserId);
+
+    this.logger.log(`Campaign ${campaign.id} created by admin ${adminUserId}`);
+
+    return this.toCampaignResponseDto(campaign);
+  }
+
+  /**
+   * Get campaign details by ID
+   *
+   * GET /admin/campaigns/:id
+   *
+   * @param id - Campaign ID
+   * @returns Campaign details with metrics
+   *
+   * @requirements 14.3
+   */
+  @Get(':id')
+  async getCampaign(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<CampaignDetailDto> {
+    const campaign = await this.campaignService.findById(id);
+    if (!campaign) {
+      throw new BadRequestException(`Campaign with ID ${id} not found`);
+    }
+
+    return this.toCampaignDetailDto(campaign);
+  }
+
+  /**
+   * Update an existing campaign
+   *
+   * PATCH /admin/campaigns/:id
+   *
+   * @param id - Campaign ID
+   * @param dto - Update data
+   * @param request - Authenticated request with user info
+   * @returns Updated campaign
+   *
+   * @requirements 14.4
+   */
+  @Patch(':id')
+  async updateCampaign(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateCampaignDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<CampaignResponseDto> {
+    const adminUserId = await this.resolveAdminUserId(request);
+    const campaign = await this.campaignService.update(id, dto, adminUserId);
+
+    this.logger.log(`Campaign ${id} updated by admin ${adminUserId}`);
+
+    return this.toCampaignResponseDto(campaign);
+  }
+
+  // ============================================================================
+  // Action Endpoints
+  // ============================================================================
+
+  /**
+   * Launch a campaign immediately
+   *
+   * POST /admin/campaigns/:id/launch
+   *
+   * @param id - Campaign ID
+   * @param request - Authenticated request with user info
+   * @returns Updated campaign
+   *
+   * @requirements 14.5
+   */
+  @Post(':id/launch')
+  async launchCampaign(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<CampaignResponseDto> {
+    const adminUserId = await this.resolveAdminUserId(request);
+    const campaign = await this.campaignService.launch(id, adminUserId);
+
+    this.logger.log(`Campaign ${id} launched by admin ${adminUserId}`);
+
+    return this.toCampaignResponseDto(campaign);
+  }
+
+  /**
+   * Schedule a campaign for future execution
+   *
+   * POST /admin/campaigns/:id/schedule
+   *
+   * @param id - Campaign ID
+   * @param dto - Schedule data with scheduledAt date
+   * @param request - Authenticated request with user info
+   * @returns Updated campaign
+   *
+   * @requirements 14.6
+   */
+  @Post(':id/schedule')
+  async scheduleCampaign(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ScheduleCampaignDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<CampaignResponseDto> {
+    const adminUserId = await this.resolveAdminUserId(request);
+    const scheduledAt = new Date(dto.scheduledAt);
+
+    const campaign = await this.campaignService.schedule(
+      id,
+      scheduledAt,
+      adminUserId,
+    );
+
+    this.logger.log(
+      `Campaign ${id} scheduled by admin ${adminUserId} for ${scheduledAt.toISOString()}`,
+    );
+
+    return this.toCampaignResponseDto(campaign);
+  }
+
+  /**
+   * Pause an in-progress campaign
+   *
+   * POST /admin/campaigns/:id/pause
+   *
+   * @param id - Campaign ID
+   * @param request - Authenticated request with user info
+   * @returns Updated campaign
+   *
+   * @requirements 14.7
+   */
+  @Post(':id/pause')
+  async pauseCampaign(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<CampaignResponseDto> {
+    const adminUserId = await this.resolveAdminUserId(request);
+    const campaign = await this.campaignService.pause(id, adminUserId);
+
+    this.logger.log(`Campaign ${id} paused by admin ${adminUserId}`);
+
+    return this.toCampaignResponseDto(campaign);
+  }
+
+  /**
+   * Resume a paused campaign
+   *
+   * POST /admin/campaigns/:id/resume
+   *
+   * @param id - Campaign ID
+   * @param request - Authenticated request with user info
+   * @returns Updated campaign
+   *
+   * @requirements 14.8
+   */
+  @Post(':id/resume')
+  async resumeCampaign(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<CampaignResponseDto> {
+    const adminUserId = await this.resolveAdminUserId(request);
+    const campaign = await this.campaignService.resume(id, adminUserId);
+
+    this.logger.log(`Campaign ${id} resumed by admin ${adminUserId}`);
+
+    return this.toCampaignResponseDto(campaign);
+  }
+
+  /**
+   * Cancel a campaign
+   *
+   * POST /admin/campaigns/:id/cancel
+   *
+   * @param id - Campaign ID
+   * @param request - Authenticated request with user info
+   * @returns Updated campaign
+   *
+   * @requirements 14.9
+   */
+  @Post(':id/cancel')
+  async cancelCampaign(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<CampaignResponseDto> {
+    const adminUserId = await this.resolveAdminUserId(request);
+    const campaign = await this.campaignService.cancel(id, adminUserId);
+
+    this.logger.log(`Campaign ${id} cancelled by admin ${adminUserId}`);
+
+    return this.toCampaignResponseDto(campaign);
+  }
+
+  // ============================================================================
+  // Metrics and Logs Endpoints
+  // ============================================================================
+
+  /**
+   * Get failed deliveries for a campaign with pagination
+   *
+   * GET /admin/campaigns/:id/failed-deliveries
+   *
+   * @param id - Campaign ID
+   * @param query - Pagination parameters
+   * @returns Paginated list of failed deliveries
+   *
+   * @requirements 10.5, 14.10
+   */
+  @Get(':id/failed-deliveries')
+  async getFailedDeliveries(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: PaginationQueryDto,
+  ): Promise<PaginatedResponse<FailedDeliveryDto>> {
+    const page = query.page || 1;
+    const limit = Math.min(query.limit || 10, 100);
+    const skip = (page - 1) * limit;
+
+    // Verify campaign exists
+    const campaign = await this.campaignService.findById(id);
+    if (!campaign) {
+      throw new BadRequestException(`Campaign with ID ${id} not found`);
+    }
+
+    // Query failed deliveries with pagination
+    const [data, total] = await this.failedDeliveryRepo.findAndCount({
+      where: { campaign_id: id },
+      order: { created_at: 'DESC' },
+      skip,
+      take: limit,
+    });
+
+    const failedDeliveries: FailedDeliveryDto[] = data.map((fd) => ({
+      id: Number(fd.id),
+      campaignId: Number(fd.campaign_id),
+      recipientEmail: fd.recipient_email,
+      failureReason: fd.failure_reason,
+      failureCategory: fd.failure_category,
+      errorCode: fd.error_code,
+      createdAt: fd.created_at,
+    }));
+
+    return {
+      data: failedDeliveries,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /**
+   * Export failed deliveries for a campaign as CSV
+   *
+   * GET /admin/campaigns/:id/failed-deliveries/export
+   *
+   * @param id - Campaign ID
+   * @param response - Express response for streaming CSV
+   *
+   * @requirements 10.5
+   */
+  @Get(':id/failed-deliveries/export')
+  async exportFailedDeliveries(
+    @Param('id', ParseIntPipe) id: number,
+    @Res() response: Response,
+  ): Promise<void> {
+    // Verify campaign exists
+    const campaign = await this.campaignService.findById(id);
+    if (!campaign) {
+      throw new BadRequestException(`Campaign with ID ${id} not found`);
+    }
+
+    // Query all failed deliveries for the campaign
+    const failedDeliveries = await this.failedDeliveryRepo.find({
+      where: { campaign_id: id },
+      order: { created_at: 'DESC' },
+    });
+
+    // Build CSV content
+    const csvHeaders = [
+      'ID',
+      'Recipient Email',
+      'Failure Reason',
+      'Failure Category',
+      'Error Code',
+      'Created At',
+    ];
+
+    const csvRows = failedDeliveries.map((fd) => [
+      fd.id,
+      this.escapeCsvField(fd.recipient_email),
+      this.escapeCsvField(fd.failure_reason),
+      fd.failure_category,
+      fd.error_code || '',
+      fd.created_at.toISOString(),
+    ]);
+
+    const csvContent = [
+      csvHeaders.join(','),
+      ...csvRows.map((row) => row.join(',')),
+    ].join('\n');
+
+    // Set response headers for CSV download
+    const filename = `campaign-${id}-failed-deliveries-${new Date().toISOString().split('T')[0]}.csv`;
+    response.setHeader('Content-Type', 'text/csv');
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${filename}"`,
+    );
+    response.send(csvContent);
+  }
+
+  /**
+   * Get audit log for a campaign with pagination
+   *
+   * GET /admin/campaigns/:id/audit-log
+   *
+   * @param id - Campaign ID
+   * @param query - Pagination parameters
+   * @returns Paginated list of audit log entries
+   *
+   * @requirements 19.6
+   */
+  @Get(':id/audit-log')
+  async getAuditLog(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: PaginationQueryDto,
+  ): Promise<PaginatedResponse<AuditLogEntryDto>> {
+    const page = query.page || 1;
+    const limit = Math.min(query.limit || 10, 100);
+    const skip = (page - 1) * limit;
+
+    // Verify campaign exists
+    const campaign = await this.campaignService.findById(id);
+    if (!campaign) {
+      throw new BadRequestException(`Campaign with ID ${id} not found`);
+    }
+
+    // Query audit logs with pagination and admin user relation
+    const [data, total] = await this.auditLogRepo.findAndCount({
+      where: { campaign_id: id },
+      relations: ['admin'],
+      order: { created_at: 'DESC' },
+      skip,
+      take: limit,
+    });
+
+    const auditLogs: AuditLogEntryDto[] = data.map((log) => ({
+      id: Number(log.id),
+      campaignId: Number(log.campaign_id),
+      adminUserId: Number(log.admin_user_id),
+      action: log.action,
+      previousStatus: log.previous_status,
+      newStatus: log.new_status,
+      details: log.details,
+      createdAt: log.created_at,
+      adminName: log.admin
+        ? `${log.admin.first_name || ''} ${log.admin.last_name || ''}`.trim() ||
+          undefined
+        : undefined,
+      adminEmail: log.admin?.email || undefined,
+    }));
+
+    return {
+      data: auditLogs,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  // ============================================================================
+  // Helper Methods
+  // ============================================================================
+
+  /**
+   * Resolve admin user ID from authenticated request
+   */
+  private async resolveAdminUserId(
+    request: AuthenticatedRequest,
+  ): Promise<number> {
+    const clerkUserId = String(
+      request?.user?.sub || request?.user?.id || '',
+    ).trim();
+
+    if (!clerkUserId) {
+      throw new BadRequestException(
+        'Unable to identify authenticated admin user.',
+      );
+    }
+
+    const user = await this.userRepo.findOne({
+      where: { clerk_user_id: clerkUserId },
+    });
+
+    if (!user) {
+      throw new BadRequestException(
+        'Authenticated admin user was not found in database.',
+      );
+    }
+
+    return Number(user.id);
+  }
+
+  /**
+   * Transform Campaign entity to CampaignResponseDto
+   */
+  private toCampaignResponseDto(campaign: Campaign): CampaignResponseDto {
+    return {
+      id: Number(campaign.id),
+      name: campaign.name,
+      campaignType: campaign.campaign_type,
+      subject: campaign.subject,
+      bodyContent: campaign.body_content,
+      targetAudience: campaign.target_audience,
+      locationFilter: campaign.location_filter,
+      status: campaign.status as any,
+      scheduledAt: campaign.scheduled_at,
+      startedAt: campaign.started_at,
+      completedAt: campaign.completed_at,
+      pausedAt: campaign.paused_at,
+      cancelledAt: campaign.cancelled_at,
+      cancelledBy: campaign.cancelled_by ? Number(campaign.cancelled_by) : null,
+      sentCount: campaign.sent_count || 0,
+      deliveredCount: campaign.delivered_count || 0,
+      failedCount: campaign.failed_count || 0,
+      openedCount: campaign.opened_count || 0,
+      clickedCount: campaign.clicked_count || 0,
+      userCount: campaign.user_count || null,
+      createdBy: Number(campaign.created_by),
+      createdOn: campaign.created_on,
+      updatedOn: campaign.updated_on || null,
+    };
+  }
+
+  /**
+   * Transform Campaign entity to CampaignListItemDto with computed metrics
+   */
+  private toCampaignListItemDto(campaign: Campaign): CampaignListItemDto {
+    const sentCount = campaign.sent_count || 0;
+    const deliveredCount = campaign.delivered_count || 0;
+    const failedCount = campaign.failed_count || 0;
+    const openedCount = campaign.opened_count || 0;
+
+    // Calculate rates
+    const deliveryRate =
+      sentCount > 0
+        ? Math.round((deliveredCount / sentCount) * 10000) / 100
+        : 0;
+    const failureRate =
+      sentCount > 0
+        ? Math.round((failedCount / sentCount) * 10000) / 100
+        : 0;
+    const openRate =
+      deliveredCount > 0
+        ? Math.round((openedCount / deliveredCount) * 10000) / 100
+        : 0;
+
+    return {
+      id: Number(campaign.id),
+      name: campaign.name,
+      campaignType: campaign.campaign_type,
+      status: campaign.status as any,
+      scheduledAt: campaign.scheduled_at,
+      userCount: campaign.user_count || null,
+      sentCount,
+      deliveredCount,
+      failedCount,
+      openedCount,
+      clickedCount: campaign.clicked_count || 0,
+      createdBy: Number(campaign.created_by),
+      createdOn: campaign.created_on,
+      deliveryRate,
+      failureRate,
+      openRate,
+    };
+  }
+
+  /**
+   * Transform Campaign entity to CampaignDetailDto with full metrics
+   */
+  private toCampaignDetailDto(campaign: Campaign): CampaignDetailDto {
+    const sentCount = campaign.sent_count || 0;
+    const deliveredCount = campaign.delivered_count || 0;
+    const failedCount = campaign.failed_count || 0;
+    const openedCount = campaign.opened_count || 0;
+    const clickedCount = campaign.clicked_count || 0;
+
+    // Calculate rates
+    const deliveryRate =
+      sentCount > 0
+        ? Math.round((deliveredCount / sentCount) * 10000) / 100
+        : 0;
+    const failureRate =
+      sentCount > 0
+        ? Math.round((failedCount / sentCount) * 10000) / 100
+        : 0;
+    const openRate =
+      deliveredCount > 0
+        ? Math.round((openedCount / deliveredCount) * 10000) / 100
+        : 0;
+    const clickRate =
+      openedCount > 0
+        ? Math.round((clickedCount / openedCount) * 10000) / 100
+        : 0;
+
+    const dto: CampaignDetailDto = {
+      id: Number(campaign.id),
+      name: campaign.name,
+      campaignType: campaign.campaign_type,
+      subject: campaign.subject,
+      bodyContent: campaign.body_content,
+      targetAudience: campaign.target_audience,
+      locationFilter: campaign.location_filter,
+      status: campaign.status as any,
+      scheduledAt: campaign.scheduled_at,
+      startedAt: campaign.started_at,
+      completedAt: campaign.completed_at,
+      pausedAt: campaign.paused_at,
+      cancelledAt: campaign.cancelled_at,
+      cancelledBy: campaign.cancelled_by ? Number(campaign.cancelled_by) : null,
+      sentCount,
+      deliveredCount,
+      failedCount,
+      openedCount,
+      clickedCount,
+      userCount: campaign.user_count || null,
+      createdBy: Number(campaign.created_by),
+      createdOn: campaign.created_on,
+      updatedOn: campaign.updated_on || null,
+      deliveryRate,
+      failureRate,
+      openRate,
+      clickRate,
+    };
+
+    // Add creator info if available
+    if (campaign.creator) {
+      dto.creatorName =
+        `${campaign.creator.first_name || ''} ${campaign.creator.last_name || ''}`.trim() ||
+        undefined;
+      dto.creatorEmail = campaign.creator.email || undefined;
+    }
+
+    // Add canceller info if available
+    if (campaign.canceller) {
+      dto.cancellerName =
+        `${campaign.canceller.first_name || ''} ${campaign.canceller.last_name || ''}`.trim() ||
+        undefined;
+      dto.cancellerEmail = campaign.canceller.email || undefined;
+    }
+
+    return dto;
+  }
+
+  /**
+   * Escape a field for CSV output
+   */
+  private escapeCsvField(field: string): string {
+    if (!field) return '';
+    // If field contains comma, newline, or quote, wrap in quotes and escape quotes
+    if (field.includes(',') || field.includes('\n') || field.includes('"')) {
+      return `"${field.replace(/"/g, '""')}"`;
+    }
+    return field;
+  }
+}

@@ -134,6 +134,101 @@ https://<your-railway-domain>/webhooks/sendgrid
 Email delivery tracking is intentionally handled through SendGrid Activity Feed and webhook logs.
 The application does not persist an `email_logs` database table.
 
+## Campaigns Module
+
+The Campaigns module enables administrators to create, schedule, and send bulk email campaigns to targeted user segments with robust error handling, rate limiting, and delivery tracking.
+
+### Module Structure
+
+```
+backend/src/campaigns/
+├── campaigns.module.ts           # Module definition
+├── campaigns.controller.ts       # REST API controller
+├── campaigns-webhook.controller.ts # SendGrid webhook handler
+├── campaigns-health.controller.ts  # Health check endpoint
+├── services/
+│   ├── campaign.service.ts           # CRUD and status management
+│   ├── campaign-audience.service.ts  # Audience targeting and estimation
+│   ├── campaign-scheduler.service.ts # Scheduled campaign execution
+│   ├── campaign-processor.service.ts # Batch processing and delivery
+│   ├── campaign-metrics.service.ts   # Metrics calculation
+│   └── campaign-template.service.ts  # Email template rendering
+├── processors/
+│   └── campaign-webhook.processor.ts # Async webhook event processing
+├── entities/
+│   ├── campaign.entity.ts            # Campaign data model
+│   ├── campaign-recipient.entity.ts  # Recipient tracking
+│   ├── campaign-failed-delivery.entity.ts # Failure logging
+│   └── campaign-audit-log.entity.ts  # Audit trail
+├── dto/                              # Request/response DTOs
+├── interfaces/                       # TypeScript interfaces
+├── utils/
+│   ├── circuit-breaker.ts            # Circuit breaker pattern
+│   ├── rate-limiter.ts               # Token bucket rate limiter
+│   └── sanitizer.ts                  # Input sanitization
+└── constants/
+    └── campaign.constants.ts         # Configuration constants
+```
+
+### Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `EMAIL_QUEUE_ENABLED` | `true` | Enable/disable BullMQ queue processing |
+| `REDIS_HOST` | - | Redis host for queue (from Railway) |
+| `REDIS_PORT` | - | Redis port for queue (from Railway) |
+| `REDIS_PASSWORD` | - | Redis password for queue (from Railway) |
+
+### Database Configuration Keys
+
+Configuration stored in `md.config_keys` table:
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `CAMPAIGN_BATCH_SIZE` | `100` | Recipients per batch |
+| `CAMPAIGN_RATE_LIMIT` | `50` | Emails per second (50% safety margin) |
+| `CAMPAIGN_CIRCUIT_BREAKER_THRESHOLD` | `20` | Failure % to trigger circuit breaker |
+| `CAMPAIGN_SENDER_EMAIL` | `marketing@careerpanda.ai` | Sender email address |
+| `CAMPAIGN_SENDER_NAME` | `CareerPanda Team` | Sender display name |
+
+### API Endpoints
+
+All campaign endpoints require admin or super admin role.
+
+#### Campaign CRUD
+- `GET /admin/campaigns` - List campaigns with pagination, filtering, search
+- `POST /admin/campaigns` - Create new campaign
+- `GET /admin/campaigns/:id` - Get campaign details
+- `PATCH /admin/campaigns/:id` - Update draft/scheduled campaign
+
+#### Campaign Actions
+- `POST /admin/campaigns/:id/launch` - Launch immediately
+- `POST /admin/campaigns/:id/schedule` - Schedule for future
+- `POST /admin/campaigns/:id/pause` - Pause running campaign
+- `POST /admin/campaigns/:id/resume` - Resume paused campaign
+- `POST /admin/campaigns/:id/cancel` - Cancel campaign
+
+#### Metrics and Logs
+- `GET /admin/campaigns/:id/failed-deliveries` - Failed delivery logs
+- `GET /admin/campaigns/:id/failed-deliveries/export` - Export as CSV
+- `GET /admin/campaigns/:id/audit-log` - Audit trail
+
+#### Audience
+- `GET /admin/campaigns/audience-estimate` - Estimate reach
+- `GET /admin/campaigns/locations` - Available locations
+
+#### Preview
+- `POST /admin/campaigns/preview` - Preview email template
+- `GET /admin/campaigns/:id/preview` - Preview specific campaign
+
+#### Webhook
+- `POST /webhooks/sendgrid/campaign` - SendGrid event webhook
+
+#### Health Check
+- `GET /health/campaigns` - Campaign system health status
+
+See `docs/campaigns-api.md` for detailed API documentation.
+
 ## Resources
 
 Check out a few resources that may come in handy when working with NestJS:

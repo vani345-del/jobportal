@@ -35,6 +35,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { SelfMarketingModule } from './self-marketing/self-marketing.module';
 import { EmailModule } from './email/email.module';
 import { CareersModule } from './careers/careers.module';
+import { CampaignsModule } from './campaigns/campaigns.module';
 
 const isJobQueueEnabled =
   process.env.ENABLE_SCHEDULER === 'true' &&
@@ -84,6 +85,7 @@ const isBullEnabled = isJobQueueEnabled || isEmailQueueEnabled;
     SelfMarketingModule,
     EmailModule,
     CareersModule,
+    CampaignsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

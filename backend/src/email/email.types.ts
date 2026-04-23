@@ -4,7 +4,8 @@ export type EmailTemplateRole =
   | 'AUTHOR'
   | 'CONSULTANT'
   | 'AGENT'
-  | 'SYSTEM';
+  | 'SYSTEM'
+  | 'CAMPAIGN';
 
 export type EmailDeliveryStatus =
   | 'pending'
