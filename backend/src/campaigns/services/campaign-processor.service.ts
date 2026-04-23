@@ -676,14 +676,42 @@ export class CampaignProcessorService {
 
   /**
    * Update campaign status
+   * Converts CampaignStatus enum to numeric value for bigint column
    */
   private async updateCampaignStatus(
     campaignId: number,
     status: CampaignStatus,
   ): Promise<void> {
+    // Convert string status to numeric value for bigint column
+    const numericStatus = this.getNumericStatus(status);
+    
     await this.campaignRepo.update(campaignId, {
-      status: status as unknown as number,
+      status: numericStatus,
     });
+  }
+
+  /**
+   * Convert CampaignStatus enum to numeric value
+   */
+  private getNumericStatus(status: CampaignStatus): number {
+    switch (status) {
+      case CampaignStatus.DRAFT:
+        return 1;
+      case CampaignStatus.SCHEDULED:
+        return 2;
+      case CampaignStatus.IN_PROGRESS:
+        return 3;
+      case CampaignStatus.PAUSED:
+        return 4;
+      case CampaignStatus.COMPLETED:
+        return 5;
+      case CampaignStatus.FAILED:
+        return 6;
+      case CampaignStatus.CANCELLED:
+        return 7;
+      default:
+        return 1; // Default to DRAFT
+    }
   }
 
   /**
