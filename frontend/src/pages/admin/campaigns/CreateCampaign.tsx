@@ -304,7 +304,7 @@ export default function CreateCampaign() {
           {isLoadingAudience ? (
             <Loader2 className="h-6 w-6 animate-spin" />
           ) : (
-            audienceCount.toLocaleString()
+            (audienceCount || 0).toLocaleString()
           )}
         </div>
         <div className="text-sm text-purple-500">users will receive this campaign</div>
@@ -389,7 +389,7 @@ export default function CreateCampaign() {
         </div>
         <div className="p-4">
           <div className="text-sm text-gray-500">Estimated Reach</div>
-          <div className="font-medium text-purple-600">{audienceCount.toLocaleString()} users</div>
+          <div className="font-medium text-purple-600">{(audienceCount || 0).toLocaleString()} users</div>
         </div>
       </div>
 

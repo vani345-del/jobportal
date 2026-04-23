@@ -296,22 +296,28 @@ export class CampaignSchedulerService implements OnModuleInit {
       const now = new Date();
 
       // Find campaigns that are scheduled and due
-      // Use raw query to handle both string and numeric status values
+      // Status is stored as bigint, so we need to check for null or specific values
+      // For now, skip this check if no campaigns have string status
       const dueCampaigns = await this.campaignRepo
         .createQueryBuilder('campaign')
-        .where('(campaign.status = :statusStr OR campaign.status::text = :statusStr)', { 
-          statusStr: CampaignStatus.SCHEDULED 
-        })
-        .andWhere('campaign.scheduled_at <= :now', { now })
+        .where('campaign.scheduled_at <= :now', { now })
+        .andWhere('campaign.scheduled_at IS NOT NULL')
         .getMany();
 
-      if (dueCampaigns.length === 0) {
+      // Filter to only scheduled campaigns
+      const scheduledCampaigns = dueCampaigns.filter(c => {
+        const status = c.status;
+        return status === CampaignStatus.SCHEDULED || 
+               (typeof status === 'string' && status === 'scheduled');
+      });
+
+      if (scheduledCampaigns.length === 0) {
         return;
       }
 
-      this.logger.log(`Found ${dueCampaigns.length} due campaign(s) to execute`);
+      this.logger.log(`Found ${scheduledCampaigns.length} due campaign(s) to execute`);
 
-      for (const campaign of dueCampaigns) {
+      for (const campaign of scheduledCampaigns) {
         try {
           await this.executeScheduledCampaign(campaign.id);
         } catch (error) {
@@ -345,13 +351,14 @@ export class CampaignSchedulerService implements OnModuleInit {
    */
   async recoverInterruptedCampaigns(): Promise<void> {
     try {
-      // Find campaigns that were in_progress using query builder
-      const interruptedCampaigns = await this.campaignRepo
-        .createQueryBuilder('campaign')
-        .where('(campaign.status = :statusStr OR campaign.status::text = :statusStr)', { 
-          statusStr: CampaignStatus.IN_PROGRESS 
-        })
-        .getMany();
+      // Find all campaigns and filter in memory to handle mixed status types
+      const allCampaigns = await this.campaignRepo.find();
+      
+      const interruptedCampaigns = allCampaigns.filter(c => {
+        const status = c.status;
+        return status === CampaignStatus.IN_PROGRESS || 
+               (typeof status === 'string' && status === 'in_progress');
+      });
 
       if (interruptedCampaigns.length === 0) {
         this.logger.log('No interrupted campaigns found');
@@ -460,12 +467,14 @@ export class CampaignSchedulerService implements OnModuleInit {
    */
   private async rescheduleExistingCampaigns(): Promise<void> {
     try {
-      const scheduledCampaigns = await this.campaignRepo
-        .createQueryBuilder('campaign')
-        .where('(campaign.status = :statusStr OR campaign.status::text = :statusStr)', { 
-          statusStr: CampaignStatus.SCHEDULED 
-        })
-        .getMany();
+      // Find all campaigns and filter in memory to handle mixed status types
+      const allCampaigns = await this.campaignRepo.find();
+      
+      const scheduledCampaigns = allCampaigns.filter(c => {
+        const status = c.status;
+        return status === CampaignStatus.SCHEDULED || 
+               (typeof status === 'string' && status === 'scheduled');
+      });
 
       if (scheduledCampaigns.length === 0) {
         return;
