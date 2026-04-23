@@ -583,6 +583,19 @@ export class CampaignProcessorService {
   // ============================================================================
 
   /**
+   * Handle process request - start processing campaign immediately
+   * This is used when the Bull queue is not available
+   *
+   * @param payload - Event payload containing campaignId
+   */
+  @OnEvent('campaign.process')
+  async handleProcess(payload: { campaignId: number }): Promise<void> {
+    const { campaignId } = payload;
+    this.logger.log(`Received campaign.process event for campaign ${campaignId}`);
+    await this.processCampaign(campaignId);
+  }
+
+  /**
    * Handle pause request - stop after current batch
    *
    * @param campaignId - ID of the campaign to pause
