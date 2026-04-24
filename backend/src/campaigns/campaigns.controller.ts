@@ -688,7 +688,7 @@ export class CampaignController {
       bodyContent: campaign.body_content,
       targetAudience: campaign.target_audience,
       locationFilter: campaign.location_filter,
-      status: campaign.status as any,
+      status: this.normalizeStatus(campaign.status) as any,
       scheduledAt: campaign.scheduled_at,
       startedAt: campaign.started_at,
       completedAt: campaign.completed_at,
@@ -705,6 +705,26 @@ export class CampaignController {
       createdOn: campaign.created_on,
       updatedOn: campaign.updated_on || null,
     };
+  }
+
+  /**
+   * Convert numeric or string status to CampaignStatus string enum value
+   */
+  private normalizeStatus(status: any): string {
+    const num = Number(status);
+    switch (num) {
+      case 1: return 'draft';
+      case 2: return 'scheduled';
+      case 3: return 'in_progress';
+      case 4: return 'paused';
+      case 5: return 'completed';
+      case 6: return 'failed';
+      case 7: return 'cancelled';
+      default:
+        // Already a string status
+        if (typeof status === 'string' && isNaN(num)) return status;
+        return 'draft';
+    }
   }
 
   /**
@@ -734,7 +754,7 @@ export class CampaignController {
       id: Number(campaign.id),
       name: campaign.name,
       campaignType: campaign.campaign_type,
-      status: campaign.status as any,
+      status: this.normalizeStatus(campaign.status) as any,
       scheduledAt: campaign.scheduled_at,
       userCount: campaign.user_count || null,
       sentCount,
@@ -786,7 +806,7 @@ export class CampaignController {
       bodyContent: campaign.body_content,
       targetAudience: campaign.target_audience,
       locationFilter: campaign.location_filter,
-      status: campaign.status as any,
+      status: this.normalizeStatus(campaign.status) as any,
       scheduledAt: campaign.scheduled_at,
       startedAt: campaign.started_at,
       completedAt: campaign.completed_at,

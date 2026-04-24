@@ -301,13 +301,13 @@ export class ReminderQueueProcessor {
         SELECT 
           uc.id as consultation_id,
           u.first_name || ' ' || COALESCE(u.last_name, '') as student_name,
-          cs.name as service_name,
+          cs.service as service_name,
           uc.scheduled_at,
           uc.duration_min,
           uc.meeting_link
         FROM cp.user_consultations uc
         JOIN cp.users u ON u.id = uc.user_id
-        JOIN cp.consultation_services cs ON cs.id = uc.service_id
+        JOIN md.consultation_services cs ON cs.id = uc.service_id
         WHERE uc.consultant_id = $1
           AND uc.status = $2
           AND uc.scheduled_at >= $3
@@ -433,7 +433,7 @@ export class ReminderQueueProcessor {
 
       // Get user details and time zone
       const userRows = await this.userRepo.query(
-        `SELECT id, first_name, last_name, email, time_zone FROM cp.users WHERE id = $1 LIMIT 1`,
+        `SELECT id, first_name, last_name, email FROM cp.users WHERE id = $1 LIMIT 1`,
         [userId],
       );
 
@@ -443,7 +443,7 @@ export class ReminderQueueProcessor {
       }
 
       const user = userRows[0];
-      const userTimeZone = this.timeZoneService.normalizeTimeZone(user.time_zone) || 'UTC';
+      const userTimeZone = 'UTC';  // Users table has no time_zone column
       const formattedExpiry = this.timeZoneService.formatDateTime(
         new Date(expiryDate),
         userTimeZone,
@@ -526,13 +526,13 @@ export class ReminderQueueProcessor {
           uc.user_id as student_user_id,
           u.first_name || ' ' || COALESCE(u.last_name, '') as student_name,
           u.email as student_email,
-          u.time_zone as student_time_zone,
+          COALESCE(uc.time_zone, 'UTC') as student_time_zone,
           cp.consultant_id as consultant_user_id,
           uc.consultant_id as consultant_profile_id,
           cu.first_name || ' ' || COALESCE(cu.last_name, '') as consultant_name,
           cu.email as consultant_email,
           COALESCE(ca.time_zone, 'UTC') as consultant_time_zone,
-          cs.name as service_name,
+          cs.service as service_name,
           cs.description as service_description,
           uc.scheduled_at,
           uc.duration_min,
@@ -546,7 +546,7 @@ export class ReminderQueueProcessor {
         JOIN cp.users u ON u.id = uc.user_id
         JOIN cp.consultant_profiles cp ON cp.id = uc.consultant_id
         JOIN cp.users cu ON cu.id = cp.consultant_id
-        JOIN cp.consultation_services cs ON cs.id = uc.service_id
+        JOIN md.consultation_services cs ON cs.id = uc.service_id
         LEFT JOIN cp.consultant_availability ca ON ca.consultant_id = cp.id
         WHERE uc.id = $1
         LIMIT 1

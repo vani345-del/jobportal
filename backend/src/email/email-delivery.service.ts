@@ -73,6 +73,10 @@ export class EmailDeliveryService {
           event_name: payload.eventName || '',
           entity_id: payload.entityId || '',
           idempotency_key: payload.idempotencyKey,
+          // Include campaign_id if present in variables for webhook tracking
+          ...(variables.campaign_id !== undefined
+            ? { campaign_id: String(variables.campaign_id) }
+            : {}),
         },
       });
 

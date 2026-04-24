@@ -39,11 +39,8 @@ import { EmailModule } from '../email/email.module';
 import { NotificationModule } from '../notifications/notification.module';
 
 /**
- * Check if reminder queue should be enabled
- * Only enabled when explicitly set to 'true'
+ * Reminder queue is always registered — retryStrategy handles Redis unavailability.
  */
-const isReminderQueueEnabled =
-  process.env.CONSULTATION_REMINDERS_ENABLED === 'true';
 
 @Module({
   imports: [
@@ -64,15 +61,11 @@ const isReminderQueueEnabled =
       MasterConsultationService,
     ]),
     
-    // BullMQ queue registration (conditional)
-    ...(isReminderQueueEnabled
-      ? [
-          BullModule.registerQueue({
-            name: REMINDER_QUEUE_NAME,
-            defaultJobOptions: REMINDER_QUEUE_CONFIG.defaultJobOptions,
-          }),
-        ]
-      : []),
+    // Always register the reminder queue
+    BullModule.registerQueue({
+      name: REMINDER_QUEUE_NAME,
+      defaultJobOptions: REMINDER_QUEUE_CONFIG.defaultJobOptions,
+    }),
   ],
   providers: [
     // Core services
@@ -81,14 +74,13 @@ const isReminderQueueEnabled =
     ReminderRecoveryService,
     ReminderCronService,
     
-    // Processors (conditional on queue being enabled)
-    ...(isReminderQueueEnabled ? [ReminderQueueProcessor] : []),
+    // Always register processor
+    ReminderQueueProcessor,
     
     // Event listeners
     ConsultationEventListener,
   ],
   exports: [
-    // Export services for use by other modules
     ReminderSchedulerService,
     ReminderTimeZoneService,
   ],

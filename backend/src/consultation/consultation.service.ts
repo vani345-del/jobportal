@@ -53,6 +53,8 @@ import { NotificationService } from '../notifications/notification.service';
 import { NotificationTypeId } from '../notifications/entities/notification.entity';
 import { EmailNotificationService } from '../email/email-notification.service';
 import { EmailCustomTags } from '../email/email-custom-tags';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { CONSULTATION_EVENTS } from '../consultation-reminders/constants';
 
 
 @Injectable()
@@ -108,6 +110,7 @@ export class ConsultationService {
     private readonly notificationService: NotificationService,
     private readonly emailNotificationService: EmailNotificationService,
     private readonly stripeConnectService: StripeConnectService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   private roundMoney(value: number): number {
@@ -3471,10 +3474,35 @@ export class ConsultationService {
     }
 
     // Re-fetch with all relations so the response includes meeting_link
-    return this.userConsultationRepo.findOne({
+    const finalBooking = await this.userConsultationRepo.findOne({
       where: { id: savedBooking.id },
       relations: ['consultant', 'consultant.consultant', 'service'],
     });
+
+    // Emit consultation.booked event for reminder scheduling
+    try {
+      const consultantUserId = booking.consultant?.consultant_id
+        ? Number(booking.consultant.consultant_id)
+        : null;
+      const consultantProfileId = Number(savedBooking.consultant_id || booking.consultant?.id);
+
+      if (consultantUserId) {
+        this.eventEmitter.emit(CONSULTATION_EVENTS.BOOKED, {
+          consultationId: Number(savedBooking.id),
+          studentUserId: userId,
+          consultantUserId,
+          consultantProfileId,
+          scheduledAt: new Date(savedBooking.scheduled_at),
+          serviceName: booking.service?.service || 'Consultation',
+          meetingLink: savedBooking.meeting_link || undefined,
+        });
+        this.logger.debug(`Emitted consultation.booked for consultation ${savedBooking.id}`);
+      }
+    } catch (eventErr) {
+      this.logger.error(`Failed to emit consultation.booked: ${eventErr?.message || eventErr}`);
+    }
+
+    return finalBooking;
   }
 
   async getUserConsultations(userId: number) {
@@ -4011,6 +4039,50 @@ export class ConsultationService {
       }
     }
 
+    // Emit reminder events based on final status
+    try {
+      const consultantProfileId = Number(savedConsultation.consultant_id);
+      const studentUserId = Number(savedConsultation.user_id);
+
+      if (
+        savedConsultation.status === ConsultationStatus.CANCELLED ||
+        savedConsultation.status === ConsultationStatus.REFUND_REQUESTED
+      ) {
+        this.eventEmitter.emit(CONSULTATION_EVENTS.CANCELLED, {
+          consultationId: Number(savedConsultation.id),
+          studentUserId,
+          consultantUserId,
+          reason: savedConsultation.cancelled_reason || undefined,
+        });
+        this.logger.debug(`Emitted consultation.cancelled for consultation ${savedConsultation.id}`);
+      } else if (savedConsultation.status === ConsultationStatus.RESCHEDULED) {
+        this.eventEmitter.emit(CONSULTATION_EVENTS.RESCHEDULED, {
+          consultationId: Number(savedConsultation.id),
+          studentUserId,
+          consultantUserId,
+          consultantProfileId,
+          oldScheduledAt: new Date(consultation.scheduled_at),
+          newScheduledAt: new Date(savedConsultation.scheduled_at),
+          serviceName: 'Consultation',
+          meetingLink: savedConsultation.meeting_link || undefined,
+        });
+        this.logger.debug(`Emitted consultation.rescheduled for consultation ${savedConsultation.id}`);
+      } else if (savedConsultation.status === ConsultationStatus.ACCEPTED) {
+        this.eventEmitter.emit(CONSULTATION_EVENTS.BOOKED, {
+          consultationId: Number(savedConsultation.id),
+          studentUserId,
+          consultantUserId,
+          consultantProfileId,
+          scheduledAt: new Date(savedConsultation.scheduled_at),
+          serviceName: 'Consultation',
+          meetingLink: savedConsultation.meeting_link || undefined,
+        });
+        this.logger.debug(`Emitted consultation.booked for consultation ${savedConsultation.id}`);
+      }
+    } catch (eventErr) {
+      this.logger.error(`Failed to emit consultation event: ${eventErr?.message || eventErr}`);
+    }
+
     return savedConsultation;
   }
 
@@ -4177,6 +4249,30 @@ export class ConsultationService {
       this.logger.error('Failed to send reschedule notifications', notifErr?.stack ?? notifErr);
     }
 
+    // Emit consultation.rescheduled event for reminder rescheduling
+    try {
+      const consultantProfile2 = await this.consultantProfileRepo.findOne({
+        where: { id: savedConsultation.consultant_id },
+      });
+      const consultantUserId2 = consultantProfile2?.consultant_id
+        ? Number(consultantProfile2.consultant_id)
+        : 0;
+
+      this.eventEmitter.emit(CONSULTATION_EVENTS.RESCHEDULED, {
+        consultationId: Number(savedConsultation.id),
+        studentUserId: userId,
+        consultantUserId: consultantUserId2,
+        consultantProfileId: Number(savedConsultation.consultant_id),
+        oldScheduledAt: new Date(consultation.scheduled_at),
+        newScheduledAt: new Date(savedConsultation.scheduled_at),
+        serviceName: 'Consultation',
+        meetingLink: savedConsultation.meeting_link || undefined,
+      });
+      this.logger.debug(`Emitted consultation.rescheduled for consultation ${savedConsultation.id}`);
+    } catch (eventErr) {
+      this.logger.error(`Failed to emit consultation.rescheduled: ${eventErr?.message || eventErr}`);
+    }
+
     return { consultation: savedConsultation };
   }
 
@@ -4336,6 +4432,26 @@ export class ConsultationService {
       this.logger.error(
         `Failed to delete Google Calendar event after user cancellation for consultation #${saved.id}: ${calErr?.message}`,
       );
+    }
+
+    // Emit consultation.cancelled event for reminder cancellation
+    try {
+      const consultantProfile = await this.consultantProfileRepo.findOne({
+        where: { id: consultation.consultant_id },
+      });
+      const consultantUserId = consultantProfile?.consultant_id
+        ? Number(consultantProfile.consultant_id)
+        : 0;
+
+      this.eventEmitter.emit(CONSULTATION_EVENTS.CANCELLED, {
+        consultationId: Number(saved.id),
+        studentUserId: userId,
+        consultantUserId,
+        reason: normalizedReason,
+      });
+      this.logger.debug(`Emitted consultation.cancelled for consultation ${saved.id}`);
+    } catch (eventErr) {
+      this.logger.error(`Failed to emit consultation.cancelled: ${eventErr?.message || eventErr}`);
     }
 
     return saved;

@@ -65,8 +65,7 @@ export default function Campaigns() {
       const campaignData = response.data || [];
       const activeCampaigns = campaignData.filter(
         c => c.status === 'in_progress' || c.status === 'scheduled'
-      ).length;
-      const totalSent = campaignData.reduce((sum, c) => sum + (c.sentCount || 0), 0);
+      ).length;      const totalSent = campaignData.reduce((sum, c) => sum + (c.sentCount || 0), 0);
       const completedCampaigns = campaignData.filter(c => (c.sentCount || 0) > 0);
       const avgDeliveryRate = completedCampaigns.length > 0
         ? completedCampaigns.reduce((sum, c) => {
@@ -291,6 +290,9 @@ export default function Campaigns() {
                     Sent / Delivered
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Delivery Rate
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Open Rate
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -303,9 +305,16 @@ export default function Campaigns() {
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {campaigns.map((campaign) => {
-                  const openRate = campaign.deliveredCount > 0
-                    ? ((campaign.openedCount / campaign.deliveredCount) * 100).toFixed(1)
-                    : '0.0';
+                  const deliveryRate = campaign.deliveryRate !== undefined
+                    ? campaign.deliveryRate.toFixed(1)
+                    : campaign.sentCount > 0
+                      ? ((campaign.deliveredCount / campaign.sentCount) * 100).toFixed(1)
+                      : '0.0';
+                  const openRate = campaign.openRate !== undefined
+                    ? campaign.openRate.toFixed(1)
+                    : campaign.deliveredCount > 0
+                      ? ((campaign.openedCount / campaign.deliveredCount) * 100).toFixed(1)
+                      : '0.0';
                   
                   return (
                     <tr key={campaign.id} className="hover:bg-gray-50">
@@ -316,7 +325,7 @@ export default function Campaigns() {
                               {campaign.name}
                             </div>
                             <div className="text-sm text-gray-500">
-                              {campaign.campaignType.replace('_', ' ')}
+                              {campaign.campaignType?.replace('_', ' ') ?? '—'}
                             </div>
                           </div>
                         </div>
@@ -328,10 +337,15 @@ export default function Campaigns() {
                         {campaign.sentCount.toLocaleString()} / {campaign.deliveredCount.toLocaleString()}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        <span className={`font-medium ${Number(deliveryRate) >= 90 ? 'text-green-600' : Number(deliveryRate) >= 70 ? 'text-yellow-600' : 'text-red-600'}`}>
+                          {deliveryRate}%
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {openRate}%
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {formatDate(campaign.createdAt)}
+                        {formatDate(campaign.createdOn)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end gap-2">

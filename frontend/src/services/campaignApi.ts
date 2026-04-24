@@ -4,11 +4,11 @@ import api from '../config/axios';
 export interface Campaign {
   id: string;
   name: string;
-  campaignType: 'welcome_email' | 'newsletter' | 'promotion' | 're_engagement';
+  campaignType: 'welcome_email' | 'newsletter' | 'promotion' | 're_engagement' | null;
   status: 'draft' | 'scheduled' | 'in_progress' | 'paused' | 'completed' | 'failed' | 'cancelled';
   subject: string | null;
   bodyContent: string | null;
-  targetAudience: 'all_users' | 'active_subscribers' | 'inactive_users';
+  targetAudience: 'all_users' | 'active_subscribers' | 'inactive_users' | null;
   locationFilter: string[] | null;
   scheduledAt: string | null;
   startedAt: string | null;
@@ -18,8 +18,12 @@ export interface Campaign {
   failedCount: number;
   openedCount: number;
   clickedCount: number;
-  createdAt: string;
-  updatedAt: string;
+  userCount: number | null;
+  createdOn: string;   // backend returns createdOn not createdAt
+  updatedOn: string | null;
+  deliveryRate?: number;
+  openRate?: number;
+  failureRate?: number;
 }
 
 export interface CampaignListResponse {

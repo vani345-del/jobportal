@@ -51,10 +51,9 @@ import { UsersModule } from '../users/users.module';
 import { User } from '../users/entities/user.entity';
 
 /**
- * Check if campaign queue should be enabled
- * Enabled when Redis is configured and email queue is enabled
+ * Campaign queue is always registered when Bull is available.
+ * The queue gracefully handles Redis being unavailable via retryStrategy.
  */
-const isCampaignQueueEnabled = process.env.EMAIL_QUEUE_ENABLED === 'true';
 
 @Module({
   imports: [
@@ -64,15 +63,11 @@ const isCampaignQueueEnabled = process.env.EMAIL_QUEUE_ENABLED === 'true';
       User, // Needed for controller's user lookup
     ]),
 
-    // Register BullMQ queue for campaign processing (conditional)
-    ...(isCampaignQueueEnabled
-      ? [
-          BullModule.registerQueue({
-            name: CAMPAIGN_QUEUE_NAME,
-            ...CAMPAIGN_QUEUE_OPTIONS,
-          }),
-        ]
-      : []),
+    // Always register the campaign queue - retryStrategy handles Redis unavailability
+    BullModule.registerQueue({
+      name: CAMPAIGN_QUEUE_NAME,
+      ...CAMPAIGN_QUEUE_OPTIONS,
+    }),
 
     // Import ScheduleModule for cron jobs
     ScheduleModule.forRoot(),
@@ -98,9 +93,9 @@ const isCampaignQueueEnabled = process.env.EMAIL_QUEUE_ENABLED === 'true';
     CampaignTemplateService,
     SendGridSuppressionService,
 
-    // Processors
+    // Processors - always registered
     CampaignWebhookProcessor,
-    ...(isCampaignQueueEnabled ? [CampaignQueueProcessor] : []),
+    CampaignQueueProcessor,
   ],
   exports: [
     // Export services that might be needed by other modules

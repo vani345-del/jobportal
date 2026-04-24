@@ -129,7 +129,11 @@ async function bootstrap() {
   });
 
   app.setGlobalPrefix('api', {
-    exclude: [{ path: 'webhooks/sendgrid', method: RequestMethod.POST }],
+    exclude: [
+      { path: 'webhooks/sendgrid', method: RequestMethod.POST },
+      { path: 'webhooks/sendgrid/campaign', method: RequestMethod.POST },
+      { path: 'webhooks/sendgrid/campaign/health', method: RequestMethod.POST },
+    ],
   });
 
   const port = process.env.PORT ?? 3000;

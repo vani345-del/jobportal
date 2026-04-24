@@ -146,7 +146,7 @@ export class ReminderTimeZoneService {
     // Try to get user's configured time zone
     try {
       const rows = await this.userRepo.query(
-        `SELECT time_zone FROM cp.users WHERE id = $1 LIMIT 1`,
+        `SELECT NULL::text as time_zone FROM cp.users WHERE id = $1 LIMIT 1`,
         [userId],
       );
 
