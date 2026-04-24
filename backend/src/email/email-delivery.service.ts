@@ -97,6 +97,13 @@ export class EmailDeliveryService {
       });
     } catch (error) {
       const shouldRetry = this.isTransientProviderError(error);
+      // Debug: log full SendGrid error details
+      const sgBody = error?.response?.body || error?.response?.data || null;
+      if (sgBody) {
+        this.logger.error(
+          `SendGrid error details: ${JSON.stringify(sgBody)}`,
+        );
+      }
       this.markFailure(payload, error?.message || 'SendGrid delivery failure', error, shouldRetry);
       if (shouldRetry) {
         throw error;
@@ -152,11 +159,20 @@ export class EmailDeliveryService {
 
   private async ensureApiKeyConfigured(): Promise<void> {
     const apiKey = await this.emailConfigService.getValue(EMAIL_CONFIG_KEYS.apiKey, null);
+    
+    // Debug: log key info (first 10 chars only for security)
+    const keyPreview = apiKey ? `${apiKey.substring(0, 10)}...` : 'NULL';
+    const keyLength = apiKey ? apiKey.length : 0;
+    this.logger.debug(
+      `SendGrid API key check: preview=${keyPreview} length=${keyLength} cached=${this.loadedApiKey ? 'yes' : 'no'} changed=${this.loadedApiKey !== apiKey}`,
+    );
+
     if (!apiKey) {
       throw new Error('Missing SENDGRID_API_KEY in md.config_keys');
     }
 
     if (this.loadedApiKey !== apiKey) {
+      this.logger.log(`SendGrid API key updated (length=${keyLength})`);
       sendgridMail.setApiKey(apiKey);
       this.loadedApiKey = apiKey;
     }
