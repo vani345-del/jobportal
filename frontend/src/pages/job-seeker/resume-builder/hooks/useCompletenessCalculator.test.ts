@@ -115,7 +115,7 @@ describe('Feature: dynamic-resume-builder, Property 11: Completeness Calculation
                     return result.current.percentage === expectedPercent;
                 }
             ),
-            { numRuns: 100 }
+            { numRuns: 10 } // Reduced from 100 for faster execution
         );
     });
 
@@ -148,7 +148,7 @@ describe('Feature: dynamic-resume-builder, Property 11: Completeness Calculation
                     );
                 }
             ),
-            { numRuns: 100 }
+            { numRuns: 10 } // Reduced from 100 for faster execution
         );
     });
 

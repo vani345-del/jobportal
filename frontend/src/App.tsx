@@ -96,6 +96,7 @@ import AdminSelfMarketingUserTracking from './pages/admin/self-marketing/AdminSe
 import AddService from './pages/admin/services/AddService'
 import ActiveService from './pages/admin/services/ActiveService'
 import AdminCareers from './pages/admin/careers/AdminCareers'
+import { AdminJobApplicationsPage } from './pages/admin/careers/AdminJobApplicationsPage'
 
 // Consultant pages
 import ConsultantDashboard from './pages/consultant/dashboard/ConsultantDashboard'
@@ -174,6 +175,7 @@ import {
   FaqQuestionsLandingPage,
   CareersLandingPage,
 } from './pages/landing-pages'
+import { JobApplicationPage } from './pages/careers/JobApplicationPage'
 
 const SHOW_SUCCESS_STORIES = false
 
@@ -296,6 +298,7 @@ export default function App() {
               <Route path="/admin/finance/consultant/:userId" element={<ProtectedRoute><AdminGuard><ConsultantFinancialHistory /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/meetings" element={<ProtectedRoute><AdminGuard><AdminMeetings /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/careers" element={<ProtectedRoute><AdminGuard><AdminCareers /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/careers/:jobId/applications" element={<ProtectedRoute><AdminGuard><AdminJobApplicationsPage /></AdminGuard></ProtectedRoute>} />
 
               {/* Consultant Routes — Protected with ConsultantGuard (APPROVED role only) */}
               <Route path="/consultant/profile/dashboard" element={<ProtectedRoute><ConsultantGuard><ConsultantDashboard /></ConsultantGuard></ProtectedRoute>} />
@@ -399,6 +402,7 @@ export default function App() {
               <Route path="/faq-questions" element={<FaqQuestionsLandingPage />} />
               <Route path="/faq" element={<Navigate to="/faq-questions" replace />} />
               <Route path="/careers" element={<CareersLandingPage />} />
+              <Route path="/careers/:jobId/apply" element={<JobApplicationPage />} />
               <Route path="/career" element={<Navigate to="/careers" replace />} />
               <Route path="/contact" element={<ContactLandingPage />} />
               <Route path="/events" element={<EventsLandingPage mode="discover" />} />

@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth, useUser } from '@clerk/clerk-react';
 import axios from 'axios';
 import { Loader2, UploadCloud, X } from 'lucide-react';
@@ -74,6 +74,14 @@ const initialFormState: ReferralRequestFormState = {
 };
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const PENDING_REQUEST_KEY = 'pendingReferralRequest';
+
+type PendingReferralRequest = {
+  formState: ReferralRequestFormState;
+  skills: SkillEntry[];
+  timestamp: number;
+};
 
 function parseOptionalNumber(value: string): number | undefined {
   const parsed = Number(value);
@@ -174,6 +182,49 @@ export default function ReferralRequestPage() {
     }));
   }, [user]);
 
+  // Auto-submit pending referral request after authentication
+  useEffect(() => {
+    if (!isSignedIn) return;
+
+    let pending: PendingReferralRequest | null = null;
+    try {
+      const raw = localStorage.getItem(PENDING_REQUEST_KEY);
+      if (!raw) return;
+      pending = JSON.parse(raw) as PendingReferralRequest;
+    } catch {
+      localStorage.removeItem(PENDING_REQUEST_KEY);
+      return;
+    }
+
+    // Clear immediately to prevent duplicate submissions
+    localStorage.removeItem(PENDING_REQUEST_KEY);
+
+    const timer = setTimeout(async () => {
+      setIsSubmitting(true);
+      try {
+        const token = await getToken();
+        if (!token) {
+          showToast('Your session has expired. Please fill the form again.', 'error');
+          return;
+        }
+
+        const payload = buildPayload(pending!.formState, pending!.skills);
+        await createReferralRequest(token, payload);
+        showToast('Referral request submitted successfully.', 'success');
+        navigate('/dashboard', { replace: true });
+      } catch (error) {
+        const message = axios.isAxiosError(error)
+          ? (error.response?.data as { message?: string })?.message || 'Failed to submit referral request.'
+          : 'Failed to submit referral request.';
+        showToast(message, 'error');
+      } finally {
+        setIsSubmitting(false);
+      }
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [isSignedIn, getToken, navigate, showToast]);
+
   const topCopy = useMemo(() => {
     if (isSignedIn) {
       return 'Share your profile once. We help route your request to the right referral opportunities.';
@@ -223,6 +274,35 @@ export default function ReferralRequestPage() {
     }
 
     if (!isSignedIn) {
+      // Upload resume first if a file is selected, so the URL is preserved
+      let resumeUrl = formState.resume;
+      if (resumeFile) {
+        try {
+          setIsUploadingResume(true);
+          resumeUrl = await uploadFileToCloudinary(resumeFile, {
+            folder: 'referrals-requests/resume',
+            publicIdHint: `${formState.name || 'candidate'}-resume`,
+          });
+        } catch {
+          showToast('Failed to upload resume. Please try again.', 'error');
+          setIsUploadingResume(false);
+          return;
+        } finally {
+          setIsUploadingResume(false);
+        }
+      }
+
+      try {
+        const pending: PendingReferralRequest = {
+          formState: { ...formState, resume: resumeUrl },
+          skills,
+          timestamp: Date.now(),
+        };
+        localStorage.setItem(PENDING_REQUEST_KEY, JSON.stringify(pending));
+      } catch {
+        // localStorage unavailable — proceed to login anyway, data may be lost
+      }
+
       showToast('Please login or register to submit your referral request.', 'info');
       navigate(`/login?redirect=${encodeURIComponent('/referral-request')}`);
       return;
@@ -298,20 +378,9 @@ export default function ReferralRequestPage() {
           </p>
 
           {!isSignedIn ? (
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <Link
-                to={`/login?redirect=${encodeURIComponent('/referral-request')}`}
-                className="inline-flex h-10 items-center justify-center rounded-lg bg-white px-5 text-sm font-semibold text-[#0F1729] transition-colors hover:bg-[#F9FAFB]"
-              >
-                Login to Submit
-              </Link>
-              <Link
-                to={`/register?redirect=${encodeURIComponent('/referral-request')}`}
-                className="inline-flex h-10 items-center justify-center rounded-lg border border-white/40 bg-transparent px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
-              >
-                Register Instead
-              </Link>
-            </div>
+            <p className="mt-4 text-sm text-white/70">
+              Fill in your details below. You'll be asked to login when you submit.
+            </p>
           ) : null}
         </section>
 
@@ -685,14 +754,6 @@ export default function ReferralRequestPage() {
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-end">
-              {!isSignedIn ? (
-                <Link
-                  to={`/register?redirect=${encodeURIComponent('/referral-request')}`}
-                  className="inline-flex h-11 items-center justify-center rounded-lg border border-[#0F1729] px-5 text-sm font-semibold text-[#0F1729] hover:bg-[#F9FAFB]"
-                >
-                  Register first
-                </Link>
-              ) : null}
 
               <button
                 type="submit"

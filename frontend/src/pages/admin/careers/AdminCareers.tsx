@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, Eye, EyeOff } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Edit, Trash2, Eye, EyeOff, FileText } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import axios from '../../../config/axios';
 import { useToast } from '../../../context/ToastContext';
@@ -22,10 +23,12 @@ type CareerJob = {
 };
 
 export default function AdminCareers() {
+  const navigate = useNavigate();
   const [jobs, setJobs] = useState<CareerJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingJob, setEditingJob] = useState<CareerJob | null>(null);
+  const [applicationCounts, setApplicationCounts] = useState<Record<number, number>>({});
   const { showToast } = useToast();
 
   const [formData, setFormData] = useState({
@@ -51,6 +54,20 @@ export default function AdminCareers() {
       setLoading(true);
       const response = await axios.get('/careers');
       setJobs(response.data);
+      
+      // Fetch application counts for each job
+      const counts: Record<number, number> = {};
+      await Promise.all(
+        response.data.map(async (job: CareerJob) => {
+          try {
+            const appResponse = await axios.get(`/careers/${job.id}/applications`);
+            counts[job.id] = appResponse.data.totalApplications || 0;
+          } catch (error) {
+            counts[job.id] = 0;
+          }
+        })
+      );
+      setApplicationCounts(counts);
     } catch (error) {
       console.error('Error fetching jobs:', error);
       showToast('Failed to load jobs', 'error');
@@ -208,6 +225,21 @@ export default function AdminCareers() {
                     </div>
                   </div>
                   <div className="flex gap-2 ml-4">
+                    <button
+                      onClick={() => navigate(`/admin/careers/${job.id}/applications`)}
+                      className="flex items-center gap-1 px-3 py-2 text-blue-600 hover:text-blue-900 hover:bg-blue-50 rounded transition-colors"
+                      title="View Applications"
+                    >
+                      <FileText size={18} />
+                      <span className="text-sm font-medium">
+                        Applications
+                        {applicationCounts[job.id] > 0 && (
+                          <span className="ml-1 px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-xs">
+                            {applicationCounts[job.id]}
+                          </span>
+                        )}
+                      </span>
+                    </button>
                     <button
                       onClick={() => toggleActive(job)}
                       className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded transition-colors"

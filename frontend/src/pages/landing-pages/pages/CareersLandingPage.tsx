@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Footer from '../../../components/layout/Footer';
 import Navbar from '../../../components/layout/Navbar';
 import axios from 'axios';
@@ -46,6 +47,7 @@ const providedPerks: PerkCard[] = [
 ];
 
 export default function CareersLandingPage() {
+  const navigate = useNavigate();
   const [openJobs, setOpenJobs] = useState<JobOpening[]>([]);
   const [loading, setLoading] = useState(true);
   const [department, setDepartment] = useState('All Departments');
@@ -97,34 +99,8 @@ export default function CareersLandingPage() {
     }
   };
 
-  const handleApplyClick = (job: JobOpening) => {
-    const emailTo = job.application_email || 'hello@careerpanda.ai';
-    const subject = `Application for ${job.title} - ${job.department}`;
-    const body = `Dear Hiring Team,
-
-I am writing to express my interest in the ${job.title} position at CareerPanda.
-
-Position Details:
-- Title: ${job.title}
-- Department: ${job.department}
-- Location: ${job.location}
-- Employment Type: ${job.employment_type}
-
-Please find my application details below:
-
-[Your Name]
-[Your Email]
-[Your Phone]
-[Your Resume Link]
-[Your LinkedIn Profile]
-
-Why I'm a great fit:
-[Your cover letter here]
-
-Best regards`;
-
-    const mailtoLink = `mailto:${emailTo}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    window.location.href = mailtoLink;
+  const handleApplyClick = (jobId: number) => {
+    navigate(`/careers/${jobId}/apply`);
   };
 
   return (
@@ -232,7 +208,7 @@ Best regards`;
 
                       <button
                         type="button"
-                        onClick={() => handleApplyClick(job)}
+                        onClick={() => handleApplyClick(job.id)}
                         className="mt-4 inline-flex items-center gap-2 text-[1.02rem] font-medium text-[#111827] hover:text-[#0E9F6E] transition-colors"
                       >
                         <span>Apply Now</span>
@@ -278,7 +254,7 @@ Best regards`;
                   key={perk.title}
                   className="rounded-lg border border-[#E5E7EB] bg-[#F8F8FA] px-4 py-5 text-center"
                 >
-                  {perk.image ? (
+                  {perk.image && perk.image.trim() !== '' ? (
                     <img
                       src={perk.image}
                       alt={perk.title}

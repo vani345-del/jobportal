@@ -13,7 +13,6 @@ import {
 import { CareersService } from './careers.service';
 import { CreateCareerJobDto } from './dto/create-career-job.dto';
 import { UpdateCareerJobDto } from './dto/update-career-job.dto';
-import { ApplyJobDto } from './dto/apply-job.dto';
 import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -32,15 +31,6 @@ export class CareersController {
   @Get('public/:id')
   async findOnePublic(@Param('id', ParseIntPipe) id: number) {
     return await this.careersService.findOne(id);
-  }
-
-  // Public endpoint - Apply for a job
-  @Post('public/:id/apply')
-  async applyForJob(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() applyJobDto: ApplyJobDto,
-  ) {
-    return await this.careersService.applyForJob(id, applyJobDto);
   }
 
   // Admin endpoints - Protected
