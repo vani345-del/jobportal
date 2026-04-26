@@ -50,14 +50,14 @@ export class AdminArticlesController {
   async getReviewQueue(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
-    @Query('reviewStatus') reviewStatus?: string,
+    @Query('status') status?: string,
     @Query('search') search?: string,
   ) {
     try {
       const result = await this.postService.getAdminArticleReviewQueue({
         page: page ? Number(page) : undefined,
         limit: limit ? Number(limit) : undefined,
-        reviewStatus,
+        status,
         search,
       });
 
@@ -74,7 +74,7 @@ export class AdminArticlesController {
   @Get(':id')
   async getArticleForReview(@Param('id', ParseIntPipe) id: number) {
     try {
-      const article = await this.postService.getAdminArticleForReview(id);
+      const article = await this.postService.getPostById(id);
       return { success: true, data: article };
     } catch (error) {
       if (error instanceof HttpException) throw error;

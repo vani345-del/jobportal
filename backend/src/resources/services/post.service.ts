@@ -44,13 +44,6 @@ export interface ArticleReadResult {
   access: ArticleAccessState;
 }
 
-export interface AdminArticleReviewQuery {
-  page?: number;
-  limit?: number;
-  reviewStatus?: string;
-  search?: string;
-}
-
 @Injectable()
 export class PostService {
   private readonly logger = new Logger(PostService.name);
@@ -688,116 +681,6 @@ export class PostService {
     if (isArticle && finalStatus === 'pending' && currentStatus !== 'pending') {
       await this.notifyAdminsArticleSubmitted(post);
     }
-
-    return this.getPostById(id);
-  }
-
-  async getAdminArticleReviewQueue(
-    query: AdminArticleReviewQuery,
-  ): Promise<{ data: Post[]; total: number }> {
-    const { page = 1, limit = 20, reviewStatus, search } = query;
-    const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
-    const skip = (safePage - 1) * safeLimit;
-
-    const qb = this.postRepo
-      .createQueryBuilder('p')
-      .leftJoinAndSelect('p.author', 'a')
-      .leftJoinAndSelect('p.postTerms', 'pt')
-      .leftJoinAndSelect('pt.term', 't')
-      .leftJoinAndSelect('t.taxonomy', 'tx')
-      .where("LOWER(COALESCE(p.postType, 'article')) = 'article'");
-
-    if (reviewStatus && reviewStatus.toLowerCase() !== 'all') {
-      qb.andWhere('LOWER(COALESCE(p.reviewStatus, :noneStatus)) = :reviewStatus', {
-        reviewStatus: reviewStatus.toLowerCase(),
-        noneStatus: 'none',
-      });
-    }
-
-    if (search) {
-      qb.andWhere('(p.title ILIKE :search OR p.excerpt ILIKE :search)', {
-        search: `%${search}%`,
-      });
-    }
-
-    qb.orderBy(
-      `CASE
-        WHEN LOWER(COALESCE(p.reviewStatus, 'none')) = 'in_review' THEN 0
-        WHEN LOWER(COALESCE(p.reviewStatus, 'none')) = 'rejected' THEN 1
-        WHEN LOWER(COALESCE(p.reviewStatus, 'none')) = 'approved' THEN 2
-        ELSE 3
-      END`,
-      'ASC',
-    )
-      .addOrderBy('p.reviewSubmittedAt', 'DESC', 'NULLS LAST')
-      .addOrderBy('p.updatedOn', 'DESC')
-      .skip(skip)
-      .take(safeLimit);
-
-    const [data, total] = await qb.getManyAndCount();
-    return { data: data.map((post) => this.normalizePostRecord(post)), total };
-  }
-
-  async getAdminArticleForReview(id: number): Promise<Post> {
-    const post = await this.getPostById(id);
-    if (!this.isArticlePostType(post.postType)) {
-      throw new NotFoundException(`Article #${id} not found`);
-    }
-    return post;
-  }
-
-  async approveArticleByAdmin(adminUserId: number, id: number): Promise<Post> {
-    const post = await this.getAdminArticleForReview(id);
-    if (this.normalizeReviewStatus(post.reviewStatus) !== 'in_review') {
-      throw new ConflictException('Only in-review articles can be approved');
-    }
-
-    const now = new Date();
-
-    await this.postRepo.update(id, {
-      status: 'published',
-      reviewStatus: 'approved',
-      isApproved: true,
-      reviewedById: adminUserId,
-      reviewedAt: now,
-      publishedAt: post.publishedAt ?? now,
-    } as any);
-
-    await this.notifyAuthorOnModerationDecision({
-      post,
-      adminUserId,
-      approved: true,
-    });
-
-    return this.getPostById(id);
-  }
-
-  async rejectArticleByAdmin(adminUserId: number, id: number, reviewNotes?: string | null): Promise<Post> {
-    const post = await this.getAdminArticleForReview(id);
-    if (this.normalizeReviewStatus(post.reviewStatus) !== 'in_review') {
-      throw new ConflictException('Only in-review articles can be rejected');
-    }
-
-    const now = new Date();
-    const normalizedNotes = reviewNotes?.trim() || null;
-
-    await this.postRepo.update(id, {
-      status: 'draft',
-      reviewStatus: 'rejected',
-      isApproved: false,
-      reviewedById: adminUserId,
-      reviewedAt: now,
-      reviewNotes: normalizedNotes,
-      publishedAt: null,
-    } as any);
-
-    await this.notifyAuthorOnModerationDecision({
-      post,
-      adminUserId,
-      approved: false,
-      reviewNotes: normalizedNotes,
-    });
 
     return this.getPostById(id);
   }
