@@ -15,9 +15,8 @@ import { Comment } from './comment.entity';
 import { ListPost } from './list-post.entity';
 
 export type PostType = 'article' | 'ranking' | 'interview';
-export type PostStatus = 'draft' | 'published' | 'archived' | 'Draft' | 'Published';
+export type PostStatus = 'draft' | 'pending' | 'published' | 'archived' | 'Draft' | 'Published' | 'Pending';
 export type PostSubscriptionPlan = 'free' | 'basic' | 'pro';
-export type PostReviewStatus = 'none' | 'in_review' | 'approved' | 'rejected';
 
 @Entity('posts', { schema: 'cp' })
 export class Post {
@@ -55,28 +54,6 @@ export class Post {
 
   @Column({ name: 'status', type: 'varchar', length: 20, default: 'Draft' })
   status: string;
-
-  @Column({ name: 'review_status', type: 'varchar', length: 20, default: 'none' })
-  reviewStatus: PostReviewStatus;
-
-  @Column({ name: 'is_approved', type: 'boolean', default: false })
-  isApproved: boolean;
-
-  @Column({ name: 'review_submitted_at', type: 'timestamp', nullable: true })
-  reviewSubmittedAt: Date | null;
-
-  @Column({ name: 'reviewed_by_id', type: 'bigint', nullable: true })
-  reviewedById: number | null;
-
-  @ManyToOne(() => User, { nullable: true })
-  @JoinColumn({ name: 'reviewed_by_id' })
-  reviewedBy: User | null;
-
-  @Column({ name: 'reviewed_at', type: 'timestamp', nullable: true })
-  reviewedAt: Date | null;
-
-  @Column({ name: 'review_notes', type: 'text', nullable: true })
-  reviewNotes: string | null;
 
   // DB column is allow_comments — kept as enableComments in TS for API compatibility
   @Column({ name: 'allow_comments', type: 'boolean', default: true, nullable: true })

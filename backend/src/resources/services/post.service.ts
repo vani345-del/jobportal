@@ -9,7 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, ILike, DataSource } from 'typeorm';
 import { JSDOM } from 'jsdom';
 import { User } from '../../users/entities/user.entity';
-import { Post, PostReviewStatus, PostSubscriptionPlan } from '../entities/post.entity';
+import { Post, PostSubscriptionPlan } from '../entities/post.entity';
 import { PostTerm } from '../entities/post-term.entity';
 import { Term } from '../entities/term.entity';
 import { Taxonomy } from '../entities/taxonomy.entity';
@@ -100,20 +100,8 @@ export class PostService {
     return 'free';
   }
 
-  private normalizeReviewStatus(status?: string | null): PostReviewStatus {
-    const normalized = String(status ?? '').trim().toLowerCase();
-    if (normalized === 'in_review') return 'in_review';
-    if (normalized === 'approved') return 'approved';
-    if (normalized === 'rejected') return 'rejected';
-    return 'none';
-  }
-
   private isArticlePostType(postType?: string | null): boolean {
     return String(postType ?? '').trim().toLowerCase() === 'article';
-  }
-
-  private isReviewLockedStatus(status: PostReviewStatus): boolean {
-    return status === 'in_review' || status === 'rejected';
   }
 
   private clonePost(post: Post): Post {
@@ -122,16 +110,7 @@ export class PostService {
 
   private normalizePostRecord(post: Post): Post {
     const normalized = this.clonePost(post);
-    const isArticle = this.isArticlePostType(post.postType);
     normalized.subscriptionPlan = this.normalizeSubscriptionPlan(post.subscriptionPlan);
-    normalized.reviewStatus = isArticle
-      ? this.normalizeReviewStatus(post.reviewStatus)
-      : 'approved';
-    normalized.isApproved = isArticle ? Boolean(post.isApproved) : true;
-    normalized.reviewSubmittedAt = post.reviewSubmittedAt ?? null;
-    normalized.reviewedById = post.reviewedById ?? null;
-    normalized.reviewedAt = post.reviewedAt ?? null;
-    normalized.reviewNotes = post.reviewNotes ?? null;
     return normalized;
   }
 
@@ -495,12 +474,6 @@ export class PostService {
       ['contentJson', 'content_json'],
       ['postType', 'post_type'],
       ['status', 'status'],
-      ['reviewStatus', 'review_status'],
-      ['isApproved', 'is_approved'],
-      ['reviewSubmittedAt', 'review_submitted_at'],
-      ['reviewedById', 'reviewed_by_id'],
-      ['reviewedAt', 'reviewed_at'],
-      ['reviewNotes', 'review_notes'],
       ['enableComments', 'allow_comments'],
       ['isFeatured', 'is_featured'],
       ['pinWeight', 'pin_weight'],
@@ -533,9 +506,14 @@ export class PostService {
     const postType = dto.postType ?? 'article';
     const isArticle = this.isArticlePostType(postType);
     const requestedStatus = (dto.status ?? 'draft').toLowerCase();
-    const submitForReview = isArticle && requestedStatus === 'published';
-    const statusToPersist = submitForReview ? 'draft' : requestedStatus;
     const now = new Date();
+
+    // For articles: if author tries to publish, set to 'pending' for admin review
+    // For non-articles (rankings, interviews): allow direct publish
+    let finalStatus = requestedStatus;
+    if (isArticle && requestedStatus === 'published') {
+      finalStatus = 'pending'; // Needs admin approval
+    }
 
     const post = this.postRepo.create({
       authorId,
@@ -546,17 +524,11 @@ export class PostService {
       contentJson: dto.contentJson ?? null,
       thumbnailUrl: dto.thumbnailUrl ?? null,
       postType,
-      status: statusToPersist,
-      reviewStatus: isArticle ? (submitForReview ? 'in_review' : 'none') : 'approved',
-      isApproved: isArticle ? false : statusToPersist === 'published',
-      reviewSubmittedAt: submitForReview ? now : null,
-      reviewedById: null,
-      reviewedAt: null,
-      reviewNotes: null,
+      status: finalStatus,
       enableComments: dto.enableComments ?? true,
       subscriptionPlan: this.normalizeSubscriptionPlan(dto.subscriptionPlan),
       readTimeMinutes: dto.contentHtml ? this.calcReadTime(dto.contentHtml) : (dto.readTimeMinutes ?? null),
-      publishedAt: !isArticle && statusToPersist === 'published' ? now : null,
+      publishedAt: finalStatus === 'published' ? now : null,
       pdfUrl: dto.pdfUrl ?? null,
       pdfLabel: dto.pdfLabel ?? null,
     });
@@ -566,7 +538,8 @@ export class PostService {
       await this.syncPostTerms(saved.id, dto.categorySlugs ?? [], dto.tagSlugs ?? []);
     }
 
-    if (submitForReview) {
+    // Notify admins if article submitted for review
+    if (isArticle && finalStatus === 'pending') {
       await this.notifyAdminsArticleSubmitted(saved);
     }
 
@@ -587,15 +560,7 @@ export class PostService {
       qb.andWhere('p.postType ILIKE :postType', { postType });
     }
     if (status) {
-      const normalizedStatus = status.toLowerCase();
-      if (['in_review', 'approved', 'rejected', 'none'].includes(normalizedStatus)) {
-        qb.andWhere('LOWER(COALESCE(p.reviewStatus, :noneStatus)) = :reviewStatus', {
-          reviewStatus: normalizedStatus,
-          noneStatus: 'none',
-        });
-      } else {
-        qb.andWhere('p.status ILIKE :status', { status });
-      }
+      qb.andWhere('p.status ILIKE :status', { status });
     }
     if (search) {
       qb.andWhere('p.title ILIKE :search', { search: `%${search}%` });
@@ -633,8 +598,6 @@ export class PostService {
     viewer?: User | null,
   ): Promise<ArticleReadResult> {
     const postColumns = await this.getPostColumns();
-    const hasReviewStatus = postColumns.has('review_status');
-    const hasIsApproved = postColumns.has('is_approved');
     const selectColumns = this.buildPublicPostSelectColumns(postColumns);
 
     const post = await this.postRepo
@@ -655,24 +618,6 @@ export class PostService {
       throw new NotFoundException(`${postType} with slug "${slug}" not found`);
     }
 
-    if (postType === 'article') {
-      let isArticleApproved = true;
-
-      if (hasReviewStatus && hasIsApproved) {
-        isArticleApproved =
-          this.normalizeReviewStatus(post.reviewStatus) === 'approved' ||
-          Boolean(post.isApproved);
-      } else if (hasReviewStatus) {
-        isArticleApproved = this.normalizeReviewStatus(post.reviewStatus) === 'approved';
-      } else if (hasIsApproved) {
-        isArticleApproved = Boolean(post.isApproved);
-      }
-
-      if (!isArticleApproved) {
-        throw new NotFoundException(`${postType} with slug "${slug}" not found`);
-      }
-    }
-
     const normalizedPost = this.normalizePostRecord(post);
     const access = this.buildArticleAccess(normalizedPost, viewer);
     return {
@@ -690,19 +635,16 @@ export class PostService {
     if (Number(post.authorId) !== authorId) throw new ForbiddenException('Not your post');
 
     const isArticle = this.isArticlePostType(post.postType);
-    const currentReviewStatus = this.normalizeReviewStatus(post.reviewStatus);
+    const currentStatus = post.status?.toLowerCase();
 
-    if (isArticle && this.isReviewLockedStatus(currentReviewStatus)) {
-      throw new ForbiddenException('This article is locked while moderation is pending or rejected.');
+    // Don't allow editing if article is pending admin review
+    if (isArticle && currentStatus === 'pending') {
+      throw new ForbiddenException('Cannot edit article while it is pending admin review');
     }
 
     if (dto.slug && dto.slug !== post.slug) {
       dto.slug = await this.ensureUniqueSlug(dto.slug, id);
     }
-
-    const incomingStatus = dto.status?.toLowerCase();
-    const currentStatus = post.status?.toLowerCase();
-    const submitForReview = isArticle && incomingStatus === 'published';
 
     if (dto.categorySlugs !== undefined || dto.tagSlugs !== undefined) {
       await this.syncPostTerms(id, dto.categorySlugs ?? [], dto.tagSlugs ?? []);
@@ -711,40 +653,19 @@ export class PostService {
     const readTimeMinutes = dto.contentHtml ? this.calcReadTime(dto.contentHtml) : post.readTimeMinutes;
     const now = new Date();
 
-    let statusToPersist = (dto.status ? dto.status.toLowerCase() : post.status?.toLowerCase()) as any;
-    let reviewStatusToPersist: PostReviewStatus = currentReviewStatus;
-    let isApprovedToPersist = Boolean(post.isApproved);
-    let reviewSubmittedAtToPersist = post.reviewSubmittedAt ?? null;
-    let reviewedByIdToPersist = post.reviewedById ?? null;
-    let reviewedAtToPersist = post.reviewedAt ?? null;
-    let reviewNotesToPersist = post.reviewNotes ?? null;
+    const incomingStatus = dto.status?.toLowerCase();
+    let finalStatus = incomingStatus ?? currentStatus;
     let publishedAtToPersist = post.publishedAt;
 
-    if (isArticle) {
-      if (submitForReview) {
-        statusToPersist = 'draft';
-        reviewStatusToPersist = 'in_review';
-        isApprovedToPersist = false;
-        reviewSubmittedAtToPersist = now;
-        reviewedByIdToPersist = null;
-        reviewedAtToPersist = null;
-        reviewNotesToPersist = null;
-        publishedAtToPersist = null;
-      }
-    } else {
-      if (incomingStatus === 'published' && currentStatus !== 'published') {
-        publishedAtToPersist = now;
-      }
-      reviewStatusToPersist = 'approved';
-      isApprovedToPersist = statusToPersist === 'published';
-      reviewSubmittedAtToPersist = null;
-      reviewedByIdToPersist = null;
-      reviewedAtToPersist = null;
-      reviewNotesToPersist = null;
+    // For articles: if author tries to publish, set to 'pending' for admin review
+    if (isArticle && incomingStatus === 'published') {
+      finalStatus = 'pending';
+      publishedAtToPersist = null; // Clear published date until admin approves
+    } else if (!isArticle && incomingStatus === 'published' && currentStatus !== 'published') {
+      // For non-articles, allow direct publish
+      publishedAtToPersist = now;
     }
 
-    // Use postRepo.update() (direct SQL UPDATE) instead of save() to avoid
-    // TypeORM cascade-nulling the post_terms FK on the loaded relation snapshot
     await this.postRepo.update(id, {
       title: dto.title ?? post.title,
       slug: dto.slug ?? post.slug,
@@ -752,13 +673,7 @@ export class PostService {
       contentHtml: dto.contentHtml ?? post.contentHtml,
       contentJson: dto.contentJson ?? post.contentJson,
       thumbnailUrl: dto.thumbnailUrl ?? post.thumbnailUrl,
-      status: statusToPersist,
-      reviewStatus: reviewStatusToPersist,
-      isApproved: isApprovedToPersist,
-      reviewSubmittedAt: reviewSubmittedAtToPersist,
-      reviewedById: reviewedByIdToPersist,
-      reviewedAt: reviewedAtToPersist,
-      reviewNotes: reviewNotesToPersist,
+      status: finalStatus,
       enableComments: dto.enableComments ?? post.enableComments,
       subscriptionPlan: dto.subscriptionPlan !== undefined
         ? this.normalizeSubscriptionPlan(dto.subscriptionPlan)
@@ -769,7 +684,8 @@ export class PostService {
       pdfLabel: dto.pdfLabel !== undefined ? (dto.pdfLabel ?? null) : post.pdfLabel,
     } as any);
 
-    if (submitForReview) {
+    // Notify admins if article submitted for review
+    if (isArticle && finalStatus === 'pending' && currentStatus !== 'pending') {
       await this.notifyAdminsArticleSubmitted(post);
     }
 
@@ -890,6 +806,145 @@ export class PostService {
     const post = await this.getPostById(id);
     if (Number(post.authorId) !== authorId) throw new ForbiddenException('Not your post');
     await this.postRepo.remove(post);
+  }
+
+  // ── Admin Review Methods ──────────────────────────────────────────────────
+
+  async getAdminArticleReviewQueue(query: { page?: number; limit?: number; status?: string; search?: string }): Promise<{ data: Post[]; total: number }> {
+    const { page = 1, limit = 20, status, search } = query;
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
+    const skip = (safePage - 1) * safeLimit;
+
+    const qb = this.postRepo
+      .createQueryBuilder('p')
+      .leftJoinAndSelect('p.author', 'a')
+      .leftJoinAndSelect('p.postTerms', 'pt')
+      .leftJoinAndSelect('pt.term', 't')
+      .leftJoinAndSelect('t.taxonomy', 'tx')
+      .where("LOWER(COALESCE(p.postType, 'article')) = 'article'");
+
+    // Filter by status if provided
+    if (status && status.toLowerCase() !== 'all') {
+      qb.andWhere('LOWER(p.status) = :status', { status: status.toLowerCase() });
+    }
+
+    if (search) {
+      qb.andWhere('(p.title ILIKE :search OR p.excerpt ILIKE :search)', {
+        search: `%${search}%`,
+      });
+    }
+
+    // Order: pending first, then draft, then published
+    qb.orderBy(
+      `CASE
+        WHEN LOWER(p.status) = 'pending' THEN 0
+        WHEN LOWER(p.status) = 'draft' THEN 1
+        WHEN LOWER(p.status) = 'published' THEN 2
+        ELSE 3
+      END`,
+      'ASC',
+    )
+      .addOrderBy('p.updatedOn', 'DESC')
+      .skip(skip)
+      .take(safeLimit);
+
+    const [data, total] = await qb.getManyAndCount();
+    return { data: data.map((post) => this.normalizePostRecord(post)), total };
+  }
+
+  async approveArticleByAdmin(adminUserId: number, id: number): Promise<Post> {
+    const post = await this.getPostById(id);
+    
+    if (!this.isArticlePostType(post.postType)) {
+      throw new NotFoundException(`Article #${id} not found`);
+    }
+
+    if (post.status?.toLowerCase() !== 'pending') {
+      throw new ConflictException('Only pending articles can be approved');
+    }
+
+    const now = new Date();
+
+    await this.postRepo.update(id, {
+      status: 'published',
+      publishedAt: now,
+    });
+
+    // Notify author that article was approved
+    try {
+      await this.notificationService.createForUser({
+        userId: Number(post.authorId),
+        senderId: adminUserId,
+        type: NotificationTypeId.ARTICLE_APPROVED,
+        subject: 'Article approved and published',
+        message: `Your article "${post.title}" is now live.`,
+      });
+
+      await this.emailNotificationService.sendToUserByTag({
+        userId: Number(post.authorId),
+        customTag: EmailCustomTags.AUTHOR_ARTICLE_APPROVED,
+        role: 'AUTHOR',
+        variables: {
+          article_title: post.title,
+        },
+        eventName: 'article_approved',
+        entityId: `${post.id}`,
+        featureFlagKey: 'EMAIL_FEATURE_RESOURCES_ENABLED',
+      });
+    } catch (error) {
+      this.logger.error('Failed to notify author about article approval', error?.stack ?? error);
+    }
+
+    return this.getPostById(id);
+  }
+
+  async rejectArticleByAdmin(adminUserId: number, id: number, reason?: string): Promise<Post> {
+    const post = await this.getPostById(id);
+    
+    if (!this.isArticlePostType(post.postType)) {
+      throw new NotFoundException(`Article #${id} not found`);
+    }
+
+    if (post.status?.toLowerCase() !== 'pending') {
+      throw new ConflictException('Only pending articles can be rejected');
+    }
+
+    await this.postRepo.update(id, {
+      status: 'draft', // Send back to draft so author can edit
+    });
+
+    // Notify author that article was rejected
+    try {
+      const message = reason
+        ? `Your article "${post.title}" was rejected. Reason: ${reason}`
+        : `Your article "${post.title}" was rejected. Please update and resubmit.`;
+
+      await this.notificationService.createForUser({
+        userId: Number(post.authorId),
+        senderId: adminUserId,
+        type: NotificationTypeId.ARTICLE_REJECTED,
+        subject: 'Article review completed',
+        message,
+      });
+
+      await this.emailNotificationService.sendToUserByTag({
+        userId: Number(post.authorId),
+        customTag: EmailCustomTags.AUTHOR_ARTICLE_REJECTED,
+        role: 'AUTHOR',
+        variables: {
+          article_title: post.title,
+          review_notes: reason || '',
+        },
+        eventName: 'article_rejected',
+        entityId: `${post.id}`,
+        featureFlagKey: 'EMAIL_FEATURE_RESOURCES_ENABLED',
+      });
+    } catch (error) {
+      this.logger.error('Failed to notify author about article rejection', error?.stack ?? error);
+    }
+
+    return this.getPostById(id);
   }
 
   // ── Public Reads ──────────────────────────────────────────────────────────

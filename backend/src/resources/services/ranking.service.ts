@@ -237,12 +237,10 @@ export class RankingService {
       const { page = 1, limit = 12, search, sortBy } = query;
       const skip = (page - 1) * limit;
 
+      this.logger.log(`getPublicRankings called with page=${page}, limit=${limit}, search=${search}, sortBy=${sortBy}`);
+
       const qb = this.postRepo.createQueryBuilder('p')
         .leftJoinAndSelect('p.author', 'a')
-        .leftJoinAndSelect('p.postTerms', 'pt')
-        .leftJoinAndSelect('pt.term', 't')
-        .leftJoinAndSelect('t.taxonomy', 'tx')
-        .leftJoinAndSelect('p.listPosts', 'lp')
         .where('p.postType = :type', { type: 'ranking' })
         .andWhere('p.status = :status', { status: 'published' })
         .skip(skip)
@@ -256,7 +254,34 @@ export class RankingService {
 
       if (search) qb.andWhere('p.title ILIKE :search', { search: `%${search}%` });
 
+      this.logger.log('Executing query...');
       const [data, total] = await qb.getManyAndCount();
+      this.logger.log(`Query returned ${data.length} posts, total: ${total}`);
+      
+      // Load relations separately to avoid complex join issues
+      for (const post of data) {
+        try {
+          post.postTerms = await this.postTermRepo.find({
+            where: { postId: post.id },
+            relations: ['term', 'term.taxonomy'],
+          });
+        } catch (err) {
+          this.logger.warn(`Failed to load postTerms for post ${post.id}: ${err.message}`);
+          post.postTerms = [];
+        }
+        
+        try {
+          const listPost = await this.listPostRepo.findOne({
+            where: { postId: post.id },
+          });
+          post.listPosts = listPost ? [listPost] : [];
+        } catch (err) {
+          this.logger.warn(`Failed to load listPost for post ${post.id}: ${err.message}`);
+          post.listPosts = [];
+        }
+      }
+      
+      this.logger.log('Successfully loaded all relations');
       return { data, total };
     } catch (error) {
       this.logger.error(`Error in getPublicRankings: ${error.message}`, error.stack);
