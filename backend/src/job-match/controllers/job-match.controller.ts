@@ -91,6 +91,19 @@ export class JobMatchController {
         }
 
         const result = await this.jobMatchService.createAndAnalyze(delegation.userId, dto);
+
+        // CONSUME LIMIT: Decrement remaining job match count
+        const consumeResult = await this.subscriptionsService.consumeLimit(
+            delegation.userId,
+            'match'
+        );
+
+        if (!consumeResult.success) {
+            console.error(`[JobMatch] Failed to consume job match limit for user ${delegation.userId}: ${consumeResult.message}`);
+            // Note: Job match was already created, so we don't throw error here
+            // This is logged for monitoring purposes
+        }
+
         return { success: true, data: result };
     }
 

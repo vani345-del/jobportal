@@ -59,6 +59,18 @@ export class AtsScannerController {
 
             const { resume, report } = await this.atsScannerService.analyzeResume(delegation.userId, dto.resume_id);
 
+            // CONSUME LIMIT: Decrement remaining ATS check count
+            const consumeResult = await this.subscriptionsService.consumeLimit(
+                delegation.userId,
+                'ats'
+            );
+
+            if (!consumeResult.success) {
+                console.error(`[ATS] Failed to consume ATS limit for user ${delegation.userId}: ${consumeResult.message}`);
+                // Note: ATS analysis was already completed, so we don't throw error here
+                // This is logged for monitoring purposes
+            }
+
             return {
                 success: true,
                 message: 'ATS analysis completed successfully',

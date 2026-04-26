@@ -34,7 +34,7 @@ import {
   GoneException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Response } from 'express';
+import type { Response } from 'express';
 import type { Multer } from 'multer';
 import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -73,7 +73,7 @@ const multerOptions = {
   },
   fileFilter: (
     req: any,
-    file: Express.Multer.File,
+    file: Multer.File,
     callback: (error: Error | null, acceptFile: boolean) => void,
   ) => {
     // Accept only CSV and XLSX files
@@ -171,7 +171,7 @@ export class UploadController {
   @UseInterceptors(FileInterceptor('file', multerOptions))
   async validateFile(
     @Param('table') table: string,
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile() file: Multer.File,
   ): Promise<ResponseEnvelope<ValidationResult>> {
     try {
       this.validateTableName(table);
@@ -458,7 +458,7 @@ export class UploadController {
    * @returns Array of parsed rows
    * @private
    */
-  private async parseFile(file: Express.Multer.File): Promise<ParsedRow[]> {
+  private async parseFile(file: Multer.File): Promise<ParsedRow[]> {
     const Papa = require('papaparse');
 
     if (file.mimetype === 'text/csv' || file.mimetype === 'application/vnd.ms-excel') {

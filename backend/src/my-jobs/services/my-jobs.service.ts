@@ -4,6 +4,7 @@ import {
     NotFoundException,
     UnprocessableEntityException,
     ConflictException,
+    BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -14,6 +15,7 @@ import { CoverLetter } from '../../cover-letters/entities/cover-letter.entity';
 import { JobStatus } from '../dto/update-job-status.dto';
 import { TabFilter } from '../dto/job-filters.dto';
 import { JobSummaryDto } from '../dto/job-summary.dto';
+import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 
 @Injectable()
 export class MyJobsService {
@@ -29,6 +31,7 @@ export class MyJobsService {
         @InjectRepository(CoverLetter)
         private coverLetterRepository: Repository<CoverLetter>,
         private dataSource: DataSource,
+        private subscriptionsService: SubscriptionsService,
     ) { }
 
     private normalizeCompanyName(name?: string | null): string {
@@ -322,6 +325,18 @@ export class MyJobsService {
             });
         }
 
+        // SUBSCRIPTION CHECK: If changing to 'applied' status and job wasn't already applied
+        if (status === JobStatus.APPLIED && !job.applied) {
+            const canApply = await this.subscriptionsService.canPerformAction(
+                userId,
+                'apply'
+            );
+
+            if (!canApply.allowed) {
+                throw new BadRequestException(canApply.message || 'Job application limit reached');
+            }
+        }
+
         // Validate lifecycle rules
         this.validateStatusTransition(job, status);
 
@@ -333,8 +348,24 @@ export class MyJobsService {
         }
         job.updatedOn = new Date();
 
-        // Save and return
-        return await this.jobRepository.save(job);
+        // Save the job
+        const savedJob = await this.jobRepository.save(job);
+
+        // CONSUME LIMIT: If status changed to 'applied' and job wasn't already applied
+        if (status === JobStatus.APPLIED && !job.applied) {
+            const consumeResult = await this.subscriptionsService.consumeLimit(
+                userId,
+                'apply'
+            );
+
+            if (!consumeResult.success) {
+                this.logger.error(`Failed to consume job application limit for user ${userId}: ${consumeResult.message}`);
+                // Note: Job status was already updated, so we don't throw error here
+                // This is logged for monitoring purposes
+            }
+        }
+
+        return savedJob;
     }
 
     /**

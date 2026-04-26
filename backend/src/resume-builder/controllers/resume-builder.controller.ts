@@ -134,6 +134,18 @@ export class ResumeBuilderController {
                 delegation.agentId,
             );
 
+            // CONSUME LIMIT: Decrement remaining resume count
+            const consumeResult = await this.subscriptionsService.consumeLimit(
+                delegation.userId,
+                'resume'
+            );
+
+            if (!consumeResult.success) {
+                console.error(`[ResumeBuilder] Failed to consume resume limit for user ${delegation.userId}: ${consumeResult.message}`);
+                // Note: Resume was already created, so we don't throw error here
+                // This is logged for monitoring purposes
+            }
+
             return {
                 success: true,
                 message: 'Resume created successfully',

@@ -95,6 +95,20 @@ export class JobOptimizerController {
             );
             const optimizedResume = optimizationResult.resume;
 
+            // CONSUME LIMIT: Decrement remaining resume count (only if new resume was created)
+            if (!optimizationResult.reusedExisting) {
+                const consumeResult = await this.subscriptionsService.consumeLimit(
+                    delegation.userId,
+                    'resume'
+                );
+
+                if (!consumeResult.success) {
+                    console.error(`[JobOptimizer] Failed to consume resume limit for user ${delegation.userId}: ${consumeResult.message}`);
+                    // Note: Resume was already created, so we don't throw error here
+                    // This is logged for monitoring purposes
+                }
+            }
+
             // Send email notification for AI-generated resume completion
             try {
                 await this.emailNotificationService.sendToUserByTag({

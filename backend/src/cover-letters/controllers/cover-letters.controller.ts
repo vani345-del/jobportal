@@ -181,6 +181,18 @@ export class CoverLettersController {
                 delegation.agentId,
             );
 
+            // CONSUME LIMIT: Decrement remaining cover letter count
+            const consumeResult = await this.subscriptionsService.consumeLimit(
+                delegation.userId,
+                'cover_letter'
+            );
+
+            if (!consumeResult.success) {
+                console.error(`[CoverLetters] Failed to consume cover letter limit for user ${delegation.userId}: ${consumeResult.message}`);
+                // Note: Cover letter was already created, so we don't throw error here
+                // This is logged for monitoring purposes
+            }
+
             return {
                 success: true,
                 message: 'Cover letter generated successfully',

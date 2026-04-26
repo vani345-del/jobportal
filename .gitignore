@@ -5,6 +5,14 @@ node_modules/
 
 # Testing
 coverage/
+*.test.tsx
+*.test.ts
+*.test.jsx
+*.test.js
+*.spec.tsx
+*.spec.ts
+*.spec.jsx
+*.spec.js
 
 # Production
 build/
@@ -38,24 +46,52 @@ lerna-debug.log*
 # OS
 Thumbs.db
 
-# Project Specific
+# Project Specific - Kiro AI files
 .kiro/
 *.kiro
+
+# Documentation folders
 docs/
 
 # Temporary files
-*.sql
-!backend/database/*.sql
 *.tsbuildinfo
 tmp/
 temp/
 
-# Test files
-test_*.js
-check_*.js
+# SQL files (except database migrations)
+*.sql
+!backend/database/*.sql
 
-# Documentation (temporary)
-*_SUMMARY.md
-*_GUIDE.md
-*-analysis.md
-REBUILD_*.md
+# Test and debug scripts
+test_*.ts
+test_*.js
+test-*.ts
+test-*.js
+check_*.ts
+check_*.js
+verify_*.ts
+verify_*.js
+add_*.ts
+drop_*.ts
+run_*.ts
+seed_*.ts
+start-ngrok.ps1
+
+# Prompt and guide files (workspace root only)
+/*_prompt.md
+/*_PROMPT.md
+/*_guide.md
+/*_GUIDE.md
+/*_summary.md
+/*_SUMMARY.md
+/*-analysis.md
+/*-ANALYSIS.md
+/REBUILD_*.md
+/LOG_*.md
+/TASK_*.md
+
+# Backend specific unwanted files
+backend/TASK_*.md
+backend/LOG_*.md
+backend/*_GUIDE.md
+backend/*_SUMMARY.md
