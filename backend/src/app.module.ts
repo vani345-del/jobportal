@@ -37,6 +37,7 @@ import { EmailModule } from './email/email.module';
 import { CareersModule } from './careers/careers.module';
 import { CampaignsModule } from './campaigns/campaigns.module';
 import { ConsultationReminderModule } from './consultation-reminders/consultation-reminders.module';
+import { MasterDataModule } from './master-data/master-data.module';
 
 const isJobQueueEnabled =
   process.env.ENABLE_SCHEDULER === 'true' &&
@@ -90,6 +91,7 @@ const isBullEnabled = isJobQueueEnabled || isEmailQueueEnabled || isReminderQueu
     CareersModule,
     CampaignsModule,
     ConsultationReminderModule,
+    MasterDataModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -216,12 +216,15 @@ export default function UserSync() {
         };
     }, [syncing, synced]);
 
-    // Show loading overlay while syncing a new user to prevent flash of dashboard
-    if (syncing && !synced) {
+    // Show loading overlay while user is authenticated but not yet synced
+    // This prevents flash of dashboard/other pages before redirect to onboarding
+    const shouldShowLoading = userLoaded && authLoaded && user && !synced && !isProcessingSSO;
+
+    if (shouldShowLoading) {
         return (
-            <div className="fixed inset-0 z-9999 flex flex-col items-center justify-center bg-linear-to-br from-[#F3F1E4] to-[#DDFFF4]">
+            <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-gradient-to-br from-[#F3F1E4] to-[#DDFFF4]">
                 <div className="w-8 h-8 border-2 border-[#008459] border-t-transparent rounded-full animate-spin mb-3"></div>
-                <p className="text-gray-700 font-medium text-sm">Loading...</p>
+                <p className="text-gray-700 font-medium text-sm">Setting up your account...</p>
             </div>
         );
     }

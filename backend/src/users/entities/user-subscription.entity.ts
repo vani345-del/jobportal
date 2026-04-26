@@ -83,6 +83,59 @@ export class UserSubscription {
   @Column({ name: 'trial_end_date', type: 'timestamp', nullable: true })
   trial_end_date: Date | null;
 
+  @Column({ name: 'is_upgraded', type: 'boolean', default: false })
+  is_upgraded: boolean;
+
+  @Column({ name: 'upgraded_type', type: 'varchar', nullable: true })
+  upgraded_type: string | null;
+
+  @Column({ name: 'is_addon', type: 'boolean', default: false })
+  is_addon: boolean;
+
+  // Limit Snapshot (copied from md.subscriptions at purchase)
+  @Column({ name: 'max_resumes_download', type: 'integer', default: 0 })
+  max_resumes_download: number;
+
+  @Column({ name: 'max_cover_letters_download', type: 'integer', default: 0 })
+  max_cover_letters_download: number;
+
+  @Column({ name: 'max_jobs_apply', type: 'integer', default: 0 })
+  max_jobs_apply: number;
+
+  @Column({ name: 'max_jobs_tailor', type: 'integer', default: 0 })
+  max_jobs_tailor: number;
+
+  @Column({ name: 'max_ats_checks', type: 'integer', default: 0 })
+  max_ats_checks: number;
+
+  @Column({ name: 'max_job_match', type: 'integer', default: 0 })
+  max_job_match: number;
+
+  @Column({ name: 'max_resumes_build', type: 'integer', default: 0 })
+  max_resumes_build: number;
+
+  // Remaining Limits (decremented on use)
+  @Column({ name: 'remaining_resumes_download', type: 'integer', default: 0 })
+  remaining_resumes_download: number;
+
+  @Column({ name: 'remaining_cover_letters_download', type: 'integer', default: 0 })
+  remaining_cover_letters_download: number;
+
+  @Column({ name: 'remaining_jobs_apply', type: 'integer', default: 0 })
+  remaining_jobs_apply: number;
+
+  @Column({ name: 'remaining_jobs_tailor', type: 'integer', default: 0 })
+  remaining_jobs_tailor: number;
+
+  @Column({ name: 'remaining_ats_checks', type: 'integer', default: 0 })
+  remaining_ats_checks: number;
+
+  @Column({ name: 'remaining_job_match', type: 'integer', default: 0 })
+  remaining_job_match: number;
+
+  @Column({ name: 'remaining_resumes_build', type: 'integer', default: 0 })
+  remaining_resumes_build: number;
+
   @CreateDateColumn({ 
     type: 'timestamp',
     default: () => "CURRENT_TIMESTAMP"

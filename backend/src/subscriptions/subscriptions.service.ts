@@ -4,7 +4,6 @@ import { Repository } from 'typeorm';
 import { Subscription } from '../users/entities/subscription.entity';
 import { UserSubscription, SubscriptionStatus } from '../users/entities/user-subscription.entity';
 import { ConfigKey } from '../config/entities/config-key.entity';
-import { SubscriptionConfiguration } from '../users/entities/subscription-configuration.entity';
 import { Resume } from '../profile/entities/resume.entity';
 import { AtsRun } from '../profile/entities/ats-run.entity';
 import { CoverLetter } from '../cover-letters/entities/cover-letter.entity';
@@ -28,8 +27,6 @@ export class SubscriptionsService {
         private userSubscriptionRepo: Repository<UserSubscription>,
         @InjectRepository(ConfigKey)
         private configKeyRepo: Repository<ConfigKey>,
-        @InjectRepository(SubscriptionConfiguration)
-        private configRepo: Repository<SubscriptionConfiguration>,
         @InjectRepository(Resume)
         private resumeRepo: Repository<Resume>,
         @InjectRepository(AtsRun)
@@ -49,233 +46,294 @@ export class SubscriptionsService {
         private readonly emailNotificationService: EmailNotificationService,
     ) { }
 
-    async getPlans() {
-        return this.subscriptionRepo.find({ relations: ['configurations'] });
-    }
+    /**
+     * TASK 15: Update getPlans API to include trial/addon fields
+     * Returns all plans with filtering and sorting options
+     */
+    async getPlans(filters?: { is_addon?: boolean; is_trial?: boolean }) {
+        const queryBuilder = this.subscriptionRepo.createQueryBuilder('subscription');
 
-    async getActiveSubscription(userId: number): Promise<UserSubscription | null> {
-        // Find latest active subscription (paid or free)
-        let activeSub = await this.userSubscriptionRepo.findOne({
-            where: { user_id: userId, status: SubscriptionStatus.ACTIVE },
-            relations: ['subscription'],
-            order: { start_date: 'DESC' }
-        });
-
-        if (activeSub && activeSub.end_date && new Date() > new Date(activeSub.end_date)) {
-            // Auto-expire if end_date is reached
-            activeSub.status = SubscriptionStatus.EXPIRED;
-            await this.userSubscriptionRepo.save(activeSub);
-            activeSub = null;
+        // TASK 15.2: Add query parameter to filter by is_addon=true
+        if (filters?.is_addon !== undefined) {
+            queryBuilder.andWhere('subscription.is_addon = :is_addon', { is_addon: filters.is_addon });
         }
 
-        if (!activeSub) {
-            // No active subscription found
-            console.log(`[Subscriptions] No active subscription found for user ${userId}`);
+        // TASK 15.3: Add query parameter to filter by is_trial=true
+        if (filters?.is_trial !== undefined) {
+            queryBuilder.andWhere('subscription.is_trial = :is_trial', { is_trial: filters.is_trial });
+        }
+
+        // TASK 15.4: Order plans by price ascending
+        queryBuilder.orderBy('subscription.price', 'ASC');
+
+        const plans = await queryBuilder.getMany();
+
+        // TASK 15.5: Add plan type categorization (regular, trial, addon)
+        return plans.map(plan => ({
+            ...plan,
+            planType: plan.is_trial ? 'trial' : plan.is_addon ? 'addon' : 'regular',
+        }));
+    }
+
+    /**
+     * GET ALL ACTIVE SUBSCRIPTIONS (main plan + add-ons)
+     * Returns array of all active subscriptions for a user
+     * Supports multiple active subscriptions for add-on system
+     */
+    async getActiveSubscriptions(userId: number): Promise<UserSubscription[]> {
+        // Find ALL active subscriptions (main plan + add-ons)
+        let activeSubs = await this.userSubscriptionRepo.find({
+            where: { user_id: userId, status: SubscriptionStatus.ACTIVE },
+            relations: ['subscription'],
+            order: { end_date: 'ASC' } // Order by expiration date (earliest first)
+        });
+
+        if (activeSubs.length === 0) {
+            console.log(`[Subscriptions] No active subscriptions found for user ${userId}`);
+            return [];
+        }
+
+        // Auto-expire subscriptions that have reached their end_date
+        const now = new Date();
+        const expiredSubs: UserSubscription[] = [];
+        const validSubs: UserSubscription[] = [];
+
+        for (const sub of activeSubs) {
+            if (sub.end_date && now > new Date(sub.end_date)) {
+                sub.status = SubscriptionStatus.EXPIRED;
+                expiredSubs.push(sub);
+                console.log(`[Subscriptions] Auto-expiring subscription ${sub.id} for user ${userId}`);
+            } else {
+                validSubs.push(sub);
+            }
+        }
+
+        // Save expired subscriptions
+        if (expiredSubs.length > 0) {
+            await this.userSubscriptionRepo.save(expiredSubs);
+        }
+
+        console.log(`[Subscriptions] Found ${validSubs.length} active subscription(s) for user ${userId}`);
+        return validSubs;
+    }
+
+    /**
+     * GET MAIN SUBSCRIPTION (backward compatible)
+     * Returns the non-addon subscription (is_addon=false)
+     * Used for backward compatibility with existing code
+     */
+    async getMainSubscription(userId: number): Promise<UserSubscription | null> {
+        const activeSubs = await this.getActiveSubscriptions(userId);
+        
+        // Find the main plan (is_addon=false)
+        const mainSub = activeSubs.find(sub => !sub.is_addon);
+        
+        if (!mainSub) {
+            console.log(`[Subscriptions] No main subscription found for user ${userId}`);
             return null;
         }
 
-        return activeSub;
+        return mainSub;
+    }
+
+    /**
+     * DEPRECATED: Use getActiveSubscriptions() or getMainSubscription() instead
+     * Kept for backward compatibility - returns main subscription only
+     */
+    async getActiveSubscription(userId: number): Promise<UserSubscription | null> {
+        console.warn(`[Subscriptions] getActiveSubscription() is deprecated. Use getMainSubscription() instead.`);
+        return this.getMainSubscription(userId);
+    }
+
+    /**
+     * GET AGGREGATED LIMITS across all active subscriptions
+     * Sums max and remaining limits from main plan + all add-ons
+     * TASK 23.4: Add fallback to main plan limits if aggregation fails
+     */
+    async getAggregatedLimits(userId: number): Promise<{
+        max_resumes_download: number;
+        max_cover_letters_download: number;
+        max_jobs_apply: number;
+        max_jobs_tailor: number;
+        max_ats_checks: number;
+        max_job_match: number;
+        max_resumes_build: number;
+        remaining_resumes_download: number;
+        remaining_cover_letters_download: number;
+        remaining_jobs_apply: number;
+        remaining_jobs_tailor: number;
+        remaining_ats_checks: number;
+        remaining_job_match: number;
+        remaining_resumes_build: number;
+    }> {
+        try {
+            const activeSubs = await this.getActiveSubscriptions(userId);
+
+            // Handle case where user has no active subscriptions
+            if (activeSubs.length === 0) {
+                console.log(`[Subscriptions] No active subscriptions for user ${userId}, returning zero limits`);
+                return {
+                    max_resumes_download: 0,
+                    max_cover_letters_download: 0,
+                    max_jobs_apply: 0,
+                    max_jobs_tailor: 0,
+                    max_ats_checks: 0,
+                    max_job_match: 0,
+                    max_resumes_build: 0,
+                    remaining_resumes_download: 0,
+                    remaining_cover_letters_download: 0,
+                    remaining_jobs_apply: 0,
+                    remaining_jobs_tailor: 0,
+                    remaining_ats_checks: 0,
+                    remaining_job_match: 0,
+                    remaining_resumes_build: 0,
+                };
+            }
+
+            // Sum limits across all active subscriptions
+            const aggregated = activeSubs.reduce((acc, sub) => {
+                return {
+                    max_resumes_download: acc.max_resumes_download + sub.max_resumes_download,
+                    max_cover_letters_download: acc.max_cover_letters_download + sub.max_cover_letters_download,
+                    max_jobs_apply: acc.max_jobs_apply + sub.max_jobs_apply,
+                    max_jobs_tailor: acc.max_jobs_tailor + sub.max_jobs_tailor,
+                    max_ats_checks: acc.max_ats_checks + sub.max_ats_checks,
+                    max_job_match: acc.max_job_match + sub.max_job_match,
+                    max_resumes_build: acc.max_resumes_build + sub.max_resumes_build,
+                    remaining_resumes_download: acc.remaining_resumes_download + sub.remaining_resumes_download,
+                    remaining_cover_letters_download: acc.remaining_cover_letters_download + sub.remaining_cover_letters_download,
+                    remaining_jobs_apply: acc.remaining_jobs_apply + sub.remaining_jobs_apply,
+                    remaining_jobs_tailor: acc.remaining_jobs_tailor + sub.remaining_jobs_tailor,
+                    remaining_ats_checks: acc.remaining_ats_checks + sub.remaining_ats_checks,
+                    remaining_job_match: acc.remaining_job_match + sub.remaining_job_match,
+                    remaining_resumes_build: acc.remaining_resumes_build + sub.remaining_resumes_build,
+                };
+            }, {
+                max_resumes_download: 0,
+                max_cover_letters_download: 0,
+                max_jobs_apply: 0,
+                max_jobs_tailor: 0,
+                max_ats_checks: 0,
+                max_job_match: 0,
+                max_resumes_build: 0,
+                remaining_resumes_download: 0,
+                remaining_cover_letters_download: 0,
+                remaining_jobs_apply: 0,
+                remaining_jobs_tailor: 0,
+                remaining_ats_checks: 0,
+                remaining_job_match: 0,
+                remaining_resumes_build: 0,
+            });
+
+            console.log(`[Subscriptions] Aggregated limits for user ${userId}:`, {
+                subscriptions: activeSubs.length,
+                total_max_resumes: aggregated.max_resumes_download,
+                total_remaining_resumes: aggregated.remaining_resumes_download,
+                total_max_cover_letters: aggregated.max_cover_letters_download,
+                total_remaining_cover_letters: aggregated.remaining_cover_letters_download,
+            });
+
+            return aggregated;
+        } catch (error) {
+            // TASK 23.4: Fallback to main plan limits if aggregation fails
+            console.error(
+                `[Subscriptions] Error aggregating limits for user ${userId}, falling back to main plan only`,
+                error instanceof Error ? error.stack : String(error)
+            );
+
+            try {
+                const mainSub = await this.getMainSubscription(userId);
+                if (mainSub) {
+                    console.log(`[Subscriptions] Fallback: Using main plan limits for user ${userId}`);
+                    return {
+                        max_resumes_download: mainSub.max_resumes_download,
+                        max_cover_letters_download: mainSub.max_cover_letters_download,
+                        max_jobs_apply: mainSub.max_jobs_apply,
+                        max_jobs_tailor: mainSub.max_jobs_tailor,
+                        max_ats_checks: mainSub.max_ats_checks,
+                        max_job_match: mainSub.max_job_match,
+                        max_resumes_build: mainSub.max_resumes_build,
+                        remaining_resumes_download: mainSub.remaining_resumes_download,
+                        remaining_cover_letters_download: mainSub.remaining_cover_letters_download,
+                        remaining_jobs_apply: mainSub.remaining_jobs_apply,
+                        remaining_jobs_tailor: mainSub.remaining_jobs_tailor,
+                        remaining_ats_checks: mainSub.remaining_ats_checks,
+                        remaining_job_match: mainSub.remaining_job_match,
+                        remaining_resumes_build: mainSub.remaining_resumes_build,
+                    };
+                }
+            } catch (fallbackError) {
+                console.error(
+                    `[Subscriptions] Fallback also failed for user ${userId}`,
+                    fallbackError instanceof Error ? fallbackError.stack : String(fallbackError)
+                );
+            }
+
+            // Last resort: return zero limits
+            return {
+                max_resumes_download: 0,
+                max_cover_letters_download: 0,
+                max_jobs_apply: 0,
+                max_jobs_tailor: 0,
+                max_ats_checks: 0,
+                max_job_match: 0,
+                max_resumes_build: 0,
+                remaining_resumes_download: 0,
+                remaining_cover_letters_download: 0,
+                remaining_jobs_apply: 0,
+                remaining_jobs_tailor: 0,
+                remaining_ats_checks: 0,
+                remaining_job_match: 0,
+                remaining_resumes_build: 0,
+            };
+        }
     }
 
     async canPerformAction(userId: number, action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply'): Promise<{ allowed: boolean; message?: string }> {
-        const activeSub = await this.getActiveSubscription(userId);
-        if (!activeSub) return { allowed: false, message: 'No active subscription found. Please upgrade your plan.' };
-
-        // Check if subscription has expired
-        if (activeSub.end_date && new Date() > new Date(activeSub.end_date)) {
-            return { allowed: false, message: 'Your subscription has expired. Please upgrade your plan.' };
+        // Use aggregated limits across all active subscriptions (main + add-ons)
+        const aggregatedLimits = await this.getAggregatedLimits(userId);
+        
+        // Check if user has any active subscriptions
+        const activeSubs = await this.getActiveSubscriptions(userId);
+        if (activeSubs.length === 0) {
+            return { allowed: false, message: 'No active subscription found. Please upgrade your plan.' };
         }
 
-        const config = await this.configRepo.findOne({
-            where: { subscription_id: activeSub.subscription_id },
-            relations: ['subscription']
-        });
-
-        if (!config) return { allowed: true }; // If no config, allow by default (safety fallback)
-
-        // Count usage from subscription start_date (not rolling window)
-        // This ensures limits are tied to the actual subscription period
-        const subscriptionStartDate = new Date(activeSub.start_date);
-
-        let monthlyCount = 0;
-        let maxMonthly = 0;
+        // Check if any subscription has expired (already handled in getActiveSubscriptions)
+        // Now check aggregated remaining limits
+        let remaining = 0;
+        let actionName = '';
 
         switch (action) {
             case 'resume':
-                // Only count completed resumes that are NOT manually uploaded (is_manual !== true)
-                // This includes user-created resumes and AI-generated resumes
-                monthlyCount = await this.resumeRepo.count({ 
-                    where: { 
-                        user_id: userId, 
-                        created_on: MoreThanOrEqual(subscriptionStartDate),
-                        is_manual: false,
-                        status: 'completed'
-                    } 
-                });
-                maxMonthly = config.max_resumes_per_month;
+                remaining = aggregatedLimits.remaining_resumes_download;
+                actionName = 'resume downloads';
                 break;
             case 'cover_letter':
-                // Enhanced logging for subscription timing debugging
-                console.log(`[Subscriptions] Cover Letter Limit Check - User: ${userId}`);
-                console.log(`[Subscriptions]   Subscription Start Date: ${subscriptionStartDate.toISOString()}`);
-                console.log(`[Subscriptions]   Subscription ID: ${activeSub.subscription_id}, Plan: ${activeSub.subscription.name}`);
-                
-                // PRODUCTION FIX: Use raw SQL with explicit UTC timezone handling
-                // This ensures consistent timezone comparison regardless of database/app timezone settings
-                const coverLetterQuery = `
-                    SELECT cl.id, cl.created_on, cl.user_id
-                    FROM cp.cover_letters cl
-                    WHERE cl.user_id = $1 
-                    AND cl.created_on AT TIME ZONE 'UTC' >= $2 AT TIME ZONE 'UTC'
-                    ORDER BY cl.created_on ASC
-                `;
-                
-                const coverLetterResults = await this.coverLetterRepo.query(coverLetterQuery, [
-                    userId,
-                    subscriptionStartDate.toISOString()
-                ]);
-                
-                monthlyCount = coverLetterResults.length;
-                maxMonthly = config.max_cover_letters_per_month;
-                
-                console.log(`[Subscriptions]   DEBUG: Found ${coverLetterResults.length} total cover letters for user ${userId}`);
-                
-                // Enhanced debugging: Show all cover letters with their timestamps
-                if (coverLetterResults.length > 0) {
-                    coverLetterResults.forEach((cl: any, index: number) => {
-                        const createdDate = new Date(cl.created_on);
-                        console.log(`[Subscriptions]   Cover Letter ${index + 1}: ID=${cl.id}, Created=${createdDate.toISOString()}, UserId=${cl.user_id}`);
-                    });
-                } else {
-                    console.log(`[Subscriptions]   No cover letters found after subscription start`);
-                }
-                
-                // Additional debugging: Check for timing issues by querying all cover letters
-                const allCoverLettersQuery = `
-                    SELECT cl.id, cl.created_on, cl.user_id
-                    FROM cp.cover_letters cl
-                    WHERE cl.user_id = $1 
-                    ORDER BY cl.created_on ASC
-                `;
-                
-                const allCoverLetters = await this.coverLetterRepo.query(allCoverLettersQuery, [userId]);
-                
-                if (allCoverLetters.length > 0) {
-                    console.log(`[Subscriptions]   DEBUG: Query with startDate filter returned ${coverLetterResults.length} results`);
-                    console.log(`[Subscriptions]   DEBUG: Subscription start date: ${subscriptionStartDate.toISOString()}`);
-                    console.log(`[Subscriptions]   DEBUG: Subscription start date type: ${typeof subscriptionStartDate}`);
-                    
-                    // Check for cover letters created before subscription start (indicates timing bug)
-                    const beforeSubscription = allCoverLetters.filter((cl: any) => 
-                        new Date(cl.created_on) < subscriptionStartDate
-                    );
-                    
-                    if (beforeSubscription.length > 0) {
-                        console.warn(`[Subscriptions]   WARNING: ${beforeSubscription.length} cover letters created BEFORE subscription start!`);
-                        console.warn(`[Subscriptions]   This indicates a subscription timing bug.`);
-                        beforeSubscription.forEach((cl: any, index: number) => {
-                            const createdDate = new Date(cl.created_on);
-                            console.warn(`[Subscriptions]   Before Sub ${index + 1}: ID=${cl.id}, Created=${createdDate.toISOString()}`);
-                        });
-                    }
-                }
-                
-                console.log(`[Subscriptions]   Cover Letters Found: ${monthlyCount}/${maxMonthly}`);
+                remaining = aggregatedLimits.remaining_cover_letters_download;
+                actionName = 'cover letter downloads';
+                console.log(`[Subscriptions] Cover Letter Limit Check - User: ${userId}, Total Remaining: ${remaining}`);
                 break;
             case 'ats':
-                // Enhanced logging for subscription timing debugging
-                console.log(`[Subscriptions] ATS Run Limit Check - User: ${userId}`);
-                console.log(`[Subscriptions]   Subscription Start Date: ${subscriptionStartDate.toISOString()}`);
-                console.log(`[Subscriptions]   Subscription ID: ${activeSub.subscription_id}, Plan: ${activeSub.subscription.name}`);
-                
-                // PRODUCTION FIX: Use raw SQL with explicit UTC timezone handling
-                // This ensures consistent timezone comparison regardless of database/app timezone settings
-                const atsRunQuery = `
-                    SELECT ar.id, ar.created_on, ar.user_id
-                    FROM cp.ats_runs ar
-                    WHERE ar.user_id = $1 
-                    AND ar.created_on AT TIME ZONE 'UTC' >= $2 AT TIME ZONE 'UTC'
-                    ORDER BY ar.created_on ASC
-                `;
-                
-                const atsRunResults = await this.atsRunRepo.query(atsRunQuery, [
-                    userId,
-                    subscriptionStartDate.toISOString()
-                ]);
-                
-                monthlyCount = atsRunResults.length;
-                maxMonthly = config.max_ats_runs_per_month;
-                
-                console.log(`[Subscriptions]   DEBUG: Found ${atsRunResults.length} total ATS runs for user ${userId}`);
-                
-                // Enhanced debugging: Show all ATS runs with their timestamps
-                if (atsRunResults.length > 0) {
-                    atsRunResults.forEach((ar: any, index: number) => {
-                        const createdDate = new Date(ar.created_on);
-                        console.log(`[Subscriptions]   ATS Run ${index + 1}: ID=${ar.id}, Created=${createdDate.toISOString()}, UserId=${ar.user_id}`);
-                    });
-                } else {
-                    console.log(`[Subscriptions]   No ATS runs found after subscription start`);
-                }
-                
-                // Additional debugging: Check for timing issues by querying all ATS runs
-                const allAtsRunsQuery = `
-                    SELECT ar.id, ar.created_on, ar.user_id
-                    FROM cp.ats_runs ar
-                    WHERE ar.user_id = $1 
-                    ORDER BY ar.created_on ASC
-                `;
-                
-                const allAtsRuns = await this.atsRunRepo.query(allAtsRunsQuery, [userId]);
-                
-                if (allAtsRuns.length > 0) {
-                    console.log(`[Subscriptions]   DEBUG: Query with startDate filter returned ${atsRunResults.length} results`);
-                    console.log(`[Subscriptions]   DEBUG: Subscription start date: ${subscriptionStartDate.toISOString()}`);
-                    console.log(`[Subscriptions]   DEBUG: Subscription start date type: ${typeof subscriptionStartDate}`);
-                    
-                    // Check for ATS runs created before subscription start (indicates timing bug)
-                    const beforeSubscription = allAtsRuns.filter((ar: any) => 
-                        new Date(ar.created_on) < subscriptionStartDate
-                    );
-                    
-                    if (beforeSubscription.length > 0) {
-                        console.warn(`[Subscriptions]   WARNING: ${beforeSubscription.length} ATS runs created BEFORE subscription start!`);
-                        console.warn(`[Subscriptions]   This indicates a subscription timing bug.`);
-                        beforeSubscription.forEach((ar: any, index: number) => {
-                            const createdDate = new Date(ar.created_on);
-                            console.warn(`[Subscriptions]   Before Sub ${index + 1}: ID=${ar.id}, Created=${createdDate.toISOString()}`);
-                        });
-                    }
-                }
-                
-                console.log(`[Subscriptions]   ATS Runs Found: ${monthlyCount}/${maxMonthly}`);
+                remaining = aggregatedLimits.remaining_ats_checks;
+                actionName = 'ATS checks';
+                console.log(`[Subscriptions] ATS Check Limit Check - User: ${userId}, Total Remaining: ${remaining}`);
                 break;
             case 'match':
-                monthlyCount = await this.jobMatchRepo.count({ 
-                    where: { 
-                        userId: userId, 
-                        createdOn: MoreThanOrEqual(subscriptionStartDate) 
-                    } 
-                });
-                maxMonthly = config.max_job_matches_per_month;
+                remaining = aggregatedLimits.remaining_job_match;
+                actionName = 'job matches';
                 break;
             case 'apply':
-                monthlyCount = await this.jobRepo.count({ 
-                    where: { 
-                        userId: userId, 
-                        createdOn: MoreThanOrEqual(subscriptionStartDate) 
-                    } 
-                });
-                maxMonthly = config.max_job_applies_per_month;
+                remaining = aggregatedLimits.remaining_jobs_apply;
+                actionName = 'job applications';
                 break;
         }
 
-        // Check monthly limit for current subscription period
-        // Only prevent when EXCEEDED (>) the limit, not when reached (>=)
-        if (maxMonthly > 0 && monthlyCount > maxMonthly) {
+        // Check if user has remaining quota across all subscriptions
+        if (remaining <= 0) {
             return { 
                 allowed: false, 
-                message: `Monthly limit of ${maxMonthly} exceeded for ${action}. Please upgrade your plan.` 
+                message: `You have used all your ${actionName}. Please upgrade your plan or purchase an add-on.` 
             };
         }
 
@@ -283,77 +341,103 @@ export class SubscriptionsService {
     }
 
     async getUsageStats(userId: number) {
-        const activeSub = await this.getActiveSubscription(userId);
-        if (!activeSub) return null;
+        // Get all active subscriptions (main + add-ons)
+        const activeSubs = await this.getActiveSubscriptions(userId);
+        if (activeSubs.length === 0) return null;
 
-        const config = await this.configRepo.findOne({
-            where: { subscription_id: activeSub.subscription_id },
-            relations: ['subscription']
+        // Get aggregated limits
+        const aggregatedLimits = await this.getAggregatedLimits(userId);
+
+        // Calculate current usage as: total_max - total_remaining
+        const stats = {
+            resumes: { 
+                current: aggregatedLimits.max_resumes_download - aggregatedLimits.remaining_resumes_download, 
+                max: aggregatedLimits.max_resumes_download,
+                remaining: aggregatedLimits.remaining_resumes_download
+            },
+            coverLetters: { 
+                current: aggregatedLimits.max_cover_letters_download - aggregatedLimits.remaining_cover_letters_download, 
+                max: aggregatedLimits.max_cover_letters_download,
+                remaining: aggregatedLimits.remaining_cover_letters_download
+            },
+            atsRuns: { 
+                current: aggregatedLimits.max_ats_checks - aggregatedLimits.remaining_ats_checks, 
+                max: aggregatedLimits.max_ats_checks,
+                remaining: aggregatedLimits.remaining_ats_checks
+            },
+            jobMatches: { 
+                current: aggregatedLimits.max_job_match - aggregatedLimits.remaining_job_match, 
+                max: aggregatedLimits.max_job_match,
+                remaining: aggregatedLimits.remaining_job_match
+            },
+            jobApplies: { 
+                current: aggregatedLimits.max_jobs_apply - aggregatedLimits.remaining_jobs_apply, 
+                max: aggregatedLimits.max_jobs_apply,
+                remaining: aggregatedLimits.remaining_jobs_apply
+            },
+            jobTailor: {
+                current: aggregatedLimits.max_jobs_tailor - aggregatedLimits.remaining_jobs_tailor,
+                max: aggregatedLimits.max_jobs_tailor,
+                remaining: aggregatedLimits.remaining_jobs_tailor
+            },
+            resumesBuild: {
+                current: aggregatedLimits.max_resumes_build - aggregatedLimits.remaining_resumes_build,
+                max: aggregatedLimits.max_resumes_build,
+                remaining: aggregatedLimits.remaining_resumes_build
+            },
+        };
+
+        // Get main subscription for plan details
+        const mainSub = activeSubs.find(sub => !sub.is_addon);
+        
+        // TASK 17: Build subscriptions array with details
+        const now = new Date();
+        const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+        
+        // TASK 17.3: Sort by is_addon ascending (main plan first)
+        const sortedSubs = [...activeSubs].sort((a, b) => {
+            if (a.is_addon === b.is_addon) return 0;
+            return a.is_addon ? 1 : -1; // false (main plan) comes before true (add-on)
+        });
+        
+        const subscriptions = sortedSubs.map(sub => {
+            // TASK 17.4: Add expiring_soon flag for subscriptions ending within 7 days
+            const endDate = sub.end_date ? new Date(sub.end_date) : null;
+            const expiringSoon = endDate ? endDate <= sevenDaysFromNow : false;
+            
+            return {
+                id: sub.id,
+                planName: sub.subscription.name,
+                isAddon: sub.is_addon,
+                isTrial: sub.trial_active,
+                startDate: sub.start_date,
+                endDate: sub.end_date,
+                price: sub.paid_amount || sub.subscription.price,
+                expiringSoon: expiringSoon, // TASK 17.4
+            };
         });
 
-        if (!config) return null;
+        // TASK 17.5: Calculate total monthly cost
+        const totalMonthlyCost = activeSubs.reduce((sum, sub) => {
+            return sum + Number(sub.paid_amount || sub.subscription.price);
+        }, 0);
 
-        // Count usage from subscription start_date (not rolling window)
-        const subscriptionStartDate = new Date(activeSub.start_date);
-
-        // Only count completed resumes that are NOT manually uploaded (is_manual !== true)
-        const resumeCount = await this.resumeRepo.count({ 
-            where: { 
-                user_id: userId, 
-                created_on: MoreThanOrEqual(subscriptionStartDate),
-                is_manual: false,
-                status: 'completed'
-            } 
-        });
-        const coverLetterCount = await this.coverLetterRepo.count({ 
-            where: { 
-                userId: userId as any, 
-                createdOn: MoreThanOrEqual(subscriptionStartDate) 
-            } 
-        });
-        
-        // PRODUCTION FIX: Count ATS runs using raw SQL with explicit UTC timezone handling
-        // This ensures consistent timezone comparison regardless of database/app timezone settings
-        const atsRunQuery = `
-            SELECT ar.id, ar.created_on, ar.user_id
-            FROM cp.ats_runs ar
-            WHERE ar.user_id = $1 
-            AND ar.created_on AT TIME ZONE 'UTC' >= $2 AT TIME ZONE 'UTC'
-            ORDER BY ar.created_on ASC
-        `;
-        
-        const atsRunResults = await this.atsRunRepo.query(atsRunQuery, [
-            userId,
-            subscriptionStartDate.toISOString()
-        ]);
-        
-        const atsCount = atsRunResults.length;
-        
-        console.log(`[Subscriptions] getUsageStats - ATS Runs: ${atsCount} for user ${userId} since ${subscriptionStartDate.toISOString()}`);
-        
-        const matchCount = await this.jobMatchRepo.count({ 
-            where: { 
-                userId: userId as any, 
-                createdOn: MoreThanOrEqual(subscriptionStartDate) 
-            } 
-        });
-        const applyCount = await this.jobRepo.count({ 
-            where: { 
-                userId: userId as any, 
-                createdOn: MoreThanOrEqual(subscriptionStartDate) 
-            } 
-        });
+        // TASK 6.4: Include trial status in getUsageStats() response
+        const trialStatus = await this.getTrialStatus(userId);
 
         return {
-            resumes: { current: resumeCount, max: config.max_resumes_per_month },
-            coverLetters: { current: coverLetterCount, max: config.max_cover_letters_per_month },
-            atsRuns: { current: atsCount, max: config.max_ats_runs_per_month },
-            jobMatches: { current: matchCount, max: config.max_job_matches_per_month },
-            jobApplies: { current: applyCount, max: config.max_job_applies_per_month },
-            planName: activeSub.subscription.name,
-            planDurationDays: activeSub.subscription.duration_days,
-            startDate: activeSub.start_date,
-            endDate: activeSub.end_date
+            ...stats,
+            planName: mainSub ? mainSub.subscription.name : 'Unknown',
+            planDurationDays: mainSub ? mainSub.subscription.duration_days : 0,
+            startDate: mainSub ? mainSub.start_date : null,
+            endDate: mainSub ? mainSub.end_date : null,
+            subscriptions: subscriptions,
+            totalMonthlyCost: totalMonthlyCost,
+            // Trial status fields
+            isTrialActive: trialStatus.isTrialActive,
+            daysRemaining: trialStatus.daysRemaining,
+            trialEndDate: trialStatus.trialEndDate,
+            expiringSoon: trialStatus.expiringSoon,
         };
     }
 
@@ -383,6 +467,122 @@ export class SubscriptionsService {
         return Math.max(0, Number(needToPay.toFixed(2)));
     }
 
+    /**
+     * READ UPGRADE MODE FROM CONFIG
+     * Returns 'payment' or 'config'
+     */
+    private async readUpgradeMode(): Promise<'payment' | 'config'> {
+        try {
+            console.log('[Subscriptions] Attempting to read PAYMENT_UPGRADE_TYPE from md.config_keys');
+            
+            // Try direct query first for debugging
+            const allKeys = await this.configKeyRepo.find();
+            console.log(`[Subscriptions] Total config keys found: ${allKeys.length}`);
+            console.log(`[Subscriptions] All keys:`, allKeys.map(k => ({ key: k.key, value: k.value })));
+            
+            const configKey = await this.configKeyRepo.findOne({
+                where: { key: 'PAYMENT_UPGRADE_TYPE' }
+            });
+
+            if (!configKey) {
+                console.warn('[Subscriptions] PAYMENT_UPGRADE_TYPE not found in database, defaulting to payment mode');
+                console.warn('[Subscriptions] Please run: UPDATE md.config_keys SET value = \'config\' WHERE key = \'PAYMENT_UPGRADE_TYPE\';');
+                return 'payment';
+            }
+
+            console.log(`[Subscriptions] Found config key: ${configKey.key} = ${configKey.value}`);
+            
+            const mode = configKey.value.toLowerCase().trim();
+            if (mode !== 'payment' && mode !== 'config') {
+                console.error(`[Subscriptions] Invalid PAYMENT_UPGRADE_TYPE: "${mode}", defaulting to payment`);
+                return 'payment';
+            }
+
+            console.log(`[Subscriptions] Upgrade mode: ${mode}`);
+            return mode as 'payment' | 'config';
+        } catch (error) {
+            console.error('[Subscriptions] Error reading upgrade mode:', error);
+            return 'payment';
+        }
+    }
+
+    /**
+     * CALCULATE PRORATED CHARGE (PAYMENT MODE)
+     */
+    private calculateProrationCharge(
+        currentSub: UserSubscription, 
+        newPlan: Subscription
+    ): number {
+        // If current plan is free, charge full price
+        if (!currentSub || currentSub.subscription.name === 'free') {
+            return Number(newPlan.price);
+        }
+
+        const now = new Date();
+        const startDate = new Date(currentSub.start_date);
+        const diffInMs = now.getTime() - startDate.getTime();
+        const usedDays = Math.max(0, Math.floor(diffInMs / (1000 * 60 * 60 * 24)));
+
+        const planDurationDays = currentSub.subscription.duration_days || 30;
+        
+        // Consumed_Price = used_days * (current_price / duration_days)
+        const dailyRate = Number(currentSub.paid_amount || currentSub.subscription.price) / planDurationDays;
+        const consumedPrice = usedDays * dailyRate;
+
+        // Remaining_Amount = current_price - consumed_price
+        const remainingAmount = Number(currentSub.paid_amount || currentSub.subscription.price) - consumedPrice;
+
+        // Charge = new_price - remaining_amount
+        const charge = Number(newPlan.price) - remainingAmount;
+
+        console.log(`[Subscriptions] Proration: used ${usedDays}/${planDurationDays} days, consumed ${consumedPrice.toFixed(2)}, remaining ${remainingAmount.toFixed(2)}, charge ${charge.toFixed(2)}`);
+
+        return Math.max(0, Number(charge.toFixed(2)));
+    }
+
+    /**
+     * CALCULATE MERGED LIMITS (CONFIG MODE)
+     */
+    private calculateMergedLimits(
+        currentSub: UserSubscription | null,
+        newPlan: Subscription
+    ): {
+        remaining_resumes_download: number;
+        remaining_cover_letters_download: number;
+        remaining_jobs_apply: number;
+        remaining_jobs_tailor: number;
+        remaining_ats_checks: number;
+        remaining_job_match: number;
+        remaining_resumes_build: number;
+    } {
+        // If current plan is free, ignore remaining limits
+        if (!currentSub || currentSub.subscription.name === 'free') {
+            return {
+                remaining_resumes_download: newPlan.max_resumes_download,
+                remaining_cover_letters_download: newPlan.max_cover_letters_download,
+                remaining_jobs_apply: newPlan.max_jobs_apply,
+                remaining_jobs_tailor: newPlan.max_jobs_tailor,
+                remaining_ats_checks: newPlan.max_ats_checks,
+                remaining_job_match: newPlan.max_job_match,
+                remaining_resumes_build: newPlan.max_resumes_build,
+            };
+        }
+
+        // Merge: old remaining + new max
+        const merged = {
+            remaining_resumes_download: Math.max(0, currentSub.remaining_resumes_download + newPlan.max_resumes_download),
+            remaining_cover_letters_download: Math.max(0, currentSub.remaining_cover_letters_download + newPlan.max_cover_letters_download),
+            remaining_jobs_apply: Math.max(0, currentSub.remaining_jobs_apply + newPlan.max_jobs_apply),
+            remaining_jobs_tailor: Math.max(0, currentSub.remaining_jobs_tailor + newPlan.max_jobs_tailor),
+            remaining_ats_checks: Math.max(0, currentSub.remaining_ats_checks + newPlan.max_ats_checks),
+            remaining_job_match: Math.max(0, currentSub.remaining_job_match + newPlan.max_job_match),
+            remaining_resumes_build: Math.max(0, currentSub.remaining_resumes_build + newPlan.max_resumes_build),
+        };
+
+        console.log(`[Subscriptions] Merged limits:`, merged);
+        return merged;
+    }
+
     async createOrder(userId: number, planId: number, origin?: string) {
         console.log(`[SubscriptionsService] Starting createOrder for user ${userId}, plan ${planId}`);
         const plan = await this.subscriptionRepo.findOne({ where: { id: planId } });
@@ -396,7 +596,144 @@ export class SubscriptionsService {
             select: ['id', 'email'],
         });
 
-        const currentSub = await this.getActiveSubscription(userId);
+        // TASK 10.1: Detect add-on plans (is_addon=true)
+        if (plan.is_addon) {
+            console.log(`[SubscriptionsService] Add-on plan detected: ${plan.name}`);
+            
+            // TASK 10.2: Validate user has at least one active main plan (is_addon=false)
+            const activeSubs = await this.getActiveSubscriptions(userId);
+            const hasMainPlan = activeSubs.some(sub => !sub.is_addon);
+            
+            // TASK 10.3: If no main plan, reject with error
+            if (!hasMainPlan) {
+                console.error(`[SubscriptionsService] User ${userId} has no active main plan, cannot purchase add-on`);
+                throw new BadRequestException('You must have an active subscription to purchase add-ons');
+            }
+
+            // TASK 10.5: Charge full add-on price (no proration)
+            const amountToPay = Number(plan.price);
+            console.log(`[SubscriptionsService] Add-on purchase: charging full price ${amountToPay} for ${plan.name}`);
+
+            // Create payment order for add-on
+            try {
+                const provider = await this.paymentGatewayFactory.getActiveProvider();
+                const result = await provider.createCheckoutSession(
+                    amountToPay,
+                    'USD',
+                    planId,
+                    origin || '',
+                    user?.email || undefined,
+                );
+
+                console.log(`[SubscriptionsService] ${provider.getProviderName()} add-on order created: ${result.orderId}, Redirect URL: ${result.redirectUrl}`);
+
+                return {
+                    provider: provider.getProviderName(),
+                    orderId: result.orderId,
+                    redirectUrl: result.redirectUrl,
+                    amount: amountToPay,
+                    currency: 'USD',
+                    isAddon: true, // Flag to indicate this is an add-on purchase
+                };
+            } catch (error: any) {
+                console.error('[SubscriptionsService] Add-on payment order error:', error);
+                throw new BadRequestException(error.message || 'Could not create add-on payment order');
+            }
+        }
+
+        // TASK 5.1: Detect trial plans (is_trial=true)
+        if (plan.is_trial) {
+            console.log(`[SubscriptionsService] Trial plan detected: ${plan.name}, trial_duration_days: ${plan.trial_duration_days}`);
+            
+            const currentSub = await this.getMainSubscription(userId);
+            
+            // Expire existing active main plan (follow regular upgrade logic)
+            if (currentSub) {
+                console.log(`[SubscriptionsService] Expiring current subscription: ${currentSub.subscription.name} (ID: ${currentSub.subscription_id})`);
+                currentSub.status = SubscriptionStatus.EXPIRED;
+                await this.userSubscriptionRepo.save(currentSub);
+            }
+
+            // TASK 5.3: Calculate trial_end_date (start_date + trial_duration_days)
+            // Note: start_date will be set by database CURRENT_TIMESTAMP, so we calculate from now
+            const now = new Date();
+            const trialEndDate = new Date(now.getTime() + plan.trial_duration_days * 24 * 60 * 60 * 1000);
+            const subscriptionEndDate = new Date(now.getTime() + plan.duration_days * 24 * 60 * 60 * 1000);
+
+            // TASK 5.2 & 5.6: Create trial subscription with paid_amount=0, trial_active=true, and copy all limits
+            const trialSubscription = this.userSubscriptionRepo.create({
+                user_id: userId,
+                subscription_id: plan.id,
+                // start_date will be set automatically by database default (CURRENT_TIMESTAMP)
+                end_date: subscriptionEndDate,
+                status: SubscriptionStatus.ACTIVE,
+                paid_amount: 0, // TASK 5.2: No payment during trial
+                trial_active: true, // TASK 5.3: Mark as active trial
+                trial_end_date: trialEndDate, // TASK 5.3: Set trial end date
+                is_addon: false,
+                // TASK 5.6: Copy all limit values from plan to user subscription
+                max_resumes_download: plan.max_resumes_download,
+                max_cover_letters_download: plan.max_cover_letters_download,
+                max_jobs_apply: plan.max_jobs_apply,
+                max_jobs_tailor: plan.max_jobs_tailor,
+                max_ats_checks: plan.max_ats_checks,
+                max_job_match: plan.max_job_match,
+                max_resumes_build: plan.max_resumes_build,
+                remaining_resumes_download: plan.max_resumes_download,
+                remaining_cover_letters_download: plan.max_cover_letters_download,
+                remaining_jobs_apply: plan.max_jobs_apply,
+                remaining_jobs_tailor: plan.max_jobs_tailor,
+                remaining_ats_checks: plan.max_ats_checks,
+                remaining_job_match: plan.max_job_match,
+                remaining_resumes_build: plan.max_resumes_build,
+            } as any);
+
+            const savedSubscription = await this.userSubscriptionRepo.save(trialSubscription);
+            const savedSub = Array.isArray(savedSubscription) ? savedSubscription[0] : savedSubscription;
+            console.log(`[SubscriptionsService] Trial subscription created: ID ${savedSub.id}, trial_end_date: ${trialEndDate.toISOString()}`);
+
+            // TASK 9.1: Send "Trial Started" email notification
+            try {
+                await this.emailNotificationService.sendToUserByTag({
+                    userId: userId,
+                    customTag: EmailCustomTags.STUDENT_TRIAL_STARTED,
+                    role: 'STUDENT',
+                    variables: {
+                        plan_name: plan.name,
+                        trial_duration_days: plan.trial_duration_days,
+                        trial_end_date: trialEndDate.toDateString(),
+                        plan_price: plan.price,
+                    },
+                    eventName: 'trial_started',
+                    entityId: `${savedSub.id}`,
+                    featureFlagKey: 'EMAIL_FEATURE_SUBSCRIPTIONS_ENABLED',
+                });
+            } catch (error) {
+                console.warn(
+                    `[SubscriptionsService] Failed to send trial started email to user ${userId}`,
+                    error instanceof Error ? error.message : String(error)
+                );
+            }
+
+            // TASK 5.4: Return subscription details instead of payment redirect URL for trials
+            return {
+                provider: 'trial',
+                orderId: null,
+                redirectUrl: null, // No payment redirect for trials
+                amount: 0,
+                currency: 'USD',
+                subscription: {
+                    id: savedSub.id,
+                    planName: plan.name,
+                    trialActive: true,
+                    trialEndDate: trialEndDate,
+                    endDate: subscriptionEndDate,
+                    daysRemaining: plan.trial_duration_days,
+                },
+            };
+        }
+
+        const currentSub = await this.getMainSubscription(userId);
         let amountToPay = Number(plan.price);
 
         if (currentSub) {
@@ -412,8 +749,19 @@ export class SubscriptionsService {
                 throw new BadRequestException('Downgrades are not allowed until the current plan expires.');
             }
 
-            // Calculate Upgrade Price
-            amountToPay = this.calculateUpgradePrice(currentSub, plan);
+            // Read upgrade mode to determine pricing
+            const upgradeMode = await this.readUpgradeMode();
+            console.log(`[SubscriptionsService] Upgrade mode: ${upgradeMode}`);
+
+            if (upgradeMode === 'payment') {
+                // Payment mode: Calculate prorated charge
+                amountToPay = this.calculateProrationCharge(currentSub, plan);
+                console.log(`[SubscriptionsService] Payment mode - Prorated amount: ${amountToPay}`);
+            } else {
+                // Config mode: Charge full price (no proration)
+                amountToPay = Number(plan.price);
+                console.log(`[SubscriptionsService] Config mode - Full price: ${amountToPay}`);
+            }
         }
 
         console.log(`[SubscriptionsService] Amount to pay: ${amountToPay} for plan ${plan.name} (${planId})`);
@@ -513,49 +861,110 @@ export class SubscriptionsService {
                 throw new BadRequestException('Payment already processed but subscription record not found. Please contact support.');
             }
 
+            // TASK 12.1: Check if plan is add-on
+            const isAddonPurchase = plan.is_addon;
+            console.log(`[Subscriptions] Processing ${isAddonPurchase ? 'add-on' : 'main plan'} purchase`);
+
             const currentSub = await transactionalManager.findOne(UserSubscription, {
                 where: { user_id: userId, status: SubscriptionStatus.ACTIVE },
                 relations: ['subscription'],
                 order: { start_date: 'DESC' }
             });
 
-            // Deactivate current plan if it's an upgrade
-            if (currentSub) {
-                console.log(`[Subscriptions] Deactivating current plan: ${currentSub.subscription.name} in transaction`);
-                currentSub.status = SubscriptionStatus.EXPIRED;
-                await transactionalManager.save(UserSubscription, currentSub);
+            // Read upgrade mode to determine how to handle limits (only for main plans)
+            const upgradeMode = isAddonPurchase ? null : await this.readUpgradeMode();
+            if (!isAddonPurchase) {
+                console.log(`[Subscriptions] Processing upgrade in ${upgradeMode} mode`);
             }
 
-            // Look up referrer information for paid subscription
+            // Calculate limits based on mode (only for main plans)
+            let newLimits: {
+                remaining_resumes_download: number;
+                remaining_cover_letters_download: number;
+                remaining_jobs_apply: number;
+                remaining_jobs_tailor: number;
+                remaining_ats_checks: number;
+                remaining_job_match: number;
+                remaining_resumes_build: number;
+            };
+
+            if (isAddonPurchase) {
+                // TASK 12.4: For add-ons, set limits from plan definition (snapshot)
+                newLimits = {
+                    remaining_resumes_download: plan.max_resumes_download,
+                    remaining_cover_letters_download: plan.max_cover_letters_download,
+                    remaining_jobs_apply: plan.max_jobs_apply,
+                    remaining_jobs_tailor: plan.max_jobs_tailor,
+                    remaining_ats_checks: plan.max_ats_checks,
+                    remaining_job_match: plan.max_job_match,
+                    remaining_resumes_build: plan.max_resumes_build,
+                };
+                console.log(`[Subscriptions] Add-on: Limits set from plan definition`);
+            } else if (upgradeMode === 'payment') {
+                // Payment mode: Fresh limits from new plan (no carry forward)
+                newLimits = {
+                    remaining_resumes_download: plan.max_resumes_download,
+                    remaining_cover_letters_download: plan.max_cover_letters_download,
+                    remaining_jobs_apply: plan.max_jobs_apply,
+                    remaining_jobs_tailor: plan.max_jobs_tailor,
+                    remaining_ats_checks: plan.max_ats_checks,
+                    remaining_job_match: plan.max_job_match,
+                    remaining_resumes_build: plan.max_resumes_build,
+                };
+                console.log(`[Subscriptions] Payment mode: Fresh limits assigned`);
+            } else {
+                // Config mode: Merge old remaining + new max
+                newLimits = this.calculateMergedLimits(currentSub || null, plan);
+                console.log(`[Subscriptions] Config mode: Merged limits assigned`);
+            }
+
+            // TASK 12.2: If add-on, do NOT expire existing subscriptions
+            // Deactivate current plan only if it's a main plan upgrade
+            if (currentSub && !isAddonPurchase) {
+                console.log(`[Subscriptions] Deactivating current plan: ${currentSub.subscription.name} in transaction`);
+                currentSub.status = SubscriptionStatus.EXPIRED;
+                currentSub.is_upgraded = true;
+                currentSub.upgraded_type = upgradeMode;
+                await transactionalManager.save(UserSubscription, currentSub);
+            } else if (isAddonPurchase) {
+                console.log(`[Subscriptions] Add-on purchase: preserving existing subscriptions`);
+            }
+
+            // Look up referrer information for paid subscription (only for main plans, not add-ons)
             let referrerId: string | null = null;
             let referralAmount: number | null = null;
 
-            // Check if this user was referred (look for existing referral record)
-            const existingReferral = await transactionalManager.findOne(Referral, {
-                where: { referred_user_id: userId }
-            });
-
-            if (existingReferral) {
-                const referrer = await transactionalManager.findOne(User, {
-                    where: { id: existingReferral.referrer_id }
+            // TASK 12.6: Do NOT invoke CommissionService for add-ons (only for main plans)
+            if (!isAddonPurchase) {
+                // Check if this user was referred (look for existing referral record)
+                const existingReferral = await transactionalManager.findOne(Referral, {
+                    where: { referred_user_id: userId }
                 });
-                if (referrer) {
-                    referrerId = referrer.id.toString();
-                    let commissionPercentage = Number(referrer.commission_percentage ?? 0);
-                    if (!Number.isFinite(commissionPercentage) || commissionPercentage <= 0) {
-                        commissionPercentage = 10;
-                        await transactionalManager
-                            .createQueryBuilder()
-                            .update(User)
-                            .set({ commission_percentage: commissionPercentage as any })
-                            .where('id = :id', { id: referrer.id })
-                            .andWhere('(commission_percentage IS NULL OR commission_percentage <= 0)')
-                            .execute();
-                        console.warn(`[Subscriptions] Referrer ${referrer.id} had invalid commission_percentage; reset to default ${commissionPercentage}%`);
+
+                if (existingReferral) {
+                    const referrer = await transactionalManager.findOne(User, {
+                        where: { id: existingReferral.referrer_id }
+                    });
+                    if (referrer) {
+                        referrerId = referrer.id.toString();
+                        let commissionPercentage = Number(referrer.commission_percentage ?? 0);
+                        if (!Number.isFinite(commissionPercentage) || commissionPercentage <= 0) {
+                            commissionPercentage = 10;
+                            await transactionalManager
+                                .createQueryBuilder()
+                                .update(User)
+                                .set({ commission_percentage: commissionPercentage as any })
+                                .where('id = :id', { id: referrer.id })
+                                .andWhere('(commission_percentage IS NULL OR commission_percentage <= 0)')
+                                .execute();
+                            console.warn(`[Subscriptions] Referrer ${referrer.id} had invalid commission_percentage; reset to default ${commissionPercentage}%`);
+                        }
+                        referralAmount = (capturedAmount * commissionPercentage) / 100;
+                        console.log(`[Subscriptions] User ${userId} was referred by ${referrerId}, commission: ${commissionPercentage}%, amount: ${referralAmount}`);
                     }
-                    referralAmount = (capturedAmount * commissionPercentage) / 100;
-                    console.log(`[Subscriptions] User ${userId} was referred by ${referrerId}, commission: ${commissionPercentage}%, amount: ${referralAmount}`);
                 }
+            } else {
+                console.log(`[Subscriptions] Add-on purchase: skipping commission calculation`);
             }
 
             // Production DB may still have invoice_url capped at varchar(100).
@@ -569,6 +978,7 @@ export class SubscriptionsService {
                 console.warn('[Subscriptions] invoice_url exceeded legacy DB length; storing NULL to avoid payment failure.');
             }
 
+            // TASK 12.3: Create new UserSubscription with is_addon flag
             const newSub = transactionalManager.create(UserSubscription, {
                 user_id: userId,
                 subscription_id: plan.id,
@@ -581,11 +991,30 @@ export class SubscriptionsService {
                 transaction_id: paymentId || null,
                 referrer_id: referrerId,
                 referral_amount: referralAmount,
+                is_upgraded: false,
+                upgraded_type: null,
+                is_addon: isAddonPurchase, // TASK 12.3: Set is_addon flag
+                // Snapshot limits from plan
+                max_resumes_download: plan.max_resumes_download,
+                max_cover_letters_download: plan.max_cover_letters_download,
+                max_jobs_apply: plan.max_jobs_apply,
+                max_jobs_tailor: plan.max_jobs_tailor,
+                max_ats_checks: plan.max_ats_checks,
+                max_job_match: plan.max_job_match,
+                max_resumes_build: plan.max_resumes_build,
+                // Set remaining limits based on upgrade mode or add-on
+                remaining_resumes_download: newLimits.remaining_resumes_download,
+                remaining_cover_letters_download: newLimits.remaining_cover_letters_download,
+                remaining_jobs_apply: newLimits.remaining_jobs_apply,
+                remaining_jobs_tailor: newLimits.remaining_jobs_tailor,
+                remaining_ats_checks: newLimits.remaining_ats_checks,
+                remaining_job_match: newLimits.remaining_job_match,
+                remaining_resumes_build: newLimits.remaining_resumes_build,
             } as any);
 
-            console.log(`[Subscriptions] Activating new subscription: ${plan.name} with invoice_url: ${invoiceUrl || paymentDetails.invoiceUrl || 'NULL'}, referrer_id: ${referrerId}, referral_amount: ${referralAmount}`);
+            console.log(`[Subscriptions] Activating new ${isAddonPurchase ? 'add-on' : 'main'} subscription: ${plan.name} with invoice_url: ${invoiceUrl || paymentDetails.invoiceUrl || 'NULL'}, referrer_id: ${referrerId}, referral_amount: ${referralAmount}`);
             const result = await transactionalManager.save(UserSubscription, newSub);
-            console.log(`[Subscriptions] Subscription saved with ID: ${result.id}, start_date: ${result.start_date.toISOString()}, invoice_url: ${result.invoice_url}`);
+            console.log(`[Subscriptions] Subscription saved with ID: ${result.id}, start_date: ${result.start_date.toISOString()}, invoice_url: ${result.invoice_url}, is_addon: ${result.is_addon}`);
 
             // Create transaction record for the payment (USER pays subscription)
             const existingUserDebitTxn = await transactionalManager.findOne(Transaction, {
@@ -648,9 +1077,10 @@ export class SubscriptionsService {
                 console.error(`[Subscriptions] CRITICAL: No admin user found with role_id=3 - Admin CREDIT transaction NOT created`);
             }
             // Pull referral regardless of status so we can keep subscription_id linkage up to date.
-            const anyReferral = await transactionalManager.findOne(Referral, {
+            // TASK 12.6: Skip commission processing for add-ons
+            const anyReferral = !isAddonPurchase ? await transactionalManager.findOne(Referral, {
                 where: { referred_user_id: userId },
-            });
+            }) : null;
 
             if (anyReferral) {
                 if (anyReferral.status === ReferralStatus.TRIAL) {
@@ -672,7 +1102,11 @@ export class SubscriptionsService {
                     console.log(`[Subscriptions] Referral ${anyReferral.id} already in status=${anyReferral.status}; skipping duplicate commission`);
                 }
             } else {
-                console.log(`[Subscriptions] No referral record found for subscribed user ${userId}`);
+                if (isAddonPurchase) {
+                    console.log(`[Subscriptions] Add-on purchase: skipping referral commission processing`);
+                } else {
+                    console.log(`[Subscriptions] No referral record found for subscribed user ${userId}`);
+                }
             }
 
             return {
@@ -787,20 +1221,23 @@ export class SubscriptionsService {
 
     /**
      * GET TRIAL STATUS AND REMAINING DAYS
+     * TASK 6: Implement trial status tracking
      */
     async getTrialStatus(userId: number): Promise<{
         isTrialActive: boolean;
         daysRemaining: number;
         trialEndDate: Date | null;
+        expiringSoon: boolean;
         message: string;
     }> {
-        const activeSub = await this.getActiveSubscription(userId);
+        const activeSub = await this.getMainSubscription(userId);
 
         if (!activeSub) {
             return {
                 isTrialActive: false,
                 daysRemaining: 0,
                 trialEndDate: null,
+                expiringSoon: false,
                 message: 'No active subscription',
             };
         }
@@ -810,6 +1247,7 @@ export class SubscriptionsService {
                 isTrialActive: false,
                 daysRemaining: 0,
                 trialEndDate: null,
+                expiringSoon: false,
                 message: `You are on the ${activeSub.subscription.name} plan (paid)`,
             };
         }
@@ -817,22 +1255,29 @@ export class SubscriptionsService {
         const now = new Date();
         const trialEndDate = new Date(activeSub.trial_end_date);
         const diffInMs = trialEndDate.getTime() - now.getTime();
-        const daysRemaining = Math.ceil(diffInMs / (1000 * 60 * 60 * 24));
+        
+        // TASK 6.2: Calculate daysRemaining: CEIL((trial_end_date - now) / 86400000)
+        const daysRemaining = Math.ceil(diffInMs / 86400000);
 
+        // TASK 6.5: Handle expired trials (trial_end_date < now)
         if (daysRemaining <= 0) {
-            // Trial has expired
             return {
                 isTrialActive: false,
                 daysRemaining: 0,
                 trialEndDate: trialEndDate,
-                message: `Your 15-day trial has expired on ${trialEndDate.toDateString()}`,
+                expiringSoon: false,
+                message: `Your trial has expired on ${trialEndDate.toDateString()}`,
             };
         }
+
+        // TASK 6.3: Return expiringSoon flag (true if <= 3 days remaining)
+        const expiringSoon = daysRemaining <= 3;
 
         return {
             isTrialActive: true,
             daysRemaining: Math.max(0, daysRemaining),
             trialEndDate: trialEndDate,
+            expiringSoon: expiringSoon,
             message: `Your trial expires in ${daysRemaining} day(s) on ${trialEndDate.toDateString()}`,
         };
     }
@@ -850,7 +1295,7 @@ export class SubscriptionsService {
      * Block premium features if trial has expired
      */
     async enforceTrialRestrictions(userId: number): Promise<{ allowed: boolean; message?: string }> {
-        const activeSub = await this.getActiveSubscription(userId);
+        const activeSub = await this.getMainSubscription(userId);
 
         if (!activeSub) {
             return { allowed: false, message: 'No active subscription found. Please upgrade to continue.' };
@@ -876,7 +1321,7 @@ export class SubscriptionsService {
      * EXTEND TRIAL BY N DAYS (for promotions/referrals)
      */
     async extendTrial(userId: number, additionalDays: number): Promise<UserSubscription> {
-        const activeSub = await this.getActiveSubscription(userId);
+        const activeSub = await this.getMainSubscription(userId);
 
         if (!activeSub || !activeSub.trial_active) {
             throw new BadRequestException('User does not have an active trial to extend');
@@ -889,8 +1334,74 @@ export class SubscriptionsService {
         activeSub.end_date = newTrialEndDate;
 
         const updated = await this.userSubscriptionRepo.save(activeSub);
-        console.log(`[Subscriptions] Trial extended for user ${userId} by ${additionalDays} days, new end date: ${newTrialEndDate}`);
+        console.log(`[Subscriptions] Extended trial for user ${userId} by ${additionalDays} days, new end date: ${newTrialEndDate.toISOString()}`);
         return updated;
+    }
+
+    /**
+     * TASK 16: Create trial upgrade endpoint
+     * Allow users on trial to upgrade to paid plan early
+     */
+    async upgradeFromTrial(userId: number, planId: number, origin?: string) {
+        console.log(`[SubscriptionsService] Starting trial upgrade for user ${userId}, plan ${planId}`);
+        
+        // Get current subscription and verify it's a trial
+        const currentSub = await this.getMainSubscription(userId);
+        if (!currentSub || !currentSub.trial_active) {
+            throw new BadRequestException('User does not have an active trial subscription');
+        }
+
+        const plan = await this.subscriptionRepo.findOne({ where: { id: planId } });
+        if (!plan) {
+            throw new NotFoundException('Plan not found');
+        }
+
+        // Validate that the target plan is not a trial or addon
+        if (plan.is_trial) {
+            throw new BadRequestException('Cannot upgrade from trial to another trial plan');
+        }
+        if (plan.is_addon) {
+            throw new BadRequestException('Cannot upgrade from trial to an add-on plan');
+        }
+
+        const user = await this.userSubscriptionRepo.manager.findOne(User, {
+            where: { id: userId },
+            select: ['id', 'email'],
+        });
+
+        // TASK 16.4: Charge full plan price
+        const amountToPay = Number(plan.price);
+        console.log(`[SubscriptionsService] Trial upgrade: charging full price ${amountToPay} for ${plan.name}`);
+
+        // TASK 16.5: Apply Payment_Mode or Config_Mode based on configuration
+        const upgradeMode = await this.readUpgradeMode();
+        console.log(`[SubscriptionsService] Trial upgrade mode: ${upgradeMode}`);
+
+        try {
+            const provider = await this.paymentGatewayFactory.getActiveProvider();
+            const result = await provider.createCheckoutSession(
+                amountToPay,
+                'USD',
+                planId,
+                origin || '',
+                user?.email || undefined,
+            );
+
+            console.log(`[SubscriptionsService] ${provider.getProviderName()} trial upgrade order created: ${result.orderId}`);
+
+            return {
+                provider: provider.getProviderName(),
+                orderId: result.orderId,
+                redirectUrl: result.redirectUrl,
+                amount: amountToPay,
+                currency: 'USD',
+                isTrialUpgrade: true,
+                upgradeMode: upgradeMode,
+            };
+        } catch (error: any) {
+            console.error('[SubscriptionsService] Trial upgrade payment order error:', error);
+            throw new BadRequestException(error.message || 'Could not create trial upgrade payment order');
+        }
     }
 
     /**
@@ -903,7 +1414,7 @@ export class SubscriptionsService {
             throw new NotFoundException('Plan not found');
         }
 
-        const activeSub = await this.getActiveSubscription(userId);
+        const activeSub = await this.getMainSubscription(userId);
         if (!activeSub) {
             throw new BadRequestException('No active subscription to convert');
         }
@@ -938,17 +1449,108 @@ export class SubscriptionsService {
     }
 
     /**
-     * USAGE STATS WITH TRIAL INFO
+     * TASK 14: Consume usage limit with add-on support
+     * Decrements limits from subscriptions expiring soonest first
      */
-    async getUsageStatsWithTrial(userId: number) {
-        const usageStats = await this.getUsageStats(userId);
-        if (!usageStats) return null;
+    async consumeLimit(
+        userId: number, 
+        action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply' | 'tailor' | 'build'
+    ): Promise<{ success: boolean; message?: string }> {
+        console.log(`[Subscriptions] consumeLimit called for user ${userId}, action: ${action}`);
 
-        const trialStatus = await this.getTrialStatus(userId);
+        // TASK 14.2: Get all active subscriptions sorted by end_date ASC (expire soonest first)
+        const activeSubs = await this.getActiveSubscriptions(userId);
+        
+        if (activeSubs.length === 0) {
+            return { 
+                success: false, 
+                message: 'No active subscription found. Please upgrade your plan.' 
+            };
+        }
 
+        // Map action to field names
+        let remainingField: keyof UserSubscription;
+        let actionName: string;
+
+        switch (action) {
+            case 'resume':
+                remainingField = 'remaining_resumes_download';
+                actionName = 'resume downloads';
+                break;
+            case 'cover_letter':
+                remainingField = 'remaining_cover_letters_download';
+                actionName = 'cover letter downloads';
+                break;
+            case 'ats':
+                remainingField = 'remaining_ats_checks';
+                actionName = 'ATS checks';
+                break;
+            case 'match':
+                remainingField = 'remaining_job_match';
+                actionName = 'job matches';
+                break;
+            case 'apply':
+                remainingField = 'remaining_jobs_apply';
+                actionName = 'job applications';
+                break;
+            case 'tailor':
+                remainingField = 'remaining_jobs_tailor';
+                actionName = 'job tailoring';
+                break;
+            case 'build':
+                remainingField = 'remaining_resumes_build';
+                actionName = 'resume builds';
+                break;
+            default:
+                return { success: false, message: 'Invalid action type' };
+        }
+
+        // TASK 14.3: Decrement remaining limit from first subscription with available quota
+        for (const sub of activeSubs) {
+            const remaining = sub[remainingField] as number;
+            
+            if (remaining > 0) {
+                // TASK 14.5: Update database atomically to prevent race conditions
+                try {
+                    const updateResult = await this.userSubscriptionRepo
+                        .createQueryBuilder()
+                        .update(UserSubscription)
+                        .set({ [remainingField]: () => `${remainingField} - 1` })
+                        .where('id = :id', { id: sub.id })
+                        .andWhere(`${remainingField} > 0`) // Ensure we don't go negative
+                        .execute();
+
+                    if (updateResult.affected && updateResult.affected > 0) {
+                        console.log(
+                            `[Subscriptions] Consumed 1 ${actionName} from subscription ${sub.id} ` +
+                            `(${sub.subscription.name}, is_addon: ${sub.is_addon}). ` +
+                            `Remaining: ${remaining - 1}`
+                        );
+                        return { success: true };
+                    } else {
+                        // Race condition: another request consumed the last quota
+                        console.warn(
+                            `[Subscriptions] Race condition detected for subscription ${sub.id}. ` +
+                            `Trying next subscription.`
+                        );
+                        // TASK 14.4: If first subscription reaches 0, move to next subscription
+                        continue;
+                    }
+                } catch (error) {
+                    console.error(
+                        `[Subscriptions] Error consuming limit from subscription ${sub.id}:`,
+                        error instanceof Error ? error.message : String(error)
+                    );
+                    // Try next subscription on error
+                    continue;
+                }
+            }
+        }
+
+        // TASK 14.6: Return error if all subscriptions have remaining=0
         return {
-            ...usageStats,
-            trial: trialStatus,
+            success: false,
+            message: `You have used all your ${actionName}. Please upgrade your plan or purchase an add-on.`
         };
     }
 }

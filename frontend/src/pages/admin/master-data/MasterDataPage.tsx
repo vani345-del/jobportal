@@ -1,0 +1,336 @@
+/**
+ * MasterDataPage Component
+ * 
+ * Generic page component for managing master data tables.
+ * Integrates all components and manages state for CRUD operations.
+ * 
+ * Task 19.1: Create MasterDataPage generic component
+ * Requirements: 1.1-1.4, 2.1-2.9, 3.1-3.6, 4.1-4.13, 5.1-5.7, 6.1-6.6, 7.1-7.10
+ */
+
+import React, { useState, useEffect } from 'react';
+import { Plus, Upload, Trash2 } from 'lucide-react';
+import { MasterDataTable } from '../../../components/master-data/MasterDataTable';
+import { SearchAndFilters } from '../../../components/master-data/SearchAndFilters';
+import { Pagination } from '../../../components/master-data/Pagination';
+import { MasterDataDrawer } from '../../../components/master-data/MasterDataDrawer';
+import { UploadModal } from '../../../components/master-data/UploadModal';
+import { DeleteConfirmModal } from '../../../components/master-data/DeleteConfirmModal';
+import { useMasterData } from '../../../hooks/useMasterData';
+import { useMasterDataMutations } from '../../../hooks/useMasterDataMutations';
+import type { TableName, TableConfig, MasterDataRow } from '../../../types/masterData';
+import toast from 'react-hot-toast';
+
+interface MasterDataPageProps {
+  table: TableName;
+  tableConfig: TableConfig;
+}
+
+/**
+ * MasterDataPage Component
+ * 
+ * Features:
+ * - List view with search, filter, sort, and pagination
+ * - Add/Edit drawer for CRUD operations
+ * - Bulk upload modal for CSV/Excel imports
+ * - Delete confirmation modal with FK constraint handling
+ * - Toast notifications for all operations
+ * - Responsive design for mobile, tablet, and desktop
+ */
+export const MasterDataPage: React.FC<MasterDataPageProps> = ({
+  table,
+  tableConfig,
+}) => {
+  // State management
+  const [page, setPage] = useState(1);
+  const [limit] = useState(25);
+  const [search, setSearch] = useState('');
+  const [sortColumn, setSortColumn] = useState<'name' | 'id' | 'created_on'>('created_on');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [parentFilter, setParentFilter] = useState<number | undefined>(undefined);
+  const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
+  
+  // Modal states
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [drawerMode, setDrawerMode] = useState<'create' | 'edit'>('create');
+  const [editingRow, setEditingRow] = useState<MasterDataRow | undefined>(undefined);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deleteMode, setDeleteMode] = useState<'single' | 'bulk'>('single');
+  const [deletingId, setDeletingId] = useState<number | undefined>(undefined);
+  const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
+
+  // Data fetching
+  const { data, isLoading, refetch, isFetching } = useMasterData(table, {
+    page,
+    limit,
+    search,
+    sort: sortColumn,
+    order: sortOrder,
+    ...(tableConfig.hasParent && parentFilter && {
+      [tableConfig.parentTable === 'degrees' ? 'degree_id' : 'industry_id']: parentFilter,
+    }),
+  });
+
+  // Mutations
+  const { deleteMutation, bulkDeleteMutation } = useMasterDataMutations(table, {
+    onDelete: {
+      onSuccess: () => {
+        toast.success('Record deleted successfully');
+        setIsDeleteModalOpen(false);
+        setDeleteError(undefined);
+        setDeletingId(undefined);
+        refetch();
+      },
+      onError: (error) => {
+        setDeleteError(error.message);
+      },
+    },
+    onBulkDelete: {
+      onSuccess: (result) => {
+        if (result.deleted > 0) {
+          toast.success(`${result.deleted} record(s) deleted successfully`);
+        }
+        if (result.failed > 0) {
+          toast.error(`${result.failed} record(s) failed to delete`);
+        }
+        setIsDeleteModalOpen(false);
+        setDeleteError(undefined);
+        setSelectedRows(new Set());
+        refetch();
+      },
+      onError: (error) => {
+        setDeleteError(error.message);
+      },
+    },
+  });
+
+  // Reset page when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [search, sortColumn, sortOrder, parentFilter]);
+
+  // Handlers
+  const handleSearch = (value: string) => {
+    setSearch(value);
+  };
+
+  const handleSort = (column: string) => {
+    if (column === sortColumn) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortColumn(column as 'name' | 'id' | 'created_on');
+      setSortOrder('asc');
+    }
+  };
+
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectRow = (id: number) => {
+    const newSelected = new Set(selectedRows);
+    if (newSelected.has(id)) {
+      newSelected.delete(id);
+    } else {
+      newSelected.add(id);
+    }
+    setSelectedRows(newSelected);
+  };
+
+  const handleSelectAll = (selected: boolean) => {
+    if (selected && data?.data) {
+      setSelectedRows(new Set(data.data.map((row) => row.id)));
+    } else {
+      setSelectedRows(new Set());
+    }
+  };
+
+  const handleAdd = () => {
+    setDrawerMode('create');
+    setEditingRow(undefined);
+    setIsDrawerOpen(true);
+  };
+
+  const handleEdit = (row: MasterDataRow) => {
+    setDrawerMode('edit');
+    setEditingRow(row);
+    setIsDrawerOpen(true);
+  };
+
+  const handleDelete = (id: number) => {
+    setDeleteMode('single');
+    setDeletingId(id);
+    setDeleteError(undefined);
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleBulkDelete = () => {
+    if (selectedRows.size === 0) {
+      toast.error('No records selected');
+      return;
+    }
+    setDeleteMode('bulk');
+    setDeleteError(undefined);
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleConfirmDelete = () => {
+    if (deleteMode === 'single' && deletingId) {
+      deleteMutation.mutate(deletingId);
+    } else if (deleteMode === 'bulk') {
+      bulkDeleteMutation.mutate({ ids: Array.from(selectedRows) });
+    }
+  };
+
+  const handleDrawerSuccess = () => {
+    toast.success(
+      drawerMode === 'create'
+        ? 'Record created successfully'
+        : 'Record updated successfully'
+    );
+    refetch();
+  };
+
+  const handleUploadSuccess = () => {
+    toast.success('Bulk upload completed successfully');
+    refetch();
+  };
+
+  const getDeleteRecordName = (): string => {
+    if (deleteMode === 'single' && deletingId && data?.data) {
+      const record = data.data.find((row) => row.id === deletingId);
+      return record?.name || 'this record';
+    }
+    return '';
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
+        <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
+                {tableConfig.displayName}
+              </h1>
+              <p className="mt-1 text-sm text-gray-600">
+                Manage {tableConfig.displayName.toLowerCase()} records
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              {selectedRows.size > 0 && (
+                <button
+                  onClick={handleBulkDelete}
+                  className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Delete ({selectedRows.size})
+                </button>
+              )}
+              {tableConfig.uploadEnabled && (
+                <button
+                  onClick={() => setIsUploadModalOpen(true)}
+                  className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  <Upload className="w-4 h-4" />
+                  <span className="hidden sm:inline">Bulk Upload</span>
+                  <span className="sm:hidden">Upload</span>
+                </button>
+              )}
+              <button
+                onClick={handleAdd}
+                className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#059669] rounded-lg hover:bg-[#047857] transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                <span className="hidden sm:inline">Add New</span>
+                <span className="sm:hidden">Add</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {/* Search and Filters */}
+        <div className="mb-6">
+          <SearchAndFilters
+            search={search}
+            onSearchChange={handleSearch}
+            parentFilter={parentFilter}
+            onParentFilterChange={setParentFilter}
+            tableConfig={tableConfig}
+          />
+        </div>
+
+        {/* Table */}
+        <div className="bg-white rounded-lg shadow-sm">
+          <MasterDataTable
+            data={data?.data || []}
+            columns={tableConfig.columns}
+            loading={isLoading || isFetching}
+            selectedRows={selectedRows}
+            sortColumn={sortColumn}
+            sortOrder={sortOrder}
+            onSort={handleSort}
+            onSelect={handleSelectRow}
+            onSelectAll={handleSelectAll}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        </div>
+
+        {/* Pagination */}
+        {data && data.meta.totalPages > 1 && (
+          <div className="mt-6">
+            <Pagination
+              currentPage={page}
+              totalPages={data.meta.totalPages}
+              totalItems={data.meta.total}
+              itemsPerPage={limit}
+              onPageChange={handlePageChange}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Modals */}
+      <MasterDataDrawer
+        isOpen={isDrawerOpen}
+        onClose={() => setIsDrawerOpen(false)}
+        mode={drawerMode}
+        table={table}
+        tableConfig={tableConfig}
+        initialData={editingRow}
+        onSuccess={handleDrawerSuccess}
+      />
+
+      <UploadModal
+        isOpen={isUploadModalOpen}
+        onClose={() => setIsUploadModalOpen(false)}
+        table={table}
+        tableConfig={tableConfig}
+        onSuccess={handleUploadSuccess}
+      />
+
+      <DeleteConfirmModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => {
+          setIsDeleteModalOpen(false);
+          setDeleteError(undefined);
+        }}
+        onConfirm={handleConfirmDelete}
+        mode={deleteMode}
+        recordName={getDeleteRecordName()}
+        recordCount={selectedRows.size}
+        isLoading={deleteMutation.isPending || bulkDeleteMutation.isPending}
+        error={deleteError}
+      />
+    </div>
+  );
+};
+
+export default MasterDataPage;

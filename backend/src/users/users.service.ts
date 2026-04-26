@@ -222,6 +222,22 @@ export class UsersService {
                             status: SubscriptionStatus.ACTIVE,
                             trial_active: false, // Free plan is not a trial
                             trial_end_date: null,
+                            // Copy limit snapshot from plan
+                            max_resumes_download: freePlan.max_resumes_download,
+                            max_cover_letters_download: freePlan.max_cover_letters_download,
+                            max_jobs_apply: freePlan.max_jobs_apply,
+                            max_jobs_tailor: freePlan.max_jobs_tailor,
+                            max_ats_checks: freePlan.max_ats_checks,
+                            max_job_match: freePlan.max_job_match,
+                            max_resumes_build: freePlan.max_resumes_build,
+                            // Initialize remaining limits (same as max for new subscription)
+                            remaining_resumes_download: freePlan.max_resumes_download,
+                            remaining_cover_letters_download: freePlan.max_cover_letters_download,
+                            remaining_jobs_apply: freePlan.max_jobs_apply,
+                            remaining_jobs_tailor: freePlan.max_jobs_tailor,
+                            remaining_ats_checks: freePlan.max_ats_checks,
+                            remaining_job_match: freePlan.max_job_match,
+                            remaining_resumes_build: freePlan.max_resumes_build,
                         });
                         const savedSub = await this.userSubscriptionRepository.save(userSub);
                         console.log(`[Users] Free plan (id=${freePlan.id}) assigned to new user ${user.id}, duration: ${freePlan.duration_days} days, start: ${savedSub.start_date.toISOString()}, expires: ${freeEndDate.toISOString()}`);

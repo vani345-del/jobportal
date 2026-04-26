@@ -7,7 +7,6 @@ import { Role } from './entities/role.entity';
 import { Subscription } from './entities/subscription.entity';
 import { UserSubscription } from './entities/user-subscription.entity';
 import { Resume } from '../profile/entities/resume.entity';
-import { SubscriptionConfiguration } from './entities/subscription-configuration.entity';
 import { Referral } from './entities/referral.entity';
 import { WorkAuthorizationType } from '../profile/entities/work-authorization-type.entity';
 import { UserWorkAuthorization } from '../profile/entities/user-work-authorization.entity';
@@ -26,7 +25,6 @@ import { EmailModule } from '../email/email.module';
       Subscription,
       UserSubscription,
       Resume,
-      SubscriptionConfiguration,
       Referral,
       WorkAuthorizationType,
       UserWorkAuthorization,

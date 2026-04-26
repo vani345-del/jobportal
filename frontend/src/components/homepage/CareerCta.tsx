@@ -6,8 +6,47 @@ import headpanda from '../../assets/homepage/headpanda.png';
 const grass = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770112922/grass_s8tbce.png";
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
+interface Plan {
+    id: number;
+    name: string;
+    price: string;
+    duration_days: number;
+    is_addon: boolean;
+    is_trial: boolean;
+    trial_duration_days?: number;
+    max_resumes_download?: number;
+    max_cover_letters_download?: number;
+    max_ats_checks?: number;
+    max_job_match?: number;
+    max_jobs_apply?: number;
+    max_jobs_tailor?: number;
+    max_resumes_build?: number;
+}
+
 async function startCheckout(planId: number, token: string) {
     const res = await fetch(`${API_URL}/api/subscriptions/create-order`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ planId }),
+    });
+    if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.message || `Server error: ${res.status}`);
+    }
+    const order = await res.json();
+
+    if (order.redirectUrl) {
+        window.location.href = order.redirectUrl;
+    } else {
+        throw new Error('No redirect URL returned from backend');
+    }
+}
+
+async function purchaseAddon(planId: number, token: string) {
+    const res = await fetch(`${API_URL}/api/subscriptions/purchase-addon`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -36,6 +75,8 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
     const compactViewportRef = useRef<HTMLDivElement | null>(null);
     const compactContentRef = useRef<HTMLDivElement | null>(null);
     const [compactScale, setCompactScale] = useState(1);
+    const [addonPlans, setAddonPlans] = useState<Plan[]>([]);
+    const [trialPlans, setTrialPlans] = useState<Plan[]>([]);
 
     useEffect(() => {
         const fetchPlan = async () => {
@@ -60,6 +101,30 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
         };
         fetchPlan();
     }, [isSignedIn, getToken]);
+
+    // TASK 18.1 & 19.1: Fetch add-on and trial plans from API
+    useEffect(() => {
+        const fetchPlans = async () => {
+            try {
+                // Fetch add-on plans
+                const addonRes = await fetch(`${API_URL}/api/subscriptions/plans?is_addon=true`);
+                if (addonRes.ok) {
+                    const addonData = await addonRes.json();
+                    setAddonPlans(addonData);
+                }
+
+                // Fetch trial plans
+                const trialRes = await fetch(`${API_URL}/api/subscriptions/plans?is_trial=true`);
+                if (trialRes.ok) {
+                    const trialData = await trialRes.json();
+                    setTrialPlans(trialData);
+                }
+            } catch (e) {
+                console.error('Failed to fetch plans:', e);
+            }
+        };
+        fetchPlans();
+    }, []);
 
     useEffect(() => {
         if (!compact) return;
@@ -120,6 +185,85 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
             const token = await getToken();
             if (!token) throw new Error('No auth token');
             await startCheckout(planId, token);
+        } catch (e: any) {
+            setLoadingPlanId(null);
+            alert(e.message);
+        }
+    };
+
+    // TASK 18.5: Handle add-on purchase flow
+    const handleAddonPurchase = async (planId: number, planName: string) => {
+        if (!isLoaded) return;
+        if (!isSignedIn) {
+            navigate('/register');
+            return;
+        }
+
+        // FRONTEND VALIDATION: Check if user has an active main plan before purchasing add-on
+        if (currentPlan) {
+            // Check if current plan is Free (subscription_id = 1) or no active paid plan
+            if (currentPlan.subscription_id === 1 || currentPlan.name?.toLowerCase() === 'free') {
+                alert('You must have an active paid subscription (Basic or Premium) to purchase add-ons. Please upgrade your plan first.');
+                navigate('/pricing');
+                return;
+            }
+        } else {
+            // No current plan found - user might not have any subscription
+            alert('You must have an active paid subscription to purchase add-ons. Please choose a plan first.');
+            navigate('/pricing');
+            return;
+        }
+
+        try {
+            setLoadingPlanId(planId);
+            const token = await getToken();
+            if (!token) throw new Error('No auth token');
+            await purchaseAddon(planId, token);
+        } catch (e: any) {
+            setLoadingPlanId(null);
+            alert(e.message);
+        }
+    };
+
+    // TASK 19.5: Handle trial subscription flow (no payment redirect)
+    const handleTrialStart = async (planId: number, planName: string) => {
+        if (!isLoaded) return;
+        if (!isSignedIn) {
+            navigate('/register');
+            return;
+        }
+
+        try {
+            setLoadingPlanId(planId);
+            const token = await getToken();
+            if (!token) throw new Error('No auth token');
+            
+            const res = await fetch(`${API_URL}/api/subscriptions/create-order`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`,
+                },
+                body: JSON.stringify({ planId }),
+            });
+            
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.message || `Server error: ${res.status}`);
+            }
+            
+            const result = await res.json();
+            
+            // For trial plans, backend returns subscription details instead of redirectUrl
+            if (result.subscription) {
+                alert(`Trial started successfully! You have ${result.subscription.trial_duration_days} days free.`);
+                window.location.href = '/dashboard';
+            } else if (result.redirectUrl) {
+                // Fallback for non-trial plans
+                window.location.href = result.redirectUrl;
+            } else {
+                throw new Error('Unexpected response from backend');
+            }
         } catch (e: any) {
             setLoadingPlanId(null);
             alert(e.message);
@@ -298,10 +442,27 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                         </div>
                         <div className="bg-[#2563EB] rounded-[16px] lg:rounded-[20px] xl:rounded-[24px] p-4 md:p-5 lg:p-6 xl:p-7 shadow-2xl flex flex-col items-center text-center w-full h-auto min-h-[370px] lg:min-h-[420px] xl:min-h-[470px] border border-[#2563EB] text-white relative overflow-hidden">
                             <h3 className="text-base lg:text-lg xl:text-xl font-bold mb-2 lg:mb-2.5 xl:mb-3 relative z-10">Basic</h3>
-                            <div className="flex items-baseline gap-1 mb-1.5 lg:mb-2 xl:mb-2.5 relative z-10">
-                                <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl font-bold">$9.99</span>
-                                <span className="text-white/70 text-[10px] md:text-xs lg:text-xs xl:text-sm">/month</span>
-                            </div>
+                            
+                            {/* TASK 19.3 & 19.4: Display trial duration and price after trial */}
+                            {trialPlans.find(t => t.name.toLowerCase().includes('basic')) ? (
+                                <>
+                                    <div className="bg-green-500 text-white text-xs lg:text-sm font-bold px-3 py-1 rounded-full mb-2 relative z-10">
+                                        {trialPlans.find(t => t.name.toLowerCase().includes('basic'))?.trial_duration_days} Days Free Trial
+                                    </div>
+                                    <div className="flex items-baseline gap-1 mb-1 relative z-10">
+                                        <span className="text-2xl md:text-3xl lg:text-4xl xl:text-4xl font-bold line-through opacity-70">$9.99</span>
+                                    </div>
+                                    <p className="text-white/90 text-xs lg:text-sm mb-2 relative z-10">Then $9.99/month</p>
+                                </>
+                            ) : (
+                                <>
+                                    <div className="flex items-baseline gap-1 mb-1.5 lg:mb-2 xl:mb-2.5 relative z-10">
+                                        <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl font-bold">$9.99</span>
+                                        <span className="text-white/70 text-[10px] md:text-xs lg:text-xs xl:text-sm">/month</span>
+                                    </div>
+                                </>
+                            )}
+                            
                             <p className="text-white/70 text-[10px] lg:text-xs xl:text-xs mb-4 lg:mb-5 xl:mb-5.5 relative z-10">Great for active job seekers</p>
                             <ul className="space-y-2 lg:space-y-2.5 xl:space-y-3 mb-4 lg:mb-5 xl:mb-6 text-left w-full pl-2 relative z-10">
                                 {['Advanced Resume Builder', 'Unlimited Job Applications', 'Unlimited ATS Checks', 'Cover Letter Generator', 'Priority Support', 'Interview Prep Tools'].map((item, i) => (
@@ -311,11 +472,20 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                     </li>
                                 ))}
                             </ul>
+                            
+                            {/* TASK 19.2: Show "Start Free Trial" button for trial plans */}
                             <button
-                                onClick={() => handleUpgrade(2, 'Basic', '9.99')}
+                                onClick={() => {
+                                    const trialPlan = trialPlans.find(t => t.name.toLowerCase().includes('basic'));
+                                    if (trialPlan) {
+                                        handleTrialStart(trialPlan.id, trialPlan.name);
+                                    } else {
+                                        handleUpgrade(2, 'Basic', '9.99');
+                                    }
+                                }}
                                 disabled={loadingPlanId !== null}
                                 className="w-full bg-[#F97316] hover:bg-orange-600 text-white font-bold py-2 lg:py-2.5 xl:py-3 rounded-lg lg:rounded-xl xl:rounded-[18px] transition-colors mt-auto shadow-lg shadow-orange-900/20 relative z-10 text-xs lg:text-sm xl:text-sm disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2">
-                                {loadingPlanId === 2 ? (
+                                {loadingPlanId === (trialPlans.find(t => t.name.toLowerCase().includes('basic'))?.id || 2) ? (
                                     <>
                                         <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
                                             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -324,7 +494,9 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                         Processing...
                                     </>
                                 ) : (
-                                    isSignedIn ? 'Upgrade Now' : 'Start Free Trial'
+                                    trialPlans.find(t => t.name.toLowerCase().includes('basic')) && !isSignedIn
+                                        ? 'Start Free Trial'
+                                        : isSignedIn ? 'Upgrade Now' : 'Start Free Trial'
                                 )}
                             </button>
                         </div>
@@ -366,6 +538,115 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
 
                 </div>
             </div>
+
+            {/* TASK 18.2: Display add-ons in separate section below main plans */}
+            {addonPlans.length > 0 && (
+                <div className="container-responsive mx-auto max-w-[1000px] lg:max-w-[1100px] xl:max-w-[1200px] relative z-20 flex flex-col items-center pb-4 lg:pb-5 xl:pb-6 mt-12">
+                    <h3 className="font-semibold tracking-[-0.01em] text-[#0F1729] text-[clamp(1rem,2.5vw,2.5rem)] leading-[1.125] mb-2 lg:mb-3 xl:mb-4 text-center">
+                        Boost Your Limits with <span className="text-[#F97316]">Add-ons</span>
+                    </h3>
+                    <p className="text-[#64748B] text-xs md:text-sm lg:text-sm xl:text-base mb-6 md:mb-8 lg:mb-10 xl:mb-12 text-center max-w-lg lg:max-w-[34rem] xl:max-w-xl px-4">
+                        Need more? Purchase add-ons to extend your limits without upgrading your plan
+                    </p>
+                    
+                    {/* Show warning if user is on Free plan */}
+                    {isSignedIn && currentPlan && (currentPlan.subscription_id === 1 || currentPlan.name?.toLowerCase() === 'free') && (
+                        <div className="w-full max-w-[900px] lg:max-w-[1000px] xl:max-w-[1100px] mb-6 bg-yellow-50 border border-yellow-300 rounded-lg p-4 text-center">
+                            <p className="text-sm font-semibold text-yellow-800 mb-2">
+                                ⚠️ Add-ons require an active paid subscription
+                            </p>
+                            <p className="text-xs text-yellow-700 mb-3">
+                                You're currently on the Free plan. Please upgrade to Basic or Premium to purchase add-ons.
+                            </p>
+                            <button
+                                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                                className="px-4 py-2 bg-yellow-600 text-white rounded-lg text-sm font-semibold hover:bg-yellow-700 transition-colors"
+                            >
+                                View Plans Above
+                            </button>
+                        </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 lg:gap-6 xl:gap-7 w-full max-w-[900px] lg:max-w-[1000px] xl:max-w-[1100px] pb-6 lg:pb-8 xl:pb-10">
+                        {addonPlans.map((addon) => (
+                            <div key={addon.id} className="bg-white rounded-[16px] lg:rounded-[20px] xl:rounded-[24px] p-4 md:p-5 lg:p-6 xl:p-7 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full h-auto min-h-[280px] border border-orange-200 relative z-10">
+                                <div className="absolute top-3 right-3 bg-orange-100 text-orange-600 text-[9px] lg:text-[10px] font-bold px-2 py-0.5 rounded-full">
+                                    ADD-ON
+                                </div>
+                                <h3 className="text-base lg:text-lg xl:text-xl font-bold text-[#0F1729] mb-2.5 lg:mb-3 xl:mb-3.5">{addon.name}</h3>
+                                <div className="flex items-baseline gap-1 lg:gap-1.25 xl:gap-1.5 mb-1.5 lg:mb-2 xl:mb-2.5">
+                                    <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl font-bold text-[#0F1729]">${addon.price}</span>
+                                    <span className="text-[#64748B] text-[10px] md:text-xs lg:text-xs xl:text-sm">/{addon.duration_days} days</span>
+                                </div>
+                                
+                                {/* TASK 18.3: Show add-on benefits */}
+                                <ul className="space-y-2 lg:space-y-2.5 xl:space-y-3 mb-4 lg:mb-5 xl:mb-6 text-left w-full pl-2">
+                                    {addon.max_resumes_download && addon.max_resumes_download > 0 && (
+                                        <li className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs text-[#334155]">
+                                            <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                            +{addon.max_resumes_download} Resume Downloads
+                                        </li>
+                                    )}
+                                    {addon.max_cover_letters_download && addon.max_cover_letters_download > 0 && (
+                                        <li className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs text-[#334155]">
+                                            <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                            +{addon.max_cover_letters_download} Cover Letters
+                                        </li>
+                                    )}
+                                    {addon.max_ats_checks && addon.max_ats_checks > 0 && (
+                                        <li className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs text-[#334155]">
+                                            <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                            +{addon.max_ats_checks} ATS Checks
+                                        </li>
+                                    )}
+                                    {addon.max_jobs_apply && addon.max_jobs_apply > 0 && (
+                                        <li className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs text-[#334155]">
+                                            <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                            +{addon.max_jobs_apply} Job Applications
+                                        </li>
+                                    )}
+                                    {addon.max_jobs_tailor && addon.max_jobs_tailor > 0 && (
+                                        <li className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs text-[#334155]">
+                                            <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                            +{addon.max_jobs_tailor} Job Tailors
+                                        </li>
+                                    )}
+                                    {addon.max_resumes_build && addon.max_resumes_build > 0 && (
+                                        <li className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs text-[#334155]">
+                                            <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                            +{addon.max_resumes_build} Resume Builds
+                                        </li>
+                                    )}
+                                    {addon.max_job_match && addon.max_job_match > 0 && (
+                                        <li className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs text-[#334155]">
+                                            <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                            +{addon.max_job_match} Job Matches
+                                        </li>
+                                    )}
+                                </ul>
+
+                                {/* TASK 18.4: Add "Purchase Add-on" button */}
+                                <button
+                                    onClick={() => handleAddonPurchase(addon.id, addon.name)}
+                                    disabled={loadingPlanId !== null}
+                                    className="w-full bg-[#F97316] hover:bg-orange-600 text-white font-bold py-2 xl:py-3 rounded-lg xl:rounded-xl transition-colors mt-auto shadow-lg shadow-orange-200 text-xs xl:text-sm disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                                    {loadingPlanId === addon.id ? (
+                                        <>
+                                            <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                            </svg>
+                                            Processing...
+                                        </>
+                                    ) : (
+                                        'Purchase Add-on'
+                                    )}
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
         </section>
     );
 }

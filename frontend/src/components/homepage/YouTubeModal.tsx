@@ -20,7 +20,7 @@ export default function YouTubeModal({ isOpen, onClose, videoId, title = 'Demo V
       document.body.style.overflow = 'unset';
       // Stop video playback by resetting iframe src
       if (iframeRef.current) {
-        iframeRef.current.src = '';
+        iframeRef.current.src = 'about:blank';
       }
     }
   }, [isOpen]);
@@ -29,7 +29,7 @@ export default function YouTubeModal({ isOpen, onClose, videoId, title = 'Demo V
     setShowModal(false);
     // Stop video immediately
     if (iframeRef.current) {
-      iframeRef.current.src = '';
+      iframeRef.current.src = 'about:blank';
     }
     setTimeout(() => onClose(), 300);
   };
@@ -74,7 +74,7 @@ export default function YouTubeModal({ isOpen, onClose, videoId, title = 'Demo V
             <iframe
               ref={iframeRef}
               className="absolute inset-0 w-full h-full"
-              src={showModal ? `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1` : ''}
+              src={showModal ? `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1` : 'about:blank'}
               title={title}
               frameBorder="0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"

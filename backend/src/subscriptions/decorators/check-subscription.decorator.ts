@@ -105,7 +105,7 @@ export class RequirePaidPlanGuard implements CanActivate {
       this.usersService,
     );
 
-    const activeSub = await this.subscriptionsService.getActiveSubscription(userId);
+    const activeSub = await this.subscriptionsService.getMainSubscription(userId);
     if (!activeSub) {
       throw new BadRequestException('No active subscription found');
     }

@@ -69,7 +69,22 @@ export class UsersController {
                 startDate: activeSubRecord.start_date,
                 endDate: activeSubRecord.end_date,
                 status: activeSubRecord.status,
-                features: activeSubRecord.subscription?.features || {},
+                limits: {
+                    max_resumes_download: activeSubRecord.max_resumes_download || 0,
+                    max_cover_letters_download: activeSubRecord.max_cover_letters_download || 0,
+                    max_jobs_apply: activeSubRecord.max_jobs_apply || 0,
+                    max_jobs_tailor: activeSubRecord.max_jobs_tailor || 0,
+                    max_ats_checks: activeSubRecord.max_ats_checks || 0,
+                    max_job_match: activeSubRecord.max_job_match || 0,
+                    max_resumes_build: activeSubRecord.max_resumes_build || 0,
+                    remaining_resumes_download: activeSubRecord.remaining_resumes_download || 0,
+                    remaining_cover_letters_download: activeSubRecord.remaining_cover_letters_download || 0,
+                    remaining_jobs_apply: activeSubRecord.remaining_jobs_apply || 0,
+                    remaining_jobs_tailor: activeSubRecord.remaining_jobs_tailor || 0,
+                    remaining_ats_checks: activeSubRecord.remaining_ats_checks || 0,
+                    remaining_job_match: activeSubRecord.remaining_job_match || 0,
+                    remaining_resumes_build: activeSubRecord.remaining_resumes_build || 0,
+                },
             } : null,
         };
     }

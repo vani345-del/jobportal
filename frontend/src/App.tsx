@@ -1,5 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { Toaster } from 'react-hot-toast'
+import { setupAxiosInterceptors } from './utils/axiosInterceptors'
+import ErrorBoundary from './components/ErrorBoundary'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import VerifyEmail from './pages/VerifyEmail'
@@ -97,6 +100,12 @@ import AddService from './pages/admin/services/AddService'
 import ActiveService from './pages/admin/services/ActiveService'
 import AdminCareers from './pages/admin/careers/AdminCareers'
 import { AdminJobApplicationsPage } from './pages/admin/careers/AdminJobApplicationsPage'
+import MasterDataIndex from './pages/admin/master-data/MasterDataIndex'
+import DegreesPage from './pages/admin/master-data/degrees'
+import FieldsOfStudyPage from './pages/admin/master-data/fields-of-study'
+import IndustriesPage from './pages/admin/master-data/industries'
+import JobRolesPage from './pages/admin/master-data/job-roles'
+import SkillsPage from './pages/admin/master-data/skills'
 
 // Consultant pages
 import ConsultantDashboard from './pages/consultant/dashboard/ConsultantDashboard'
@@ -207,15 +216,58 @@ function RouteScrollToTop() {
 }
 
 export default function App() {
+  // Setup axios interceptors on app initialization
+  useEffect(() => {
+    setupAxiosInterceptors();
+  }, []);
+
   return (
-    <BrowserRouter>
-      <RouteScrollToTop />
-      <ReferralTracker />
-      <SSOProvider>
-        <UserSync />
-        <ToastProvider>
-          <OnboardingProvider>
-            <SubscriptionProvider>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <RouteScrollToTop />
+        <ReferralTracker />
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            duration: 4000,
+            success: {
+              style: {
+                background: '#10B981',
+                color: '#fff',
+              },
+              iconTheme: {
+                primary: '#fff',
+                secondary: '#10B981',
+              },
+            },
+            error: {
+              style: {
+                background: '#EF4444',
+                color: '#fff',
+              },
+              iconTheme: {
+                primary: '#fff',
+                secondary: '#EF4444',
+              },
+            },
+            // Warning toasts (yellow, 4s auto-dismiss)
+            custom: {
+              style: {
+                background: '#F59E0B',
+                color: '#fff',
+              },
+              iconTheme: {
+                primary: '#fff',
+                secondary: '#F59E0B',
+              },
+            },
+          }}
+        />
+        <SSOProvider>
+          <UserSync />
+          <ToastProvider>
+            <OnboardingProvider>
+              <SubscriptionProvider>
               <Routes>
               {/* Dashboard & Onboarding Routes - ALL PROTECTED */}
               <Route path="/" element={<HomeLandingPage />} />
@@ -299,6 +351,12 @@ export default function App() {
               <Route path="/admin/meetings" element={<ProtectedRoute><AdminGuard><AdminMeetings /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/careers" element={<ProtectedRoute><AdminGuard><AdminCareers /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/careers/:jobId/applications" element={<ProtectedRoute><AdminGuard><AdminJobApplicationsPage /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/master-data" element={<ProtectedRoute><AdminGuard><MasterDataIndex /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/master-data/degrees" element={<ProtectedRoute><AdminGuard><DegreesPage /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/master-data/fields-of-study" element={<ProtectedRoute><AdminGuard><FieldsOfStudyPage /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/master-data/industries" element={<ProtectedRoute><AdminGuard><IndustriesPage /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/master-data/job-roles" element={<ProtectedRoute><AdminGuard><JobRolesPage /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/master-data/skills" element={<ProtectedRoute><AdminGuard><SkillsPage /></AdminGuard></ProtectedRoute>} />
 
               {/* Consultant Routes — Protected with ConsultantGuard (APPROVED role only) */}
               <Route path="/consultant/profile/dashboard" element={<ProtectedRoute><ConsultantGuard><ConsultantDashboard /></ConsultantGuard></ProtectedRoute>} />
@@ -431,6 +489,7 @@ export default function App() {
 
       </SSOProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   )
 }
 

@@ -8,6 +8,7 @@ import CareerDocsSection from './components/CareerDocsSection';
 import JobsSection from './components/JobsSection';
 import CompaniesSection from './components/CompaniesSection';
 import BlogsSection from './components/BlogsSection';
+import TrialBanner from '../../../components/subscription/TrialBanner';
 
 export default function Dashboard() {
     return (
@@ -17,6 +18,7 @@ export default function Dashboard() {
             <main className="max-w-[1400px] xl:max-w-[1800px] mx-auto px-4 lg:px-8 py-6 md:py-8 space-y-8 md:space-y-10">
                 <ConsultantStatusBanner />
                 <SelfMarketingStatusBanner />
+                <TrialBanner />
                 <WelcomeBanner />
                 <Timeline />
                 <ToolsGrid />

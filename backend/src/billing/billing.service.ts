@@ -14,7 +14,7 @@ export class BillingService {
 
     async getCurrentPlan(userId: number) {
         console.log(`[BillingService] Getting current plan for user ${userId}`);
-        const activeSub = await this.subscriptionsService.getActiveSubscription(userId);
+        const activeSub = await this.subscriptionsService.getMainSubscription(userId);
         console.log(`[BillingService] Active subscription:`, activeSub);
 
         if (!activeSub) {
@@ -45,7 +45,7 @@ export class BillingService {
 
     async getUsage(userId: number) {
         // For now, let's aggregate some basic usage stats
-        const activeSub = await this.subscriptionsService.getActiveSubscription(userId);
+        const activeSub = await this.subscriptionsService.getMainSubscription(userId);
         if (!activeSub) return null;
 
         const config = await this.subscriptionsService.canPerformAction(userId, 'resume'); // Just to get config? No, SubscriptionsService needs a helper to get usage

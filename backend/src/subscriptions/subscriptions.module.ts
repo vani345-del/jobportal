@@ -2,12 +2,12 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SubscriptionsController } from './subscriptions.controller';
 import { SubscriptionsService } from './subscriptions.service';
+import { TrialExpirationService } from './trial-expiration.service';
 import { Subscription } from '../users/entities/subscription.entity';
 import { UserSubscription } from '../users/entities/user-subscription.entity';
 import { User } from '../users/entities/user.entity';
 import { UsersModule } from '../users/users.module';
 import { ConfigKey } from '../config/entities/config-key.entity';
-import { SubscriptionConfiguration } from '../users/entities/subscription-configuration.entity';
 import { Resume } from '../profile/entities/resume.entity';
 import { AtsRun } from '../profile/entities/ats-run.entity';
 import { CoverLetter } from '../cover-letters/entities/cover-letter.entity';
@@ -30,7 +30,6 @@ import { EmailModule } from '../email/email.module';
       UserSubscription,
       User,
       ConfigKey,
-      SubscriptionConfiguration,
       Resume,
       AtsRun,
       CoverLetter,
@@ -44,7 +43,14 @@ import { EmailModule } from '../email/email.module';
     EmailModule,
   ],
   controllers: [SubscriptionsController],
-  providers: [SubscriptionsService, PaypalService, StripeService, RazorpayService, PaymentGatewayFactory],
+  providers: [
+    SubscriptionsService, 
+    TrialExpirationService, 
+    PaypalService, 
+    StripeService, 
+    RazorpayService, 
+    PaymentGatewayFactory
+  ],
   exports: [SubscriptionsService, PaymentGatewayFactory]
 })
 export class SubscriptionsModule { }

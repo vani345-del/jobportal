@@ -178,6 +178,19 @@ textarea:disabled,
     animation: swing 3s ease-in-out infinite;
 }
 
+@keyframes shimmer {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+.animate-shimmer {
+    animation: shimmer 2s infinite;
+}
+
 /* Home ATS section screen-fit responsive tuning across all breakpoints. */
 .ats-home-compact .ats-home-title {
     font-size: clamp(1.45rem, 4.1vw, 2.55rem) !important;

@@ -12,9 +12,26 @@ export class SubscriptionsController {
         private readonly usersService: UsersService
     ) { }
 
+    /**
+     * TASK 15: Get all plans with optional filtering
+     * Query params: is_addon (boolean), is_trial (boolean)
+     */
     @Get('plans')
-    async getPlans() {
-        return this.subscriptionsService.getPlans();
+    async getPlans(
+        @Query('is_addon') isAddon?: string,
+        @Query('is_trial') isTrial?: string
+    ) {
+        const filters: { is_addon?: boolean; is_trial?: boolean } = {};
+        
+        if (isAddon !== undefined) {
+            filters.is_addon = isAddon === 'true';
+        }
+        
+        if (isTrial !== undefined) {
+            filters.is_trial = isTrial === 'true';
+        }
+        
+        return this.subscriptionsService.getPlans(filters);
     }
 
     @Get('check-restriction')
@@ -77,6 +94,27 @@ export class SubscriptionsController {
         return this.subscriptionsService.createOrder(user.id, body.planId, origin);
     }
 
+    /**
+     * TASK 11: Add-on purchase endpoint
+     * Allows users to purchase add-on plans on top of their existing subscription
+     */
+    @UseGuards(ClerkAuthGuard)
+    @Post('purchase-addon')
+    async purchaseAddon(@Req() req: any, @Body() body: CreateOrderDto) {
+        console.log('[SubscriptionsController] purchase-addon request:', { body, user: req.user.sub });
+        const user = await this.usersService.findByClerkId(req.user.sub);
+        if (!user) throw new UnauthorizedException('User not found');
+        
+        // TASK 11.2: Accept userId, planId, origin parameters
+        const origin = req.headers.origin;
+        
+        // TASK 11.4: Call createOrder() with add-on plan (validation happens in service)
+        console.log('[SubscriptionsController] purchasing add-on for user:', user.id, 'plan:', body.planId);
+        
+        // TASK 11.5: Return orderId, redirectUrl, amount, currency
+        return this.subscriptionsService.createOrder(user.id, body.planId, origin);
+    }
+
     @UseGuards(ClerkAuthGuard)
     @Post('verify-payment')
     async verifyPayment(@Req() req: any, @Body() body: { planId: number, paymentDetails: any }) {
@@ -98,7 +136,7 @@ export class SubscriptionsController {
     async getUsageStats(@Req() req: any): Promise<UsageStatsDto | null> {
         const user = await this.usersService.findByClerkId(req.user.sub);
         if (!user) throw new UnauthorizedException('User not found');
-        return this.subscriptionsService.getUsageStatsWithTrial(user.id);
+        return this.subscriptionsService.getUsageStats(user.id);
     }
 
     @Post('extend-trial')
@@ -110,5 +148,22 @@ export class SubscriptionsController {
         const user = await this.usersService.findByClerkId(req.user.sub);
         if (!user) throw new UnauthorizedException('User not found');
         return this.subscriptionsService.extendTrial(user.id, body.additionalDays);
+    }
+
+    /**
+     * TASK 16: Trial upgrade endpoint
+     * Allow users on trial to upgrade to paid plan early
+     */
+    @UseGuards(ClerkAuthGuard)
+    @Post('upgrade-from-trial')
+    async upgradeFromTrial(@Req() req: any, @Body() body: CreateOrderDto) {
+        console.log('[SubscriptionsController] upgrade-from-trial request:', { body, user: req.user.sub });
+        const user = await this.usersService.findByClerkId(req.user.sub);
+        if (!user) throw new UnauthorizedException('User not found');
+        
+        const origin = req.headers.origin;
+        console.log('[SubscriptionsController] upgrading from trial for user:', user.id, 'plan:', body.planId);
+        
+        return this.subscriptionsService.upgradeFromTrial(user.id, body.planId, origin);
     }
 }

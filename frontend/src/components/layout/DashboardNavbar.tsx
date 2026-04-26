@@ -36,6 +36,8 @@ import {
     UserCheck,
     Rocket,
     TrendingUp,
+    Database,
+    GraduationCap,
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
@@ -58,9 +60,11 @@ export default function DashboardNavbar() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isCareerHubOpen, setIsCareerHubOpen] = useState(false);
     const [isResourcesOpen, setIsResourcesOpen] = useState(false);
+    const [isMasterDataOpen, setIsMasterDataOpen] = useState(false);
     const careerHubRef = useRef<HTMLDivElement>(null);
     const resourcesRef = useRef<HTMLDivElement>(null);
     const profileRef = useRef<HTMLDivElement>(null);
+    const masterDataRef = useRef<HTMLDivElement>(null);
     const location = useLocation();
     const navigate = useNavigate();
     const { signOut } = useAuth();
@@ -129,6 +133,9 @@ export default function DashboardNavbar() {
             if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
                 setIsProfileOpen(false);
             }
+            if (masterDataRef.current && !masterDataRef.current.contains(e.target as Node)) {
+                setIsMasterDataOpen(false);
+            }
         };
         document.addEventListener('mousedown', handleClickOutside);
         return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -170,6 +177,14 @@ export default function DashboardNavbar() {
     const visibleCareerHubItems = filterDelegatedNavItems(careerHubItems);
     const visibleProfileMenuItems = filterDelegatedNavItems(profileMenuItems);
 
+    const masterDataItems = [
+        { label: 'Degrees', path: '/admin/master-data/degrees', icon: GraduationCap },
+        { label: 'Fields of Study', path: '/admin/master-data/fields-of-study', icon: BookOpen },
+        { label: 'Industries', path: '/admin/master-data/industries', icon: Building2 },
+        { label: 'Job Roles', path: '/admin/master-data/job-roles', icon: Briefcase },
+        { label: 'Skills', path: '/admin/master-data/skills', icon: Code2 },
+    ];
+
     const isCareerHubPathActive = (path: string) => {
         if (path === '/jobmatch') {
             return (
@@ -183,6 +198,10 @@ export default function DashboardNavbar() {
 
     const isCareerHubActive = visibleCareerHubItems.some((item) =>
         isCareerHubPathActive(item.path),
+    );
+
+    const isMasterDataActive = masterDataItems.some((item) =>
+        isActive(item.path),
     );
 
     const authorNavItems = [
@@ -323,6 +342,49 @@ export default function DashboardNavbar() {
                                     </Link>
                                 );
                             })}
+
+                            {/* Master Data dropdown — only on admin routes */}
+                            {isAdminRoute && (
+                                <div ref={masterDataRef} className="relative flex items-center h-full">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsMasterDataOpen((prev) => !prev)}
+                                        className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
+                                ${isMasterDataActive ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
+                                    >
+                                        <div className="flex items-center gap-0.5 mb-1">
+                                            <Database size={18} strokeWidth={isMasterDataActive ? 2.5 : 2}
+                                                className={`transition-transform group-hover:scale-110 ${isMasterDataActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                            />
+                                            <ChevronDown size={12}
+                                                className={`transition-transform ${isMasterDataOpen ? 'rotate-180' : ''} ${isMasterDataActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                            />
+                                        </div>
+                                        <span className={`text-[10px] font-medium whitespace-nowrap ${isMasterDataActive ? 'font-bold' : ''}`}>
+                                            Master Data
+                                        </span>
+                                    </button>
+
+                                    {isMasterDataOpen && (
+                                        <div className="absolute left-0 top-[calc(100%+1px)] w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
+                                            {masterDataItems.map((item) => {
+                                                const Icon = item.icon;
+                                                return (
+                                                    <Link
+                                                        key={item.path}
+                                                        to={item.path}
+                                                        onClick={() => setIsMasterDataOpen(false)}
+                                                        className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-gray-700 hover:bg-gray-50"
+                                                    >
+                                                        <Icon className="w-4 h-4 text-gray-600" />
+                                                        {item.label}
+                                                    </Link>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
 
                             {/* Career Hub dropdown — only on job-seeker routes */}
                             {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && visibleCareerHubItems.length > 0 && (
@@ -819,6 +881,27 @@ export default function DashboardNavbar() {
                                             className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
                                     ${isActive(item.path) ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
                                         >
+                                            {item.label}
+                                        </Link>
+                                    ))}
+                                </div>
+                            )}
+
+                            {/* Master Data section in mobile menu — only on admin routes */}
+                            {isAdminRoute && (
+                                <div className="mt-2 border-t border-gray-100 pt-3">
+                                    <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
+                                        Master Data
+                                    </div>
+                                    {masterDataItems.map((item) => (
+                                        <Link
+                                            key={item.path}
+                                            to={item.path}
+                                            onClick={() => setIsMenuOpen(false)}
+                                            className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
+                                ${isActive(item.path) ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                                        >
+                                            <item.icon size={20} />
                                             {item.label}
                                         </Link>
                                     ))}

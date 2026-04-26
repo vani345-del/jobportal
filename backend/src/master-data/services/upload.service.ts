@@ -1,0 +1,1076 @@
+import { Injectable, BadRequestException, Logger, OnModuleDestroy } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, ILike } from 'typeorm';
+import { randomUUID } from 'crypto';
+import { TableName, MasterDataService } from './master-data.service';
+import {
+  RowError,
+  RowWarning,
+  PreviewRow,
+  ValidationResult,
+  InsertResult,
+} from '../interfaces';
+import {
+  Degree,
+  FieldOfStudy,
+  Industry,
+  JobRole,
+  Skill,
+} from '../entities';
+
+/**
+ * Parsed row interface from CSV/Excel
+ */
+export interface ParsedRow {
+  name?: string;
+  slug?: string;
+  description?: string;
+  degree_name?: string;
+  industry_name?: string;
+  category?: string;
+}
+
+/**
+ * Validated row interface (after server validation)
+ */
+export interface ValidatedRow {
+  row: number;
+  name: string;
+  slug: string;
+  description: string | null;
+  degree_id?: number;
+  industry_id?: number;
+  category?: string;
+}
+
+/**
+ * Session data interface
+ */
+interface SessionData {
+  validatedRows: ValidatedRow[];
+  tableName: TableName;
+  timestamp: Date;
+  expiresAt: Date;
+}
+
+/**
+ * UploadService
+ *
+ * Service for handling bulk CSV/Excel upload operations including:
+ * - File parsing (CSV and Excel)
+ * - Client-side validation (column headers, row data)
+ * - Server-side validation (slug uniqueness, parent resolution)
+ * - Session management for validated data
+ * - Batch insert with transactions
+ *
+ * @requirements 9.6-9.14, 10.1-10.15, 11.1-11.13
+ */
+@Injectable()
+export class UploadService implements OnModuleDestroy {
+  private readonly logger = new Logger(UploadService.name);
+  
+  /**
+   * In-memory session storage
+   * Key: session token (UUID v4)
+   * Value: session data with validated rows and expiration
+   * 
+   * Note: For production with multiple instances, replace with Redis
+   */
+  private readonly sessionStore = new Map<string, SessionData>();
+  
+  /**
+   * Session TTL in seconds (10 minutes)
+   */
+  private readonly SESSION_TTL = 600;
+
+  /**
+   * Interval ID for session cleanup
+   * Stored so it can be cleared on module destroy
+   */
+  private cleanupIntervalId?: NodeJS.Timeout;
+
+  constructor(
+    @InjectRepository(Degree)
+    private readonly degreeRepo: Repository<Degree>,
+    @InjectRepository(FieldOfStudy)
+    private readonly fieldOfStudyRepo: Repository<FieldOfStudy>,
+    @InjectRepository(Industry)
+    private readonly industryRepo: Repository<Industry>,
+    @InjectRepository(JobRole)
+    private readonly jobRoleRepo: Repository<JobRole>,
+    @InjectRepository(Skill)
+    private readonly skillRepo: Repository<Skill>,
+    private readonly masterDataService: MasterDataService,
+  ) {
+    // Start cleanup interval for expired sessions (every 5 minutes)
+    this.startSessionCleanup();
+  }
+
+  /**
+   * Inject AuditLogService for logging bulk insert operations
+   * Using setter injection to avoid circular dependency issues
+   */
+  private auditLogService?: any;
+
+  /**
+   * Get required columns for a table
+   */
+  private getRequiredColumns(table: TableName): string[] {
+    const baseColumns = ['name'];
+
+    if (table === 'fields-of-study') {
+      return [...baseColumns, 'degree_name'];
+    }
+
+    if (table === 'job-roles') {
+      return [...baseColumns, 'industry_name'];
+    }
+
+    return baseColumns;
+  }
+
+  /**
+   * Get all expected columns for a table (required + optional)
+   */
+  private getExpectedColumns(table: TableName): string[] {
+    const columns = ['name', 'slug', 'description'];
+
+    if (table === 'fields-of-study') {
+      columns.push('degree_name');
+    } else if (table === 'job-roles') {
+      columns.push('industry_name');
+    } else if (table === 'skills') {
+      columns.push('category');
+    }
+
+    return columns;
+  }
+
+  /**
+   * Validate column headers
+   *
+   * Checks that all required columns are present in the file.
+   * Returns array of missing column names.
+   *
+   * @param headers - Array of column headers from file
+   * @param table - Table name
+   * @returns Array of missing required column names
+   *
+   * @requirements 9.6, 9.7
+   */
+  validateColumnHeaders(headers: string[], table: TableName): string[] {
+    const requiredColumns = this.getRequiredColumns(table);
+    const normalizedHeaders = headers.map((h) =>
+      h.toLowerCase().trim(),
+    );
+
+    const missingColumns: string[] = [];
+
+    for (const required of requiredColumns) {
+      if (!normalizedHeaders.includes(required.toLowerCase())) {
+        missingColumns.push(required);
+      }
+    }
+
+    return missingColumns;
+  }
+
+  /**
+   * Get unknown columns (columns not in expected list)
+   *
+   * @param headers - Array of column headers from file
+   * @param table - Table name
+   * @returns Array of unknown column names
+   *
+   * @requirements 9.8
+   */
+  getUnknownColumns(headers: string[], table: TableName): string[] {
+    const expectedColumns = this.getExpectedColumns(table);
+    const normalizedHeaders = headers.map((h) =>
+      h.toLowerCase().trim(),
+    );
+    const normalizedExpected = expectedColumns.map((c) => c.toLowerCase());
+
+    return headers.filter(
+      (header, index) =>
+        !normalizedExpected.includes(normalizedHeaders[index]),
+    );
+  }
+
+  /**
+   * Validate individual row data
+   *
+   * Performs client-side validation on a single row:
+   * - Name is required and within length limits
+   * - Slug format is valid (if provided)
+   * - Description length is within limits
+   *
+   * @param row - Parsed row data
+   * @param rowNumber - Row number (1-indexed)
+   * @param table - Table name
+   * @returns Array of validation errors for this row
+   *
+   * @requirements 9.9
+   */
+  validateRow(
+    row: ParsedRow,
+    rowNumber: number,
+    table: TableName,
+  ): RowError[] {
+    const errors: RowError[] = [];
+
+    // Validate name (required, 2-200 characters)
+    if (!row.name || row.name.trim() === '') {
+      errors.push({
+        row: rowNumber,
+        field: 'name',
+        value: row.name || '',
+        error: 'Name is required',
+      });
+    } else if (row.name.length < 2) {
+      errors.push({
+        row: rowNumber,
+        field: 'name',
+        value: row.name,
+        error: 'Name must be at least 2 characters',
+      });
+    } else if (row.name.length > 200) {
+      errors.push({
+        row: rowNumber,
+        field: 'name',
+        value: row.name,
+        error: 'Name exceeds 200 characters',
+      });
+    }
+
+    // Validate slug format (if provided)
+    if (row.slug && row.slug.trim() !== '') {
+      const slugPattern = /^[a-z0-9-]+$/;
+      const normalizedSlug = row.slug.toLowerCase().trim();
+
+      if (!slugPattern.test(normalizedSlug)) {
+        errors.push({
+          row: rowNumber,
+          field: 'slug',
+          value: row.slug,
+          error:
+            'Invalid slug format. Must contain only lowercase letters, numbers, and hyphens',
+        });
+      }
+
+      if (normalizedSlug.length > 100) {
+        errors.push({
+          row: rowNumber,
+          field: 'slug',
+          value: row.slug,
+          error: 'Slug exceeds 100 characters',
+        });
+      }
+    }
+
+    // Validate description length (if provided)
+    if (row.description && row.description.length > 500) {
+      errors.push({
+        row: rowNumber,
+        field: 'description',
+        value: row.description,
+        error: 'Description exceeds 500 characters',
+      });
+    }
+
+    // Validate parent field for child tables
+    if (table === 'fields-of-study') {
+      if (!row.degree_name || row.degree_name.trim() === '') {
+        errors.push({
+          row: rowNumber,
+          field: 'degree_name',
+          value: row.degree_name || '',
+          error: 'Degree name is required',
+        });
+      }
+    }
+
+    if (table === 'job-roles') {
+      if (!row.industry_name || row.industry_name.trim() === '') {
+        errors.push({
+          row: rowNumber,
+          field: 'industry_name',
+          value: row.industry_name || '',
+          error: 'Industry name is required',
+        });
+      }
+    }
+
+    return errors;
+  }
+
+  /**
+   * Detect duplicate slugs within the file
+   *
+   * Checks for duplicate slugs across all rows in the file.
+   * Auto-generates slugs for empty slug fields before checking.
+   *
+   * @param rows - Array of parsed rows
+   * @returns Array of errors for duplicate slugs
+   *
+   * @requirements 9.9
+   */
+  detectDuplicateSlugs(rows: ParsedRow[]): RowError[] {
+    const errors: RowError[] = [];
+    const slugMap = new Map<string, number[]>(); // slug -> array of row numbers
+
+    // Build slug map
+    rows.forEach((row, index) => {
+      const rowNumber = index + 1;
+
+      // Generate slug if not provided
+      let slug = row.slug?.toLowerCase().trim();
+      if (!slug && row.name) {
+        slug = this.generateSlug(row.name);
+      }
+
+      if (slug) {
+        if (!slugMap.has(slug)) {
+          slugMap.set(slug, []);
+        }
+        slugMap.get(slug)!.push(rowNumber);
+      }
+    });
+
+    // Find duplicates
+    slugMap.forEach((rowNumbers, slug) => {
+      if (rowNumbers.length > 1) {
+        // Mark all occurrences after the first as errors
+        for (let i = 1; i < rowNumbers.length; i++) {
+          const rowNumber = rowNumbers[i];
+          const row = rows[rowNumber - 1];
+
+          errors.push({
+            row: rowNumber,
+            field: 'slug',
+            value: slug,
+            error: `Duplicate slug in file (first occurrence at row ${rowNumbers[0]})`,
+          });
+        }
+      }
+    });
+
+    return errors;
+  }
+
+  /**
+   * Generate slug from name
+   *
+   * Converts name to URL-safe slug format:
+   * - Lowercase
+   * - Spaces replaced with hyphens
+   * - Only alphanumeric and hyphens
+   * - No leading/trailing hyphens
+   *
+   * @param name - Name to generate slug from
+   * @returns Generated slug
+   *
+   * @requirements 16.7
+   */
+  private generateSlug(name: string): string {
+    return name
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9-]/g, '')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+  }
+
+  /**
+   * Validate all rows in the file (client-side validation)
+   *
+   * Performs comprehensive client-side validation:
+   * 1. Validates each row individually
+   * 2. Detects duplicate slugs within the file
+   * 3. Returns all validation errors
+   *
+   * @param rows - Array of parsed rows
+   * @param table - Table name
+   * @returns Array of all validation errors
+   *
+   * @requirements 9.6-9.14
+   */
+  validateRows(rows: ParsedRow[], table: TableName): RowError[] {
+    const errors: RowError[] = [];
+
+    // Validate each row individually
+    rows.forEach((row, index) => {
+      const rowNumber = index + 1;
+      const rowErrors = this.validateRow(row, rowNumber, table);
+      errors.push(...rowErrors);
+    });
+
+    // Detect duplicate slugs within the file
+    const duplicateErrors = this.detectDuplicateSlugs(rows);
+    errors.push(...duplicateErrors);
+
+    return errors;
+  }
+
+  /**
+   * Validate file row count
+   *
+   * @param rowCount - Number of rows in file
+   * @returns Error message if row count exceeds limit, null otherwise
+   *
+   * @requirements 9.10
+   */
+  validateRowCount(rowCount: number): string | null {
+    const MAX_ROWS = 5000;
+
+    if (rowCount > MAX_ROWS) {
+      return `File has ${rowCount} rows. Maximum allowed per upload is ${MAX_ROWS}. Please split the file.`;
+    }
+
+    return null;
+  }
+
+  // ============================================================================
+  // Server-Side Validation (Task 6.3)
+  // ============================================================================
+
+  /**
+   * Get the appropriate repository for a table name
+   */
+  private getRepository(table: TableName): Repository<any> {
+    switch (table) {
+      case 'degrees':
+        return this.degreeRepo;
+      case 'fields-of-study':
+        return this.fieldOfStudyRepo;
+      case 'industries':
+        return this.industryRepo;
+      case 'job-roles':
+        return this.jobRoleRepo;
+      case 'skills':
+        return this.skillRepo;
+      default:
+        throw new BadRequestException(`Invalid table name: ${table}`);
+    }
+  }
+
+  /**
+   * Server-side validation with database checks
+   *
+   * Performs comprehensive server-side validation:
+   * 1. Auto-generates slugs for empty slug fields
+   * 2. Checks slug uniqueness against database
+   * 3. Resolves parent names to IDs for child tables
+   * 4. Detects name duplicates (warnings, not errors)
+   *
+   * @param table - Table name
+   * @param rows - Array of parsed rows (already passed client validation)
+   * @returns Validation result with errors, warnings, and preview
+   *
+   * @requirements 10.1-10.15
+   */
+  async validateRowsServer(
+    table: TableName,
+    rows: ParsedRow[],
+  ): Promise<{
+    errors: RowError[];
+    warnings: RowWarning[];
+    validatedRows: ValidatedRow[];
+  }> {
+    const errors: RowError[] = [];
+    const warnings: RowWarning[] = [];
+    const validatedRows: ValidatedRow[] = [];
+
+    // Process each row
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const rowNumber = i + 1;
+      let hasError = false;
+
+      // Skip rows without name (should have been caught by client validation)
+      if (!row.name || row.name.trim() === '') {
+        continue;
+      }
+
+      // 1. Auto-generate slug if empty
+      let slug = row.slug?.toLowerCase().trim();
+      if (!slug) {
+        slug = this.generateSlug(row.name);
+      }
+
+      // 2. Check slug uniqueness against database
+      const slugUnique = await this.masterDataService.isSlugUnique(table, slug);
+      if (!slugUnique) {
+        errors.push({
+          row: rowNumber,
+          field: 'slug',
+          value: slug,
+          error: 'Slug already exists in database',
+        });
+        hasError = true;
+      }
+
+      // 3. Resolve parent names to IDs for child tables
+      let parentId: number | null | undefined;
+      if (table === 'fields-of-study' && row.degree_name) {
+        parentId = await this.resolveParentId('degrees', row.degree_name);
+        if (parentId === null) {
+          errors.push({
+            row: rowNumber,
+            field: 'degree_name',
+            value: row.degree_name,
+            error: `Degree '${row.degree_name}' not found in system`,
+          });
+          hasError = true;
+        }
+      } else if (table === 'job-roles' && row.industry_name) {
+        parentId = await this.resolveParentId('industries', row.industry_name);
+        if (parentId === null) {
+          errors.push({
+            row: rowNumber,
+            field: 'industry_name',
+            value: row.industry_name,
+            error: `Industry '${row.industry_name}' not found in system`,
+          });
+          hasError = true;
+        }
+      }
+
+      // 4. Check for name duplicates in database (warning, not error)
+      const nameExists = await this.checkNameExists(table, row.name);
+      if (nameExists) {
+        warnings.push({
+          row: rowNumber,
+          field: 'name',
+          value: row.name,
+          warning: 'Name already exists — will create duplicate',
+        });
+      }
+
+      // If no errors, add to validated rows
+      if (!hasError) {
+        const validatedRow: ValidatedRow = {
+          row: rowNumber,
+          name: row.name.trim(),
+          slug,
+          description: row.description?.trim() || null,
+        };
+
+        // Add parent ID for child tables
+        if (table === 'fields-of-study' && parentId !== undefined && parentId !== null) {
+          validatedRow.degree_id = parentId;
+        } else if (table === 'job-roles' && parentId !== undefined && parentId !== null) {
+          validatedRow.industry_id = parentId;
+        }
+
+        // Add category for skills table
+        if (table === 'skills' && row.category) {
+          validatedRow.category = row.category.trim();
+        }
+
+        validatedRows.push(validatedRow);
+      }
+    }
+
+    return { errors, warnings, validatedRows };
+  }
+
+  /**
+   * Resolve parent name to ID
+   *
+   * Looks up parent record by name (case-insensitive) and returns its ID.
+   *
+   * @param parentTable - Parent table name ('degrees' or 'industries')
+   * @param parentName - Parent name to resolve
+   * @returns Parent ID or null if not found
+   *
+   * @requirements 10.5, 10.6
+   */
+  private async resolveParentId(
+    parentTable: 'degrees' | 'industries',
+    parentName: string,
+  ): Promise<number | null> {
+    return this.masterDataService.resolveParentId(parentTable, parentName);
+  }
+
+  /**
+   * Check if a name already exists in the database
+   *
+   * Used to generate warnings for duplicate names (not errors).
+   *
+   * @param table - Table name
+   * @param name - Name to check
+   * @returns True if name exists, false otherwise
+   *
+   * @requirements 10.7
+   */
+  private async checkNameExists(
+    table: TableName,
+    name: string,
+  ): Promise<boolean> {
+    const repository = this.getRepository(table);
+
+    const count = await repository.count({
+      where: { name: ILike(name.trim()) },
+    });
+
+    return count > 0;
+  }
+
+  // ============================================================================
+  // Session Management (Task 6.4)
+  // ============================================================================
+
+  /**
+   * Generate cryptographically secure session token
+   *
+   * Uses Node.js crypto.randomUUID() to generate a UUID v4 token.
+   *
+   * @returns Session token (UUID v4)
+   *
+   * @requirements 10.15, 11.3
+   */
+  generateSessionToken(): string {
+    return randomUUID();
+  }
+
+  /**
+   * Store validated data in session cache
+   *
+   * Stores validated rows with a 10-minute TTL. The session can be retrieved
+   * later using the session token for batch insert confirmation.
+   *
+   * @param sessionToken - Unique session identifier (UUID v4)
+   * @param validatedRows - Array of validated rows ready for insertion
+   * @param tableName - Table name for the upload
+   *
+   * @requirements 10.15, 11.3
+   */
+  async storeSession(
+    sessionToken: string,
+    validatedRows: ValidatedRow[],
+    tableName: TableName,
+  ): Promise<void> {
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + this.SESSION_TTL * 1000);
+
+    const sessionData: SessionData = {
+      validatedRows,
+      tableName,
+      timestamp: now,
+      expiresAt,
+    };
+
+    this.sessionStore.set(sessionToken, sessionData);
+
+    this.logger.log(
+      `Session stored: ${sessionToken} (${validatedRows.length} rows, expires at ${expiresAt.toISOString()})`,
+    );
+  }
+
+  /**
+   * Retrieve validated data from session cache
+   *
+   * Retrieves validated rows using the session token. Returns null if the
+   * session is expired or doesn't exist.
+   *
+   * @param sessionToken - Unique session identifier
+   * @returns Validated rows or null if session expired/not found
+   *
+   * @requirements 11.2, 11.3
+   */
+  async getSession(sessionToken: string): Promise<ValidatedRow[] | null> {
+    const sessionData = this.sessionStore.get(sessionToken);
+
+    if (!sessionData) {
+      this.logger.warn(`Session not found: ${sessionToken}`);
+      return null;
+    }
+
+    // Check if session is expired
+    const now = new Date();
+    if (now > sessionData.expiresAt) {
+      this.logger.warn(
+        `Session expired: ${sessionToken} (expired at ${sessionData.expiresAt.toISOString()})`,
+      );
+      // Clean up expired session
+      this.sessionStore.delete(sessionToken);
+      return null;
+    }
+
+    this.logger.log(
+      `Session retrieved: ${sessionToken} (${sessionData.validatedRows.length} rows)`,
+    );
+
+    return sessionData.validatedRows;
+  }
+
+  /**
+   * Delete session data from cache
+   *
+   * Removes session data after successful batch insert or when explicitly
+   * cleaning up.
+   *
+   * @param sessionToken - Unique session identifier
+   *
+   * @requirements 11.11
+   */
+  async deleteSession(sessionToken: string): Promise<void> {
+    const deleted = this.sessionStore.delete(sessionToken);
+
+    if (deleted) {
+      this.logger.log(`Session deleted: ${sessionToken}`);
+    } else {
+      this.logger.warn(`Session not found for deletion: ${sessionToken}`);
+    }
+  }
+
+  /**
+   * Start automatic cleanup of expired sessions
+   *
+   * Runs every 5 minutes to remove expired sessions from memory.
+   * This prevents memory leaks from abandoned upload sessions.
+   *
+   * @private
+   */
+  private startSessionCleanup(): void {
+    const CLEANUP_INTERVAL = 5 * 60 * 1000; // 5 minutes
+
+    this.cleanupIntervalId = setInterval(() => {
+      const now = new Date();
+      let cleanedCount = 0;
+
+      for (const [token, sessionData] of this.sessionStore.entries()) {
+        if (now > sessionData.expiresAt) {
+          this.sessionStore.delete(token);
+          cleanedCount++;
+        }
+      }
+
+      if (cleanedCount > 0) {
+        this.logger.log(`Cleaned up ${cleanedCount} expired sessions`);
+      }
+    }, CLEANUP_INTERVAL);
+
+    this.logger.log('Session cleanup interval started (every 5 minutes)');
+  }
+
+  /**
+   * Lifecycle hook: cleanup on module destroy
+   *
+   * Clears the session cleanup interval to prevent Jest from hanging
+   * and to properly clean up resources when the module is destroyed.
+   */
+  onModuleDestroy(): void {
+    if (this.cleanupIntervalId) {
+      clearInterval(this.cleanupIntervalId);
+      this.logger.log('Session cleanup interval stopped');
+    }
+  }
+
+  /**
+   * Get session count (for monitoring/debugging)
+   *
+   * Returns the current number of active sessions in the store.
+   *
+   * @returns Number of active sessions
+   */
+  getSessionCount(): number {
+    return this.sessionStore.size;
+  }
+
+  /**
+   * Get session info (for monitoring/debugging)
+   *
+   * Returns information about a specific session without returning the data.
+   *
+   * @param sessionToken - Unique session identifier
+   * @returns Session info or null if not found
+   */
+  getSessionInfo(sessionToken: string): {
+    tableName: TableName;
+    rowCount: number;
+    timestamp: Date;
+    expiresAt: Date;
+    isExpired: boolean;
+  } | null {
+    const sessionData = this.sessionStore.get(sessionToken);
+
+    if (!sessionData) {
+      return null;
+    }
+
+    const now = new Date();
+    const isExpired = now > sessionData.expiresAt;
+
+    return {
+      tableName: sessionData.tableName,
+      rowCount: sessionData.validatedRows.length,
+      timestamp: sessionData.timestamp,
+      expiresAt: sessionData.expiresAt,
+      isExpired,
+    };
+  }
+
+  /**
+   * Set audit log service (setter injection to avoid circular dependency)
+   *
+   * @param auditLogService - AuditLogService instance
+   */
+  setAuditLogService(auditLogService: any): void {
+    this.auditLogService = auditLogService;
+  }
+
+  // ============================================================================
+  // Template Generation (Task 6.6)
+  // ============================================================================
+
+  /**
+   * Generate CSV template for bulk upload
+   *
+   * Generates a CSV template file with:
+   * 1. Correct column headers for the table type
+   * 2. For child tables, uses parent name column (degree_name, industry_name) not ID
+   * 3. One example data row showing expected format
+   * 4. Proper CSV escaping for special characters
+   *
+   * @param table - Table name
+   * @returns CSV string with headers and example row
+   *
+   * @requirements 8.1-8.8
+   */
+  generateTemplate(table: TableName): string {
+    const lines: string[] = [];
+
+    // Define columns based on table type
+    let columns: string[];
+    let exampleRow: string[];
+
+    switch (table) {
+      case 'degrees':
+        columns = ['name', 'slug', 'description'];
+        exampleRow = [
+          'Bachelor of Science',
+          'bachelor-of-science',
+          'Undergraduate degree in science fields',
+        ];
+        break;
+
+      case 'fields-of-study':
+        columns = ['name', 'slug', 'description', 'degree_name'];
+        exampleRow = [
+          'Computer Science',
+          'computer-science',
+          'Study of computation and information processing',
+          'Bachelor of Science',
+        ];
+        break;
+
+      case 'industries':
+        columns = ['name', 'slug', 'description'];
+        exampleRow = [
+          'Technology',
+          'technology',
+          'Software, hardware, and IT services',
+        ];
+        break;
+
+      case 'job-roles':
+        columns = ['name', 'slug', 'description', 'industry_name'];
+        exampleRow = [
+          'Software Engineer',
+          'software-engineer',
+          'Designs and develops software applications',
+          'Technology',
+        ];
+        break;
+
+      case 'skills':
+        columns = ['name', 'slug', 'description', 'category'];
+        exampleRow = [
+          'JavaScript',
+          'javascript',
+          'Programming language for web development',
+          'Programming',
+        ];
+        break;
+
+      default:
+        throw new BadRequestException(`Invalid table name: ${table}`);
+    }
+
+    // Add header row
+    lines.push(this.escapeCsvRow(columns));
+
+    // Add example row
+    lines.push(this.escapeCsvRow(exampleRow));
+
+    // Join with newlines and return
+    return lines.join('\n');
+  }
+
+  /**
+   * Escape a CSV row with proper quoting
+   *
+   * Escapes special characters in CSV format:
+   * - Fields containing commas, quotes, or newlines are wrapped in double quotes
+   * - Double quotes within fields are escaped as two double quotes
+   *
+   * @param fields - Array of field values
+   * @returns CSV-formatted row string
+   *
+   * @private
+   */
+  private escapeCsvRow(fields: string[]): string {
+    return fields
+      .map((field) => {
+        // If field contains comma, quote, or newline, wrap in quotes
+        if (field.includes(',') || field.includes('"') || field.includes('\n')) {
+          // Escape quotes by doubling them
+          const escaped = field.replace(/"/g, '""');
+          return `"${escaped}"`;
+        }
+        return field;
+      })
+      .join(',');
+  }
+
+  // ============================================================================
+  // Batch Insert Logic (Task 6.5)
+  // ============================================================================
+
+  /**
+   * Batch insert validated rows with transactional safety
+   *
+   * Inserts validated rows in batches with the following behavior:
+   * 1. Splits rows into batches of configurable size (default 500)
+   * 2. Each batch is inserted in a database transaction
+   * 3. If a batch fails, rollback that batch and continue with next batch
+   * 4. Returns summary with inserted count, failed count, and failed row details
+   * 5. Creates audit log entry for the bulk insert operation
+   *
+   * @param table - Table name
+   * @param rows - Array of validated rows ready for insertion
+   * @param adminUserId - ID of admin performing the operation
+   * @param batchSize - Number of rows per batch (default 500)
+   * @returns Insert result with counts and failed row details
+   *
+   * @requirements 11.1-11.13
+   */
+  async batchInsert(
+    table: TableName,
+    rows: ValidatedRow[],
+    adminUserId: number,
+    batchSize: number = 500,
+  ): Promise<InsertResult> {
+    const repository = this.getRepository(table);
+    const result: InsertResult = {
+      inserted: 0,
+      failed: 0,
+      failedRows: [],
+    };
+
+    // Split rows into batches
+    const batches: ValidatedRow[][] = [];
+    for (let i = 0; i < rows.length; i += batchSize) {
+      batches.push(rows.slice(i, i + batchSize));
+    }
+
+    this.logger.log(
+      `Starting batch insert: ${rows.length} rows in ${batches.length} batches (batch size: ${batchSize})`,
+    );
+
+    // Process each batch
+    for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+      const batch = batches[batchIndex];
+      const batchNumber = batchIndex + 1;
+
+      this.logger.log(
+        `Processing batch ${batchNumber}/${batches.length} (${batch.length} rows)`,
+      );
+
+      try {
+        // Use transaction for each batch
+        await repository.manager.transaction(async (transactionalEntityManager) => {
+          const entities = batch.map((row) => {
+            const entity: any = {
+              name: row.name,
+              slug: row.slug,
+              description: row.description,
+            };
+
+            // Add parent ID for child tables
+            if (table === 'fields-of-study' && row.degree_id !== undefined) {
+              entity.degree_id = row.degree_id;
+            } else if (table === 'job-roles' && row.industry_id !== undefined) {
+              entity.industry_id = row.industry_id;
+            }
+
+            // Add category for skills table
+            if (table === 'skills' && row.category !== undefined) {
+              entity.category = row.category;
+            }
+
+            return entity;
+          });
+
+          // Insert all entities in this batch
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .insert()
+            .into(repository.target)
+            .values(entities)
+            .execute();
+
+          // If we reach here, the batch succeeded
+          result.inserted += batch.length;
+          this.logger.log(
+            `Batch ${batchNumber} inserted successfully (${batch.length} rows)`,
+          );
+        });
+      } catch (error) {
+        // Batch failed - rollback is automatic, log and continue
+        result.failed += batch.length;
+
+        this.logger.error(
+          `Batch ${batchNumber} failed: ${error.message}`,
+          error.stack,
+        );
+
+        // Add failed rows to result
+        batch.forEach((row) => {
+          result.failedRows.push({
+            row: row.row,
+            error: error.message || 'Unknown error during batch insert',
+          });
+        });
+      }
+    }
+
+    this.logger.log(
+      `Batch insert completed: ${result.inserted} inserted, ${result.failed} failed`,
+    );
+
+    // Create audit log entry if audit log service is available
+    if (this.auditLogService) {
+      try {
+        await this.auditLogService.logBulkInsert(
+          adminUserId,
+          table,
+          result.inserted,
+          result.failed,
+          'batch-insert', // session token placeholder
+        );
+      } catch (error) {
+        // Log error but don't fail the operation
+        this.logger.error(
+          `Failed to create audit log: ${error.message}`,
+          error.stack,
+        );
+      }
+    }
+
+    return result;
+  }
+}

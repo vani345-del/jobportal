@@ -7,6 +7,8 @@ import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Download, ChevronLeft } from 'lucide-react';
 import { formatUtcToLocal } from '../../../lib/dateTime';
+import SubscriptionOverview from '../dashboard/components/SubscriptionOverview';
+import AddonManagement from '../../../components/subscription/AddonManagement';
 
 export default function BillingPage() {
     const dispatch = useDispatch();
@@ -104,6 +106,12 @@ export default function BillingPage() {
                 <div className="mb-8">
                     <h1 className="text-3xl font-bold text-gray-900 mb-2">Billing</h1>
                     <p className="text-gray-600">Manage your Billing and payment details</p>
+                </div>
+
+                {/* Subscription Overview and Add-on Management */}
+                <div className="space-y-6 mb-8">
+                    <SubscriptionOverview />
+                    <AddonManagement />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
