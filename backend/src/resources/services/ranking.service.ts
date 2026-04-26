@@ -233,29 +233,35 @@ export class RankingService {
   }
 
   async getPublicRankings(query: PostQueryDto): Promise<{ data: Post[]; total: number }> {
-    const { page = 1, limit = 12, search, sortBy } = query;
-    const skip = (page - 1) * limit;
+    try {
+      const { page = 1, limit = 12, search, sortBy } = query;
+      const skip = (page - 1) * limit;
 
-    const qb = this.postRepo.createQueryBuilder('p')
-      .leftJoinAndSelect('p.author', 'a')
-      .leftJoinAndSelect('p.postTerms', 'pt')
-      .leftJoinAndSelect('pt.term', 't')
-      .leftJoinAndSelect('p.listPosts', 'lp')
-      .where('p.postType = :type', { type: 'ranking' })
-      .andWhere('p.status = :status', { status: 'published' })
-      .skip(skip)
-      .take(limit);
+      const qb = this.postRepo.createQueryBuilder('p')
+        .leftJoinAndSelect('p.author', 'a')
+        .leftJoinAndSelect('p.postTerms', 'pt')
+        .leftJoinAndSelect('pt.term', 't')
+        .leftJoinAndSelect('t.taxonomy', 'tx')
+        .leftJoinAndSelect('p.listPosts', 'lp')
+        .where('p.postType = :type', { type: 'ranking' })
+        .andWhere('p.status = :status', { status: 'published' })
+        .skip(skip)
+        .take(limit);
 
-    if (sortBy === 'trending') {
-      qb.orderBy('p.viewCount', 'DESC');
-    } else {
-      qb.orderBy('p.publishedAt', 'DESC');
+      if (sortBy === 'trending') {
+        qb.orderBy('p.viewCount', 'DESC');
+      } else {
+        qb.orderBy('p.publishedAt', 'DESC');
+      }
+
+      if (search) qb.andWhere('p.title ILIKE :search', { search: `%${search}%` });
+
+      const [data, total] = await qb.getManyAndCount();
+      return { data, total };
+    } catch (error) {
+      this.logger.error(`Error in getPublicRankings: ${error.message}`, error.stack);
+      throw error;
     }
-
-    if (search) qb.andWhere('p.title ILIKE :search', { search: `%${search}%` });
-
-    const [data, total] = await qb.getManyAndCount();
-    return { data, total };
   }
 
   async getAuthorRankings(authorId: number, query: PostQueryDto): Promise<{ data: Post[]; total: number }> {
