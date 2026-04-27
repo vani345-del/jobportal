@@ -265,7 +265,7 @@ function ProfileHeader({
                                         <MapPin size={16} className="text-blue-600" />
                                         <span>{location}</span>
                                     </div>
-                                    <button className="text-[#059669] font-medium hover:underline">Contact Info</button>
+                                    <span className="text-[#059669] font-medium">Contact Info</span>
                                 </div>
 
                                 {websiteUrl && (
@@ -1652,14 +1652,6 @@ export default function ProfilePage() {
                                         <div className="text-xs text-gray-500">
                                             <span className="font-bold text-gray-900 text-base">{completionPercent}%</span> complete
                                         </div>
-                                        {completionPercent < 100 && (
-                                            <button
-                                                onClick={() => document.getElementById('about-section')?.scrollIntoView({ behavior: 'smooth' })}
-                                                className="text-xs font-bold text-white bg-[#059669] hover:bg-[#047857] px-3 py-1.5 rounded-lg transition-colors"
-                                            >
-                                                Complete now
-                                            </button>
-                                        )}
                                         {completionPercent === 100 && (
                                             <span className="text-xs font-bold text-[#059669]">? Complete!</span>
                                         )}

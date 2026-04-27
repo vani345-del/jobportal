@@ -44,8 +44,9 @@ const isJobQueueEnabled =
   process.env.JOB_FETCH_ENABLED === 'true';
 const isEmailQueueEnabled = process.env.EMAIL_QUEUE_ENABLED === 'true';
 const isReminderQueueEnabled = process.env.CONSULTATION_REMINDERS_ENABLED === 'true';
-// Bull is enabled if any queue feature is on, OR if Redis is configured (for campaign queue)
-const isBullEnabled = isJobQueueEnabled || isEmailQueueEnabled || isReminderQueueEnabled || true;
+// Enable Bull only when at least one queue-backed feature is explicitly enabled.
+const isBullEnabled =
+  isJobQueueEnabled || isEmailQueueEnabled || isReminderQueueEnabled;
 
 @Module({
   imports: [

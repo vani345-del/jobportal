@@ -9,6 +9,10 @@ interface ChipInputProps {
     onQueryChange?: (query: string) => void;
     placeholder?: string;
     predefinedOptions?: string[];
+    disableDropdown?: boolean;
+    disableInput?: boolean;
+    keepDropdownOpenOnSelect?: (option: string) => boolean;
+    dropdownContent?: React.ReactNode;
 }
 
 /**
@@ -24,6 +28,10 @@ const ChipInput = ({
     onQueryChange,
     placeholder,
     predefinedOptions,
+    disableDropdown = false,
+    disableInput = false,
+    keepDropdownOpenOnSelect,
+    dropdownContent,
 }: ChipInputProps) => {
     const normalize = (value: string) => value.trim().toLowerCase();
     const [inputValue, setInputValue] = useState('');
@@ -67,12 +75,15 @@ const ChipInput = ({
     const handleSelectOption = (option: string) => {
         onAdd(option);
         setInputValue('');
-        setShowDropdown(false);
+        const keepOpen = keepDropdownOpenOnSelect?.(option) ?? false;
+        setShowDropdown(keepOpen);
         if (!predefinedOptions) {
             onQueryChange?.('');
         }
-        // Blur the input after selection so it doesn't stay active
-        inputRef.current?.blur();
+        if (!keepOpen) {
+            // Blur the input after selection so it doesn't stay active
+            inputRef.current?.blur();
+        }
     };
 
     // For predefined options, filter by current input; for async, use suggestions as-is
@@ -95,8 +106,9 @@ const ChipInput = ({
     })();
 
     const shouldShowDropdown =
+        !disableDropdown &&
         showDropdown &&
-        dropdownOptions.length > 0 &&
+        (dropdownOptions.length > 0 || !!dropdownContent) &&
         (predefinedOptions ? true : inputValue.length > 0);
 
     return (
@@ -134,12 +146,18 @@ const ChipInput = ({
                 onKeyDown={handleKeyDown}
                 onFocus={() => setShowDropdown(true)}
                 placeholder={placeholder}
+                disabled={disableInput}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
             />
 
             {/* Dropdown */}
             {shouldShowDropdown && (
                 <ul className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                    {dropdownContent && (
+                        <li className="px-3 py-2 border-b border-gray-100">
+                            {dropdownContent}
+                        </li>
+                    )}
                     {dropdownOptions.map((option) => (
                         <li key={`option-${normalize(option)}`}>
                             <button
