@@ -287,7 +287,21 @@ export default function DashboardNavbar() {
 
     useEffect(() => {
         document.body.style.overflow = isMenuOpen ? 'hidden' : 'auto';
+        return () => {
+            document.body.style.overflow = 'auto';
+        };
     }, [isMenuOpen]);
+
+    useEffect(() => {
+        const handleResize = () => {
+            if (window.innerWidth >= 1280) {
+                setIsMenuOpen(false);
+            }
+        };
+
+        window.addEventListener('resize', handleResize);
+        return () => window.removeEventListener('resize', handleResize);
+    }, []);
 
     return (
         <>
@@ -320,7 +334,7 @@ export default function DashboardNavbar() {
                     </div>
 
                     {/* Desktop Navigation */}
-                    <div className="hidden lg:flex flex-1 items-center h-full justify-end">
+                    <div className="hidden xl:flex flex-1 items-center h-full justify-end">
                         <div className="flex items-center h-full gap-0.5 xl:gap-1">
                             {/* Main nav items (swapped for author routes) */}
                             {activeNavItems.map((item) => {
@@ -500,7 +514,7 @@ export default function DashboardNavbar() {
                     </div>
 
                     {/* Desktop Right Side — Notification + Profile */}
-                    <div className="hidden lg:flex items-center h-full gap-0.5 xl:gap-1">
+                    <div className="hidden xl:flex items-center h-full gap-0.5 xl:gap-1">
                         {/* Notification — all users */}
                         <NotificationDropdown />
 
@@ -686,7 +700,7 @@ export default function DashboardNavbar() {
                     {/* Mobile Menu Toggle */}
                     <button
                         onClick={() => setIsMenuOpen(!isMenuOpen)}
-                        className="lg:hidden ml-auto p-2 rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 focus:outline-none"
+                        className="xl:hidden ml-auto p-2 rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 focus:outline-none"
                     >
                         {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
                     </button>
@@ -694,7 +708,7 @@ export default function DashboardNavbar() {
 
                 {/* Mobile Menu */}
                 {isMenuOpen && (
-                    <div className="lg:hidden fixed inset-0 top-[80px] bg-white z-40 overflow-y-auto pb-20">
+                    <div className="xl:hidden fixed inset-0 top-[80px] bg-white z-40 overflow-y-auto pb-20">
                         <div className="px-4 pt-2 pb-6 space-y-2">
                             {allMobileItems.map((item) => {
                                 const active = isActive(item.path);

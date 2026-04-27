@@ -70,6 +70,7 @@ const ProfileProgressBar: React.FC<ProfileProgressBarProps> = ({
     };
 
     const percentage = calculateCompletion();
+    const isProfileComplete = percentage >= 100;
     const firstName = userData?.preferred_name || userData?.first_name || 'Job Seeker';
 
     return (
@@ -77,7 +78,9 @@ const ProfileProgressBar: React.FC<ProfileProgressBarProps> = ({
             <div className="bg-[#059669] text-white rounded-2xl md:rounded-[20px] p-3 md:p-4 shadow-md relative overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-4 md:gap-6">
                 <div className="flex-1 w-full space-y-2 md:space-y-3">
                     <h3 className="text-base md:text-lg 2xl:text-xl font-bold leading-tight max-w-2xl">
-                        Congrats! {firstName} 🎉 Your profile is complete. We'll match you with the right jobs and opportunities.
+                        {isProfileComplete
+                            ? `Congrats! ${firstName} 🎉 Your profile is complete. We'll match you with the right jobs and opportunities.`
+                            : `Hi ${firstName} 👋 Your profile is ${percentage}% complete. Complete it to unlock better job matches and opportunities.`}
                     </h3>
 
                     <div className="relative pt-1">

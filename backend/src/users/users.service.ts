@@ -753,14 +753,15 @@ export class UsersService {
             ? safePayload.visaStatuses.map((v: any) => String(v).trim()).filter(Boolean)
             : [];
 
-        const selectedTypeIds = new Set<number>(
+        const providedTypeIds: number[] =
             (Array.isArray(safePayload.visaTypeIds) ? safePayload.visaTypeIds : [])
                 .map((id: any) => Number(id))
-                .filter((id: number) => Number.isFinite(id) && id > 0)
-        );
+                .filter((id: number) => Number.isFinite(id) && id > 0);
 
-        // Backward-compatible matching for older onboarding payloads that only send string statuses.
-        if (selectedTypeIds.size === 0 && selectedStatuses.length > 0) {
+        const resolvedTypeIds: number[] = [];
+
+        // Match string statuses to type IDs (supports mixed payloads with IDs plus custom labels like "Other - ...").
+        if (selectedStatuses.length > 0) {
             const typeRows = await this.workAuthTypeRepository
                 .createQueryBuilder('wat')
                 .select('wat.id', 'id')
@@ -768,7 +769,12 @@ export class UsersService {
                 .addSelect('wat.code', 'code')
                 .getRawMany<{ id: string; name: string; code: string | null }>();
 
-            for (const status of selectedStatuses) {
+            const otherTypeId = typeRows.find((row) =>
+                normalizeVisaToken(row.name || '') === normalizeVisaToken('Other')
+                || normalizeVisaToken(row.code || '') === normalizeVisaToken('Other'),
+            )?.id;
+
+            selectedStatuses.forEach((status, index) => {
                 const token = normalizeVisaToken(status);
                 const match = typeRows.find((row) => {
                     const nameToken = normalizeVisaToken(row.name || '');
@@ -781,12 +787,27 @@ export class UsersService {
                 });
 
                 if (match?.id) {
-                    selectedTypeIds.add(Number(match.id));
+                    resolvedTypeIds.push(Number(match.id));
+                    return;
                 }
-            }
+
+                const fallbackProvidedId = providedTypeIds[index];
+                if (fallbackProvidedId) {
+                    resolvedTypeIds.push(fallbackProvidedId);
+                    return;
+                }
+
+                if (otherTypeId) {
+                    resolvedTypeIds.push(Number(otherTypeId));
+                }
+            });
         }
 
-        for (const waTypeId of selectedTypeIds) {
+        if (resolvedTypeIds.length === 0) {
+            resolvedTypeIds.push(...providedTypeIds);
+        }
+
+        for (const waTypeId of resolvedTypeIds) {
             const waRow = this.userWorkAuthRepository.create({
                 user_id: user.id,
                 wa_type_id: waTypeId,
@@ -804,7 +825,7 @@ export class UsersService {
             existingSummary.location_text = safePayload.location?.formatted ?? null;
             existingSummary.needs_sponsorship = safePayload.requiresH1bSponsorship ?? false;
             existingSummary.sponsorship_timeline = safePayload.sponsorshipTimeline ?? existingSummary.sponsorship_timeline ?? null;
-            existingSummary.has_valid_work_auth = (selectedTypeIds.size > 0);
+            existingSummary.has_valid_work_auth = (resolvedTypeIds.length > 0);
             existingSummary.earliest_expiry_date = normalizedExpiryDate;
             await this.userWorkAuthSummaryRepository.save(existingSummary);
         } else {
@@ -813,7 +834,7 @@ export class UsersService {
                 location_text: safePayload.location?.formatted ?? null,
                 needs_sponsorship: safePayload.requiresH1bSponsorship ?? false,
                 sponsorship_timeline: safePayload.sponsorshipTimeline ?? null,
-                has_valid_work_auth: (selectedTypeIds.size > 0),
+                has_valid_work_auth: (resolvedTypeIds.length > 0),
                 earliest_expiry_date: normalizedExpiryDate,
             });
             await this.userWorkAuthSummaryRepository.save(summary);

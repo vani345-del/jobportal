@@ -38,9 +38,7 @@ import { ConsultationEventListener } from './listeners/consultation-event.listen
 import { EmailModule } from '../email/email.module';
 import { NotificationModule } from '../notifications/notification.module';
 
-/**
- * Reminder queue is always registered — retryStrategy handles Redis unavailability.
- */
+const isReminderQueueEnabled = process.env.CONSULTATION_REMINDERS_ENABLED === 'true';
 
 @Module({
   imports: [
@@ -61,11 +59,14 @@ import { NotificationModule } from '../notifications/notification.module';
       MasterConsultationService,
     ]),
     
-    // Always register the reminder queue
-    BullModule.registerQueue({
-      name: REMINDER_QUEUE_NAME,
-      defaultJobOptions: REMINDER_QUEUE_CONFIG.defaultJobOptions,
-    }),
+    ...(isReminderQueueEnabled
+      ? [
+          BullModule.registerQueue({
+            name: REMINDER_QUEUE_NAME,
+            defaultJobOptions: REMINDER_QUEUE_CONFIG.defaultJobOptions,
+          }),
+        ]
+      : []),
   ],
   providers: [
     // Core services
@@ -74,8 +75,7 @@ import { NotificationModule } from '../notifications/notification.module';
     ReminderRecoveryService,
     ReminderCronService,
     
-    // Always register processor
-    ReminderQueueProcessor,
+    ...(isReminderQueueEnabled ? [ReminderQueueProcessor] : []),
     
     // Event listeners
     ConsultationEventListener,

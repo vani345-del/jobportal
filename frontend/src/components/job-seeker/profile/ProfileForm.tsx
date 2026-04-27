@@ -119,6 +119,26 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
     const dispatch = useDispatch<AppDispatch>();
     const { showToast } = useToast();
+    const currentYear = new Date().getFullYear();
+
+    const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+    const onlyDigits = (value: string, maxLen: number) => value.replace(/\D/g, '').slice(0, maxLen);
+
+    const normalizeYearsExperience = (value: string | number | null | undefined): string => {
+        if (value === null || value === undefined || value === '') return '';
+        const digits = onlyDigits(String(value), 2);
+        if (!digits) return '';
+        return digits;
+    };
+
+    const normalizeLastUsedYear = (value: string | number | null | undefined): string => {
+        if (value === null || value === undefined || value === '') return '';
+        const digits = onlyDigits(String(value), 4);
+        if (!digits) return '';
+        const normalized = clampNumber(Number(digits), 1900, currentYear);
+        return String(normalized);
+    };
 
     useEffect(() => {
         if (type === 'about') {
@@ -126,8 +146,8 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                 id: ps.skill?.id || ps.id,
                 name: ps.skill?.name || ps.name,
                 proficiency: ps.proficiency || 1,
-                yearsExperience: ps.years_experience || ps.yearsExperience || 0,
-                lastUsedYear: ps.last_used_year || ps.lastUsedYear || new Date().getFullYear()
+                yearsExperience: normalizeYearsExperience(ps.years_experience ?? ps.yearsExperience ?? 0),
+                lastUsedYear: normalizeLastUsedYear(ps.last_used_year ?? ps.lastUsedYear ?? currentYear)
             }));
             setSelectedSkills(initialSkills);
         } else if (type === 'experience' || type === 'projects') {
@@ -356,8 +376,8 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
             setSelectedSkills([...selectedSkills, {
                 ...skill,
                 proficiency: 1,
-                yearsExperience: 0,
-                lastUsedYear: new Date().getFullYear()
+                yearsExperience: '',
+                lastUsedYear: String(currentYear)
             }]);
         }
         setSkillSearch('');
@@ -780,8 +800,8 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                         skills: selectedSkills.map(s => ({
                             skillId: s.id,
                             proficiency: Number(s.proficiency),
-                            yearsExperience: Number(s.yearsExperience),
-                            lastUsedYear: Number(s.lastUsedYear)
+                            yearsExperience: Math.max(0, Number(s.yearsExperience) || 0),
+                            lastUsedYear: clampNumber(Number(s.lastUsedYear) || currentYear, 1900, currentYear)
                         }))
                     })
                 });
@@ -897,19 +917,49 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                             <div>
                                                 <label className="block text-[10px] md:text-xs 2xl:text-base font-medium text-gray-500 mb-1">Years Exp</label>
                                                 <input
-                                                    type="number"
-                                                    value={skill.yearsExperience || 0}
-                                                    onChange={(e) => handleSkillDetailChange(skill.id, 'yearsExperience', e.target.value)}
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    pattern="[0-9]*"
+                                                    maxLength={2}
+                                                    value={String(skill.yearsExperience ?? '')}
+                                                    onFocus={(e) => e.currentTarget.select()}
+                                                    onChange={(e) => {
+                                                        const digits = onlyDigits(e.target.value, 2);
+                                                        handleSkillDetailChange(skill.id, 'yearsExperience', digits);
+                                                    }}
+                                                    onBlur={() => {
+                                                        handleSkillDetailChange(
+                                                            skill.id,
+                                                            'yearsExperience',
+                                                            normalizeYearsExperience(skill.yearsExperience),
+                                                        );
+                                                    }}
                                                     className="w-full bg-[#F1F5F9] border-none rounded-md py-1.5 px-2 text-xs md:text-sm 2xl:text-base"
+                                                    placeholder="4"
                                                 />
                                             </div>
                                             <div>
                                                 <label className="block text-[10px] md:text-xs 2xl:text-base font-medium text-gray-500 mb-1">Last Used</label>
                                                 <input
-                                                    type="number"
-                                                    value={skill.lastUsedYear || new Date().getFullYear()}
-                                                    onChange={(e) => handleSkillDetailChange(skill.id, 'lastUsedYear', e.target.value)}
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    pattern="[0-9]*"
+                                                    maxLength={4}
+                                                    value={String(skill.lastUsedYear ?? '')}
+                                                    onChange={(e) => {
+                                                        const digits = onlyDigits(e.target.value, 4);
+                                                        if (!digits) {
+                                                            handleSkillDetailChange(skill.id, 'lastUsedYear', '');
+                                                            return;
+                                                        }
+                                                        handleSkillDetailChange(skill.id, 'lastUsedYear', digits);
+                                                    }}
+                                                    onBlur={() => {
+                                                        const normalized = normalizeLastUsedYear(skill.lastUsedYear) || String(currentYear);
+                                                        handleSkillDetailChange(skill.id, 'lastUsedYear', normalized);
+                                                    }}
                                                     className="w-full bg-[#F1F5F9] border-none rounded-md py-1.5 px-2 text-xs md:text-sm 2xl:text-base"
+                                                    placeholder={String(currentYear)}
                                                 />
                                             </div>
                                         </div>

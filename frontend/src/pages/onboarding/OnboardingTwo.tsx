@@ -31,6 +31,7 @@ export function validateVisaDates(startDate: string, expiryDate: string): string
 }
 
 const VISA_OPTIONS = ['F-1', 'OPT', 'H-1B', 'Green Card', 'Citizen', 'TN', 'L-1', 'Other'];
+const OTHER_VISA_OPTION = 'Other';
 
 type WorkAuthorizationType = {
     id: number;
@@ -75,8 +76,50 @@ const OnboardingTwo = () => {
     const [dateError, setDateError] = useState('');
     const [locationError, setLocationError] = useState('');
     const [visaError, setVisaError] = useState('');
+    const [customVisaStatus, setCustomVisaStatus] = useState('');
+    const [isAddingCustomVisa, setIsAddingCustomVisa] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [apiError, setApiError] = useState('');
+
+    const normalizedVisaOptions = (() => {
+        const sourceOptions = workAuthTypes.length > 0 ? workAuthTypes.map((type) => type.name) : VISA_OPTIONS;
+        const seen = new Set<string>();
+        const withoutOther: string[] = [];
+
+        sourceOptions.forEach((option) => {
+            const trimmed = String(option || '').trim();
+            if (!trimmed) return;
+            const normalized = trimmed.toLowerCase();
+            if (seen.has(normalized) || normalized === OTHER_VISA_OPTION.toLowerCase()) return;
+            seen.add(normalized);
+            withoutOther.push(trimmed);
+        });
+
+        return [...withoutOther, OTHER_VISA_OPTION];
+    })();
+
+    const addCustomVisaChip = () => {
+        const trimmed = customVisaStatus.trim();
+        if (!trimmed) {
+            setVisaError('Please enter your custom visa status.');
+            return;
+        }
+
+        if (!visaStatuses.includes(trimmed)) {
+            setVisaStatuses((prev) => [...prev, trimmed]);
+        }
+
+        setCustomVisaStatus('');
+        setIsAddingCustomVisa(false);
+        setVisaError('');
+    };
+
+    const handleCustomVisaKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            addCustomVisaChip();
+        }
+    };
 
     useEffect(() => {
         const loadWorkAuthTypes = async () => {
@@ -117,6 +160,17 @@ const OnboardingTwo = () => {
             return;
         }
 
+        const pendingCustomVisaStatus = customVisaStatus.trim();
+        if (isAddingCustomVisa && !pendingCustomVisaStatus) {
+            setVisaError('Please enter your custom visa status.');
+            return;
+        }
+
+        const visaStatusesForSave = Array.from(new Set([
+            ...visaStatuses.map((status) => String(status || '').trim()).filter(Boolean),
+            ...(isAddingCustomVisa && pendingCustomVisaStatus ? [pendingCustomVisaStatus] : []),
+        ]));
+
         const error = validateVisaDates(startDate, expiryDate);
         if (error) {
             setDateError(error);
@@ -128,9 +182,19 @@ const OnboardingTwo = () => {
         setIsSubmitting(true);
         try {
             const token = await getToken();
+            const otherTypeId = workAuthTypes.find(
+                (type) => type.name?.trim().toLowerCase() === OTHER_VISA_OPTION.toLowerCase()
+            )?.id;
 
-            const selectedVisaTypeIds = visaStatuses
-                .map((selectedName) => workAuthTypes.find((type) => type.name === selectedName)?.id)
+            const selectedVisaTypeIds = visaStatusesForSave
+                .map((selectedName) => {
+                    const normalizedSelected = selectedName.trim().toLowerCase();
+                    const matchedType = workAuthTypes.find(
+                        (type) => type.name?.trim().toLowerCase() === normalizedSelected
+                    )?.id;
+
+                    return matchedType ?? otherTypeId;
+                })
                 .filter((id): id is number => typeof id === 'number');
 
             await axios.post(
@@ -142,7 +206,7 @@ const OnboardingTwo = () => {
                     notLookingRightNow: onboardingData.jobIntent === 'not_looking',
                     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                     location: payloadLocation,
-                    visaStatuses,
+                    visaStatuses: visaStatusesForSave,
                     visaTypeIds: selectedVisaTypeIds,
                     startDate,
                     expiryDate,
@@ -154,7 +218,7 @@ const OnboardingTwo = () => {
             );
             updateOnboardingData('location', payloadLocation);
             updateOnboardingData('visa', {
-                statuses: visaStatuses,
+                statuses: visaStatusesForSave,
                 startDate,
                 expiryDate,
                 requiresH1bSponsorship: requiresH1b,
@@ -252,6 +316,13 @@ const OnboardingTwo = () => {
                         chips={visaStatuses}
                         onAdd={(val) => {
                             setVisaError('');
+                            const normalized = val.trim().toLowerCase();
+                            if (normalized === OTHER_VISA_OPTION.toLowerCase()) {
+                                setIsAddingCustomVisa(true);
+                                setCustomVisaStatus('');
+                                return;
+                            }
+
                             if (!visaStatuses.includes(val)) {
                                 setVisaStatuses((prev) => [...prev, val]);
                             }
@@ -260,7 +331,34 @@ const OnboardingTwo = () => {
                             setVisaError('');
                             setVisaStatuses((prev) => prev.filter((s) => s !== val));
                         }}
-                        predefinedOptions={workAuthTypes.length > 0 ? workAuthTypes.map((type) => type.name) : VISA_OPTIONS}
+                        predefinedOptions={normalizedVisaOptions}
+                        keepDropdownOpenOnSelect={(option) => option.trim().toLowerCase() === OTHER_VISA_OPTION.toLowerCase()}
+                        dropdownContent={isAddingCustomVisa ? (
+                            <div className="space-y-2">
+                                <p className="text-xs font-medium text-gray-700">Please specify your visa status</p>
+                                <div className="flex items-center gap-2">
+                                    <input
+                                        type="text"
+                                        value={customVisaStatus}
+                                        autoFocus
+                                        onChange={(e) => {
+                                            setCustomVisaStatus(e.target.value);
+                                            setVisaError('');
+                                        }}
+                                        onKeyDown={handleCustomVisaKeyDown}
+                                        placeholder="Type your visa status"
+                                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={addCustomVisaChip}
+                                        className="px-4 py-2 text-sm font-medium rounded-lg bg-panda-green text-white hover:bg-[#047857] transition-colors"
+                                    >
+                                        Add
+                                    </button>
+                                </div>
+                            </div>
+                        ) : null}
                         placeholder="Select or type a visa status"
                     />
                     {visaError && (
