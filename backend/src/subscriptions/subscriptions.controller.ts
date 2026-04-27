@@ -151,6 +151,18 @@ export class SubscriptionsController {
     }
 
     /**
+     * Check if user is eligible to start a free trial
+     * Returns eligibility status and reason
+     */
+    @Get('trial-eligibility')
+    @UseGuards(ClerkAuthGuard)
+    async checkTrialEligibility(@Req() req: any) {
+        const user = await this.usersService.findByClerkId(req.user.sub);
+        if (!user) throw new UnauthorizedException('User not found');
+        return this.subscriptionsService.checkTrialEligibility(user.id);
+    }
+
+    /**
      * TASK 16: Trial upgrade endpoint
      * Allow users on trial to upgrade to paid plan early
      */

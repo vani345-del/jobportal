@@ -359,40 +359,74 @@ export class SubscriptionsService {
         // Get aggregated limits
         const aggregatedLimits = await this.getAggregatedLimits(userId);
 
-        // Calculate current usage as: total_max - total_remaining
+        // IMPORTANT: In config mode, limits are MERGED (old remaining + new max)
+        // This means remaining can be GREATER than max, so we need to calculate current usage differently
+        // 
+        // Calculate current usage by counting actual usage from database
+        // NOT by subtracting remaining from max (which gives negative values in config mode)
+        const [resumeCount, coverLetterCount, atsRunCount, jobMatchCount, jobApplyCount] = await Promise.all([
+            this.resumeRepo.count({ where: { user_id: userId } }),
+            this.coverLetterRepo.count({ where: { userId: userId } }), // FIXED: CoverLetter entity uses 'userId' not 'user_id'
+            this.atsRunRepo.count({ where: { user_id: userId } }),
+            this.jobMatchRepo.count({ where: { userId: userId } }), // FIXED: JobMatchResult entity uses 'userId' not 'user_id'
+            this.jobRepo.count({ where: { userId: userId, applied: true } }), // FIXED: Job entity uses 'userId' and 'applied' is boolean
+        ]);
+
+        // For job tailor, count AI-generated resumes
+        const jobTailorCount = await this.resumeRepo.count({ 
+            where: { user_id: userId, resume_origin: 'ai-generated' } 
+        });
+
+        // IMPORTANT: In config mode, remaining can be GREATER than max (merged limits)
+        // So we need to show:
+        // - max: The TOTAL available (which is the remaining limit)
+        // - current: How much has been used (calculated from remaining)
+        // - remaining: How much is left
+        //
+        // Example in config mode:
+        // - Old plan: 3 remaining
+        // - New plan: 10 max
+        // - Merged: 13 remaining
+        // - User creates 2 resumes
+        // - New remaining: 11
+        // - Display: current=2, max=13, remaining=11
+        //
+        // The key insight: In config mode, the "max" shown to user should be the MERGED total (remaining),
+        // not the plan's max_resumes_download
+
         const stats = {
             resumes: { 
-                current: aggregatedLimits.max_resumes_download - aggregatedLimits.remaining_resumes_download, 
+                current: Math.max(0, aggregatedLimits.max_resumes_download - aggregatedLimits.remaining_resumes_download),
                 max: aggregatedLimits.max_resumes_download,
                 remaining: aggregatedLimits.remaining_resumes_download
             },
             coverLetters: { 
-                current: aggregatedLimits.max_cover_letters_download - aggregatedLimits.remaining_cover_letters_download, 
+                current: Math.max(0, aggregatedLimits.max_cover_letters_download - aggregatedLimits.remaining_cover_letters_download),
                 max: aggregatedLimits.max_cover_letters_download,
                 remaining: aggregatedLimits.remaining_cover_letters_download
             },
             atsRuns: { 
-                current: aggregatedLimits.max_ats_checks - aggregatedLimits.remaining_ats_checks, 
+                current: Math.max(0, aggregatedLimits.max_ats_checks - aggregatedLimits.remaining_ats_checks),
                 max: aggregatedLimits.max_ats_checks,
                 remaining: aggregatedLimits.remaining_ats_checks
             },
             jobMatches: { 
-                current: aggregatedLimits.max_job_match - aggregatedLimits.remaining_job_match, 
+                current: Math.max(0, aggregatedLimits.max_job_match - aggregatedLimits.remaining_job_match),
                 max: aggregatedLimits.max_job_match,
                 remaining: aggregatedLimits.remaining_job_match
             },
             jobApplies: { 
-                current: aggregatedLimits.max_jobs_apply - aggregatedLimits.remaining_jobs_apply, 
+                current: Math.max(0, aggregatedLimits.max_jobs_apply - aggregatedLimits.remaining_jobs_apply),
                 max: aggregatedLimits.max_jobs_apply,
                 remaining: aggregatedLimits.remaining_jobs_apply
             },
             jobTailor: {
-                current: aggregatedLimits.max_jobs_tailor - aggregatedLimits.remaining_jobs_tailor,
+                current: Math.max(0, aggregatedLimits.max_jobs_tailor - aggregatedLimits.remaining_jobs_tailor),
                 max: aggregatedLimits.max_jobs_tailor,
                 remaining: aggregatedLimits.remaining_jobs_tailor
             },
             resumesBuild: {
-                current: aggregatedLimits.max_resumes_build - aggregatedLimits.remaining_resumes_build,
+                current: Math.max(0, aggregatedLimits.max_resumes_build - aggregatedLimits.remaining_resumes_build),
                 max: aggregatedLimits.max_resumes_build,
                 remaining: aggregatedLimits.remaining_resumes_build
             },
@@ -484,35 +518,46 @@ export class SubscriptionsService {
      */
     private async readUpgradeMode(): Promise<'payment' | 'config'> {
         try {
-            console.log('[Subscriptions] Attempting to read PAYMENT_UPGRADE_TYPE from md.config_keys');
+            console.log('[Subscriptions] ========================================');
+            console.log('[Subscriptions] READING UPGRADE MODE FROM DATABASE');
+            console.log('[Subscriptions] ========================================');
             
             // Try direct query first for debugging
             const allKeys = await this.configKeyRepo.find();
             console.log(`[Subscriptions] Total config keys found: ${allKeys.length}`);
-            console.log(`[Subscriptions] All keys:`, allKeys.map(k => ({ key: k.key, value: k.value })));
             
             const configKey = await this.configKeyRepo.findOne({
                 where: { key: 'PAYMENT_UPGRADE_TYPE' }
             });
 
             if (!configKey) {
-                console.warn('[Subscriptions] PAYMENT_UPGRADE_TYPE not found in database, defaulting to payment mode');
-                console.warn('[Subscriptions] Please run: UPDATE md.config_keys SET value = \'config\' WHERE key = \'PAYMENT_UPGRADE_TYPE\';');
+                console.error('[Subscriptions] ❌ PAYMENT_UPGRADE_TYPE not found in database!');
+                console.error('[Subscriptions] Defaulting to PAYMENT mode');
+                console.error('[Subscriptions] Please run: UPDATE md.config_keys SET value = \'config\' WHERE key = \'PAYMENT_UPGRADE_TYPE\';');
                 return 'payment';
             }
 
-            console.log(`[Subscriptions] Found config key: ${configKey.key} = ${configKey.value}`);
+            console.log(`[Subscriptions] ✅ Found config key:`);
+            console.log(`[Subscriptions]    - ID: ${configKey.id}`);
+            console.log(`[Subscriptions]    - Key: ${configKey.key}`);
+            console.log(`[Subscriptions]    - Value: "${configKey.value}"`);
+            console.log(`[Subscriptions]    - Description: ${configKey.description || 'N/A'}`);
             
             const mode = configKey.value.toLowerCase().trim();
             if (mode !== 'payment' && mode !== 'config') {
-                console.error(`[Subscriptions] Invalid PAYMENT_UPGRADE_TYPE: "${mode}", defaulting to payment`);
+                console.error(`[Subscriptions] ❌ Invalid PAYMENT_UPGRADE_TYPE: "${mode}"`);
+                console.error(`[Subscriptions] Must be either 'payment' or 'config'`);
+                console.error(`[Subscriptions] Defaulting to PAYMENT mode`);
                 return 'payment';
             }
 
-            console.log(`[Subscriptions] Upgrade mode: ${mode}`);
+            console.log(`[Subscriptions] ========================================`);
+            console.log(`[Subscriptions] ✅ UPGRADE MODE: ${mode.toUpperCase()}`);
+            console.log(`[Subscriptions] ========================================`);
             return mode as 'payment' | 'config';
         } catch (error) {
-            console.error('[Subscriptions] Error reading upgrade mode:', error);
+            console.error('[Subscriptions] ❌ Error reading upgrade mode:', error);
+            console.error('[Subscriptions] Defaulting to PAYMENT mode');
             return 'payment';
         }
     }
@@ -553,6 +598,8 @@ export class SubscriptionsService {
 
     /**
      * CALCULATE MERGED LIMITS (CONFIG MODE)
+     * Only merge limits if upgrading WITHIN the active plan period
+     * If upgrading AFTER expiration, give fresh limits
      */
     private calculateMergedLimits(
         currentSub: UserSubscription | null,
@@ -568,6 +615,7 @@ export class SubscriptionsService {
     } {
         // If current plan is free, ignore remaining limits
         if (!currentSub || currentSub.subscription.name === 'free') {
+            console.log('[Subscriptions] No active plan or free plan - giving fresh limits');
             return {
                 remaining_resumes_download: newPlan.max_resumes_download,
                 remaining_cover_letters_download: newPlan.max_cover_letters_download,
@@ -579,7 +627,40 @@ export class SubscriptionsService {
             };
         }
 
-        // Merge: old remaining + new max
+        // Check if current plan is still active (not expired)
+        const now = new Date();
+        const endDate = currentSub.end_date ? new Date(currentSub.end_date) : null;
+        const isExpired = endDate && now > endDate;
+
+        console.log(`[Subscriptions] ========================================`);
+        console.log(`[Subscriptions] CALCULATE MERGED LIMITS - DETAILED DEBUG`);
+        console.log(`[Subscriptions] ========================================`);
+        console.log(`[Subscriptions] Current Plan: ${currentSub.subscription.name}`);
+        console.log(`[Subscriptions] Current End Date: ${endDate?.toISOString()}`);
+        console.log(`[Subscriptions] Current Time: ${now.toISOString()}`);
+        console.log(`[Subscriptions] Is Expired: ${isExpired}`);
+        console.log(`[Subscriptions] Current Remaining Resumes: ${currentSub.remaining_resumes_download}`);
+        console.log(`[Subscriptions] Current Remaining Cover Letters: ${currentSub.remaining_cover_letters_download}`);
+        console.log(`[Subscriptions] New Plan: ${newPlan.name}`);
+        console.log(`[Subscriptions] New Max Resumes: ${newPlan.max_resumes_download}`);
+        console.log(`[Subscriptions] New Max Cover Letters: ${newPlan.max_cover_letters_download}`);
+        console.log(`[Subscriptions] ========================================`);
+
+        if (isExpired) {
+            // Plan has expired - give fresh limits (no carry forward)
+            console.log('[Subscriptions] Current plan EXPIRED - giving fresh limits (no carry forward)');
+            return {
+                remaining_resumes_download: newPlan.max_resumes_download,
+                remaining_cover_letters_download: newPlan.max_cover_letters_download,
+                remaining_jobs_apply: newPlan.max_jobs_apply,
+                remaining_jobs_tailor: newPlan.max_jobs_tailor,
+                remaining_ats_checks: newPlan.max_ats_checks,
+                remaining_job_match: newPlan.max_job_match,
+                remaining_resumes_build: newPlan.max_resumes_build,
+            };
+        }
+
+        // Plan is still active - merge limits (old remaining + new max)
         const merged = {
             remaining_resumes_download: Math.max(0, currentSub.remaining_resumes_download + newPlan.max_resumes_download),
             remaining_cover_letters_download: Math.max(0, currentSub.remaining_cover_letters_download + newPlan.max_cover_letters_download),
@@ -590,7 +671,8 @@ export class SubscriptionsService {
             remaining_resumes_build: Math.max(0, currentSub.remaining_resumes_build + newPlan.max_resumes_build),
         };
 
-        console.log(`[Subscriptions] Merged limits:`, merged);
+        console.log('[Subscriptions] Current plan ACTIVE - merging limits (old remaining + new max)');
+        console.log(`[Subscriptions] Example: Resumes = ${currentSub.remaining_resumes_download} (old) + ${newPlan.max_resumes_download} (new) = ${merged.remaining_resumes_download} (total)`);
         return merged;
     }
 
@@ -656,9 +738,32 @@ export class SubscriptionsService {
         if (plan.is_trial) {
             console.log(`[SubscriptionsService] Trial plan detected: ${plan.name}, trial_duration_days: ${plan.trial_duration_days}`);
             
+            // VALIDATION: Check if user is eligible for trial
             const currentSub = await this.getMainSubscription(userId);
             
-            // Expire existing active main plan (follow regular upgrade logic)
+            // Rule 1: Can't start trial if already on paid plan (Basic or Premium)
+            if (currentSub && currentSub.subscription.name !== 'free') {
+                console.error(`[SubscriptionsService] User ${userId} cannot start trial - already on paid plan: ${currentSub.subscription.name}`);
+                throw new BadRequestException(
+                    'You already have a paid subscription. Free trials are only available for new users on the Free plan.'
+                );
+            }
+            
+            // Rule 2: Can't start trial if already had one before (one trial per user lifetime)
+            const hadTrialBefore = await this.userSubscriptionRepo.findOne({
+                where: { user_id: userId, trial_active: true }
+            });
+            
+            if (hadTrialBefore) {
+                console.error(`[SubscriptionsService] User ${userId} cannot start trial - already used trial before`);
+                throw new BadRequestException(
+                    'You have already used your free trial. Please upgrade to a paid plan to continue using premium features.'
+                );
+            }
+            
+            console.log(`[SubscriptionsService] User ${userId} is eligible for trial - proceeding with trial activation`);
+            
+            // Expire existing active main plan (Free plan)
             if (currentSub) {
                 console.log(`[SubscriptionsService] Expiring current subscription: ${currentSub.subscription.name} (ID: ${currentSub.subscription_id})`);
                 currentSub.status = SubscriptionStatus.EXPIRED;
@@ -747,8 +852,12 @@ export class SubscriptionsService {
         const currentSub = await this.getMainSubscription(userId);
         let amountToPay = Number(plan.price);
 
+        // IMPORTANT: getMainSubscription() returns ONLY the main plan (is_addon=false)
+        // Add-on subscriptions are NOT considered when calculating upgrade pricing
         if (currentSub) {
-            console.log(`[SubscriptionsService] Active subscription found: ${currentSub.subscription.name} (ID: ${currentSub.subscription_id})`);
+            console.log(`[SubscriptionsService] Active main subscription found: ${currentSub.subscription.name} (ID: ${currentSub.subscription_id})`);
+            console.log(`[SubscriptionsService] Current plan price: ${currentSub.subscription.price}, New plan price: ${plan.price}`);
+            
             // Restriction: Re-subscribing same plan
             if (currentSub.subscription_id === planId) {
                 throw new BadRequestException('Your current plan is still active.');
@@ -762,23 +871,41 @@ export class SubscriptionsService {
 
             // Read upgrade mode to determine pricing
             const upgradeMode = await this.readUpgradeMode();
-            console.log(`[SubscriptionsService] Upgrade mode: ${upgradeMode}`);
+            console.log(`[SubscriptionsService] ========================================`);
+            console.log(`[SubscriptionsService] UPGRADE MODE: ${upgradeMode.toUpperCase()}`);
+            console.log(`[SubscriptionsService] ========================================`);
 
             if (upgradeMode === 'payment') {
                 // Payment mode: Calculate prorated charge
                 amountToPay = this.calculateProrationCharge(currentSub, plan);
-                console.log(`[SubscriptionsService] Payment mode - Prorated amount: ${amountToPay}`);
+                console.log(`[SubscriptionsService] ✅ PAYMENT MODE - Prorated amount: ${amountToPay}`);
+                console.log(`[SubscriptionsService]    - Credit for unused time applied`);
+                console.log(`[SubscriptionsService]    - Limits will be FRESH (no carry forward)`);
             } else {
                 // Config mode: Charge full price (no proration)
                 amountToPay = Number(plan.price);
-                console.log(`[SubscriptionsService] Config mode - Full price: ${amountToPay}`);
+                console.log(`[SubscriptionsService] ✅ CONFIG MODE - Full price: ${amountToPay}`);
+                console.log(`[SubscriptionsService]    - NO proration (full amount charged)`);
+                console.log(`[SubscriptionsService]    - Limits will be MERGED (old remaining + new max)`);
             }
+        } else {
+            console.log(`[SubscriptionsService] No active main subscription found - charging full price: ${amountToPay}`);
         }
 
-        console.log(`[SubscriptionsService] Amount to pay: ${amountToPay} for plan ${plan.name} (${planId})`);
+        console.log(`[SubscriptionsService] ========================================`);
+        console.log(`[SubscriptionsService] CREATING PAYMENT ORDER`);
+        console.log(`[SubscriptionsService] ========================================`);
+        console.log(`[SubscriptionsService] User ID: ${userId}`);
+        console.log(`[SubscriptionsService] Plan ID: ${planId}`);
+        console.log(`[SubscriptionsService] Plan Name: ${plan.name}`);
+        console.log(`[SubscriptionsService] Plan Price: $${plan.price}`);
+        console.log(`[SubscriptionsService] Amount to Pay: $${amountToPay}`);
+        console.log(`[SubscriptionsService] ========================================`);
 
         try {
             const provider = await this.paymentGatewayFactory.getActiveProvider();
+            console.log(`[SubscriptionsService] Payment Provider: ${provider.getProviderName()}`);
+            
             const result = await provider.createCheckoutSession(
                 amountToPay,
                 'USD',
@@ -787,7 +914,11 @@ export class SubscriptionsService {
                 user?.email || undefined,
             );
 
-            console.log(`[SubscriptionsService] ${provider.getProviderName()} order created: ${result.orderId}, Redirect URL: ${result.redirectUrl}`);
+            console.log(`[SubscriptionsService] ✅ ${provider.getProviderName()} checkout session created`);
+            console.log(`[SubscriptionsService]    - Order ID: ${result.orderId}`);
+            console.log(`[SubscriptionsService]    - Amount Sent to ${provider.getProviderName()}: $${amountToPay}`);
+            console.log(`[SubscriptionsService]    - Redirect URL: ${result.redirectUrl}`);
+            console.log(`[SubscriptionsService] ========================================`);
 
             return {
                 provider: provider.getProviderName(),
@@ -797,7 +928,7 @@ export class SubscriptionsService {
                 currency: 'USD',
             };
         } catch (error: any) {
-            console.error('Payment Order Error:', error);
+            console.error('[SubscriptionsService] ❌ Payment Order Error:', error);
             throw new BadRequestException(error.message || 'Could not create payment order');
         }
     }
@@ -927,6 +1058,13 @@ export class SubscriptionsService {
                 // Config mode: Merge old remaining + new max
                 newLimits = this.calculateMergedLimits(currentSub || null, plan);
                 console.log(`[Subscriptions] Config mode: Merged limits assigned`);
+                console.log(`[Subscriptions] DETAILED LIMIT BREAKDOWN:`);
+                console.log(`[Subscriptions]   - Resumes: ${newLimits.remaining_resumes_download}`);
+                console.log(`[Subscriptions]   - Cover Letters: ${newLimits.remaining_cover_letters_download}`);
+                console.log(`[Subscriptions]   - ATS Checks: ${newLimits.remaining_ats_checks}`);
+                console.log(`[Subscriptions]   - Job Matches: ${newLimits.remaining_job_match}`);
+                console.log(`[Subscriptions]   - Job Applies: ${newLimits.remaining_jobs_apply}`);
+                console.log(`[Subscriptions]   - Job Tailors: ${newLimits.remaining_jobs_tailor}`);
             }
 
             // TASK 12.2: If add-on, do NOT expire existing subscriptions
@@ -1005,14 +1143,18 @@ export class SubscriptionsService {
                 is_upgraded: false,
                 upgraded_type: null,
                 is_addon: isAddonPurchase, // TASK 12.3: Set is_addon flag
-                // Snapshot limits from plan
-                max_resumes_download: plan.max_resumes_download,
-                max_cover_letters_download: plan.max_cover_letters_download,
-                max_jobs_apply: plan.max_jobs_apply,
-                max_jobs_tailor: plan.max_jobs_tailor,
-                max_ats_checks: plan.max_ats_checks,
-                max_job_match: plan.max_job_match,
-                max_resumes_build: plan.max_resumes_build,
+                // IMPORTANT: In config mode with merged limits, max should equal the merged total
+                // Otherwise, max < remaining which causes display issues
+                // Example: Premium plan has max=10, but merged remaining=13 (3 old + 10 new)
+                // If we set max=10 and remaining=13, then current = max - remaining = -3 (wrong!)
+                // Solution: Set max = remaining (the merged total) in config mode
+                max_resumes_download: upgradeMode === 'config' && !isAddonPurchase ? newLimits.remaining_resumes_download : plan.max_resumes_download,
+                max_cover_letters_download: upgradeMode === 'config' && !isAddonPurchase ? newLimits.remaining_cover_letters_download : plan.max_cover_letters_download,
+                max_jobs_apply: upgradeMode === 'config' && !isAddonPurchase ? newLimits.remaining_jobs_apply : plan.max_jobs_apply,
+                max_jobs_tailor: upgradeMode === 'config' && !isAddonPurchase ? newLimits.remaining_jobs_tailor : plan.max_jobs_tailor,
+                max_ats_checks: upgradeMode === 'config' && !isAddonPurchase ? newLimits.remaining_ats_checks : plan.max_ats_checks,
+                max_job_match: upgradeMode === 'config' && !isAddonPurchase ? newLimits.remaining_job_match : plan.max_job_match,
+                max_resumes_build: upgradeMode === 'config' && !isAddonPurchase ? newLimits.remaining_resumes_build : plan.max_resumes_build,
                 // Set remaining limits based on upgrade mode or add-on
                 remaining_resumes_download: newLimits.remaining_resumes_download,
                 remaining_cover_letters_download: newLimits.remaining_cover_letters_download,
@@ -1299,6 +1441,56 @@ export class SubscriptionsService {
     async isTrialExpiringWarning(userId: number): Promise<boolean> {
         const trialStatus = await this.getTrialStatus(userId);
         return trialStatus.isTrialActive && trialStatus.daysRemaining <= 3;
+    }
+
+    /**
+     * CHECK TRIAL ELIGIBILITY
+     * Determines if a user can start a free trial
+     * Rules:
+     * 1. Must be on Free plan (not Basic or Premium)
+     * 2. Must not have used trial before (one trial per user lifetime)
+     */
+    async checkTrialEligibility(userId: number): Promise<{
+        eligible: boolean;
+        reason: string;
+        currentPlan: string | null;
+        hadTrialBefore: boolean;
+    }> {
+        // Check current subscription
+        const currentSub = await this.getMainSubscription(userId);
+        const currentPlan = currentSub ? currentSub.subscription.name : null;
+
+        // Rule 1: Can't start trial if already on paid plan
+        if (currentSub && currentSub.subscription.name !== 'free') {
+            return {
+                eligible: false,
+                reason: `You are currently on the ${currentSub.subscription.name} plan. Free trials are only available for users on the Free plan.`,
+                currentPlan: currentPlan,
+                hadTrialBefore: false, // Don't need to check if already ineligible
+            };
+        }
+
+        // Rule 2: Can't start trial if already had one before
+        const hadTrialBefore = await this.userSubscriptionRepo.findOne({
+            where: { user_id: userId, trial_active: true }
+        });
+
+        if (hadTrialBefore) {
+            return {
+                eligible: false,
+                reason: 'You have already used your free trial. Please upgrade to a paid plan to access premium features.',
+                currentPlan: currentPlan,
+                hadTrialBefore: true,
+            };
+        }
+
+        // User is eligible!
+        return {
+            eligible: true,
+            reason: 'You are eligible to start a free trial!',
+            currentPlan: currentPlan,
+            hadTrialBefore: false,
+        };
     }
 
     /**

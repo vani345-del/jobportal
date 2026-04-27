@@ -3,7 +3,6 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
-import UpgradeModal from '../../../components/modals/UpgradeModal';
 import axios from 'axios';
 import { TemplateCard } from './components/TemplateCard';
 import { coverLettersApi } from './api/coverLettersApi';
@@ -176,9 +175,6 @@ export const TemplateSelection: React.FC = () => {
     const [isSavingDefault, setIsSavingDefault] = useState(false);
     const [localSelectedTemplateId, setLocalSelectedTemplateId] = useState<number | null>(null);
     const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-    const [usageStats, setUsageStats] = useState<any>(null);
-    const [isCheckingSubscription, setIsCheckingSubscription] = useState(false);
 
     const showToast = (type: 'success' | 'error', message: string) => {
         setToast({ type, message });
@@ -362,43 +358,9 @@ export const TemplateSelection: React.FC = () => {
     };
 
     const handleTemplateSelect = async (templateId: number) => {
-        setIsCheckingSubscription(true);
-        
-        try {
-            const token = await getToken();
-            if (!token) {
-                showToast('error', 'Authentication required. Please sign in again.');
-                setIsCheckingSubscription(false);
-                return;
-            }
-
-            // Check subscription before proceeding
-            const response = await coverLettersApi.canCreateCoverLetter(token);
-            
-            if (!response.data.allowed) {
-                // Show upgrade modal with usage stats
-                setUsageStats(response.data.usageStats || null);
-                setShowUpgradeModal(true);
-                setIsCheckingSubscription(false);
-                return;
-            }
-
-            // Subscription check passed, proceed with template selection
-            dispatch(selectTemplate(templateId));
-            navigate('/cover-letters/resumes');
-        } catch (error: any) {
-            console.error('Subscription check error:', error);
-            
-            // Check if it's a limit error (402 Payment Required)
-            if (error.response?.status === 402 || error.response?.data?.usageStats) {
-                setUsageStats(error.response?.data?.usageStats || null);
-                setShowUpgradeModal(true);
-            } else {
-                showToast('error', 'Failed to check subscription. Please try again.');
-            }
-        } finally {
-            setIsCheckingSubscription(false);
-        }
+        // No subscription check here - just proceed with template selection
+        dispatch(selectTemplate(templateId));
+        navigate('/cover-letters/resumes');
     };
 
     const handleUseDefaultAndContinue = async () => {
@@ -689,15 +651,6 @@ export const TemplateSelection: React.FC = () => {
                             background: transparent;
                         }
                     `}</style>
-
-                    {showUpgradeModal && (
-                        <UpgradeModal
-                            isOpen={showUpgradeModal}
-                            onClose={() => setShowUpgradeModal(false)}
-                            usageStats={usageStats}
-                            featureType="cover_letter"
-                        />
-                    )}
                 </div>
             </div>
         );
@@ -824,13 +777,13 @@ export const TemplateSelection: React.FC = () => {
                                         </button>
                                         <button
                                             onClick={() => selectedTemplateForContextPicker && handleTemplateSelect(selectedTemplateForContextPicker.id)}
-                                            disabled={!selectedTemplateForContextPicker || isCheckingSubscription}
-                                            className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${selectedTemplateForContextPicker && !isCheckingSubscription
+                                            disabled={!selectedTemplateForContextPicker}
+                                            className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${selectedTemplateForContextPicker
                                                 ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
                                                 : 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
                                                 }`}
                                         >
-                                            {isCheckingSubscription ? 'Checking...' : 'Continue'}
+                                            Continue
                                         </button>
                                     </div>
                                 </div>
@@ -881,13 +834,13 @@ export const TemplateSelection: React.FC = () => {
                                 </button>
                                 <button
                                     onClick={() => selectedTemplateForContextPicker && handleTemplateSelect(selectedTemplateForContextPicker.id)}
-                                    disabled={!selectedTemplateForContextPicker || isCheckingSubscription}
-                                    className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${selectedTemplateForContextPicker && !isCheckingSubscription
+                                    disabled={!selectedTemplateForContextPicker}
+                                    className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${selectedTemplateForContextPicker
                                         ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
                                         : 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
                                         }`}
                                 >
-                                    {isCheckingSubscription ? 'Checking...' : 'Continue'}
+                                    Continue
                                 </button>
                             </div>
                         )}
@@ -1002,15 +955,6 @@ export const TemplateSelection: React.FC = () => {
                             background: transparent;
                         }
                     `}</style>
-
-                    {showUpgradeModal && (
-                        <UpgradeModal
-                            isOpen={showUpgradeModal}
-                            onClose={() => setShowUpgradeModal(false)}
-                            usageStats={usageStats}
-                            featureType="cover_letter"
-                        />
-                    )}
                 </div>
             </div>
         );
@@ -1024,15 +968,6 @@ export const TemplateSelection: React.FC = () => {
                     <div className={`mb-6 rounded-lg px-4 py-3 text-sm font-semibold ${toast.type === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
                         {toast.message}
                     </div>
-                )}
-
-                {showUpgradeModal && (
-                    <UpgradeModal
-                        isOpen={showUpgradeModal}
-                        onClose={() => setShowUpgradeModal(false)}
-                        usageStats={usageStats}
-                        featureType="cover_letter"
-                    />
                 )}
 
                 <div className="mb-8 text-center">

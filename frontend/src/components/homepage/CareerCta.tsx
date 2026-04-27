@@ -77,6 +77,12 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
     const [compactScale, setCompactScale] = useState(1);
     const [addonPlans, setAddonPlans] = useState<Plan[]>([]);
     const [trialPlans, setTrialPlans] = useState<Plan[]>([]);
+    const [trialEligibility, setTrialEligibility] = useState<{
+        eligible: boolean;
+        reason: string;
+        currentPlan: string | null;
+        hadTrialBefore: boolean;
+    } | null>(null);
 
     useEffect(() => {
         const fetchPlan = async () => {
@@ -92,6 +98,15 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                     } else if (res.status !== 404 && res.status !== 401) {
                         // 404 = backend not running, 401 = user not synced yet (new registration)
                         console.error('Failed to fetch plan:', res.status);
+                    }
+
+                    // Fetch trial eligibility for signed-in users
+                    const eligibilityRes = await fetch(`${API_URL}/api/subscriptions/trial-eligibility`, {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (eligibilityRes.ok) {
+                        const eligibilityData = await eligibilityRes.json();
+                        setTrialEligibility(eligibilityData);
                     }
                 } catch (e) {
                     // Silently fail - this is expected if backend isn't running
@@ -233,6 +248,12 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
             return;
         }
 
+        // Check trial eligibility before proceeding
+        if (trialEligibility && !trialEligibility.eligible) {
+            alert(trialEligibility.reason);
+            return;
+        }
+
         try {
             setLoadingPlanId(planId);
             const token = await getToken();
@@ -256,8 +277,24 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
             
             // For trial plans, backend returns subscription details instead of redirectUrl
             if (result.subscription) {
-                alert(`Trial started successfully! You have ${result.subscription.trial_duration_days} days free.`);
-                window.location.href = '/dashboard';
+                // Show success modal with clear information
+                const trialDays = result.subscription.daysRemaining || result.subscription.trial_duration_days || 7;
+                const trialEndDate = result.subscription.trialEndDate ? new Date(result.subscription.trialEndDate).toLocaleDateString() : '';
+                
+                const confirmed = window.confirm(
+                    `🎉 Trial Started Successfully!\n\n` +
+                    `✓ You now have ${trialDays} days of FREE premium access\n` +
+                    `✓ No payment required during trial\n` +
+                    `✓ Trial ends on ${trialEndDate}\n` +
+                    `✓ After trial ends, you can upgrade to continue\n\n` +
+                    `Click OK to go to your dashboard and start using premium features!`
+                );
+                
+                if (confirmed) {
+                    window.location.href = '/dashboard';
+                } else {
+                    window.location.href = '/billing';
+                }
             } else if (result.redirectUrl) {
                 // Fallback for non-trial plans
                 window.location.href = result.redirectUrl;
@@ -443,8 +480,8 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                         <div className="bg-[#2563EB] rounded-[16px] lg:rounded-[20px] xl:rounded-[24px] p-4 md:p-5 lg:p-6 xl:p-7 shadow-2xl flex flex-col items-center text-center w-full h-auto min-h-[370px] lg:min-h-[420px] xl:min-h-[470px] border border-[#2563EB] text-white relative overflow-hidden">
                             <h3 className="text-base lg:text-lg xl:text-xl font-bold mb-2 lg:mb-2.5 xl:mb-3 relative z-10">Basic</h3>
                             
-                            {/* TASK 19.3 & 19.4: Display trial duration and price after trial */}
-                            {trialPlans.find(t => t.name.toLowerCase().includes('basic')) ? (
+                            {/* TASK 19.3 & 19.4: Display trial duration and price after trial - ONLY for eligible users */}
+                            {trialPlans.find(t => t.name.toLowerCase().includes('basic')) && trialEligibility?.eligible ? (
                                 <>
                                     <div className="bg-green-500 text-white text-xs lg:text-sm font-bold px-3 py-1 rounded-full mb-2 relative z-10">
                                         {trialPlans.find(t => t.name.toLowerCase().includes('basic'))?.trial_duration_days} Days Free Trial
@@ -460,6 +497,11 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                         <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl font-bold">$9.99</span>
                                         <span className="text-white/70 text-[10px] md:text-xs lg:text-xs xl:text-sm">/month</span>
                                     </div>
+                                    {trialEligibility && !trialEligibility.eligible && trialEligibility.hadTrialBefore && (
+                                        <p className="text-white/90 text-xs mb-2 relative z-10">
+                                            ✓ Trial already used
+                                        </p>
+                                    )}
                                 </>
                             )}
                             
@@ -473,11 +515,11 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                 ))}
                             </ul>
                             
-                            {/* TASK 19.2: Show "Start Free Trial" button for trial plans */}
+                            {/* TASK 19.2: Show "Start Free Trial" button for trial plans - ONLY for eligible users */}
                             <button
                                 onClick={() => {
                                     const trialPlan = trialPlans.find(t => t.name.toLowerCase().includes('basic'));
-                                    if (trialPlan) {
+                                    if (trialPlan && trialEligibility?.eligible) {
                                         handleTrialStart(trialPlan.id, trialPlan.name);
                                     } else {
                                         handleUpgrade(2, 'Basic', '9.99');
@@ -494,9 +536,9 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                         Processing...
                                     </>
                                 ) : (
-                                    trialPlans.find(t => t.name.toLowerCase().includes('basic')) && !isSignedIn
+                                    trialPlans.find(t => t.name.toLowerCase().includes('basic')) && trialEligibility?.eligible
                                         ? 'Start Free Trial'
-                                        : isSignedIn ? 'Upgrade Now' : 'Start Free Trial'
+                                        : isSignedIn ? 'Upgrade Now' : 'Get Started'
                                 )}
                             </button>
                         </div>

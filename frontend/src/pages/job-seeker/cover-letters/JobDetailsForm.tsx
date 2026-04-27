@@ -4,6 +4,7 @@ import { useAuth } from '@clerk/clerk-react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, MapPin, Briefcase, Calendar } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import UpgradeModal from '../../../components/modals/UpgradeModal';
 import {
     setJobDetails,
     setEntryPointSource,
@@ -142,6 +143,17 @@ export const JobDetailsForm: React.FC = () => {
     // async in JobCard), so we must not rely on it being truthy at initialisation time.
     const [isHydratingJobDetails, setIsHydratingJobDetails] = useState(isContextFlow);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [usageStats, setUsageStats] = useState<{ current: number; max: number; remaining: number } | null>(null);
+    const [isLoadingUsageStats, setIsLoadingUsageStats] = useState(false);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const [subscriptionData, setSubscriptionData] = useState<{
+        canCreate: boolean;
+        message: string | null;
+        current: number;
+        max: number;
+        planName: string;
+        usageStats?: any;
+    } | null>(null);
 
     // On mount: if this is a manual flow (not context, not returning), clear any
     // stale wizard context so old data never leaks into a fresh session.
@@ -162,6 +174,60 @@ export const JobDetailsForm: React.FC = () => {
         };
         load();
     }, [dispatch, getToken]);
+
+    // Fetch usage stats for cover letters
+    useEffect(() => {
+        let isMounted = true;
+
+        const fetchUsageStats = async () => {
+            setIsLoadingUsageStats(true);
+            try {
+                const token = await getToken();
+                if (!token || !isMounted) return;
+
+                const response = await coverLettersApi.canCreateCoverLetter(token);
+                if (!isMounted) return;
+
+                // Handle success case (limits not exceeded)
+                if (response.data?.allowed) {
+                    const stats = response.data.usageStats;
+                    if (stats?.coverLetters) {
+                        setUsageStats({
+                            current: stats.coverLetters.current || 0,
+                            max: stats.coverLetters.max || 0,
+                            remaining: stats.coverLetters.remaining || 0,
+                        });
+                    }
+                } 
+                // Handle limit exceeded case
+                else if (response.data?.usageStats) {
+                    const coverLetters = response.data.usageStats.coverLetters;
+                    if (coverLetters) {
+                        setUsageStats({
+                            current: coverLetters.current || 0,
+                            max: coverLetters.max || 0,
+                            remaining: coverLetters.remaining || 0,
+                        });
+                    }
+                }
+            } catch (error) {
+                console.error('[JobDetailsForm] Failed to fetch usage stats:', error);
+                if (isMounted) {
+                    setUsageStats(null);
+                }
+            } finally {
+                if (isMounted) {
+                    setIsLoadingUsageStats(false);
+                }
+            }
+        };
+
+        fetchUsageStats();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [getToken]);
 
     // Hydrate full job details from backend for context flow (job card arrival).
     // contextTrackedJobId may arrive after mount, so we watch it in the deps array.
@@ -265,23 +331,66 @@ export const JobDetailsForm: React.FC = () => {
     const handleSubmit = async () => {
         if (!validateForm()) return;
         setIsSubmitting(true);
+        
+        // Check subscription limits BEFORE proceeding
         try {
+            const token = await getToken();
+            if (!token) {
+                setIsSubmitting(false);
+                return;
+            }
+
+            const response = await coverLettersApi.canCreateCoverLetter(token);
+            
+            // Handle limit exceeded case (allowed: false)
+            if (!response.data.allowed) {
+                const coverLetters = response.data.usageStats?.coverLetters;
+                setSubscriptionData({
+                    canCreate: false,
+                    message: response.data.message || 'You have reached your cover letter limit.',
+                    current: coverLetters?.current || 0,
+                    max: coverLetters?.max || 1,
+                    planName: response.data.usageStats?.planName || 'free',
+                    usageStats: response.data.usageStats,
+                });
+                setIsSubmitting(false);
+                setShowUpgradeModal(true);
+                return; // STOP - do not proceed
+            }
+
+            // Only proceed if subscription check passed
             if (contextTrackedJobId) {
-                const token = await getToken();
-                if (token) {
-                    const existingResponse = await coverLettersApi.fetchExistingByJob(contextTrackedJobId, token);
-                    const existing = existingResponse?.data?.data;
-                    if (existing?.exists && existing.cover_letter?.id) {
-                        navigate(`/cover-letters/success/${existing.cover_letter.id}`, {
-                            state: { fromExistingCoverLetterByJob: true },
-                        });
-                        return;
-                    }
+                const existingResponse = await coverLettersApi.fetchExistingByJob(contextTrackedJobId, token);
+                const existing = existingResponse?.data?.data;
+                if (existing?.exists && existing.cover_letter?.id) {
+                    navigate(`/cover-letters/success/${existing.cover_letter.id}`, {
+                        state: { fromExistingCoverLetterByJob: true },
+                    });
+                    return;
                 }
             }
             dispatch(setJobDetails(formData));
             goToStep('generating');
-        } catch {
+        } catch (error) {
+            console.error('Failed to check subscription:', error);
+            // Continue anyway if check fails (don't block user)
+            try {
+                if (contextTrackedJobId) {
+                    const token = await getToken();
+                    if (token) {
+                        const existingResponse = await coverLettersApi.fetchExistingByJob(contextTrackedJobId, token);
+                        const existing = existingResponse?.data?.data;
+                        if (existing?.exists && existing.cover_letter?.id) {
+                            navigate(`/cover-letters/success/${existing.cover_letter.id}`, {
+                                state: { fromExistingCoverLetterByJob: true },
+                            });
+                            return;
+                        }
+                    }
+                }
+            } catch {
+                // Ignore
+            }
             dispatch(setJobDetails(formData));
             goToStep('generating');
         } finally {
@@ -510,12 +619,12 @@ export const JobDetailsForm: React.FC = () => {
                             </div>
                         )}
 
-                        {/* ── Finish ── */}
-                        <div className="border-t border-gray-100 pt-4 flex items-center justify-end gap-4">
+                        {/* ── Finish Button ── */}
+                        <div className="border-t border-gray-100 pt-4 flex justify-end">
                             <button
                                 onClick={handleSubmit}
                                 disabled={!isFormValid || isSubmitting || isHydratingJobDetails}
-                                className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-all shadow-md ${isFormValid && !isSubmitting && !isHydratingJobDetails ? 'bg-emerald-600 hover:bg-emerald-700 hover:shadow-lg' : 'cursor-not-allowed bg-gray-300 text-gray-400'}`}
+                                className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-all shadow-md flex items-center gap-2 ${isFormValid && !isSubmitting && !isHydratingJobDetails ? 'bg-emerald-600 hover:bg-emerald-700 hover:shadow-lg' : 'cursor-not-allowed bg-gray-300 text-gray-400'}`}
                             >
                                 {isSubmitting ? (
                                     <span className="inline-flex items-center gap-2">
@@ -527,7 +636,47 @@ export const JobDetailsForm: React.FC = () => {
                         </div>
                     </div>
                 </div>
+
+                {/* ── Usage Stats at Bottom (matching job optimizer style) ── */}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-6">
+                    {/* Credits */}
+                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                        {isLoadingUsageStats ? (
+                            <span className="inline-flex items-center gap-2 bg-gray-100 px-2.5 py-1 rounded-full">
+                                <div className="h-3 w-3 animate-spin rounded-full border-2 border-gray-400 border-t-transparent" />
+                                <span className="text-gray-600">Loading usage...</span>
+                            </span>
+                        ) : usageStats ? (
+                            <>
+                                <span className="inline-flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-full">
+                                    ℹ️ You've used <strong className="text-gray-700">{usageStats.current} out of {usageStats.max}</strong> cover letter credits this month.
+                                </span>
+                                <span className="text-sm text-gray-400">want need more?</span>
+                                <button 
+                                    onClick={() => navigate('/billing')}
+                                    className="text-green-600 font-bold text-xs hover:underline"
+                                >
+                                    💚 Upgrade to pro !
+                                </button>
+                            </>
+                        ) : (
+                            <span className="inline-flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-full">
+                                ℹ️ <span className="text-gray-600">Unable to load usage stats</span>
+                            </span>
+                        )}
+                    </div>
+                </div>
             </main>
+
+            {/* Upgrade Modal */}
+            {showUpgradeModal && subscriptionData && (
+                <UpgradeModal
+                    isOpen={showUpgradeModal}
+                    onClose={() => setShowUpgradeModal(false)}
+                    usageStats={subscriptionData.usageStats}
+                    featureType="cover_letter"
+                />
+            )}
         </div>
     );
 };

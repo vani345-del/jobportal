@@ -20,6 +20,7 @@ import {
 import { ensureJobTracking, fetchMyJobById } from '../../../../store/slices/myJobsSlice';
 import type { AppDispatch, RootState } from '../../../../store';
 import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
+import UpgradeModal from '../../../../components/modals/UpgradeModal';
 import { ArrowLeft, RefreshCw, Plus, FileText, CheckCircle, Upload, X } from 'lucide-react';
 import { decodeId } from '../../../../utils/idEncoder';
 import { resumeBuilderApi } from '../api/resumeBuilderApi';
@@ -134,6 +135,16 @@ const JobInputForm: React.FC = () => {
     const [existingOptimization, setExistingOptimization] = useState<ExistingOptimizationInfo | null>(null);
     const [usageStats, setUsageStats] = useState<{ current: number; max: number; remaining: number } | null>(null);
     const [isLoadingUsageStats, setIsLoadingUsageStats] = useState(false);
+    const [isCheckingLimits, setIsCheckingLimits] = useState(false);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const [subscriptionData, setSubscriptionData] = useState<{
+        canCreate: boolean;
+        message: string | null;
+        current: number;
+        max: number;
+        planName: string;
+        usageStats?: any;
+    } | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const hydrationAttemptedRef = useRef<string | null>(null);
     const hydrationRunIdRef = useRef(0);
@@ -379,30 +390,105 @@ const JobInputForm: React.FC = () => {
         jobDescription.trim().length <= MAX_JOB_DESCRIPTION_LENGTH &&
         localSelectedResumeId !== null;
 
-    /* ── Submit → go to Choose Template ── */
-    const handleNext = () => {
+    /* ── Submit → check limits, then go to Choose Template ── */
+    const handleNext = async () => {
         setTouched({ jobTitle: true, jobDescription: true });
         if (!validate() || !localSelectedResumeId) return;
 
-        const jobMatchResultId = locationState?.jobMatchResultId
-            ? Number(locationState.jobMatchResultId)
-            : queryJobMatchResultId
-                ? Number(queryJobMatchResultId)
-                : undefined;
+        // Set loading state
+        setIsCheckingLimits(true);
 
-        const isTailoredResumeFlow = isFromJobCard && !jobMatchResultId;
+        // Check subscription limits BEFORE proceeding
+        try {
+            const token = await getToken();
+            if (!token) {
+                setIsCheckingLimits(false);
+                return;
+            }
 
-        const ctx: JobContext = {
-            jobTitle: jobTitle.trim(),
-            jobDescription: jobDescription.trim(),
-            source: isFromJobCard ? 'job-listing' : 'manual',
-            jobId: resolvedTrackedJobId || undefined,
-            jobMatchResultId: jobMatchResultId || undefined,
-            isTailoredResumeFlow,
-        };
-        dispatch(setJobContext(ctx));
-        dispatch(setSelectedResumeId(localSelectedResumeId));
-        navigate('/resume-builder/job-optimizer/select-template');
+            const response = await resumeBuilderApi.canCreateResume(token);
+            
+            // Handle limit exceeded case (success: false)
+            if (response.data.success === false && !response.data.allowed) {
+                const jobTailor = response.data.usageStats?.jobTailor;
+                setSubscriptionData({
+                    canCreate: false,
+                    message: response.data.message || 'You have reached your job-tailored resume limit.',
+                    current: jobTailor?.current || 0,
+                    max: jobTailor?.max || 1,
+                    planName: response.data.usageStats?.planName || 'free',
+                    usageStats: response.data.usageStats,
+                });
+                setIsCheckingLimits(false);
+                setShowUpgradeModal(true);
+                return; // STOP - do not proceed
+            }
+            
+            // Handle success case (limits available)
+            if (response.data.success && response.data.data) {
+                const { canCreate, message, usage } = response.data.data;
+                
+                if (!canCreate) {
+                    // Show upgrade modal and STOP
+                    setSubscriptionData({
+                        canCreate: false,
+                        message: message || 'You have reached your job-tailored resume limit.',
+                        current: usage?.current || 0,
+                        max: usage?.max || 1,
+                        planName: usage?.planName || 'free',
+                        usageStats: null,
+                    });
+                    setIsCheckingLimits(false);
+                    setShowUpgradeModal(true);
+                    return; // STOP - do not proceed
+                }
+            }
+
+            // Only proceed if subscription check passed
+            const jobMatchResultId = locationState?.jobMatchResultId
+                ? Number(locationState.jobMatchResultId)
+                : queryJobMatchResultId
+                    ? Number(queryJobMatchResultId)
+                    : undefined;
+
+            const isTailoredResumeFlow = isFromJobCard && !jobMatchResultId;
+
+            const ctx: JobContext = {
+                jobTitle: jobTitle.trim(),
+                jobDescription: jobDescription.trim(),
+                source: isFromJobCard ? 'job-listing' : 'manual',
+                jobId: resolvedTrackedJobId || undefined,
+                jobMatchResultId: jobMatchResultId || undefined,
+                isTailoredResumeFlow,
+            };
+            dispatch(setJobContext(ctx));
+            dispatch(setSelectedResumeId(localSelectedResumeId));
+            setIsCheckingLimits(false);
+            navigate('/resume-builder/job-optimizer/select-template');
+        } catch (error) {
+            console.error('Failed to check subscription:', error);
+            setIsCheckingLimits(false);
+            // Continue anyway if check fails (don't block user)
+            const jobMatchResultId = locationState?.jobMatchResultId
+                ? Number(locationState.jobMatchResultId)
+                : queryJobMatchResultId
+                    ? Number(queryJobMatchResultId)
+                    : undefined;
+
+            const isTailoredResumeFlow = isFromJobCard && !jobMatchResultId;
+
+            const ctx: JobContext = {
+                jobTitle: jobTitle.trim(),
+                jobDescription: jobDescription.trim(),
+                source: isFromJobCard ? 'job-listing' : 'manual',
+                jobId: resolvedTrackedJobId || undefined,
+                jobMatchResultId: jobMatchResultId || undefined,
+                isTailoredResumeFlow,
+            };
+            dispatch(setJobContext(ctx));
+            dispatch(setSelectedResumeId(localSelectedResumeId));
+            navigate('/resume-builder/job-optimizer/select-template');
+        }
     };
 
     useEffect(() => {
@@ -457,16 +543,41 @@ const JobInputForm: React.FC = () => {
                 const response = await resumeBuilderApi.canCreateResume(token);
                 if (!isMounted) return;
 
-                const data = response.data?.data;
-                if (data?.usage) {
+                console.log('[JobInputForm] canCreateResume response:', response.data);
+
+                // Handle success case (limits not exceeded)
+                if (response.data?.success && response.data?.data?.usage) {
+                    const usage = response.data.data.usage;
                     setUsageStats({
-                        current: data.usage.current || 0,
-                        max: data.usage.max || 0,
-                        remaining: data.usage.remaining || 0,
+                        current: usage.current || 0,
+                        max: usage.max || 0,
+                        remaining: usage.remaining || 0,
                     });
+                } 
+                // Handle limit exceeded case (success: false)
+                else if (response.data?.success === false && response.data?.usageStats) {
+                    const jobTailor = response.data.usageStats.jobTailor;
+                    if (jobTailor) {
+                        setUsageStats({
+                            current: jobTailor.current || 0,
+                            max: jobTailor.max || 0,
+                            remaining: jobTailor.remaining || 0,
+                        });
+                        // Auto-show modal if limits are exhausted
+                        if (jobTailor.remaining <= 0) {
+                            console.log('[JobInputForm] Limits exhausted, showing modal');
+                        }
+                    } else {
+                        console.warn('[JobInputForm] No jobTailor data in usageStats:', response.data);
+                        setUsageStats(null);
+                    }
+                } 
+                else {
+                    console.warn('[JobInputForm] Unexpected response structure:', response.data);
+                    setUsageStats(null);
                 }
             } catch (error) {
-                console.warn('Failed to fetch usage stats:', error);
+                console.error('[JobInputForm] Failed to fetch usage stats:', error);
                 if (isMounted) {
                     setUsageStats(null);
                 }
@@ -1023,19 +1134,38 @@ const JobInputForm: React.FC = () => {
                                 </button>
                                 <button
                                     onClick={handleNext}
-                                    disabled={!isFormValid || isHydratingJobContext}
+                                    disabled={!isFormValid || isHydratingJobContext || isCheckingLimits}
                                     className={`px-8 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2
-                                ${isFormValid && !isHydratingJobContext
+                                ${isFormValid && !isHydratingJobContext && !isCheckingLimits
                                             ? 'bg-green-600 text-white hover:bg-green-700 shadow-md hover:shadow-lg'
                                             : 'bg-gray-300 text-gray-500 cursor-not-allowed'}`}
                                 >
-                                    Choose Template 🐾
+                                    {isCheckingLimits ? (
+                                        <>
+                                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                                            Checking...
+                                        </>
+                                    ) : (
+                                        <>Choose Template 🐾</>
+                                    )}
                                 </button>
                             </div>
                         </div>
                     </>
                 )}
             </main>
+
+            {/* Upgrade Modal */}
+            <UpgradeModal
+                isOpen={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                message={subscriptionData?.message || undefined}
+                current={subscriptionData?.current}
+                max={subscriptionData?.max}
+                planName={subscriptionData?.planName}
+                featureType="job-tailored-resume"
+                usageStats={subscriptionData?.usageStats}
+            />
         </div>
     );
 };

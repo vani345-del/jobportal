@@ -39,8 +39,58 @@ export default function AddonManagement() {
                 if (res.ok) {
                     const data = await res.json();
                     // TASK 22.1: Show list of active add-ons with expiration dates
-                    const activeAddons = data.subscriptions?.filter((sub: any) => sub.isAddon) || [];
-                    setAddons(activeAddons);
+                    const activeAddons = (data.subscriptions?.filter((sub: any) => sub.isAddon) || []).map((sub: any) => ({
+                        id: sub.id,
+                        planName: sub.planName,
+                        startDate: sub.startDate,
+                        endDate: sub.endDate,
+                        price: sub.price,
+                        expiringSoon: sub.expiringSoon,
+                        // Get limits from the subscription plan - these are the max limits the add-on provides
+                        limits: {
+                            resumes: 0, // Will be populated from plan details if needed
+                            coverLetters: 0,
+                            atsChecks: 0,
+                            jobApplies: 0,
+                            jobTailor: 0,
+                            jobMatch: 0,
+                            resumesBuild: 0,
+                        }
+                    }));
+                    
+                    // Fetch individual plan details to get actual limits
+                    const addonsWithLimits = await Promise.all(
+                        activeAddons.map(async (addon) => {
+                            try {
+                                const planRes = await fetch(`${API_URL}/api/subscriptions/plans`, {
+                                    headers: { Authorization: `Bearer ${token}` },
+                                });
+                                if (planRes.ok) {
+                                    const plansData = await planRes.json();
+                                    const matchingPlan = plansData.find((p: any) => p.name === addon.planName);
+                                    if (matchingPlan) {
+                                        return {
+                                            ...addon,
+                                            limits: {
+                                                resumes: matchingPlan.max_resumes_download || 0,
+                                                coverLetters: matchingPlan.max_cover_letters_download || 0,
+                                                atsChecks: matchingPlan.max_ats_checks || 0,
+                                                jobApplies: matchingPlan.max_jobs_apply || 0,
+                                                jobTailor: matchingPlan.max_jobs_tailor || 0,
+                                                jobMatch: matchingPlan.max_job_match || 0,
+                                                resumesBuild: matchingPlan.max_resumes_build || 0,
+                                            }
+                                        };
+                                    }
+                                }
+                            } catch (err) {
+                                console.error('Failed to fetch plan details:', err);
+                            }
+                            return addon;
+                        })
+                    );
+                    
+                    setAddons(addonsWithLimits);
                 }
             } catch (error) {
                 console.error('Failed to fetch add-ons:', error);
@@ -128,26 +178,31 @@ export default function AddonManagement() {
                         <div className="border-t border-orange-200 pt-3 mt-3">
                             <p className="text-xs font-semibold text-gray-700 mb-2">Included Limits:</p>
                             <div className="grid grid-cols-2 gap-2">
-                                {addon.limits.resumes && addon.limits.resumes > 0 && (
+                                {addon.limits?.resumes && addon.limits.resumes > 0 ? (
                                     <LimitBadge label="Resumes" value={addon.limits.resumes} />
-                                )}
-                                {addon.limits.coverLetters && addon.limits.coverLetters > 0 && (
+                                ) : null}
+                                {addon.limits?.coverLetters && addon.limits.coverLetters > 0 ? (
                                     <LimitBadge label="Cover Letters" value={addon.limits.coverLetters} />
-                                )}
-                                {addon.limits.atsChecks && addon.limits.atsChecks > 0 && (
+                                ) : null}
+                                {addon.limits?.atsChecks && addon.limits.atsChecks > 0 ? (
                                     <LimitBadge label="ATS Checks" value={addon.limits.atsChecks} />
-                                )}
-                                {addon.limits.jobApplies && addon.limits.jobApplies > 0 && (
+                                ) : null}
+                                {addon.limits?.jobApplies && addon.limits.jobApplies > 0 ? (
                                     <LimitBadge label="Job Applications" value={addon.limits.jobApplies} />
-                                )}
-                                {addon.limits.jobTailor && addon.limits.jobTailor > 0 && (
-                                    <LimitBadge label="Job Tailors" value={addon.limits.jobTailor} />
-                                )}
-                                {addon.limits.jobMatch && addon.limits.jobMatch > 0 && (
+                                ) : null}
+                                {addon.limits?.jobTailor && addon.limits.jobTailor > 0 ? (
+                                    <LimitBadge label="Job Tailored" value={addon.limits.jobTailor} />
+                                ) : null}
+                                {addon.limits?.jobMatch && addon.limits.jobMatch > 0 ? (
                                     <LimitBadge label="Job Matches" value={addon.limits.jobMatch} />
-                                )}
-                                {addon.limits.resumesBuild && addon.limits.resumesBuild > 0 && (
+                                ) : null}
+                                {addon.limits?.resumesBuild && addon.limits.resumesBuild > 0 ? (
                                     <LimitBadge label="Resume Builds" value={addon.limits.resumesBuild} />
+                                ) : null}
+                                {(!addon.limits || Object.values(addon.limits).every(v => !v || v === 0)) && (
+                                    <p className="col-span-2 text-xs text-gray-500 italic">
+                                        Add-on limits are included in your total usage
+                                    </p>
                                 )}
                             </div>
                         </div>
