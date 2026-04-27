@@ -132,6 +132,8 @@ const JobInputForm: React.FC = () => {
         hasTrackedJobId ? trackedJobIdFromQuery : null
     );
     const [existingOptimization, setExistingOptimization] = useState<ExistingOptimizationInfo | null>(null);
+    const [usageStats, setUsageStats] = useState<{ current: number; max: number; remaining: number } | null>(null);
+    const [isLoadingUsageStats, setIsLoadingUsageStats] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const hydrationAttemptedRef = useRef<string | null>(null);
     const hydrationRunIdRef = useRef(0);
@@ -441,6 +443,46 @@ const JobInputForm: React.FC = () => {
             isMounted = false;
         };
     }, [resolvedTrackedJobId, getToken]);
+
+    /* ── Fetch usage stats for job-tailored resumes ── */
+    useEffect(() => {
+        let isMounted = true;
+
+        const fetchUsageStats = async () => {
+            setIsLoadingUsageStats(true);
+            try {
+                const token = await getToken();
+                if (!token || !isMounted) return;
+
+                const response = await resumeBuilderApi.canCreateResume(token);
+                if (!isMounted) return;
+
+                const data = response.data?.data;
+                if (data?.usage) {
+                    setUsageStats({
+                        current: data.usage.current || 0,
+                        max: data.usage.max || 0,
+                        remaining: data.usage.remaining || 0,
+                    });
+                }
+            } catch (error) {
+                console.warn('Failed to fetch usage stats:', error);
+                if (isMounted) {
+                    setUsageStats(null);
+                }
+            } finally {
+                if (isMounted) {
+                    setIsLoadingUsageStats(false);
+                }
+            }
+        };
+
+        fetchUsageStats();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [getToken]);
 
     /* ── Try an Example ── */
     const handleTryExample = () => {
@@ -946,11 +988,29 @@ const JobInputForm: React.FC = () => {
                         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                             {/* Credits */}
                             <div className="flex items-center gap-2 text-xs text-gray-500">
-                                <span className="inline-flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-full">
-                                    ℹ️ You've used <strong className="text-gray-700">1 out of 3</strong> optimization credits this month.
-                                </span>
-                                <span className="text-sm text-gray-400">want need more?</span>
-                                <button className="text-green-600 font-bold text-xs hover:underline">💚 Upgrade to pro !</button>
+                                {isLoadingUsageStats ? (
+                                    <span className="inline-flex items-center gap-2 bg-gray-100 px-2.5 py-1 rounded-full">
+                                        <div className="h-3 w-3 animate-spin rounded-full border-2 border-gray-400 border-t-transparent" />
+                                        <span className="text-gray-600">Loading usage...</span>
+                                    </span>
+                                ) : usageStats ? (
+                                    <>
+                                        <span className="inline-flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-full">
+                                            ℹ️ You've used <strong className="text-gray-700">{usageStats.current} out of {usageStats.max}</strong> optimization credits this month.
+                                        </span>
+                                        <span className="text-sm text-gray-400">want need more?</span>
+                                        <button 
+                                            onClick={() => navigate('/billing')}
+                                            className="text-green-600 font-bold text-xs hover:underline"
+                                        >
+                                            💚 Upgrade to pro !
+                                        </button>
+                                    </>
+                                ) : (
+                                    <span className="inline-flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-full">
+                                        ℹ️ <span className="text-gray-600">Unable to load usage stats</span>
+                                    </span>
+                                )}
                             </div>
 
                             {/* Buttons */}
