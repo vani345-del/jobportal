@@ -289,7 +289,11 @@ export class SubscriptionsService {
         }
     }
 
-    async canPerformAction(userId: number, action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply'): Promise<{ allowed: boolean; message?: string }> {
+    async canPerformAction(
+        userId: number, 
+        action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply',
+        resumeOrigin?: 'user-builder' | 'ai-generated' | 'user-upload' | 'system-placeholder'
+    ): Promise<{ allowed: boolean; message?: string }> {
         // Use aggregated limits across all active subscriptions (main + add-ons)
         const aggregatedLimits = await this.getAggregatedLimits(userId);
         
@@ -306,8 +310,15 @@ export class SubscriptionsService {
 
         switch (action) {
             case 'resume':
-                remaining = aggregatedLimits.remaining_resumes_download;
-                actionName = 'resume downloads';
+                // CRITICAL: Separate limits based on resume_origin
+                if (resumeOrigin === 'ai-generated') {
+                    remaining = aggregatedLimits.remaining_jobs_tailor;
+                    actionName = 'job-tailored resume downloads';
+                } else {
+                    // user-builder, user-upload, system-placeholder → normal resume limit
+                    remaining = aggregatedLimits.remaining_resumes_download;
+                    actionName = 'resume downloads';
+                }
                 break;
             case 'cover_letter':
                 remaining = aggregatedLimits.remaining_cover_letters_download;
@@ -1451,12 +1462,17 @@ export class SubscriptionsService {
     /**
      * TASK 14: Consume usage limit with add-on support
      * Decrements limits from subscriptions expiring soonest first
+     * 
+     * CRITICAL: For 'resume' action, resume_origin determines which limit to decrement:
+     * - 'user-builder' → remaining_resumes_downloaded (normal resume downloads)
+     * - 'ai-generated' → remaining_job_tailored (job-tailored resumes)
      */
     async consumeLimit(
         userId: number, 
-        action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply' | 'tailor' | 'build'
+        action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply' | 'tailor' | 'build',
+        resumeOrigin?: 'user-builder' | 'ai-generated' | 'user-upload' | 'system-placeholder'
     ): Promise<{ success: boolean; message?: string }> {
-        console.log(`[Subscriptions] consumeLimit called for user ${userId}, action: ${action}`);
+        console.log(`[Subscriptions] consumeLimit called for user ${userId}, action: ${action}, resumeOrigin: ${resumeOrigin}`);
 
         // TASK 14.2: Get all active subscriptions sorted by end_date ASC (expire soonest first)
         const activeSubs = await this.getActiveSubscriptions(userId);
@@ -1474,8 +1490,15 @@ export class SubscriptionsService {
 
         switch (action) {
             case 'resume':
-                remainingField = 'remaining_resumes_download';
-                actionName = 'resume downloads';
+                // CRITICAL: Separate limits based on resume_origin
+                if (resumeOrigin === 'ai-generated') {
+                    remainingField = 'remaining_jobs_tailor';
+                    actionName = 'job-tailored resume downloads';
+                } else {
+                    // user-builder, user-upload, system-placeholder → normal resume limit
+                    remainingField = 'remaining_resumes_download';
+                    actionName = 'resume downloads';
+                }
                 break;
             case 'cover_letter':
                 remainingField = 'remaining_cover_letters_download';
@@ -1523,7 +1546,7 @@ export class SubscriptionsService {
                     if (updateResult.affected && updateResult.affected > 0) {
                         console.log(
                             `[Subscriptions] Consumed 1 ${actionName} from subscription ${sub.id} ` +
-                            `(${sub.subscription.name}, is_addon: ${sub.is_addon}). ` +
+                            `(${sub.subscription.name}, is_addon: ${sub.is_addon}, resume_origin: ${resumeOrigin}). ` +
                             `Remaining: ${remaining - 1}`
                         );
                         return { success: true };

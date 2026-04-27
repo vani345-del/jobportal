@@ -134,10 +134,12 @@ export class ResumeBuilderController {
                 delegation.agentId,
             );
 
-            // CONSUME LIMIT: Decrement remaining resume count
+            // CONSUME LIMIT: Decrement remaining resume count based on resume_origin
+            // user-builder resumes → remaining_resumes_download
             const consumeResult = await this.subscriptionsService.consumeLimit(
                 delegation.userId,
-                'resume'
+                'resume',
+                resume.resume_origin as 'user-builder' | 'ai-generated' | 'user-upload' | 'system-placeholder'
             );
 
             if (!consumeResult.success) {

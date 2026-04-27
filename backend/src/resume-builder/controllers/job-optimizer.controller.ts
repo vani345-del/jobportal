@@ -80,7 +80,8 @@ export class JobOptimizerController {
             // SUBSCRIPTION CHECK: Can user create AI-optimized resume?
             const canCreate = await this.subscriptionsService.canPerformAction(
                 delegation.userId,
-                'resume'
+                'resume',
+                'ai-generated' // CRITICAL: Check job-tailored limit for AI-generated resumes
             );
 
             if (!canCreate.allowed) {
@@ -95,15 +96,17 @@ export class JobOptimizerController {
             );
             const optimizedResume = optimizationResult.resume;
 
-            // CONSUME LIMIT: Decrement remaining resume count (only if new resume was created)
+            // CONSUME LIMIT: Decrement remaining job-tailored count (only if new resume was created)
+            // ai-generated resumes → remaining_jobs_tailor
             if (!optimizationResult.reusedExisting) {
                 const consumeResult = await this.subscriptionsService.consumeLimit(
                     delegation.userId,
-                    'resume'
+                    'resume',
+                    'ai-generated' // CRITICAL: AI-generated resumes use job-tailored limit
                 );
 
                 if (!consumeResult.success) {
-                    console.error(`[JobOptimizer] Failed to consume resume limit for user ${delegation.userId}: ${consumeResult.message}`);
+                    console.error(`[JobOptimizer] Failed to consume job-tailored limit for user ${delegation.userId}: ${consumeResult.message}`);
                     // Note: Resume was already created, so we don't throw error here
                     // This is logged for monitoring purposes
                 }
@@ -230,6 +233,8 @@ export class JobOptimizerController {
      * 
      * Returns whether the user has reached their subscription limit
      * Used to show upgrade modal BEFORE user starts the optimization process
+     * 
+     * CRITICAL: This checks job-tailored limits (remaining_jobs_tailor) for AI-generated resumes
      */
     @Get('can-create-resume')
     async canCreateResume(@Req() req: any) {
@@ -237,10 +242,11 @@ export class JobOptimizerController {
             const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.read');
             if (!delegation) throw new NotFoundException('User not found');
 
-            // Check subscription limits
+            // Check subscription limits for AI-generated resumes (job-tailored limit)
             const canCreate = await this.subscriptionsService.canPerformAction(
                 delegation.userId,
-                'resume'
+                'resume',
+                'ai-generated' // CRITICAL: Check job-tailored limit for AI-generated resumes
             );
 
             if (!canCreate.allowed) {
@@ -250,8 +256,8 @@ export class JobOptimizerController {
                 return {
                     success: false,
                     allowed: false,
-                    message: canCreate.message || 'Resume limit reached',
-                    featureType: 'resume',
+                    message: canCreate.message || 'Job-tailored resume limit reached',
+                    featureType: 'job-tailored-resume',
                     usageStats,
                 };
             }
@@ -262,13 +268,14 @@ export class JobOptimizerController {
             return {
                 success: true,
                 allowed: true,
-                message: 'You can create a resume',
+                message: 'You can create a job-tailored resume',
                 data: {
                     canCreate: canCreate.allowed,
                     message: canCreate.message || null,
                     usage: usageStats ? {
-                        current: usageStats.resumes.current,
-                        max: usageStats.resumes.max,
+                        current: usageStats.jobTailor.current,
+                        max: usageStats.jobTailor.max,
+                        remaining: usageStats.jobTailor.remaining,
                         planName: usageStats.planName,
                         planDurationDays: usageStats.planDurationDays,
                         endDate: usageStats.endDate,
