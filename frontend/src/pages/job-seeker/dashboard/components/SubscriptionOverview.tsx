@@ -109,7 +109,7 @@ export default function SubscriptionOverview() {
             {mainPlan && (
                 <div className="border-b pb-4">
                     <div className="flex items-start justify-between">
-                        <div>
+                        <div className="flex-1">
                             <h3 className="text-xl font-bold text-gray-900">{mainPlan.planName}</h3>
                             <p className="text-sm text-gray-600 mt-1">
                                 Active until {new Date(mainPlan.endDate).toLocaleDateString()}
@@ -120,9 +120,17 @@ export default function SubscriptionOverview() {
                                 </p>
                             )}
                         </div>
-                        <div className="text-right">
-                            <p className="text-2xl font-bold text-gray-900">${mainPlan.price}</p>
-                            <p className="text-xs text-gray-600">per month</p>
+                        <div className="text-right flex flex-col items-end gap-3">
+                            <div>
+                                <p className="text-2xl font-bold text-gray-900">${mainPlan.price}</p>
+                                <p className="text-xs text-gray-600">per month</p>
+                            </div>
+                            <button
+                                onClick={() => window.location.href = '/pricing'}
+                                className="px-6 py-2.5 bg-[#009A6C] text-white rounded-lg text-sm font-semibold hover:bg-[#00825c] transition-colors whitespace-nowrap"
+                            >
+                                Upgrade Plan →
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -177,7 +185,10 @@ export default function SubscriptionOverview() {
 
             {/* TASK 20.6: Show aggregated usage stats */}
             <div>
-                <h4 className="text-lg font-semibold text-gray-900 mb-3">Usage Limits</h4>
+                <div className="mb-4">
+                    <h4 className="text-lg font-semibold text-gray-900">Usage Summary</h4>
+                    <p className="text-sm text-gray-600">Overview of your plan's feature usage</p>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <UsageBar label="Resumes" current={usageStats.resumes.current} max={usageStats.resumes.max} />
                     <UsageBar label="Cover Letters" current={usageStats.coverLetters.current} max={usageStats.coverLetters.max} />
