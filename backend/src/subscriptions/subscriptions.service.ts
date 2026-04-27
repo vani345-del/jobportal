@@ -292,7 +292,7 @@ export class SubscriptionsService {
     async canPerformAction(
         userId: number, 
         action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply',
-        resumeOrigin?: 'user-builder' | 'ai-generated' | 'user-upload' | 'system-placeholder'
+        resumeOrigin?: 'user_builder' | 'ai_generated' | 'user_upload' | 'system_placeholder'
     ): Promise<{ allowed: boolean; message?: string }> {
         // Use aggregated limits across all active subscriptions (main + add-ons)
         const aggregatedLimits = await this.getAggregatedLimits(userId);
@@ -311,11 +311,11 @@ export class SubscriptionsService {
         switch (action) {
             case 'resume':
                 // CRITICAL: Separate limits based on resume_origin
-                if (resumeOrigin === 'ai-generated') {
+                if (resumeOrigin === 'ai_generated') {
                     remaining = aggregatedLimits.remaining_jobs_tailor;
                     actionName = 'job-tailored resume downloads';
                 } else {
-                    // user-builder, user-upload, system-placeholder → normal resume limit
+                    // user_builder, user_upload, system_placeholder → normal resume limit
                     remaining = aggregatedLimits.remaining_resumes_download;
                     actionName = 'resume downloads';
                 }
@@ -374,7 +374,7 @@ export class SubscriptionsService {
 
         // For job tailor, count AI-generated resumes
         const jobTailorCount = await this.resumeRepo.count({ 
-            where: { user_id: userId, resume_origin: 'ai-generated' } 
+            where: { user_id: userId, resume_origin: 'ai_generated' } 
         });
 
         // IMPORTANT: In config mode, remaining can be GREATER than max (merged limits)
@@ -1656,13 +1656,13 @@ export class SubscriptionsService {
      * Decrements limits from subscriptions expiring soonest first
      * 
      * CRITICAL: For 'resume' action, resume_origin determines which limit to decrement:
-     * - 'user-builder' → remaining_resumes_downloaded (normal resume downloads)
-     * - 'ai-generated' → remaining_job_tailored (job-tailored resumes)
+     * - 'user_builder' → remaining_resumes_downloaded (normal resume downloads)
+     * - 'ai_generated' → remaining_job_tailored (job-tailored resumes)
      */
     async consumeLimit(
         userId: number, 
         action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply' | 'tailor' | 'build',
-        resumeOrigin?: 'user-builder' | 'ai-generated' | 'user-upload' | 'system-placeholder'
+        resumeOrigin?: 'user_builder' | 'ai_generated' | 'user_upload' | 'system_placeholder'
     ): Promise<{ success: boolean; message?: string }> {
         console.log(`[Subscriptions] consumeLimit called for user ${userId}, action: ${action}, resumeOrigin: ${resumeOrigin}`);
 
@@ -1683,11 +1683,11 @@ export class SubscriptionsService {
         switch (action) {
             case 'resume':
                 // CRITICAL: Separate limits based on resume_origin
-                if (resumeOrigin === 'ai-generated') {
+                if (resumeOrigin === 'ai_generated') {
                     remainingField = 'remaining_jobs_tailor';
                     actionName = 'job-tailored resume downloads';
                 } else {
-                    // user-builder, user-upload, system-placeholder → normal resume limit
+                    // user_builder, user_upload, system_placeholder → normal resume limit
                     remainingField = 'remaining_resumes_download';
                     actionName = 'resume downloads';
                 }

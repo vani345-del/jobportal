@@ -81,7 +81,7 @@ export class JobOptimizerController {
             const canCreate = await this.subscriptionsService.canPerformAction(
                 delegation.userId,
                 'resume',
-                'ai-generated' // CRITICAL: Check job-tailored limit for AI-generated resumes
+                'ai_generated' // CRITICAL: Check job-tailored limit for AI-generated resumes
             );
 
             if (!canCreate.allowed) {
@@ -97,12 +97,12 @@ export class JobOptimizerController {
             const optimizedResume = optimizationResult.resume;
 
             // CONSUME LIMIT: Decrement remaining job-tailored count (only if new resume was created)
-            // ai-generated resumes → remaining_jobs_tailor
+            // ai_generated resumes → remaining_jobs_tailor
             if (!optimizationResult.reusedExisting) {
                 const consumeResult = await this.subscriptionsService.consumeLimit(
                     delegation.userId,
                     'resume',
-                    'ai-generated' // CRITICAL: AI-generated resumes use job-tailored limit
+                    'ai_generated' // CRITICAL: AI-generated resumes use job-tailored limit
                 );
 
                 if (!consumeResult.success) {
@@ -246,7 +246,7 @@ export class JobOptimizerController {
             const canCreate = await this.subscriptionsService.canPerformAction(
                 delegation.userId,
                 'resume',
-                'ai-generated' // CRITICAL: Check job-tailored limit for AI-generated resumes
+                'ai_generated' // CRITICAL: Check job-tailored limit for AI-generated resumes
             );
 
             if (!canCreate.allowed) {
