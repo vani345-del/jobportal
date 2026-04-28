@@ -13,8 +13,9 @@
     "kill-port": "node -e \"const net=require('net');const s=net.createServer();s.listen(3000,()=>{s.close();});s.on('error',()=>{const {execSync}=require('child_process');try{const r=execSync('netstat -ano | findstr :3000').toString();const lines=r.trim().split('\\n');lines.forEach(l=>{const m=l.trim().split(/\\s+/);const pid=m[m.length-1];if(pid&&pid!=='0'){try{execSync('taskkill /PID '+pid+' /F');console.log('Killed PID '+pid);}catch(e){}}});} catch(e){}});\"",
     "prebuild": "npm run clean:build-cache",
     "build": "node --max-old-space-size=6144 ./node_modules/@nestjs/cli/bin/nest.js build",
+    "postbuild": "node -e \"const fs=require('fs');const path=require('path');try{fs.copyFileSync('.env',path.join('dist','.env'));console.log('.env copied to dist/');}catch(e){console.warn('Warning: Could not copy .env to dist/',e.message);}\"",
     "start": "nest start",
-    "dev:build:watch": "tsc -w -p tsconfig.dev.json --preserveWatchOutput",
+    "dev:build:watch": "node -e \"const fs=require('fs');const path=require('path');if(!fs.existsSync('dist')){fs.mkdirSync('dist',{recursive:true});}try{fs.copyFileSync('.env',path.join('dist','.env'));console.log('.env copied to dist/');}catch(e){console.warn('Warning: Could not copy .env:',e.message);}\" && tsc -w -p tsconfig.dev.json --preserveWatchOutput",
     "dev:wait-main": "node -e \"const fs=require('fs');const p='dist/main.js';const wait=()=>{if(fs.existsSync(p)){process.exit(0);}setTimeout(wait,200);};wait();\"",
     "dev:serve": "npm run dev:wait-main && nodemon --quiet --watch dist --ext js,json --exec \"node dist/main.js\"",
     "start:dev": "npm run kill-port && npm run clean:build-cache && concurrently -k -n TSC,NODE -c yellow,cyan \"npm:dev:build:watch\" \"npm:dev:serve\"",
@@ -79,6 +80,7 @@
     "jsdom": "^25.0.1",
     "mammoth": "^1.8.0",
     "openai": "^4.77.3",
+    "papaparse": "^5.5.3",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "pdf-parse": "^1.1.1",
@@ -88,7 +90,8 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "stripe": "^20.4.1",
-    "typeorm": "^0.3.28"
+    "typeorm": "^0.3.28",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
@@ -102,6 +105,7 @@
     "@types/jest": "^30.0.0",
     "@types/jsdom": "^21.1.7",
     "@types/node": "^22.10.7",
+    "@types/papaparse": "^5.5.2",
     "@types/passport-jwt": "^4.0.1",
     "@types/pdf-parse": "^1.1.4",
     "@types/supertest": "^6.0.2",

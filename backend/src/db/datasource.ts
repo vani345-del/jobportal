@@ -68,6 +68,13 @@ import { Campaign, CampaignRecipient, CampaignFailedDelivery, CampaignAuditLog }
 import { CareerJob } from '../careers/entities/career-job.entity';
 import { JobApplication } from '../careers/entities/job-application.entity';
 
+// Master Data entities (md schema)
+import { Degree as MasterDegree } from '../master-data/entities/degree.entity';
+import { FieldOfStudy as MasterFieldOfStudy } from '../master-data/entities/field-of-study.entity';
+import { Industry as MasterIndustry } from '../master-data/entities/industry.entity';
+import { JobRole as MasterJobRole } from '../master-data/entities/job-role.entity';
+import { Skill as MasterSkill } from '../master-data/entities/skill.entity';
+
 config();
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -178,6 +185,12 @@ export const connectionSource = new DataSource({
     CampaignAuditLog,
     CareerJob,
     JobApplication,
+    // Master Data entities (md schema)
+    MasterDegree,
+    MasterFieldOfStudy,
+    MasterIndustry,
+    MasterJobRole,
+    MasterSkill,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development

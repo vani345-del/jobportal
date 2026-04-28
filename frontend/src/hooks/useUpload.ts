@@ -240,6 +240,14 @@ export function useUpload(
       return validateUpload(table, file, token);
     },
     onSuccess: (result) => {
+      console.log('Server validation result:', result);
+      
+      // Validate that we have a session token
+      if (!result.sessionToken) {
+        console.error('Server validation succeeded but no session token received');
+        throw new Error('Server validation failed: No session token received');
+      }
+      
       // Store session token and expiration time (10 minutes from now)
       const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
       
@@ -249,6 +257,11 @@ export function useUpload(
         sessionToken: result.sessionToken,
         sessionExpiresAt: expiresAt,
       }));
+      
+      console.log('Session token stored:', result.sessionToken);
+    },
+    onError: (error) => {
+      console.error('Server validation error:', error);
     },
   });
   
@@ -262,13 +275,18 @@ export function useUpload(
         throw new Error('Authentication token not available');
       }
       
+      console.log('Confirming insert with session token:', state.sessionToken);
+      
       if (!state.sessionToken) {
+        console.error('No session token in state:', state);
         throw new Error('No session token available');
       }
       
       return confirmInsert(table, { sessionToken: state.sessionToken }, token);
     },
     onSuccess: (result: InsertResult) => {
+      console.log('Insert result:', result);
+      
       // Invalidate cache to refresh table data
       queryClient.invalidateQueries({
         queryKey: masterDataKeys.table(table),
@@ -276,6 +294,9 @@ export function useUpload(
       
       // Reset wizard state
       reset();
+    },
+    onError: (error) => {
+      console.error('Confirm insert error:', error);
     },
   });
   

@@ -133,14 +133,17 @@ export class UploadService implements OnModuleDestroy {
    * Get all expected columns for a table (required + optional)
    */
   private getExpectedColumns(table: TableName): string[] {
+    if (table === 'skills') {
+      // Skills table doesn't have description column
+      return ['name', 'slug', 'category'];
+    }
+
     const columns = ['name', 'slug', 'description'];
 
     if (table === 'fields-of-study') {
       columns.push('degree_name');
     } else if (table === 'job-roles') {
       columns.push('industry_name');
-    } else if (table === 'skills') {
-      columns.push('category');
     }
 
     return columns;
@@ -243,30 +246,8 @@ export class UploadService implements OnModuleDestroy {
       });
     }
 
-    // Validate slug format (if provided)
-    if (row.slug && row.slug.trim() !== '') {
-      const slugPattern = /^[a-z0-9-]+$/;
-      const normalizedSlug = row.slug.toLowerCase().trim();
-
-      if (!slugPattern.test(normalizedSlug)) {
-        errors.push({
-          row: rowNumber,
-          field: 'slug',
-          value: row.slug,
-          error:
-            'Invalid slug format. Must contain only lowercase letters, numbers, and hyphens',
-        });
-      }
-
-      if (normalizedSlug.length > 100) {
-        errors.push({
-          row: rowNumber,
-          field: 'slug',
-          value: row.slug,
-          error: 'Slug exceeds 100 characters',
-        });
-      }
-    }
+    // Slug validation removed - system will auto-generate slugs
+    // No validation needed here
 
     // Validate description length (if provided)
     if (row.description && row.description.length > 500) {
@@ -387,8 +368,9 @@ export class UploadService implements OnModuleDestroy {
    *
    * Performs comprehensive client-side validation:
    * 1. Validates each row individually
-   * 2. Detects duplicate slugs within the file
-   * 3. Returns all validation errors
+   * 2. Returns all validation errors
+   *
+   * Note: Slug validation removed - system auto-generates slugs from names
    *
    * @param rows - Array of parsed rows
    * @param table - Table name
@@ -406,9 +388,7 @@ export class UploadService implements OnModuleDestroy {
       errors.push(...rowErrors);
     });
 
-    // Detect duplicate slugs within the file
-    const duplicateErrors = this.detectDuplicateSlugs(rows);
-    errors.push(...duplicateErrors);
+    // Duplicate slug detection removed - system handles this automatically
 
     return errors;
   }
@@ -459,8 +439,8 @@ export class UploadService implements OnModuleDestroy {
    * Server-side validation with database checks
    *
    * Performs comprehensive server-side validation:
-   * 1. Auto-generates slugs for empty slug fields
-   * 2. Checks slug uniqueness against database
+   * 1. Uses provided slug or auto-generates from name
+   * 2. Ensures slug uniqueness by appending numbers if needed
    * 3. Resolves parent names to IDs for child tables
    * 4. Detects name duplicates (warnings, not errors)
    *
@@ -493,23 +473,20 @@ export class UploadService implements OnModuleDestroy {
         continue;
       }
 
-      // 1. Auto-generate slug if empty
+      // 1. Use provided slug or auto-generate from name
       let slug = row.slug?.toLowerCase().trim();
       if (!slug) {
         slug = this.generateSlug(row.name);
       }
-
-      // 2. Check slug uniqueness against database
-      const slugUnique = await this.masterDataService.isSlugUnique(table, slug);
-      if (!slugUnique) {
-        errors.push({
-          row: rowNumber,
-          field: 'slug',
-          value: slug,
-          error: 'Slug already exists in database',
-        });
-        hasError = true;
+      
+      // 2. Ensure slug uniqueness by appending numbers if needed
+      let slugAttempt = slug;
+      let counter = 1;
+      while (!(await this.masterDataService.isSlugUnique(table, slugAttempt))) {
+        slugAttempt = `${slug}-${counter}`;
+        counter++;
       }
+      slug = slugAttempt;
 
       // 3. Resolve parent names to IDs for child tables
       let parentId: number | null | undefined;
@@ -554,7 +531,7 @@ export class UploadService implements OnModuleDestroy {
           row: rowNumber,
           name: row.name.trim(),
           slug,
-          description: row.description?.trim() || null,
+          description: table === 'skills' ? null : (row.description?.trim() || null),
         };
 
         // Add parent ID for child tables
@@ -887,12 +864,11 @@ export class UploadService implements OnModuleDestroy {
         break;
 
       case 'skills':
-        columns = ['name', 'slug', 'description', 'category'];
+        columns = ['name', 'slug', 'category'];
         exampleRow = [
           'JavaScript',
           'javascript',
-          'Programming language for web development',
-          'Programming',
+          'Programming Language',
         ];
         break;
 
@@ -997,8 +973,12 @@ export class UploadService implements OnModuleDestroy {
             const entity: any = {
               name: row.name,
               slug: row.slug,
-              description: row.description,
             };
+
+            // Add description for tables that have it (not skills)
+            if (table !== 'skills') {
+              entity.description = row.description;
+            }
 
             // Add parent ID for child tables
             if (table === 'fields-of-study' && row.degree_id !== undefined) {

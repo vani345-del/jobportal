@@ -18,13 +18,11 @@ import {
   Industry,
   JobRole,
   Skill,
-  MasterDataAuditLog,
 } from './entities';
 
 // Services
 import {
   MasterDataService,
-  AuditLogService,
   UploadService,
 } from './services';
 
@@ -44,7 +42,6 @@ import { UsersModule } from '../users/users.module';
       Industry,
       JobRole,
       Skill,
-      MasterDataAuditLog,
     ]),
 
     // Import UsersModule for RolesGuard dependency
@@ -56,13 +53,11 @@ import { UsersModule } from '../users/users.module';
   ],
   providers: [
     MasterDataService,
-    AuditLogService,
     UploadService,
   ],
   exports: [
     // Export services that might be needed by other modules
     MasterDataService,
-    AuditLogService,
   ],
 })
 export class MasterDataModule {}

@@ -29,6 +29,16 @@ export class AiOrchestratorService {
         const baseURL = this.configService.get('OPENAI_BASE_URL');
         this.model = this.configService.get('OPENAI_MODEL') || 'gpt-4';
 
+        // Debug logging
+        this.logger.log(`OPENAI_API_KEY exists: ${!!apiKey}`);
+        this.logger.log(`OPENAI_API_KEY length: ${apiKey?.length || 0}`);
+        this.logger.log(`OPENAI_API_KEY first 10 chars: ${apiKey?.substring(0, 10) || 'undefined'}`);
+
+        if (!apiKey) {
+            this.logger.error('OPENAI_API_KEY is missing or empty!');
+            this.logger.error('Available env vars:', Object.keys(process.env).filter(k => k.includes('OPENAI')));
+        }
+
         this.openai = new OpenAI({
             apiKey,
             baseURL: baseURL || undefined,

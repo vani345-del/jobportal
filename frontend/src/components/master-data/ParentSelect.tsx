@@ -50,7 +50,7 @@ export const ParentSelect: React.FC<ParentSelectProps> = ({
   // Fetch parent options with 5-minute caching
   const { data, isLoading, isError } = useParentOptions(parentTable);
 
-  const options = data?.data || [];
+  const options = data?.data?.data || [];
 
   // Filter options based on search query
   const filteredOptions = options.filter((option) =>

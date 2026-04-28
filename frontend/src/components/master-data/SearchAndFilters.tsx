@@ -32,11 +32,11 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
  * SearchAndFilters Component
  */
 export const SearchAndFilters: React.FC<SearchAndFiltersProps> = ({
-  searchValue,
+  searchValue = '',
   onSearchChange,
-  pageSize,
+  pageSize = 25,
   onPageSizeChange,
-  selectedCount,
+  selectedCount = 0,
   onBulkDelete,
   hasParentFilter = false,
   parentOptions = [],
@@ -44,7 +44,7 @@ export const SearchAndFilters: React.FC<SearchAndFiltersProps> = ({
   onParentChange,
   parentLabel = 'Parent',
 }) => {
-  const [localSearchValue, setLocalSearchValue] = useState(searchValue);
+  const [localSearchValue, setLocalSearchValue] = useState(searchValue || '');
   const [bulkActionsOpen, setBulkActionsOpen] = useState(false);
   const [parentFilterOpen, setParentFilterOpen] = useState(false);
   const [pageSizeOpen, setPageSizeOpen] = useState(false);
@@ -64,7 +64,7 @@ export const SearchAndFilters: React.FC<SearchAndFiltersProps> = ({
 
   // Sync external search value changes
   useEffect(() => {
-    setLocalSearchValue(searchValue);
+    setLocalSearchValue(searchValue || '');
   }, [searchValue]);
 
   // Close dropdowns on outside click

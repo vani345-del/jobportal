@@ -59,15 +59,19 @@ const generatePageNumbers = (currentPage: number, totalPages: number): (number |
  * Pagination Component
  */
 export const Pagination: React.FC<PaginationProps> = ({
-  currentPage,
-  totalPages,
-  totalCount,
-  pageSize,
+  currentPage = 1,
+  totalPages = 1,
+  totalCount = 0,
+  pageSize = 25,
   onPageChange,
 }) => {
-  // Calculate record range
-  const startRecord = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
-  const endRecord = Math.min(currentPage * pageSize, totalCount);
+  // Calculate record range with safety checks
+  const safeCurrentPage = Number(currentPage) || 1;
+  const safeTotalCount = Number(totalCount) || 0;
+  const safePageSize = Number(pageSize) || 25;
+  
+  const startRecord = safeTotalCount === 0 ? 0 : (safeCurrentPage - 1) * safePageSize + 1;
+  const endRecord = Math.min(safeCurrentPage * safePageSize, safeTotalCount);
 
   // Generate page numbers
   const pageNumbers = generatePageNumbers(currentPage, totalPages);

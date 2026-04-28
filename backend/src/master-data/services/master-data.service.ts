@@ -25,7 +25,6 @@ import {
   BulkDeleteResult,
   ParentOption,
 } from '../interfaces';
-import { AuditLogService } from './audit-log.service';
 
 /**
  * Table name type for type safety
@@ -59,7 +58,6 @@ export class MasterDataService {
     @InjectRepository(Skill)
     private readonly skillRepo: Repository<Skill>,
     private readonly dataSource: DataSource,
-    private readonly auditLogService: AuditLogService,
   ) {}
 
   // ============================================================================
@@ -261,14 +259,6 @@ export class MasterDataService {
 
     const savedEntity = await repository.save(entity);
 
-    // Create audit log
-    await this.auditLogService.logCreate(
-      adminUserId,
-      table,
-      savedEntity.id,
-      dto,
-    );
-
     this.logger.log(
       `${table} record ${savedEntity.id} created by admin ${adminUserId}`,
     );
@@ -336,15 +326,6 @@ export class MasterDataService {
 
     const savedEntity = await repository.save(entity);
 
-    // Create audit log
-    await this.auditLogService.logUpdate(
-      adminUserId,
-      table,
-      savedEntity.id,
-      oldData,
-      dto,
-    );
-
     this.logger.log(
       `${table} record ${savedEntity.id} updated by admin ${adminUserId}`,
     );
@@ -385,14 +366,6 @@ export class MasterDataService {
 
     // Delete record
     await repository.delete(id);
-
-    // Create audit log
-    await this.auditLogService.logDelete(
-      adminUserId,
-      table,
-      id,
-      deletedData,
-    );
 
     this.logger.log(
       `${table} record ${id} deleted by admin ${adminUserId}`,
@@ -445,15 +418,6 @@ export class MasterDataService {
         });
       }
     }
-
-    // Create audit log
-    await this.auditLogService.logBulkDelete(
-      adminUserId,
-      table,
-      deletedIds,
-      deleted,
-      errors.length,
-    );
 
     this.logger.log(
       `Bulk delete on ${table}: ${deleted} deleted, ${errors.length} failed by admin ${adminUserId}`,

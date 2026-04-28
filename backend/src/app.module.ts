@@ -2,7 +2,25 @@ import * as dotenv from 'dotenv';
 import * as path from 'path';
 
 // Ensure backend/.env is loaded even when the process starts from a different cwd.
-dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
+// In development: __dirname is src, so we go up one level
+// In production (dist): __dirname is dist/src, so we go up two levels
+const envPath = __dirname.includes('dist')
+  ? path.resolve(__dirname, '..', '..', '.env')
+  : path.resolve(__dirname, '..', '.env');
+
+console.log('[ENV DEBUG] __dirname:', __dirname);
+console.log('[ENV DEBUG] Loading .env from:', envPath);
+console.log('[ENV DEBUG] .env file exists:', require('fs').existsSync(envPath));
+
+const result = dotenv.config({ path: envPath });
+
+if (result.error) {
+  console.error('[ENV DEBUG] Error loading .env:', result.error);
+} else {
+  console.log('[ENV DEBUG] .env loaded successfully');
+  console.log('[ENV DEBUG] OPENAI_API_KEY exists:', !!process.env.OPENAI_API_KEY);
+  console.log('[ENV DEBUG] OPENAI_API_KEY length:', process.env.OPENAI_API_KEY?.length || 0);
+}
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';

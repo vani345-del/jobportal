@@ -16,6 +16,7 @@ import { Pagination } from '../../../components/master-data/Pagination';
 import { MasterDataDrawer } from '../../../components/master-data/MasterDataDrawer';
 import { UploadModal } from '../../../components/master-data/UploadModal';
 import { DeleteConfirmModal } from '../../../components/master-data/DeleteConfirmModal';
+import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { useMasterData } from '../../../hooks/useMasterData';
 import { useMasterDataMutations } from '../../../hooks/useMasterDataMutations';
 import type { TableName, TableConfig, MasterDataRow } from '../../../types/masterData';
@@ -208,8 +209,9 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
 
   return (
     <div className="min-h-screen bg-gray-50">
+      <DashboardNavbar />
       {/* Header */}
-      <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
+      <div className="bg-white border-b border-gray-200 sticky top-20 z-10">
         <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>

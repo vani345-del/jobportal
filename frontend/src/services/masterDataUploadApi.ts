@@ -64,7 +64,10 @@ export async function validateUpload(
       },
     }
   );
-  return response.data;
+  
+  // Backend returns ResponseEnvelope<ValidationResult>
+  // Extract the data property
+  return response.data.data || response.data;
 }
 
 /**
@@ -90,7 +93,10 @@ export async function confirmInsert(
       },
     }
   );
-  return response.data;
+  
+  // Backend returns ResponseEnvelope<InsertResult>
+  // Extract the data property
+  return response.data.data || response.data;
 }
 
 /**

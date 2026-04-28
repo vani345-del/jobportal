@@ -257,30 +257,8 @@ export function validateRow(
     });
   }
   
-  // Validate slug (optional, but if provided must be valid format)
-  if (row.slug && row.slug.trim() !== '') {
-    const slugPattern = /^[a-z0-9-]+$/;
-    if (!slugPattern.test(row.slug)) {
-      errors.push({
-        row: rowIndex,
-        field: 'slug',
-        value: row.slug,
-        error: 'Slug must contain only lowercase letters, numbers, and hyphens',
-      });
-    }
-    
-    // Check for duplicate slugs within file
-    if (slugsInFile.has(row.slug)) {
-      errors.push({
-        row: rowIndex,
-        field: 'slug',
-        value: row.slug,
-        error: 'Duplicate slug within file',
-      });
-    } else {
-      slugsInFile.add(row.slug);
-    }
-  }
+  // Slug validation removed - system will auto-generate slugs
+  // No validation needed here
   
   // Validate description (optional, max 500 chars)
   if (row.description && row.description.length > 500) {

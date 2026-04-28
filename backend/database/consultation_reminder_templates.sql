@@ -538,10 +538,10 @@ INSERT INTO md.templates (
 <body>
   <div class="container">
     <div class="header">
-      <h1>🐼 CareerPanda</h1>
+      <h1>CareerPanda</h1>
     </div>
     <div class="content">
-      <h2>⏰ Upcoming Consultation in 24 Hours</h2>
+      <h2>Upcoming Consultation in 24 Hours</h2>
       <p>Hi {{name}},</p>
       <p>You have a consultation scheduled for tomorrow.</p>
       
@@ -619,10 +619,10 @@ INSERT INTO md.templates (
 <body>
   <div class="container">
     <div class="header">
-      <h1>🐼 CareerPanda</h1>
+      <h1>CareerPanda</h1>
     </div>
     <div class="content">
-      <h2>⏰ Consultation in 4 Hours</h2>
+      <h2>Consultation in 4 Hours</h2>
       <p>Hi {{name}},</p>
       <p>Your consultation with <strong>{{student_name}}</strong> is in 4 hours.</p>
       
@@ -697,10 +697,10 @@ INSERT INTO md.templates (
 <body>
   <div class="container">
     <div class="header">
-      <h1>🐼 CareerPanda</h1>
+      <h1>CareerPanda</h1>
     </div>
     <div class="content">
-      <h2>⚡ Consultation Starts in 1 Hour!</h2>
+      <h2>Consultation Starts in 1 Hour!</h2>
       <p>Hi {{name}},</p>
       <p>Your consultation with <strong>{{student_name}}</strong> begins in 1 hour.</p>
       
@@ -720,7 +720,7 @@ INSERT INTO md.templates (
   </div>
 </body>
 </html>',
-  '⚡ Consultation with {{student_name}} in 1 hour!',
+  'Consultation with {{student_name}} in 1 hour!',
   'CONSULTANT_CONSULTATION_REMINDER_1H',
   md.resolve_template_role_id('CONSULTANT'),
   3,
@@ -771,10 +771,10 @@ INSERT INTO md.templates (
 <body>
   <div class="container">
     <div class="header">
-      <h1>🐼 CareerPanda</h1>
+      <h1>CareerPanda</h1>
     </div>
     <div class="content">
-      <h2>🔔 30 Minutes Until Consultation!</h2>
+      <h2>30 Minutes Until Consultation!</h2>
       <p>Hi {{name}},</p>
       <p>Your consultation with <strong>{{student_name}}</strong> starts in 30 minutes!</p>
       <p><strong>Service:</strong> {{service_name}}</p>
@@ -790,7 +790,7 @@ INSERT INTO md.templates (
   </div>
 </body>
 </html>',
-  '🔔 30 minutes until consultation with {{student_name}}!',
+  '30 minutes until consultation with {{student_name}}!',
   'CONSULTANT_CONSULTATION_REMINDER_30M',
   md.resolve_template_role_id('CONSULTANT'),
   3,
@@ -841,10 +841,10 @@ INSERT INTO md.templates (
 <body>
   <div class="container">
     <div class="header">
-      <h1>🐼 CareerPanda</h1>
+      <h1>CareerPanda</h1>
     </div>
     <div class="content">
-      <h2>🚨 15 Minutes - Join Now!</h2>
+      <h2> 15 Minutes - Join Now!</h2>
       <p>Hi {{name}},</p>
       <p>Your consultation with <strong>{{student_name}}</strong> is about to start!</p>
       
@@ -859,7 +859,7 @@ INSERT INTO md.templates (
   </div>
 </body>
 </html>',
-  '🚨 15 minutes - Join consultation with {{student_name}} now!',
+  ' 15 minutes - Join consultation with {{student_name}} now!',
   'CONSULTANT_CONSULTATION_REMINDER_15M',
   md.resolve_template_role_id('CONSULTANT'),
   3,
@@ -913,7 +913,7 @@ INSERT INTO md.templates (
       <h1>🐼 CareerPanda</h1>
     </div>
     <div class="content">
-      <h2>🎉 Consultation Starting Now!</h2>
+      <h2> Consultation Starting Now!</h2>
       <p>Hi {{name}},</p>
       <p>Your consultation with <strong>{{student_name}}</strong> is starting now!</p>
       
@@ -930,7 +930,7 @@ INSERT INTO md.templates (
   </div>
 </body>
 </html>',
-  '🎉 Consultation with {{student_name}} is starting - Join now!',
+  ' Consultation with {{student_name}} is starting - Join now!',
   'CONSULTANT_CONSULTATION_STARTED',
   md.resolve_template_role_id('CONSULTANT'),
   3,
@@ -985,10 +985,10 @@ INSERT INTO md.templates (
 <body>
   <div class="container">
     <div class="header">
-      <h1>🐼 CareerPanda</h1>
+      <h1> CareerPanda</h1>
     </div>
     <div class="content">
-      <h2>📄 Student Submitted Resources</h2>
+      <h2> Student Submitted Resources</h2>
       <p>Hi {{name}},</p>
       <p><strong>{{student_name}}</strong> has submitted {{resource_type}} for your upcoming consultation.</p>
       
@@ -1066,10 +1066,10 @@ INSERT INTO md.templates (
 <body>
   <div class="container">
     <div class="header">
-      <h1>🐼 CareerPanda</h1>
+      <h1> CareerPanda</h1>
     </div>
     <div class="content">
-      <h2>☀️ Good Morning, {{consultant_name}}!</h2>
+      <h2>Good Morning, {{consultant_name}}!</h2>
       <p>Here is your consultation schedule for today ({{target_date}}):</p>
       
       <div class="summary-box">
@@ -1099,7 +1099,7 @@ INSERT INTO md.templates (
   </div>
 </body>
 </html>',
-  '☀️ Your consultations for today ({{target_date}})',
+  ' Your consultations for today ({{target_date}})',
   'CONSULTANT_DAILY_SUMMARY',
   md.resolve_template_role_id('CONSULTANT'),
   3,
@@ -1157,10 +1157,10 @@ INSERT INTO md.templates (
 <body>
   <div class="container">
     <div class="header">
-      <h1>🐼 CareerPanda</h1>
+      <h1> CareerPanda</h1>
     </div>
     <div class="content">
-      <h2>⏰ Your Plan Expires in 7 Days</h2>
+      <h2> Your Plan Expires in 7 Days</h2>
       <p>Hi {{user_name}},</p>
       <p>This is a friendly reminder that your <strong>{{plan_name}}</strong> subscription will expire in 7 days.</p>
       
@@ -1184,7 +1184,7 @@ INSERT INTO md.templates (
   </div>
 </body>
 </html>',
-  '⏰ Your {{plan_name}} plan expires in 7 days',
+  'Your {{plan_name}} plan expires in 7 days',
   'STUDENT_PLAN_EXPIRY_7D',
   md.resolve_template_role_id('STUDENT'),
   3,
@@ -1238,10 +1238,10 @@ INSERT INTO md.templates (
 <body>
   <div class="container">
     <div class="header">
-      <h1>🐼 CareerPanda</h1>
+      <h1> CareerPanda</h1>
     </div>
     <div class="content">
-      <h2>⚠️ Only 3 Days Left!</h2>
+      <h2> Only 3 Days Left!</h2>
       <p>Hi {{user_name}},</p>
       <p>Your <strong>{{plan_name}}</strong> subscription expires in just 3 days!</p>
       
@@ -1264,7 +1264,7 @@ INSERT INTO md.templates (
   </div>
 </body>
 </html>',
-  '⚠️ Only 3 days left on your {{plan_name}} plan!',
+  ' Only 3 days left on your {{plan_name}} plan!',
   'STUDENT_PLAN_EXPIRY_3D',
   md.resolve_template_role_id('STUDENT'),
   3,
@@ -1318,10 +1318,10 @@ INSERT INTO md.templates (
 <body>
   <div class="container">
     <div class="header">
-      <h1>🐼 CareerPanda</h1>
+      <h1> CareerPanda</h1>
     </div>
     <div class="content">
-      <h2>🚨 Final Reminder - Expires Tomorrow!</h2>
+      <h2> Final Reminder - Expires Tomorrow!</h2>
       <p>Hi {{user_name}},</p>
       <p>Your <strong>{{plan_name}}</strong> subscription expires <strong>TOMORROW</strong>!</p>
       
@@ -1344,7 +1344,7 @@ INSERT INTO md.templates (
   </div>
 </body>
 </html>',
-  '🚨 FINAL REMINDER: Your {{plan_name}} plan expires tomorrow!',
+  ' FINAL REMINDER: Your {{plan_name}} plan expires tomorrow!',
   'STUDENT_PLAN_EXPIRY_1D',
   md.resolve_template_role_id('STUDENT'),
   3,

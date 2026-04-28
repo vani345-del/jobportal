@@ -33,6 +33,7 @@ import { CreateConsultationServiceDto } from './dto/create-consultation-service.
 import { UpdateConsultationServiceDto } from './dto/update-consultation-service.dto';
 import { EmailNotificationService } from '../email/email-notification.service';
 import { EmailCustomTags } from '../email/email-custom-tags';
+import { ConsultationStatus } from '../consultation/entities/user-consultation.entity';
 
 type ConsultantCommissionType = 'service' | 'consultant_profile';
 
@@ -519,17 +520,17 @@ export class AdminController {
         SELECT
           (SELECT COUNT(*)::int FROM cp.users u JOIN md.roles r ON r.id = u.role_id WHERE r.name = 'consultant') AS active_consultants,
           (SELECT COALESCE(SUM(t.payment_amount), 0)::float FROM cp.transactions t WHERE t.service_type = 'consultation') AS total_revenue,
-          (SELECT COUNT(*)::int FROM cp.user_consultations WHERE status = 'completed') AS completed_sessions,
+          (SELECT COUNT(*)::int FROM cp.user_consultations WHERE status = $1) AS completed_sessions,
           (
             SELECT COUNT(*)::int FROM cp.user_consultations
-            WHERE created_at >= date_trunc('month', NOW()) - interval '1 month'
-              AND created_at < date_trunc('month', NOW())
+            WHERE created_on >= date_trunc('month', NOW()) - interval '1 month'
+              AND created_on < date_trunc('month', NOW())
           ) AS sessions_last_month,
           (
             SELECT COUNT(*)::int FROM cp.user_consultations
-            WHERE created_at >= date_trunc('month', NOW())
+            WHERE created_on >= date_trunc('month', NOW())
           ) AS sessions_this_month
-      `);
+      `, [ConsultationStatus.COMPLETED]);
       const s = rows[0] || {};
       const sessLast = Number(s.sessions_last_month || 1);
       const sessThis = Number(s.sessions_this_month || 0);

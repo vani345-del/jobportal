@@ -40,7 +40,7 @@ const SkeletonRow: React.FC = () => (
         <div className="h-4 bg-gray-200 rounded animate-pulse" style={{ width: `${60 + Math.random() * 40}%` }} />
       </td>
     ))}
-    <td className="px-4 py-3">
+    <td className="px-4 py-3 sticky right-0 bg-white shadow-[-1px_0_0_#e5e7eb]">
       <div className="flex gap-2">
         <div className="w-8 h-8 bg-gray-200 rounded animate-pulse" />
         <div className="w-8 h-8 bg-gray-200 rounded animate-pulse" />
@@ -117,7 +117,7 @@ const TableRow: React.FC<{
   };
 
   return (
-    <tr className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+    <tr className="border-b border-gray-100 hover:bg-gray-50 transition-colors group">
       <td className="px-4 py-3">
         <input
           type="checkbox"
@@ -145,7 +145,7 @@ const TableRow: React.FC<{
           </td>
         );
       })}
-      <td className="px-4 py-3">
+      <td className="px-4 py-3 sticky right-0 bg-white shadow-[-1px_0_0_#e5e7eb] group-hover:bg-gray-50">
         <div className="flex gap-2">
           <button
             onClick={() => onEdit(row)}
@@ -248,7 +248,7 @@ export const MasterDataTable: React.FC<MasterDataTableProps> = ({
                   </div>
                 </th>
               ))}
-              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider w-24">
+              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider w-24 sticky right-0 bg-gray-50 z-10 shadow-[-1px_0_0_#e5e7eb]">
                 Actions
               </th>
             </tr>

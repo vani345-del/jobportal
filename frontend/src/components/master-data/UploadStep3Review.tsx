@@ -71,8 +71,8 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
     }
   }, []);
 
-  const hasErrors = serverValidation && serverValidation.errorRows.length > 0;
-  const hasWarnings = serverValidation && serverValidation.warningRows.length > 0;
+  const hasErrors = serverValidation?.errorRows && serverValidation.errorRows.length > 0;
+  const hasWarnings = serverValidation?.warningRows && serverValidation.warningRows.length > 0;
   const canInsert = serverValidation && !hasErrors && !isValidating && !isInserting;
 
   // Session expiration warning (less than 60 seconds)
@@ -165,7 +165,7 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
                 </div>
               </div>
 
-              {serverValidation.errorRows.length > 0 && (
+              {serverValidation.errorRows && serverValidation.errorRows.length > 0 && (
                 <div className="flex items-center gap-3">
                   <div className="flex-shrink-0 w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center">
                     <AlertCircle className="w-5 h-5 text-red-600" />
@@ -179,7 +179,7 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
                 </div>
               )}
 
-              {serverValidation.warningRows.length > 0 && (
+              {serverValidation.warningRows && serverValidation.warningRows.length > 0 && (
                 <div className="flex items-center gap-3">
                   <div className="flex-shrink-0 w-10 h-10 bg-yellow-100 rounded-lg flex items-center justify-center">
                     <AlertTriangle className="w-5 h-5 text-yellow-600" />
@@ -238,7 +238,7 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
           )}
 
           {/* Preview Table */}
-          {!hasErrors && serverValidation.preview.length > 0 && (
+          {!hasErrors && serverValidation.preview && serverValidation.preview.length > 0 && (
             <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
               <div className="bg-gray-50 px-4 py-3 border-b border-gray-200">
                 <h4 className="text-sm font-semibold text-gray-900">

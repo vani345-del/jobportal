@@ -191,6 +191,19 @@ export class UploadController {
       const rows = await this.parseFile(file);
 
       this.logger.log(`Parsed ${rows.length} rows from file`);
+      
+      // Log first few rows for debugging
+      if (rows.length > 0) {
+        const sampleRows = rows.slice(0, 5);
+        sampleRows.forEach((row, idx) => {
+          const slugInfo = row.slug 
+            ? `slug="${row.slug}" (chars: ${Array.from(row.slug).map(c => c.charCodeAt(0)).join(',')})` 
+            : 'slug=<empty>';
+          this.logger.debug(
+            `Row ${idx + 1}: name="${row.name}" ${slugInfo} category="${row.category || ''}"`,
+          );
+        });
+      }
 
       // Validate row count
       const rowCountError = this.uploadService.validateRowCount(rows.length);
