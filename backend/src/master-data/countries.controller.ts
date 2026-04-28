@@ -17,7 +17,8 @@ import {
 import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { CountriesService, CountryListQuery, CountryCreateDto, CountryUpdateDto } from './services/countries.service';
+import { CountriesService } from './services/countries.service';
+import type { CountryListQuery, CountryCreateDto, CountryUpdateDto } from './services/countries.service';
 
 @Controller('admin/countries')
 @UseGuards(ClerkAuthGuard, RolesGuard)
