@@ -9,7 +9,7 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { GraduationCap, BookOpen, Building2, Briefcase, Code2, ArrowRight } from 'lucide-react';
+import { GraduationCap, BookOpen, Building2, Briefcase, Code2, Globe, ArrowRight } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 
 interface TableCard {
@@ -55,6 +55,13 @@ const tables: TableCard[] = [
     path: '/admin/master-data/skills',
     icon: Code2,
     color: 'bg-pink-500',
+  },
+  {
+    title: 'Countries',
+    description: 'Manage countries and regions',
+    path: '/admin/master-data/countries',
+    icon: Globe,
+    color: 'bg-teal-500',
   },
 ];
 
@@ -107,8 +114,8 @@ export const MasterDataIndex: React.FC = () => {
         <div className="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-6">
           <h3 className="text-sm font-semibold text-blue-900 mb-2">About Master Data</h3>
           <p className="text-sm text-blue-800">
-            Master data tables contain core reference data used throughout the platform. 
-            Changes to these tables will affect user profiles, job postings, and other features. 
+            Master data tables contain core reference data used throughout the platform.
+            Changes to these tables will affect user profiles, job postings, and other features.
             Please exercise caution when modifying or deleting records.
           </p>
         </div>

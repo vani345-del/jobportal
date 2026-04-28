@@ -106,6 +106,7 @@ import FieldsOfStudyPage from './pages/admin/master-data/fields-of-study'
 import IndustriesPage from './pages/admin/master-data/industries'
 import JobRolesPage from './pages/admin/master-data/job-roles'
 import SkillsPage from './pages/admin/master-data/skills'
+import CountriesPage from './pages/admin/master-data/countries'
 
 // Consultant pages
 import ConsultantDashboard from './pages/consultant/dashboard/ConsultantDashboard'
@@ -228,6 +229,7 @@ export default function App() {
         <ReferralTracker />
         <Toaster
           position="top-right"
+          containerStyle={{ zIndex: 10001 }}
           toastOptions={{
             duration: 4000,
             success: {
@@ -268,227 +270,228 @@ export default function App() {
           <ToastProvider>
             <OnboardingProvider>
               <SubscriptionProvider>
-              <Routes>
-              {/* Dashboard & Onboarding Routes - ALL PROTECTED */}
-              <Route path="/" element={<HomeLandingPage />} />
-              <Route path="/dashboard" element={<ProtectedRoute><BlockAgentGuard><RequireOnboardingGuard><Dashboard /></RequireOnboardingGuard></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/profile" element={<ProtectedRoute><BlockAgentGuard><ProfilePage /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/my-vault" element={<ProtectedRoute><BlockAgentGuard><MyVaultPage /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/account-settings" element={<ProtectedRoute><BlockAgentGuard><AccountSettings /></BlockAgentGuard></ProtectedRoute>} />
+                <Routes>
+                  {/* Dashboard & Onboarding Routes - ALL PROTECTED */}
+                  <Route path="/" element={<HomeLandingPage />} />
+                  <Route path="/dashboard" element={<ProtectedRoute><BlockAgentGuard><RequireOnboardingGuard><Dashboard /></RequireOnboardingGuard></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/profile" element={<ProtectedRoute><BlockAgentGuard><ProfilePage /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/my-vault" element={<ProtectedRoute><BlockAgentGuard><MyVaultPage /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/account-settings" element={<ProtectedRoute><BlockAgentGuard><AccountSettings /></BlockAgentGuard></ProtectedRoute>} />
 
-              {/* Pricing, Billing, Referrals Routes */}
-              <Route path="/pricing" element={<ProtectedRoute><BlockAgentGuard><PricingPage /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/billing" element={<ProtectedRoute><BlockAgentGuard><BillingPage /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/referrals" element={<ProtectedRoute><BlockAgentGuard><ReferralsPage /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/referral-request" element={<ReferralRequestPage />} />
-              <Route path="/payment-callback" element={<ProtectedRoute><BlockAgentGuard><PaymentCallbackPage /></BlockAgentGuard></ProtectedRoute>} />
+                  {/* Pricing, Billing, Referrals Routes */}
+                  <Route path="/pricing" element={<ProtectedRoute><BlockAgentGuard><PricingPage /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/billing" element={<ProtectedRoute><BlockAgentGuard><BillingPage /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/referrals" element={<ProtectedRoute><BlockAgentGuard><ReferralsPage /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/referral-request" element={<ReferralRequestPage />} />
+                  <Route path="/payment-callback" element={<ProtectedRoute><BlockAgentGuard><PaymentCallbackPage /></BlockAgentGuard></ProtectedRoute>} />
 
-              <Route path="/onboarding">
-                <Route path="step-1" element={<ProtectedRoute><OnboardingGuard><OnboardingOne /></OnboardingGuard></ProtectedRoute>} />
-                <Route path="step-2" element={<ProtectedRoute><OnboardingGuard><OnboardingTwo /></OnboardingGuard></ProtectedRoute>} />
-                <Route path="step-3" element={<ProtectedRoute><OnboardingGuard><OnboardingThree /></OnboardingGuard></ProtectedRoute>} />
-                <Route path="step-4" element={<ProtectedRoute><OnboardingGuard><OnboardingFour /></OnboardingGuard></ProtectedRoute>} />
-                <Route path="success" element={<ProtectedRoute><OnboardingSuccess /></ProtectedRoute>} />
-              </Route>
+                  <Route path="/onboarding">
+                    <Route path="step-1" element={<ProtectedRoute><OnboardingGuard><OnboardingOne /></OnboardingGuard></ProtectedRoute>} />
+                    <Route path="step-2" element={<ProtectedRoute><OnboardingGuard><OnboardingTwo /></OnboardingGuard></ProtectedRoute>} />
+                    <Route path="step-3" element={<ProtectedRoute><OnboardingGuard><OnboardingThree /></OnboardingGuard></ProtectedRoute>} />
+                    <Route path="step-4" element={<ProtectedRoute><OnboardingGuard><OnboardingFour /></OnboardingGuard></ProtectedRoute>} />
+                    <Route path="success" element={<ProtectedRoute><OnboardingSuccess /></ProtectedRoute>} />
+                  </Route>
 
-              {/* Feature Pages - PROTECTED */}
-              <Route path="/jobs" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><JobPage /></ScopedProtectedRoute>} />
-              <Route path="/jobs/:id" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><JobDetailsPage /></ScopedProtectedRoute>} />
-              <Route path="/my-jobs" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><MyJobs /></ScopedProtectedRoute>} />
-              <Route path="/companies" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><Companies /></ScopedProtectedRoute>} />
-              <Route path="/companies/:id" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><CompanyDetails /></ScopedProtectedRoute>} />
-              <Route path="/companies/:id/add-salary" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><AddSalary /></ScopedProtectedRoute>} />
-              <Route path="/companies/:id/add-benefits" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><AddBenefits /></ScopedProtectedRoute>} />
-              <Route path="/career-hub" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><CareerHub /></ScopedProtectedRoute>} />
+                  {/* Feature Pages - PROTECTED */}
+                  <Route path="/jobs" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><JobPage /></ScopedProtectedRoute>} />
+                  <Route path="/jobs/:id" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><JobDetailsPage /></ScopedProtectedRoute>} />
+                  <Route path="/my-jobs" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><MyJobs /></ScopedProtectedRoute>} />
+                  <Route path="/companies" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><Companies /></ScopedProtectedRoute>} />
+                  <Route path="/companies/:id" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><CompanyDetails /></ScopedProtectedRoute>} />
+                  <Route path="/companies/:id/add-salary" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><AddSalary /></ScopedProtectedRoute>} />
+                  <Route path="/companies/:id/add-benefits" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><AddBenefits /></ScopedProtectedRoute>} />
+                  <Route path="/career-hub" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><CareerHub /></ScopedProtectedRoute>} />
 
-              {/* Resources — public (no auth required to browse, auth needed for like/comment) */}
-              <Route path="/resources-landing" element={<BlockAgentGuard><ResourcesLandingPage /></BlockAgentGuard>} />
-              <Route path="/resources" element={<Navigate to="/resources/articles" replace />} />
-              <Route path="/resources/blog" element={<BlockAgentGuard><BlogLandingPage /></BlockAgentGuard>} />
-              <Route path="/resources/articles" element={<BlockAgentGuard><BlogLandingPage mode="public" /></BlockAgentGuard>} />
-              <Route path="/resources/articles/:slug" element={<BlockAgentGuard><ArticleDetailPage /></BlockAgentGuard>} />
-              <Route path="/resources/authors/:authorId" element={<BlockAgentGuard><AuthorPublicPage /></BlockAgentGuard>} />
-              <Route path="/resources/rankings" element={<BlockAgentGuard><RankingListPage /></BlockAgentGuard>} />
-              <Route path="/resources/rankings/:slug" element={<BlockAgentGuard><RankingDetailPage /></BlockAgentGuard>} />
-              <Route path="/resources/interviews" element={<BlockAgentGuard><InterviewListPage /></BlockAgentGuard>} />
-              <Route path="/resources/interviews/:slug" element={<BlockAgentGuard><InterviewDetailPage /></BlockAgentGuard>} />
+                  {/* Resources — public (no auth required to browse, auth needed for like/comment) */}
+                  <Route path="/resources-landing" element={<BlockAgentGuard><ResourcesLandingPage /></BlockAgentGuard>} />
+                  <Route path="/resources" element={<Navigate to="/resources/articles" replace />} />
+                  <Route path="/resources/blog" element={<BlockAgentGuard><BlogLandingPage /></BlockAgentGuard>} />
+                  <Route path="/resources/articles" element={<BlockAgentGuard><BlogLandingPage mode="public" /></BlockAgentGuard>} />
+                  <Route path="/resources/articles/:slug" element={<BlockAgentGuard><ArticleDetailPage /></BlockAgentGuard>} />
+                  <Route path="/resources/authors/:authorId" element={<BlockAgentGuard><AuthorPublicPage /></BlockAgentGuard>} />
+                  <Route path="/resources/rankings" element={<BlockAgentGuard><RankingListPage /></BlockAgentGuard>} />
+                  <Route path="/resources/rankings/:slug" element={<BlockAgentGuard><RankingDetailPage /></BlockAgentGuard>} />
+                  <Route path="/resources/interviews" element={<BlockAgentGuard><InterviewListPage /></BlockAgentGuard>} />
+                  <Route path="/resources/interviews/:slug" element={<BlockAgentGuard><InterviewDetailPage /></BlockAgentGuard>} />
 
-              {/* Resources — Author (protected, role_id 5) */}
-              <Route path="/author/resources/dashboard" element={<ProtectedRoute><AuthorDashboard /></ProtectedRoute>} />
-              <Route path="/author/resources/posts" element={<ProtectedRoute><ContentLibrary /></ProtectedRoute>} />
-              <Route path="/author/resources/posts/new" element={<ProtectedRoute><CreatePost /></ProtectedRoute>} />
-              <Route path="/author/resources/posts/edit/:postId" element={<ProtectedRoute><EditPost /></ProtectedRoute>} />
-              <Route path="/author/resources/articles" element={<ProtectedRoute><AuthorArticlesPage /></ProtectedRoute>} />
-              <Route path="/author/resources/rankings" element={<ProtectedRoute><AuthorRankingsPage /></ProtectedRoute>} />
-              <Route path="/author/resources/rankings/new" element={<ProtectedRoute><RankingBuilder /></ProtectedRoute>} />
-              <Route path="/author/resources/rankings/edit/:postId" element={<ProtectedRoute><RankingBuilder /></ProtectedRoute>} />
-              <Route path="/author/resources/interviews" element={<ProtectedRoute><AuthorInterviewsPage /></ProtectedRoute>} />
-              <Route path="/author/resources/interviews/new" element={<ProtectedRoute><InterviewBuilder /></ProtectedRoute>} />
-              <Route path="/author/resources/interviews/edit/:postId" element={<ProtectedRoute><InterviewBuilder /></ProtectedRoute>} />
-              <Route path="/author/resources/profile" element={<ProtectedRoute><AuthorProfile /></ProtectedRoute>} />
-              
-              {/* Admin Routes — Protected with AdminGuard */}
-              <Route path="/admin/dashboard" element={<ProtectedRoute><AdminGuard><AdminDashboard /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/users" element={<ProtectedRoute><AdminGuard><UserManagement /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/events/create" element={<ProtectedRoute><AdminGuard><EventEditorPage mode="create" /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/events/:id/edit" element={<ProtectedRoute><AdminGuard><EventEditorPage mode="edit" /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/users/:consultantId" element={<ProtectedRoute><AdminGuard><AdminConsultantDetails /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/users/:consultantId/services" element={<ProtectedRoute><AdminGuard><AdminServiceEnrolled /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/services/details/:id" element={<ProtectedRoute><AdminGuard><ActiveService /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/services/add" element={<ProtectedRoute><AdminGuard><AddService /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/services/edit/:id" element={<ProtectedRoute><AdminGuard><AddService /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/approvals" element={<ProtectedRoute><AdminGuard><Approvals /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/referral-requests" element={<ProtectedRoute><AdminGuard><AdminReferralRequests /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/approvals/articles/:id" element={<ProtectedRoute><AdminGuard><ArticleReviewDetailPage /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/self-marketing" element={<ProtectedRoute><AdminGuard><AdminSelfMarketing /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/self-marketing/agents/:agentId" element={<ProtectedRoute><AdminGuard><AdminSelfMarketingAgentDetails /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/self-marketing/agents/:agentId/users/:userId" element={<ProtectedRoute><AdminGuard><AdminSelfMarketingUserTracking /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/campaigns" element={<ProtectedRoute><AdminGuard><Campaigns /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/campaigns/create" element={<ProtectedRoute><AdminGuard><CreateCampaign /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/campaigns/:id" element={<ProtectedRoute><AdminGuard><CampaignDetail /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/finance" element={<ProtectedRoute><AdminGuard><Finance /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/finance/consultant/:userId" element={<ProtectedRoute><AdminGuard><ConsultantFinancialHistory /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/meetings" element={<ProtectedRoute><AdminGuard><AdminMeetings /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/careers" element={<ProtectedRoute><AdminGuard><AdminCareers /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/careers/:jobId/applications" element={<ProtectedRoute><AdminGuard><AdminJobApplicationsPage /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/master-data" element={<ProtectedRoute><AdminGuard><MasterDataIndex /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/master-data/degrees" element={<ProtectedRoute><AdminGuard><DegreesPage /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/master-data/fields-of-study" element={<ProtectedRoute><AdminGuard><FieldsOfStudyPage /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/master-data/industries" element={<ProtectedRoute><AdminGuard><IndustriesPage /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/master-data/job-roles" element={<ProtectedRoute><AdminGuard><JobRolesPage /></AdminGuard></ProtectedRoute>} />
-              <Route path="/admin/master-data/skills" element={<ProtectedRoute><AdminGuard><SkillsPage /></AdminGuard></ProtectedRoute>} />
+                  {/* Resources — Author (protected, role_id 5) */}
+                  <Route path="/author/resources/dashboard" element={<ProtectedRoute><AuthorDashboard /></ProtectedRoute>} />
+                  <Route path="/author/resources/posts" element={<ProtectedRoute><ContentLibrary /></ProtectedRoute>} />
+                  <Route path="/author/resources/posts/new" element={<ProtectedRoute><CreatePost /></ProtectedRoute>} />
+                  <Route path="/author/resources/posts/edit/:postId" element={<ProtectedRoute><EditPost /></ProtectedRoute>} />
+                  <Route path="/author/resources/articles" element={<ProtectedRoute><AuthorArticlesPage /></ProtectedRoute>} />
+                  <Route path="/author/resources/rankings" element={<ProtectedRoute><AuthorRankingsPage /></ProtectedRoute>} />
+                  <Route path="/author/resources/rankings/new" element={<ProtectedRoute><RankingBuilder /></ProtectedRoute>} />
+                  <Route path="/author/resources/rankings/edit/:postId" element={<ProtectedRoute><RankingBuilder /></ProtectedRoute>} />
+                  <Route path="/author/resources/interviews" element={<ProtectedRoute><AuthorInterviewsPage /></ProtectedRoute>} />
+                  <Route path="/author/resources/interviews/new" element={<ProtectedRoute><InterviewBuilder /></ProtectedRoute>} />
+                  <Route path="/author/resources/interviews/edit/:postId" element={<ProtectedRoute><InterviewBuilder /></ProtectedRoute>} />
+                  <Route path="/author/resources/profile" element={<ProtectedRoute><AuthorProfile /></ProtectedRoute>} />
 
-              {/* Consultant Routes — Protected with ConsultantGuard (APPROVED role only) */}
-              <Route path="/consultant/profile/dashboard" element={<ProtectedRoute><ConsultantGuard><ConsultantDashboard /></ConsultantGuard></ProtectedRoute>} />
-              <Route path="/consultant/profile/expertise" element={<ProtectedRoute><ConsultantGuard><ConsultantExpertise /></ConsultantGuard></ProtectedRoute>} />
-              <Route path="/consultant/profile/expertise/:id" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceDetails /></ConsultantGuard></ProtectedRoute>} />
-              <Route path="/consultant/profile/expertise/enroll" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceEnrollment /></ConsultantGuard></ProtectedRoute>} />
-              <Route path="/consultant/profile/expertise/enroll/:id" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceEnrollStep /></ConsultantGuard></ProtectedRoute>} />
-              <Route path="/consultant/profile/expertise/request-pending" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceRequestPending /></ConsultantGuard></ProtectedRoute>} />
-              <Route path="/consultant/profile/earnings" element={<ProtectedRoute><ConsultantGuard><ConsultantEarnings /></ConsultantGuard></ProtectedRoute>} />
-              <Route path="/consultant/profile/availability" element={<ProtectedRoute><ConsultantGuard><ConsultantAvailabilityPage /></ConsultantGuard></ProtectedRoute>} />
-              <Route path="/consultant/profile/settings" element={<ProtectedRoute><ConsultantGuard><ConsultantSettings /></ConsultantGuard></ProtectedRoute>} />
-              <Route path="/consultant/profile/calendar" element={<ProtectedRoute><ConsultantGuard><ConsultantCalendar /></ConsultantGuard></ProtectedRoute>} />
-              <Route path="/consultant/profile/scheduled" element={<ProtectedRoute><ConsultantGuard><ConsultantScheduledDetails /></ConsultantGuard></ProtectedRoute>} />
-              <Route path="/consultant/profile/feedback" element={<ProtectedRoute><ConsultantGuard><ConsultantFeedback /></ConsultantGuard></ProtectedRoute>} />
+                  {/* Admin Routes — Protected with AdminGuard */}
+                  <Route path="/admin/dashboard" element={<ProtectedRoute><AdminGuard><AdminDashboard /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/users" element={<ProtectedRoute><AdminGuard><UserManagement /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/events/create" element={<ProtectedRoute><AdminGuard><EventEditorPage mode="create" /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/events/:id/edit" element={<ProtectedRoute><AdminGuard><EventEditorPage mode="edit" /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/users/:consultantId" element={<ProtectedRoute><AdminGuard><AdminConsultantDetails /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/users/:consultantId/services" element={<ProtectedRoute><AdminGuard><AdminServiceEnrolled /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/services/details/:id" element={<ProtectedRoute><AdminGuard><ActiveService /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/services/add" element={<ProtectedRoute><AdminGuard><AddService /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/services/edit/:id" element={<ProtectedRoute><AdminGuard><AddService /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/approvals" element={<ProtectedRoute><AdminGuard><Approvals /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/referral-requests" element={<ProtectedRoute><AdminGuard><AdminReferralRequests /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/approvals/articles/:id" element={<ProtectedRoute><AdminGuard><ArticleReviewDetailPage /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/self-marketing" element={<ProtectedRoute><AdminGuard><AdminSelfMarketing /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/self-marketing/agents/:agentId" element={<ProtectedRoute><AdminGuard><AdminSelfMarketingAgentDetails /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/self-marketing/agents/:agentId/users/:userId" element={<ProtectedRoute><AdminGuard><AdminSelfMarketingUserTracking /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/campaigns" element={<ProtectedRoute><AdminGuard><Campaigns /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/campaigns/create" element={<ProtectedRoute><AdminGuard><CreateCampaign /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/campaigns/:id" element={<ProtectedRoute><AdminGuard><CampaignDetail /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/finance" element={<ProtectedRoute><AdminGuard><Finance /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/finance/consultant/:userId" element={<ProtectedRoute><AdminGuard><ConsultantFinancialHistory /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/meetings" element={<ProtectedRoute><AdminGuard><AdminMeetings /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/careers" element={<ProtectedRoute><AdminGuard><AdminCareers /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/careers/:jobId/applications" element={<ProtectedRoute><AdminGuard><AdminJobApplicationsPage /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/master-data" element={<ProtectedRoute><AdminGuard><MasterDataIndex /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/master-data/degrees" element={<ProtectedRoute><AdminGuard><DegreesPage /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/master-data/fields-of-study" element={<ProtectedRoute><AdminGuard><FieldsOfStudyPage /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/master-data/industries" element={<ProtectedRoute><AdminGuard><IndustriesPage /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/master-data/job-roles" element={<ProtectedRoute><AdminGuard><JobRolesPage /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/master-data/skills" element={<ProtectedRoute><AdminGuard><SkillsPage /></AdminGuard></ProtectedRoute>} />
+                  <Route path="/admin/master-data/countries" element={<ProtectedRoute><AdminGuard><CountriesPage /></AdminGuard></ProtectedRoute>} />
 
-              {/* Recruiter Routes */}
-              <Route path="/recruiter/dashboard" element={<ProtectedRoute><RecruiterDashboard /></ProtectedRoute>} />
+                  {/* Consultant Routes — Protected with ConsultantGuard (APPROVED role only) */}
+                  <Route path="/consultant/profile/dashboard" element={<ProtectedRoute><ConsultantGuard><ConsultantDashboard /></ConsultantGuard></ProtectedRoute>} />
+                  <Route path="/consultant/profile/expertise" element={<ProtectedRoute><ConsultantGuard><ConsultantExpertise /></ConsultantGuard></ProtectedRoute>} />
+                  <Route path="/consultant/profile/expertise/:id" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceDetails /></ConsultantGuard></ProtectedRoute>} />
+                  <Route path="/consultant/profile/expertise/enroll" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceEnrollment /></ConsultantGuard></ProtectedRoute>} />
+                  <Route path="/consultant/profile/expertise/enroll/:id" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceEnrollStep /></ConsultantGuard></ProtectedRoute>} />
+                  <Route path="/consultant/profile/expertise/request-pending" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceRequestPending /></ConsultantGuard></ProtectedRoute>} />
+                  <Route path="/consultant/profile/earnings" element={<ProtectedRoute><ConsultantGuard><ConsultantEarnings /></ConsultantGuard></ProtectedRoute>} />
+                  <Route path="/consultant/profile/availability" element={<ProtectedRoute><ConsultantGuard><ConsultantAvailabilityPage /></ConsultantGuard></ProtectedRoute>} />
+                  <Route path="/consultant/profile/settings" element={<ProtectedRoute><ConsultantGuard><ConsultantSettings /></ConsultantGuard></ProtectedRoute>} />
+                  <Route path="/consultant/profile/calendar" element={<ProtectedRoute><ConsultantGuard><ConsultantCalendar /></ConsultantGuard></ProtectedRoute>} />
+                  <Route path="/consultant/profile/scheduled" element={<ProtectedRoute><ConsultantGuard><ConsultantScheduledDetails /></ConsultantGuard></ProtectedRoute>} />
+                  <Route path="/consultant/profile/feedback" element={<ProtectedRoute><ConsultantGuard><ConsultantFeedback /></ConsultantGuard></ProtectedRoute>} />
 
-              {/* Self-Marketing Routes */}
-              <Route path="/self-marketing" element={<SelfMarketingLanding />} />
-              <Route path="/self-marketing/checkout" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingCheckout /></RequireOnboardingGuard></ProtectedRoute>} />
-              <Route path="/self-marketing/success" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingSuccess /></RequireOnboardingGuard></ProtectedRoute>} />
-              <Route path="/self-marketing/dashboard" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingDashboard /></RequireOnboardingGuard></ProtectedRoute>} />
-              <Route path="/self-marketing/management" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingManagement /></RequireOnboardingGuard></ProtectedRoute>} />
+                  {/* Recruiter Routes */}
+                  <Route path="/recruiter/dashboard" element={<ProtectedRoute><RecruiterDashboard /></ProtectedRoute>} />
 
-              {/* Agent Routes — protected with AgentGuard */}
-              <Route path="/agent" element={<ProtectedRoute><AgentGuard><AgentLayout /></AgentGuard></ProtectedRoute>}>
-                <Route path="dashboard" element={<AgentDashboard />} />
-                <Route path="users/:userId" element={<AgentUserView />} />
-              </Route>
+                  {/* Self-Marketing Routes */}
+                  <Route path="/self-marketing" element={<SelfMarketingLanding />} />
+                  <Route path="/self-marketing/checkout" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingCheckout /></RequireOnboardingGuard></ProtectedRoute>} />
+                  <Route path="/self-marketing/success" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingSuccess /></RequireOnboardingGuard></ProtectedRoute>} />
+                  <Route path="/self-marketing/dashboard" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingDashboard /></RequireOnboardingGuard></ProtectedRoute>} />
+                  <Route path="/self-marketing/management" element={<ProtectedRoute><RequireOnboardingGuard><SelfMarketingManagement /></RequireOnboardingGuard></ProtectedRoute>} />
 
-              {SHOW_SUCCESS_STORIES && <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />}
-              
-              <Route path="/resume-builder" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><ResumeBuilder /></ScopedProtectedRoute>} />
-              <Route path="/ai-resume-builder" element={<AiResumeBuilderLandingPage />} />
-              
-              <Route path="/resume-builder/templates" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><TemplateSelection /></ScopedProtectedRoute>} />
-              <Route path="/resume-builder/editor/:id" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><ResumeEditor /></ScopedProtectedRoute>} />
-              <Route path="/resume-builder/success/:id" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><ResumeSuccess /></ScopedProtectedRoute>} />
-              <Route path="/resume-builder/directory" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><ResumeDirectory /></ScopedProtectedRoute>} />
-              <Route path="/resume-builder/job-optimizer/input" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><JobInputForm /></ScopedProtectedRoute>} />
-              <Route path="/resume-builder/job-optimizer/select-template" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><TemplateSelection /></ScopedProtectedRoute>} />
-              <Route path="/resume-builder/job-optimizer/progress" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><OptimizationProgress /></ScopedProtectedRoute>} />
-              <Route path="/resume-builder/job-optimizer/review" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AIResumeReview /></ScopedProtectedRoute>} />
-              <Route path="/resume-builder/job-optimizer/success/:id" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><JobOptimizerSuccess /></ScopedProtectedRoute>} />
-              <Route path="/ats-check" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsLandingPage /></ScopedProtectedRoute>} />
-              <Route path="/ats-score-checker" element={<AtsScoreCheckerLandingPage />} />
-              <Route path="/ats-check/analyze" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsAnalyzePage /></ScopedProtectedRoute>} />
-              <Route path="/ats-check/generating" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsGeneratingPage /></ScopedProtectedRoute>} />
-              <Route path="/ats-check/report/:resumeId" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsReportPage /></ScopedProtectedRoute>} />
-              <Route path="/consultation" element={<ProtectedRoute><BlockAgentGuard><ConsultantList /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation-booking" element={<ProtectedRoute><BlockAgentGuard><ConsultantList /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/home" element={<ProtectedRoute><BlockAgentGuard><ConsultantList /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/services" element={<ProtectedRoute><BlockAgentGuard><ConsultationServices /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/service/:id" element={<ProtectedRoute><BlockAgentGuard><ConsultationServiceDetail /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/profile/:id" element={<ProtectedRoute><BlockAgentGuard><ConsultationProfileDetails /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/payment-success" element={<ProtectedRoute><BlockAgentGuard><ConsultationPaymentCallback /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/success" element={<ProtectedRoute><BlockAgentGuard><ConsultationSuccess /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/feedback/:id" element={<ProtectedRoute><BlockAgentGuard><ConsultationFeedback /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/thank-you" element={<ProtectedRoute><BlockAgentGuard><ConsultationThankYou /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/session/:id" element={<ProtectedRoute><BlockAgentGuard><SessionDetails /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/session/:id/cancelled" element={<ProtectedRoute><BlockAgentGuard><CancellationSuccess /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/session/:id/invoice" element={<ProtectedRoute><BlockAgentGuard><ConsultationInvoiceRedirect /></BlockAgentGuard></ProtectedRoute>} />
+                  {/* Agent Routes — protected with AgentGuard */}
+                  <Route path="/agent" element={<ProtectedRoute><AgentGuard><AgentLayout /></AgentGuard></ProtectedRoute>}>
+                    <Route path="dashboard" element={<AgentDashboard />} />
+                    <Route path="users/:userId" element={<AgentUserView />} />
+                  </Route>
 
-              <Route path="/events/my" element={<ProtectedRoute><EventsLandingPage mode="my" /></ProtectedRoute>} />
-              <Route path="/events/payment-callback" element={<ProtectedRoute><EventPaymentCallbackPage /></ProtectedRoute>} />
-              <Route path="/events/success" element={<ProtectedRoute><EventBookingSuccessPage /></ProtectedRoute>} />
+                  {SHOW_SUCCESS_STORIES && <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />}
 
-              {/* Legacy consultation URLs kept as aliases to avoid broken links */}
-              <Route path="/consultation/:id" element={<ProtectedRoute><BlockAgentGuard><ConsultationProfileDetails /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/booked-successfully" element={<ProtectedRoute><BlockAgentGuard><ConsultationSuccess /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/review/:id" element={<ProtectedRoute><BlockAgentGuard><ConsultationFeedback /></BlockAgentGuard></ProtectedRoute>} />
-              <Route path="/consultation/review/success" element={<ProtectedRoute><BlockAgentGuard><ConsultationThankYou /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/resume-builder" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><ResumeBuilder /></ScopedProtectedRoute>} />
+                  <Route path="/ai-resume-builder" element={<AiResumeBuilderLandingPage />} />
 
-              {/* Cover Letter Routes */}
-              <Route path="/cover-letters" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><AIGeneratedCoverLetter /></ScopedProtectedRoute>} />
-              <Route path="/cover-letters/list" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><MyCoverLetters /></ScopedProtectedRoute>} />
-              <Route path="/cover-letters/templates" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><CoverLetterTemplateSelection /></ScopedProtectedRoute>} />
-              <Route path="/cover-letters/resumes" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><ResumeSelection /></ScopedProtectedRoute>} />
-              <Route path="/cover-letters/job-details" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><JobDetailsForm /></ScopedProtectedRoute>} />
-              <Route path="/cover-letters/generating" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><GenerationProgress /></ScopedProtectedRoute>} />
-              <Route path="/cover-letters/editor/:id" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><CoverLetterEditor /></ScopedProtectedRoute>} />
-              <Route path="/cover-letters/success/:id" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><CoverLetterSuccess /></ScopedProtectedRoute>} />
+                  <Route path="/resume-builder/templates" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><TemplateSelection /></ScopedProtectedRoute>} />
+                  <Route path="/resume-builder/editor/:id" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><ResumeEditor /></ScopedProtectedRoute>} />
+                  <Route path="/resume-builder/success/:id" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><ResumeSuccess /></ScopedProtectedRoute>} />
+                  <Route path="/resume-builder/directory" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><ResumeDirectory /></ScopedProtectedRoute>} />
+                  <Route path="/resume-builder/job-optimizer/input" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><JobInputForm /></ScopedProtectedRoute>} />
+                  <Route path="/resume-builder/job-optimizer/select-template" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><TemplateSelection /></ScopedProtectedRoute>} />
+                  <Route path="/resume-builder/job-optimizer/progress" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><OptimizationProgress /></ScopedProtectedRoute>} />
+                  <Route path="/resume-builder/job-optimizer/review" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AIResumeReview /></ScopedProtectedRoute>} />
+                  <Route path="/resume-builder/job-optimizer/success/:id" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><JobOptimizerSuccess /></ScopedProtectedRoute>} />
+                  <Route path="/ats-check" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsLandingPage /></ScopedProtectedRoute>} />
+                  <Route path="/ats-score-checker" element={<AtsScoreCheckerLandingPage />} />
+                  <Route path="/ats-check/analyze" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsAnalyzePage /></ScopedProtectedRoute>} />
+                  <Route path="/ats-check/generating" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsGeneratingPage /></ScopedProtectedRoute>} />
+                  <Route path="/ats-check/report/:resumeId" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsReportPage /></ScopedProtectedRoute>} />
+                  <Route path="/consultation" element={<ProtectedRoute><BlockAgentGuard><ConsultantList /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation-booking" element={<ProtectedRoute><BlockAgentGuard><ConsultantList /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/home" element={<ProtectedRoute><BlockAgentGuard><ConsultantList /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/services" element={<ProtectedRoute><BlockAgentGuard><ConsultationServices /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/service/:id" element={<ProtectedRoute><BlockAgentGuard><ConsultationServiceDetail /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/profile/:id" element={<ProtectedRoute><BlockAgentGuard><ConsultationProfileDetails /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/payment-success" element={<ProtectedRoute><BlockAgentGuard><ConsultationPaymentCallback /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/success" element={<ProtectedRoute><BlockAgentGuard><ConsultationSuccess /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/feedback/:id" element={<ProtectedRoute><BlockAgentGuard><ConsultationFeedback /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/thank-you" element={<ProtectedRoute><BlockAgentGuard><ConsultationThankYou /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/session/:id" element={<ProtectedRoute><BlockAgentGuard><SessionDetails /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/session/:id/cancelled" element={<ProtectedRoute><BlockAgentGuard><CancellationSuccess /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/session/:id/invoice" element={<ProtectedRoute><BlockAgentGuard><ConsultationInvoiceRedirect /></BlockAgentGuard></ProtectedRoute>} />
 
-              {/* Job Match Routes */}
-              <Route path="/ai-job-match" element={<JobMatchLandingPage />} />
-              <Route path="/job-match" element={<Navigate to="/ai-job-match" replace />} />
-              <Route path="/jobmatch" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchLanding /></ScopedProtectedRoute>} />
-              <Route path="/job-match/home" element={<Navigate to="/jobmatch" replace />} />
-              <Route path="/job-match/analyze" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchAnalyzer /></ScopedProtectedRoute>} />
-              <Route path="/job-match/processing" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchProcessing /></ScopedProtectedRoute>} />
-              <Route path="/job-match/results/:id" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchResults /></ScopedProtectedRoute>} />
-              <Route path="/job-match/history" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchHistory /></ScopedProtectedRoute>} />
+                  <Route path="/events/my" element={<ProtectedRoute><EventsLandingPage mode="my" /></ProtectedRoute>} />
+                  <Route path="/events/payment-callback" element={<ProtectedRoute><EventPaymentCallbackPage /></ProtectedRoute>} />
+                  <Route path="/events/success" element={<ProtectedRoute><EventBookingSuccessPage /></ProtectedRoute>} />
 
-              {/* Public Marketing/Auth Routes */}
-              <Route path="/features" element={<HomeLandingPage />} />
-              <Route path="/about-us" element={<AboutUsLandingPage />} />
-              <Route path="/about" element={<Navigate to="/about-us" replace />} />
-              <Route path="/privacy-policy" element={<PrivacyPolicyLandingPage />} />
-              <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
-              <Route path="/faq-questions" element={<FaqQuestionsLandingPage />} />
-              <Route path="/faq" element={<Navigate to="/faq-questions" replace />} />
-              <Route path="/careers" element={<CareersLandingPage />} />
-              <Route path="/careers/:jobId/apply" element={<JobApplicationPage />} />
-              <Route path="/career" element={<Navigate to="/careers" replace />} />
-              <Route path="/contact" element={<ContactLandingPage />} />
-              <Route path="/events" element={<EventsLandingPage mode="discover" />} />
-              <Route path="/events/:id" element={<EventDetailPage />} />
-              <Route path="/events-landing" element={<EventsLandingPage />} />
-              <Route path="/evenst" element={<Navigate to="/events" replace />} />
-              <Route path="/referral" element={<ReferralLandingPage />} />
-              <Route path="/refferal" element={<ReferralLandingPage />} />
-              <Route path="/referrals-landing" element={<ReferralLandingPage />} />
-              <Route path="/consultation-landing" element={<ConsultationLandingPage />} />
-              <Route path="/blog" element={<BlogLandingPage />} />
-              <Route path="/sso-callback" element={<SSOCallback />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Signup />} />
-              <Route path="/profile/register" element={<ConsultantSignup />} />
-              <Route path="/profile/register/verify" element={<ConsultantVerifyEmail />} />
-              <Route path="/profile/info" element={<ConsultantInfo />} />
-              <Route path="/pending-verification" element={<ProtectedRoute><PendingVerification /></ProtectedRoute>} />
-              <Route path="/verify-email" element={<VerifyEmail />} />
-              <Route path="/forgot-password" element={<ForgotPassword />} />
-              <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
-            </Routes>
-            </SubscriptionProvider>
-          </OnboardingProvider>
-        </ToastProvider>
+                  {/* Legacy consultation URLs kept as aliases to avoid broken links */}
+                  <Route path="/consultation/:id" element={<ProtectedRoute><BlockAgentGuard><ConsultationProfileDetails /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/booked-successfully" element={<ProtectedRoute><BlockAgentGuard><ConsultationSuccess /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/review/:id" element={<ProtectedRoute><BlockAgentGuard><ConsultationFeedback /></BlockAgentGuard></ProtectedRoute>} />
+                  <Route path="/consultation/review/success" element={<ProtectedRoute><BlockAgentGuard><ConsultationThankYou /></BlockAgentGuard></ProtectedRoute>} />
 
-      </SSOProvider>
-    </BrowserRouter>
+                  {/* Cover Letter Routes */}
+                  <Route path="/cover-letters" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><AIGeneratedCoverLetter /></ScopedProtectedRoute>} />
+                  <Route path="/cover-letters/list" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><MyCoverLetters /></ScopedProtectedRoute>} />
+                  <Route path="/cover-letters/templates" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><CoverLetterTemplateSelection /></ScopedProtectedRoute>} />
+                  <Route path="/cover-letters/resumes" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><ResumeSelection /></ScopedProtectedRoute>} />
+                  <Route path="/cover-letters/job-details" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><JobDetailsForm /></ScopedProtectedRoute>} />
+                  <Route path="/cover-letters/generating" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><GenerationProgress /></ScopedProtectedRoute>} />
+                  <Route path="/cover-letters/editor/:id" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><CoverLetterEditor /></ScopedProtectedRoute>} />
+                  <Route path="/cover-letters/success/:id" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><CoverLetterSuccess /></ScopedProtectedRoute>} />
+
+                  {/* Job Match Routes */}
+                  <Route path="/ai-job-match" element={<JobMatchLandingPage />} />
+                  <Route path="/job-match" element={<Navigate to="/ai-job-match" replace />} />
+                  <Route path="/jobmatch" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchLanding /></ScopedProtectedRoute>} />
+                  <Route path="/job-match/home" element={<Navigate to="/jobmatch" replace />} />
+                  <Route path="/job-match/analyze" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchAnalyzer /></ScopedProtectedRoute>} />
+                  <Route path="/job-match/processing" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchProcessing /></ScopedProtectedRoute>} />
+                  <Route path="/job-match/results/:id" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchResults /></ScopedProtectedRoute>} />
+                  <Route path="/job-match/history" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchHistory /></ScopedProtectedRoute>} />
+
+                  {/* Public Marketing/Auth Routes */}
+                  <Route path="/features" element={<HomeLandingPage />} />
+                  <Route path="/about-us" element={<AboutUsLandingPage />} />
+                  <Route path="/about" element={<Navigate to="/about-us" replace />} />
+                  <Route path="/privacy-policy" element={<PrivacyPolicyLandingPage />} />
+                  <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
+                  <Route path="/faq-questions" element={<FaqQuestionsLandingPage />} />
+                  <Route path="/faq" element={<Navigate to="/faq-questions" replace />} />
+                  <Route path="/careers" element={<CareersLandingPage />} />
+                  <Route path="/careers/:jobId/apply" element={<JobApplicationPage />} />
+                  <Route path="/career" element={<Navigate to="/careers" replace />} />
+                  <Route path="/contact" element={<ContactLandingPage />} />
+                  <Route path="/events" element={<EventsLandingPage mode="discover" />} />
+                  <Route path="/events/:id" element={<EventDetailPage />} />
+                  <Route path="/events-landing" element={<EventsLandingPage />} />
+                  <Route path="/evenst" element={<Navigate to="/events" replace />} />
+                  <Route path="/referral" element={<ReferralLandingPage />} />
+                  <Route path="/refferal" element={<ReferralLandingPage />} />
+                  <Route path="/referrals-landing" element={<ReferralLandingPage />} />
+                  <Route path="/consultation-landing" element={<ConsultationLandingPage />} />
+                  <Route path="/blog" element={<BlogLandingPage />} />
+                  <Route path="/sso-callback" element={<SSOCallback />} />
+                  <Route path="/login" element={<Login />} />
+                  <Route path="/register" element={<Signup />} />
+                  <Route path="/profile/register" element={<ConsultantSignup />} />
+                  <Route path="/profile/register/verify" element={<ConsultantVerifyEmail />} />
+                  <Route path="/profile/info" element={<ConsultantInfo />} />
+                  <Route path="/pending-verification" element={<ProtectedRoute><PendingVerification /></ProtectedRoute>} />
+                  <Route path="/verify-email" element={<VerifyEmail />} />
+                  <Route path="/forgot-password" element={<ForgotPassword />} />
+                  <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
+                </Routes>
+              </SubscriptionProvider>
+            </OnboardingProvider>
+          </ToastProvider>
+
+        </SSOProvider>
+      </BrowserRouter>
     </ErrorBoundary>
   )
 }

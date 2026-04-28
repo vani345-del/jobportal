@@ -1,9 +1,9 @@
 /**
  * UploadModal Component
- * 
+ *
  * Container component for 3-step bulk upload wizard.
  * Manages wizard state and coordinates between steps.
- * 
+ *
  * Task 18.1: Create UploadModal container component
  * Requirements: 8.1-8.8, 9.1-9.14, 10.1-10.15, 11.1-11.13
  */
@@ -27,18 +27,6 @@ interface UploadModalProps {
   onSuccess: () => void;
 }
 
-/**
- * UploadModal Component
- * 
- * Features:
- * - 3-step wizard with step indicator
- * - Step 1: Template download
- * - Step 2: File upload and client validation
- * - Step 3: Server validation and confirmation
- * - Session management with expiration tracking
- * - Progress tracking for large uploads
- * - Full-screen modal with backdrop
- */
 export const UploadModal: React.FC<UploadModalProps> = ({
   isOpen,
   onClose,
@@ -57,28 +45,33 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     }
   }, [isOpen]);
 
-  // Handle template download
+  // Handle escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   const handleDownloadTemplate = () => {
     upload.downloadTemplateMutation.mutate();
   };
 
-  // Handle file validation (Step 2)
   const handleFileValidated = (file: File, validation: ClientValidationResult) => {
     // File and validation are already stored in the hook via parseAndValidateFile
-    // This callback is just for additional UI updates if needed
   };
 
-  // Handle server validation (Step 3)
   const handleServerValidate = () => {
     if (!upload.state.file) {
       toast.error('No file selected');
       return;
     }
-
     upload.serverValidateMutation.mutate(upload.state.file);
   };
 
-  // Handle confirm insert (Step 3)
   const handleConfirmInsert = () => {
     upload.confirmInsertMutation.mutate(undefined, {
       onSuccess: (result) => {
@@ -92,23 +85,19 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     });
   };
 
-  // Handle error report download
   const handleDownloadErrorReport = async () => {
     if (!upload.state.sessionToken) {
       toast.error('No session token available');
       return;
     }
-
     try {
       const { downloadErrorReport } = await import('../../services/masterDataUploadApi');
       const { getToken } = await import('@clerk/clerk-react');
-      
       const token = await getToken();
       if (!token) {
         toast.error('Authentication required');
         return;
       }
-
       const blob = await downloadErrorReport(table, upload.state.sessionToken, token);
       triggerDownload(blob, `${table}-errors.csv`);
       toast.success('Error report downloaded');
@@ -117,39 +106,40 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     }
   };
 
-  // Handle backdrop click
   const handleBackdropClick = (e: React.MouseEvent) => {
     if (e.target === e.currentTarget) {
       onClose();
     }
   };
 
-  // Handle escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
   if (!isOpen) return null;
+
+  const stepClass = (step: number) =>
+    `flex items-center justify-center w-8 h-8 rounded-full font-semibold text-sm transition-all duration-200 ${upload.state.currentStep >= step
+      ? 'bg-[#059669] text-white'
+      : 'bg-gray-200 text-gray-600'
+    }`;
+
+  const stepLabelClass = (step: number) =>
+    `ml-2 text-sm font-medium transition-colors duration-200 ${upload.state.currentStep >= step ? 'text-gray-900' : 'text-gray-500'
+    }`;
+
+  const connectorClass = (step: number) =>
+    `flex-1 h-0.5 mx-4 transition-colors duration-200 ${upload.state.currentStep >= step ? 'bg-[#059669]' : 'bg-gray-300'
+    }`;
 
   return (
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 transition-opacity duration-300"
+        className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[10000] transition-opacity duration-300"
         onClick={handleBackdropClick}
         aria-hidden="true"
       />
 
       {/* Modal */}
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        className="fixed inset-0 z-[10000] flex items-center justify-center p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="upload-modal-title"
@@ -180,87 +170,24 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             <div className="flex items-center justify-between max-w-md mx-auto">
               {/* Step 1 */}
               <div className="flex items-center">
-                <div
-                  className={`
-                    flex items-center justify-center w-8 h-8 rounded-full font-semibold text-sm transition-all duration-200
-                    ${upload.state.currentStep >= 1
-                      ? 'bg-[#059669] text-white'
-                      : 'bg-gray-200 text-gray-600'
-                    }
-                  `}
-                >
-                  1
-                </div>
-                <span
-                  className={`
-                    ml-2 text-sm font-medium transition-colors duration-200
-                    ${upload.state.currentStep >= 1 ? 'text-gray-900' : 'text-gray-500'}
-                  `}
-                >
-                  Template
-                </span>
+                <div className={stepClass(1)}>1</div>
+                <span className={stepLabelClass(1)}>Template</span>
               </div>
 
-              {/* Connector */}
-              <div
-                className={`
-                  flex-1 h-0.5 mx-4 transition-colors duration-200
-                  ${upload.state.currentStep >= 2 ? 'bg-[#059669]' : 'bg-gray-300'}
-                `}
-              />
+              <div className={connectorClass(2)} />
 
               {/* Step 2 */}
               <div className="flex items-center">
-                <div
-                  className={`
-                    flex items-center justify-center w-8 h-8 rounded-full font-semibold text-sm transition-all duration-200
-                    ${upload.state.currentStep >= 2
-                      ? 'bg-[#059669] text-white'
-                      : 'bg-gray-200 text-gray-600'
-                    }
-                  `}
-                >
-                  2
-                </div>
-                <span
-                  className={`
-                    ml-2 text-sm font-medium transition-colors duration-200
-                    ${upload.state.currentStep >= 2 ? 'text-gray-900' : 'text-gray-500'}
-                  `}
-                >
-                  Validate
-                </span>
+                <div className={stepClass(2)}>2</div>
+                <span className={stepLabelClass(2)}>Validate</span>
               </div>
 
-              {/* Connector */}
-              <div
-                className={`
-                  flex-1 h-0.5 mx-4 transition-colors duration-200
-                  ${upload.state.currentStep >= 3 ? 'bg-[#059669]' : 'bg-gray-300'}
-                `}
-              />
+              <div className={connectorClass(3)} />
 
               {/* Step 3 */}
               <div className="flex items-center">
-                <div
-                  className={`
-                    flex items-center justify-center w-8 h-8 rounded-full font-semibold text-sm transition-all duration-200
-                    ${upload.state.currentStep >= 3
-                      ? 'bg-[#059669] text-white'
-                      : 'bg-gray-200 text-gray-600'
-                    }
-                  `}
-                >
-                  3
-                </div>
-                <span
-                  className={`
-                    ml-2 text-sm font-medium transition-colors duration-200
-                    ${upload.state.currentStep >= 3 ? 'text-gray-900' : 'text-gray-500'}
-                  `}
-                >
-                  Review
-                </span>
+                <div className={stepClass(3)}>3</div>
+                <span className={stepLabelClass(3)}>Review</span>
               </div>
             </div>
           </div>

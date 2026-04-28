@@ -143,7 +143,7 @@ export function useParentOptions(
   return useQuery<ResponseEnvelope<PaginatedResponse<MasterDataRow>>, Error>({
     queryKey: masterDataKeys.list(parentTable, {
       page: 1,
-      limit: 1000,
+      limit: 100,
       sort: 'name',
       order: 'asc',
     }),
@@ -156,7 +156,7 @@ export function useParentOptions(
         parentTable,
         {
           page: 1,
-          limit: 1000,
+          limit: 100,
           sort: 'name',
           order: 'asc',
         },

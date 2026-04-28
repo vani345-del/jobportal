@@ -123,6 +123,29 @@ export const skillsConfig: TableConfig = {
 };
 
 /**
+ * Countries table configuration
+ * Standalone table with no dependencies
+ * Note: Countries table does NOT have a slug field (uses code instead)
+ */
+export const countriesConfig: TableConfig = {
+  tableName: 'countries',
+  displayName: 'Countries',
+  apiEndpoint: '/admin/countries',
+  columns: [
+    { key: 'id', label: 'ID', sortable: true, width: '80px' },
+    { key: 'name', label: 'Name', sortable: true },
+    { key: 'code', label: 'Code', sortable: true, width: '100px' },
+    { key: 'currency', label: 'Currency', sortable: false, width: '100px' },
+    { key: 'description', label: 'Description', sortable: false },
+    { key: 'created_on', label: 'Created On', sortable: true, width: '180px' },
+  ],
+  hasParent: false,
+  hasCategory: false,
+  hasDescription: true,
+  uploadEnabled: true,
+};
+
+/**
  * Map of all table configurations
  * Useful for dynamic table lookup
  */
@@ -132,6 +155,7 @@ export const tableConfigs = {
   industries: industriesConfig,
   'job-roles': jobRolesConfig,
   skills: skillsConfig,
+  countries: countriesConfig,
 } as const;
 
 /**

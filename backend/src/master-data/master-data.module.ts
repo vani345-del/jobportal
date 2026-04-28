@@ -18,17 +18,21 @@ import {
   Industry,
   JobRole,
   Skill,
+  Country,
 } from './entities';
 
 // Services
 import {
   MasterDataService,
   UploadService,
+  CountriesService,
 } from './services';
 
 // Controllers
 import { MasterDataController } from './master-data.controller';
 import { UploadController } from './upload.controller';
+import { CountriesController } from './countries.controller';
+import { CountriesUploadController } from './countries-upload.controller';
 
 // External modules
 import { UsersModule } from '../users/users.module';
@@ -42,22 +46,26 @@ import { UsersModule } from '../users/users.module';
       Industry,
       JobRole,
       Skill,
+      Country,
     ]),
 
     // Import UsersModule for RolesGuard dependency
     UsersModule,
   ],
   controllers: [
+    CountriesController,
+    CountriesUploadController,
     MasterDataController,
     UploadController,
   ],
   providers: [
     MasterDataService,
     UploadService,
+    CountriesService,
   ],
   exports: [
     // Export services that might be needed by other modules
     MasterDataService,
   ],
 })
-export class MasterDataModule {}
+export class MasterDataModule { }

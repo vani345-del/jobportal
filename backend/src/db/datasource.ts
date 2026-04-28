@@ -74,6 +74,7 @@ import { FieldOfStudy as MasterFieldOfStudy } from '../master-data/entities/fiel
 import { Industry as MasterIndustry } from '../master-data/entities/industry.entity';
 import { JobRole as MasterJobRole } from '../master-data/entities/job-role.entity';
 import { Skill as MasterSkill } from '../master-data/entities/skill.entity';
+import { Country as MasterCountry } from '../master-data/entities/country.entity';
 
 config();
 
@@ -130,7 +131,7 @@ export const connectionSource = new DataSource({
     ProfileSkill,
     Degree,
     // Added SubscriptionConfiguration entity
-      SubscriptionConfiguration,
+    SubscriptionConfiguration,
     // Added Referral entity
     Referral,
     FieldOfStudy,
@@ -191,6 +192,7 @@ export const connectionSource = new DataSource({
     MasterIndustry,
     MasterJobRole,
     MasterSkill,
+    MasterCountry,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
   synchronize: false, // Sync only in development

@@ -58,7 +58,7 @@ export class MasterDataService {
     @InjectRepository(Skill)
     private readonly skillRepo: Repository<Skill>,
     private readonly dataSource: DataSource,
-  ) {}
+  ) { }
 
   // ============================================================================
   // Repository Selection Helper

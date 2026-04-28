@@ -155,7 +155,7 @@ export async function fetchParentOptions(
   const response = await api.get(`/admin/master/${parentTable}`, {
     params: {
       page: 1,
-      limit: 1000, // Get all parent options
+      limit: 100, // Max limit enforced by backend validation
       sort: 'name',
       order: 'asc',
     },

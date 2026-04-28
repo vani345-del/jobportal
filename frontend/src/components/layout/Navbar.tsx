@@ -27,7 +27,7 @@ export default function Navbar(): React.JSX.Element {
 
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth >= 1280) {
+      if (window.innerWidth >= 1024) {
         setIsMenuOpen(false);
       }
     };
@@ -37,8 +37,8 @@ export default function Navbar(): React.JSX.Element {
   }, []);
 
   return (
-    <nav className="sticky top-0 z-50 w-full h-[64px] xl:h-[90px] 2xl:h-[100px] bg-white border-b border-[#E1E7EF]">
-      <div className="max-w-[1400px] xl:max-w-[1800px] 2xl:max-w-[2200px] mx-auto px-4 sm:px-5 xl:px-12 2xl:px-16 flex h-full items-center justify-between gap-3 xl:gap-5 2xl:gap-8">
+    <nav className="sticky top-0 z-50 w-full h-[64px] lg:h-[80px] xl:h-[90px] 2xl:h-[100px] bg-white border-b border-[#E1E7EF]">
+      <div className="max-w-[1400px] xl:max-w-[1800px] 2xl:max-w-[2200px] mx-auto px-4 sm:px-5 lg:px-8 xl:px-12 2xl:px-16 flex h-full items-center justify-between gap-3 lg:gap-4 xl:gap-5 2xl:gap-8">
 
         {/* LEFT: LOGO */}
         <div className="flex-shrink-0 relative z-20">
@@ -52,7 +52,7 @@ export default function Navbar(): React.JSX.Element {
         </div>
 
         {/* CENTER: NAV LINKS — HIDDEN ON MOBILE/TABLET, VISIBLE ON LARGE+ */}
-        <div className="hidden xl:flex flex-1 justify-center items-center gap-2 xl:gap-4 2xl:gap-6 min-w-0">
+        <div className="hidden lg:flex flex-1 justify-center items-center gap-2 lg:gap-3 xl:gap-4 2xl:gap-6 min-w-0">
           <NavLink to="/">Home</NavLink>
           <ProtectedNavLink to="/ai-resume-builder">AI Resume Builder</ProtectedNavLink>
           <ProtectedNavLink to="/consultation-landing">Consultation</ProtectedNavLink>
@@ -63,14 +63,14 @@ export default function Navbar(): React.JSX.Element {
         </div>
 
         {/* RIGHT: ACTION BUTTONS — HIDDEN ON MOBILE/TABLET, VISIBLE ON LARGE+ */}
-        <div className="hidden xl:flex items-center gap-2 xl:gap-2.5 2xl:gap-4 flex-shrink-0">
+        <div className="hidden lg:flex items-center gap-2 lg:gap-2 xl:gap-2.5 2xl:gap-4 flex-shrink-0">
           <SignedOut>
             <Link
               to="/login"
               className="
                 rounded-full bg-gray-100
-                px-3 xl:px-4 2xl:px-6
-                py-2 xl:py-2.5 2xl:py-3
+                px-3 lg:px-3 xl:px-4 2xl:px-6
+                py-2 lg:py-2 xl:py-2.5 2xl:py-3
                 text-sm xl:text-sm 2xl:text-lg
                 font-medium hover:bg-gray-200
                 whitespace-nowrap
@@ -84,8 +84,8 @@ export default function Navbar(): React.JSX.Element {
               to="/register"
               className="
                 flex items-center justify-center gap-2
-                px-4 xl:px-5 2xl:px-8
-                h-[38px] xl:h-[44px] 2xl:h-[50px]
+                px-4 lg:px-4 xl:px-5 2xl:px-8
+                h-[38px] lg:h-[40px] xl:h-[44px] 2xl:h-[50px]
                 border border-black bg-white
                 text-sm xl:text-sm 2xl:text-lg
                 font-extrabold
@@ -106,8 +106,8 @@ export default function Navbar(): React.JSX.Element {
               onClick={() => signOut()}
               className="
                 rounded-full bg-red-50
-                px-3 xl:px-4 2xl:px-6
-                py-2 xl:py-2.5 2xl:py-3
+                px-3 lg:px-3 xl:px-4 2xl:px-6
+                py-2 lg:py-2 xl:py-2.5 2xl:py-3
                 text-sm xl:text-sm 2xl:text-lg
                 font-medium text-red-600
                 whitespace-nowrap
@@ -122,8 +122,8 @@ export default function Navbar(): React.JSX.Element {
               to="/dashboard"
               className="
                 flex items-center justify-center gap-2
-                px-4 xl:px-5 2xl:px-8
-                h-[38px] xl:h-[44px] 2xl:h-[50px]
+                px-4 lg:px-4 xl:px-5 2xl:px-8
+                h-[38px] lg:h-[40px] xl:h-[44px] 2xl:h-[50px]
                 border border-black bg-white
                 text-sm xl:text-sm 2xl:text-lg
                 font-extrabold
@@ -145,7 +145,7 @@ export default function Navbar(): React.JSX.Element {
         {/* RIGHT: HAMBURGER MENU — VISIBLE ONLY ON MOBILE/TABLET */}
         <button
           onClick={() => setIsMenuOpen(!isMenuOpen)}
-          className="xl:hidden ml-auto p-2 rounded-lg hover:bg-gray-100 transition-colors flex-shrink-0"
+          className="lg:hidden ml-auto p-2 rounded-lg hover:bg-gray-100 transition-colors flex-shrink-0"
           aria-label="Toggle menu"
           aria-expanded={isMenuOpen}
         >
@@ -157,9 +157,9 @@ export default function Navbar(): React.JSX.Element {
         </button>
       </div>
 
-      {/* MOBILE/TABLET MENU — VISIBLE ONLY BELOW XL */}
+      {/* MOBILE/TABLET MENU — VISIBLE ONLY BELOW LG */}
       {isMenuOpen && (
-        <div className="xl:hidden fixed inset-x-0 top-[64px] h-[calc(100vh-64px)] bg-white border-t shadow-xl z-50 overflow-y-auto">
+        <div className="lg:hidden fixed inset-x-0 top-[64px] h-[calc(100vh-64px)] bg-white border-t shadow-xl z-50 overflow-y-auto">
           <div className="flex flex-col gap-3 p-5">
             {/* Navigation Links */}
             <Link
@@ -269,7 +269,7 @@ function NavLink({ to, children }: NavLinkProps): React.JSX.Element {
     <Link
       to={to}
       className="
-        font-['Plus_Jakarta_Sans'] text-[14px] 2xl:text-[16px] font-medium leading-[20px] tracking-normal
+        font-['Plus_Jakarta_Sans'] text-[13px] xl:text-[14px] 2xl:text-[16px] font-medium leading-[20px] tracking-normal
         text-[#65758B]
         hover:text-[#0F1729]
         whitespace-nowrap
@@ -297,7 +297,7 @@ function ProtectedNavLink({ to, children }: ProtectedNavLinkProps): React.JSX.El
       to={to}
       onClick={handleClick}
       className="
-        font-['Plus_Jakarta_Sans'] text-[14px] 2xl:text-[16px] font-medium leading-[20px] tracking-normal
+        font-['Plus_Jakarta_Sans'] text-[13px] xl:text-[14px] 2xl:text-[16px] font-medium leading-[20px] tracking-normal
         text-[#65758B]
         hover:text-[#0F1729]
         whitespace-nowrap

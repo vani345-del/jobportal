@@ -68,7 +68,7 @@ interface SessionData {
 @Injectable()
 export class UploadService implements OnModuleDestroy {
   private readonly logger = new Logger(UploadService.name);
-  
+
   /**
    * In-memory session storage
    * Key: session token (UUID v4)
@@ -77,7 +77,7 @@ export class UploadService implements OnModuleDestroy {
    * Note: For production with multiple instances, replace with Redis
    */
   private readonly sessionStore = new Map<string, SessionData>();
-  
+
   /**
    * Session TTL in seconds (10 minutes)
    */
@@ -478,7 +478,7 @@ export class UploadService implements OnModuleDestroy {
       if (!slug) {
         slug = this.generateSlug(row.name);
       }
-      
+
       // 2. Ensure slug uniqueness by appending numbers if needed
       let slugAttempt = slug;
       let counter = 1;

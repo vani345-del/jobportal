@@ -29,9 +29,9 @@ export interface MasterDataRow {
 
 /**
  * Table name type
- * Represents the five master data tables
+ * Represents the master data tables
  */
-export type TableName = 'degrees' | 'fields-of-study' | 'industries' | 'job-roles' | 'skills';
+export type TableName = 'degrees' | 'fields-of-study' | 'industries' | 'job-roles' | 'skills' | 'countries';
 
 /**
  * Parent table type

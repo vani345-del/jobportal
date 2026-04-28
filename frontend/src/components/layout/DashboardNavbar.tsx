@@ -38,6 +38,7 @@ import {
     TrendingUp,
     Database,
     GraduationCap,
+    Globe,
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
@@ -183,6 +184,7 @@ export default function DashboardNavbar() {
         { label: 'Industries', path: '/admin/master-data/industries', icon: Building2 },
         { label: 'Job Roles', path: '/admin/master-data/job-roles', icon: Briefcase },
         { label: 'Skills', path: '/admin/master-data/skills', icon: Code2 },
+        { label: 'Countries', path: '/admin/master-data/countries', icon: Globe },
     ];
 
     const isCareerHubPathActive = (path: string) => {
@@ -294,7 +296,7 @@ export default function DashboardNavbar() {
 
     useEffect(() => {
         const handleResize = () => {
-            if (window.innerWidth >= 1280) {
+            if (window.innerWidth >= 1024) {
                 setIsMenuOpen(false);
             }
         };
@@ -305,354 +307,537 @@ export default function DashboardNavbar() {
 
     return (
         <>
-        <ActingAsBanner />
-        <nav className="sticky top-0 z-[9999] w-full bg-white/80 backdrop-blur-md border-b border-gray-200 shadow-sm overflow-visible">
-            <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex items-center justify-between h-20">
+            <ActingAsBanner />
+            <nav className="sticky top-0 z-[9999] w-full bg-white border-b border-gray-200 shadow-sm overflow-visible">
+                <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="flex items-center justify-between h-20">
 
-                    {/* Logo */}
-                    <div className="flex-shrink-0 flex items-center gap-2">
-                        <Link to={
-                            isAgentRoute
-                                ? '/agent/dashboard'
-                                : isConsultantRoute
-                                    ? '/consultant/profile/dashboard'
-                                    : isAdminRoute
-                                        ? '/admin/dashboard'
-                                        : isAuthorRoute
-                                            ? '/author/resources/dashboard'
-                                            : isRecruiterRoute
-                                                ? '/recruiter/dashboard'
-                                                : '/dashboard'
-                        }>
-                            <img
-                                src={logo}
-                                alt="Career Panda"
-                                className="h-8 md:h-9 lg:h-10 w-auto object-contain"
-                            />
-                        </Link>
-                    </div>
-
-                    {/* Desktop Navigation */}
-                    <div className="hidden xl:flex flex-1 items-center h-full justify-end">
-                        <div className="flex items-center h-full gap-0.5 xl:gap-1">
-                            {/* Main nav items (swapped for author routes) */}
-                            {activeNavItems.map((item) => {
-                                const active = isActive(item.path);
-                                const Icon = item.icon;
-                                return (
-                                    <Link
-                                        key={item.label}
-                                        to={item.path}
-                                        className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
-                                    ${active ? 'text-[#059669]' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
-                                    >
-                                        <Icon size={18} strokeWidth={active ? 2.5 : 2}
-                                            className={`mb-0.5 transition-transform group-hover:scale-110 ${active ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
-                                        />
-                                        <span className={`text-[10px] font-medium whitespace-nowrap ${active ? 'font-bold' : ''}`}>
-                                            {item.label}
-                                        </span>
-                                    </Link>
-                                );
-                            })}
-
-                            {/* Master Data dropdown — only on admin routes */}
-                            {isAdminRoute && (
-                                <div ref={masterDataRef} className="relative flex items-center h-full">
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsMasterDataOpen((prev) => !prev)}
-                                        className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
-                                ${isMasterDataActive ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
-                                    >
-                                        <div className="flex items-center gap-0.5 mb-1">
-                                            <Database size={18} strokeWidth={isMasterDataActive ? 2.5 : 2}
-                                                className={`transition-transform group-hover:scale-110 ${isMasterDataActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
-                                            />
-                                            <ChevronDown size={12}
-                                                className={`transition-transform ${isMasterDataOpen ? 'rotate-180' : ''} ${isMasterDataActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
-                                            />
-                                        </div>
-                                        <span className={`text-[10px] font-medium whitespace-nowrap ${isMasterDataActive ? 'font-bold' : ''}`}>
-                                            Master Data
-                                        </span>
-                                    </button>
-
-                                    {isMasterDataOpen && (
-                                        <div className="absolute left-0 top-[calc(100%+1px)] w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
-                                            {masterDataItems.map((item) => {
-                                                const Icon = item.icon;
-                                                return (
-                                                    <Link
-                                                        key={item.path}
-                                                        to={item.path}
-                                                        onClick={() => setIsMasterDataOpen(false)}
-                                                        className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-gray-700 hover:bg-gray-50"
-                                                    >
-                                                        <Icon className="w-4 h-4 text-gray-600" />
-                                                        {item.label}
-                                                    </Link>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            {/* Career Hub dropdown — only on job-seeker routes */}
-                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && visibleCareerHubItems.length > 0 && (
-                                <div ref={careerHubRef} className="relative flex items-center h-full">
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsCareerHubOpen((prev) => !prev)}
-                                        className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
-                                ${isCareerHubActive ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
-                                    >
-                                        <div className="flex items-center gap-0.5 mb-1">
-                                            <RefreshCcw size={18} strokeWidth={isCareerHubActive ? 2.5 : 2}
-                                                className={`transition-transform group-hover:scale-110 ${isCareerHubActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
-                                            />
-                                            <ChevronDown size={12}
-                                                className={`transition-transform ${isCareerHubOpen ? 'rotate-180' : ''} ${isCareerHubActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
-                                            />
-                                        </div>
-                                        <span className={`text-[10px] font-medium whitespace-nowrap ${isCareerHubActive ? 'font-bold' : ''}`}>
-                                            Career Hub
-                                        </span>
-                                    </button>
-
-                                    {isCareerHubOpen && (
-                                        <div className="absolute left-0 top-[calc(100%+1px)] w-48 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
-                                            {visibleCareerHubItems.map((item) => {
-                                                const Icon = item.icon;
-                                                return (
-                                                    <Link
-                                                        key={item.path}
-                                                        to={item.path}
-                                                        onClick={() => setIsCareerHubOpen(false)}
-                                                        className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-gray-700 hover:bg-gray-50"
-                                                    >
-                                                        <Icon className="w-4 h-4 text-gray-600" />
-                                                        {item.label}
-                                                    </Link>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            {/* Resources dropdown — only on job-seeker routes */}
-                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && !isDelegatedAgentSession && (
-                                <div ref={resourcesRef} className="relative flex items-center h-full">
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsResourcesOpen((prev) => !prev)}
-                                        className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
-                                ${isResourcesActive ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
-                                    >
-                                        <div className="flex items-center gap-0.5 mb-1">
-                                            <BookOpen size={18} strokeWidth={isResourcesActive ? 2.5 : 2}
-                                                className={`transition-transform group-hover:scale-110 ${isResourcesActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
-                                            />
-                                            <ChevronDown size={12}
-                                                className={`transition-transform ${isResourcesOpen ? 'rotate-180' : ''} ${isResourcesActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
-                                            />
-                                        </div>
-                                        <span className={`text-[10px] font-medium whitespace-nowrap ${isResourcesActive ? 'font-bold' : ''}`}>
-                                            Resource
-                                        </span>
-                                    </button>
-
-                                    {isResourcesOpen && (
-                                        <div className="absolute left-0 top-[calc(100%+1px)] w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
-                                            <Link to="/resources/articles" onClick={() => setIsResourcesOpen(false)}
-                                                className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                                            >
-                                                <FileText className="w-4 h-4 text-gray-500" />
-                                                Articles
-                                            </Link>
-                                            <Link to="/resources/rankings" onClick={() => setIsResourcesOpen(false)}
-                                                className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                                            >
-                                                <Trophy className="w-4 h-4 text-amber-500" />
-                                                Company Rankings
-                                            </Link>
-                                            <Link to="/resources/interviews" onClick={() => setIsResourcesOpen(false)}
-                                                className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                                            >
-                                                <Code2 className="w-4 h-4 text-violet-500" />
-                                                Interview Prep
-                                            </Link>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            {/* Items after Resources — only on job-seeker routes */}
-                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && visibleNavItemsAfter.map((item) => {
-                                const active = isActive(item.path);
-                                const Icon = item.icon;
-                                return (
-                                    <Link
-                                        key={item.label}
-                                        to={item.path}
-                                        className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
-                                    ${active ? 'text-[#059669]' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
-                                    >
-                                        <Icon size={18} strokeWidth={active ? 2.5 : 2}
-                                            className={`mb-0.5 transition-transform group-hover:scale-110 ${active ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
-                                        />
-                                        <span className={`text-[10px] font-medium whitespace-nowrap ${active ? 'font-bold' : ''}`}>
-                                            {item.label}
-                                        </span>
-                                    </Link>
-                                );
-                            })}
+                        {/* Logo */}
+                        <div className="flex-shrink-0 flex items-center gap-2">
+                            <Link to={
+                                isAgentRoute
+                                    ? '/agent/dashboard'
+                                    : isConsultantRoute
+                                        ? '/consultant/profile/dashboard'
+                                        : isAdminRoute
+                                            ? '/admin/dashboard'
+                                            : isAuthorRoute
+                                                ? '/author/resources/dashboard'
+                                                : isRecruiterRoute
+                                                    ? '/recruiter/dashboard'
+                                                    : '/dashboard'
+                            }>
+                                <img
+                                    src={logo}
+                                    alt="Career Panda"
+                                    className="h-8 md:h-9 lg:h-10 w-auto object-contain"
+                                />
+                            </Link>
                         </div>
+
+                        {/* Desktop Navigation */}
+                        <div className="hidden lg:flex flex-1 min-w-0 items-center h-full justify-end">
+                            <div className="flex items-center h-full gap-0.5 xl:gap-1 lg:pr-2 overflow-visible">
+                                {/* Main nav items (swapped for author routes) */}
+                                {activeNavItems.map((item) => {
+                                    const active = isActive(item.path);
+                                    const Icon = item.icon;
+                                    return (
+                                        <Link
+                                            key={item.label}
+                                            to={item.path}
+                                            className={`flex flex-col items-center justify-center min-w-[52px] lg:min-w-[56px] xl:min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
+                                    ${active ? 'text-[#059669]' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
+                                        >
+                                            <Icon size={18} strokeWidth={active ? 2.5 : 2}
+                                                className={`mb-0.5 transition-transform group-hover:scale-110 ${active ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                            />
+                                            <span className={`text-[9px] xl:text-[10px] font-medium whitespace-nowrap ${active ? 'font-bold' : ''}`}>
+                                                {item.label}
+                                            </span>
+                                        </Link>
+                                    );
+                                })}
+
+                                {/* Master Data dropdown — only on admin routes */}
+                                {isAdminRoute && (
+                                    <div ref={masterDataRef} className="relative flex items-center h-full">
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsMasterDataOpen((prev) => !prev)}
+                                            className={`flex flex-col items-center justify-center min-w-[52px] lg:min-w-[56px] xl:min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
+                                ${isMasterDataActive ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
+                                        >
+                                            <div className="flex items-center gap-0.5 mb-1">
+                                                <Database size={18} strokeWidth={isMasterDataActive ? 2.5 : 2}
+                                                    className={`transition-transform group-hover:scale-110 ${isMasterDataActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                                />
+                                                <ChevronDown size={12}
+                                                    className={`transition-transform ${isMasterDataOpen ? 'rotate-180' : ''} ${isMasterDataActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                                />
+                                            </div>
+                                            <span className={`text-[9px] xl:text-[10px] font-medium whitespace-nowrap ${isMasterDataActive ? 'font-bold' : ''}`}>
+                                                Master Data
+                                            </span>
+                                        </button>
+
+                                        {isMasterDataOpen && (
+                                            <div className="absolute left-0 top-[calc(100%+1px)] w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
+                                                {masterDataItems.map((item) => {
+                                                    const Icon = item.icon;
+                                                    return (
+                                                        <Link
+                                                            key={item.path}
+                                                            to={item.path}
+                                                            onClick={() => setIsMasterDataOpen(false)}
+                                                            className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-gray-700 hover:bg-gray-50"
+                                                        >
+                                                            <Icon className="w-4 h-4 text-gray-600" />
+                                                            {item.label}
+                                                        </Link>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {/* Career Hub dropdown — only on job-seeker routes */}
+                                {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && visibleCareerHubItems.length > 0 && (
+                                    <div ref={careerHubRef} className="relative flex items-center h-full">
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsCareerHubOpen((prev) => !prev)}
+                                            className={`flex flex-col items-center justify-center min-w-[52px] lg:min-w-[56px] xl:min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
+                                ${isCareerHubActive ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
+                                        >
+                                            <div className="flex items-center gap-0.5 mb-1">
+                                                <RefreshCcw size={18} strokeWidth={isCareerHubActive ? 2.5 : 2}
+                                                    className={`transition-transform group-hover:scale-110 ${isCareerHubActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                                />
+                                                <ChevronDown size={12}
+                                                    className={`transition-transform ${isCareerHubOpen ? 'rotate-180' : ''} ${isCareerHubActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                                />
+                                            </div>
+                                            <span className={`text-[9px] xl:text-[10px] font-medium whitespace-nowrap ${isCareerHubActive ? 'font-bold' : ''}`}>
+                                                Career Hub
+                                            </span>
+                                        </button>
+
+                                        {isCareerHubOpen && (
+                                            <div className="absolute left-0 top-[calc(100%+1px)] w-48 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
+                                                {visibleCareerHubItems.map((item) => {
+                                                    const Icon = item.icon;
+                                                    return (
+                                                        <Link
+                                                            key={item.path}
+                                                            to={item.path}
+                                                            onClick={() => setIsCareerHubOpen(false)}
+                                                            className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-gray-700 hover:bg-gray-50"
+                                                        >
+                                                            <Icon className="w-4 h-4 text-gray-600" />
+                                                            {item.label}
+                                                        </Link>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {/* Resources dropdown — only on job-seeker routes */}
+                                {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && !isDelegatedAgentSession && (
+                                    <div ref={resourcesRef} className="relative flex items-center h-full">
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsResourcesOpen((prev) => !prev)}
+                                            className={`flex flex-col items-center justify-center min-w-[52px] lg:min-w-[56px] xl:min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
+                                ${isResourcesActive ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
+                                        >
+                                            <div className="flex items-center gap-0.5 mb-1">
+                                                <BookOpen size={18} strokeWidth={isResourcesActive ? 2.5 : 2}
+                                                    className={`transition-transform group-hover:scale-110 ${isResourcesActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                                />
+                                                <ChevronDown size={12}
+                                                    className={`transition-transform ${isResourcesOpen ? 'rotate-180' : ''} ${isResourcesActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                                />
+                                            </div>
+                                            <span className={`text-[9px] xl:text-[10px] font-medium whitespace-nowrap ${isResourcesActive ? 'font-bold' : ''}`}>
+                                                Resource
+                                            </span>
+                                        </button>
+
+                                        {isResourcesOpen && (
+                                            <div className="absolute left-0 top-[calc(100%+1px)] w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
+                                                <Link to="/resources/articles" onClick={() => setIsResourcesOpen(false)}
+                                                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                                                >
+                                                    <FileText className="w-4 h-4 text-gray-500" />
+                                                    Articles
+                                                </Link>
+                                                <Link to="/resources/rankings" onClick={() => setIsResourcesOpen(false)}
+                                                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                                                >
+                                                    <Trophy className="w-4 h-4 text-amber-500" />
+                                                    Company Rankings
+                                                </Link>
+                                                <Link to="/resources/interviews" onClick={() => setIsResourcesOpen(false)}
+                                                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                                                >
+                                                    <Code2 className="w-4 h-4 text-violet-500" />
+                                                    Interview Prep
+                                                </Link>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {/* Items after Resources — only on job-seeker routes */}
+                                {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && visibleNavItemsAfter.map((item) => {
+                                    const active = isActive(item.path);
+                                    const Icon = item.icon;
+                                    return (
+                                        <Link
+                                            key={item.label}
+                                            to={item.path}
+                                            className={`flex flex-col items-center justify-center min-w-[52px] lg:min-w-[56px] xl:min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
+                                    ${active ? 'text-[#059669]' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
+                                        >
+                                            <Icon size={18} strokeWidth={active ? 2.5 : 2}
+                                                className={`mb-0.5 transition-transform group-hover:scale-110 ${active ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                            />
+                                            <span className={`text-[9px] xl:text-[10px] font-medium whitespace-nowrap ${active ? 'font-bold' : ''}`}>
+                                                {item.label}
+                                            </span>
+                                        </Link>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Desktop Right Side — Notification + Profile */}
+                        <div className="hidden lg:flex items-center h-full gap-0.5 xl:gap-1">
+                            {/* Notification — all users */}
+                            <NotificationDropdown />
+
+                            {/* Profile Dropdown */}
+                            <div ref={profileRef} className="relative flex items-center h-full ml-2">
+                                <button
+                                    onClick={() => setIsProfileOpen(!isProfileOpen)}
+                                    className={`flex flex-col items-center justify-center min-w-[52px] lg:min-w-[56px] xl:min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
+                                    ${isProfileSectionActive || isProfileOpen ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
+                                >
+                                    <div className="flex items-center gap-0.5 mb-1">
+                                        <User size={18} strokeWidth={isProfileSectionActive ? 2.5 : 2}
+                                            className={`transition-transform group-hover:scale-110 ${isProfileSectionActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                        />
+                                        <ChevronDown size={12}
+                                            className={`transition-transform ${isProfileOpen ? 'rotate-180' : ''} ${isProfileSectionActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                                        />
+                                    </div>
+                                    <span className={`text-[9px] xl:text-[10px] font-medium whitespace-nowrap ${isProfileSectionActive ? 'font-bold' : ''}`}>
+                                        Profile
+                                    </span>
+                                </button>
+
+                                {isProfileOpen && (
+                                    <div className="absolute right-0 top-[calc(100%+1px)] w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
+                                        {visibleProfileMenuItems.map((item) => {
+                                            const Icon = item.icon;
+                                            return (
+                                                <Link
+                                                    key={item.label}
+                                                    to={item.path}
+                                                    onClick={() => setIsProfileOpen(false)}
+                                                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                                                >
+                                                    <Icon className={`w-4 h-4 ${isActive(item.path) ? 'text-[#059669]' : 'text-gray-500'}`} />
+                                                    <span className={isActive(item.path) ? 'text-[#059669] font-semibold' : ''}>
+                                                        {item.label}
+                                                    </span>
+                                                </Link>
+                                            );
+                                        })}
+                                        <div className="my-1 border-t border-gray-100" />
+                                        {/* Admin Mode Switching */}
+                                        {isAdmin && (
+                                            <Link
+                                                to={isAdminRoute ? '/dashboard' : '/admin/dashboard'}
+                                                onClick={() => setIsProfileOpen(false)}
+                                                className="flex items-center gap-3 px-4 py-2.5 text-sm text-purple-600 hover:bg-purple-50 transition-colors"
+                                            >
+                                                {isAdminRoute ? (
+                                                    <>
+                                                        <Briefcase className="w-4 h-4 text-purple-500" />
+                                                        Switch to Job Seeker
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Shield className="w-4 h-4 text-purple-500" />
+                                                        Switch to Admin Mode
+                                                    </>
+                                                )}
+                                            </Link>
+                                        )}
+                                        {/* Consultant Mode Switching */}
+                                        {isConsultant && !isAdminRoute && (
+                                            <Link
+                                                to={isConsultantRoute ? '/dashboard' : '/consultant/profile/dashboard'}
+                                                onClick={() => setIsProfileOpen(false)}
+                                                className="flex items-center gap-3 px-4 py-2.5 text-sm text-teal-600 hover:bg-teal-50 transition-colors"
+                                            >
+                                                {isConsultantRoute ? (
+                                                    <>
+                                                        <Briefcase className="w-4 h-4 text-teal-500" />
+                                                        Switch to Job Seeker
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <UserCheck className="w-4 h-4 text-teal-500" />
+                                                        Switch to Consultant Mode
+                                                    </>
+                                                )}
+                                            </Link>
+                                        )}
+                                        {/* Author Mode Switching */}
+                                        {isAuthor && !isAdminRoute && (
+                                            <Link
+                                                to={isAuthorRoute ? '/dashboard' : '/author/resources/dashboard'}
+                                                onClick={() => setIsProfileOpen(false)}
+                                                className="flex items-center gap-3 px-4 py-2.5 text-sm text-emerald-600 hover:bg-emerald-50 transition-colors"
+                                            >
+                                                {isAuthorRoute ? (
+                                                    <>
+                                                        <Briefcase className="w-4 h-4 text-emerald-500" />
+                                                        Switch to Job Seeker
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <PenSquare className="w-4 h-4 text-emerald-500" />
+                                                        Switch to Author Mode
+                                                    </>
+                                                )}
+                                            </Link>
+                                        )}
+                                        {/* Recruiter Mode Switching */}
+                                        {isRecruiter && !isAdminRoute && (
+                                            <Link
+                                                to={isRecruiterRoute ? '/dashboard' : '/recruiter/dashboard'}
+                                                onClick={() => setIsProfileOpen(false)}
+                                                className="flex items-center gap-3 px-4 py-2.5 text-sm text-cyan-700 hover:bg-cyan-50 transition-colors"
+                                            >
+                                                {isRecruiterRoute ? (
+                                                    <>
+                                                        <Briefcase className="w-4 h-4 text-cyan-600" />
+                                                        Switch to Job Seeker
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Building2 className="w-4 h-4 text-cyan-600" />
+                                                        Switch to Recruiter Mode
+                                                    </>
+                                                )}
+                                            </Link>
+                                        )}
+
+                                        {/* Agent Mode Switching */}
+                                        {isAgent && !isAdminRoute && (
+                                            <Link
+                                                to={isAgentRoute ? '/dashboard' : '/agent/dashboard'}
+                                                onClick={() => setIsProfileOpen(false)}
+                                                className="flex items-center gap-3 px-4 py-2.5 text-sm text-indigo-700 hover:bg-indigo-50 transition-colors"
+                                            >
+                                                {isAgentRoute ? (
+                                                    <>
+                                                        <Briefcase className="w-4 h-4 text-indigo-600" />
+                                                        Switch to Job Seeker
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <UserCheck className="w-4 h-4 text-indigo-600" />
+                                                        Switch to Agent Mode
+                                                    </>
+                                                )}
+                                            </Link>
+                                        )}
+
+                                        {shouldShowRoleApplyActions && (
+                                            <>
+                                                <div className="my-1 border-t border-gray-100" />
+                                                <button
+                                                    onClick={() => handleApplyRole(1, 'Consultant')}
+                                                    className="w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-teal-600 hover:bg-teal-50 transition-colors"
+                                                >
+                                                    <UserCheck className="w-4 h-4 text-teal-500" />
+                                                    Apply as Consultant
+                                                </button>
+                                                <button
+                                                    onClick={() => handleApplyRole(2, 'Author')}
+                                                    className="w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-emerald-600 hover:bg-emerald-50 transition-colors"
+                                                >
+                                                    <PenSquare className="w-4 h-4 text-emerald-500" />
+                                                    Apply as Author
+                                                </button>
+                                                <button
+                                                    onClick={() => handleApplyRole(3, 'Recruiter')}
+                                                    className="w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-cyan-700 hover:bg-cyan-50 transition-colors"
+                                                >
+                                                    <Building2 className="w-4 h-4 text-cyan-600" />
+                                                    Apply as Recruiter
+                                                </button>
+                                            </>
+                                        )}
+                                        <button
+                                            onClick={handleLogOut}
+                                            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors text-left"
+                                        >
+                                            <LogOut className="w-4 h-4 text-red-500" />
+                                            Log Out
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Mobile Menu Toggle */}
+                        <button
+                            onClick={() => setIsMenuOpen(!isMenuOpen)}
+                            className="lg:hidden ml-auto p-2 rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 focus:outline-none"
+                        >
+                            {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+                        </button>
                     </div>
 
-                    {/* Desktop Right Side — Notification + Profile */}
-                    <div className="hidden xl:flex items-center h-full gap-0.5 xl:gap-1">
-                        {/* Notification — all users */}
-                        <NotificationDropdown />
+                    {/* Mobile Menu */}
+                    {isMenuOpen && (
+                        <div className="lg:hidden fixed inset-0 top-[80px] bg-white z-40 overflow-y-auto pb-20">
+                            <div className="px-4 pt-2 pb-6 space-y-2">
+                                {allMobileItems.map((item) => {
+                                    const active = isActive(item.path);
+                                    const Icon = item.icon;
+                                    return (
+                                        <Link
+                                            key={item.label}
+                                            to={item.path}
+                                            onClick={() => setIsMenuOpen(false)}
+                                            className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
+                                    ${active ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                                        >
+                                            <Icon size={20} />
+                                            {item.label}
+                                        </Link>
+                                    );
+                                })}
 
-                        {/* Profile Dropdown */}
-                        <div ref={profileRef} className="relative flex items-center h-full ml-2">
-                            <button
-                                onClick={() => setIsProfileOpen(!isProfileOpen)}
-                                className={`flex flex-col items-center justify-center min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
-                                    ${isProfileSectionActive || isProfileOpen ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
-                            >
-                                <div className="flex items-center gap-0.5 mb-1">
-                                    <User size={18} strokeWidth={isProfileSectionActive ? 2.5 : 2}
-                                        className={`transition-transform group-hover:scale-110 ${isProfileSectionActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
-                                    />
-                                    <ChevronDown size={12}
-                                        className={`transition-transform ${isProfileOpen ? 'rotate-180' : ''} ${isProfileSectionActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
-                                    />
-                                </div>
-                                <span className={`text-[10px] font-medium whitespace-nowrap ${isProfileSectionActive ? 'font-bold' : ''}`}>
-                                    Profile
-                                </span>
-                            </button>
-
-                            {isProfileOpen && (
-                                <div className="absolute right-0 top-[calc(100%+1px)] w-52 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
-                                    {visibleProfileMenuItems.map((item) => {
-                                        const Icon = item.icon;
-                                        return (
-                                            <Link
-                                                key={item.label}
-                                                to={item.path}
-                                                onClick={() => setIsProfileOpen(false)}
-                                                className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                                            >
-                                                <Icon className={`w-4 h-4 ${isActive(item.path) ? 'text-[#059669]' : 'text-gray-500'}`} />
-                                                <span className={isActive(item.path) ? 'text-[#059669] font-semibold' : ''}>
-                                                    {item.label}
-                                                </span>
-                                            </Link>
-                                        );
-                                    })}
-                                    <div className="my-1 border-t border-gray-100" />
-                                    {/* Admin Mode Switching */}
+                                {/* Mobile Profile Section */}
+                                <div className="mt-2 border-t border-gray-100 pt-3">
+                                    <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
+                                        Account
+                                    </div>
+                                    {visibleProfileMenuItems.map((item) => (
+                                        <Link
+                                            key={item.label}
+                                            to={item.path}
+                                            onClick={() => setIsMenuOpen(false)}
+                                            className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
+                                        ${isActive(item.path) ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                                        >
+                                            <item.icon size={20} />
+                                            {item.label}
+                                        </Link>
+                                    ))}
+                                    {/* Switch Mode — for admin, consultants and authors */}
                                     {isAdmin && (
                                         <Link
                                             to={isAdminRoute ? '/dashboard' : '/admin/dashboard'}
-                                            onClick={() => setIsProfileOpen(false)}
-                                            className="flex items-center gap-3 px-4 py-2.5 text-sm text-purple-600 hover:bg-purple-50 transition-colors"
+                                            onClick={() => setIsMenuOpen(false)}
+                                            className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-purple-600 hover:bg-purple-50 transition-colors"
                                         >
                                             {isAdminRoute ? (
                                                 <>
-                                                    <Briefcase className="w-4 h-4 text-purple-500" />
+                                                    <Briefcase size={20} />
                                                     Switch to Job Seeker
                                                 </>
                                             ) : (
                                                 <>
-                                                    <Shield className="w-4 h-4 text-purple-500" />
+                                                    <Shield size={20} />
                                                     Switch to Admin Mode
                                                 </>
                                             )}
                                         </Link>
                                     )}
-                                    {/* Consultant Mode Switching */}
                                     {isConsultant && !isAdminRoute && (
                                         <Link
                                             to={isConsultantRoute ? '/dashboard' : '/consultant/profile/dashboard'}
-                                            onClick={() => setIsProfileOpen(false)}
-                                            className="flex items-center gap-3 px-4 py-2.5 text-sm text-teal-600 hover:bg-teal-50 transition-colors"
+                                            onClick={() => setIsMenuOpen(false)}
+                                            className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-teal-600 hover:bg-teal-50 transition-colors"
                                         >
                                             {isConsultantRoute ? (
                                                 <>
-                                                    <Briefcase className="w-4 h-4 text-teal-500" />
+                                                    <Briefcase size={20} />
                                                     Switch to Job Seeker
                                                 </>
                                             ) : (
                                                 <>
-                                                    <UserCheck className="w-4 h-4 text-teal-500" />
+                                                    <UserCheck size={20} />
                                                     Switch to Consultant Mode
                                                 </>
                                             )}
                                         </Link>
                                     )}
-                                    {/* Author Mode Switching */}
                                     {isAuthor && !isAdminRoute && (
                                         <Link
                                             to={isAuthorRoute ? '/dashboard' : '/author/resources/dashboard'}
-                                            onClick={() => setIsProfileOpen(false)}
-                                            className="flex items-center gap-3 px-4 py-2.5 text-sm text-emerald-600 hover:bg-emerald-50 transition-colors"
+                                            onClick={() => setIsMenuOpen(false)}
+                                            className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-emerald-600 hover:bg-emerald-50 transition-colors"
                                         >
                                             {isAuthorRoute ? (
                                                 <>
-                                                    <Briefcase className="w-4 h-4 text-emerald-500" />
+                                                    <Briefcase size={20} />
                                                     Switch to Job Seeker
                                                 </>
                                             ) : (
                                                 <>
-                                                    <PenSquare className="w-4 h-4 text-emerald-500" />
+                                                    <PenSquare size={20} />
                                                     Switch to Author Mode
                                                 </>
                                             )}
                                         </Link>
                                     )}
-                                    {/* Recruiter Mode Switching */}
                                     {isRecruiter && !isAdminRoute && (
                                         <Link
                                             to={isRecruiterRoute ? '/dashboard' : '/recruiter/dashboard'}
-                                            onClick={() => setIsProfileOpen(false)}
-                                            className="flex items-center gap-3 px-4 py-2.5 text-sm text-cyan-700 hover:bg-cyan-50 transition-colors"
+                                            onClick={() => setIsMenuOpen(false)}
+                                            className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-cyan-700 hover:bg-cyan-50 transition-colors"
                                         >
                                             {isRecruiterRoute ? (
                                                 <>
-                                                    <Briefcase className="w-4 h-4 text-cyan-600" />
+                                                    <Briefcase size={20} />
                                                     Switch to Job Seeker
                                                 </>
                                             ) : (
                                                 <>
-                                                    <Building2 className="w-4 h-4 text-cyan-600" />
+                                                    <Building2 size={20} />
                                                     Switch to Recruiter Mode
                                                 </>
                                             )}
                                         </Link>
                                     )}
 
-                                    {/* Agent Mode Switching */}
                                     {isAgent && !isAdminRoute && (
                                         <Link
                                             to={isAgentRoute ? '/dashboard' : '/agent/dashboard'}
-                                            onClick={() => setIsProfileOpen(false)}
-                                            className="flex items-center gap-3 px-4 py-2.5 text-sm text-indigo-700 hover:bg-indigo-50 transition-colors"
+                                            onClick={() => setIsMenuOpen(false)}
+                                            className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-indigo-700 hover:bg-indigo-50 transition-colors"
                                         >
                                             {isAgentRoute ? (
                                                 <>
-                                                    <Briefcase className="w-4 h-4 text-indigo-600" />
+                                                    <Briefcase size={20} />
                                                     Switch to Job Seeker
                                                 </>
                                             ) : (
                                                 <>
-                                                    <UserCheck className="w-4 h-4 text-indigo-600" />
+                                                    <UserCheck size={20} />
                                                     Switch to Agent Mode
                                                 </>
                                             )}
@@ -661,291 +846,108 @@ export default function DashboardNavbar() {
 
                                     {shouldShowRoleApplyActions && (
                                         <>
-                                            <div className="my-1 border-t border-gray-100" />
                                             <button
                                                 onClick={() => handleApplyRole(1, 'Consultant')}
-                                                className="w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-teal-600 hover:bg-teal-50 transition-colors"
+                                                className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-teal-600 hover:bg-teal-50 transition-colors"
                                             >
-                                                <UserCheck className="w-4 h-4 text-teal-500" />
+                                                <UserCheck size={20} />
                                                 Apply as Consultant
                                             </button>
                                             <button
                                                 onClick={() => handleApplyRole(2, 'Author')}
-                                                className="w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-emerald-600 hover:bg-emerald-50 transition-colors"
+                                                className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-emerald-600 hover:bg-emerald-50 transition-colors"
                                             >
-                                                <PenSquare className="w-4 h-4 text-emerald-500" />
+                                                <PenSquare size={20} />
                                                 Apply as Author
                                             </button>
                                             <button
                                                 onClick={() => handleApplyRole(3, 'Recruiter')}
-                                                className="w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-cyan-700 hover:bg-cyan-50 transition-colors"
+                                                className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-cyan-700 hover:bg-cyan-50 transition-colors"
                                             >
-                                                <Building2 className="w-4 h-4 text-cyan-600" />
+                                                <Building2 size={20} />
                                                 Apply as Recruiter
                                             </button>
                                         </>
                                     )}
                                     <button
                                         onClick={handleLogOut}
-                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors text-left"
+                                        className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-red-600 hover:bg-red-50 transition-colors"
                                     >
-                                        <LogOut className="w-4 h-4 text-red-500" />
+                                        <LogOut size={20} />
                                         Log Out
                                     </button>
                                 </div>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Mobile Menu Toggle */}
-                    <button
-                        onClick={() => setIsMenuOpen(!isMenuOpen)}
-                        className="xl:hidden ml-auto p-2 rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 focus:outline-none"
-                    >
-                        {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
-                    </button>
-                </div>
-
-                {/* Mobile Menu */}
-                {isMenuOpen && (
-                    <div className="xl:hidden fixed inset-0 top-[80px] bg-white z-40 overflow-y-auto pb-20">
-                        <div className="px-4 pt-2 pb-6 space-y-2">
-                            {allMobileItems.map((item) => {
-                                const active = isActive(item.path);
-                                const Icon = item.icon;
-                                return (
-                                    <Link
-                                        key={item.label}
-                                        to={item.path}
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
-                                    ${active ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
-                                    >
-                                        <Icon size={20} />
-                                        {item.label}
-                                    </Link>
-                                );
-                            })}
-
-                            {/* Mobile Profile Section */}
-                            <div className="mt-2 border-t border-gray-100 pt-3">
-                                <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
-                                    Account
-                                </div>
-                                {visibleProfileMenuItems.map((item) => (
-                                    <Link
-                                        key={item.label}
-                                        to={item.path}
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
-                                        ${isActive(item.path) ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
-                                    >
-                                        <item.icon size={20} />
-                                        {item.label}
-                                    </Link>
-                                ))}
-                                {/* Switch Mode — for admin, consultants and authors */}
-                                {isAdmin && (
-                                    <Link
-                                        to={isAdminRoute ? '/dashboard' : '/admin/dashboard'}
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-purple-600 hover:bg-purple-50 transition-colors"
-                                    >
-                                        {isAdminRoute ? (
-                                            <>
-                                                <Briefcase size={20} />
-                                                Switch to Job Seeker
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Shield size={20} />
-                                                Switch to Admin Mode
-                                            </>
-                                        )}
-                                    </Link>
-                                )}
-                                {isConsultant && !isAdminRoute && (
-                                    <Link
-                                        to={isConsultantRoute ? '/dashboard' : '/consultant/profile/dashboard'}
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-teal-600 hover:bg-teal-50 transition-colors"
-                                    >
-                                        {isConsultantRoute ? (
-                                            <>
-                                                <Briefcase size={20} />
-                                                Switch to Job Seeker
-                                            </>
-                                        ) : (
-                                            <>
-                                                <UserCheck size={20} />
-                                                Switch to Consultant Mode
-                                            </>
-                                        )}
-                                    </Link>
-                                )}
-                                {isAuthor && !isAdminRoute && (
-                                    <Link
-                                        to={isAuthorRoute ? '/dashboard' : '/author/resources/dashboard'}
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-emerald-600 hover:bg-emerald-50 transition-colors"
-                                    >
-                                        {isAuthorRoute ? (
-                                            <>
-                                                <Briefcase size={20} />
-                                                Switch to Job Seeker
-                                            </>
-                                        ) : (
-                                            <>
-                                                <PenSquare size={20} />
-                                                Switch to Author Mode
-                                            </>
-                                        )}
-                                    </Link>
-                                )}
-                                {isRecruiter && !isAdminRoute && (
-                                    <Link
-                                        to={isRecruiterRoute ? '/dashboard' : '/recruiter/dashboard'}
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-cyan-700 hover:bg-cyan-50 transition-colors"
-                                    >
-                                        {isRecruiterRoute ? (
-                                            <>
-                                                <Briefcase size={20} />
-                                                Switch to Job Seeker
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Building2 size={20} />
-                                                Switch to Recruiter Mode
-                                            </>
-                                        )}
-                                    </Link>
-                                )}
-
-                                {isAgent && !isAdminRoute && (
-                                    <Link
-                                        to={isAgentRoute ? '/dashboard' : '/agent/dashboard'}
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className="flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-indigo-700 hover:bg-indigo-50 transition-colors"
-                                    >
-                                        {isAgentRoute ? (
-                                            <>
-                                                <Briefcase size={20} />
-                                                Switch to Job Seeker
-                                            </>
-                                        ) : (
-                                            <>
-                                                <UserCheck size={20} />
-                                                Switch to Agent Mode
-                                            </>
-                                        )}
-                                    </Link>
-                                )}
-
-                                {shouldShowRoleApplyActions && (
-                                    <>
-                                        <button
-                                            onClick={() => handleApplyRole(1, 'Consultant')}
-                                            className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-teal-600 hover:bg-teal-50 transition-colors"
-                                        >
-                                            <UserCheck size={20} />
-                                            Apply as Consultant
-                                        </button>
-                                        <button
-                                            onClick={() => handleApplyRole(2, 'Author')}
-                                            className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-emerald-600 hover:bg-emerald-50 transition-colors"
-                                        >
-                                            <PenSquare size={20} />
-                                            Apply as Author
-                                        </button>
-                                        <button
-                                            onClick={() => handleApplyRole(3, 'Recruiter')}
-                                            className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-cyan-700 hover:bg-cyan-50 transition-colors"
-                                        >
-                                            <Building2 size={20} />
-                                            Apply as Recruiter
-                                        </button>
-                                    </>
-                                )}
-                                <button
-                                    onClick={handleLogOut}
-                                    className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-red-600 hover:bg-red-50 transition-colors"
-                                >
-                                    <LogOut size={20} />
-                                    Log Out
-                                </button>
-                            </div>
 
                                 {/* Resources section in mobile menu — only on job-seeker routes */}
                                 {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && !isDelegatedAgentSession && (
-                                <div className="mt-2 border-t border-gray-100 pt-3">
-                                    <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
-                                        Resources
-                                    </div>
-                                    {[
-                                        { label: 'All Resources', path: '/resources' },
-                                        { label: 'Articles', path: '/resources/articles' },
-                                        { label: 'Company Rankings', path: '/resources/rankings' },
-                                        { label: 'Interview Prep', path: '/resources/interviews' },
-                                    ].map((item) => (
-                                        <Link
-                                            key={item.path}
-                                            to={item.path}
-                                            onClick={() => setIsMenuOpen(false)}
-                                            className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
+                                    <div className="mt-2 border-t border-gray-100 pt-3">
+                                        <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
+                                            Resources
+                                        </div>
+                                        {[
+                                            { label: 'All Resources', path: '/resources' },
+                                            { label: 'Articles', path: '/resources/articles' },
+                                            { label: 'Company Rankings', path: '/resources/rankings' },
+                                            { label: 'Interview Prep', path: '/resources/interviews' },
+                                        ].map((item) => (
+                                            <Link
+                                                key={item.path}
+                                                to={item.path}
+                                                onClick={() => setIsMenuOpen(false)}
+                                                className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
                                     ${isActive(item.path) ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
-                                        >
-                                            {item.label}
-                                        </Link>
-                                    ))}
-                                </div>
-                            )}
-
-                            {/* Master Data section in mobile menu — only on admin routes */}
-                            {isAdminRoute && (
-                                <div className="mt-2 border-t border-gray-100 pt-3">
-                                    <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
-                                        Master Data
+                                            >
+                                                {item.label}
+                                            </Link>
+                                        ))}
                                     </div>
-                                    {masterDataItems.map((item) => (
-                                        <Link
-                                            key={item.path}
-                                            to={item.path}
-                                            onClick={() => setIsMenuOpen(false)}
-                                            className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
+                                )}
+
+                                {/* Master Data section in mobile menu — only on admin routes */}
+                                {isAdminRoute && (
+                                    <div className="mt-2 border-t border-gray-100 pt-3">
+                                        <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
+                                            Master Data
+                                        </div>
+                                        {masterDataItems.map((item) => (
+                                            <Link
+                                                key={item.path}
+                                                to={item.path}
+                                                onClick={() => setIsMenuOpen(false)}
+                                                className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
                                 ${isActive(item.path) ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
-                                        >
-                                            <item.icon size={20} />
-                                            {item.label}
-                                        </Link>
-                                    ))}
-                                </div>
-                            )}
-
-                            {/* Career Hub section in mobile menu — only on job-seeker routes */}
-                            {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && visibleCareerHubItems.length > 0 && (
-                                <div className="mt-2 border-t border-gray-100 pt-3">
-                                    <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
-                                        Career Hub
+                                            >
+                                                <item.icon size={20} />
+                                                {item.label}
+                                            </Link>
+                                        ))}
                                     </div>
-                                    {visibleCareerHubItems.map((item) => (
-                                        <Link
-                                            key={item.path}
-                                            to={item.path}
-                                            onClick={() => setIsMenuOpen(false)}
-                                            className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
+                                )}
+
+                                {/* Career Hub section in mobile menu — only on job-seeker routes */}
+                                {!isAuthorRoute && !isAdminRoute && !isConsultantRoute && !isRecruiterRoute && !isAgentRoute && visibleCareerHubItems.length > 0 && (
+                                    <div className="mt-2 border-t border-gray-100 pt-3">
+                                        <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
+                                            Career Hub
+                                        </div>
+                                        {visibleCareerHubItems.map((item) => (
+                                            <Link
+                                                key={item.path}
+                                                to={item.path}
+                                                onClick={() => setIsMenuOpen(false)}
+                                                className={`flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium transition-colors
                                 ${isCareerHubPathActive(item.path) ? 'bg-[#ECFDF5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
-                                        >
-                                            {item.label}
-                                        </Link>
-                                    ))}
-                                </div>
-                            )}
+                                            >
+                                                {item.label}
+                                            </Link>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
                         </div>
-                    </div>
-                )}
-            </div>
-        </nav>
+                    )}
+                </div>
+            </nav>
         </>
     );
 }

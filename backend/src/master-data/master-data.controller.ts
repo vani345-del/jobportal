@@ -67,7 +67,7 @@ interface AuthenticatedRequest extends Request {
 export class MasterDataController {
   private readonly logger = new Logger(MasterDataController.name);
 
-  constructor(private readonly masterDataService: MasterDataService) {}
+  constructor(private readonly masterDataService: MasterDataService) { }
 
   // ============================================================================
   // CRUD Endpoints
