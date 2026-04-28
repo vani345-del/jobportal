@@ -54,11 +54,11 @@ export default function Navbar(): React.JSX.Element {
         {/* CENTER: NAV LINKS — HIDDEN ON MOBILE/TABLET, VISIBLE ON LARGE+ */}
         <div className="hidden lg:flex flex-1 justify-center items-center gap-2 lg:gap-3 xl:gap-4 2xl:gap-6 min-w-0">
           <NavLink to="/">Home</NavLink>
-          <ProtectedNavLink to="/ai-resume-builder">AI Resume Builder</ProtectedNavLink>
-          <ProtectedNavLink to="/consultation-landing">Consultation</ProtectedNavLink>
+          <NavLink to="/ai-resume-builder">AI Resume Builder</NavLink>
+          <NavLink to="/consultation-landing">Consultation</NavLink>
           <NavLink to="/resources-landing">Resources</NavLink>
-          <ProtectedNavLink to="/events">Events</ProtectedNavLink>
-          <ProtectedNavLink to="/ats-score-checker">ATS Score Checker</ProtectedNavLink>
+          <NavLink to="/events">Events</NavLink>
+          <NavLink to="/ats-score-checker">ATS Score Checker</NavLink>
           <NavLink to="/blog">Blog</NavLink>
         </div>
 
@@ -170,19 +170,21 @@ export default function Navbar(): React.JSX.Element {
               Home
             </Link>
 
-            <ProtectedMobileNavLink
+            <Link
               to="/ai-resume-builder"
+              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               AI Resume Builder
-            </ProtectedMobileNavLink>
+            </Link>
 
-            <ProtectedMobileNavLink
+            <Link
               to="/consultation-landing"
+              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Consultation
-            </ProtectedMobileNavLink>
+            </Link>
 
             <Link
               to="/resources-landing"
@@ -192,19 +194,21 @@ export default function Navbar(): React.JSX.Element {
               Resources
             </Link>
 
-            <ProtectedMobileNavLink
+            <Link
               to="/events"
+              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Events
-            </ProtectedMobileNavLink>
+            </Link>
 
-            <ProtectedMobileNavLink
+            <Link
               to="/ats-score-checker"
+              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               ATS Score Checker
-            </ProtectedMobileNavLink>
+            </Link>
 
             <Link
               to="/blog"
