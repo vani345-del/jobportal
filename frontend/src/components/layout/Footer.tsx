@@ -1,6 +1,25 @@
 
 import logo from '../../assets/logo.png';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '@clerk/clerk-react';
+
+function AuthLink({ to, children, className }: { to: string; children: React.ReactNode; className?: string }) {
+    const { isSignedIn } = useAuth();
+    const navigate = useNavigate();
+
+    const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+        if (!isSignedIn) {
+            e.preventDefault();
+            navigate(`/login?redirect=${encodeURIComponent(to)}`);
+        }
+    };
+
+    return (
+        <Link to={to} onClick={handleClick} className={className}>
+            {children}
+        </Link>
+    );
+}
 
 export default function Footer() {
     return (
@@ -79,8 +98,8 @@ export default function Footer() {
                             <h4 className="font-bold text-sm xl:text-base 2xl:text-lg text-white mb-4 md:mb-6 xl:mb-7 2xl:mb-8">Resources</h4>
                             <ul className="space-y-3 xl:space-y-4 2xl:space-y-5 text-xs xl:text-sm 2xl:text-base text-[#9CA3AF]">
                                 <li><Link to="/blog" className="hover:text-white transition-colors">Blog</Link></li>
-                                <li><Link to="/resources/articles" className="hover:text-white transition-colors">Career Guides</Link></li>
-                                <li><Link to="/resources/rankings" className="hover:text-white transition-colors">Visa Resources</Link></li>
+                                <li><AuthLink to="/resources/articles" className="hover:text-white transition-colors">Career Guides</AuthLink></li>
+                                <li><AuthLink to="/resources/rankings" className="hover:text-white transition-colors">Visa Resources</AuthLink></li>
                             </ul>
                         </div>
 
@@ -90,7 +109,6 @@ export default function Footer() {
                             <ul className="space-y-3 xl:space-y-4 2xl:space-y-5 text-xs xl:text-sm 2xl:text-base text-[#9CA3AF]">
                                 <li><Link to="/about-us" className="hover:text-white transition-colors">About Us</Link></li>
                                 <li><Link to="/careers" className="hover:text-white transition-colors">Careers</Link></li>
-                                <li><a href="#" className="hover:text-white transition-colors">Press</a></li>
                                 <li><Link to="/contact" className="hover:text-white transition-colors">Contact</Link></li>
                                 <li><Link to="/events" className="hover:text-white transition-colors">Event Page</Link></li>
                                 <li><Link to="/referral" className="hover:text-white transition-colors">Referral Page</Link></li>

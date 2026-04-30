@@ -21,8 +21,8 @@ export class ClerkAuthGuard implements CanActivate {
     const fallbackClockSkewInSeconds = 300;
     const safeClockSkewInSeconds =
       Number.isFinite(configuredClockSkewInSeconds) &&
-      configuredClockSkewInSeconds >= 0 &&
-      configuredClockSkewInSeconds <= 900
+        configuredClockSkewInSeconds >= 0 &&
+        configuredClockSkewInSeconds <= 900
         ? configuredClockSkewInSeconds
         : fallbackClockSkewInSeconds;
     this.clockSkewInMs = safeClockSkewInSeconds * 1000;
@@ -48,7 +48,7 @@ export class ClerkAuthGuard implements CanActivate {
     }
 
     try {
-      // Verify the token first
+      // Verify the token — use a generous clock skew to handle transient timing drift
       const sessionClaims = await this.clerkClient.verifyToken(token, {
         clockSkewInMs: this.clockSkewInMs,
       });
@@ -75,18 +75,14 @@ export class ClerkAuthGuard implements CanActivate {
         );
 
       if (isExpiredToken || isNotActiveYetToken) {
+        // These are transient timing issues — log as WARN not ERROR
+        // The frontend will silently refresh the token and retry
         this.logger.warn(`Transient Clerk JWT timing issue: ${errorMessage}`);
-      } else {
-        this.logger.error(`Clerk token verification failed: ${errorMessage}`);
+        throw new UnauthorizedException('TOKEN_EXPIRED');
       }
 
-      throw new UnauthorizedException(
-        isExpiredToken
-          ? 'Token has expired'
-          : isNotActiveYetToken
-            ? 'Token not active yet'
-            : 'Invalid token',
-      );
+      this.logger.error(`Clerk token verification failed: ${errorMessage}`);
+      throw new UnauthorizedException('Invalid token');
     }
   }
 }

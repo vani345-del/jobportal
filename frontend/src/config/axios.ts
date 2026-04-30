@@ -45,78 +45,75 @@ api.interceptors.response.use(
 
         // Handle 401 Unauthorized errors
         if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
-            const now = Date.now();
+            const responseData = error.response?.data as any;
+            const isTokenExpired =
+                responseData?.message === 'TOKEN_EXPIRED' ||
+                /token.*expired|expired.*token/i.test(responseData?.message || '');
 
-            // Reset counter if more than 30 seconds since last 401
+            // For token expiry — silently refresh via Clerk and retry once
+            if (isTokenExpired) {
+                // If already refreshing, queue this request
+                if (isRefreshing) {
+                    return new Promise((resolve, reject) => {
+                        failedQueue.push({ resolve, reject });
+                    }).then(() => api(originalRequest)).catch(err => Promise.reject(err));
+                }
+
+                originalRequest._retry = true;
+                isRefreshing = true;
+
+                try {
+                    // Ask Clerk to issue a fresh token
+                    const freshToken = await getClerkToken({ forceRefresh: true });
+                    if (freshToken) {
+                        // Update the retried request with the new token
+                        originalRequest.headers.Authorization = `Bearer ${freshToken}`;
+                    }
+
+                    processQueue();
+                    isRefreshing = false;
+
+                    // Retry with fresh token — no toast shown
+                    return api(originalRequest);
+                } catch (refreshError) {
+                    processQueue(refreshError);
+                    isRefreshing = false;
+
+                    // Genuine session expiry — redirect silently
+                    if (!hasRedirectedToLogin && typeof window !== 'undefined') {
+                        hasRedirectedToLogin = true;
+                        try {
+                            localStorage.removeItem('onboardingCompleted');
+                            localStorage.removeItem('userRole');
+                        } catch (_) { /* ignore */ }
+                        window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { silent: true } }));
+                        window.location.href = '/login';
+                    }
+
+                    return Promise.reject(refreshError);
+                }
+            }
+
+            // Non-expiry 401 (e.g. truly invalid token) — track and redirect after threshold
+            const now = Date.now();
             if (now - last401Time > 30000) {
                 recent401Count = 0;
                 hasRedirectedToLogin = false;
             }
-
             recent401Count++;
             last401Time = now;
 
-            // If we're already refreshing, queue this request
-            if (isRefreshing) {
-                return new Promise((resolve, reject) => {
-                    failedQueue.push({ resolve, reject });
-                }).then(() => {
-                    return api(originalRequest);
-                }).catch(err => {
-                    return Promise.reject(err);
-                });
-            }
-
-            // Mark this request as retried
-            originalRequest._retry = true;
-            isRefreshing = true;
-
-            try {
-                // Try to get a fresh token from Clerk
-                // We can't directly use useAuth here, so we'll rely on Clerk's automatic refresh
-                // If the token is truly expired, Clerk will handle the redirect
-
-                // Wait a bit for Clerk to refresh the token
-                await new Promise(resolve => setTimeout(resolve, 100));
-
-                // Process queued requests
-                processQueue();
-                isRefreshing = false;
-
-                // Retry the original request
-                return api(originalRequest);
-            } catch (refreshError) {
-                // Token refresh failed - session is truly expired
-                processQueue(refreshError);
-                isRefreshing = false;
-
-                // Silently redirect to login after multiple 401s (no modal shown)
-                if (recent401Count >= 2 && !hasRedirectedToLogin && typeof window !== 'undefined') {
-                    hasRedirectedToLogin = true;
-                    console.log('[Auth] Session expired, redirecting to login...');
-
-                    // Clear local storage
-                    try {
-                        localStorage.removeItem('onboardingCompleted');
-                        localStorage.removeItem('userRole');
-                    } catch (e) {
-                        // Ignore errors
-                    }
-
-                    // Emit event for logging/analytics
-                    window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, {
-                        detail: { count: recent401Count, silent: true }
-                    }));
-
-                    // Redirect to login
-                    window.location.href = '/login';
-                }
-
-                return Promise.reject(refreshError);
+            if (recent401Count >= 3 && !hasRedirectedToLogin && typeof window !== 'undefined') {
+                hasRedirectedToLogin = true;
+                try {
+                    localStorage.removeItem('onboardingCompleted');
+                    localStorage.removeItem('userRole');
+                } catch (_) { /* ignore */ }
+                window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { silent: true } }));
+                window.location.href = '/login';
             }
         }
 
-        // For other errors, just reject
         return Promise.reject(error);
     }
 );
@@ -149,17 +146,17 @@ api.interceptors.request.use(
 
 // Helper to get Clerk token
 // This is a fallback - most code should use useAuth().getToken() directly
-async function getClerkToken(): Promise<string | null> {
+async function getClerkToken(options?: { forceRefresh?: boolean }): Promise<string | null> {
     try {
-        // Check if Clerk is available in window
         if (typeof window !== 'undefined' && (window as any).Clerk) {
             const clerk = (window as any).Clerk;
-            const session = await clerk.session;
+            const session = clerk.session;
             if (session) {
-                return await session.getToken();
+                // forceRefresh: true tells Clerk to issue a brand-new token
+                return await session.getToken({ skipCache: options?.forceRefresh ?? false });
             }
         }
-    } catch (error) {
+    } catch (_) {
         // Ignore errors
     }
     return null;

@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { ArrowRight, Briefcase, CheckCircle2, HandCoins, Shield, Sparkles, TrendingUp, Users2, Zap } from 'lucide-react';
-import DashboardNavbar from '../../components/layout/DashboardNavbar';
+import Navbar from '../../components/layout/Navbar';
 import Footer from '../../components/layout/Footer';
 import CompanyLogos from '../../components/homepage/CompanyLogos';
 import FaqSection from '../../components/homepage/FaqSection';
@@ -85,7 +85,7 @@ export default function SelfMarketingLanding() {
 
     const handleGetStarted = () => {
         if (!isSignedIn) {
-            navigate('/login');
+            navigate(`/login?redirect=${encodeURIComponent('/self-marketing/checkout')}`);
             return;
         }
         navigate('/self-marketing/checkout', { state: { plan: selectedPlan } });
@@ -93,7 +93,7 @@ export default function SelfMarketingLanding() {
 
     return (
         <div className="min-h-screen bg-[#F4F1E5] text-[#101828]">
-            <DashboardNavbar />
+            <Navbar />
 
             <main>
                 <section className="relative overflow-hidden bg-[#F4F1E5] px-4 sm:px-6 lg:px-8 pt-8 md:pt-12 lg:pt-16 pb-12 md:pb-16 lg:pb-20">

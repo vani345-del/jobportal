@@ -64,106 +64,101 @@ export default function JobDetailsHeader({
     };
 
     return (
-        <div className="bg-white rounded-[1.5rem] border border-gray-100 p-6">
-            <div className="flex flex-col md:flex-row gap-6">
-                {/* Left section: Logo and job info */}
-                <div className="flex-1">
-                    <div className="flex gap-4 items-start mb-4">
-                        {/* Company Logo */}
-                        <div className="w-20 h-20 bg-white flex items-center justify-center p-1 shrink-0 rounded-lg shadow-sm">
-                            {companyLogo && !logoFailed ? (
-                                <img
-                                    src={companyLogo}
-                                    alt={job.company.company_name}
-                                    className="w-full h-full object-contain"
-                                    onError={() => setLogoFailed(true)}
-                                />
-                            ) : (
-                                <div className="w-full h-full bg-[#3B82F6] rounded-lg flex items-center justify-center text-white font-black text-2xl shadow-inner">
-                                    {companyInitial}
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Job Title and Company */}
-                        <div className="flex-1">
-                            <h1 className="font-bold text-gray-900 text-xl sm:text-2xl leading-tight mb-2">
-                                {job.job_title}
-                            </h1>
-                            <a
-                                href={job.company?.website || '#'}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-gray-700 font-semibold text-base hover:text-[#059669] transition-colors"
-                            >
-                                {job.company?.company_name || 'Company'}
-                            </a>
-                            <div className="flex flex-wrap items-center gap-3 mt-3">
-                                {/* Location Badge */}
-                                <div className="flex items-center gap-1.5 text-gray-600 text-sm">
-                                    <MapPin size={16} className="text-[#3B82F6]" />
-                                    <span className="font-medium">{location}</span>
-                                </div>
-                                {/* Posted Date Badge */}
-                                <span className="bg-[#DCFCE7] text-[#059669] text-xs font-bold px-3 py-1 rounded-full">
-                                    {timeAgo(job.post_date)}
-                                </span>
-                                {/* Status Badge */}
-                                {getStatusBadge()}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="flex flex-wrap items-center gap-3 mt-4">
-                        <button
-                            onClick={onBookmark}
-                            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${isBookmarked ? 'bg-[#059669] text-white hover:bg-[#047857]' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100'}`}
-                            aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark job'}
-                        >
-                            <Bookmark
-                                size={16}
-                                className={isBookmarked ? 'fill-white' : ''}
+        <div className="bg-white rounded-[1.5rem] border border-gray-100 p-4 sm:p-6">
+            <div className="flex flex-col gap-4">
+                {/* Top row: Logo + Job Title + Company */}
+                <div className="flex gap-3 sm:gap-4 items-start">
+                    {/* Company Logo */}
+                    <div className="w-14 h-14 sm:w-20 sm:h-20 bg-white flex items-center justify-center p-1 shrink-0 rounded-lg shadow-sm border border-gray-100">
+                        {companyLogo && !logoFailed ? (
+                            <img
+                                src={companyLogo}
+                                alt={job.company.company_name}
+                                className="w-full h-full object-contain"
+                                onError={() => setLogoFailed(true)}
                             />
-                        </button>
-                        {onCreateAIResume && (
-                            <button
-                                onClick={onCreateAIResume}
-                                className="h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 hover:bg-purple-50 transition-all whitespace-nowrap shrink-0 leading-none"
-                            >
-                                <Star size={16} className="fill-[#8B5CF6]" />
-                                {optimizedResumeId ? 'Check Resume' : 'Tailor Resume'}
-                            </button>
+                        ) : (
+                            <div className="w-full h-full bg-[#3B82F6] rounded-lg flex items-center justify-center text-white font-black text-xl sm:text-2xl shadow-inner">
+                                {companyInitial}
+                            </div>
                         )}
-                        <button
-                            onClick={onCoverLetter}
-                            disabled={isCoverLetterLoading}
-                            className={`h-10 px-5 rounded-xl border border-[#059669] text-[#059669] text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 leading-none ${isCoverLetterLoading ? 'opacity-70 cursor-wait' : 'hover:bg-green-50'}`}
-                        >
-                            {isCoverLetterLoading ? (
-                                <span className="inline-flex items-center gap-2">
-                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#059669] border-t-transparent" />
-                                    Opening...
-                                </span>
-                            ) : (
-                                <>
-                                    <FileText size={16} />
-                                    <span className="whitespace-nowrap">{coverLetterId ? 'Check Cover Letter' : 'Cover Letter'}</span>
-                                </>
-                            )}
-                        </button>
-                        <button
-                            onClick={onApply}
-                            disabled={!job.job_link}
-                            className={`h-10 px-6 rounded-xl text-white text-sm font-bold flex items-center gap-2 transition-all shadow-sm ${job.job_link
-                                ? 'bg-[#059669] hover:bg-[#047857]'
-                                : 'bg-gray-300 cursor-not-allowed'
-                                }`}
-                        >
-                            Apply Now
-                            <ExternalLink size={16} />
-                        </button>
                     </div>
+
+                    {/* Job Title and Company */}
+                    <div className="flex-1 min-w-0">
+                        <h1 className="font-bold text-gray-900 text-lg sm:text-2xl leading-tight mb-1">
+                            {job.job_title}
+                        </h1>
+                        <a
+                            href={job.company?.website || '#'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-gray-700 font-semibold text-sm sm:text-base hover:text-[#059669] transition-colors"
+                        >
+                            {job.company?.company_name || 'Company'}
+                        </a>
+                        <div className="flex flex-wrap items-center gap-2 mt-2">
+                            {/* Location Badge */}
+                            <div className="flex items-center gap-1 text-gray-600 text-xs sm:text-sm">
+                                <MapPin size={14} className="text-[#3B82F6] shrink-0" />
+                                <span className="font-medium truncate max-w-[180px] sm:max-w-none">{location}</span>
+                            </div>
+                            {/* Posted Date Badge */}
+                            <span className="bg-[#DCFCE7] text-[#059669] text-xs font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                                {timeAgo(job.post_date)}
+                            </span>
+                            {/* Status Badge */}
+                            {getStatusBadge()}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Action Buttons — full width row on mobile */}
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <button
+                        onClick={onBookmark}
+                        className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${isBookmarked ? 'bg-[#059669] text-white hover:bg-[#047857]' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100'}`}
+                        aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark job'}
+                    >
+                        <Bookmark size={16} className={isBookmarked ? 'fill-white' : ''} />
+                    </button>
+                    {onCreateAIResume && (
+                        <button
+                            onClick={onCreateAIResume}
+                            className="h-9 sm:h-10 px-3 sm:px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-xs sm:text-sm font-bold flex items-center gap-1.5 hover:bg-purple-50 transition-all whitespace-nowrap shrink-0"
+                        >
+                            <Star size={14} className="fill-[#8B5CF6]" />
+                            {optimizedResumeId ? 'Check Resume' : 'Tailor Resume'}
+                        </button>
+                    )}
+                    <button
+                        onClick={onCoverLetter}
+                        disabled={isCoverLetterLoading}
+                        className={`h-9 sm:h-10 px-3 sm:px-5 rounded-xl border border-[#059669] text-[#059669] text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 ${isCoverLetterLoading ? 'opacity-70 cursor-wait' : 'hover:bg-green-50'}`}
+                    >
+                        {isCoverLetterLoading ? (
+                            <span className="inline-flex items-center gap-1.5">
+                                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#059669] border-t-transparent" />
+                                Opening...
+                            </span>
+                        ) : (
+                            <>
+                                <FileText size={14} />
+                                <span>{coverLetterId ? 'Check Cover Letter' : 'Cover Letter'}</span>
+                            </>
+                        )}
+                    </button>
+                    <button
+                        onClick={onApply}
+                        disabled={!job.job_link}
+                        className={`h-9 sm:h-10 px-4 sm:px-6 rounded-xl text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all shadow-sm ${job.job_link
+                            ? 'bg-[#059669] hover:bg-[#047857]'
+                            : 'bg-gray-300 cursor-not-allowed'
+                            }`}
+                    >
+                        Apply Now
+                        <ExternalLink size={14} />
+                    </button>
                 </div>
             </div>
         </div>

@@ -134,9 +134,8 @@ function HeroSection() {
 
                     <div className="text-center">
                       <span
-                        className={`inline-flex items-center justify-center rounded-full px-2 py-1 text-[9px] md:text-[10px] font-semibold ${
-                          isTop ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#E9D5FF] text-[#6D28D9]'
-                        }`}
+                        className={`inline-flex items-center justify-center rounded-full px-2 py-1 text-[9px] md:text-[10px] font-semibold ${isTop ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#E9D5FF] text-[#6D28D9]'
+                          }`}
                       >
                         {item.match}
                       </span>
@@ -212,7 +211,7 @@ function JobMatchFaqSection() {
   return (
     <section className="w-full bg-white relative overflow-hidden pt-8 md:pt-10 lg:pt-12 pb-0">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row gap-8 lg:gap-10">
-        <div className="lg:w-[38%] text-center lg:text-left lg:pb-10 flex flex-col">
+        <div className="lg:w-[38%] text-center lg:text-left lg:pb-0 flex flex-col">
           <div className="inline-flex rounded-full bg-[#0F1729] px-4 py-2 text-xs font-bold text-white">FAQ&apos;s</div>
           <h2 className="mt-4 text-[clamp(1.7rem,3.2vw,3rem)] leading-[1.08] font-semibold tracking-[-0.02em] text-[#0F1729]">
             Explore Our Key
@@ -223,12 +222,12 @@ function JobMatchFaqSection() {
             Check out how our tailored services can help you move faster and apply smarter.
           </p>
 
-          <div className="hidden lg:block mt-auto max-w-[210px] lg:mx-0 pb-14">
+          <div className="hidden lg:block mt-auto max-w-[210px] lg:mx-0 pb-0">
             <img src={faqPanda} alt="Thinking panda" className="w-full h-auto object-contain" loading="lazy" />
           </div>
         </div>
 
-        <div className="lg:w-[62%] flex flex-col gap-3 pb-8 md:pb-10 lg:pb-14">
+        <div className="lg:w-[62%] flex flex-col gap-3 pb-0">
           {jobMatchFaqs.map((faq, index) => (
             <div
               key={faq.question}
@@ -241,9 +240,8 @@ function JobMatchFaqSection() {
               >
                 <span className="text-sm sm:text-base lg:text-[15px] font-semibold text-[#0F1729]">{faq.question}</span>
                 <span
-                  className={`inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#F8FAFC] transition-transform ${
-                    openFaq === index ? 'rotate-180' : ''
-                  }`}
+                  className={`inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#F8FAFC] transition-transform ${openFaq === index ? 'rotate-180' : ''
+                    }`}
                 >
                   <svg className="h-4 w-4 text-[#667085]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -252,9 +250,8 @@ function JobMatchFaqSection() {
               </button>
 
               <div
-                className={`grid transition-all duration-300 ease-in-out ${
-                  openFaq === index ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                }`}
+                className={`grid transition-all duration-300 ease-in-out ${openFaq === index ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                  }`}
               >
                 <div className="overflow-hidden">
                   <p className="px-5 pb-5 text-sm sm:text-[15px] leading-relaxed text-[#667085]">{faq.answer}</p>

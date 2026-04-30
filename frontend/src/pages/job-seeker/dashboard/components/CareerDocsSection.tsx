@@ -26,7 +26,7 @@ export default function CareerDocsSection() {
     const hasCoverLetter = coverLetters.length > 0;
 
     return (
-        <section>
+        <section className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 md:p-6">
             <SectionHeader title="My Career Docs" viewAllHref="/my-vault" />
             <p className="text-sm text-gray-500 -mt-2 mb-5">
                 Build, generate, and fine-tune your resumes and cover letters so you're ready for every opportunity.

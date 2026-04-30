@@ -36,22 +36,19 @@ export function setupAxiosInterceptors() {
   // Response interceptor - handle errors
   axios.interceptors.response.use(
     (response) => {
-      // Pass through successful responses
       return response;
     },
     (error: AxiosError) => {
-      // Handle different error types
       if (error.response) {
         const status = error.response.status;
 
         switch (status) {
           case 401:
-            // Unauthorized - redirect to login
-            handleUnauthorized();
+            // Silently handled by the api instance interceptor in axios.ts
+            // Do NOT show a toast or redirect here — that causes duplicate toasts
             break;
 
           case 403:
-            // Forbidden - show access denied message
             handleForbidden();
             break;
 
@@ -59,20 +56,25 @@ export function setupAxiosInterceptors() {
           case 502:
           case 503:
           case 504:
-            // Server errors - show generic error
             handleServerError(status);
             break;
 
           default:
-            // Other errors - let the calling code handle them
             break;
         }
       } else if (error.code === 'ECONNABORTED') {
-        // Timeout error
-        handleTimeout();
+        // Only show timeout toast for non-auth requests
+        // Auth retries are handled silently in axios.ts
+        const isAuthRequest = error.config?.headers?.Authorization;
+        if (!isAuthRequest) {
+          handleTimeout();
+        }
       } else if (error.message === 'Network Error') {
-        // Network error
-        handleNetworkError();
+        // Only show network error for non-auth requests
+        const isAuthRequest = error.config?.headers?.Authorization;
+        if (!isAuthRequest) {
+          handleNetworkError();
+        }
       }
 
       return Promise.reject(error);
@@ -82,19 +84,11 @@ export function setupAxiosInterceptors() {
 
 /**
  * Handle 401 Unauthorized errors
- * Redirects to login page
+ * NOTE: Actual handling is done silently in src/config/axios.ts interceptor.
+ * This function is kept for backward compatibility but does nothing.
  */
 function handleUnauthorized() {
-  // Clear any stored auth tokens
-  localStorage.removeItem('authToken');
-  
-  // Show toast notification
-  toast.error('Your session has expired. Please log in again.');
-  
-  // Redirect to login after a short delay
-  setTimeout(() => {
-    window.location.href = '/login';
-  }, 1500);
+  // Intentionally silent — token refresh + redirect is handled in axios.ts
 }
 
 /**
@@ -175,21 +169,21 @@ export function getErrorMessage(error: unknown): string {
     if (error.response?.data?.error?.message) {
       return error.response.data.error.message;
     }
-    
+
     // Fallback to status text
     if (error.response?.statusText) {
       return error.response.statusText;
     }
-    
+
     // Fallback to error message
     return error.message;
   }
-  
+
   // Generic error
   if (error instanceof Error) {
     return error.message;
   }
-  
+
   return 'An unexpected error occurred';
 }
 

@@ -8,10 +8,10 @@ import CompanyLogos from '../../../components/homepage/CompanyLogos';
 import AtsScanner from '../../../components/homepage/AtsScanner';
 import SuccessStories from '../../../components/homepage/SuccessStories';
 import FaqSection from '../../../components/homepage/FaqSection';
-import { 
-  fetchResumeTemplates, 
-  selectResumeTemplates, 
-  selectResumeTemplatesStatus 
+import {
+  fetchResumeTemplates,
+  selectResumeTemplates,
+  selectResumeTemplatesStatus
 } from '../../../store/slices/resume-builder/templatesSlice';
 import TemplatePreviewCard from '../../job-seeker/resume-builder/components/TemplatePreviewCard';
 import type { AppDispatch } from '../../../store';
@@ -31,7 +31,18 @@ const AtsScoreCheckerPage = () => {
 
     navigate(targetPath);
   };
-  
+
+  const handleAtsNavigation = () => {
+    const targetPath = '/ats-check';
+
+    if (!isSignedIn) {
+      navigate(`/login?redirect=${encodeURIComponent(targetPath)}`);
+      return;
+    }
+
+    navigate(targetPath);
+  };
+
   // Fetch templates on mount
   const templates = useSelector(selectResumeTemplates);
   const templatesStatus = useSelector(selectResumeTemplatesStatus);
@@ -84,7 +95,7 @@ const AtsScoreCheckerPage = () => {
       <Navbar />
 
       {/* Hero Section with ATS Preview UI */}
-      <section className="relative w-full pt-2 sm:pt-3 md:pt-4 flex flex-col items-center justify-start pb-0 px-4 md:px-8 lg:px-12"> 
+      <section className="relative w-full pt-2 sm:pt-3 md:pt-4 flex flex-col items-center justify-start pb-0 px-4 md:px-8 lg:px-12">
         <div className="max-w-[1400px] w-full px-4 sm:px-6 lg:px-8 mx-auto flex flex-col items-center text-center z-10 relative">
 
           {/* Badge */}
@@ -94,7 +105,7 @@ const AtsScoreCheckerPage = () => {
               <img className="w-5 h-5 rounded-full border-2 border-white object-cover" src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/100_ustzr3.jpg" alt="Professional 2" />
               <img className="w-5 h-5 rounded-full border-2 border-white object-cover" src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027345/100_1_k6l9gy.jpg" alt="Professional 3" />
             </div>
-            <span className="text-xs md:text-sm font-medium text-gray-800">     
+            <span className="text-xs md:text-sm font-medium text-gray-800">
               Trusted by 100+ Global professionals
             </span>
           </div>
@@ -108,7 +119,7 @@ const AtsScoreCheckerPage = () => {
           </h1>
 
           {/* Subheading */}
-          <p 
+          <p
             className="text-sm md:text-base lg:text-lg leading-relaxed text-[#6B7280] max-w-3xl mb-4 md:mb-6 lg:mb-8"
             style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
@@ -123,8 +134,8 @@ const AtsScoreCheckerPage = () => {
               <div className="bg-[#F3F4F6] rounded-xl md:rounded-2xl p-3 md:p-4 shadow-lg">
                 <div className="flex flex-col items-center">
                   {/* Circular Score */}
-                  <div className="relative w-20 h-20 lg:w-24 lg:h-24 mb-2">     
-                    <svg className="w-full h-full transform -rotate-90">        
+                  <div className="relative w-20 h-20 lg:w-24 lg:h-24 mb-2">
+                    <svg className="w-full h-full transform -rotate-90">
                       <circle cx="50%" cy="50%" r="40%" stroke="#E5E7EB" strokeWidth="8" fill="none" />
                       <circle cx="50%" cy="50%" r="40%" stroke="#FACC15" strokeWidth="8" fill="none"
                         strokeDasharray="251" strokeDashoffset="63" strokeLinecap="round"
@@ -137,10 +148,10 @@ const AtsScoreCheckerPage = () => {
                   <div className="text-center mb-2">
                     <p className="text-xs font-bold text-[#111827] mb-0.5">SCORE</p>
                     <p className="text-[10px] text-[#FACC15] font-semibold">A little bit more Boss! 🐼</p>
-                    <p className="text-[10px] text-[#6B7280]">Your resume got a panda review! A few<br/>tweaks can make it shine. ✨</p>
+                    <p className="text-[10px] text-[#6B7280]">Your resume got a panda review! A few<br />tweaks can make it shine. ✨</p>
                     <div className="flex items-center gap-1 mt-1 text-[10px] text-[#DC2626] justify-center">
                       <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M10 2a.75.75 0 01.75.75v5.59l1.95-2.1a.75.75 0 111.1 1.02l-3.25 3.5a.75.75 0 01-1.1 0L6.2 7.26a.75.75 0 111.1-1.02l1.95 2.1V2.75A.75.75 0 0110 2z"/>
+                        <path d="M10 2a.75.75 0 01.75.75v5.59l1.95-2.1a.75.75 0 111.1 1.02l-3.25 3.5a.75.75 0 01-1.1 0L6.2 7.26a.75.75 0 111.1-1.02l1.95 2.1V2.75A.75.75 0 0110 2z" />
                       </svg>
                       <span>DEXTER.SDE.PDF</span>
                     </div>
@@ -179,7 +190,8 @@ const AtsScoreCheckerPage = () => {
                   </div>
 
                   {/* Buttons */}
-                  <button 
+                  <button
+                    onClick={handleAtsNavigation}
                     className="w-full text-white font-semibold text-[10px] px-3 py-1.5 rounded-lg mb-1 shadow-md"
                     style={{ background: 'linear-gradient(360deg, #22C55E 0%, #059669 51.8%)' }}
                   >
@@ -197,11 +209,11 @@ const AtsScoreCheckerPage = () => {
 
               {/* Header */}
               <div className="mb-4">
-                <h2 className="text-xl md:text-2xl lg:text-3xl font-bold text-[#111827] mb-2" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>       
+                <h2 className="text-xl md:text-2xl lg:text-3xl font-bold text-[#111827] mb-2" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                   Resume Index
                 </h2>
                 <p className="text-xs md:text-sm text-panda-green font-medium mb-1">
-                  <span className="font-bold">Impressive result!</span> Your resume is performing at a high level and clearly highlights your strengths.        
+                  <span className="font-bold">Impressive result!</span> Your resume is performing at a high level and clearly highlights your strengths.
                 </p>
                 <p className="text-xs md:text-sm text-[#6B7280]">
                   Keep it updated with new skills, achievements, and experiences as your career moves forward to ensure it always reflects your best professional self.
@@ -232,7 +244,7 @@ const AtsScoreCheckerPage = () => {
 
                 {/* Contact Information */}
                 <div className="mb-2">
-                  <div className="flex items-center justify-between mb-1">      
+                  <div className="flex items-center justify-between mb-1">
                     <span className="text-xs md:text-sm text-[#374151] font-medium">Contact Information</span>
                     <div className="flex items-center gap-2">
                       <span className="text-xs md:text-sm font-bold text-[#111827]">100%</span>
@@ -246,7 +258,7 @@ const AtsScoreCheckerPage = () => {
 
                 {/* Spelling Grammar */}
                 <div className="mb-2">
-                  <div className="flex items-center justify-between mb-1">      
+                  <div className="flex items-center justify-between mb-1">
                     <span className="text-xs md:text-sm text-[#374151] font-medium">Spelling, Grammar & Readability</span>
                     <div className="flex items-center gap-2">
                       <span className="text-xs md:text-sm font-bold text-[#111827]">73%</span>
@@ -259,7 +271,7 @@ const AtsScoreCheckerPage = () => {
               </div>
 
               {/* Section Scores */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-4">      
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-4">
                 <div className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
                   <span className="text-xs font-medium text-[#374151]">Content Quality</span>
                   <span className="text-xs font-bold text-yellow-600">72%</span>
@@ -280,7 +292,9 @@ const AtsScoreCheckerPage = () => {
 
               {/* Action Buttons */}
               <div className="flex flex-wrap gap-2 justify-center">
-                <button className="bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-xs md:text-sm px-4 py-2 rounded-lg transition-colors flex items-center gap-2">
+                <button
+                  onClick={handleAtsNavigation}
+                  className="bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-xs md:text-sm px-4 py-2 rounded-lg transition-colors flex items-center gap-2">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                   </svg>
@@ -297,9 +311,9 @@ const AtsScoreCheckerPage = () => {
 
             {/* Panda Image (Right) - Hidden on mobile */}
             <div className="hidden md:block absolute right-0 top-1/4 translate-x-8 lg:translate-x-16 z-20">
-              <img 
-                src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775139352/Adobe_Express_-_file_22_1_cl77uy.png" 
-                alt="CareerPanda" 
+              <img
+                src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775139352/Adobe_Express_-_file_22_1_cl77uy.png"
+                alt="CareerPanda"
                 className="w-28 lg:w-36 h-auto object-contain"
               />
             </div>
@@ -314,7 +328,7 @@ const AtsScoreCheckerPage = () => {
       {/* Why CareerPanda Section */}
       <section className="w-full py-8 md:py-12 lg:py-16 px-4 md:px-8 lg:px-12 bg-[#F3F1E4]">
         <div className="max-w-[1280px] mx-auto">
-          
+
           {/* Section Header */}
           <div className="text-center mb-8 md:mb-12 lg:mb-14">
             {/* Badge */}
@@ -323,7 +337,7 @@ const AtsScoreCheckerPage = () => {
             </div>
 
             {/* Headline */}
-            <h2 
+            <h2
               className="font-bold text-3xl md:text-4xl lg:text-5xl leading-[1.2] mb-3 md:mb-4 text-[#0F1729]"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
@@ -331,7 +345,7 @@ const AtsScoreCheckerPage = () => {
             </h2>
 
             {/* Subheading */}
-            <p 
+            <p
               className="text-base md:text-lg text-[#64748B] max-w-[650px] mx-auto"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
@@ -438,7 +452,7 @@ const AtsScoreCheckerPage = () => {
           {/* CTA Button */}
           <div className="text-center">
             <button
-              onClick={handleResumeBuilderNavigation}
+              onClick={handleAtsNavigation}
               className="bg-[#0F1729] text-white font-semibold text-sm md:text-base px-6 md:px-7 py-3 rounded-lg hover:bg-black transition-all duration-300 shadow-md inline-flex items-center gap-2"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
@@ -456,16 +470,16 @@ const AtsScoreCheckerPage = () => {
       {/* Resume Templates Section */}
       <section className="w-full py-8 md:py-12 lg:py-16 px-4 md:px-8 lg:px-12 bg-[#059669]">
         <div className="max-w-[1400px] xl:max-w-[1600px] mx-auto">
-          
+
           {/* Section Header */}
           <div className="text-center mb-8 md:mb-12 lg:mb-14">
-            <h2 
+            <h2
               className="font-bold text-3xl md:text-4xl lg:text-5xl leading-[1.2] mb-3 md:mb-4 text-white"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
               Pick Your Perfect Panda-<span className="text-[#FDE68A]">Approved</span><br />Resume!
             </h2>
-            <p 
+            <p
               className="text-base md:text-lg text-white/90 max-w-[700px] mx-auto"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >

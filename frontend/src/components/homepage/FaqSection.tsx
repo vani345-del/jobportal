@@ -42,7 +42,7 @@ export default function FaqSection({
     const [openIndex, setOpenIndex] = useState<number | null>(0);
 
     return (
-        <section className="w-full bg-[#FAFAF8] relative overflow-hidden pt-8 md:pt-10 lg:pt-12 xl:pt-14 pb-10 md:pb-12 lg:pb-14">
+        <section className="w-full bg-[#FAFAF8] relative overflow-hidden pt-8 md:pt-10 lg:pt-12 xl:pt-14 pb-0">
 
             <div className="container-responsive mx-auto max-w-[1180px] px-4 md:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row lg:items-start gap-7 lg:gap-12 xl:gap-16">
 
@@ -59,13 +59,13 @@ export default function FaqSection({
                     </p>
 
                     {/* Panda Image - Desktop Position (Left Column) */}
-                    <div className="hidden lg:block relative w-full max-w-[180px] xl:max-w-[230px] mt-auto mb-8 xl:mb-10 ml-2 lg:ml-3 xl:ml-4">
+                    <div className="hidden lg:block relative w-full max-w-[180px] xl:max-w-[230px] mt-auto mb-0 ml-2 lg:ml-3 xl:ml-4">
                         <img src={pandaImageUrl} alt="Thinking Panda" className={pandaImageClassName} />
                     </div>
                 </div>
 
                 {/* Right Content - Accordion */}
-                <div className="lg:w-[64%] xl:w-[66%] flex flex-col gap-2.5 lg:gap-3 w-full pb-10 sm:pb-12 lg:pb-16">
+                <div className="lg:w-[64%] xl:w-[66%] flex flex-col gap-2.5 lg:gap-3 w-full pb-0">
                     {faqs.map((item, idx) => (
                         <div
                             key={idx}

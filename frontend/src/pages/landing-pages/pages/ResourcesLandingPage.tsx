@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '@clerk/clerk-react';
 import Navbar from '../../../components/layout/Navbar';
 import Footer from '../../../components/layout/Footer';
 import CompanyLogos from '../../../components/homepage/CompanyLogos';
@@ -49,81 +50,99 @@ const ResourcesPage = () => {
   const companies = [
     {
       name: "Amazon",
-      logo: "https://res.cloudinary.com/dinjlr7se/image/upload/v1775130000/amazon-logo.png",
+      logo: "https://res.cloudinary.com/dinjlr7se/image/upload/v1777526141/amezon_mwanaj.jpg",
       tags: ["Ecommerce", "Cloud Service", "Software", "Digital Service"],
       badge: "Actively Hiring",
       badgeColor: "bg-emerald-50 text-emerald-600",
+      buttonColor: "bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
       positions: [
         { role: "Sales", count: 23 },
-        { role: "Cloud Service", count: 54 },
+        { role: "Cloud Service", count: 34 },
         { role: "Software engineer", count: 44 },
         { role: "Digital Marketing", count: 32 }
-      ]
+      ],
+      totalPositions: 201,
+      hiringBadge: "13,346 H1B Filling"
     },
     {
       name: "MasterCard",
-      logo: "https://res.cloudinary.com/dinjlr7se/image/upload/v1775130000/mastercard-logo.png",
+      logo: "https://res.cloudinary.com/dinjlr7se/image/upload/v1777526140/mastercard_logo_qf6i4n.png",
       tags: ["Ecommerce", "Cloud Service", "Software", "Digital Service"],
       badge: "Actively Hiring",
-      badgeColor: "bg-emerald-50 text-emerald-600",
+      badgeColor: "bg-orange-50 text-orange-600",
+      buttonColor: "bg-orange-50 text-orange-700 hover:bg-orange-100",
       positions: [
         { role: "Sales", count: 23 },
-        { role: "Cloud Service", count: 54 },
+        { role: "Cloud Service", count: 34 },
         { role: "Software engineer", count: 44 },
         { role: "Digital Marketing", count: 32 }
-      ]
+      ],
+      totalPositions: 201,
+      hiringBadge: ""
     },
     {
       name: "Tesla",
-      logo: "https://res.cloudinary.com/dinjlr7se/image/upload/v1775130000/tesla-logo.png",
+      logo: "https://res.cloudinary.com/dinjlr7se/image/upload/v1777526140/Vector_uia1kp.png",
       tags: ["Ecommerce", "Cloud Service", "Software", "Digital Service"],
       badge: "Actively Hiring",
-      badgeColor: "bg-emerald-50 text-emerald-600",
+      badgeColor: "bg-red-50 text-red-600",
+      buttonColor: "bg-red-50 text-red-700 hover:bg-red-100",
       positions: [
         { role: "Sales", count: 23 },
-        { role: "Cloud Service", count: 54 },
+        { role: "Cloud Service", count: 34 },
         { role: "Software engineer", count: 44 },
         { role: "Digital Marketing", count: 32 }
-      ]
+      ],
+      totalPositions: 125,
+      hiringBadge: "13,345 H1B Filling"
     },
     {
       name: "Microsoft",
-      logo: "https://res.cloudinary.com/dinjlr7se/image/upload/v1775130000/microsoft-logo.png",
+      logo: "https://res.cloudinary.com/dinjlr7se/image/upload/v1777526140/microsoft_logo_reus4m.png",
       tags: ["Ecommerce", "Cloud Service", "Software", "Digital Service"],
       badge: "Actively Hiring",
       badgeColor: "bg-emerald-50 text-emerald-600",
+      buttonColor: "bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
       positions: [
         { role: "Sales", count: 23 },
-        { role: "Cloud Service", count: 54 },
+        { role: "Cloud Service", count: 34 },
         { role: "Software engineer", count: 44 },
         { role: "Digital Marketing", count: 32 }
-      ]
+      ],
+      totalPositions: 201,
+      hiringBadge: "13,346 H1B Filling"
     },
     {
       name: "Netflix",
-      logo: "https://res.cloudinary.com/dinjlr7se/image/upload/v1775130000/netflix-logo.png",
+      logo: "https://res.cloudinary.com/dinjlr7se/image/upload/v1777526140/netflix_logo_pey9ln.png",
       tags: ["Ecommerce", "Cloud Service", "Software", "Digital Service"],
       badge: "Actively Hiring",
-      badgeColor: "bg-emerald-50 text-emerald-600",
+      badgeColor: "bg-red-50 text-red-600",
+      buttonColor: "bg-red-50 text-red-700 hover:bg-red-100",
       positions: [
         { role: "Design", count: 23 },
-        { role: "Sales", count: 54 },
+        { role: "Sales", count: 34 },
         { role: "Social Marketing", count: 44 },
         { role: "Digital Marketing", count: 32 }
-      ]
+      ],
+      totalPositions: 121,
+      hiringBadge: "13,346 H1B Filling"
     },
     {
-      name: "Amazon",
-      logo: "https://res.cloudinary.com/dinjlr7se/image/upload/v1775130000/amazon-logo.png",
+      name: "LinkedIn",
+      logo: "https://res.cloudinary.com/dinjlr7se/image/upload/v1777526141/Group_oaqpxs.png",
       tags: ["Ecommerce", "Cloud Service", "Software", "Digital Service"],
       badge: "Actively Hiring",
       badgeColor: "bg-emerald-50 text-emerald-600",
+      buttonColor: "bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
       positions: [
         { role: "Sales", count: 23 },
-        { role: "Cloud Service", count: 54 },
+        { role: "Cloud Service", count: 34 },
         { role: "Software engineer", count: 44 },
         { role: "Digital Marketing", count: 32 }
-      ]
+      ],
+      totalPositions: 201,
+      hiringBadge: "13,346 H1B Filling"
     }
   ];
 
@@ -157,9 +176,9 @@ const ResourcesPage = () => {
   const stats = [
     {
       icon: (
-        <img 
-          src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775187932/team_18282962_1_j6nkch.png" 
-          alt="Interview Questions" 
+        <img
+          src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775187932/team_18282962_1_j6nkch.png"
+          alt="Interview Questions"
           className="w-16 h-16 lg:w-20 lg:h-20 object-contain"
         />
       ),
@@ -168,9 +187,9 @@ const ResourcesPage = () => {
     },
     {
       icon: (
-        <img 
-          src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775187932/coordination_1_qcuajd.png" 
-          alt="Session Completed" 
+        <img
+          src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775187932/coordination_1_qcuajd.png"
+          alt="Session Completed"
           className="w-16 h-16 lg:w-20 lg:h-20 object-contain"
         />
       ),
@@ -179,9 +198,9 @@ const ResourcesPage = () => {
     },
     {
       icon: (
-        <img 
-          src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775187932/rating_8781796_1_nmvk1t.png" 
-          alt="People Rating" 
+        <img
+          src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775187932/rating_8781796_1_nmvk1t.png"
+          alt="People Rating"
           className="w-16 h-16 lg:w-20 lg:h-20 object-contain"
         />
       ),
@@ -190,9 +209,9 @@ const ResourcesPage = () => {
     },
     {
       icon: (
-        <img 
-          src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775187932/award_1_b0c5hc.png" 
-          alt="Career Resources" 
+        <img
+          src="https://res.cloudinary.com/dinjlr7se/image/upload/v1775187932/award_1_b0c5hc.png"
+          alt="Career Resources"
           className="w-16 h-16 lg:w-20 lg:h-20 object-contain"
         />
       ),
@@ -204,6 +223,15 @@ const ResourcesPage = () => {
   const [latestArticles, setLatestArticles] = useState<Post[]>([]);
   const [articlesLoading, setArticlesLoading] = useState(true);
   const [articlesError, setArticlesError] = useState('');
+  const { isSignedIn } = useAuth();
+  const navigate = useNavigate();
+
+  const handleAuthNav = (redirectTo: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!isSignedIn) {
+      e.preventDefault();
+      navigate('/login?redirect=' + encodeURIComponent(redirectTo));
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -248,7 +276,7 @@ const ResourcesPage = () => {
       {/* Hero Section */}
       <section className="w-full pt-2 sm:pt-4 md:pt-6 flex flex-col items-center justify-start pb-0 px-[clamp(1rem,4vw,3rem)]">
         <div className="max-w-[1280px] w-full mx-auto flex flex-col items-center text-center">
-          
+
           {/* Badge */}
           <div className="inline-flex items-center gap-[6px] sm:gap-[10px] rounded-full border border-gray-200/50 bg-[#A6A6A633] px-3 py-1.5 sm:px-4 sm:py-2 mb-2 sm:mb-3 shadow-sm">
             <div className="flex -space-x-1 sm:-space-x-2">
@@ -262,7 +290,7 @@ const ResourcesPage = () => {
           </div>
 
           {/* Headline */}
-          <h1 
+          <h1
             className="font-bold text-[clamp(2.05rem,5vw,3.35rem)] leading-[1.12] mb-[clamp(0.75rem,2vw,1rem)] max-w-[910px] text-[#111827]"
             style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
@@ -270,7 +298,7 @@ const ResourcesPage = () => {
           </h1>
 
           {/* Subheading */}
-          <p 
+          <p
             className="text-[clamp(0.9rem,1.5vw,1rem)] leading-[1.6] text-[#6B7280] max-w-[700px] mb-[clamp(1.25rem,3vw,2rem)]"
             style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
@@ -281,6 +309,7 @@ const ResourcesPage = () => {
           <div className="flex flex-wrap items-center justify-center gap-[clamp(0.75rem,2vw,1rem)] mb-[clamp(1.5rem,4vw,3rem)]">
             <Link
               to="/resources/articles"
+              onClick={handleAuthNav('/resources/articles')}
               className="inline-flex items-center justify-center h-[42px] sm:h-[44px] px-[clamp(1.2rem,3vw,1.8rem)] border border-black bg-[#0F172A] text-white font-bold text-[clamp(0.85rem,1.5vw,0.95rem)] rounded-none shadow-[4px_4px_0_#000] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_#000] transition-all duration-300"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
@@ -288,6 +317,7 @@ const ResourcesPage = () => {
             </Link>
             <Link
               to="/resources/articles"
+              onClick={handleAuthNav('/resources/articles')}
               className="inline-flex items-center justify-center h-[42px] sm:h-[44px] bg-white text-[#0F172A] font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.25rem,3vw,1.8rem)] rounded-full border border-gray-200 hover:border-gray-300 transition-all duration-300"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
@@ -335,7 +365,7 @@ const ResourcesPage = () => {
       {/* Learning Playground Section */}
       <section className="w-full py-[clamp(3rem,8vw,6rem)] px-[clamp(1rem,4vw,3rem)] bg-[#F3F1E4]">
         <div className="max-w-[1280px] mx-auto">
-          
+
           {/* Section Header */}
           <div className="text-center mb-[clamp(2rem,5vw,3.5rem)]">
             {/* Badge */}
@@ -345,7 +375,7 @@ const ResourcesPage = () => {
             </div>
 
             {/* Headline */}
-            <h2 
+            <h2
               className="font-bold text-[clamp(1.8rem,4.5vw,2.8rem)] leading-[1.2] mb-[clamp(0.75rem,2vw,1rem)] text-[#0F1729]"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
@@ -353,7 +383,7 @@ const ResourcesPage = () => {
             </h2>
 
             {/* Subheading */}
-            <p 
+            <p
               className="text-[clamp(0.9rem,1.5vw,1rem)] text-[#64748B] max-w-[750px] mx-auto"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
@@ -362,7 +392,7 @@ const ResourcesPage = () => {
           </div>
 
           {/* Section Title */}
-          <h3 
+          <h3
             className="text-[clamp(1.2rem,2.5vw,1.6rem)] font-bold text-[#0F1729] mb-[clamp(1.25rem,3vw,2rem)]"
             style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
@@ -372,16 +402,16 @@ const ResourcesPage = () => {
           {/* Company Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[clamp(1rem,2.5vw,1.5rem)] mb-[clamp(2rem,4vw,3rem)]">
             {companies.map((company, idx) => (
-              <div 
+              <div
                 key={idx}
-                className="bg-white rounded-[clamp(0.75rem,1.5vw,1rem)] p-[clamp(1rem,2vw,1.5rem)] border border-gray-100 shadow-sm hover:shadow-md transition-shadow duration-300"
+                className="bg-white rounded-[clamp(0.75rem,1.5vw,1rem)] p-[clamp(1rem,2vw,1.25rem)] border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-300"
               >
                 {/* Company Header */}
                 <div className="flex items-start justify-between mb-[clamp(0.75rem,1.5vw,1rem)]">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 bg-white rounded-lg flex items-center justify-center p-2 border border-gray-100">
-                      <img 
-                        src={company.logo} 
+                      <img
+                        src={company.logo}
                         alt={`${company.name} logo`}
                         className="w-full h-full object-contain"
                       />
@@ -390,23 +420,20 @@ const ResourcesPage = () => {
                       <h4 className="font-bold text-[clamp(0.95rem,1.5vw,1.1rem)] text-[#0F1729]" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                         {company.name}
                       </h4>
-                      <div className="flex items-center gap-1 text-[clamp(0.65rem,1vw,0.75rem)] text-[#059669]">
-                        <span className="w-2 h-2 bg-[#059669] rounded-full"></span>
-                        <span className="font-medium">{company.positions.reduce((sum, p) => sum + p.count, 0)} Job Openings</span>
-                      </div>
                     </div>
                   </div>
+                  {company.hiringBadge && (
+                    <div className="bg-emerald-500 text-white text-[10px] font-semibold px-2 py-1 rounded">
+                      {company.hiringBadge}
+                    </div>
+                  )}
                 </div>
 
                 {/* Tags */}
-                <div className="flex flex-wrap gap-2 mb-[clamp(0.75rem,1.5vw,1rem)]">
-                  {company.tags.slice(0, 4).map((tag, i) => (
-                    <span 
-                      key={i}
-                      className="text-[clamp(0.65rem,1vw,0.75rem)] bg-gray-100 text-gray-700 px-2 py-1 rounded"
-                      style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                    >
-                      {tag}
+                <div className="flex flex-wrap gap-1.5 mb-[clamp(0.75rem,1.5vw,1rem)] text-[11px] text-gray-600">
+                  {company.tags.map((tag, i) => (
+                    <span key={i} style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                      {tag}{i < company.tags.length - 1 ? ' •' : ''}
                     </span>
                   ))}
                 </div>
@@ -417,12 +444,23 @@ const ResourcesPage = () => {
                   {company.badge}
                 </div>
 
+                {/* Total Positions */}
+                <div className="bg-gray-50 rounded-lg p-3 mb-3">
+                  <div className="flex items-center gap-2 text-[13px] font-semibold text-gray-700">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    </svg>
+                    <span>{company.totalPositions} Open Positions:</span>
+                  </div>
+                </div>
+
                 {/* Open Positions */}
                 <div className="space-y-2">
                   {company.positions.map((position, i) => (
-                    <div key={i} className="flex items-center justify-between text-[clamp(0.75rem,1.2vw,0.85rem)]">
-                      <span className="text-[#475569]" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-                        • {position.role} ({position.count})
+                    <div key={i} className="flex items-start text-[clamp(0.75rem,1.2vw,0.85rem)]">
+                      <span className="text-gray-700 font-medium" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                        • <span className={i === 0 ? 'text-emerald-600' : i === 1 ? 'text-blue-600' : 'text-gray-700'}>{position.role} ({position.count})</span>
+                        {i < 2 && <span className="text-gray-500"> • </span>}
                       </span>
                     </div>
                   ))}
@@ -431,14 +469,15 @@ const ResourcesPage = () => {
             ))}
           </div>
 
-          {/* View All Button */}
-          <div className="text-center">
+          {/* View All Open Positions Button — auth protected */}
+          <div className="text-center mb-[clamp(1rem,2vw,1.5rem)]">
             <Link
               to="/companies"
-              className="inline-flex items-center justify-center bg-[#0F172A] text-white font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.5rem,3vw,2rem)] py-[clamp(0.6rem,1.5vw,0.75rem)] rounded-full hover:bg-black transition-all duration-300 shadow-md"
+              onClick={handleAuthNav('/companies')}
+              className="inline-flex items-center justify-center gap-2 bg-[#0F172A] text-white font-bold text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.5rem,3vw,2.5rem)] h-[44px] sm:h-[48px] border border-black shadow-[4px_4px_0_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_#000] transition-all duration-200"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
-              View All Top Companies
+              View All Open Positions →
             </Link>
           </div>
 
@@ -448,10 +487,10 @@ const ResourcesPage = () => {
       {/* Questions Section */}
       <section className="w-full py-[clamp(3rem,8vw,6rem)] px-[clamp(1rem,4vw,3rem)] bg-[#F3F1E4]">
         <div className="max-w-[1280px] mx-auto">
-          
+
           {/* Section Title with Arrow Navigation */}
           <div className="flex items-center justify-between mb-[clamp(1.5rem,3vw,2.5rem)]">
-            <h3 
+            <h3
               className="text-[clamp(1.2rem,2.5vw,1.6rem)] font-bold text-[#0F1729]"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
@@ -541,7 +580,8 @@ const ResourcesPage = () => {
           {/* View All Button */}
           <div className="text-center">
             <Link
-              to="/resources/articles"
+              to="/resources/interviews"
+              onClick={handleAuthNav('/resources/interviews')}
               className="inline-flex items-center justify-center bg-[#0F172A] text-white font-medium text-[clamp(0.85rem,1.5vw,0.95rem)] px-[clamp(1.5rem,3vw,2rem)] py-[clamp(0.6rem,1.5vw,0.75rem)] rounded-full hover:bg-black transition-all duration-300 shadow-md"
               style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
             >
@@ -564,7 +604,7 @@ const ResourcesPage = () => {
                 </div>
 
                 {/* Value */}
-                <div 
+                <div
                   className="font-bold text-[clamp(2rem,4vw,2.8rem)] text-[#0F1729] mb-[clamp(0.25rem,0.5vw,0.5rem)]"
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                 >
@@ -572,7 +612,7 @@ const ResourcesPage = () => {
                 </div>
 
                 {/* Label */}
-                <div 
+                <div
                   className="text-[clamp(0.85rem,1.3vw,1rem)] text-[#000000] font-medium"
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                 >

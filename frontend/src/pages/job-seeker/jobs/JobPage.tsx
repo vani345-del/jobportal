@@ -357,7 +357,7 @@ export default function JobPage() {
                         <div className="rounded-none md:rounded-3xl p-0 md:p-5 space-y-4 md:space-y-6 md:bg-[#FCFCFC]">
 
                             {/* Redesigned Filters Section */}
-                            <div className="bg-[#F4F4F4] md:bg-white rounded-2xl md:rounded-3xl p-4 border border-[#D6DAE2] md:border-gray-100 shadow-sm space-y-3">
+                            <div className="bg-white rounded-2xl md:rounded-3xl p-4 border border-[#D6DAE2] md:border-gray-100 shadow-sm space-y-3">
                                 <div className="flex flex-col gap-3">
                                     <div className="flex items-center justify-between">
                                         <p className="text-sm md:text-[10px] font-black text-[#1F2937] md:text-gray-400 uppercase tracking-[0.06em] md:tracking-[0.25em]">
@@ -379,11 +379,11 @@ export default function JobPage() {
 
                                     <div className={selectedRoleLabels.length > 0 ? '' : 'md:hidden'}>
                                         <div className="flex flex-wrap gap-2 md:gap-1.5">
-                                                {(selectedRoleLabels.length > 0 ? selectedRoleLabels : mobileRoleLabels).map((label) => (
-                                                    <span key={label} className="px-4 py-2 md:px-3 md:py-1.5 rounded-xl md:rounded-full text-[13px] md:text-xs font-semibold md:font-extrabold bg-[#E9EDF3] md:bg-gray-50 text-[#374151] md:text-gray-500 border border-[#D3D9E2] md:border-gray-200">
-                                                        {label}
-                                                    </span>
-                                                ))}
+                                            {(selectedRoleLabels.length > 0 ? selectedRoleLabels : mobileRoleLabels).map((label) => (
+                                                <span key={label} className="px-4 py-2 md:px-3 md:py-1.5 rounded-xl md:rounded-full text-[13px] md:text-xs font-semibold md:font-extrabold bg-[#E9EDF3] md:bg-gray-50 text-[#374151] md:text-gray-500 border border-[#D3D9E2] md:border-gray-200">
+                                                    {label}
+                                                </span>
+                                            ))}
                                         </div>
                                     </div>
 

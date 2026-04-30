@@ -304,22 +304,20 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
                 <button
                   type="button"
                   onClick={() => setMyPageTab('all')}
-                  className={`rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
-                    myPageTab === 'all'
-                      ? 'bg-[#111827] text-white'
-                      : 'text-[#344054] hover:bg-[#F9FAFB]'
-                  }`}
+                  className={`rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${myPageTab === 'all'
+                    ? 'bg-[#111827] text-white'
+                    : 'text-[#344054] hover:bg-[#F9FAFB]'
+                    }`}
                 >
                   All Events
                 </button>
                 <button
                   type="button"
                   onClick={() => setMyPageTab('my')}
-                  className={`rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
-                    myPageTab === 'my'
-                      ? 'bg-[#111827] text-white'
-                      : 'text-[#344054] hover:bg-[#F9FAFB]'
-                  }`}
+                  className={`rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${myPageTab === 'my'
+                    ? 'bg-[#111827] text-white'
+                    : 'text-[#344054] hover:bg-[#F9FAFB]'
+                    }`}
                 >
                   My Events
                 </button>
@@ -335,11 +333,10 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
                   <button
                     type="button"
                     onClick={() => setSelectedCategoryId(null)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors ${
-                      selectedCategoryId === null
-                        ? 'bg-[#16A34A] text-white'
-                        : 'bg-[#DBF6D8] text-[#135D3A] hover:bg-[#C8F0C5]'
-                    }`}
+                    className={`rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors ${selectedCategoryId === null
+                      ? 'bg-[#16A34A] text-white'
+                      : 'bg-[#DBF6D8] text-[#135D3A] hover:bg-[#C8F0C5]'
+                      }`}
                   >
                     All Events
                   </button>
@@ -355,11 +352,10 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
                           key={categoryId}
                           type="button"
                           onClick={() => setSelectedCategoryId(categoryId)}
-                          className={`rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors ${
-                            isSelected
-                              ? 'bg-[#16A34A] text-white'
-                              : 'bg-[#DBF6D8] text-[#135D3A] hover:bg-[#C8F0C5]'
-                          }`}
+                          className={`rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] font-medium transition-colors ${isSelected
+                            ? 'bg-[#16A34A] text-white'
+                            : 'bg-[#DBF6D8] text-[#135D3A] hover:bg-[#C8F0C5]'
+                            }`}
                         >
                           {category.category}
                         </button>
@@ -381,72 +377,72 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
                 </div>
               ) : (
                 dynamicCards.map((event) => (
-                <article
-                  key={event.id}
-                  className="overflow-hidden rounded-xl border border-[#E4E7EC] bg-white shadow-[0_1px_0_rgba(16,24,40,0.04)]"
-                >
-                  <img
-                    src={event.image}
-                    alt="Event card preview"
-                    className="h-36 sm:h-40 w-full object-cover"
-                    loading="lazy"
-                  />
+                  <article
+                    key={event.id}
+                    className="overflow-hidden rounded-xl border border-[#E4E7EC] bg-white shadow-[0_1px_0_rgba(16,24,40,0.04)]"
+                  >
+                    <img
+                      src={event.image}
+                      alt="Event card preview"
+                      className="h-36 sm:h-40 w-full object-cover"
+                      loading="lazy"
+                    />
 
-                  <div className="p-5">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#3B82F6]">
-                      {event.date} • {event.duration}
-                    </p>
+                    <div className="p-5">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#3B82F6]">
+                        {event.date} • {event.duration}
+                      </p>
 
-                    <h3 className="mt-3 text-xl leading-[1.2] font-extrabold text-[#101828]">
-                      {event.title}
-                    </h3>
+                      <h3 className="mt-3 text-xl leading-[1.2] font-extrabold text-[#101828]">
+                        {event.title}
+                      </h3>
 
-                    <p className="mt-3 text-[0.9rem] leading-relaxed text-[#667085]">
-                      {event.description}
-                    </p>
+                      <p className="mt-3 text-[0.9rem] leading-relaxed text-[#667085]">
+                        {event.description}
+                      </p>
 
-                    <div className="mt-5 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 text-xs text-[#475467]">
-                        <div className="flex -space-x-2">
-                          <img
-                            src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/man_pvrvbi.jpg"
-                            alt="Interested attendee one"
-                            className="h-6 w-6 rounded-full border-2 border-white object-cover"
-                          />
-                          <img
-                            src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/100_ustzr3.jpg"
-                            alt="Interested attendee two"
-                            className="h-6 w-6 rounded-full border-2 border-white object-cover"
-                          />
-                          <img
-                            src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027345/100_1_k6l9gy.jpg"
-                            alt="Interested attendee three"
-                            className="h-6 w-6 rounded-full border-2 border-white object-cover"
-                          />
+                      <div className="mt-5 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 text-xs text-[#475467]">
+                          <div className="flex -space-x-2">
+                            <img
+                              src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/man_pvrvbi.jpg"
+                              alt="Interested attendee one"
+                              className="h-6 w-6 rounded-full border-2 border-white object-cover"
+                            />
+                            <img
+                              src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027344/100_ustzr3.jpg"
+                              alt="Interested attendee two"
+                              className="h-6 w-6 rounded-full border-2 border-white object-cover"
+                            />
+                            <img
+                              src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770027345/100_1_k6l9gy.jpg"
+                              alt="Interested attendee three"
+                              className="h-6 w-6 rounded-full border-2 border-white object-cover"
+                            />
+                          </div>
+                          <span className="font-medium">{event.interestedCount}</span>
                         </div>
-                        <span className="font-medium">{event.interestedCount}</span>
-                      </div>
 
-                      {isMyView && event.canJoin && event.meetingLink ? (
-                        <a
-                          href={event.meetingLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center rounded-full bg-[#111827] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-black"
-                        >
-                          Join Event
-                        </a>
-                      ) : (
-                        <Link
-                          to={`/events/${event.id}`}
-                          className="inline-flex items-center justify-center rounded-full bg-[#111827] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-black"
-                        >
-                          {isMyView ? 'View Details' : 'Book Ticket'}
-                        </Link>
-                      )}
+                        {isMyView && event.canJoin && event.meetingLink ? (
+                          <a
+                            href={event.meetingLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center rounded-full bg-[#111827] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-black"
+                          >
+                            Join Event
+                          </a>
+                        ) : (
+                          <Link
+                            to={`/events/${event.id}`}
+                            className="inline-flex items-center justify-center rounded-full bg-[#111827] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-black"
+                          >
+                            {isMyView ? 'View Details' : 'Book Ticket'}
+                          </Link>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </article>
+                  </article>
                 ))
               )}
             </div>
@@ -571,12 +567,12 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
                 Check out how our event-focused services can help you network smarter, learn faster, and grow your career with confidence.
               </p>
 
-              <div className="hidden lg:block mt-auto max-w-[280px] pb-20">
+              <div className="hidden lg:block mt-auto max-w-[280px] pb-0">
                 <img src={faqPanda} alt="Thinking panda" className="w-full h-auto object-contain" loading="lazy" />
               </div>
             </div>
 
-            <div className="lg:w-[60%] flex flex-col gap-3 pb-8 md:pb-12 lg:pb-20 w-full">
+            <div className="lg:w-[60%] flex flex-col gap-3 pb-0 w-full">
               {eventFaqs.map((faq, index) => (
                 <div
                   key={faq.question}
@@ -589,9 +585,8 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
                   >
                     <span className="text-sm sm:text-base lg:text-lg font-bold text-[#0F1729]">{faq.question}</span>
                     <span
-                      className={`inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#F8FAFC] transition-transform ${
-                        openFaq === index ? 'rotate-180' : ''
-                      }`}
+                      className={`inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#F8FAFC] transition-transform ${openFaq === index ? 'rotate-180' : ''
+                        }`}
                     >
                       <svg className="h-4 w-4 text-[#667085]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -600,9 +595,8 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
                   </button>
 
                   <div
-                    className={`grid transition-all duration-300 ease-in-out ${
-                      openFaq === index ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                    }`}
+                    className={`grid transition-all duration-300 ease-in-out ${openFaq === index ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                      }`}
                   >
                     <div className="overflow-hidden">
                       <p className="px-5 pb-5 text-sm sm:text-base leading-relaxed text-[#667085]">{faq.answer}</p>

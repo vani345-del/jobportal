@@ -272,7 +272,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                         className={`${star <= currentRating
                             ? 'text-gray-900 fill-gray-900'
                             : 'text-gray-300'
-                            } transition - colors`}
+                            } transition-colors`}
                         strokeWidth={1.5}
                     />
                 </button>
@@ -286,19 +286,22 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto"
+                className="fixed inset-0 z-[9999] flex items-start justify-center bg-black/50 backdrop-blur-sm overflow-y-auto"
             >
-                <div className="bg-panda-form w-full max-w-3xl rounded-3xl shadow-2xl relative flex flex-col max-h-[95vh]">
+                {/* Backdrop click to close */}
+                <div className="absolute inset-0" onClick={onClose} />
 
-                    {/* Header */}
-                    <div className="p-6 pb-2">
+                <div className="relative bg-panda-form w-full max-w-3xl rounded-none sm:rounded-3xl shadow-2xl flex flex-col my-0 sm:my-6 mx-0 sm:mx-4 min-h-screen sm:min-h-0">
+
+                    {/* Header — sticky so back button always visible */}
+                    <div className="p-4 sm:p-6 pb-2 border-b border-gray-100 sticky top-0 bg-panda-form z-10 rounded-t-none sm:rounded-t-3xl">
                         <button onClick={onClose} className="text-gray-400 text-sm flex items-center gap-1 hover:text-gray-600 font-medium transition-colors">
                             &lt; Back to {companyName}
                         </button>
                     </div>
 
                     {/* Scrollable Content */}
-                    <div className="px-8 pb-8 space-y-8 overflow-y-auto custom-scrollbar">
+                    <div className="px-4 sm:px-8 pb-8 space-y-8 overflow-y-auto flex-1">
 
                         <div>
                             <h1 className="text-3xl font-bold text-gray-900 mb-6">Employee Reviews</h1>
@@ -351,7 +354,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                                 <label className="block text-sm font-medium text-gray-500 mb-4">Are you a current or former employee?*</label>
                                 <div className="flex gap-8">
                                     <label className="flex items-center gap-3 cursor-pointer group">
-                                        <div className={`w - 5 h - 5 rounded - full border flex items - center justify - center transition - all ${formData.employmentStatus === 'current' ? 'border-[#059669]' : 'border-gray-300 group-hover:border-gray-400'} `}>
+                                        <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${formData.employmentStatus === 'current' ? 'border-[#059669]' : 'border-gray-300 group-hover:border-gray-400'} `}>
                                             {formData.employmentStatus === 'current' && <div className="w-2.5 h-2.5 bg-[#059669] rounded-full" />}
                                         </div>
                                         <input
@@ -361,10 +364,10 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                                             onChange={() => handleEmploymentStatusChange('current')}
                                             className="hidden"
                                         />
-                                        <span className={`font - medium transition - colors ${formData.employmentStatus === 'current' ? 'text-gray-900' : 'text-gray-500'} `}>Current Employee</span>
+                                        <span className={`font-medium transition-colors ${formData.employmentStatus === 'current' ? 'text-gray-900' : 'text-gray-500'} `}>Current Employee</span>
                                     </label>
                                     <label className="flex items-center gap-3 cursor-pointer group">
-                                        <div className={`w - 5 h - 5 rounded - full border flex items - center justify - center transition - all ${formData.employmentStatus === 'former' ? 'border-[#059669]' : 'border-gray-300 group-hover:border-gray-400'} `}>
+                                        <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${formData.employmentStatus === 'former' ? 'border-[#059669]' : 'border-gray-300 group-hover:border-gray-400'} `}>
                                             {formData.employmentStatus === 'former' && <div className="w-2.5 h-2.5 bg-[#059669] rounded-full" />}
                                         </div>
                                         <input
@@ -374,13 +377,13 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                                             onChange={() => handleEmploymentStatusChange('former')}
                                             className="hidden"
                                         />
-                                        <span className={`font - medium transition - colors ${formData.employmentStatus === 'former' ? 'text-gray-900' : 'text-gray-500'} `}>Former Employee</span>
+                                        <span className={`font-medium transition-colors ${formData.employmentStatus === 'former' ? 'text-gray-900' : 'text-gray-500'} `}>Former Employee</span>
                                     </label>
                                 </div>
                             </div>
 
                             {/* Row: Start Date + End Date (or just Start if current) */}
-                            <div className={`grid grid - cols - 1 ${formData.employmentStatus === 'former' ? 'md:grid-cols-2' : 'md:grid-cols-1'} gap - 6 mb - 6`}>
+                            <div className={`grid grid-cols-1 ${formData.employmentStatus === 'former' ? 'md:grid-cols-2' : 'md:grid-cols-1'} gap-6 mb-6`}>
                                 <div>
                                     <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Start Date*</label>
                                     <div className="relative">
@@ -552,7 +555,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                                 <label className="block text-base font-bold text-gray-900 mb-4">Recommended for People Company work</label>
                                 <div className="flex flex-wrap gap-8">
                                     <label className="flex items-center gap-3 cursor-pointer group">
-                                        <div className={`w - 5 h - 5 rounded - full border flex items - center justify - center transition - all ${formData.recommendation === 'recommended' ? 'border-[#059669]' : 'border-gray-300 group-hover:border-gray-400'} `}>
+                                        <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${formData.recommendation === 'recommended' ? 'border-[#059669]' : 'border-gray-300 group-hover:border-gray-400'} `}>
                                             {formData.recommendation === 'recommended' && <div className="w-2.5 h-2.5 bg-[#059669] rounded-full" />}
                                         </div>
                                         <input
@@ -562,10 +565,10 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                                             onChange={() => setFormData({ ...formData, recommendation: 'recommended' })}
                                             className="hidden"
                                         />
-                                        <span className={`font - medium transition - colors ${formData.recommendation === 'recommended' ? 'text-gray-900' : 'text-gray-500'} `}>Recommended</span>
+                                        <span className={`font-medium transition-colors ${formData.recommendation === 'recommended' ? 'text-gray-900' : 'text-gray-500'} `}>Recommended</span>
                                     </label>
                                     <label className="flex items-center gap-3 cursor-pointer group">
-                                        <div className={`w - 5 h - 5 rounded - full border flex items - center justify - center transition - all ${formData.recommendation === 'neutral' ? 'border-[#059669]' : 'border-gray-300 group-hover:border-gray-400'} `}>
+                                        <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${formData.recommendation === 'neutral' ? 'border-[#059669]' : 'border-gray-300 group-hover:border-gray-400'} `}>
                                             {formData.recommendation === 'neutral' && <div className="w-2.5 h-2.5 bg-[#059669] rounded-full" />}
                                         </div>
                                         <input
@@ -575,10 +578,10 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                                             onChange={() => setFormData({ ...formData, recommendation: 'neutral' })}
                                             className="hidden"
                                         />
-                                        <span className={`font - medium transition - colors ${formData.recommendation === 'neutral' ? 'text-gray-900' : 'text-gray-500'} `}>Neutral</span>
+                                        <span className={`font-medium transition-colors ${formData.recommendation === 'neutral' ? 'text-gray-900' : 'text-gray-500'} `}>Neutral</span>
                                     </label>
                                     <label className="flex items-center gap-3 cursor-pointer group">
-                                        <div className={`w - 5 h - 5 rounded - full border flex items - center justify - center transition - all ${formData.recommendation === 'not_recommended' ? 'border-[#059669]' : 'border-gray-300 group-hover:border-gray-400'} `}>
+                                        <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${formData.recommendation === 'not_recommended' ? 'border-[#059669]' : 'border-gray-300 group-hover:border-gray-400'} `}>
                                             {formData.recommendation === 'not_recommended' && <div className="w-2.5 h-2.5 bg-[#059669] rounded-full" />}
                                         </div>
                                         <input
@@ -588,7 +591,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                                             onChange={() => setFormData({ ...formData, recommendation: 'not_recommended' })}
                                             className="hidden"
                                         />
-                                        <span className={`font - medium transition - colors ${formData.recommendation === 'not_recommended' ? 'text-gray-900' : 'text-gray-500'} `}>Not Recommended</span>
+                                        <span className={`font-medium transition-colors ${formData.recommendation === 'not_recommended' ? 'text-gray-900' : 'text-gray-500'} `}>Not Recommended</span>
                                     </label>
                                 </div>
                             </div>
@@ -652,7 +655,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ isOpen, onClose, companyName, c
                                 <button
                                     onClick={handleSubmit}
                                     disabled={!formData.consent || !formData.jobRoleId || isSubmitting}
-                                    className={`px - 8 py - 3 rounded - lg font - bold transition - all text - sm shadow - lg ${formData.consent && formData.jobRoleId && !isSubmitting
+                                    className={`px-8 py-3 rounded-lg font-bold transition-all text-sm shadow-lg ${formData.consent && formData.jobRoleId && !isSubmitting
                                         ? 'bg-[#059669] text-white hover:bg-[#047857] shadow-green-100'
                                         : 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none'
                                         } `}

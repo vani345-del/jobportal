@@ -157,14 +157,7 @@ function ContactHero() {
 
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
           <a
-            href="#contact-form"
-            className="inline-flex h-[46px] min-w-[170px] items-center justify-center border border-[#111827] bg-white px-8 text-[0.95rem] font-semibold text-[#111827] shadow-[4px_4px_0_#111827] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_#111827]"
-          >
-            Chat With Us
-          </a>
-
-          <a
-            href="#faq"
+            href="/faq-questions"
             className="inline-flex h-[46px] min-w-[170px] items-center justify-center rounded-full bg-[#F8FAFC] px-8 text-[0.95rem] font-medium text-[#4B5563] ring-1 ring-[#E5E7EB] transition-colors hover:bg-white"
           >
             Learn More
@@ -251,13 +244,6 @@ function AssistanceSection() {
             <p className="mt-2 text-[0.98rem] leading-relaxed text-[#667085] max-w-[620px] mx-auto md:mx-0">
               We provide fully accessible 24/7 telephone service with a trained customer service representative.
             </p>
-
-            <a
-              href="#contact-form"
-              className="mt-4 inline-flex h-[44px] min-w-[160px] items-center justify-center border border-[#111827] bg-white px-7 text-[0.95rem] font-semibold text-[#111827] shadow-[4px_4px_0_#111827] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_#111827]"
-            >
-              Chat With Us
-            </a>
           </div>
         </div>
       </div>
@@ -372,9 +358,8 @@ function ContactFormSection() {
               Phone number
             </label>
             <div
-              className={`mt-2 overflow-hidden rounded-md border bg-white ${
-                formErrors.phoneNumber ? 'border-[#F04438]' : 'border-[#D0D5DD]'
-              }`}
+              className={`mt-2 overflow-hidden rounded-md border bg-white ${formErrors.phoneNumber ? 'border-[#F04438]' : 'border-[#D0D5DD]'
+                }`}
             >
               <div className="flex h-11 items-center">
                 <select
@@ -476,9 +461,8 @@ function ContactFormSection() {
               name="message"
               value={formState.message}
               onChange={(event) => updateField('message', event.target.value)}
-              className={`mt-2 min-h-[115px] w-full rounded-md border bg-white px-3 py-3 text-sm text-[#111827] placeholder:text-[#98A2B3] outline-none transition-colors focus:border-[#16A34A] focus:ring-2 focus:ring-[#16A34A]/20 ${
-                formErrors.message ? 'border-[#F04438]' : 'border-[#D0D5DD]'
-              }`}
+              className={`mt-2 min-h-[115px] w-full rounded-md border bg-white px-3 py-3 text-sm text-[#111827] placeholder:text-[#98A2B3] outline-none transition-colors focus:border-[#16A34A] focus:ring-2 focus:ring-[#16A34A]/20 ${formErrors.message ? 'border-[#F04438]' : 'border-[#D0D5DD]'
+                }`}
               placeholder="How can we help you?"
               aria-invalid={Boolean(formErrors.message)}
               required

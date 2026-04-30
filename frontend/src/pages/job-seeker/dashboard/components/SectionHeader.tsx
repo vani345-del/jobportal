@@ -8,16 +8,16 @@ interface SectionHeaderProps {
 }
 
 const viewAllClasses =
-    'text-[#059669] text-sm font-bold flex items-center gap-1 hover:underline';
+    'text-[#059669] text-xs sm:text-sm font-bold flex items-center gap-1 hover:underline whitespace-nowrap shrink-0';
 
 export default function SectionHeader({ title, onViewAll, viewAllHref }: SectionHeaderProps) {
     const chevron = <ChevronRight size={14} />;
 
     return (
-        <div className="flex justify-between items-end mb-3">
-            <h2 className="text-lg md:text-xl font-bold text-gray-900 flex items-center gap-2">
-                {title.startsWith('Panda') && <span className="text-xl">🐼</span>}
-                {title}
+        <div className="flex justify-between items-center gap-2 mb-3">
+            <h2 className="text-base sm:text-lg md:text-xl font-bold text-gray-900 flex items-center gap-2 min-w-0 truncate">
+                {title.startsWith('Panda') && <span className="text-xl shrink-0">🐼</span>}
+                <span className="truncate">{title}</span>
             </h2>
 
             {viewAllHref && (

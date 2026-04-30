@@ -232,7 +232,7 @@ export default function ReferralLandingPage() {
                 Check out how our tailored services can help you succeed in your career.
               </p>
 
-              <div className="hidden lg:block mt-auto max-w-[280px] pb-20">
+              <div className="hidden lg:block mt-auto max-w-[280px] pb-0">
                 <img
                   src={faqPandaImage}
                   alt="Thinking panda"
@@ -242,7 +242,7 @@ export default function ReferralLandingPage() {
               </div>
             </div>
 
-            <div className="lg:w-[60%] flex flex-col gap-3 pb-8 md:pb-12 lg:pb-20 w-full">
+            <div className="lg:w-[60%] flex flex-col gap-3 pb-0 w-full">
               {referralFaqs.map((faq, index) => (
                 <div
                   key={faq.question}
@@ -257,9 +257,8 @@ export default function ReferralLandingPage() {
                       {faq.question}
                     </span>
                     <span
-                      className={`inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#F8FAFC] transition-transform ${
-                        openFaq === index ? 'rotate-180' : ''
-                      }`}
+                      className={`inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#F8FAFC] transition-transform ${openFaq === index ? 'rotate-180' : ''
+                        }`}
                     >
                       <svg
                         className="h-4 w-4 text-[#667085]"
@@ -278,9 +277,8 @@ export default function ReferralLandingPage() {
                   </button>
 
                   <div
-                    className={`grid transition-all duration-300 ease-in-out ${
-                      openFaq === index ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                    }`}
+                    className={`grid transition-all duration-300 ease-in-out ${openFaq === index ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                      }`}
                   >
                     <div className="overflow-hidden">
                       <p className="px-5 pb-5 text-sm sm:text-base leading-relaxed text-[#667085]">
