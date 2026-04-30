@@ -17,6 +17,7 @@ import {
 } from '../../../../store/slices/resume-builder/templatesSlice';
 import { resumeBuilderApi } from '../api/resumeBuilderApi';
 import { useAutoSave } from '../hooks/useAutoSave';
+import UpgradeModal from '../../../../components/modals/UpgradeModal';
 
 /**
  * Available fonts for the resume.
@@ -83,6 +84,7 @@ const EditorControls: React.FC<EditorControlsProps> = ({
     const [finishError, setFinishError] = useState<string | null>(null);
     const [isPreparingDownload, setIsPreparingDownload] = useState<'pdf' | 'docx' | null>(null);
     const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const downloadMenuRef = useRef<HTMLDivElement>(null);
 
     // Close download menu on outside click
@@ -121,7 +123,18 @@ const EditorControls: React.FC<EditorControlsProps> = ({
             const token = await getToken();
             if (!token) throw new Error('Authentication required');
             await resumeBuilderApi.switchTemplate(resumeId, { template_id: newTemplateId }, token);
-            dispatch(setTemplateId(newTemplateId));
+            
+            // Find the new template HTML from templates array
+            const newTemplate = templates.find((t) => Number(t.id) === Number(newTemplateId));
+            
+            // Update Redux state with new template ID and HTML
+            // This will trigger section order update via the Redux action
+            if (newTemplate) {
+                dispatch(setTemplateId({ templateId: newTemplateId, templateHtml: newTemplate.html_code }));
+            } else {
+                // Fallback: just update template ID without HTML
+                dispatch(setTemplateId({ templateId: newTemplateId }));
+            }
         } catch (error) {
             console.error('Failed to switch template:', error);
         } finally {
@@ -202,7 +215,14 @@ const EditorControls: React.FC<EditorControlsProps> = ({
             URL.revokeObjectURL(url);
         } catch (error: any) {
             console.error('Download error:', error);
-            setFinishError(error.response?.data?.message || `Failed to download ${format.toUpperCase()}. Please try again.`);
+            const errorMessage = error.response?.data?.message || `Failed to download ${format.toUpperCase()}. Please try again.`;
+            
+            // Check if it's a limit reached error
+            if (errorMessage.includes('limit') || errorMessage.includes('upgrade') || error.response?.status === 400) {
+                setShowUpgradeModal(true);
+            } else {
+                setFinishError(errorMessage);
+            }
         } finally {
             setIsPreparingDownload(null);
         }
@@ -699,6 +719,14 @@ const EditorControls: React.FC<EditorControlsProps> = ({
                     </div>
                 </div>
             )}
+
+            {/* Upgrade Modal for Download Limits */}
+            <UpgradeModal
+                isOpen={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                message="You've reached your resume download limit. Upgrade to download more resumes!"
+                featureType="resume"
+            />
         </div>
     );
 };

@@ -68,6 +68,16 @@ export class UserConsultation {
   @Column('decimal', { precision: 10, scale: 2 })
   paid_amount: number;
 
+  // Consultation Benefits (added for subscription-consultation integration)
+  @Column({ name: 'is_free_consultation', type: 'boolean', default: false })
+  is_free_consultation: boolean;
+
+  @Column({ name: 'discount_applied', type: 'decimal', precision: 5, scale: 2, default: 0 })
+  discount_applied: number;
+
+  @Column({ name: 'category_id', type: 'bigint', nullable: true })
+  category_id: number | null;
+
   @Column({ length: 20, nullable: true })
   time_zone: string;
 

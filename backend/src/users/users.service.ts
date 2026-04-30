@@ -303,23 +303,57 @@ export class UsersService {
             // Check if user has any subscriptions
             if (!user.subscriptions || user.subscriptions.length === 0) {
                 console.log('User exists but has no subscription. Assigning free plan.');
-                const freePlan = await this.subscriptionRepository.findOne({ where: { name: 'free' } });
+                // ASSIGN FREE PLAN to existing users without subscription (subscription_id = 1)
+                // Use ID instead of name for consistency with new user flow
+                const freePlan = await this.subscriptionRepository.findOne({ 
+                    where: { id: 1 } // Always use Free plan (subscription_id = 1)
+                });
+                
+                if (!freePlan) {
+                    console.error('[Users] CRITICAL: Free plan (id=1) not found in database!');
+                    throw new Error('Free plan not found. Please ensure subscription_id=1 exists in md.subscriptions table.');
+                }
+                
                 if (freePlan) {
-                    const now = new Date();
-                    // Use the plan's duration_days from database
-                    const freeEndDate = new Date(now.getTime() + freePlan.duration_days * 24 * 60 * 60 * 1000);
+                    // TIMESTAMP SYNCHRONIZATION STRATEGY:
+                    // Let database set start_date automatically using CURRENT_TIMESTAMP.
+                    // This ensures perfect sync with cover letter created_on timestamps,
+                    // which also use database CURRENT_TIMESTAMP. If we use JavaScript
+                    // new Date() here, timezone conversions create a temporal mismatch
+                    // where cover letters appear to be created BEFORE the subscription
+                    // started, causing subscription limit checks to fail.
+                    //
+                    // CORRECT: Do not assign start_date (let database default handle it)
+                    // INCORRECT: start_date: new Date() // DO NOT DO THIS
+                    const freeEndDate = new Date(Date.now() + freePlan.duration_days * 24 * 60 * 60 * 1000);
 
                     const userSub = this.userSubscriptionRepository.create({
                         user: user,
                         subscription: freePlan,
-                        start_date: now,
+                        // start_date will be set automatically by database default
                         end_date: freeEndDate,
                         status: SubscriptionStatus.ACTIVE,
-                        trial_active: false,
+                        trial_active: false, // Free plan is not a trial
                         trial_end_date: null,
+                        // Copy limit snapshot from plan
+                        max_resumes_download: freePlan.max_resumes_download,
+                        max_cover_letters_download: freePlan.max_cover_letters_download,
+                        max_jobs_apply: freePlan.max_jobs_apply,
+                        max_jobs_tailor: freePlan.max_jobs_tailor,
+                        max_ats_checks: freePlan.max_ats_checks,
+                        max_job_match: freePlan.max_job_match,
+                        max_resumes_build: freePlan.max_resumes_build,
+                        // Initialize remaining limits (same as max for new subscription)
+                        remaining_resumes_download: freePlan.max_resumes_download,
+                        remaining_cover_letters_download: freePlan.max_cover_letters_download,
+                        remaining_jobs_apply: freePlan.max_jobs_apply,
+                        remaining_jobs_tailor: freePlan.max_jobs_tailor,
+                        remaining_ats_checks: freePlan.max_ats_checks,
+                        remaining_job_match: freePlan.max_job_match,
+                        remaining_resumes_build: freePlan.max_resumes_build,
                     });
-                    await this.userSubscriptionRepository.save(userSub);
-                    console.log(`[Users] Free plan assigned to existing user without subscription. User ID: ${user.id}, duration: ${freePlan.duration_days} days`);
+                    const savedSub = await this.userSubscriptionRepository.save(userSub);
+                    console.log(`[Users] Free plan (id=${freePlan.id}) assigned to existing user without subscription. User ID: ${user.id}, duration: ${freePlan.duration_days} days, start: ${savedSub.start_date.toISOString()}, expires: ${freeEndDate.toISOString()}`);
 
                     // Reload user to include the new subscription
                     user = await this.usersRepository.findOne({

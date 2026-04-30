@@ -472,9 +472,9 @@ export class ReminderSchedulerService {
             us.id as subscription_id,
             us.user_id,
             us.end_date,
-            p.name as plan_name
+            s.name as plan_name
           FROM cp.user_subscriptions us
-          JOIN md.plans p ON p.id = us.plan_id
+          JOIN md.subscriptions s ON s.id = us.subscription_id
           WHERE us.status = 'active'
             AND us.end_date >= $1
             AND us.end_date <= $2

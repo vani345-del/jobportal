@@ -27,6 +27,7 @@ import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guar
 import { EmailNotificationService } from '../../email/email-notification.service';
 import { EmailCustomTags } from '../../email/email-custom-tags';
 import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
+import { CreditTrackingService } from '../../subscriptions/credit-tracking.service';
 
 /**
  * JobOptimizerController
@@ -47,6 +48,7 @@ export class JobOptimizerController {
         private readonly usersService: UsersService,
         private readonly emailNotificationService: EmailNotificationService,
         private readonly subscriptionsService: SubscriptionsService,
+        private readonly creditTrackingService: CreditTrackingService,
         @InjectRepository(AgentAssignment)
         private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
@@ -109,6 +111,24 @@ export class JobOptimizerController {
                     console.error(`[JobOptimizer] Failed to consume job-tailored limit for user ${delegation.userId}: ${consumeResult.message}`);
                     // Note: Resume was already created, so we don't throw error here
                     // This is logged for monitoring purposes
+                } else {
+                    // CREDIT TRACKING: Track job tailor usage
+                    try {
+                        const activeSubs = await this.subscriptionsService.getActiveSubscriptions(delegation.userId);
+                        if (activeSubs.length > 0) {
+                            await this.creditTrackingService.trackCreditUsage({
+                                userId: delegation.userId,
+                                subscriptionId: activeSubs[0].subscription_id,
+                                userSubscriptionId: activeSubs[0].id,
+                                creditType: 'job_tailor',
+                                resumeId: optimizedResume.id,
+                                createdBy: delegation.userId,
+                            });
+                        }
+                    } catch (error) {
+                        // Non-blocking: log error but don't fail the optimization
+                        console.warn(`[JobOptimizer] Failed to track credit usage for user ${delegation.userId}:`, error);
+                    }
                 }
             }
 

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@clerk/clerk-react';
 import axios from 'axios';
 import {
   BriefcaseBusiness,
@@ -52,13 +51,6 @@ interface ConsultantSummary {
   rating?: number;
   feedback?: Array<unknown>;
   services?: ConsultantServiceSummary[];
-}
-
-interface PendingConsultationIntent {
-  type: 'service' | 'consultant';
-  id: number;
-  label: string;
-  path: string;
 }
 
 const fallbackServiceCards: ConsultationService[] = [
@@ -155,7 +147,7 @@ const consultationFaqs = [
   {
     question: 'What happens if I click a profile or service without an account?',
     answer:
-      'You will be prompted to sign in or register first. After authentication, we take you directly to the selected consultant or service.',
+      'You can freely browse all consultant profiles and service details without an account. You only need to sign in when you are ready to book a consultation session.',
   },
   {
     question: 'Are consultation services available globally?',
@@ -171,16 +163,12 @@ const consultationFaqs = [
 
 const ConsultationLandingPage = () => {
   const navigate = useNavigate();
-  const { isSignedIn } = useAuth();
 
   const [services, setServices] = useState<ConsultationService[]>([]);
   const [consultants, setConsultants] = useState<ConsultantSummary[]>([]);
   const [popularServiceIds, setPopularServiceIds] = useState<number[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [dataError, setDataError] = useState('');
-
-  const [authPromptOpen, setAuthPromptOpen] = useState(false);
-  const [pendingIntent, setPendingIntent] = useState<PendingConsultationIntent | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -265,24 +253,9 @@ const ConsultationLandingPage = () => {
     return sorted.slice(0, 4);
   }, [services, popularServiceIds]);
 
-  const handleProtectedNavigation = (intent: PendingConsultationIntent) => {
-    if (isSignedIn) {
-      navigate(intent.path);
-      return;
-    }
-
-    setPendingIntent(intent);
-    setAuthPromptOpen(true);
-  };
-
-  const continueToAuth = (mode: 'login' | 'register') => {
-    if (!pendingIntent) {
-      return;
-    }
-
-    const redirectQuery = encodeURIComponent(pendingIntent.path);
-    setAuthPromptOpen(false);
-    navigate(`/${mode}?redirect=${redirectQuery}`);
+  // Direct navigation without authentication check - pages are now public
+  const handleNavigation = (path: string) => {
+    navigate(path);
   };
 
   return (
@@ -376,14 +349,7 @@ const ConsultationLandingPage = () => {
                     </p>
 
                     <button
-                      onClick={() =>
-                        handleProtectedNavigation({
-                          type: 'service',
-                          id: Number(service.id),
-                          label: service.service,
-                          path: Number(service.id) > 0 ? `/consultation/service/${service.id}` : '/consultation/services',
-                        })
-                      }
+                      onClick={() => navigate(Number(service.id) > 0 ? `/consultation/service/${service.id}` : '/consultation/services')}
                       className="mt-3 w-full rounded-md bg-[#0E9F75] hover:bg-[#0B8A65] text-white text-[11px] font-bold py-2 transition-colors"
                     >
                       View Details
@@ -476,14 +442,7 @@ const ConsultationLandingPage = () => {
                         </p>
                       </div>
                       <button
-                        onClick={() =>
-                          handleProtectedNavigation({
-                            type: 'consultant',
-                            id: Number(consultant.id),
-                            label: consultantName,
-                            path: Number(consultant.id) > 0 ? `/consultation/profile/${consultant.id}` : '/consultation',
-                          })
-                        }
+                        onClick={() => navigate(Number(consultant.id) > 0 ? `/consultation/profile/${consultant.id}` : '/consultation')}
                         className="bg-[#0E9F75] hover:bg-[#0B8A65] text-white text-xs font-bold px-4 py-2.5 rounded-lg transition-colors"
                       >
                         View Profile
@@ -626,45 +585,6 @@ const ConsultationLandingPage = () => {
         description="Check out how our tailored consultation services can help you succeed in your career."
         faqs={consultationFaqs}
       />
-
-      {authPromptOpen && pendingIntent && (
-        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] p-4 flex items-center justify-center" onClick={() => setAuthPromptOpen(false)}>
-          <div
-            className="w-full max-w-[460px] rounded-2xl bg-white shadow-2xl border border-gray-100 p-6"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="w-10 h-10 rounded-full bg-[#E8FBF4] text-[#0E9F75] flex items-center justify-center mb-3">
-              <Sparkles size={18} />
-            </div>
-            <h3 className="text-[24px] leading-tight font-bold text-[#111827]">Continue to unlock this consultation feature</h3>
-            <p className="text-sm text-[#64748B] mt-2 leading-relaxed">
-              You selected {pendingIntent.label}. Please sign in or create an account first. We will open your selected item right after authentication.
-            </p>
-
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <button
-                onClick={() => continueToAuth('login')}
-                className="rounded-xl bg-[#0F1729] text-white text-sm font-semibold py-3 hover:bg-black transition-colors"
-              >
-                Login
-              </button>
-              <button
-                onClick={() => continueToAuth('register')}
-                className="rounded-xl border border-[#D0D5DD] text-[#1F2937] text-sm font-semibold py-3 hover:bg-gray-50 transition-colors"
-              >
-                Register
-              </button>
-            </div>
-
-            <button
-              onClick={() => setAuthPromptOpen(false)}
-              className="mt-3 w-full text-xs font-medium text-[#64748B] hover:text-[#1F2937]"
-            >
-              Maybe later
-            </button>
-          </div>
-        </div>
-      )}
 
       <Footer />
     </div>

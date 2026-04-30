@@ -411,9 +411,9 @@ export class ReminderQueueProcessor {
           us.user_id,
           us.status,
           us.end_date,
-          p.name as plan_name
+          s.name as plan_name
         FROM cp.user_subscriptions us
-        JOIN md.plans p ON p.id = us.plan_id
+        JOIN md.subscriptions s ON s.id = us.subscription_id
         WHERE us.id = $1
         LIMIT 1
       `, [subscriptionId]);

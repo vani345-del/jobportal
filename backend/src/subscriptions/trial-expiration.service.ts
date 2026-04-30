@@ -248,6 +248,180 @@ export class TrialExpirationService {
     }
 
     /**
+     * TASK 3.2: Send "Regular Subscription Expiring Soon" reminders (3 days before)
+     * Runs daily at 11:00 UTC
+     */
+    @Cron(CronExpression.EVERY_DAY_AT_11AM, {
+        name: 'regular-subscription-expiring-soon-reminders',
+        timeZone: 'UTC',
+    })
+    async sendRegularSubscriptionExpiringReminders() {
+        this.logger.log('[RegularExpiringReminder] Starting regular subscription expiring soon reminder check at 11:00 UTC');
+
+        try {
+            const now = new Date();
+            const threeDaysFromNow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+            const fourDaysFromNow = new Date(now.getTime() + 4 * 24 * 60 * 60 * 1000);
+
+            // Find regular subscriptions expiring in 3 days (between 3 and 4 days from now)
+            const expiringRegularSubscriptions = await this.userSubscriptionRepo
+                .createQueryBuilder('us')
+                .leftJoinAndSelect('us.subscription', 'subscription')
+                .where('us.trial_active = :trialActive', { trialActive: false })
+                .andWhere('us.is_addon = :isAddon', { isAddon: false })
+                .andWhere('us.status = :status', { status: SubscriptionStatus.ACTIVE })
+                .andWhere('us.end_date >= :threeDays', { threeDays: threeDaysFromNow })
+                .andWhere('us.end_date < :fourDays', { fourDays: fourDaysFromNow })
+                .getMany();
+
+            this.logger.log(`[RegularExpiringReminder] Found ${expiringRegularSubscriptions.length} regular subscription(s) expiring in 3 days`);
+
+            for (const subscription of expiringRegularSubscriptions) {
+                try {
+                    const endDate = subscription.end_date ? new Date(subscription.end_date) : new Date();
+                    const daysRemaining = Math.ceil(
+                        (endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
+                    );
+
+                    await this.emailNotificationService.sendToUserByTag({
+                        userId: subscription.user_id,
+                        customTag: EmailCustomTags.STUDENT_PLAN_EXPIRY_3D,
+                        role: 'STUDENT',
+                        variables: {
+                            plan_name: subscription.subscription.name,
+                            expiration_date: endDate.toDateString(),
+                            days_remaining: daysRemaining,
+                        },
+                        eventName: 'regular_subscription_expiring_soon',
+                        entityId: `${subscription.id}`,
+                        featureFlagKey: 'EMAIL_FEATURE_SUBSCRIPTIONS_ENABLED',
+                    });
+
+                    this.logger.log(`[RegularExpiringReminder] Sent expiring soon reminder to user ${subscription.user_id} for plan ${subscription.subscription.name}`);
+                } catch (error) {
+                    this.logger.error(
+                        `[RegularExpiringReminder] Failed to send expiring reminder to user ${subscription.user_id}`,
+                        error instanceof Error ? error.stack : String(error)
+                    );
+                }
+            }
+
+            this.logger.log(`[RegularExpiringReminder] Expiring soon reminders complete. Sent ${expiringRegularSubscriptions.length} emails.`);
+        } catch (error) {
+            this.logger.error(
+                '[RegularExpiringReminder] Critical error in regular subscription expiring reminders job',
+                error instanceof Error ? error.stack : String(error)
+            );
+        }
+    }
+
+    /**
+     * TASK 3.1: Handle regular subscription expiration
+     * Runs daily at 02:00 UTC to check for expired regular subscriptions
+     */
+    @Cron(CronExpression.EVERY_DAY_AT_2AM, {
+        name: 'regular-subscription-expiration-check',
+        timeZone: 'UTC',
+    })
+    async handleRegularSubscriptionExpiration() {
+        this.logger.log('[RegularExpiration] Starting daily regular subscription expiration check at 02:00 UTC');
+
+        try {
+            const now = new Date();
+            
+            // TASK 3.1: Query all regular subscriptions where trial_active=false AND is_addon=false AND status='active' AND end_date <= now
+            const expiredRegularSubscriptions = await this.userSubscriptionRepo
+                .createQueryBuilder('us')
+                .leftJoinAndSelect('us.subscription', 'subscription')
+                .where('us.trial_active = :trialActive', { trialActive: false })
+                .andWhere('us.is_addon = :isAddon', { isAddon: false })
+                .andWhere('us.status = :status', { status: SubscriptionStatus.ACTIVE })
+                .andWhere('us.end_date <= :now', { now })
+                .getMany();
+
+            this.logger.log(`[RegularExpiration] Found ${expiredRegularSubscriptions.length} expired regular subscription(s) to process`);
+
+            if (expiredRegularSubscriptions.length === 0) {
+                this.logger.log('[RegularExpiration] No expired regular subscriptions found. Job complete.');
+                return;
+            }
+
+            // TASK 3.1: Process in batches of 100 to avoid memory issues
+            const BATCH_SIZE = 100;
+            let processedCount = 0;
+            let successCount = 0;
+            let failureCount = 0;
+
+            for (let i = 0; i < expiredRegularSubscriptions.length; i += BATCH_SIZE) {
+                const batch = expiredRegularSubscriptions.slice(i, i + BATCH_SIZE);
+                this.logger.log(`[RegularExpiration] Processing batch ${Math.floor(i / BATCH_SIZE) + 1}: ${batch.length} subscriptions`);
+
+                // TASK 3.1: For each expired subscription, set status='expired' and send expiration email
+                for (const subscription of batch) {
+                    try {
+                        this.logger.log(`[RegularExpiration] Processing regular subscription for user ${subscription.user_id}, subscription ${subscription.id}`);
+                        
+                        // Set status to expired
+                        subscription.status = SubscriptionStatus.EXPIRED;
+                        await this.userSubscriptionRepo.save(subscription);
+                        
+                        // Send expiration email using STUDENT_PLAN_EXPIRED tag
+                        try {
+                            const endDate = subscription.end_date ? new Date(subscription.end_date) : new Date();
+                            await this.emailNotificationService.sendToUserByTag({
+                                userId: subscription.user_id,
+                                customTag: EmailCustomTags.STUDENT_PLAN_EXPIRED,
+                                role: 'STUDENT',
+                                variables: {
+                                    plan_name: subscription.subscription.name,
+                                    expiration_date: endDate.toDateString(),
+                                },
+                                eventName: 'regular_subscription_expired',
+                                entityId: `${subscription.id}`,
+                                featureFlagKey: 'EMAIL_FEATURE_SUBSCRIPTIONS_ENABLED',
+                            });
+                            this.logger.log(`[RegularExpiration] Sent expiration email to user ${subscription.user_id}`);
+                        } catch (emailError) {
+                            // TASK 3.1: Log email failures as warnings (non-blocking)
+                            this.logger.warn(
+                                `[RegularExpiration] Failed to send expiration email to user ${subscription.user_id}`,
+                                emailError instanceof Error ? emailError.message : String(emailError)
+                            );
+                        }
+                        
+                        successCount++;
+                        processedCount++;
+                    } catch (error) {
+                        // TASK 3.1: Continue processing remaining subscriptions on individual failures
+                        this.logger.error(
+                            `[RegularExpiration] Failed to process regular subscription for user ${subscription.user_id}, subscription ${subscription.id}`,
+                            error instanceof Error ? error.stack : String(error)
+                        );
+                        failureCount++;
+                        processedCount++;
+                    }
+                }
+
+                // TASK 3.1: Add 1-second delay between batches
+                if (i + BATCH_SIZE < expiredRegularSubscriptions.length) {
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                }
+            }
+
+            // TASK 3.1: Comprehensive logging for monitoring
+            this.logger.log(
+                `[RegularExpiration] Job complete. Processed: ${processedCount}, Success: ${successCount}, Failed: ${failureCount}`
+            );
+        } catch (error) {
+            // TASK 3.1: Wrap entire cron job in try-catch with critical error logging
+            this.logger.error(
+                '[RegularExpiration] Critical error in regular subscription expiration job',
+                error instanceof Error ? error.stack : String(error)
+            );
+        }
+    }
+
+    /**
      * TASK 13.1-13.3: Handle add-on expiration
      * Runs daily at 01:00 UTC to check for expired add-ons
      */

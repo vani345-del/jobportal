@@ -253,67 +253,64 @@ export const TemplateSelection: React.FC = () => {
         if (!templateId || isCreating) return;
 
         setIsCreating(true);
+        
+        // Proceed with resume creation - backend will check limits and track usage
         try {
             const token = await getToken();
             if (token) {
+                console.log('[TemplateSelection] Creating resume with template:', templateId);
                 const result = await dispatch(
                     createResume({ dto: { template_id: templateId }, token })
                 ).unwrap();
+                console.log('[TemplateSelection] Resume created successfully:', result.id);
                 navigate(`/resume-builder/editor/${result.id}`);
             }
         } catch (err: any) {
-            console.error('Failed to create resume:', err);
+            console.error('[TemplateSelection] Failed to create resume:', err);
 
             // Extract error message - err is the payload from rejectWithValue
             const errorMessage = typeof err === 'string'
                 ? err
                 : err?.message || 'Failed to create resume. Please try again.';
 
-            // Check if it's a limit error (daily, weekly, or plan period)
-            const isLimitError = errorMessage.toLowerCase().includes('limit') && 
+            // Check if it's a limit error
+            const isLimitError = errorMessage.toLowerCase().includes('limit') || 
+                                 errorMessage.toLowerCase().includes('upgrade') ||
                                  errorMessage.toLowerCase().includes('reached');
 
             if (isLimitError) {
-                // Parse the error message to extract limit info
-                // Format: "Daily limit of X reached for resume. Please upgrade your plan."
-                const limitMatch = errorMessage.match(/limit of (\d+) reached/i);
-                const max = limitMatch ? parseInt(limitMatch[1]) : 1;
-
-                // Fetch current usage stats
+                // Fetch current usage stats for the modal
                 const token = await getToken();
                 if (token) {
                     try {
-                        const response = await resumeBuilderApi.canCreateResume(token);
-                        if (response.data.success && response.data.data) {
-                            const { usage } = response.data.data;
-                            setSubscriptionData({
-                                canCreate: false,
-                                message: errorMessage,
-                                current: usage?.current || max,
-                                max: usage?.max || max,
-                                planName: usage?.planName || 'free',
-                                usageStats: null, // Legacy format
-                            });
-                            setShowUpgradeModal(true);
-                        } else {
-                            // Fallback if API call fails
-                            setSubscriptionData({
-                                canCreate: false,
-                                message: errorMessage,
-                                current: max,
-                                max: max,
-                                planName: 'free',
-                                usageStats: null,
-                            });
-                            setShowUpgradeModal(true);
+                        const usageResponse = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/subscriptions/usage`, {
+                            headers: {
+                                'Authorization': `Bearer ${token}`,
+                                'Content-Type': 'application/json',
+                            },
+                        });
+
+                        let usageStats = null;
+                        if (usageResponse.ok) {
+                            usageStats = await usageResponse.json();
                         }
+
+                        setSubscriptionData({
+                            canCreate: false,
+                            message: errorMessage,
+                            current: usageStats?.resumesBuild?.current || 0,
+                            max: usageStats?.resumesBuild?.max || 1,
+                            planName: usageStats?.planName || 'free',
+                            usageStats: usageStats,
+                        });
+                        setShowUpgradeModal(true);
                     } catch (apiError) {
                         // Fallback if API call fails
                         setSubscriptionData({
                             canCreate: false,
                             message: errorMessage,
-                            current: max,
-                            max: max,
+                            current: 0,
+                            max: 1,
                             planName: 'free',
                             usageStats: null,
                         });

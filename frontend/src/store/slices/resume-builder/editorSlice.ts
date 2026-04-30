@@ -1,4 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { extractSectionOrderFromTemplate } from '../../../pages/job-seeker/resume-builder/utils/templateParser';
 
 // Types
 export interface PersonalInfo {
@@ -84,6 +85,7 @@ export interface ResumeContent {
 interface EditorState {
     resumeId: number | null;
     templateId: number | null;
+    templateHtml: string | null;
     fileName: string;
     content: ResumeContent;
     previewContent: ResumeContent | null;
@@ -123,6 +125,7 @@ const initialContent: ResumeContent = {
 const initialState: EditorState = {
     resumeId: null,
     templateId: null,
+    templateHtml: null,
     fileName: '',
     content: initialContent,
     previewContent: null,
@@ -145,13 +148,26 @@ const editorSlice = createSlice({
     reducers: {
         loadResume: (
             state,
-            action: PayloadAction<{ resumeId: number; templateId: number; content: ResumeContent; fileName?: string }>
+            action: PayloadAction<{ 
+                resumeId: number; 
+                templateId: number; 
+                content: ResumeContent; 
+                fileName?: string;
+                templateHtml?: string;
+            }>
         ) => {
             state.resumeId = action.payload.resumeId;
             state.templateId = action.payload.templateId;
             state.fileName = action.payload.fileName || '';
             state.content = action.payload.content;
             state.previewContent = action.payload.content;
+            
+            // Parse template HTML to set section order if provided
+            if (action.payload.templateHtml) {
+                state.templateHtml = action.payload.templateHtml;
+                state.sectionOrder = extractSectionOrderFromTemplate(action.payload.templateHtml);
+            }
+            
             state.hasUnsavedChanges = false;
             state.downloadBlocked = false;
             state.lastSaved = Date.now();
@@ -347,8 +363,21 @@ const editorSlice = createSlice({
             state.hasUnsavedChanges = true;
             state.downloadBlocked = true;
         },
-        setTemplateId: (state, action: PayloadAction<number>) => {
-            state.templateId = action.payload;
+        setTemplateId: (state, action: PayloadAction<{ templateId: number; templateHtml?: string }>) => {
+            state.templateId = action.payload.templateId;
+            
+            // Parse template HTML to update section order if provided
+            if (action.payload.templateHtml) {
+                state.templateHtml = action.payload.templateHtml;
+                state.sectionOrder = extractSectionOrderFromTemplate(action.payload.templateHtml);
+            }
+            
+            state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
+        },
+        setTemplateHtml: (state, action: PayloadAction<string>) => {
+            state.templateHtml = action.payload;
+            state.sectionOrder = extractSectionOrderFromTemplate(action.payload);
             state.hasUnsavedChanges = true;
             state.downloadBlocked = true;
         },
@@ -430,6 +459,7 @@ export const {
     showSection,
     setSectionOrder,
     setTemplateId,
+    setTemplateHtml,
     setFileName,
     setSelectedFont,
     setCompleteness,
@@ -446,6 +476,7 @@ export const {
 // Selectors
 export const selectResumeId = (state: { resumeEditor: EditorState }) => state.resumeEditor.resumeId;
 export const selectTemplateId = (state: { resumeEditor: EditorState }) => state.resumeEditor.templateId;
+export const selectTemplateHtml = (state: { resumeEditor: EditorState }) => state.resumeEditor.templateHtml;
 export const selectResumeFileName = (state: { resumeEditor: EditorState }) => state.resumeEditor.fileName;
 export const selectResumeContent = (state: { resumeEditor: EditorState }) => state.resumeEditor.content;
 export const selectPersonalInfo = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.personal_info;

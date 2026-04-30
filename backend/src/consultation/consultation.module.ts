@@ -1,7 +1,8 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConsultationController } from './consultation.controller';
 import { ConsultationService } from './consultation.service';
+import { ConsultationBenefitService } from './consultation-benefit.service';
 import { StripeConnectService } from './stripe-connect.service';
 import { GoogleCalendarModule } from '../google-calendar/google-calendar.module';
 import { ServiceCategory } from './entities/service-category.entity';
@@ -15,10 +16,13 @@ import { RefundRequest } from './entities/refund-request.entity';
 import { WithdrawalRequest } from './entities/withdrawal-request.entity';
 import { Transaction } from '../billing/entities/transaction.entity';
 import { User } from '../users/entities/user.entity';
+import { UserSubscription } from '../users/entities/user-subscription.entity';
+import { Subscription } from '../users/entities/subscription.entity';
 import { UsersModule } from '../users/users.module';
 import { ConfigKey } from '../config/entities/config-key.entity';
 import { NotificationModule } from '../notifications/notification.module';
 import { EmailModule } from '../email/email.module';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 
 @Module({
   imports: [
@@ -34,14 +38,18 @@ import { EmailModule } from '../email/email.module';
       WithdrawalRequest,
       Transaction,
       User,
+      UserSubscription,
+      Subscription,
       ConfigKey,
     ]),
     UsersModule,
     GoogleCalendarModule,
     NotificationModule,
     EmailModule,
+    forwardRef(() => SubscriptionsModule),
   ],
   controllers: [ConsultationController],
-  providers: [ConsultationService, StripeConnectService],
+  providers: [ConsultationService, ConsultationBenefitService, StripeConnectService],
+  exports: [ConsultationBenefitService],
 })
 export class ConsultationModule {}

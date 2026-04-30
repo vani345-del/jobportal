@@ -123,7 +123,65 @@ export class DownloadService {
                 return table;
             };
 
-            // Header: keep name/left content and right contact content in a stable two-column table.
+            // Ã¢â€â‚¬Ã¢â€â‚¬ Centered header (our templates 165/166/167) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+            // The header has: h1 (name), .headline (job title), .contact (contact row)
+            // DOCX doesn't support text-align:center on block elements reliably.
+            // Convert to a single-column table with center-aligned cells.
+            Array.from(document.querySelectorAll('.header, .resume-header')).forEach((header: any) => {
+                // Skip if already has a two-column layout (header-left / header-right)
+                if (header.querySelector('.header-left') || header.querySelector('.header-right')) return;
+                if (header.querySelector('table.cp-docx-centered-header')) return;
+
+                // Apply center alignment directly to all child elements
+                Array.from(header.children).forEach((child: any) => {
+                    child.style.textAlign = 'center';
+                    child.style.display = 'block';
+                    child.style.width = '100%';
+                    // For the contact row (flex), convert to inline text
+                    if (child.classList.contains('contact') || child.classList.contains('contact-info')) {
+                        child.style.display = 'block';
+                        child.style.textAlign = 'center';
+                        // Convert flex children to inline spans separated by pipes
+                        const spans = Array.from(child.querySelectorAll('span'));
+                        if (spans.length > 0) {
+                            spans.forEach((span: any) => {
+                                span.style.display = 'inline';
+                            });
+                        }
+                    }
+                });
+
+                // Wrap the entire header in a centered table for DOCX compatibility
+                const table = document.createElement('table');
+                table.className = 'cp-docx-centered-header';
+                table.setAttribute('role', 'presentation');
+                table.setAttribute('border', '0');
+                table.setAttribute('cellpadding', '0');
+                table.setAttribute('cellspacing', '0');
+                table.style.width = '100%';
+                table.style.borderCollapse = 'collapse';
+                table.style.margin = '0 0 6px 0';
+
+                const tbody = document.createElement('tbody');
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.style.textAlign = 'center';
+                td.style.width = '100%';
+                td.style.padding = '0';
+                td.style.border = 'none';
+
+                // Move all header children into the td
+                while (header.firstChild) {
+                    td.appendChild(header.firstChild);
+                }
+
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+                table.appendChild(tbody);
+                header.appendChild(table);
+            });
+
+            // Ã¢â€â‚¬Ã¢â€â‚¬ Two-column header (old templates with header-left / header-right) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
             Array.from(document.querySelectorAll('.header, .resume-header, .header-content')).forEach((header: any) => {
                 if (header.querySelector('table.cp-docx-header-table')) return;
 
@@ -138,6 +196,7 @@ export class DownloadService {
                 header.insertBefore(table, header.firstChild);
             });
 
+            // Ã¢â€â‚¬Ã¢â€â‚¬ Experience / Education / Project rows Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
             const rowConfigs: Array<{ itemClass: string; leftClass: string; rightClass: string; rightFallbackClass?: string }> = [
                 { itemClass: 'experience-item', leftClass: 'experience-header', rightClass: 'experience-dates' },
                 { itemClass: 'education-item', leftClass: 'education-header', rightClass: 'education-dates' },
@@ -166,6 +225,59 @@ export class DownloadService {
                 });
             });
 
+            // -- Section borders for DOCX -----------------------------------------
+            // html-to-docx does not reliably render CSS border-bottom on <section> or <h2>
+            // elements. We inject explicit <div> separators instead.
+            //
+            // Two patterns are detected:
+            //   1. section { border-bottom } — template 166 style: inject rule at END of section.
+            //   2. h2 { border-bottom }      — templates 165/167 style: inject rule AFTER h2 (section start).
+            const styleBlocks = Array.from(document.querySelectorAll('style'));
+            const templateCss = styleBlocks.map((s: any) => s.textContent || '').join(' ');
+            const hasSectionBorder = /section[^{]*\{[^}]*border-bottom/i.test(templateCss);
+            const hasH2Border = /\bh2\b[^{]*\{[^}]*border-bottom/i.test(templateCss);
+
+            if (hasSectionBorder) {
+                // Template 166 style: bottom border on each section
+                Array.from(document.querySelectorAll('section[data-section]')).forEach((section: any) => {
+                    if (section.querySelector('.cp-docx-section-rule')) return;
+
+                    const hr = document.createElement('div');
+                    hr.className = 'cp-docx-section-rule';
+                    hr.style.borderBottom = '1px solid #333';
+                    hr.style.marginTop = '4px';
+                    hr.style.marginBottom = '0';
+                    hr.style.height = '0';
+                    hr.style.lineHeight = '0';
+                    hr.style.fontSize = '0';
+                    hr.innerHTML = '&nbsp;';
+
+                    // Append at END of section = bottom separator between sections
+                    section.appendChild(hr);
+                });
+            } else if (hasH2Border) {
+                // Templates 165/167 style: border under each section heading (h2)
+                // Inject rule immediately AFTER each h2 so it appears as an underline
+                Array.from(document.querySelectorAll('section[data-section] h2')).forEach((h2: any) => {
+                    if (h2.nextSibling && (h2.nextSibling as HTMLElement).classList?.contains('cp-docx-section-rule')) return;
+
+                    const hr = document.createElement('div');
+                    hr.className = 'cp-docx-section-rule';
+                    hr.style.borderBottom = '1px solid #333';
+                    hr.style.marginTop = '2px';
+                    hr.style.marginBottom = '4px';
+                    hr.style.height = '0';
+                    hr.style.lineHeight = '0';
+                    hr.style.fontSize = '0';
+                    hr.innerHTML = '&nbsp;';
+
+                    // Insert immediately after h2 = underline for section heading
+                    if (h2.parentNode) {
+                        h2.parentNode.insertBefore(hr, h2.nextSibling);
+                    }
+                });
+            }
+
             if (hasFullDoc) {
                 return dom.serialize();
             }
@@ -190,602 +302,158 @@ export class DownloadService {
             ? `@import url('${fontConfig.importUrl}');`
             : '';
 
-        const docxLayoutCss = isDocx
-            ? `
-            /* DOCX fallback rules: Word conversion is more reliable with floats than flex. */
-            .experience-item,
-            .education-item,
-            .project-item,
-            .certification-item,
-            .publication-item {
-                margin-bottom: 10px !important;
-            }
-
-            .experience-header,
-            .education-header,
-            .project-header,
-            .certification-header,
-            .publication-header {
-                display: block !important;
-            }
-
-            .experience-header strong,
-            .education-header strong,
-            .project-header strong,
-            .certification-header strong,
-            .publication-header strong {
-                font-size: 11.5pt !important;
-                line-height: 1.3 !important;
-                font-weight: 700 !important;
-            }
-
-            .experience-item > .experience-header,
-            .education-item > .education-header {
-                float: left;
-                width: 68%;
-                display: block !important;
-            }
-
-            .experience-item .company,
-            .education-item .field {
-                margin-left: 6px !important;
-            }
-
-            .experience-item > .experience-dates,
-            .education-item > .education-dates {
-                float: right;
-                width: 32%;
-                text-align: right;
-                white-space: nowrap;
-                margin-top: 0 !important;
-                margin-bottom: 1px !important;
-                line-height: 1.2 !important;
-            }
-
-            .experience-item > .experience-description,
-            .education-item > .education-description {
-                clear: both;
-                margin-top: 2px !important;
-            }
-
-            .experience-item::after,
-            .education-item::after {
-                content: '';
-                display: block;
-                clear: both;
-            }
-
-            .experience-description p,
-            .education-description p,
-            .project-description p,
-            .publication-description p {
-                margin-top: 1px !important;
-                margin-bottom: 1px !important;
-                line-height: 1.3 !important;
-            }
-
-            .experience-dates,
-            .education-dates,
-            .project-dates,
-            .certification-dates,
-            .publication-date,
-            .publication-publisher,
-            .institution,
-            .company,
-            .field,
-            .project-link,
-            .credential-id,
-            .credential-link,
-            .publication-link,
-            .skill-name,
-            .skill-category-inline {
-                font-size: 11pt !important;
-                font-weight: 400 !important;
-            }
-
-            /* Certification details must match other section body text (not bold). */
-            .certification-item,
-            .certification-item * {
-                font-weight: 400 !important;
-            }
-
-            .certification-header strong {
-                font-size: 11.5pt !important;
-                font-weight: 700 !important;
-            }
-
-            .description-list {
-                margin-top: 1px !important;
-                margin-bottom: 2px !important;
-                padding-left: 16px !important;
-            }
-
-            .description-list li {
-                margin-bottom: 0 !important;
-                line-height: 1.25 !important;
-            }
-
-            /* Keep template two-column header layouts stable in DOCX (Word has weaker flex support). */
-            .header,
-            .resume-header,
-            .header-content {
-                display: block !important;
-                width: 100% !important;
-                overflow: hidden !important;
-            }
-
-            .header-left {
-                display: block !important;
-                float: left !important;
-                width: 62% !important;
-                box-sizing: border-box !important;
-            }
-
-            .header-right {
-                display: block !important;
-                float: right !important;
-                width: 38% !important;
-                box-sizing: border-box !important;
-                text-align: right !important;
-                white-space: normal !important;
-            }
-
-            .header::after,
-            .resume-header::after,
-            .header-content::after {
-                content: '';
-                display: block;
-                clear: both;
-            }
-
-            .header-right .contact,
-            .header-right .contact-info,
-            .header-right .contact-details {
-                display: block !important;
-                width: 100% !important;
-                text-align: right !important;
-            }
-
-            /* Normalize contact blocks that were designed with flex so DOCX keeps predictable inline text flow. */
-            .contact,
-            .contact-info,
-            .contact-details,
-            [class*="contact"] {
-                display: block !important;
-                width: 100% !important;
-                white-space: normal !important;
-            }
-
-            .contact span,
-            .contact-info span,
-            .contact-details span,
-            [class*="contact"] span {
-                display: inline !important;
-                float: none !important;
-            }
-
-            .contact .separator,
-            .contact-info .separator,
-            .contact-details .separator,
-            [class*="contact"] .separator {
-                display: inline !important;
-                margin-left: 4px !important;
-                margin-right: 4px !important;
-            }
-
-            .cp-docx-header-table,
-            .cp-docx-row-table {
-                width: 100% !important;
-                border-collapse: collapse !important;
-                table-layout: fixed !important;
-                margin: 0 !important;
-                padding: 0 !important;
-                border: none !important;
-                outline: none !important;
-                background: transparent !important;
-            }
-
-            .cp-docx-header-table tbody,
-            .cp-docx-header-table tr,
-            .cp-docx-row-table tbody,
-            .cp-docx-row-table tr {
-                border: none !important;
-                outline: none !important;
-                background: transparent !important;
-            }
-
-            .cp-docx-header-table td,
-            .cp-docx-row-table td {
-                border: none !important;
-                outline: none !important;
-                padding: 0 !important;
-                vertical-align: top !important;
-                background: transparent !important;
-            }
-
-            .cp-docx-header-table td:last-child,
-            .cp-docx-row-table td:last-child {
-                text-align: right !important;
-            }
-
-            .cp-docx-header-table .cp-docx-header-table__left {
-                width: auto !important;
-            }
-
-            .cp-docx-header-table .cp-docx-header-table__right {
-                white-space: normal !important;
-                word-break: break-word !important;
-            }
-
-            .cp-docx-row-table .cp-docx-row-table__right {
-                white-space: nowrap !important;
-            }
-
-            .cp-docx-header-table .header-left,
-            .cp-docx-header-table .header-right,
-            .cp-docx-row-table .experience-header,
-            .cp-docx-row-table .education-header,
-            .cp-docx-row-table .project-header,
-            .cp-docx-row-table .certification-header,
-            .cp-docx-row-table .publication-header,
-            .cp-docx-row-table .experience-dates,
-            .cp-docx-row-table .education-dates,
-            .cp-docx-row-table .project-dates,
-            .cp-docx-row-table .certification-dates,
-            .cp-docx-row-table .publication-date,
-            .cp-docx-row-table .publication-publisher {
-                float: none !important;
-                width: auto !important;
-                margin: 0 !important;
-                clear: none !important;
-            }
-
-            /* Fix summary text spacing so words don't look stretched compared to other sections. */
-            .summary,
-            .resume-summary-text,
-            [data-section="summary"] p,
-            [data-section="summary"] li,
-            [class*="summary"] p,
-            [class*="profile"] p,
-            [class*="about"] p {
-                word-spacing: normal !important;
-                letter-spacing: normal !important;
-                text-align: left !important;
-                line-height: 1.5 !important;
-            }
-            `
-            : '';
-
-        const pageCSS = `
+        const pdfOnlyCss = !isDocx ? `
             ${fontImport}
-            @page {
-                size: A4;
-                margin: 10mm;
+            @page { size: A4; margin: 10mm; }
+            * { box-sizing: border-box; }
+            html, body { margin: 0 !important; padding: 0 !important; width: 100%; }
+            html, body, body * { font-family: ${fontFamily}; }
+            section, [data-section] { margin-top: 6px !important; margin-bottom: 0 !important; padding-bottom: 6px !important; }
+            h2, h3 { margin-top: 0 !important; margin-bottom: 3px !important; padding-bottom: 2px !important; }
+            .experience-header strong, .education-header strong,
+            .project-header strong, .certification-header strong { font-size: 13px !important; }
+            .experience-item, .education-item, .project-item,
+            .certification-item, .publication-item { margin-bottom: 6px !important; }
+            .experience-description, .education-description,
+            .project-description, .publication-description { margin-top: 2px !important; }
+            .experience-description p, .education-description p,
+            .project-description p { margin: 0 !important; }
+            ul, ol { margin: 1px 0 !important; }
+            li { margin-bottom: 1px !important; }
+            .experience-item, .education-item, .project-item,
+            .certification-item, .publication-item, .skill-category-group {
+                break-inside: avoid; page-break-inside: avoid;
             }
-            :root {
-                --cp-export-base-font-size: 11pt;
-                --cp-export-main-headline-font-size: 20pt;
-                --cp-export-section-heading-font-size: 13pt;
-                --cp-export-item-heading-font-size: 11.5pt;
-            }
-            * {
-                box-sizing: border-box;
-            }
-            html, body {
-                margin: 0;
-                padding: 0;
-                font-family: ${fontFamily};
-                font-size: var(--cp-export-base-font-size);
-                line-height: 1.4;
-                color: #1f2937;
-            }
-            body {
-                padding: 0;
-                width: 100%;
-            }
-            h1,
-            .full-name,
-            .full_name,
-            .resume-name,
-            .candidate-name,
-            [class*="full-name"],
-            [class*="resume-name"],
-            [class*="candidate-name"] {
-                font-size: var(--cp-export-main-headline-font-size) !important;
-                line-height: 1.15 !important;
-                font-weight: 700 !important;
-                margin-top: 0 !important;
-                margin-bottom: 4px !important;
-            }
-            section > h2,
-            section > h3,
-            [data-section] > h2,
-            [data-section] > h3,
-            .section-title,
-            .section-heading {
-                font-size: var(--cp-export-section-heading-font-size) !important;
-                line-height: 1.3 !important;
-                font-weight: 700 !important;
-            }
-            h1, h2, h3, h4 {
-                margin-top: 6px;
-                margin-bottom: 3px;
-            }
-            p {
-                margin-top: 4px;
-                margin-bottom: 4px;
-                line-height: 1.4;
-            }
-            /* Keep personal/contact lines compact so header does not consume extra page height. */
-            .contact,
-            .contact-info,
-            .contact-details,
-            .personal-info,
-            .personal_info,
-            .header-left,
-            .header-right,
-            [class*="contact"],
-            [class*="personal-info"],
-            [class*="personal_info"] {
-                line-height: 1.2 !important;
-            }
-            .contact p,
-            .contact-info p,
-            .contact-details p,
-            .personal-info p,
-            .personal_info p,
-            .header-left p,
-            .header-right p,
-            [class*="contact"] p,
-            [class*="personal-info"] p,
-            [class*="personal_info"] p {
-                margin-top: 0 !important;
-                margin-bottom: 1px !important;
-                line-height: 1.2 !important;
-            }
-            table {
-                border-collapse: collapse;
-            }
-            td, th {
-                padding: 2px 4px;
-            }
-            .header, .resume-header, [class*="header"] {
-                padding-top: 4px !important;
-                margin-top: 0 !important;
-            }
-            img {
-                max-height: 40px;
-                max-width: 120px;
-            }
-            .content, .body, .resume-body, [class*="body"], [class*="content"] {
-                padding: 8px 0 !important;
-            }
-            ul, ol {
-                margin: 3px 0;
-                padding-left: 20px;
-            }
-            li {
-                margin-bottom: 1px;
-            }
-
-            /* Keep content aligned and reduce awkward page breaks in downloads */
-            .experience-item,
-            .education-item,
-            .project-item,
-            .certification-item,
-            .publication-item,
-            .skill-category-group,
-            .description-list,
-            table,
-            tr,
-            td,
-            th {
-                break-inside: avoid;
-                page-break-inside: avoid;
-            }
-
-            h1, h2, h3, h4 {
-                break-after: avoid-page;
-                page-break-after: avoid;
-            }
-
-            h1 + *,
-            h2 + *,
-            h3 + *,
-            h4 + * {
-                break-before: avoid-page;
-                page-break-before: avoid;
-            }
-
-            p {
-                orphans: 3;
-                widows: 3;
-            }
-
-            /* Let long lists flow naturally while keeping each bullet item intact. */
-            ul,
-            ol,
-            .description-list {
-                break-inside: auto;
-                page-break-inside: auto;
-            }
-
-            li {
-                break-inside: avoid-page;
-                page-break-inside: avoid;
-                orphans: 1;
-                widows: 1;
-            }
-
+            h1, h2, h3, h4 { break-after: avoid-page; page-break-after: avoid; }
+            h2 + *, h3 + * { break-before: avoid-page; page-break-before: avoid; }
+            ul, ol, .description-list { break-inside: auto; page-break-inside: auto; }
+            li { break-inside: avoid-page; page-break-inside: avoid; orphans: 1; widows: 1; }
+            p { orphans: 3; widows: 3; }
             @media print {
-                html, body {
-                    margin: 0 !important;
-                    padding: 0 !important;
+                html, body { margin: 0 !important; padding: 0 !important; }
+                .force-page-break-before { break-before: page; page-break-before: always; }
+                .experience-item, .education-item, .project-item,
+                .certification-item, .publication-item, .skill-category-group {
+                    break-inside: avoid-page; page-break-inside: avoid;
                 }
-
-                .force-page-break-before {
-                    break-before: page;
-                    page-break-before: always;
-                }
-
-                /* Improve consistency between PDF pages and DOCX print previews */
-                .experience-item,
-                .education-item,
-                .project-item,
-                .certification-item,
-                .publication-item,
-                .skill-category-group {
-                    break-inside: avoid-page;
-                    page-break-inside: avoid;
-                }
-
-                h1, h2, h3, h4 {
-                    break-after: avoid-page;
-                    page-break-after: avoid;
-                }
+                h1, h2, h3, h4 { break-after: avoid-page; page-break-after: avoid; }
             }
+        ` : '';
 
-            /* Resume section styles matching frontend preview */
-            .experience-item, .education-item, .project-item, .certification-item {
-                margin-bottom: 10px;
+        const docxOnlyCss = isDocx ? `
+            ${fontImport}
+            * { box-sizing: border-box; }
+            html, body {
+                margin: 0; padding: 0;
+                font-family: ${fontFamily};
+                font-size: 10.5pt; line-height: 1.35; color: #1f2937;
             }
-            .experience-header, .education-header, .project-header, .certification-header {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 8px;
-                align-items: baseline;
+            section, [data-section] { margin: 0; padding: 0; border: none !important; border-bottom: none !important; border-top: none !important; }
+            h1 { font-size: 20pt; font-weight: 700; margin: 0; padding: 0; text-align: center; line-height: 1.2; border: none !important; }
+            h2, h3 {
+                font-size: 10pt; font-weight: 700; text-transform: uppercase;
+                margin: 6pt 0 0 0; padding: 0; line-height: 1.2;
+                border: none !important; border-bottom: none !important; border-top: none !important;
             }
-            .experience-header strong,
-            .education-header strong,
-            .project-header strong,
-            .certification-header strong,
+            .headline { font-size: 11pt; text-align: center; display: block; margin: 1pt 0 2pt 0; padding: 0; }
+            .headline:empty { display: none; }
+            .contact, .contact-info, [class*="contact"] {
+                display: block !important; text-align: center !important;
+                width: 100% !important; white-space: normal !important;
+                font-size: 9.5pt; margin: 1pt 0 0 0; padding: 0;
+            }
+            .contact span, [class*="contact"] span { display: inline !important; }
+            .experience-header strong, .education-header strong,
+            .project-header strong, .certification-header strong,
             .publication-header strong {
-                font-size: var(--cp-export-item-heading-font-size) !important;
-                line-height: 1.3 !important;
-                font-weight: 700 !important;
+                font-size: 11.5pt !important; font-weight: 700 !important; line-height: 1.2 !important;
             }
-            .experience-dates, .education-dates, .project-dates, .certification-dates {
-                color: #666;
-                font-size: 0.9em;
+            .experience-item, .education-item, .project-item,
+            .certification-item, .publication-item { margin: 0 0 5pt 0; padding: 0; }
+            .experience-header, .education-header, .project-header, .certification-header { display: block !important; }
+            .experience-item > .experience-header, .education-item > .education-header {
+                float: left; width: 68%; display: block !important;
             }
-            .experience-description, .education-description, .project-description {
-                margin-top: 4px;
+            .experience-item > .experience-dates, .education-item > .education-dates {
+                float: right; width: 32%; text-align: right; white-space: nowrap;
+                font-size: 9.5pt; font-weight: 400; margin: 0; padding: 0;
             }
-            .skill-tag {
-                display: inline-block;
-                background: #f0f0f0;
-                padding: 4px 8px;
-                border-radius: 4px;
-                margin: 2px;
-                font-size: 0.9em;
+            .experience-item > .experience-description, .education-item > .education-description {
+                clear: both; margin: 1pt 0 0 0; padding: 0;
             }
-            .skill-category-group {
-                margin-bottom: 4px;
+            .experience-item::after, .education-item::after { content: ''; display: block; clear: both; }
+            .experience-description, .education-description,
+            .project-description, .publication-description { font-size: 10.5pt; margin: 1pt 0 0 0; }
+            .experience-description p, .education-description p,
+            .project-description p, .publication-description p { margin: 0; padding: 0; line-height: 1.3; }
+            .company, .institution, .certification-issuer { font-size: 10pt; font-weight: 400; }
+            .experience-dates, .education-dates, .project-dates,
+            .certification-dates, .publication-date { font-size: 9.5pt; font-weight: 400; }
+            .skill-category-inline { display: block; font-size: 10.5pt; line-height: 1.4; }
+            .skill-category-group { margin: 0 0 2pt 0; padding: 0; }
+            .skill-tag { display: inline-block; background: #f0f0f0; padding: 1pt 4pt; border-radius: 3pt; margin: 1pt; font-size: 10pt; }
+            ul, ol { margin: 1pt 0; padding-left: 14pt; }
+            li { margin: 0; padding: 0; line-height: 1.3; font-size: 10.5pt; }
+            .description-list { margin: 1pt 0; padding-left: 14pt; }
+            .description-list li { margin: 0; line-height: 1.25; }
+            .certification-item, .certification-item * { font-weight: 400; }
+            .certification-header strong { font-weight: 700; font-size: 11.5pt !important; }
+            .summary, .resume-summary-text {
+                word-spacing: normal; letter-spacing: normal; text-align: left;
+                line-height: 1.4; font-size: 10.5pt; margin: 0; padding: 0;
             }
-            .skill-category-inline {
-                display: block;
-                font-size: 0.9em;
-                line-height: 1.6;
+            .cp-docx-centered-header { width: 100% !important; border-collapse: collapse !important; margin: 0 0 4pt 0 !important; }
+            .cp-docx-centered-header td { text-align: center !important; width: 100% !important; padding: 0 !important; border: none !important; }
+            .cp-docx-section-rule {
+                display: block !important; border-bottom: 1px solid #333 !important;
+                margin: 1pt 0 3pt 0 !important; height: 1px !important;
+                line-height: 0 !important; font-size: 1px !important; overflow: hidden !important;
             }
-            .skill-category-title {
-                font-size: 0.95em;
-                font-weight: 700;
-                color: #1f2937;
-                margin-bottom: 6px;
-                padding-bottom: 3px;
-                border-bottom: 1px solid #e5e7eb;
+            .header, .resume-header, .header-content { display: block !important; width: 100% !important; overflow: hidden !important; }
+            .header-left { display: block !important; float: left !important; width: 62% !important; box-sizing: border-box !important; }
+            .header-right { display: block !important; float: right !important; width: 38% !important; box-sizing: border-box !important; text-align: right !important; }
+            .header::after, .resume-header::after, .header-content::after { content: ''; display: block; clear: both; }
+            .cp-docx-header-table, .cp-docx-row-table {
+                width: 100% !important; border-collapse: collapse !important; table-layout: fixed !important;
+                margin: 0 !important; padding: 0 !important; border: none !important; outline: none !important; background: transparent !important;
             }
-            .skill-list {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 4px;
+            .cp-docx-header-table tbody, .cp-docx-header-table tr,
+            .cp-docx-row-table tbody, .cp-docx-row-table tr { border: none !important; outline: none !important; background: transparent !important; }
+            .cp-docx-header-table td, .cp-docx-row-table td {
+                border: none !important; outline: none !important; padding: 0 !important; vertical-align: top !important; background: transparent !important;
             }
-            .skill-list.has-bars {
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
+            .cp-docx-header-table td:last-child, .cp-docx-row-table td:last-child { text-align: right !important; }
+            .cp-docx-header-table .cp-docx-header-table__right { white-space: normal !important; word-break: break-word !important; }
+            .cp-docx-row-table .cp-docx-row-table__right { white-space: nowrap !important; }
+            .cp-docx-header-table .header-left, .cp-docx-header-table .header-right,
+            .cp-docx-row-table .experience-header, .cp-docx-row-table .education-header,
+            .cp-docx-row-table .project-header, .cp-docx-row-table .certification-header,
+            .cp-docx-row-table .experience-dates, .cp-docx-row-table .education-dates,
+            .cp-docx-row-table .project-dates, .cp-docx-row-table .certification-dates {
+                float: none !important; width: auto !important; margin: 0 !important; clear: none !important;
             }
-            .skill-item {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-            }
-            .skill-name {
-                min-width: 100px;
-                font-size: 0.9em;
-                color: #374151;
-            }
-            .skill-bar-container {
-                flex: 1;
-                height: 6px;
-                background: #e5e7eb;
-                border-radius: 3px;
-                overflow: hidden;
-                max-width: 150px;
-            }
-            .skill-bar-fill {
-                height: 100%;
-                background: #10B981;
-                border-radius: 3px;
-            }
-            .company, .institution, .field, .certification-issuer {
-                color: #555;
-            }
-            .project-link, .credential-link {
-                color: #0066cc;
-                text-decoration: none;
-            }
-            .credential-id {
-                font-size: 0.85em;
-                color: #666;
-            }
-            .publication-item {
-                margin-bottom: 10px;
-            }
-            .publication-header {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 8px;
-                align-items: baseline;
-            }
-            .publication-publisher {
-                color: #555;
-                font-size: 0.9em;
-            }
-            .publication-date {
-                color: #666;
-                font-size: 0.9em;
-            }
-            .publication-link {
-                color: #0066cc;
-                text-decoration: none;
-                font-size: 0.85em;
-            }
-            .publication-description {
-                margin-top: 4px;
-            }
-            .description-list {
-                margin: 2px 0;
-                padding-left: 20px;
-            }
-            .description-list li {
-                margin-bottom: 1px;
-            }
+        ` : '';
 
-            ${docxLayoutCss}
-        `;
+        const injectCss = isDocx ? docxOnlyCss : pdfOnlyCss;
 
         if (hasFullDoc) {
-            if (/<head/i.test(html)) {
-                return html.replace(
-                    /<head([^>]*)>/i,
-                    `<head$1><style>${pageCSS}</style>`
-                );
+            if (isDocx) {
+                if (/<head/i.test(html)) {
+                    return html.replace(/<head([^>]*)>/i, `<head$1><style>${injectCss}</style>`);
+                }
+                return html.replace(/<html([^>]*)>/i, `<html$1><head><style>${injectCss}</style></head>`);
             } else {
-                return html.replace(
-                    /<html([^>]*)>/i,
-                    `<html$1><head><style>${pageCSS}</style></head>`
-                );
+                // PDF: inject AFTER the last </style> so template CSS takes precedence
+                const lastStyleEnd = html.lastIndexOf('</style>');
+                if (lastStyleEnd !== -1) {
+                    return html.slice(0, lastStyleEnd + '</style>'.length)
+                        + `<style>${injectCss}</style>`
+                        + html.slice(lastStyleEnd + '</style>'.length);
+                }
+                if (/<head/i.test(html)) {
+                    return html.replace(/<head([^>]*)>/i, `<head$1><style>${injectCss}</style>`);
+                }
+                return html.replace(/<html([^>]*)>/i, `<html$1><head><style>${injectCss}</style></head>`);
             }
         }
 
@@ -793,7 +461,7 @@ export class DownloadService {
 <html>
 <head>
     <meta charset="utf-8">
-    <style>${pageCSS}</style>
+    <style>${injectCss}</style>
 </head>
 <body>
     ${html}
@@ -848,8 +516,6 @@ export class DownloadService {
 
             await new Promise(resolve => setTimeout(resolve, 500));
 
-            // Insert dynamic page-break markers before export so headings stay with content
-            // and item blocks avoid splitting across page boundaries.
             const printablePageHeightPx = 1123 - (Math.round((10 / 25.4) * 96) * 2);
             await page.evaluate((pageHeightPx: number) => {
                 const itemSelector = [
@@ -868,20 +534,11 @@ export class DownloadService {
 
                 const findSectionLikeBlocks = (): Element[] => {
                     const sections = Array.from(document.querySelectorAll(sectionLikeSelector));
-                    if (sections.length > 0) {
-                        return sections;
-                    }
-
+                    if (sections.length > 0) return sections;
                     const body = document.body;
-                    if (!body || body.children.length !== 1) {
-                        return [];
-                    }
-
+                    if (!body || body.children.length !== 1) return [];
                     const wrapper = body.firstElementChild as HTMLElement | null;
-                    if (!wrapper || wrapper.children.length <= 1) {
-                        return [];
-                    }
-
+                    if (!wrapper || wrapper.children.length <= 1) return [];
                     return Array.from(wrapper.children).filter((child) => {
                         const hasHeading = Array.from(child.children).some((node) => /^H[1-4]$/.test(node.tagName));
                         const hasItems = Boolean(child.querySelector(itemSelector));
@@ -897,29 +554,22 @@ export class DownloadService {
                         return nearestSectionLike ? nearestSectionLike === section : true;
                     });
 
-                    // Keep heading with at least one item when possible.
                     if (heading && sectionItems.length > 0) {
                         const headingTop = getTop(heading);
                         const firstItemBottom = getBottom(sectionItems[0]);
                         const yInPage = headingTop % pageHeightPx;
                         const remaining = pageHeightPx - yInPage;
                         const required = firstItemBottom - headingTop;
-
                         if (required > remaining && yInPage > 80) {
                             section.classList.add('force-page-break-before');
                         }
                     }
 
-                    // Keep each item together where feasible.
                     sectionItems.forEach((item) => {
                         const itemTop = getTop(item);
                         const itemBottom = getBottom(item);
                         const itemHeight = itemBottom - itemTop;
-
-                        if (itemHeight > pageHeightPx * 0.92) {
-                            return;
-                        }
-
+                        if (itemHeight > pageHeightPx * 0.92) return;
                         const yInPage = itemTop % pageHeightPx;
                         const remaining = pageHeightPx - yInPage;
                         if (remaining < itemHeight && yInPage > 120) {
@@ -934,12 +584,7 @@ export class DownloadService {
             const pdf = await page.pdf({
                 format: 'A4',
                 printBackground: true,
-                margin: {
-                    top: '10mm',
-                    right: '10mm',
-                    bottom: '10mm',
-                    left: '10mm',
-                },
+                margin: { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
                 timeout: 30000,
             });
 
@@ -952,15 +597,11 @@ export class DownloadService {
             return Buffer.from(pdf);
         } catch (error) {
             this.logger.error(`PDF generation error: ${error.message}`, error.stack);
-
             if (browser) {
-                try {
-                    await browser.close();
-                } catch (closeError) {
+                try { await browser.close(); } catch (closeError) {
                     this.logger.error(`Error closing browser: ${closeError.message}`);
                 }
             }
-
             throw new InternalServerErrorException(`Failed to generate PDF: ${error.message}`);
         }
     }
@@ -975,28 +616,14 @@ export class DownloadService {
             let buffer: Buffer;
 
             try {
-                // Primary path: native DOCX generation for closer parity with browser/PDF rendering.
                 const nativeConverted = await htmlToDocx(
                     wrappedHTML,
                     null,
                     {
                         orientation: 'portrait',
-                        pageSize: {
-                            // A4 size in twips
-                            width: 11906,
-                            height: 16838,
-                        },
-                        margins: {
-                            top: 567,
-                            right: 567,
-                            bottom: 567,
-                            left: 567,
-                            header: 360,
-                            footer: 360,
-                            gutter: 0,
-                        },
+                        pageSize: { width: 11906, height: 16838 },
+                        margins: { top: 567, right: 567, bottom: 567, left: 567, header: 360, footer: 360, gutter: 0 },
                         font: font || 'Calibri',
-                        // 11pt in half-points (HIP)
                         fontSize: 22,
                         complexScriptFontSize: 22,
                     }
@@ -1019,12 +646,7 @@ export class DownloadService {
 
                 const converted = htmlDocx.asBlob(wrappedHTML, {
                     orientation: 'portrait',
-                    margins: {
-                        top: 567,
-                        right: 567,
-                        bottom: 567,
-                        left: 567,
-                    },
+                    margins: { top: 567, right: 567, bottom: 567, left: 567 },
                 });
 
                 if (Buffer.isBuffer(converted)) {

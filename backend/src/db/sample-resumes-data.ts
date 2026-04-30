@@ -5,6 +5,7 @@
 
 export const sampleResumesData: Record<string, string>[] = [
     // Resume 1: Infrastructure/Virtualization Administrator (3 pages)
+    // Updated to match templates 165/166/167 structure (no summary, educations first)
     {
         '{{full_name}}': 'John Smith',
         '{{first_name}}': 'John',
@@ -15,7 +16,6 @@ export const sampleResumesData: Record<string, string>[] = [
         '{{linkedin}}': 'linkedin.com/in/johnsmith',
         '{{website}}': '',
         '{{address}}': 'Cincinnati, United States',
-        '{{summary}}': 'Results-driven Virtualization Administrator with 8+ years of hands-on experience managing enterprise environments across VMware vSphere, Nutanix AHV, and Microsoft Azure. Skilled in deploying, configuring, and optimizing ESXi hosts, clusters, and virtual machines, as well as supporting Nutanix infrastructure using Prism Central/Prism Element and cluster lifecycle operations. Experienced in backup and recovery using Veeam and Rubrik, and in administering server platforms including Cisco UCS, HPE ProLiant, and Dell PowerEdge.',
         '{{experiences}}': `
             <div class="experience-item">
                 <div class="experience-header">
@@ -62,6 +62,20 @@ export const sampleResumesData: Record<string, string>[] = [
                     </ul>
                 </div>
             </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Systems Administrator</strong>
+                    <span class="experience-dates">03/2019 - 08/2021</span>
+                </div>
+                <span class="company">DataCenter Solutions | Mumbai, India</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Administered VMware ESXi 6.5/6.7 environments supporting 200+ virtual machines across production and development</li>
+                        <li>Implemented automated backup solutions using Veeam, achieving 99.5% backup success rate</li>
+                        <li>Managed Windows Server and Linux infrastructure, including Active Directory, DNS, and DHCP services</li>
+                    </ul>
+                </div>
+            </div>
         `,
         '{{educations}}': `
             <div class="education-item">
@@ -82,6 +96,7 @@ export const sampleResumesData: Record<string, string>[] = [
         '{{publications}}': '',
     },
     // Resume 2: Site Reliability Engineer (1 page)
+    // Updated to match templates 165/166/167 structure (no summary, educations first)
     {
         '{{full_name}}': 'Sarah Johnson',
         '{{first_name}}': 'Sarah',
@@ -92,7 +107,6 @@ export const sampleResumesData: Record<string, string>[] = [
         '{{linkedin}}': 'linkedin.com/in/sarahjohnson',
         '{{website}}': '',
         '{{address}}': 'New York, NY',
-        '{{summary}}': 'Driven and innovative Site Reliability Engineer with robust experience in automated monitoring, disaster recovery, and high-availability infrastructure. Recognized for strong analytical skills and improving deployment efficiency, maintaining stringent SLA compliance for crucial applications.',
         '{{experiences}}': `
             <div class="experience-item">
                 <div class="experience-header">
@@ -105,7 +119,6 @@ export const sampleResumesData: Record<string, string>[] = [
                         <li>Built AI/ML-powered automation bot for Kubernetes operations using NLP to automate log analysis and troubleshooting</li>
                         <li>Led monitoring strategies for Container Services Kubernetes and AWS achieving 30% decrease in downtime using Dynatrace</li>
                         <li>Designed automated monitoring and incident management workflows using OpsGenie, AWS (SNS, Lambda, Python), reducing MTTR by 35%</li>
-                        <li>Migrated monitoring infrastructure to Infrastructure-as-Code (Terraform), improving reliability by 25%</li>
                     </ul>
                 </div>
             </div>
@@ -120,7 +133,62 @@ export const sampleResumesData: Record<string, string>[] = [
                         <li>Led company-wide Disaster Recovery strategy for critical systems hosted across multiple cloud environments</li>
                         <li>Built monitoring tools for microservices on Datadog, Splunk, Dynatrace leading to 25% quicker issue detection</li>
                         <li>Developed automation scripts for CI/CD pipeline (Jenkins) and internal deployments in Python</li>
-                        <li>Led SLO implementation initiative across 8 cloud-based services, achieving 99.5% uptime</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Application Developer Intern</strong>
+                    <span class="experience-dates">Jun 2022 - Aug 2022</span>
+                </div>
+                <span class="company">Enterprise Solutions Corp, USA</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Led UI development integrating Splunk logs for client-centric views using JavaScript, Node.js, HTML, and CSS</li>
+                        <li>Directed product management for CFO Team, creating Power BI/ServiceNow dashboards</li>
+                        <li>Participated in agile development processes and code review sessions</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Software Development Intern</strong>
+                    <span class="experience-dates">May 2021 - Aug 2021</span>
+                </div>
+                <span class="company">Cloud Infrastructure Inc, USA</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Developed Python scripts for automated infrastructure provisioning and configuration management</li>
+                        <li>Assisted in migrating legacy applications to containerized environments using Docker</li>
+                        <li>Created monitoring dashboards using Grafana and Prometheus for cloud infrastructure metrics</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Junior Software Developer</strong>
+                    <span class="experience-dates">Jan 2021 - Apr 2021</span>
+                </div>
+                <span class="company">Tech Startup Solutions, USA</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Contributed to frontend development using React and JavaScript for web applications</li>
+                        <li>Participated in agile development processes and daily stand-up meetings</li>
+                        <li>Assisted in debugging and testing web applications across different browsers</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>IT Support Intern</strong>
+                    <span class="experience-dates">Sep 2020 - Dec 2020</span>
+                </div>
+                <span class="company">University IT Department, USA</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Provided technical support for students and faculty with hardware and software issues</li>
+                        <li>Maintained computer labs and ensured all systems were running efficiently</li>
+                        <li>Created documentation for common troubleshooting procedures and user guides</li>
                     </ul>
                 </div>
             </div>
@@ -143,10 +211,14 @@ export const sampleResumesData: Record<string, string>[] = [
         `,
         '{{skills}}': 'Python, JavaScript, TypeScript, Java, Docker, Kubernetes, Terraform, Linux, Dynatrace, Splunk, Kibana, Datadog, Git, Postman, VSCode, Jenkins, Node.js, React, Angular JS, RESTful Services, HTML, CSS, Bootstrap, AWS Services, Docker, Open Stack, RDS, GCP',
         '{{projects}}': '',
-        '{{certifications}}': '',
+        '{{certifications}}': `
+            <div class="certification-item"><strong>AWS Certified Solutions Architect – Associate</strong> | Amazon Web Services | Mar 2024 - Mar 2027</div>
+            <div class="certification-item"><strong>Certified Kubernetes Administrator (CKA)</strong> | The Linux Foundation | Nov 2023 - Nov 2026</div>
+        `,
         '{{publications}}': '',
     },
     // Resume 3: Full Stack Developer (2 pages)
+    // Updated to match templates 165/166/167 structure (no summary, educations first)
     {
         '{{full_name}}': 'Michael Chen',
         '{{first_name}}': 'Michael',
@@ -157,7 +229,6 @@ export const sampleResumesData: Record<string, string>[] = [
         '{{linkedin}}': 'linkedin.com/in/michaelchen',
         '{{website}}': 'github.com/michaelchen',
         '{{address}}': 'New York, New York, USA',
-        '{{summary}}': 'Full Stack Developer with 4+ years designing and delivering high-impact web applications for financial services and capital markets. Expert in React (TypeScript), Python (Flask, Pandas), PostgreSQL & kdb+, containerized services (Docker, Kubernetes), and end-to-end CI/CD pipelines (Jenkins, Git). Built deal analytics platforms processing $8B+ in transaction volume annually, reducing banker workflow time by 55% and accelerating client-facing delivery by 40%.',
         '{{experiences}}': `
             <div class="experience-item">
                 <div class="experience-header">
@@ -203,6 +274,20 @@ export const sampleResumesData: Record<string, string>[] = [
                     </ul>
                 </div>
             </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Junior Developer</strong>
+                    <span class="experience-dates">June 2019 - January 2020</span>
+                </div>
+                <span class="company">Digital Solutions Corp</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Contributed to development of web applications using HTML, CSS, JavaScript, and jQuery</li>
+                        <li>Assisted in API integration and testing using Postman and automated test scripts</li>
+                        <li>Participated in code reviews and learned best practices for version control with Git</li>
+                    </ul>
+                </div>
+            </div>
         `,
         '{{educations}}': `
             <div class="education-item">
@@ -210,7 +295,7 @@ export const sampleResumesData: Record<string, string>[] = [
                     <strong>M.S. Computer Science</strong>
                     <span class="education-dates">2023</span>
                 </div>
-                <span class="institution">University of Dayton, Ohio</span>
+                <span class="institution">University of Dayton, Ohio | GPA: 3.85/4.0</span>
             </div>
         `,
         '{{skills}}': 'React, JavaScript, TypeScript, HTML/CSS, Python (Flask, Pandas), RESTful APIs, PostgreSQL, kdb+, Docker, Kubernetes, Jenkins, Git, AWS EC2, S3, Node/NPM, Shell scripting, Linux/Unix, OIDC, Kerberos',

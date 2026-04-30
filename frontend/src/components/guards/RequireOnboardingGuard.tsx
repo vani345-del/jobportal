@@ -1,6 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useOnboarding } from '../../context/OnboardingContext';
+import { useUser, useAuth } from '@clerk/clerk-react';
 import type { RootState } from '../../store';
 
 /**
@@ -10,9 +11,12 @@ import type { RootState } from '../../store';
  */
 const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => {
     const { loading, isOnboardingCompleted } = useOnboarding();
+    const { user, isLoaded: userLoaded } = useUser();
+    const { isLoaded: authLoaded } = useAuth();
     const applicationStatus = useSelector(
         (state: RootState) => state.user.profile?.applicationStatus,
     );
+    const userProfile = useSelector((state: RootState) => state.user.profile);
 
     // Check if UserSync is still syncing (prevents flash of dashboard before redirect)
     const isUserSyncing = typeof document !== 'undefined' && document.body.dataset.userSyncing === 'true';
@@ -23,14 +27,20 @@ const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => 
         || applicationStatus === 'REJECTED'
         || applicationStatus === 'APPROVED';
 
+    // Enhanced loading conditions to prevent dashboard flash
+    const isStillLoading = 
+        loading || 
+        isUserSyncing || 
+        !userLoaded || 
+        !authLoaded || 
+        (user && !userProfile?.id); // User is authenticated but profile not yet loaded
+
     // Show loading while checking onboarding status OR while UserSync is processing
-    if ((loading || isUserSyncing) && !hasProfileRequest) {
+    if (isStillLoading && !hasProfileRequest) {
         return (
-            <div className="w-screen h-screen flex items-center justify-center bg-gradient-to-br from-cyan-50 to-teal-50">
-                <div className="text-center">
-                    <div className="w-16 h-16 border-4 border-teal-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-                    <p className="text-gray-600">Loading...</p>
-                </div>
+            <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-gradient-to-br from-[#F3F1E4] to-[#DDFFF4]">
+                <div className="w-8 h-8 border-2 border-[#059669] border-t-transparent rounded-full animate-spin mb-3"></div>
+                <p className="text-gray-700 font-medium text-sm">Setting up your dashboard...</p>
             </div>
         );
     }

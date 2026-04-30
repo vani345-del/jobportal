@@ -39,6 +39,7 @@ import {
     Database,
     GraduationCap,
     Globe,
+    Package,
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
@@ -224,6 +225,7 @@ export default function DashboardNavbar() {
         { label: 'Self Marketing', path: '/admin/self-marketing', icon: TrendingUp },
         { label: 'Campaign', path: '/admin/campaigns', icon: Megaphone },
         { label: 'Finance', path: '/admin/finance', icon: CircleDollarSign },
+        { label: 'Subscriptions', path: '/admin/subscriptions', icon: Package },
     ];
 
     const consultantNavItems = [

@@ -31,7 +31,19 @@ export const JobOptimizerSuccess: React.FC = () => {
     const [isDownloadingDOCX, setIsDownloadingDOCX] = useState(false);
     const [downloadError, setDownloadError] = useState<string | null>(null);
     const [showErrorModal, setShowErrorModal] = useState(false);
+    const [showLimitModal, setShowLimitModal] = useState(false);
     const [lastFailedAction, setLastFailedAction] = useState<'pdf' | 'docx' | null>(null);
+
+    // Detect if an error is a download limit error
+    const isDownloadLimitError = (error: any): boolean => {
+        const msg: string = error?.response?.data?.message || error?.message || '';
+        return (
+            msg.toLowerCase().includes('download limit') ||
+            msg.toLowerCase().includes('used all your resume downloads') ||
+            msg.toLowerCase().includes('upgrade your plan') ||
+            error?.response?.status === 400 && msg.toLowerCase().includes('download')
+        );
+    };
 
     useEffect(() => {
         const fetchData = async () => {
@@ -74,15 +86,19 @@ export const JobOptimizerSuccess: React.FC = () => {
             const url = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = `${resume?.headline || 'Resume'}.pdf`;
+            link.download = `${resume?.file_name || resume?.headline || 'Resume'}.pdf`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
             window.URL.revokeObjectURL(url);
         } catch (error: any) {
-            setDownloadError(error.message || 'Failed to generate PDF. Please try again.');
-            setLastFailedAction('pdf');
-            setShowErrorModal(true);
+            if (isDownloadLimitError(error)) {
+                setShowLimitModal(true);
+            } else {
+                setDownloadError(error.message || 'Failed to generate PDF. Please try again.');
+                setLastFailedAction('pdf');
+                setShowErrorModal(true);
+            }
         } finally {
             setIsDownloadingPDF(false);
         }
@@ -102,15 +118,19 @@ export const JobOptimizerSuccess: React.FC = () => {
             const url = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = `${resume?.headline || 'Resume'}.docx`;
+            link.download = `${resume?.file_name || resume?.headline || 'Resume'}.docx`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
             window.URL.revokeObjectURL(url);
         } catch (error: any) {
-            setDownloadError(error.message || 'Failed to generate Word document. Please try again.');
-            setLastFailedAction('docx');
-            setShowErrorModal(true);
+            if (isDownloadLimitError(error)) {
+                setShowLimitModal(true);
+            } else {
+                setDownloadError(error.message || 'Failed to generate Word document. Please try again.');
+                setLastFailedAction('docx');
+                setShowErrorModal(true);
+            }
         } finally {
             setIsDownloadingDOCX(false);
         }
@@ -143,9 +163,9 @@ export const JobOptimizerSuccess: React.FC = () => {
         <div className="min-h-screen flex flex-col bg-gray-50">
             <DashboardNavbar />
             
-            <main className="flex-1 py-8 px-4 sm:px-6 lg:px-8">
+            <main className="flex-1 py-6 px-4 sm:px-6 lg:px-8">
             {/* Back to Dashboard Link */}
-            <div className="max-w-3xl mx-auto mb-8">
+            <div className="max-w-3xl mx-auto mb-6">
                 <button
                     onClick={() => navigate('/dashboard')}
                     className="flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors"
@@ -160,7 +180,7 @@ export const JobOptimizerSuccess: React.FC = () => {
             {/* Main Content Container */}
             <div className="max-w-3xl mx-auto">
                 {/* Success Icon */}
-                <div className="flex justify-center mb-6">
+                <div className="flex justify-center mb-4">
                     <div className="w-16 h-16 rounded-full bg-emerald-500 flex items-center justify-center shadow-lg">
                         <svg className="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
@@ -169,18 +189,18 @@ export const JobOptimizerSuccess: React.FC = () => {
                 </div>
 
                 {/* Heading */}
-                <h1 className="text-center text-3xl sm:text-4xl font-bold text-gray-900 mb-3">
+                <h1 className="text-center text-3xl sm:text-4xl font-bold text-gray-900 mb-2">
                     <span className="text-emerald-500">Nailed it!</span> Your resume is optimized and ready to go ⚡
                 </h1>
 
                 {/* Subtitle */}
-                <p className="text-center text-base text-gray-600 mb-10">
+                <p className="text-center text-base text-gray-600 mb-6">
                     You're all set to apply with confidence role of{' '}
                     <span className="font-semibold text-emerald-600">{resume?.headline || 'Senior Software Engineer'}</span>
                 </p>
 
                 {/* Download Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
                     {/* PDF Card */}
                     <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow">
                         <div className="flex justify-center mb-4">
@@ -233,7 +253,7 @@ export const JobOptimizerSuccess: React.FC = () => {
 
                 {/* Error Banner */}
                 {downloadError && !showErrorModal && (
-                    <div className="rounded-xl bg-red-50 border border-red-200 p-4 flex items-center gap-3 mb-6">
+                    <div className="rounded-xl bg-red-50 border border-red-200 p-4 flex items-center gap-3 mb-5">
                         <svg className="w-5 h-5 text-red-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                             <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
                         </svg>
@@ -243,7 +263,7 @@ export const JobOptimizerSuccess: React.FC = () => {
                 )}
 
                 {/* Action Buttons */}
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-6">
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-5">
                     <button
                         onClick={handleEditManually}
                         className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-emerald-500 bg-emerald-500 text-white font-semibold text-sm hover:bg-emerald-600 hover:border-emerald-600 transition-all min-w-[180px]"
@@ -265,7 +285,7 @@ export const JobOptimizerSuccess: React.FC = () => {
                 </div>
 
                 {/* Tailor Another Resume Link */}
-                <div className="flex justify-center mb-10">
+                <div className="flex justify-center mb-6">
                     <button
                         onClick={() => navigate('/resume-builder/job-optimizer/input')}
                         className="inline-flex items-center gap-2 text-emerald-600 hover:text-emerald-700 font-medium text-sm transition-colors"
@@ -325,6 +345,44 @@ export const JobOptimizerSuccess: React.FC = () => {
                                 className="px-6 py-2.5 bg-emerald-600 text-white rounded-xl font-semibold text-sm hover:bg-emerald-700 transition-colors"
                             >
                                 Try Again
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Download Limit Modal */}
+            {showLimitModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
+                    <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+                        <div className="flex justify-center mb-4">
+                            <div className="w-14 h-14 rounded-full bg-amber-100 flex items-center justify-center">
+                                <svg className="w-7 h-7 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                                </svg>
+                            </div>
+                        </div>
+                        <h3 className="text-center text-xl font-bold text-gray-900 mb-2">
+                            Download Limit Reached
+                        </h3>
+                        <p className="text-center text-gray-600 mb-2">
+                            You've used all your resume downloads for this plan.
+                        </p>
+                        <p className="text-center text-sm text-gray-500 mb-6">
+                            Upgrade your plan or purchase a download add-on to continue downloading resumes.
+                        </p>
+                        <div className="flex flex-col gap-3">
+                            <button
+                                onClick={() => { setShowLimitModal(false); navigate('/pricing'); }}
+                                className="w-full py-3 bg-emerald-600 text-white rounded-xl font-semibold text-sm hover:bg-emerald-700 transition-colors"
+                            >
+                                🚀 Upgrade Plan
+                            </button>
+                            <button
+                                onClick={() => setShowLimitModal(false)}
+                                className="w-full py-2.5 border-2 border-gray-200 rounded-xl text-gray-600 font-semibold text-sm hover:bg-gray-50 transition-colors"
+                            >
+                                Maybe Later
                             </button>
                         </div>
                     </div>

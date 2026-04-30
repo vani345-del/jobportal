@@ -1,9 +1,59 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useAuth } from '@clerk/clerk-react';
-import { X, Loader2, CreditCard, ExternalLink, CheckCircle2 } from 'lucide-react';
+import { X, Loader2, CreditCard, ExternalLink, CheckCircle2, Clock, Rocket } from 'lucide-react';
 import { getApiUrl } from '../../../config/api';
 import { useToast } from '../../../context/ToastContext';
+
+/* ─────────────────────────────────────────────────────────
+   COMING SOON – Withdrawal feature not yet available
+───────────────────────────────────────────────────────── */
+interface WithdrawalComingSoonProps {
+  onClose: () => void;
+  availableBalance: number;
+}
+
+export function WithdrawalComingSoonModal({ onClose, availableBalance }: WithdrawalComingSoonProps) {
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+      <div className="bg-white rounded-3xl w-full max-w-md border border-slate-200 shadow-2xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h3 className="text-xl font-bold text-slate-900">Withdrawal</h3>
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="p-6 space-y-4">
+          <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-sky-50 border border-emerald-200 p-6 text-center">
+            <div className="w-16 h-16 rounded-full bg-emerald-100 mx-auto mb-4 flex items-center justify-center">
+              <Rocket className="w-8 h-8 text-emerald-600" />
+            </div>
+            <h4 className="text-xl font-bold text-slate-800 mb-2">Coming Soon!</h4>
+            <p className="text-sm text-slate-600 mb-4">
+              We're working hard to bring you seamless withdrawals. This feature will be available very soon.
+            </p>
+            <div className="rounded-xl bg-white border border-emerald-200 p-4 mb-4">
+              <p className="text-xs uppercase tracking-wide text-slate-500 mb-1">Your Available Balance</p>
+              <p className="text-3xl font-bold text-emerald-600">${availableBalance.toFixed(2)}</p>
+              <p className="text-xs text-slate-400 mt-1">Your earnings are safe and will be ready for withdrawal soon</p>
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium bg-amber-100 border border-amber-200 text-amber-700">
+              <Clock className="w-4 h-4" />
+              Feature launching soon
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center justify-center gap-2"
+          >
+            Got it, thanks!
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /* ─────────────────────────────────────────────────────────
    CASE A – No bank account linked at all

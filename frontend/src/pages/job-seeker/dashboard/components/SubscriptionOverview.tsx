@@ -27,6 +27,16 @@ interface UsageStats {
     jobApplies: { current: number; max: number; remaining: number };
     jobTailor: { current: number; max: number; remaining: number };
     resumesBuild: { current: number; max: number; remaining: number };
+    // Consultation benefits included in usage stats
+    consultationBenefits?: {
+        totalFreeConsultations: number;
+        remainingFreeConsultations: number;
+        maxDiscount: number;
+        eligibleCategoryIds: number[];
+        eligibleCategories: Array<{ id: number; category: string }>;
+        eligibleServiceIds: number[];
+        eligibleServices: Array<{ id: number; service: string; categoryId: number | null }>;
+    };
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -275,6 +285,101 @@ export default function SubscriptionOverview() {
                     <UsageBar label="Job Tailors" current={usageStats.jobTailor.current} max={usageStats.jobTailor.max} />
                 </div>
             </div>
+
+            {/* Consultation Benefits Section */}
+            {usageStats.consultationBenefits && (
+                <div className="border-t pt-6">
+                    <div className="mb-4">
+                        <h4 className="text-lg font-semibold text-gray-900">Consultation Benefits</h4>
+                        <p className="text-sm text-gray-600">Your consultation perks from active subscriptions</p>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* Free Consultations */}
+                        <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg p-4 border border-green-200">
+                            <div className="flex items-center gap-2 mb-2">
+                                <span className="text-2xl">🎁</span>
+                                <span className="text-sm font-medium text-gray-700">Free Consultations</span>
+                            </div>
+                            <div className="text-2xl font-bold text-green-700">
+                                {usageStats.consultationBenefits.remainingFreeConsultations}
+                                <span className="text-sm font-normal text-gray-500">
+                                    /{usageStats.consultationBenefits.totalFreeConsultations}
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-600 mt-1">remaining this period</p>
+                        </div>
+
+                        {/* Discount Services */}
+                        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg p-4 border border-blue-200">
+                            <div className="flex items-center gap-2 mb-2">
+                                <span className="text-2xl">💰</span>
+                                <span className="text-sm font-medium text-gray-700">Discount on Services</span>
+                            </div>
+                            <div className="text-2xl font-bold text-blue-700">
+                                {usageStats.consultationBenefits.maxDiscount}%
+                            </div>
+                            <p className="text-xs text-gray-600 mt-1">
+                                {usageStats.consultationBenefits.maxDiscount > 0 ? 'off consultation fees' : 'no discount available'}
+                            </p>
+                        </div>
+
+                        {/* Eligible Categories */}
+                        <div className="bg-gradient-to-br from-purple-50 to-violet-50 rounded-lg p-4 border border-purple-200">
+                            <div className="flex items-center gap-2 mb-2">
+                                <span className="text-2xl">📋</span>
+                                <span className="text-sm font-medium text-gray-700">Eligible Categories</span>
+                            </div>
+                            <div className="text-sm font-semibold text-purple-700">
+                                {usageStats.consultationBenefits.eligibleCategories.length > 0 
+                                    ? usageStats.consultationBenefits.eligibleCategories.map(c => c.category).join(', ')
+                                    : 'All Categories'}
+                            </div>
+                            <p className="text-xs text-gray-600 mt-1">
+                                {usageStats.consultationBenefits.eligibleCategories.length > 0 
+                                    ? `${usageStats.consultationBenefits.eligibleCategories.length} category(s) included`
+                                    : 'no restrictions'}
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Eligible Services - Show when specific services are configured */}
+                    {usageStats.consultationBenefits.eligibleServices.length > 0 && (
+                        <div className="mt-4 bg-gradient-to-br from-orange-50 to-amber-50 rounded-lg p-4 border border-orange-200">
+                            <div className="flex items-center gap-2 mb-3">
+                                <span className="text-xl">🎯</span>
+                                <span className="text-sm font-medium text-gray-700">Eligible Services</span>
+                                <span className="text-xs text-gray-500">
+                                    ({usageStats.consultationBenefits.eligibleServices.length} service{usageStats.consultationBenefits.eligibleServices.length > 1 ? 's' : ''})
+                                </span>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                {usageStats.consultationBenefits.eligibleServices.map((service) => (
+                                    <span 
+                                        key={service.id}
+                                        className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800 border border-orange-200"
+                                    >
+                                        {service.service}
+                                    </span>
+                                ))}
+                            </div>
+                            <p className="text-xs text-gray-600 mt-2">
+                                Free consultations and discounts apply only to these services
+                            </p>
+                        </div>
+                    )}
+
+                    {/* Show explanation when no specific restrictions */}
+                    {usageStats.consultationBenefits.eligibleCategories.length === 0 && 
+                     usageStats.consultationBenefits.eligibleServices.length === 0 && 
+                     usageStats.consultationBenefits.totalFreeConsultations > 0 && (
+                        <div className="mt-4 bg-gray-50 rounded-lg p-3 border border-gray-200">
+                            <p className="text-xs text-gray-600">
+                                ✨ Your free consultations can be used with any consultation service
+                            </p>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* TASK 20.4: Show expiring soon warnings */}
             {usageStats.subscriptions.some(sub => sub.expiringSoon) && (

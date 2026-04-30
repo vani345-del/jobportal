@@ -32,6 +32,7 @@ export enum NotificationTypeId {
   PLAN_EXPIRY_REMINDER = 19,
   RESOURCE_SUBMITTED = 20,
   DAILY_SUMMARY = 21,
+  CONSULTANT_PROFILE_APPROVED = 22,
 }
 
 /**

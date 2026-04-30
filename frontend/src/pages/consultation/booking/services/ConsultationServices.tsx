@@ -6,6 +6,11 @@ import { ArrowLeft, Search, Filter, Loader2, Calendar, FileText } from 'lucide-r
 import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import { getApiUrl } from '../../../../config/api';
 import { formatUtcToLocal } from '../../../../lib/dateTime';
+import {
+  fetchConsultationBenefits,
+  isServiceEligibleForFree,
+  type ConsultationBenefits,
+} from '../../../../services/consultationBenefitsApi';
 
 interface MasterService {
   id: number;
@@ -16,6 +21,7 @@ interface MasterService {
   status?: boolean;
   icon?: string | null;
   category?: {
+    id?: number;
     category?: string;
   };
 }
@@ -84,19 +90,21 @@ export default function ConsultationServices() {
   const [services, setServices] = useState<MasterService[]>([]);
   const [pastConsultations, setPastConsultations] = useState<PastConsultation[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [benefits, setBenefits] = useState<ConsultationBenefits | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
       try {
         const token = await getToken();
-        const [servicesResponse, sessionsResponse] = await Promise.all([
+        const [servicesResponse, sessionsResponse, benefitsData] = await Promise.all([
           axios.get(getApiUrl('/api/consultations/master-services')),
           token
             ? axios.get(getApiUrl('/api/consultations/my-sessions'), {
                 headers: { Authorization: `Bearer ${token}` },
               })
             : Promise.resolve({ data: [] }),
+          token ? fetchConsultationBenefits(token) : Promise.resolve(null),
         ]);
 
         setServices(servicesResponse.data || []);
@@ -108,6 +116,8 @@ export default function ConsultationServices() {
               new Date(b.scheduled_at).getTime() - new Date(a.scheduled_at).getTime(),
           ),
         );
+
+        setBenefits(benefitsData);
       } catch (error) {
         console.error('Failed to load consultation services page:', error);
       } finally {
@@ -153,6 +163,11 @@ export default function ConsultationServices() {
           <div>
             <h1 className="text-[32px] font-bold text-gray-900 leading-tight">Expertise Distilled service Categories</h1>
             <p className="text-sm text-gray-600 mt-2">Unlock your full academic potential with one-on-one expert sessions.</p>
+            {benefits && benefits.hasActivePlan && benefits.remainingFreeConsultations > 0 && (
+              <p className="text-sm text-green-600 font-semibold mt-1">
+                You have {benefits.remainingFreeConsultations} free consultation{benefits.remainingFreeConsultations !== 1 ? 's' : ''} remaining
+              </p>
+            )}
           </div>
 
           <div className="flex gap-3 w-full md:w-auto">
@@ -179,37 +194,52 @@ export default function ConsultationServices() {
         ) : (
           <>
             <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-12">
-              {filteredServices.map((service) => (
-                <button
-                  key={service.id}
-                  onClick={() => navigate(`/consultation/service/${service.id}`)}
-                  className="text-left bg-white rounded-2xl border border-gray-100 shadow-sm p-5 hover:shadow-md hover:border-[#00A859]/30 transition-all"
-                >
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] text-[#00A859] flex items-center justify-center shrink-0">
-                      <ServiceCardIcon icon={service.icon} serviceName={service.service} />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {service.status === false ? (
-                        <span className="inline-flex rounded-md bg-red-100 text-red-700 px-2 py-1 text-[10px] font-bold uppercase tracking-wide">
-                          Inactive
+              {filteredServices.map((service) => {
+                const isFree = benefits
+                  ? isServiceEligibleForFree(service.id, service.category?.id || null, benefits)
+                  : false;
+
+                return (
+                  <button
+                    key={service.id}
+                    onClick={() => navigate(`/consultation/service/${service.id}`)}
+                    className="text-left bg-white rounded-2xl border border-gray-100 shadow-sm p-5 hover:shadow-md hover:border-[#00A859]/30 transition-all"
+                  >
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] text-[#00A859] flex items-center justify-center shrink-0">
+                        <ServiceCardIcon icon={service.icon} serviceName={service.service} />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {isFree && (
+                          <span className="inline-flex items-center px-2 py-1 rounded-md bg-green-600 text-white text-xs font-semibold">
+                            FREE
+                          </span>
+                        )}
+                        {service.status === false ? (
+                          <span className="inline-flex rounded-md bg-red-100 text-red-700 px-2 py-1 text-[10px] font-bold uppercase tracking-wide">
+                            Inactive
+                          </span>
+                        ) : null}
+                        <span className="inline-flex rounded-md bg-[#E6F7ED] text-[#00A859] px-2 py-1 text-[10px] font-bold uppercase tracking-wide">
+                          {service.category?.category || 'Category'}
                         </span>
-                      ) : null}
-                      <span className="inline-flex rounded-md bg-[#E6F7ED] text-[#00A859] px-2 py-1 text-[10px] font-bold uppercase tracking-wide">
-                        {service.category?.category || 'Category'}
-                      </span>
+                      </div>
                     </div>
-                  </div>
-                  <h2 className="text-lg font-bold text-gray-900 mb-2">{service.service}</h2>
-                  <p className="text-sm text-gray-600 line-clamp-3 mb-4">{service.description}</p>
-                  <div className="text-xs text-gray-500 flex items-center justify-between">
-                    <span>
-                      {service.status === false ? 'Currently unavailable' : `$${Number(service.default_price || 0).toFixed(0)} / session`}
-                    </span>
-                    <span>{service.default_duration_minutes || 50} mins</span>
-                  </div>
-                </button>
-              ))}
+                    <h2 className="text-lg font-bold text-gray-900 mb-2">{service.service}</h2>
+                    <p className="text-sm text-gray-600 line-clamp-3 mb-4">{service.description}</p>
+                    <div className="text-xs text-gray-500 flex items-center justify-between">
+                      <span>
+                        {service.status === false
+                          ? 'Currently unavailable'
+                          : isFree
+                          ? 'Included in your plan'
+                          : `${Number(service.default_price || 0).toFixed(0)} / session`}
+                      </span>
+                      <span>{service.default_duration_minutes || 50} mins</span>
+                    </div>
+                  </button>
+                );
+              })}
             </section>
 
             <section>

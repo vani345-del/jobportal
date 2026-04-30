@@ -19,6 +19,7 @@ import {
     selectSectionOrder,
     selectResumeId,
     selectCompleteness,
+    selectTemplateHtml as selectReduxTemplateHtml,
     setSelectedFont,
     setTemplateId,
     setPreviewLoading,
@@ -209,6 +210,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     // Read from Redux if props not provided
     const reduxContent = useSelector((state: RootState) => selectPreviewContent(state));
     const reduxSelectedFont = useSelector((state: RootState) => selectSelectedFont(state));
+    const reduxTemplateHtml = useSelector((state: RootState) => selectReduxTemplateHtml(state));
     const hiddenSections = useSelector((state: RootState) => selectHiddenSections(state));
     const sectionOrder = useSelector((state: RootState) => selectSectionOrder(state));
     const templates = useSelector((state: RootState) => selectResumeTemplates(state));
@@ -223,7 +225,9 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     // Use props if provided, otherwise fall back to Redux
     const content = contentProp ?? reduxContent;
     const selectedFont = selectedFontProp ?? reduxSelectedFont;
-    const templateHtml = templateHtmlProp ?? null;
+    // For templateHtml: prefer prop, then Redux state (which is set when templates load)
+    // This ensures the preview renders correctly even when the prop is temporarily null
+    const templateHtml = templateHtmlProp ?? reduxTemplateHtml ?? null;
     const selectedFontOption = getFontOption(selectedFont) || FONT_OPTIONS[0];
 
     // Debug: Log content changes
@@ -339,8 +343,17 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
             await resumeBuilderApi.switchTemplate(resumeId, { template_id: templateId }, token);
             console.log('Template switched successfully');
 
-            // Update Redux state with new template ID
-            dispatch(setTemplateId(templateId));
+            // Find the new template HTML from templates array
+            const newTemplate = templates.find((t) => Number(t.id) === Number(templateId));
+            
+            // Update Redux state with new template ID and HTML
+            // This will trigger section order update via the Redux action
+            if (newTemplate) {
+                dispatch(setTemplateId({ templateId, templateHtml: newTemplate.html_code }));
+            } else {
+                // Fallback: just update template ID without HTML
+                dispatch(setTemplateId({ templateId }));
+            }
         } catch (error) {
             console.error('Error switching template:', error);
             setIsTemplateModalOpen(false);
@@ -829,7 +842,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
             });
         }
 
-        const totalHeight = Math.max(pagesRoot.scrollHeight, A4_HEIGHT);
+        const totalHeight = Math.max(pagesRoot.scrollHeight, pageCount * A4_HEIGHT + (pageCount - 1) * 24 + 40, A4_HEIGHT);
         return totalHeight;
     }, []);
 

@@ -1,3 +1,6 @@
+import { useSelector } from 'react-redux';
+import { useOnboarding } from '../../../context/OnboardingContext';
+import type { RootState } from '../../../store';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import WelcomeBanner from './components/WelcomeBanner';
 import ConsultantStatusBanner from './components/ConsultantStatusBanner';
@@ -11,6 +14,21 @@ import BlogsSection from './components/BlogsSection';
 import TrialBanner from '../../../components/subscription/TrialBanner';
 
 export default function Dashboard() {
+    const { loading: onboardingLoading } = useOnboarding();
+    const userProfile = useSelector((state: RootState) => state.user.profile);
+    
+    // Show loading if onboarding is still being checked or user profile is not loaded
+    const isLoading = onboardingLoading || !userProfile?.id;
+    
+    if (isLoading) {
+        return (
+            <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-gradient-to-br from-[#F3F1E4] to-[#DDFFF4]">
+                <div className="w-8 h-8 border-2 border-[#059669] border-t-transparent rounded-full animate-spin mb-3"></div>
+                <p className="text-gray-700 font-medium text-sm">Loading your dashboard...</p>
+            </div>
+        );
+    }
+
     return (
         <div className="min-h-screen bg-[#F3F1E4]">
             <DashboardNavbar />

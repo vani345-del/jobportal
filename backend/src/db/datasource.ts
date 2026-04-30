@@ -8,6 +8,7 @@ import { SubscriptionConfiguration } from '../users/entities/subscription-config
 import { Role } from '../users/entities/role.entity';
 import { Subscription } from '../users/entities/subscription.entity';
 import { UserSubscription } from '../users/entities/user-subscription.entity';
+import { PlanCreditTracking } from '../subscriptions/entities/plan-credit-tracking.entity';
 import { Resume } from '../profile/entities/resume.entity';
 import { AtsRun } from '../profile/entities/ats-run.entity';
 import { Education } from '../profile/entities/education.entity';
@@ -120,6 +121,7 @@ export const connectionSource = new DataSource({
     Role,
     Subscription,
     UserSubscription,
+    PlanCreditTracking,
     Resume,
     AtsRun,
     Education,
@@ -201,13 +203,18 @@ export const connectionSource = new DataSource({
   ssl: isProduction ? { rejectUnauthorized: false } : false, // Enable SSL for Railway production
   extra: {
     timezone: 'UTC',
-    max: dbPoolMax,
-    min: dbPoolMin,
-    idleTimeoutMillis: dbIdleTimeoutMs,
+    // Reduced pool size to prevent connection exhaustion on Railway
+    max: Math.min(dbPoolMax, 10),
+    min: Math.min(dbPoolMin, 2),
+    // Shorter idle timeout to release connections faster
+    idleTimeoutMillis: Math.min(dbIdleTimeoutMs, 30000),
     connectionTimeoutMillis: dbConnectionTimeoutMs,
     statement_timeout: dbStatementTimeoutMs,
     query_timeout: dbStatementTimeoutMs,
+    // Keep connections alive
     keepAlive: true,
-    keepAliveInitialDelayMillis: 10000,
+    keepAliveInitialDelayMillis: 5000,
+    // Allow connection to be destroyed and recreated on error
+    allowExitOnIdle: false,
   },
 });

@@ -6,6 +6,7 @@ import { createVersion } from '../../../../store/slices/resume-builder/versionsS
 import { loadResume, markDirty, selectPersonalInfo, setPreviewLoading } from '../../../../store/slices/resume-builder/editorSlice';
 import { selectResumeTemplates } from '../../../../store/slices/resume-builder/templatesSlice';
 import { sampleResumeContents } from '../data/sampleResumes';
+import { getAvailableSections } from '../utils/templateParser';
 
 
 
@@ -29,7 +30,7 @@ const buttonStyle: React.CSSProperties = {
     cursor: 'pointer',
 };
 
-const normalizeSampleContentForEditor = (content: any) => {
+const normalizeSampleContentForEditor = (content: any, templateHtml?: string) => {
     const normalizedEducations = (content.educations || []).map((edu: any) => {
         const rawGpa = (edu?.gpa || '').toString().trim();
         const rawDescription = (edu?.description || '').toString().trim();
@@ -45,10 +46,68 @@ const normalizeSampleContentForEditor = (content: any) => {
         };
     });
 
-    return {
+    const normalizedContent = {
         ...content,
         educations: normalizedEducations,
     };
+
+    // If template HTML is provided, filter content to only include sections that exist in the template
+    if (templateHtml) {
+        const availableSections = getAvailableSections(templateHtml);
+        
+        // Only populate sections that exist in the template
+        // Keep personal_info always (it's not a section placeholder)
+        const filteredContent: any = {
+            personal_info: normalizedContent.personal_info,
+        };
+
+        // Check each section and only include if it exists in the template
+        if (availableSections.has('summary')) {
+            filteredContent.summary = normalizedContent.summary || '';
+        } else {
+            filteredContent.summary = ''; // Empty if not in template
+        }
+
+        if (availableSections.has('experiences')) {
+            filteredContent.experiences = normalizedContent.experiences || [];
+        } else {
+            filteredContent.experiences = [];
+        }
+
+        if (availableSections.has('educations')) {
+            filteredContent.educations = normalizedContent.educations || [];
+        } else {
+            filteredContent.educations = [];
+        }
+
+        if (availableSections.has('skills')) {
+            filteredContent.skills = normalizedContent.skills || [];
+        } else {
+            filteredContent.skills = [];
+        }
+
+        if (availableSections.has('projects')) {
+            filteredContent.projects = normalizedContent.projects || [];
+        } else {
+            filteredContent.projects = [];
+        }
+
+        if (availableSections.has('certifications')) {
+            filteredContent.certifications = normalizedContent.certifications || [];
+        } else {
+            filteredContent.certifications = [];
+        }
+
+        if (availableSections.has('publications')) {
+            filteredContent.publications = normalizedContent.publications || [];
+        } else {
+            filteredContent.publications = [];
+        }
+
+        return filteredContent;
+    }
+
+    return normalizedContent;
 };
 
 const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
@@ -78,6 +137,10 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
         // Capture values before closing
         const capturedPersonalInfo = currentPersonalInfo;
         const capturedTemplateIndex = templates.findIndex(t => t.id === templateId);
+        
+        // Get the current template HTML for parsing
+        const currentTemplate = templates.find(t => t.id === templateId);
+        const templateHtml = currentTemplate?.html_code || null;
 
         // Close modal immediately — work happens in the background
         setIsLoading(true);
@@ -112,7 +175,12 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
                 : 0;
 
             // Load the selected example but preserve the current resume's personal info
-            const sampleContent = normalizeSampleContentForEditor(sampleResumeContents[targetIndex]);
+            // Pass templateHtml to filter sample data to only include sections in the template
+            const sampleContent = normalizeSampleContentForEditor(
+                sampleResumeContents[targetIndex],
+                templateHtml || undefined
+            );
+            
             dispatch(
                 loadResume({
                     resumeId,
@@ -124,6 +192,8 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
                             headline: sampleContent.personal_info.headline,
                         },
                     },
+                    // Pass templateHtml to loadResume so section order is preserved from template
+                    templateHtml: templateHtml || undefined,
                 })
             );
 

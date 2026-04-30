@@ -26,6 +26,7 @@ interface ConsultantSession {
     student_name: string;
     student_avatar: string;
     consultant_payout_amount: number;
+    is_free_consultation: boolean;
 }
 
 const getInitials = (name: string) => {
@@ -148,6 +149,7 @@ export default function ConsultantDashboard() {
                         student_avatar:
                             row.user?.avatar || row.student?.avatar || row.user_avatar || row.student_avatar || '',
                         consultant_payout_amount: Number(row.consultant_payout_amount ?? row.paid_amount ?? 0),
+                        is_free_consultation: Boolean(row.is_free_consultation),
                     };
                 })
                 : [];
@@ -478,7 +480,13 @@ export default function ConsultantDashboard() {
                                                         )}
                                                     </td>
                                                     <td className="px-5 py-3 font-semibold text-slate-900">
-                                                        {money(session.consultant_payout_amount)}
+                                                        {session.is_free_consultation ? (
+                                                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-100">
+                                                                FREE
+                                                            </span>
+                                                        ) : (
+                                                            money(session.consultant_payout_amount)
+                                                        )}
                                                     </td>
                                                     <td className="px-5 py-3">
                                                         {feedbackBookingIds.has(session.id) ? (

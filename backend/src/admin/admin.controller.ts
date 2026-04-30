@@ -31,9 +31,13 @@ import { Role } from '../users/entities/role.entity';
 import { CreateServiceCategoryDto } from './dto/create-service-category.dto';
 import { CreateConsultationServiceDto } from './dto/create-consultation-service.dto';
 import { UpdateConsultationServiceDto } from './dto/update-consultation-service.dto';
+import { CreateSubscriptionPlanDto } from './dto/create-subscription-plan.dto';
+import { UpdateConsultationBenefitsDto } from './dto/update-consultation-benefits.dto';
 import { EmailNotificationService } from '../email/email-notification.service';
 import { EmailCustomTags } from '../email/email-custom-tags';
 import { ConsultationStatus } from '../consultation/entities/user-consultation.entity';
+import { NotificationService } from '../notifications/notification.service';
+import { NotificationTypeId } from '../notifications/entities/notification.entity';
 
 type ConsultantCommissionType = 'service' | 'consultant_profile';
 
@@ -67,6 +71,7 @@ export class AdminController {
     @InjectRepository(Role)
     private roleRepo: Repository<Role>,
     private readonly emailNotificationService: EmailNotificationService,
+    private readonly notificationService: NotificationService,
     private configService: ConfigService,
     private dataSource: DataSource,
   ) {
@@ -1769,6 +1774,8 @@ export class AdminController {
         }
 
         // Ensure consultant profile exists so consultant dashboard/features work immediately after approval.
+        // Note: is_available is set to TRUE so the account is enabled by default after approval.
+        // Admin can disable the account later if needed.
         await manager.query(
           `
           INSERT INTO cp.consultant_profiles (
@@ -1786,7 +1793,7 @@ export class AdminController {
             $2,
             NULL,
             FALSE,
-            FALSE,
+            TRUE,
             0,
             NOW(),
             NOW()
@@ -1813,6 +1820,39 @@ export class AdminController {
         });
       } catch {
         // Non-blocking: approval should succeed even if email enqueue fails.
+      }
+    }
+
+    // Send email and in-app notification for consultant profile approval
+    if (Number(app.profile_type) === ProfileType.CONSULTANT) {
+      try {
+        // Send email notification
+        await this.emailNotificationService.sendToUserByTag({
+          userId: targetUserId,
+          customTag: EmailCustomTags.CONSULTANT_REQUEST_APPROVED,
+          role: 'CONSULTANT',
+          variables: {
+            consultant_name: app.user?.first_name || 'Consultant',
+          },
+          eventName: 'consultant_request_approved',
+          entityId: `${app.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_PROFILE_REQUESTS_ENABLED',
+        });
+      } catch {
+        // Non-blocking: approval should succeed even if email enqueue fails.
+      }
+
+      try {
+        // Send in-app notification
+        await this.notificationService.createForUser({
+          userId: targetUserId,
+          senderId: targetUserId, // System notification
+          type: NotificationTypeId.CONSULTANT_PROFILE_APPROVED,
+          subject: 'Consultant Profile Approved',
+          message: 'Congratulations! Your consultant profile has been approved. You can now start offering consultation services on CareerPanda.',
+        });
+      } catch {
+        // Non-blocking: approval should succeed even if notification fails.
       }
     }
 
@@ -1949,6 +1989,731 @@ export class AdminController {
         err?.message ||
         'Failed to create invitation';
       throw new BadRequestException(msg);
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // SUBSCRIPTION PLAN MANAGEMENT
+  // ─────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Get all subscription plans with consultation benefits
+   * Task 9.4: Include consultation benefit fields in response
+   */
+  @Get('subscriptions')
+  @Roles('admin', 'super admin')
+  async getAllSubscriptionPlans() {
+    const rows = await this.dataSource.query(
+      `
+      SELECT
+        s.id,
+        s.name,
+        s.price,
+        s.duration_days,
+        s.is_trial,
+        s.trial_duration_days,
+        s.is_addon,
+        s.max_resumes_download,
+        s.max_cover_letters_download,
+        s.max_jobs_apply,
+        s.max_jobs_tailor,
+        s.max_ats_checks,
+        s.max_job_match,
+        s.max_resumes_build,
+        s.max_free_consult,
+        s.consult_category_ids,
+        s.consult_service_ids,
+        s.max_discount_consult,
+        s.created_at
+      FROM md.subscriptions s
+      ORDER BY s.created_at DESC
+      `,
+    );
+
+    // Resolve category and service names for each plan
+    const plansWithDetails = await Promise.all(
+      rows.map(async (row) => {
+        // Resolve category names
+        let consultCategoryDetails = [];
+        if (row.consult_category_ids && row.consult_category_ids.length > 0) {
+          const categoryRows = await this.dataSource.query(
+            `
+            SELECT id, category
+            FROM md.service_categories
+            WHERE id = ANY($1)
+            `,
+            [row.consult_category_ids],
+          );
+          
+          consultCategoryDetails = categoryRows.map((cr: any) => ({
+            id: Number(cr.id),
+            name: cr.category,
+          }));
+        }
+        
+        // Resolve service names
+        let consultServiceDetails = [];
+        if (row.consult_service_ids) {
+          // Parse comma-separated service IDs
+          const serviceIds = row.consult_service_ids
+            .split(',')
+            .map((id: string) => parseInt(id.trim()))
+            .filter((id: number) => !isNaN(id));
+          
+          if (serviceIds.length > 0) {
+            const serviceRows = await this.dataSource.query(
+              `
+              SELECT
+                cs.id,
+                cs.service,
+                sc.category
+              FROM md.consultation_services cs
+              LEFT JOIN md.service_categories sc ON sc.id = cs.category_id
+              WHERE cs.id = ANY($1)
+              `,
+              [serviceIds],
+            );
+            
+            consultServiceDetails = serviceRows.map((sr: any) => ({
+              id: Number(sr.id),
+              name: sr.service,
+              category: sr.category,
+            }));
+          }
+        }
+
+        return {
+          id: Number(row.id),
+          name: row.name,
+          price: Number(row.price),
+          duration_days: Number(row.duration_days),
+          is_trial: Boolean(row.is_trial),
+          trial_duration_days: Number(row.trial_duration_days || 0),
+          is_addon: Boolean(row.is_addon),
+          max_resumes_download: Number(row.max_resumes_download || 0),
+          max_cover_letters_download: Number(row.max_cover_letters_download || 0),
+          max_jobs_apply: Number(row.max_jobs_apply || 0),
+          max_jobs_tailor: Number(row.max_jobs_tailor || 0),
+          max_ats_checks: Number(row.max_ats_checks || 0),
+          max_job_match: Number(row.max_job_match || 0),
+          max_resumes_build: Number(row.max_resumes_build || 0),
+          max_free_consultant: Number(row.max_free_consult || 0),
+          consultant_category_ids: row.consult_category_ids || null,
+          consultant_category_details: consultCategoryDetails,
+          consult_services_ids: row.consult_service_ids || null,
+          consult_service_details: consultServiceDetails,
+          max_discount: Number(row.max_discount_consult || 0),
+          created_at: row.created_at,
+        };
+      }),
+    );
+
+    return plansWithDetails;
+  }
+
+  /**
+   * Get single subscription plan by ID with consultation benefits
+   * Task 9.4: Include consultation benefit fields in response
+   */
+  @Get('subscriptions/:id')
+  @Roles('admin', 'super admin')
+  async getSubscriptionPlanById(@Param('id', ParseIntPipe) id: number) {
+    const rows = await this.dataSource.query(
+      `
+      SELECT
+        s.id,
+        s.name,
+        s.description,
+        s.price,
+        s.duration_days,
+        s.is_trial,
+        s.trial_duration_days,
+        s.is_addon,
+        s.max_resumes_download,
+        s.max_cover_letters_download,
+        s.max_jobs_apply,
+        s.max_jobs_tailor,
+        s.max_ats_checks,
+        s.max_job_match,
+        s.max_resumes_build,
+        s.max_free_consult,
+        s.consult_category_ids,
+        s.consult_service_ids,
+        s.max_discount_consult,
+        s.features,
+        s.created_at
+      FROM md.subscriptions s
+      WHERE s.id = $1
+      LIMIT 1
+      `,
+      [id],
+    );
+
+    if (!rows.length) {
+      throw new NotFoundException('Subscription plan not found');
+    }
+
+    const row = rows[0];
+    
+    // Resolve category names
+    let consultCategoryDetails = [];
+    if (row.consult_category_ids && row.consult_category_ids.length > 0) {
+      const categoryRows = await this.dataSource.query(
+        `
+        SELECT id, category
+        FROM md.service_categories
+        WHERE id = ANY($1)
+        `,
+        [row.consult_category_ids],
+      );
+      
+      consultCategoryDetails = categoryRows.map((cr: any) => ({
+        id: Number(cr.id),
+        name: cr.category,
+      }));
+    }
+    
+    // Resolve service names
+    let consultServiceDetails = [];
+    if (row.consult_service_ids) {
+      // Parse comma-separated service IDs
+      const serviceIds = row.consult_service_ids
+        .split(',')
+        .map((id: string) => parseInt(id.trim()))
+        .filter((id: number) => !isNaN(id));
+      
+      if (serviceIds.length > 0) {
+        const serviceRows = await this.dataSource.query(
+          `
+          SELECT
+            cs.id,
+            cs.service,
+            sc.category
+          FROM md.consultation_services cs
+          LEFT JOIN md.service_categories sc ON sc.id = cs.category_id
+          WHERE cs.id = ANY($1)
+          `,
+          [serviceIds],
+        );
+        
+        consultServiceDetails = serviceRows.map((sr: any) => ({
+          id: Number(sr.id),
+          name: sr.service,
+          category: sr.category,
+        }));
+      }
+    }
+
+    // Parse consult_service_ids from comma-separated string to array of numbers
+    let parsedServiceIds: number[] = [];
+    if (row.consult_service_ids) {
+      parsedServiceIds = row.consult_service_ids
+        .split(',')
+        .map((id: string) => parseInt(id.trim()))
+        .filter((id: number) => !isNaN(id));
+    }
+
+    return {
+      id: Number(row.id),
+      name: row.name,
+      description: row.description || '',
+      price: Number(row.price),
+      duration: Number(row.duration_days),
+      is_trial: Boolean(row.is_trial),
+      trial_duration_days: Number(row.trial_duration_days || 0),
+      is_addon: Boolean(row.is_addon),
+      max_resumes_download: Number(row.max_resumes_download || 0),
+      max_cover_letters_download: Number(row.max_cover_letters_download || 0),
+      max_jobs_apply: Number(row.max_jobs_apply || 0),
+      max_jobs_tailor: Number(row.max_jobs_tailor || 0),
+      max_ats_checks: Number(row.max_ats_checks || 0),
+      max_job_match: Number(row.max_job_match || 0),
+      max_resumes_build: Number(row.max_resumes_build || 0),
+      max_free_consultant: Number(row.max_free_consult || 0),
+      consultant_category_id: row.consult_category_ids && row.consult_category_ids.length > 0 
+        ? Number(row.consult_category_ids[0]) 
+        : null,
+      consultant_category_details: consultCategoryDetails,
+      consult_services_ids: parsedServiceIds,
+      consult_service_details: consultServiceDetails,
+      max_discount: Number(row.max_discount_consult || 0),
+      features: row.features || [],
+      created_at: row.created_at,
+    };
+  }
+
+  /**
+   * Create new subscription plan with consultation benefits
+   * Task 9.1: Validate consultation benefit configuration
+   * Task 9.2: Accept consultation benefit fields in request body
+   */
+  @Post('subscriptions')
+  @Roles('admin', 'super admin')
+  async createSubscriptionPlan(@Body() dto: any) {
+    // Task 9.1: Validate consultation benefit configuration
+    await this.validateConsultationBenefits(
+      dto.max_discount,
+      dto.consultant_category_id,
+      dto.consult_services_ids,
+    );
+
+    const inserted = await this.dataSource.query(
+      `
+      INSERT INTO md.subscriptions (
+        name,
+        price,
+        duration_days,
+        is_trial,
+        trial_duration_days,
+        is_addon,
+        max_resumes_download,
+        max_cover_letters_download,
+        max_jobs_apply,
+        max_jobs_tailor,
+        max_ats_checks,
+        max_job_match,
+        max_resumes_build,
+        max_free_consult,
+        consultant_category_id,
+        consult_services_ids,
+        max_discount,
+        created_at
+      )
+      VALUES (
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW()
+      )
+      RETURNING
+        id,
+        name,
+        price,
+        duration_days,
+        is_trial,
+        trial_duration_days,
+        is_addon,
+        max_resumes_download,
+        max_cover_letters_download,
+        max_jobs_apply,
+        max_jobs_tailor,
+        max_ats_checks,
+        max_job_match,
+        max_resumes_build,
+        max_free_consult,
+        consultant_category_id,
+        consult_services_ids,
+        max_discount,
+        created_at
+      `,
+      [
+        dto.name,
+        dto.price,
+        dto.duration_days,
+        dto.is_trial ?? false,
+        dto.trial_duration_days ?? 0,
+        dto.is_addon ?? false,
+        dto.max_resumes_download ?? 0,
+        dto.max_cover_letters_download ?? 0,
+        dto.max_jobs_apply ?? 0,
+        dto.max_jobs_tailor ?? 0,
+        dto.max_ats_checks ?? 0,
+        dto.max_job_match ?? 0,
+        dto.max_resumes_build ?? 0,
+        dto.max_free_consultant ?? 0,
+        dto.consultant_category_id ?? null,
+        dto.consult_services_ids ?? null,
+        dto.max_discount ?? 0,
+      ],
+    );
+
+    const row = inserted[0];
+    
+    // Resolve category and service names for response
+    let consultantCategoryName = null;
+    if (row.consultant_category_id) {
+      const categoryRows = await this.dataSource.query(
+        `SELECT category FROM md.service_categories WHERE id = $1 LIMIT 1`,
+        [row.consultant_category_id],
+      );
+      consultantCategoryName = categoryRows[0]?.category || null;
+    }
+
+    let consultServiceNames = [];
+    if (row.consult_services_ids && row.consult_services_ids.length > 0) {
+      const serviceRows = await this.dataSource.query(
+        `SELECT service FROM md.consultation_services WHERE id = ANY($1)`,
+        [row.consult_services_ids],
+      );
+      consultServiceNames = serviceRows.map((sr: any) => sr.service);
+    }
+
+    return {
+      id: Number(row.id),
+      name: row.name,
+      price: Number(row.price),
+      duration_days: Number(row.duration_days),
+      is_trial: Boolean(row.is_trial),
+      trial_duration_days: Number(row.trial_duration_days || 0),
+      is_addon: Boolean(row.is_addon),
+      max_free_consultant: Number(row.max_free_consult || 0),
+      consultant_category_id: row.consultant_category_id ? Number(row.consultant_category_id) : null,
+      consultant_category_name: consultantCategoryName,
+      consult_services_ids: row.consult_services_ids || null,
+      consult_service_names: consultServiceNames,
+      max_discount: Number(row.max_discount || 0),
+      created_at: row.created_at,
+    };
+  }
+
+  /**
+   * Update subscription plan consultation benefits
+   * Task 9.3: Accept consultation benefit updates
+   */
+  @Patch('subscriptions/:id/consultation-benefits')
+  @Roles('admin', 'super admin')
+  async updateSubscriptionConsultationBenefits(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: any,
+  ) {
+    // Check if plan exists
+    const existingRows = await this.dataSource.query(
+      `SELECT id FROM md.subscriptions WHERE id = $1 LIMIT 1`,
+      [id],
+    );
+
+    if (!existingRows.length) {
+      throw new NotFoundException('Subscription plan not found');
+    }
+
+    // Task 9.1: Validate consultation benefit configuration
+    await this.validateConsultationBenefits(
+      dto.max_discount,
+      dto.consultant_category_id,
+      dto.consult_services_ids,
+    );
+
+    const updatedRows = await this.dataSource.query(
+      `
+      UPDATE md.subscriptions
+      SET
+        max_free_consult = COALESCE($2, max_free_consult),
+        consultant_category_id = CASE WHEN $3::text = 'null' THEN NULL ELSE COALESCE($3, consultant_category_id) END,
+        consult_services_ids = CASE WHEN $4::text = 'null' THEN NULL ELSE COALESCE($4, consult_services_ids) END,
+        max_discount = COALESCE($5, max_discount)
+      WHERE id = $1
+      RETURNING
+        id,
+        name,
+        max_free_consultant,
+        consultant_category_id,
+        consult_services_ids,
+        max_discount
+      `,
+      [
+        id,
+        dto.max_free_consultant,
+        dto.consultant_category_id,
+        dto.consult_services_ids,
+        dto.max_discount,
+      ],
+    );
+
+    const row = updatedRows[0];
+    return {
+      id: Number(row.id),
+      name: row.name,
+      max_free_consultant: Number(row.max_free_consult || 0),
+      consultant_category_id: row.consultant_category_id ? Number(row.consultant_category_id) : null,
+      consult_services_ids: row.consult_services_ids || null,
+      max_discount: Number(row.max_discount || 0),
+      updated_at: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * Update full subscription plan (including consultation benefits)
+   * Task 9.3: Accept consultation benefit updates
+   */
+  @Patch('subscriptions/:id')
+  @Roles('admin', 'super admin')
+  async updateSubscriptionPlan(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: any,
+  ) {
+    // Check if plan exists
+    const existingRows = await this.dataSource.query(
+      `SELECT * FROM md.subscriptions WHERE id = $1 LIMIT 1`,
+      [id],
+    );
+
+    if (!existingRows.length) {
+      throw new NotFoundException('Subscription plan not found');
+    }
+
+    const existing = existingRows[0];
+
+    // Task 9.1: Validate consultation benefit configuration if provided
+    if (
+      dto.max_discount !== undefined ||
+      dto.consultant_category_id !== undefined ||
+      dto.consult_services_ids !== undefined
+    ) {
+      // Parse existing consult_service_ids from comma-separated string to array
+      let existingServiceIds: number[] | null = null;
+      if (existing.consult_service_ids) {
+        existingServiceIds = existing.consult_service_ids
+          .split(',')
+          .map((id: string) => parseInt(id.trim()))
+          .filter((id: number) => !isNaN(id));
+      }
+      
+      await this.validateConsultationBenefits(
+        dto.max_discount ?? existing.max_discount_consult,
+        dto.consultant_category_id ?? (existing.consult_category_ids?.[0] || null),
+        dto.consult_services_ids ?? existingServiceIds,
+      );
+    }
+
+    // Convert consult_services_ids array to comma-separated string for DB storage
+    let consultServicesIdsStr: string | null | undefined = undefined;
+    if (dto.consult_services_ids !== undefined) {
+      if (dto.consult_services_ids === null || (Array.isArray(dto.consult_services_ids) && dto.consult_services_ids.length === 0)) {
+        consultServicesIdsStr = null;
+      } else if (Array.isArray(dto.consult_services_ids)) {
+        consultServicesIdsStr = dto.consult_services_ids.join(',');
+      }
+    }
+
+    // Convert consultant_category_id to array for DB storage
+    let consultCategoryIdsArr: number[] | null | undefined = undefined;
+    if (dto.consultant_category_id !== undefined) {
+      if (dto.consultant_category_id === null) {
+        consultCategoryIdsArr = null;
+      } else {
+        consultCategoryIdsArr = [Number(dto.consultant_category_id)];
+      }
+    }
+
+    // Map frontend field names to database column names
+    const durationDays = dto.duration !== undefined ? dto.duration : dto.duration_days;
+    const maxFreeConsult = dto.max_free_consultant !== undefined ? dto.max_free_consultant : dto.max_free_consult;
+    const maxDiscountConsult = dto.max_discount !== undefined ? dto.max_discount : dto.max_discount_consult;
+
+    // Build dynamic SET clauses based on what's being updated
+    const setClauses: string[] = [];
+    const params: any[] = [id]; // $1 is always the id
+    let paramIndex = 2;
+
+    // Helper to add a parameter
+    const addParam = (value: any) => {
+      params.push(value);
+      return `$${paramIndex++}`;
+    };
+
+    // Standard fields
+    if (dto.name !== undefined) setClauses.push(`name = ${addParam(dto.name)}`);
+    if (dto.description !== undefined) setClauses.push(`description = ${addParam(dto.description)}`);
+    if (dto.price !== undefined) setClauses.push(`price = ${addParam(dto.price)}`);
+    if (durationDays !== undefined) setClauses.push(`duration_days = ${addParam(durationDays)}`);
+    if (dto.is_trial !== undefined) setClauses.push(`is_trial = ${addParam(dto.is_trial)}`);
+    if (dto.trial_duration_days !== undefined) setClauses.push(`trial_duration_days = ${addParam(dto.trial_duration_days)}`);
+    if (dto.is_addon !== undefined) setClauses.push(`is_addon = ${addParam(dto.is_addon)}`);
+    if (dto.max_resumes_download !== undefined) setClauses.push(`max_resumes_download = ${addParam(dto.max_resumes_download)}`);
+    if (dto.max_cover_letters_download !== undefined) setClauses.push(`max_cover_letters_download = ${addParam(dto.max_cover_letters_download)}`);
+    if (dto.max_jobs_apply !== undefined) setClauses.push(`max_jobs_apply = ${addParam(dto.max_jobs_apply)}`);
+    if (dto.max_jobs_tailor !== undefined) setClauses.push(`max_jobs_tailor = ${addParam(dto.max_jobs_tailor)}`);
+    if (dto.max_ats_checks !== undefined) setClauses.push(`max_ats_checks = ${addParam(dto.max_ats_checks)}`);
+    if (dto.max_job_match !== undefined) setClauses.push(`max_job_match = ${addParam(dto.max_job_match)}`);
+    if (dto.max_resumes_build !== undefined) setClauses.push(`max_resumes_build = ${addParam(dto.max_resumes_build)}`);
+    if (maxFreeConsult !== undefined) setClauses.push(`max_free_consult = ${addParam(maxFreeConsult)}`);
+    if (maxDiscountConsult !== undefined) setClauses.push(`max_discount_consult = ${addParam(maxDiscountConsult)}`);
+
+    // Array fields - handle specially
+    if (consultCategoryIdsArr !== undefined) {
+      setClauses.push(`consult_category_ids = ${addParam(consultCategoryIdsArr)}::integer[]`);
+    }
+    if (consultServicesIdsStr !== undefined) {
+      setClauses.push(`consult_service_ids = ${addParam(consultServicesIdsStr)}`);
+    }
+    if (dto.features !== undefined) {
+      const featuresArray = dto.features ? dto.features : null;
+      setClauses.push(`features = ${addParam(featuresArray)}::text[]`);
+    }
+
+    // If no fields to update, return existing
+    if (setClauses.length === 0) {
+      const existingRows = await this.dataSource.query(
+        `SELECT * FROM md.subscriptions WHERE id = $1`,
+        [id],
+      );
+      const row = existingRows[0];
+      
+      let parsedServiceIds: number[] = [];
+      if (row.consult_service_ids) {
+        parsedServiceIds = row.consult_service_ids
+          .split(',')
+          .map((sid: string) => parseInt(sid.trim()))
+          .filter((sid: number) => !isNaN(sid));
+      }
+
+      return {
+        id: Number(row.id),
+        name: row.name,
+        description: row.description || '',
+        price: Number(row.price),
+        duration: Number(row.duration_days),
+        is_trial: Boolean(row.is_trial),
+        trial_duration_days: Number(row.trial_duration_days || 0),
+        is_addon: Boolean(row.is_addon),
+        max_resumes_download: Number(row.max_resumes_download || 0),
+        max_cover_letters_download: Number(row.max_cover_letters_download || 0),
+        max_jobs_apply: Number(row.max_jobs_apply || 0),
+        max_jobs_tailor: Number(row.max_jobs_tailor || 0),
+        max_ats_checks: Number(row.max_ats_checks || 0),
+        max_job_match: Number(row.max_job_match || 0),
+        max_resumes_build: Number(row.max_resumes_build || 0),
+        max_free_consultant: Number(row.max_free_consult || 0),
+        consultant_category_id: row.consult_category_ids && row.consult_category_ids.length > 0 
+          ? Number(row.consult_category_ids[0]) 
+          : null,
+        consult_services_ids: parsedServiceIds,
+        max_discount: Number(row.max_discount_consult || 0),
+        features: row.features || [],
+        created_at: row.created_at,
+      };
+    }
+
+    const updatedRows = await this.dataSource.query(
+      `
+      UPDATE md.subscriptions
+      SET ${setClauses.join(', ')}
+      WHERE id = $1
+      RETURNING *
+      `,
+      params,
+    );
+
+    const row = updatedRows[0];
+    
+    // Parse consult_service_ids from comma-separated string to array of numbers
+    let parsedServiceIds: number[] = [];
+    if (row.consult_service_ids) {
+      parsedServiceIds = row.consult_service_ids
+        .split(',')
+        .map((sid: string) => parseInt(sid.trim()))
+        .filter((sid: number) => !isNaN(sid));
+    }
+
+    return {
+      id: Number(row.id),
+      name: row.name,
+      description: row.description || '',
+      price: Number(row.price),
+      duration: Number(row.duration_days),
+      is_trial: Boolean(row.is_trial),
+      trial_duration_days: Number(row.trial_duration_days || 0),
+      is_addon: Boolean(row.is_addon),
+      max_resumes_download: Number(row.max_resumes_download || 0),
+      max_cover_letters_download: Number(row.max_cover_letters_download || 0),
+      max_jobs_apply: Number(row.max_jobs_apply || 0),
+      max_jobs_tailor: Number(row.max_jobs_tailor || 0),
+      max_ats_checks: Number(row.max_ats_checks || 0),
+      max_job_match: Number(row.max_job_match || 0),
+      max_resumes_build: Number(row.max_resumes_build || 0),
+      max_free_consultant: Number(row.max_free_consult || 0),
+      consultant_category_id: row.consult_category_ids && row.consult_category_ids.length > 0 
+        ? Number(row.consult_category_ids[0]) 
+        : null,
+      consult_services_ids: parsedServiceIds,
+      max_discount: Number(row.max_discount_consult || 0),
+      features: row.features || [],
+      created_at: row.created_at,
+    };
+  }
+
+  /**
+   * Delete subscription plan
+   */
+  @Delete('subscriptions/:id')
+  @Roles('admin', 'super admin')
+  async deleteSubscriptionPlan(@Param('id', ParseIntPipe) id: number) {
+    // Check if plan exists
+    const existingRows = await this.dataSource.query(
+      `SELECT id, name FROM md.subscriptions WHERE id = $1 LIMIT 1`,
+      [id],
+    );
+
+    if (!existingRows.length) {
+      throw new NotFoundException('Subscription plan not found');
+    }
+
+    // Check if plan is in use
+    const usageRows = await this.dataSource.query(
+      `SELECT COUNT(*)::int AS total FROM cp.user_subscriptions WHERE subscription_id = $1`,
+      [id],
+    );
+
+    const usageCount = Number(usageRows[0]?.total || 0);
+    if (usageCount > 0) {
+      throw new BadRequestException(
+        'Cannot delete subscription plan that has active or historical user subscriptions',
+      );
+    }
+
+    await this.dataSource.query(
+      `DELETE FROM md.subscriptions WHERE id = $1`,
+      [id],
+    );
+
+    return { success: true, id };
+  }
+
+  /**
+   * Validate consultation benefit configuration
+   * Task 9.1: Validation logic for consultation benefits
+   */
+  private async validateConsultationBenefits(
+    maxDiscount?: number,
+    consultantCategoryId?: number | null,
+    consultServicesIds?: number[] | null,
+  ): Promise<void> {
+    // Validate max_discount is between 0 and 100
+    if (maxDiscount !== undefined && maxDiscount !== null) {
+      if (maxDiscount < 0 || maxDiscount > 100) {
+        throw new BadRequestException('max_discount must be between 0 and 100');
+      }
+    }
+
+    // Validate consultant_category_id references valid category
+    if (consultantCategoryId !== undefined && consultantCategoryId !== null) {
+      const categoryRows = await this.dataSource.query(
+        `SELECT id FROM md.service_categories WHERE id = $1 LIMIT 1`,
+        [consultantCategoryId],
+      );
+
+      if (!categoryRows.length) {
+        throw new BadRequestException(
+          `consultant_category_id ${consultantCategoryId} does not reference a valid service category`,
+        );
+      }
+    }
+
+    // Validate consult_services_ids contains valid service IDs
+    if (consultServicesIds && consultServicesIds.length > 0) {
+      const serviceRows = await this.dataSource.query(
+        `SELECT id FROM md.consultation_services WHERE id = ANY($1)`,
+        [consultServicesIds],
+      );
+
+      if (serviceRows.length !== consultServicesIds.length) {
+        const foundIds = serviceRows.map((r: any) => Number(r.id));
+        const missingIds = consultServicesIds.filter(
+          (id) => !foundIds.includes(id),
+        );
+        throw new BadRequestException(
+          `Invalid service IDs in consult_services_ids: ${missingIds.join(', ')}`,
+        );
+      }
+      // Note: Services don't need to belong to a specific category
+      // The category filter is optional and independent of service selection
     }
   }
 }

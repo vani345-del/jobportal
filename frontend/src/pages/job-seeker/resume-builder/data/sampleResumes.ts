@@ -6,6 +6,7 @@ import type { ResumeContent } from '../../../../store/slices/resume-builder/edit
 
 export const sampleResumesData: Record<string, string>[] = [
     // Resume 1: Infrastructure/Virtualization Administrator
+    // Updated to match templates 165/166/167 structure (no summary, educations first)
     {
         '{{full_name}}': 'John Smith',
         '{{first_name}}': 'John',
@@ -17,7 +18,6 @@ export const sampleResumesData: Record<string, string>[] = [
         '{{github}}': 'github.com/johnsmith',
         '{{website}}': '',
         '{{address}}': 'Cincinnati, United States',
-        '{{summary}}': 'Results-driven Virtualization Administrator with 8+ years of hands-on experience managing enterprise environments across VMware vSphere, Nutanix AHV, and Microsoft Azure. Skilled in deploying, configuring, and optimizing ESXi hosts, clusters, and virtual machines, as well as supporting Nutanix infrastructure using Prism Central/Prism Element and cluster lifecycle operations. Experienced in backup and recovery using Veeam and Rubrik, and in administering server platforms including Cisco UCS, HPE ProLiant, and Dell PowerEdge.',
         '{{experiences}}': `
             <div style="margin-bottom: 16px;">
                 <div style="font-weight: 600; font-size: 16px;">Infrastructure Engineer</div>
@@ -49,6 +49,16 @@ export const sampleResumesData: Record<string, string>[] = [
                     <li>Planned and executed patching cycles for RHEL/Ubuntu hosts, validated services post-patch</li>
                 </ul>
             </div>
+            <div style="margin-bottom: 16px;">
+                <div style="font-weight: 600; font-size: 16px;">Systems Administrator</div>
+                <div style="color: #666; font-size: 14px;">DataCenter Solutions | 03/2019 - 08/2021 | Mumbai, India</div>
+                <ul style="font-size: 14px; margin-top: 4px; padding-left: 20px;">
+                    <li>Administered VMware ESXi 6.5/6.7 environments supporting 200+ virtual machines across production and development</li>
+                    <li>Implemented automated backup solutions using Veeam, achieving 99.5% backup success rate</li>
+                    <li>Managed Windows Server and Linux infrastructure, including Active Directory, DNS, and DHCP services</li>
+                    <li>Performed hardware maintenance and upgrades on Dell PowerEdge and HPE ProLiant servers</li>
+                </ul>
+            </div>
         `,
         '{{educations}}': `
             <div style="margin-bottom: 16px;">
@@ -69,8 +79,10 @@ export const sampleResumesData: Record<string, string>[] = [
                 <div style="font-weight: 600; font-size: 16px;">NCP-MCI - Nutanix Certified Professional</div>
             </div>
         `,
+        '{{publications}}': '',
     },
     // Resume 2: Site Reliability Engineer
+    // Updated to match templates 165/166/167 structure (no summary, educations first)
     {
         '{{full_name}}': 'Sarah Johnson',
         '{{first_name}}': 'Sarah',
@@ -82,7 +94,6 @@ export const sampleResumesData: Record<string, string>[] = [
         '{{github}}': 'github.com/sarahjohnson',
         '{{website}}': '',
         '{{address}}': 'New York, NY',
-        '{{summary}}': 'Driven and innovative Site Reliability Engineer with robust experience in automated monitoring, disaster recovery, and high-availability infrastructure. Recognized for strong analytical skills and improving deployment efficiency, maintaining stringent SLA compliance for crucial applications.',
         '{{experiences}}': `
             <div style="margin-bottom: 16px;">
                 <div style="font-weight: 600; font-size: 16px;">Application Developer (Site Reliability Engineer)</div>
@@ -113,6 +124,33 @@ export const sampleResumesData: Record<string, string>[] = [
                     <li>Directed product management for CFO Team, creating Power BI/ServiceNow dashboards</li>
                 </ul>
             </div>
+            <div style="margin-bottom: 16px;">
+                <div style="font-weight: 600; font-size: 16px;">Software Development Intern</div>
+                <div style="color: #666; font-size: 14px;">Cloud Infrastructure Inc, USA | May 2021 - Aug 2021</div>
+                <ul style="font-size: 14px; margin-top: 4px; padding-left: 20px;">
+                    <li>Developed Python scripts for automated infrastructure provisioning and configuration management</li>
+                    <li>Assisted in migrating legacy applications to containerized environments using Docker</li>
+                    <li>Created monitoring dashboards using Grafana and Prometheus for cloud infrastructure metrics</li>
+                </ul>
+            </div>
+            <div style="margin-bottom: 16px;">
+                <div style="font-weight: 600; font-size: 16px;">Junior Software Developer</div>
+                <div style="color: #666; font-size: 14px;">Tech Startup Solutions, USA | Jan 2021 - Apr 2021</div>
+                <ul style="font-size: 14px; margin-top: 4px; padding-left: 20px;">
+                    <li>Contributed to frontend development using React and JavaScript for web applications</li>
+                    <li>Participated in agile development processes and daily stand-up meetings</li>
+                    <li>Assisted in debugging and testing web applications across different browsers</li>
+                </ul>
+            </div>
+            <div style="margin-bottom: 16px;">
+                <div style="font-weight: 600; font-size: 16px;">IT Support Intern</div>
+                <div style="color: #666; font-size: 14px;">University IT Department, USA | Sep 2020 - Dec 2020</div>
+                <ul style="font-size: 14px; margin-top: 4px; padding-left: 20px;">
+                    <li>Provided technical support for students and faculty with hardware and software issues</li>
+                    <li>Maintained computer labs and ensured all systems were running efficiently</li>
+                    <li>Created documentation for common troubleshooting procedures and user guides</li>
+                </ul>
+            </div>
         `,
         '{{educations}}': `
             <div style="margin-bottom: 16px;">
@@ -136,8 +174,10 @@ export const sampleResumesData: Record<string, string>[] = [
                 <div style="color: #666; font-size: 14px;">The Linux Foundation | Nov 2023 - Nov 2026</div>
             </div>
         `,
+        '{{publications}}': '',
     },
     // Resume 3: Full Stack Developer
+    // Updated to match templates 165/166/167 structure (no summary, educations first)
     {
         '{{full_name}}': 'Michael Chen',
         '{{first_name}}': 'Michael',
@@ -149,7 +189,6 @@ export const sampleResumesData: Record<string, string>[] = [
         '{{github}}': 'github.com/michaelchen',
         '{{website}}': 'github.com/michaelchen',
         '{{address}}': 'New York, New York, USA',
-        '{{summary}}': 'Full Stack Developer with 4+ years designing and delivering high-impact web applications for financial services and capital markets. Expert in React (TypeScript), Python (Flask, Pandas), PostgreSQL & kdb+, containerized services (Docker, Kubernetes), and end-to-end CI/CD pipelines (Jenkins, Git). Built deal analytics platforms processing $8B+ in transaction volume annually, reducing banker workflow time by 55% and accelerating client-facing delivery by 40%.',
         '{{experiences}}': `
             <div style="margin-bottom: 16px;">
                 <div style="font-weight: 600; font-size: 16px;">Fullstack Engineer | Financial Services LLC</div>
@@ -178,6 +217,16 @@ export const sampleResumesData: Record<string, string>[] = [
                     <li>Developed JavaScript-based frontend components integrated with backend APIs</li>
                     <li>Implemented database migrations and schema optimizations in PostgreSQL</li>
                     <li>Built Node.js build tools and deployment scripts, streamlining development workflow</li>
+                </ul>
+            </div>
+            <div style="margin-bottom: 16px;">
+                <div style="font-weight: 600; font-size: 16px;">Junior Developer | Digital Solutions Corp</div>
+                <div style="color: #666; font-size: 14px;">June 2019 - January 2020</div>
+                <ul style="font-size: 14px; margin-top: 4px; padding-left: 20px;">
+                    <li>Contributed to development of web applications using HTML, CSS, JavaScript, and jQuery</li>
+                    <li>Assisted in API integration and testing using Postman and automated test scripts</li>
+                    <li>Participated in code reviews and learned best practices for version control with Git</li>
+                    <li>Supported database maintenance tasks and wrote SQL queries for data extraction and reporting</li>
                 </ul>
             </div>
         `,
@@ -209,12 +258,14 @@ export const sampleResumesData: Record<string, string>[] = [
                 <div style="font-weight: 600; font-size: 16px;">Cisco Certified Network Associate (CCNA)</div>
             </div>
         `,
+        '{{publications}}': '',
     },
 ];
 
 // Index 0: John Smith — Infrastructure/Virtualization Administrator
 // Index 1: Sarah Johnson — Site Reliability Engineer
 // Index 2: Michael Chen — Full Stack Developer
+// Updated to match templates 165/166/167 structure (no summary field)
 export const sampleResumeContents: ResumeContent[] = [
     // 0 — John Smith
     {
@@ -229,8 +280,6 @@ export const sampleResumeContents: ResumeContent[] = [
             website: '',
             address: 'Cincinnati, United States',
         },
-        summary:
-            'Results-driven Virtualization Administrator with 8+ years of hands-on experience managing enterprise environments across VMware vSphere, Nutanix AHV, and Microsoft Azure. Skilled in deploying, configuring, and optimizing ESXi hosts, clusters, and virtual machines, as well as supporting Nutanix infrastructure using Prism Central/Prism Element and cluster lifecycle operations. Experienced in backup and recovery using Veeam and Rubrik, and in administering server platforms including Cisco UCS, HPE ProLiant, and Dell PowerEdge.',
         experiences: [
             {
                 company: 'Tech Solutions Inc',
@@ -258,6 +307,15 @@ export const sampleResumeContents: ResumeContent[] = [
                 is_current: false,
                 description:
                     '• Provided in-depth troubleshooting for Veeam backup failures, including VM snapshot creation/removal errors\n• Managed daily ESXi host and cluster administration, including performance tuning and capacity planning\n• Planned and executed patching cycles for RHEL/Ubuntu hosts, validated services post-patch',
+            },
+            {
+                company: 'DataCenter Solutions',
+                role: 'Systems Administrator',
+                start_date: '2019-03',
+                end_date: '2021-08',
+                is_current: false,
+                description:
+                    '• Administered VMware ESXi 6.5/6.7 environments supporting 200+ virtual machines across production and development\n• Implemented automated backup solutions using Veeam, achieving 99.5% backup success rate\n• Managed Windows Server and Linux infrastructure, including Active Directory, DNS, and DHCP services\n• Performed hardware maintenance and upgrades on Dell PowerEdge and HPE ProLiant servers',
             },
         ],
         educations: [
@@ -331,8 +389,6 @@ export const sampleResumeContents: ResumeContent[] = [
             website: '',
             address: 'New York, NY',
         },
-        summary:
-            'Driven and innovative Site Reliability Engineer with robust experience in automated monitoring, disaster recovery, and high-availability infrastructure. Recognized for strong analytical skills and improving deployment efficiency, maintaining stringent SLA compliance for crucial applications.',
         experiences: [
             {
                 company: 'Enterprise Solutions Corp',
@@ -360,6 +416,33 @@ export const sampleResumeContents: ResumeContent[] = [
                 is_current: false,
                 description:
                     '• Led UI development integrating Splunk logs for client-centric views using JavaScript, Node.js, HTML, and CSS\n• Directed product management for CFO Team, creating Power BI/ServiceNow dashboards',
+            },
+            {
+                company: 'Cloud Infrastructure Inc',
+                role: 'Software Development Intern',
+                start_date: '2021-05',
+                end_date: '2021-08',
+                is_current: false,
+                description:
+                    '• Developed Python scripts for automated infrastructure provisioning and configuration management\n• Assisted in migrating legacy applications to containerized environments using Docker\n• Created monitoring dashboards using Grafana and Prometheus for cloud infrastructure metrics',
+            },
+            {
+                company: 'Tech Startup Solutions',
+                role: 'Junior Software Developer',
+                start_date: '2021-01',
+                end_date: '2021-04',
+                is_current: false,
+                description:
+                    '• Contributed to frontend development using React and JavaScript for web applications\n• Participated in agile development processes and daily stand-up meetings\n• Assisted in debugging and testing web applications across different browsers',
+            },
+            {
+                company: 'University IT Department',
+                role: 'IT Support Intern',
+                start_date: '2020-09',
+                end_date: '2020-12',
+                is_current: false,
+                description:
+                    '• Provided technical support for students and faculty with hardware and software issues\n• Maintained computer labs and ensured all systems were running efficiently\n• Created documentation for common troubleshooting procedures and user guides',
             },
         ],
         educations: [
@@ -444,8 +527,6 @@ export const sampleResumeContents: ResumeContent[] = [
             website: 'github.com/michaelchen',
             address: 'New York, New York, USA',
         },
-        summary:
-            'Full Stack Developer with 4+ years designing and delivering high-impact web applications for financial services and capital markets. Expert in React (TypeScript), Python (Flask, Pandas), PostgreSQL & kdb+, containerized services (Docker, Kubernetes), and end-to-end CI/CD pipelines (Jenkins, Git). Built deal analytics platforms processing $8B+ in transaction volume annually, reducing banker workflow time by 55% and accelerating client-facing delivery by 40%.',
         experiences: [
             {
                 company: 'Financial Services LLC',
@@ -473,6 +554,15 @@ export const sampleResumeContents: ResumeContent[] = [
                 is_current: false,
                 description:
                     '• Developed JavaScript-based frontend components integrated with backend APIs\n• Implemented database migrations and schema optimizations in PostgreSQL\n• Built Node.js build tools and deployment scripts, streamlining development workflow',
+            },
+            {
+                company: 'Digital Solutions Corp',
+                role: 'Junior Developer',
+                start_date: '2019-06',
+                end_date: '2020-01',
+                is_current: false,
+                description:
+                    '• Contributed to development of web applications using HTML, CSS, JavaScript, and jQuery\n• Assisted in API integration and testing using Postman and automated test scripts\n• Participated in code reviews and learned best practices for version control with Git\n• Supported database maintenance tasks and wrote SQL queries for data extraction and reporting',
             },
         ],
         educations: [

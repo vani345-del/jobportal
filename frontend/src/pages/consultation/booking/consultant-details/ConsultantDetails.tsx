@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "@clerk/clerk-react";
 import { getApiUrl } from "../../../../config/api";
@@ -19,8 +19,11 @@ import {
   MapPin,
   Loader2,
   Calendar,
+  Gift,
+  Percent,
 } from "lucide-react";
-import DashboardNavbar from "../../../../components/layout/DashboardNavbar";
+import Navbar from "../../../../components/layout/Navbar";
+import Footer from "../../../../components/layout/Footer";
 import {
   formatUtcToLocal,
   getViewerTimeZone,
@@ -61,7 +64,9 @@ interface ServiceItem {
   duration_min: number;
   buffer_min?: number;
   service?: string;
+  service_id?: number;
   category?: string;
+  category_id?: number;
 }
 
 interface AvailabilitySlot {
@@ -89,6 +94,17 @@ interface ConsultantData {
   availability: AvailabilitySlot[];
   feedback: FeedbackItem[];
   booked_slots?: { scheduled_at: string; duration_min: number }[];
+}
+
+// Consultation benefits from subscription
+interface ConsultationBenefits {
+  totalFreeConsultations: number;
+  remainingFreeConsultations: number;
+  maxDiscount: number;
+  eligibleCategoryIds: number[];
+  eligibleCategories: Array<{ id: number; category: string }>;
+  eligibleServiceIds: number[];
+  eligibleServices: Array<{ id: number; service: string; categoryId: number | null }>;
 }
 
 // ─── Small Components ─────────────────────────────────────────────────────────
@@ -139,7 +155,8 @@ function formatSlotStartTime(startIso?: string): string {
 
 export default function ConsultantDetails() {
   const { id } = useParams<{ id: string }>();
-  const { getToken } = useAuth();
+  const { getToken, isSignedIn } = useAuth();
+  const navigate = useNavigate();
   const viewerTimeZone = useMemo(() => getViewerTimeZone('UTC'), []);
 
   const [consultant, setConsultant] = useState<ConsultantData | null>(null);
@@ -156,6 +173,65 @@ export default function ConsultantDetails() {
   const [bookingLoading, setBookingLoading] = useState(false);
 
   const [bookingError, setBookingError] = useState("");
+  
+  // Consultation benefits state
+  const [consultationBenefits, setConsultationBenefits] = useState<ConsultationBenefits | null>(null);
+
+  // ── Fetch Consultation Benefits ────────────────────────────────────────────
+  useEffect(() => {
+    const fetchBenefits = async () => {
+      if (!isSignedIn) return;
+      
+      try {
+        const token = await getToken();
+        const res = await axios.get(getApiUrl('/api/subscriptions/usage'), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        
+        if (res.data?.consultationBenefits) {
+          setConsultationBenefits(res.data.consultationBenefits);
+        }
+      } catch (error) {
+        // Silently fail - benefits are optional
+      }
+    };
+    
+    fetchBenefits();
+  }, [isSignedIn, getToken]);
+
+  // ── Check if a service is eligible for free consultation ───────────────────
+  const isServiceEligibleForFree = useMemo(() => {
+    return (service: ServiceItem): boolean => {
+      if (!consultationBenefits || consultationBenefits.remainingFreeConsultations <= 0) {
+        return false;
+      }
+      
+      // Ensure we're comparing numbers (handle potential string values from API)
+      const serviceId = Number(service.service_id || service.id);
+      const categoryId = service.category_id ? Number(service.category_id) : null;
+      
+      // Normalize eligible IDs to numbers
+      const eligibleServiceIds = (consultationBenefits.eligibleServiceIds || []).map(Number);
+      const eligibleCategoryIds = (consultationBenefits.eligibleCategoryIds || []).map(Number);
+      
+      // If specific service IDs are configured, check if this service is in the list
+      if (eligibleServiceIds.length > 0) {
+        return eligibleServiceIds.includes(serviceId);
+      }
+      
+      // If category IDs are configured, check if this service's category is in the list
+      if (eligibleCategoryIds.length > 0 && categoryId) {
+        return eligibleCategoryIds.includes(categoryId);
+      }
+      
+      // No restrictions - all services are eligible
+      if (eligibleCategoryIds.length === 0 && eligibleServiceIds.length === 0) {
+        return true;
+      }
+      
+      return false;
+    };
+  }, [consultationBenefits]);
 
   // ── Fetch ──────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -334,6 +410,19 @@ export default function ConsultantDetails() {
 
   // ── Booking ────────────────────────────────────────────────────────────────
   const handleBooking = async () => {
+    // Check authentication first
+    if (!isSignedIn) {
+      // Redirect to sign-in page, then return to this page after login
+      navigate('/sign-in', { 
+        state: { 
+          returnUrl: `/consultation/profile/${id}`,
+          selectedPackage,
+          selectedTime: selectedTime?.start_time
+        } 
+      });
+      return;
+    }
+
     if (!consultant) {
       setBookingError("Consultant data is not available. Please refresh and try again.");
       return;
@@ -373,6 +462,19 @@ export default function ConsultantDetails() {
         },
       );
 
+      // Handle free consultation response (no Stripe redirect)
+      if (response.data?.isFreeConsultation) {
+        // Navigate to success page with booking data (same as paid flow)
+        navigate('/consultation/success', { 
+          state: { 
+            booking: response.data.booking,
+            isFreeConsultation: true 
+          } 
+        });
+        return;
+      }
+
+      // Handle paid consultation (Stripe redirect)
       if (response.data?.url) {
         window.location.href = response.data.url;
         return;
@@ -389,6 +491,9 @@ export default function ConsultantDetails() {
       setBookingLoading(false);
     }
   };
+
+  // Check if current selected package is eligible for free consultation
+  const isCurrentPkgFree = currentPkg ? isServiceEligibleForFree(currentPkg) : false;
 
   // ── Loading / Not found ────────────────────────────────────────────────────
   if (loading) {
@@ -421,7 +526,7 @@ export default function ConsultantDetails() {
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-[#F9F8F4] font-sans text-gray-800 pb-20">
-      <DashboardNavbar />
+      <Navbar />
 
       <main className="max-w-[1360px] mx-auto px-6 py-6">
         {/* Breadcrumb */}
@@ -737,6 +842,9 @@ export default function ConsultantDetails() {
                     {consultant.services.map((pkg) => {
                       const pkgId = pkg.id.toString();
                       const isSelected = selectedPackage === pkgId;
+                      const isPkgFree = isServiceEligibleForFree(pkg);
+                      const hasDiscount = !isPkgFree && consultationBenefits && consultationBenefits.maxDiscount > 0;
+                      
                       return (
                         <div
                           key={pkgId}
@@ -750,6 +858,22 @@ export default function ConsultantDetails() {
                               : "border-gray-100 bg-white hover:border-gray-200 shadow-sm"
                           }`}
                         >
+                          {/* FREE Badge */}
+                          {isPkgFree && (
+                            <div className="absolute -top-2 -right-2 bg-gradient-to-r from-green-500 to-emerald-500 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-md flex items-center gap-1 z-10">
+                              <Gift size={12} />
+                              FREE
+                            </div>
+                          )}
+                          
+                          {/* Discount Badge */}
+                          {hasDiscount && !isPkgFree && (
+                            <div className="absolute -top-2 -right-2 bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-md flex items-center gap-1 z-10">
+                              <Percent size={12} />
+                              {consultationBenefits.maxDiscount}% OFF
+                            </div>
+                          )}
+                          
                           <div className="flex justify-between items-start mb-1">
                             <h4
                               className={`font-bold text-sm pr-2 ${
@@ -758,10 +882,29 @@ export default function ConsultantDetails() {
                             >
                               {pkg.title}
                             </h4>
-                            <span className="font-bold text-gray-900 text-sm flex-shrink-0">
-                              {pkg.currency || "$"}
-                              {pkg.pricing}
-                            </span>
+                            <div className="flex flex-col items-end flex-shrink-0">
+                              {isPkgFree ? (
+                                <>
+                                  <span className="font-bold text-green-600 text-sm">FREE</span>
+                                  <span className="text-xs text-gray-400 line-through">
+                                    {pkg.currency || "$"}{pkg.pricing}
+                                  </span>
+                                </>
+                              ) : hasDiscount ? (
+                                <>
+                                  <span className="font-bold text-blue-600 text-sm">
+                                    {pkg.currency || "$"}{(pkg.pricing * (1 - consultationBenefits.maxDiscount / 100)).toFixed(2)}
+                                  </span>
+                                  <span className="text-xs text-gray-400 line-through">
+                                    {pkg.currency || "$"}{pkg.pricing}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="font-bold text-gray-900 text-sm">
+                                  {pkg.currency || "$"}{pkg.pricing}
+                                </span>
+                              )}
+                            </div>
                           </div>
                           {pkg.description && (
                             <p className="text-xs text-gray-500 mb-3 leading-relaxed pr-4 line-clamp-2">
@@ -896,6 +1039,36 @@ export default function ConsultantDetails() {
                   )}
                 </div>
 
+                {/* Free Consultation Banner */}
+                {isCurrentPkgFree && consultationBenefits && (
+                  <div className="mb-4 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-xl p-3">
+                    <div className="flex items-center gap-2">
+                      <Gift className="text-green-600" size={18} />
+                      <div>
+                        <p className="text-sm font-bold text-green-700">Free Consultation!</p>
+                        <p className="text-xs text-green-600">
+                          {consultationBenefits.remainingFreeConsultations} of {consultationBenefits.totalFreeConsultations} free sessions remaining
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Discount Banner */}
+                {!isCurrentPkgFree && consultationBenefits && consultationBenefits.maxDiscount > 0 && (
+                  <div className="mb-4 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-3">
+                    <div className="flex items-center gap-2">
+                      <Percent className="text-blue-600" size={18} />
+                      <div>
+                        <p className="text-sm font-bold text-blue-700">{consultationBenefits.maxDiscount}% Subscription Discount</p>
+                        <p className="text-xs text-blue-600">
+                          Applied automatically at checkout
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* CTA */}
                 <div>
                   {bookingError && (
@@ -906,21 +1079,34 @@ export default function ConsultantDetails() {
                   <button
                     onClick={handleBooking}
                     disabled={availableDates.length === 0 || bookingLoading}
-                    className="w-full bg-[#00966D] hover:bg-[#007F5C] text-white font-bold py-3.5 rounded-xl flex items-center justify-center gap-2.5 transition-all shadow-md text-[14px] group active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={`w-full font-bold py-3.5 rounded-xl flex items-center justify-center gap-2.5 transition-all shadow-md text-[14px] group active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed ${
+                      isCurrentPkgFree 
+                        ? 'bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white'
+                        : 'bg-[#00966D] hover:bg-[#007F5C] text-white'
+                    }`}
                   >
                     {bookingLoading ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        Redirecting to Payment...
+                        {isCurrentPkgFree ? 'Booking Free Session...' : 'Redirecting to Payment...'}
                       </>
                     ) : (
                       <>
-                        Confirm Booking
-                        <ChevronRight
-                          size={18}
-                          strokeWidth={3}
-                          className="transition-transform group-hover:translate-x-1"
-                        />
+                        {isCurrentPkgFree ? (
+                          <>
+                            <Gift size={18} />
+                            Book Free Session
+                          </>
+                        ) : (
+                          <>
+                            Confirm Booking
+                            <ChevronRight
+                              size={18}
+                              strokeWidth={3}
+                              className="transition-transform group-hover:translate-x-1"
+                            />
+                          </>
+                        )}
                       </>
                     )}
                   </button>
@@ -967,6 +1153,8 @@ export default function ConsultantDetails() {
           </aside>
         </div>
       </main>
+      
+      <Footer />
     </div>
   );
 }

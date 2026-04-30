@@ -6,7 +6,6 @@ import {
     CircleDollarSign,
     Copy,
     Gift,
-    Loader2,
     Share2,
     Wallet,
 } from 'lucide-react';
@@ -15,9 +14,7 @@ import { getApiUrl } from '../../../config/api';
 import { formatUtcToLocal } from '../../../lib/dateTime';
 import { useToast } from '../../../context/ToastContext';
 import {
-    NoWithdrawalMethodModal,
-    VerificationUnderwayModal,
-    WithdrawConfirmModal,
+    WithdrawalComingSoonModal,
 } from './WithdrawModals';
 
 type ConsultationStatus = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
@@ -71,12 +68,6 @@ interface ReferralAnalytics {
     conversionRate: number;
 }
 
-interface StripeStatus {
-    stripe_account_id: string | null;
-    stripe_account_status: string;
-    bank_account: { bank_name: string; last4: string; account_type: string } | null;
-}
-
 const SESSION_COMPLETED = 6;
 
 const WITHDRAWAL_STATUS = {
@@ -100,8 +91,6 @@ export default function ConsultantEarnings() {
         activeReferrals: 0,
         conversionRate: 0,
     });
-    const [stripeStatus, setStripeStatus] = useState<StripeStatus | null>(null);
-    const [linking, setLinking] = useState(false);
 
     const [modalOpen, setModalOpen] = useState(false);
     const [activityLimit, setActivityLimit] = useState(6);
@@ -123,14 +112,12 @@ export default function ConsultantEarnings() {
                 referralAnalyticsRes,
                 referralLinkRes,
                 referralHistoryRes,
-                stripeRes,
             ] = await Promise.all([
                 axios.get(getApiUrl('/api/consultations/consultant/sessions'), { headers: authHeaders }),
                 axios.get(getApiUrl('/api/consultations/consultant/withdrawals'), { headers: authHeaders }),
                 axios.get(getApiUrl('/api/referrals/analytics'), { headers: authHeaders }),
                 axios.get(getApiUrl('/api/referrals/link'), { headers: authHeaders }),
                 axios.get(getApiUrl('/api/referrals/history'), { headers: authHeaders }),
-                axios.get(getApiUrl('/api/consultations/stripe-connect/status'), { headers: authHeaders }).catch(() => ({ data: null })),
             ]);
 
             setSessions(Array.isArray(sessionsRes.data) ? sessionsRes.data : []);
@@ -156,10 +143,6 @@ export default function ConsultantEarnings() {
                 } catch {
                     setReferralCode('');
                 }
-            }
-
-            if (stripeRes.data) {
-                setStripeStatus(stripeRes.data);
             }
         } catch (error) {
             console.error('[ConsultantEarnings] failed to load dashboard data', error);
@@ -200,16 +183,6 @@ export default function ConsultantEarnings() {
 
     const consultationEarnings = sessionEarnings;
     const availableBalance = Math.max(consultationEarnings - approvedWithdrawalsAmount - pendingPayoutAmount, 0);
-    const canWithdraw = availableBalance >= 200;
-
-    const hasPendingWithdrawal = withdrawals.some(
-        (row) => Number(row.status) === WITHDRAWAL_STATUS.PENDING || Number(row.status) === WITHDRAWAL_STATUS.PROCESSING,
-    );
-
-    const handleWithdrawClick = () => {
-        if (hasPendingWithdrawal) return; // already visible via modal state
-        setModalOpen(true);
-    };
 
     const activityRows = useMemo(() => {
         const sessionRows = completedSessions.map((session) => ({
@@ -239,10 +212,6 @@ export default function ConsultantEarnings() {
             .sort((a, b) => new Date(b.postedOn).getTime() - new Date(a.postedOn).getTime())
             .slice(0, 24);
     }, [completedSessions, referralHistory]);
-
-    const handleLinkBank = () => {
-        showToast('Bank account linking coming soon.', 'info');
-    };
 
     const copyReferralCode = async () => {
         if (!referralCode) {
@@ -357,9 +326,7 @@ export default function ConsultantEarnings() {
                                 <button
                                     type="button"
                                     onClick={() => setModalOpen(true)}
-                                    disabled={!canWithdraw || hasPendingWithdrawal}
-                                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold shadow-sm shrink-0"
-                                    title={!canWithdraw ? 'Minimum $200 required' : hasPendingWithdrawal ? 'Pending withdrawal in progress' : ''}
+                                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm shrink-0"
                                 >
                                     <Wallet className="w-4 h-4" /> Withdraw Now
                                 </button>
@@ -497,37 +464,12 @@ export default function ConsultantEarnings() {
                 </section>
             </main>
 
-            {modalOpen && (() => {
-                const status = stripeStatus?.stripe_account_status ?? 'not_connected';
-                // CASE A: No bank account
-                if (!stripeStatus?.stripe_account_id || status === 'not_connected') {
-                    return (
-                        <NoWithdrawalMethodModal
-                            onClose={() => setModalOpen(false)}
-                            onLinkBank={() => { setModalOpen(false); handleLinkBank(); }}
-                            linking={linking}
-                        />
-                    );
-                }
-                // CASE B: Pending verification
-                if (status !== 'verified') {
-                    return (
-                        <VerificationUnderwayModal
-                            onClose={() => setModalOpen(false)}
-                            onContinueOnboarding={() => { setModalOpen(false); handleLinkBank(); }}
-                            resuming={linking}
-                        />
-                    );
-                }
-                // CASE C: Verified — show confirm modal
-                return (
-                    <WithdrawConfirmModal
-                        onClose={() => setModalOpen(false)}
-                        availableBalance={availableBalance}
-                        onSuccess={() => fetchData()}
-                    />
-                );
-            })()}
+            {modalOpen && (
+                <WithdrawalComingSoonModal
+                    onClose={() => setModalOpen(false)}
+                    availableBalance={availableBalance}
+                />
+            )}
         </div>
     );
 }

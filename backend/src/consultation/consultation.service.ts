@@ -33,6 +33,7 @@ import { User } from '../users/entities/user.entity';
 import { ConfigKey } from '../config/entities/config-key.entity';
 import Stripe from 'stripe';
 import { StripeConnectService } from './stripe-connect.service';
+import { ConsultationBenefitService } from './consultation-benefit.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { CreateConsultationServiceDto } from './dto/create-consultation-service.dto';
 import { CreateConsultantProfileDto } from './dto/create-consultant-profile.dto';
@@ -111,6 +112,7 @@ export class ConsultationService {
     private readonly emailNotificationService: EmailNotificationService,
     private readonly stripeConnectService: StripeConnectService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly consultationBenefitService: ConsultationBenefitService,
   ) {}
 
   private roundMoney(value: number): number {
@@ -764,6 +766,7 @@ export class ConsultationService {
     scheduledAt: Date;
     durationMin: number;
     bufferMin: number;
+    skipPastCheck?: boolean; // Skip past check during payment verification
   }): Promise<void> {
     const scheduledStart = new Date(options.scheduledAt);
     const scheduledStartMs = scheduledStart.getTime();
@@ -772,7 +775,8 @@ export class ConsultationService {
       throw new BadRequestException('Invalid scheduled_at value');
     }
 
-    if (scheduledStartMs < Date.now()) {
+    // Only check for past slots if not skipping (e.g., during initial booking, not payment verification)
+    if (!options.skipPastCheck && scheduledStartMs < Date.now()) {
       throw new BadRequestException('Cannot book a slot in the past.');
     }
 
@@ -2184,6 +2188,7 @@ export class ConsultationService {
         .map((s) => ({
           id: s.id,
           service_id: s.service_id,
+          category_id: s.service?.category_id,
           title: s.title,
           description: s.description,
           pricing: Number(s.pricing) || Number(s.service?.default_price) || 0,
@@ -2303,6 +2308,12 @@ export class ConsultationService {
           : null,
       cancelled_reason: row.cancelled_reason || null,
       rescheduled_reason: row.rescheduled_reason || null,
+      is_free_consultation:
+        row.is_free_consultation === true ||
+        row.is_free_consultation === 'true' ||
+        row.is_free_consultation === 't' ||
+        row.is_free_consultation === 1 ||
+        row.is_free_consultation === '1',
       user: userId
         ? {
             id: userId,
@@ -2376,6 +2387,7 @@ export class ConsultationService {
         ${optionalColumnsSelect}
         uc.cancelled_reason,
         uc.rescheduled_reason,
+        COALESCE(uc.is_free_consultation, false) AS is_free_consultation,
         u.first_name AS user_first_name,
         u.last_name AS user_last_name,
         u.avatar AS user_avatar,
@@ -2429,6 +2441,7 @@ export class ConsultationService {
         ${optionalColumnsSelect}
         uc.cancelled_reason,
         uc.rescheduled_reason,
+        COALESCE(uc.is_free_consultation, false) AS is_free_consultation,
         u.first_name AS user_first_name,
         u.last_name AS user_last_name,
         u.avatar AS user_avatar,
@@ -2968,8 +2981,64 @@ export class ConsultationService {
       );
     }
 
+    // TASK 10.2: Check eligibility for consultation benefits
+    let isFreeConsultation = false;
+    let discountApplied = 0;
+    let finalPaidAmount = dto.paid_amount;
+    let benefitSubscriptionId: number | undefined;
+
+    try {
+      const eligibility = await this.consultationBenefitService.checkEligibility(
+        userId,
+        consultantService.service_id,
+      );
+
+      if (eligibility.eligible && eligibility.benefitType === 'FREE') {
+        // Mark as free consultation (will apply benefit after saving)
+        isFreeConsultation = true;
+        finalPaidAmount = 0;
+        benefitSubscriptionId = eligibility.subscriptionId;
+        
+        this.logger.log({
+          event: 'free_consultation_marked',
+          userId,
+          serviceId: consultantService.service_id,
+          subscriptionId: benefitSubscriptionId,
+        });
+      } else if (eligibility.eligible && eligibility.benefitType === 'DISCOUNT') {
+        // Apply discount
+        const discountDetails = await this.consultationBenefitService.calculateDiscount(
+          userId,
+          consultantService.service_id,
+          dto.paid_amount,
+        );
+        
+        discountApplied = discountDetails.discountPercentage;
+        finalPaidAmount = discountDetails.finalPrice;
+        benefitSubscriptionId = discountDetails.subscriptionId;
+        
+        this.logger.log({
+          event: 'discount_applied',
+          userId,
+          serviceId: consultantService.service_id,
+          originalPrice: dto.paid_amount,
+          discountPercentage: discountApplied,
+          finalPrice: finalPaidAmount,
+          subscriptionId: benefitSubscriptionId,
+        });
+      }
+    } catch (error) {
+      // If benefit application fails, proceed with full price
+      this.logger.warn({
+        event: 'benefit_application_failed',
+        userId,
+        serviceId: consultantService.service_id,
+        error: error.message,
+      });
+    }
+
     let transaction: Transaction | null = null;
-    if (dto.paid_amount > 0) {
+    if (finalPaidAmount > 0) {
       transaction = this.transactionRepo.create({
         user_id: adminWalletUserId,
         payment_id: dto.payment_id,
@@ -2979,7 +3048,7 @@ export class ConsultationService {
           dto.payment_mode,
           ConsultationService.PAYMENT_MODE_INTERNAL,
         ),
-        payment_amount: dto.paid_amount,
+        payment_amount: finalPaidAmount,
         currency: dto.currency,
         time_zone: dto.time_zone,
       });
@@ -2993,15 +3062,65 @@ export class ConsultationService {
       transaction_id: transaction?.id,
       scheduled_at: scheduledAt,
       duration_min: effectiveDurationMin,
-      paid_amount: dto.paid_amount,
+      paid_amount: finalPaidAmount,
       time_zone: dto.time_zone,
       currency: dto.currency,
       status: ConsultationStatus.PENDING,
       notes_from_user: dto.notes_from_user,
       requested_on: new Date(),
+      // TASK 10.2: Store benefit details
+      is_free_consultation: isFreeConsultation,
+      discount_applied: discountApplied,
+      category_id: consultantService.service?.category_id,
     });
 
-    return this.userConsultationRepo.save(booking);
+    const savedBooking = await this.userConsultationRepo.save(booking);
+
+    // TASK 10.2: Apply benefits after consultation is saved (for credit tracking)
+    try {
+      if (isFreeConsultation) {
+        // Apply free consultation benefit with consultationId for tracking
+        await this.consultationBenefitService.applyFreeConsultation(
+          userId,
+          consultantService.service_id,
+          savedBooking.id,
+        );
+        
+        this.logger.log({
+          event: 'free_consultation_applied',
+          userId,
+          consultationId: savedBooking.id,
+          serviceId: consultantService.service_id,
+          subscriptionId: benefitSubscriptionId,
+        });
+      } else if (discountApplied > 0) {
+        // Track discount usage
+        await this.consultationBenefitService.trackDiscountUsage(
+          userId,
+          savedBooking.id,
+        );
+        
+        this.logger.log({
+          event: 'discount_usage_tracked',
+          userId,
+          consultationId: savedBooking.id,
+          serviceId: consultantService.service_id,
+          discountPercentage: discountApplied,
+          subscriptionId: benefitSubscriptionId,
+        });
+      }
+    } catch (error) {
+      // If benefit tracking fails, log but don't fail the booking
+      this.logger.warn({
+        event: 'benefit_tracking_failed',
+        userId,
+        consultationId: savedBooking.id,
+        serviceId: consultantService.service_id,
+        error: error.message,
+      });
+    }
+
+    return savedBooking;
   }
 
   private async getStripeSecretKey(): Promise<string> {
@@ -3020,6 +3139,7 @@ export class ConsultationService {
     frontendUrl: string,
   ) {
     const user = await this.ensureUser(userId);
+    const adminWalletUserId = await this.resolveAdminWalletUserId();
 
     const consultantService = await this.consultantServiceRepo.findOne({
       where: { id: dto.consultant_service_id, is_active: true },
@@ -3077,18 +3197,197 @@ export class ConsultationService {
       );
     }
 
+    // Check eligibility for consultation benefits BEFORE creating Stripe session
+    let isFreeConsultation = false;
+    let discountApplied = 0;
+    let finalPaidAmount = dto.paid_amount;
+    let benefitSubscriptionId: number | undefined;
+
+    try {
+      const eligibility = await this.consultationBenefitService.checkEligibility(
+        userId,
+        consultantService.service_id,
+      );
+
+      if (eligibility.eligible && eligibility.benefitType === 'FREE') {
+        // Mark as free consultation - will skip Stripe entirely
+        isFreeConsultation = true;
+        finalPaidAmount = 0;
+        benefitSubscriptionId = eligibility.subscriptionId;
+        
+        this.logger.log({
+          event: 'free_consultation_checkout_eligible',
+          userId,
+          serviceId: consultantService.service_id,
+          subscriptionId: benefitSubscriptionId,
+        });
+      } else if (eligibility.eligible && eligibility.benefitType === 'DISCOUNT') {
+        // Apply discount to the payment amount
+        const discountDetails = await this.consultationBenefitService.calculateDiscount(
+          userId,
+          consultantService.service_id,
+          dto.paid_amount,
+        );
+        
+        discountApplied = discountDetails.discountPercentage;
+        finalPaidAmount = discountDetails.finalPrice;
+        benefitSubscriptionId = discountDetails.subscriptionId;
+        
+        this.logger.log({
+          event: 'discount_checkout_applied',
+          userId,
+          serviceId: consultantService.service_id,
+          originalPrice: dto.paid_amount,
+          discountPercentage: discountApplied,
+          finalPrice: finalPaidAmount,
+          subscriptionId: benefitSubscriptionId,
+        });
+      }
+    } catch (error) {
+      // If benefit check fails, proceed with full price
+      this.logger.warn({
+        event: 'benefit_check_failed_checkout',
+        userId,
+        serviceId: consultantService.service_id,
+        error: error.message,
+      });
+    }
+
+    // If FREE consultation, skip Stripe and book directly
+    if (isFreeConsultation) {
+      // Create booking with free consultation flag
+      const booking = this.userConsultationRepo.create({
+        user_id: user.id,
+        consultant_id: consultantService.consultant_id,
+        service_id: consultantService.service_id,
+        scheduled_at: scheduledAt,
+        duration_min: effectiveDurationMin,
+        paid_amount: 0,
+        time_zone: dto.time_zone,
+        currency: dto.currency,
+        status: ConsultationStatus.ACCEPTED, // Auto-accept free consultations
+        notes_from_user: dto.notes_from_user,
+        requested_on: new Date(),
+        accepted_on: new Date(),
+        is_free_consultation: true,
+        discount_applied: 0,
+        category_id: consultantService.service?.category_id,
+      });
+
+      const savedBooking = await this.userConsultationRepo.save(booking);
+
+      // Apply free consultation benefit (decrement remaining count and track)
+      try {
+        await this.consultationBenefitService.applyFreeConsultation(
+          userId,
+          consultantService.service_id,
+          savedBooking.id,
+        );
+        
+        this.logger.log({
+          event: 'free_consultation_booked_directly',
+          userId,
+          consultationId: savedBooking.id,
+          serviceId: consultantService.service_id,
+          subscriptionId: benefitSubscriptionId,
+        });
+      } catch (error) {
+        // If benefit application fails, log but don't fail the booking
+        this.logger.warn({
+          event: 'free_consultation_benefit_tracking_failed',
+          userId,
+          consultationId: savedBooking.id,
+          serviceId: consultantService.service_id,
+          error: error.message,
+        });
+      }
+
+      // Lock commission breakdown for free consultation (0 amounts)
+      await this.persistCommissionLockIfSupported(savedBooking.id, {
+        commissionSource: 'service',
+        commissionPercentage: 0,
+        adminCommissionAmount: 0,
+        consultantPayoutAmount: 0,
+        commissionLockVersion: 1,
+      });
+
+      // Generate Google Meet link for free consultation (same as paid flow)
+      try {
+        const consultantUser = consultantService.consultant?.consultant;
+        const attendeeEmails: string[] = [];
+        if (user.email) attendeeEmails.push(user.email);
+        if (consultantUser?.email) attendeeEmails.push(consultantUser.email);
+        const adminWalletEmail = await this.resolveAdminWalletEmail(adminWalletUserId);
+        if (adminWalletEmail) attendeeEmails.push(adminWalletEmail);
+
+        const meetResult = await this.googleCalendarService.createMeetingForBooking({
+          consultantUserId: consultantService.consultant?.consultant_id,
+          bookingId: savedBooking.id,
+          title: `CareerPanda: ${consultantService.service?.service || consultantService.title || 'Consultation Session'}`,
+          description: [
+            `Free consultation booking #${savedBooking.id} via CareerPanda.`,
+            `Job Seeker: ${user.first_name ?? ''} ${user.last_name ?? ''}`.trim(),
+            savedBooking.notes_from_user ? `Notes from client: ${savedBooking.notes_from_user}` : '',
+          ].filter(Boolean).join('\n'),
+          scheduledAt: savedBooking.scheduled_at,
+          durationMin: savedBooking.duration_min,
+          attendeeEmails,
+          timeZone: savedBooking.time_zone ?? 'UTC',
+        });
+
+        if (meetResult?.meetLink) {
+          savedBooking.meeting_link = meetResult.meetLink;
+          await this.userConsultationRepo.save(savedBooking);
+          this.logger.debug(`Google Meet link generated for free booking #${savedBooking.id}: ${meetResult.meetLink}`);
+        }
+      } catch (error) {
+        this.logger.warn({
+          event: 'free_consultation_meet_link_failed',
+          consultationId: savedBooking.id,
+          error: error.message,
+        });
+      }
+
+      // Emit consultation booked event for reminders and email notifications
+      this.eventEmitter.emit(CONSULTATION_EVENTS.BOOKED, {
+        consultationId: savedBooking.id,
+        userId: user.id,
+        consultantId: consultantService.consultant_id,
+        scheduledAt: savedBooking.scheduled_at,
+      });
+
+      // Reload booking with all relations for the response
+      const fullBooking = await this.userConsultationRepo.findOne({
+        where: { id: savedBooking.id },
+        relations: ['consultant', 'consultant.consultant', 'service'],
+      });
+
+      // Return success response with full booking data
+      return {
+        isFreeConsultation: true,
+        bookingId: savedBooking.id,
+        booking: fullBooking,
+        message: 'Free consultation booked successfully!',
+        redirectUrl: `${frontendUrl}/consultation/payment-success?booking_id=${savedBooking.id}&free=true`,
+      };
+    }
+
+    // For paid consultations (with or without discount), create Stripe session
     const booking = this.userConsultationRepo.create({
       user_id: user.id,
       consultant_id: consultantService.consultant_id,
       service_id: consultantService.service_id,
       scheduled_at: scheduledAt,
       duration_min: effectiveDurationMin,
-      paid_amount: dto.paid_amount,
+      paid_amount: finalPaidAmount,
       time_zone: dto.time_zone,
       currency: dto.currency,
       status: ConsultationStatus.PENDING,
       notes_from_user: dto.notes_from_user,
       requested_on: new Date(),
+      is_free_consultation: false,
+      discount_applied: discountApplied,
+      category_id: consultantService.service?.category_id,
     });
 
     const savedBooking = await this.userConsultationRepo.save(booking);
@@ -3106,6 +3405,12 @@ export class ConsultationService {
     const stripe = new Stripe(secretKey);
 
     try {
+      // Build product description with discount info if applicable
+      let productDescription = `With ${consultantService.consultant?.consultant?.first_name || 'Consultant'}`;
+      if (discountApplied > 0) {
+        productDescription += ` (${discountApplied}% subscription discount applied)`;
+      }
+
       const session = await stripe.checkout.sessions.create({
         mode: 'payment',
         customer_email: user.email ?? undefined,
@@ -3118,9 +3423,9 @@ export class ConsultationService {
               currency: dto.currency.toLowerCase() || 'usd',
               product_data: {
                 name: `Consultation: ${consultantService.title}`,
-                description: `With ${consultantService.consultant?.consultant?.first_name || 'Consultant'}`,
+                description: productDescription,
               },
-              unit_amount: Math.round(dto.paid_amount * 100),
+              unit_amount: Math.round(finalPaidAmount * 100),
             },
             quantity: 1,
           },
@@ -3135,6 +3440,9 @@ export class ConsultationService {
 
       return {
         url: session.url,
+        discountApplied: discountApplied > 0 ? discountApplied : undefined,
+        originalPrice: discountApplied > 0 ? dto.paid_amount : undefined,
+        finalPrice: discountApplied > 0 ? finalPaidAmount : undefined,
       };
     } catch (error) {
       console.error('Error creating Stripe checkout session:', error);
@@ -3145,6 +3453,31 @@ export class ConsultationService {
   }
 
   async verifyPayment(userId: number, bookingId: number, sessionId: string) {
+    // Retry up to 3 times for transient DB connection errors
+    const maxRetries = 3;
+    let lastError: any;
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        return await this.verifyPaymentInternal(userId, bookingId, sessionId);
+      } catch (error) {
+        lastError = error;
+        if (this.isTransientDbDisconnectError(error) && attempt < maxRetries) {
+          this.logger.warn(
+            `verifyPayment attempt ${attempt} failed with transient DB error, retrying... bookingId=${bookingId}`,
+          );
+          // Wait a bit before retrying (exponential backoff)
+          await new Promise((resolve) => setTimeout(resolve, 100 * attempt));
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    throw lastError;
+  }
+
+  private async verifyPaymentInternal(userId: number, bookingId: number, sessionId: string) {
     await this.ensureUser(userId);
     const adminWalletUserId = await this.resolveAdminWalletUserId();
 
@@ -3221,6 +3554,7 @@ export class ConsultationService {
       scheduledAt: new Date(booking.scheduled_at),
       durationMin: effectiveDurationMin,
       bufferMin: effectiveBufferMin,
+      skipPastCheck: true, // Skip past check during payment verification - slot was valid when booking was created
     });
 
     const isOverlap = await this.hasOverlappingBooking({
@@ -4454,6 +4788,15 @@ export class ConsultationService {
       this.logger.error(`Failed to emit consultation.cancelled: ${eventErr?.message || eventErr}`);
     }
 
+    // TASK 10.3: Restore free consultation credit if applicable
+    try {
+      await this.consultationBenefitService.restoreFreeConsultation(saved.id);
+    } catch (restoreErr) {
+      this.logger.error(
+        `Failed to restore free consultation credit for consultation #${saved.id}: ${restoreErr?.message || restoreErr}`,
+      );
+    }
+
     return saved;
   }
 
@@ -4520,49 +4863,8 @@ export class ConsultationService {
     profile.rating = Number(avg.toFixed(2));
     await this.consultantProfileRepo.save(profile);
 
-    // Send thank you email notification to the user
-    try {
-      const user = await this.userRepo.findOne({
-        where: { id: userId },
-        select: ['id', 'first_name', 'last_name', 'email'],
-      });
-
-      const consultantUser = await this.userRepo.findOne({
-        where: { id: profile.consultant_id },
-        select: ['id', 'first_name', 'last_name'],
-      });
-
-      if (user && consultantUser) {
-        const userName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim() || 'User';
-        const consultantName = [consultantUser.first_name, consultantUser.last_name].filter(Boolean).join(' ').trim() || 'Consultant';
-        
-        // Format consultation date
-        const consultationDate = consultation.scheduled_at 
-          ? new Date(consultation.scheduled_at).toLocaleDateString('en-US', {
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric'
-            })
-          : 'Recent consultation';
-
-        await this.emailNotificationService.sendToUserByTag({
-          userId: userId,
-          customTag: EmailCustomTags.STUDENT_CONSULTATION_COMPLETED_FEEDBACK_THANKS,
-          role: 'STUDENT',
-          variables: {
-            name: userName,
-            consultant_name: consultantName,
-            consultation_date: consultationDate,
-          },
-          eventName: 'consultation_feedback_submitted',
-          entityId: `${saved.id}`,
-          featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_FEEDBACK_ENABLED',
-        });
-      }
-    } catch (emailError) {
-      // Log email error but don't fail the feedback submission
-      this.logger.warn(`Failed to send feedback thank you email for consultation ${consultation.id}: ${emailError.message}`);
-    }
+    // Note: Thank you email is sent when consultation is marked as COMPLETED
+    // (in updateConsultationStatusAsConsultant), not when feedback is submitted
 
     return saved;
   }

@@ -35,26 +35,31 @@ const BookedSuccessfully: React.FC = () => {
         const parsedStart = parseUtcTimestamp(booking.scheduled_at);
         const startTime = parsedStart
           ? new Date(parsedStart.valueOf())
-          : new Date(booking.scheduled_at);
+          : booking.scheduled_at ? new Date(booking.scheduled_at) : new Date();
+
+        // Validate the date
+        const isValidDate = startTime instanceof Date && !isNaN(startTime.getTime());
+        const safeStartTime = isValidDate ? startTime : new Date();
+        const durationMin = booking.duration_min || 45;
 
         return {
           consultant:
             `${booking.consultant?.consultant?.first_name || ""} ${booking.consultant?.consultant?.last_name || ""}`.trim() ||
             "Consultant",
           role: booking.consultant?.current_position || "Career Consultant",
-          date: formatUtcToLocal(booking.scheduled_at, {
+          date: booking.scheduled_at ? formatUtcToLocal(booking.scheduled_at, {
             format: 'ddd, MMM D',
-            fallback: '',
-          }),
-          time: formatUtcToLocal(booking.scheduled_at, {
+            fallback: 'Date TBD',
+          }) : 'Date TBD',
+          time: booking.scheduled_at ? formatUtcToLocal(booking.scheduled_at, {
             format: 'hh:mm A',
-            fallback: '',
-          }),
-          type: booking.service?.title || "Consultation",
+            fallback: 'Time TBD',
+          }) : 'Time TBD',
+          type: booking.service?.title || booking.service?.service || "Consultation",
           method: booking.meeting_link ? "Google Meet" : "Video Call",
           meetLink: booking.meeting_link || null,
-          startTime,
-          endTime: new Date(startTime.getTime() + (booking.duration_min || 45) * 60000),
+          startTime: safeStartTime,
+          endTime: new Date(safeStartTime.getTime() + durationMin * 60000),
         };
       })()
     : {
@@ -69,8 +74,13 @@ const BookedSuccessfully: React.FC = () => {
         endTime: new Date(new Date().setHours(11, 15, 0, 0)),
       };
 
-  const formatCalendarDate = (value: Date) =>
-    value.toISOString().replace(/-|:|\.\d\d\d/g, "");
+  const formatCalendarDate = (value: Date) => {
+    // Validate date before formatting
+    if (!(value instanceof Date) || isNaN(value.getTime())) {
+      return new Date().toISOString().replace(/-|:|\.\d\d\d/g, "");
+    }
+    return value.toISOString().replace(/-|:|\.\d\d\d/g, "");
+  };
 
   const calendarTitle = `Consultation with ${consultationData.consultant}`;
   const calendarDescription = `Session Type: ${consultationData.type}\nMethod: ${consultationData.method}`;

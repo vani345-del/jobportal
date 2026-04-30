@@ -50,7 +50,7 @@ export class SubscriptionsService {
      * TASK 15: Update getPlans API to include trial/addon fields
      * Returns all plans with filtering and sorting options
      */
-    async getPlans(filters?: { is_addon?: boolean; is_trial?: boolean }) {
+    async getPlans(filters?: { is_addon?: boolean; is_trial?: boolean; ids?: number[] }) {
         const queryBuilder = this.subscriptionRepo.createQueryBuilder('subscription');
 
         // TASK 15.2: Add query parameter to filter by is_addon=true
@@ -61,6 +61,11 @@ export class SubscriptionsService {
         // TASK 15.3: Add query parameter to filter by is_trial=true
         if (filters?.is_trial !== undefined) {
             queryBuilder.andWhere('subscription.is_trial = :is_trial', { is_trial: filters.is_trial });
+        }
+
+        // Add ID filtering
+        if (filters?.ids && filters.ids.length > 0) {
+            queryBuilder.andWhere('subscription.id IN (:...ids)', { ids: filters.ids });
         }
 
         // TASK 15.4: Order plans by price ascending
@@ -291,15 +296,21 @@ export class SubscriptionsService {
 
     async canPerformAction(
         userId: number, 
-        action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply',
+        action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply' | 'build',
         resumeOrigin?: 'user_builder' | 'ai_generated' | 'user_upload' | 'system_placeholder'
     ): Promise<{ allowed: boolean; message?: string }> {
+        console.log(`[Subscriptions] canPerformAction - User: ${userId}, Action: ${action}, ResumeOrigin: ${resumeOrigin}`);
+        
         // Use aggregated limits across all active subscriptions (main + add-ons)
         const aggregatedLimits = await this.getAggregatedLimits(userId);
+        console.log(`[Subscriptions] Aggregated Limits:`, aggregatedLimits);
         
         // Check if user has any active subscriptions
         const activeSubs = await this.getActiveSubscriptions(userId);
+        console.log(`[Subscriptions] Active Subscriptions Count: ${activeSubs.length}`);
+        
         if (activeSubs.length === 0) {
+            console.error(`[Subscriptions] No active subscription found for user ${userId}`);
             return { allowed: false, message: 'No active subscription found. Please upgrade your plan.' };
         }
 
@@ -310,15 +321,9 @@ export class SubscriptionsService {
 
         switch (action) {
             case 'resume':
-                // CRITICAL: Separate limits based on resume_origin
-                if (resumeOrigin === 'ai_generated') {
-                    remaining = aggregatedLimits.remaining_jobs_tailor;
-                    actionName = 'job-tailored resume downloads';
-                } else {
-                    // user_builder, user_upload, system_placeholder → normal resume limit
-                    remaining = aggregatedLimits.remaining_resumes_download;
-                    actionName = 'resume downloads';
-                }
+                // ALL resumes use the same download limit regardless of origin
+                remaining = aggregatedLimits.remaining_resumes_download;
+                actionName = 'resume downloads';
                 break;
             case 'cover_letter':
                 remaining = aggregatedLimits.remaining_cover_letters_download;
@@ -338,16 +343,23 @@ export class SubscriptionsService {
                 remaining = aggregatedLimits.remaining_jobs_apply;
                 actionName = 'job applications';
                 break;
+            case 'build':
+                remaining = aggregatedLimits.remaining_resumes_build;
+                actionName = 'resume builds';
+                console.log(`[Subscriptions] Resume Build Limit Check - User: ${userId}, Total Remaining: ${remaining}`);
+                break;
         }
 
         // Check if user has remaining quota across all subscriptions
         if (remaining <= 0) {
+            console.error(`[Subscriptions] Limit reached - User: ${userId}, Action: ${actionName}, Remaining: ${remaining}`);
             return { 
                 allowed: false, 
                 message: `You have used all your ${actionName}. Please upgrade your plan or purchase an add-on.` 
             };
         }
 
+        console.log(`[Subscriptions] Action allowed - User: ${userId}, Action: ${actionName}, Remaining: ${remaining}`);
         return { allowed: true };
     }
 
@@ -470,6 +482,70 @@ export class SubscriptionsService {
         // TASK 6.4: Include trial status in getUsageStats() response
         const trialStatus = await this.getTrialStatus(userId);
 
+        // Aggregate consultation benefits from all active subscriptions
+        let totalFreeConsultations = 0;
+        let remainingFreeConsultations = 0;
+        let maxDiscount = 0;
+        const eligibleCategoryIds: number[] = [];
+        const eligibleServiceIds: number[] = [];
+
+        for (const sub of activeSubs) {
+            // Sum free consultations
+            totalFreeConsultations += sub.max_free_consultant || 0;
+            remainingFreeConsultations += sub.remaining_free_consultant || 0;
+            
+            // Find maximum discount
+            if ((sub.max_discount || 0) > maxDiscount) {
+                maxDiscount = sub.max_discount || 0;
+            }
+            
+            // Union category restrictions
+            if (sub.consultant_category_id && Array.isArray(sub.consultant_category_id)) {
+                for (const categoryId of sub.consultant_category_id) {
+                    if (!eligibleCategoryIds.includes(categoryId)) {
+                        eligibleCategoryIds.push(categoryId);
+                    }
+                }
+            }
+            
+            // Union service ID restrictions
+            if (sub.consult_services_ids) {
+                const serviceIds = sub.consult_services_ids.split(',').map((id: string) => parseInt(id.trim())).filter((id: number) => !isNaN(id));
+                for (const serviceId of serviceIds) {
+                    if (!eligibleServiceIds.includes(serviceId)) {
+                        eligibleServiceIds.push(serviceId);
+                    }
+                }
+            }
+        }
+
+        // Fetch category names if there are eligible categories
+        let eligibleCategories: Array<{ id: number; category: string }> = [];
+        if (eligibleCategoryIds.length > 0) {
+            const categoryRows = await this.userSubscriptionRepo.query(
+                `SELECT id, category FROM md.service_categories WHERE id = ANY($1)`,
+                [eligibleCategoryIds],
+            );
+            eligibleCategories = categoryRows.map((row: any) => ({
+                id: Number(row.id),
+                category: row.category || 'Unknown',
+            }));
+        }
+
+        // Fetch service names if there are eligible service IDs
+        let eligibleServices: Array<{ id: number; service: string; categoryId: number | null }> = [];
+        if (eligibleServiceIds.length > 0) {
+            const serviceRows = await this.userSubscriptionRepo.query(
+                `SELECT id, service, category_id FROM md.consultation_services WHERE id = ANY($1)`,
+                [eligibleServiceIds],
+            );
+            eligibleServices = serviceRows.map((row: any) => ({
+                id: Number(row.id),
+                service: row.service || 'Unknown',
+                categoryId: row.category_id ? Number(row.category_id) : null,
+            }));
+        }
+
         return {
             ...stats,
             planName: mainSub ? mainSub.subscription.name : 'Unknown',
@@ -483,6 +559,16 @@ export class SubscriptionsService {
             daysRemaining: trialStatus.daysRemaining,
             trialEndDate: trialStatus.trialEndDate,
             expiringSoon: trialStatus.expiringSoon,
+            // Consultation benefits
+            consultationBenefits: {
+                totalFreeConsultations,
+                remainingFreeConsultations,
+                maxDiscount,
+                eligibleCategoryIds,
+                eligibleCategories,
+                eligibleServiceIds,
+                eligibleServices,
+            },
         };
     }
 
@@ -802,6 +888,12 @@ export class SubscriptionsService {
                 remaining_ats_checks: plan.max_ats_checks,
                 remaining_job_match: plan.max_job_match,
                 remaining_resumes_build: plan.max_resumes_build,
+                // Consultation Benefits: Copy from plan to user subscription
+                max_free_consultant: plan.max_free_consultant || 0,
+                remaining_free_consultant: plan.max_free_consultant || 0,
+                consultant_category_id: plan.consultant_category_id || null,
+                consult_services_ids: plan.consult_services_ids || null,
+                max_discount: plan.max_discount || 0,
             } as any);
 
             const savedSubscription = await this.userSubscriptionRepo.save(trialSubscription);
@@ -1163,6 +1255,12 @@ export class SubscriptionsService {
                 remaining_ats_checks: newLimits.remaining_ats_checks,
                 remaining_job_match: newLimits.remaining_job_match,
                 remaining_resumes_build: newLimits.remaining_resumes_build,
+                // Consultation Benefits: Copy from plan to user subscription
+                max_free_consultant: plan.max_free_consultant || 0,
+                remaining_free_consultant: plan.max_free_consultant || 0,
+                consultant_category_id: plan.consultant_category_id || null,
+                consult_services_ids: plan.consult_services_ids || null,
+                max_discount: plan.max_discount || 0,
             } as any);
 
             console.log(`[Subscriptions] Activating new ${isAddonPurchase ? 'add-on' : 'main'} subscription: ${plan.name} with invoice_url: ${invoiceUrl || paymentDetails.invoiceUrl || 'NULL'}, referrer_id: ${referrerId}, referral_amount: ${referralAmount}`);
@@ -1682,15 +1780,9 @@ export class SubscriptionsService {
 
         switch (action) {
             case 'resume':
-                // CRITICAL: Separate limits based on resume_origin
-                if (resumeOrigin === 'ai_generated') {
-                    remainingField = 'remaining_jobs_tailor';
-                    actionName = 'job-tailored resume downloads';
-                } else {
-                    // user_builder, user_upload, system_placeholder → normal resume limit
-                    remainingField = 'remaining_resumes_download';
-                    actionName = 'resume downloads';
-                }
+                // ALL resumes use the same download limit regardless of origin
+                remainingField = 'remaining_resumes_download';
+                actionName = 'resume downloads';
                 break;
             case 'cover_letter':
                 remainingField = 'remaining_cover_letters_download';

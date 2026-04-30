@@ -108,12 +108,12 @@ async function seed() {
       duration_days: 15,  // Free plan lasts 15 days only
       is_trial: false,
       trial_duration_days: 0,
-      features: {
-        resumes: 1,
-        applications: 10,
-        atsScans: 3,
-        support: 'email',
-      },
+      features: [
+        'Basic Resume Builder',
+        '3 Job Applications/month', 
+        'ATS Score Check (1/week)',
+        'Community Support'
+      ],
     },
     {
       name: 'basic',
@@ -121,13 +121,14 @@ async function seed() {
       duration_days: 30,  // Basic plan lasts 30 days
       is_trial: false,
       trial_duration_days: 0,
-      features: {
-        resumes: 3,
-        applications: 50,
-        atsScans: 20,
-        support: 'email',
-        jobAlerts: true,
-      },
+      features: [
+        'Advanced Resume Builder',
+        'Unlimited Job Applications',
+        'Unlimited ATS Checks', 
+        'Cover Letter Generator',
+        'Priority Support',
+        'Interview Prep Tools'
+      ],
     },
     {
       name: 'premium',
@@ -135,14 +136,15 @@ async function seed() {
       duration_days: 30,  // Premium plan lasts 30 days
       is_trial: false,
       trial_duration_days: 0,
-      features: {
-        resumes: 'unlimited',
-        applications: 'unlimited',
-        atsScans: 'unlimited',
-        support: 'priority',
-        jobAlerts: true,
-        careerCoaching: true,
-      },
+      features: [
+        'Everything in Basic',
+        '1-on-1 Consultation (2/month)',
+        'Attorney Consultation', 
+        'Salary Negotiation Guide',
+        'Referral Network Access',
+        'Tax Filing Assistance',
+        'Dedicated Account Manager'
+      ],
     },
   ];
 

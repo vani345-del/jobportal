@@ -88,7 +88,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
         full_name: 'Sarah Johnson',
         first_name: 'Sarah',
         last_name: 'Johnson',
-        headline: 'Site Reliability Engineer',
+        headline: 'Application Developer (Site Reliability Engineer)',
         email: 'sarah.johnson@email.com',
         phone: '(555) 987-6543',
         linkedin: 'linkedin.com/in/sarahjohnson',
@@ -99,7 +99,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
         experiences: `
             <div class="experience-item">
                 <div class="experience-header">
-                    <strong>Site Reliability Engineer</strong>
+                    <strong>Application Developer (Site Reliability Engineer)</strong>
                     <span class="experience-dates">Aug 2025 - Present</span>
                 </div>
                 <span class="company">Enterprise Solutions Corp, USA</span>
@@ -108,13 +108,12 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                         <li>Built AI/ML-powered automation bot for Kubernetes operations using NLP to automate log analysis and troubleshooting</li>
                         <li>Led monitoring strategies for Container Services Kubernetes and AWS achieving 30% decrease in downtime using Dynatrace</li>
                         <li>Designed automated monitoring and incident management workflows using OpsGenie, AWS (SNS, Lambda, Python), reducing MTTR by 35%</li>
-                        <li>Migrated monitoring infrastructure to Infrastructure-as-Code (Terraform), improving reliability by 25%</li>
                     </ul>
                 </div>
             </div>
             <div class="experience-item">
                 <div class="experience-header">
-                    <strong>Associate SRE</strong>
+                    <strong>Associate Application Developer (Site Reliability Engineer)</strong>
                     <span class="experience-dates">Jul 2023 - Aug 2025</span>
                 </div>
                 <span class="company">Enterprise Solutions Corp, USA</span>
@@ -123,7 +122,62 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                         <li>Led company-wide Disaster Recovery strategy for critical systems hosted across multiple cloud environments</li>
                         <li>Built monitoring tools for microservices on Datadog, Splunk, Dynatrace leading to 25% quicker issue detection</li>
                         <li>Developed automation scripts for CI/CD pipeline (Jenkins) and internal deployments in Python</li>
-                        <li>Led SLO implementation initiative across 8 cloud-based services, achieving 99.5% uptime</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Application Developer Intern</strong>
+                    <span class="experience-dates">Jun 2022 - Aug 2022</span>
+                </div>
+                <span class="company">Enterprise Solutions Corp, USA</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Led UI development integrating Splunk logs for client-centric views using JavaScript, Node.js, HTML, and CSS</li>
+                        <li>Directed product management for CFO Team, creating Power BI/ServiceNow dashboards</li>
+                        <li>Participated in agile development processes and code review sessions</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Software Development Intern</strong>
+                    <span class="experience-dates">May 2021 - Aug 2021</span>
+                </div>
+                <span class="company">Cloud Infrastructure Inc, USA</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Developed Python scripts for automated infrastructure provisioning and configuration management</li>
+                        <li>Assisted in migrating legacy applications to containerized environments using Docker</li>
+                        <li>Created monitoring dashboards using Grafana and Prometheus for cloud infrastructure metrics</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>Junior Software Developer</strong>
+                    <span class="experience-dates">Jan 2021 - Apr 2021</span>
+                </div>
+                <span class="company">Tech Startup Solutions, USA</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Contributed to frontend development using React and JavaScript for web applications</li>
+                        <li>Participated in agile development processes and daily stand-up meetings</li>
+                        <li>Assisted in debugging and testing web applications across different browsers</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="experience-item">
+                <div class="experience-header">
+                    <strong>IT Support Intern</strong>
+                    <span class="experience-dates">Sep 2020 - Dec 2020</span>
+                </div>
+                <span class="company">University IT Department, USA</span>
+                <div class="experience-description">
+                    <ul>
+                        <li>Provided technical support for students and faculty with hardware and software issues</li>
+                        <li>Maintained computer labs and ensured all systems were running efficiently</li>
+                        <li>Created documentation for common troubleshooting procedures and user guides</li>
                     </ul>
                 </div>
             </div>
@@ -219,7 +273,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                     <strong>M.S. Computer Science</strong>
                     <span class="education-dates">2023</span>
                 </div>
-                <span class="institution">University of Dayton, Ohio</span>
+                <span class="institution">University of Dayton, Ohio | GPA: 3.85/4.0</span>
             </div>
         `,
         skills: `

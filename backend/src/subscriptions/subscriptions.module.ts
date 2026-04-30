@@ -3,8 +3,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { SubscriptionsController } from './subscriptions.controller';
 import { SubscriptionsService } from './subscriptions.service';
 import { TrialExpirationService } from './trial-expiration.service';
+import { CreditTrackingService } from './credit-tracking.service';
 import { Subscription } from '../users/entities/subscription.entity';
 import { UserSubscription } from '../users/entities/user-subscription.entity';
+import { PlanCreditTracking } from './entities/plan-credit-tracking.entity';
 import { User } from '../users/entities/user.entity';
 import { UsersModule } from '../users/users.module';
 import { ConfigKey } from '../config/entities/config-key.entity';
@@ -22,12 +24,14 @@ import { RazorpayService } from './razorpay.service';
 import { PaymentGatewayFactory } from './payment-gateway.factory';
 import { ReferralsModule } from '../referrals/referrals.module';
 import { EmailModule } from '../email/email.module';
+import { ConsultationModule } from '../consultation/consultation.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       Subscription,
       UserSubscription,
+      PlanCreditTracking,
       User,
       ConfigKey,
       Resume,
@@ -41,16 +45,18 @@ import { EmailModule } from '../email/email.module';
     UsersModule,
     ReferralsModule,
     EmailModule,
+    ConsultationModule,
   ],
   controllers: [SubscriptionsController],
   providers: [
     SubscriptionsService, 
-    TrialExpirationService, 
+    TrialExpirationService,
+    CreditTrackingService,
     PaypalService, 
     StripeService, 
     RazorpayService, 
     PaymentGatewayFactory
   ],
-  exports: [SubscriptionsService, PaymentGatewayFactory]
+  exports: [SubscriptionsService, CreditTrackingService, PaymentGatewayFactory]
 })
 export class SubscriptionsModule { }

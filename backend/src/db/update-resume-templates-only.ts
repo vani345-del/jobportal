@@ -141,16 +141,20 @@ async function updateResumeTemplates() {
     .headline { font-size: 14px; color: #555; margin-top: 4px; font-weight: bold; }
     .headline:empty { display: none; }
     .header-right { text-align: right; font-size: 10px; color: #444; line-height: 1.6; }
-    section { margin-top: 16px; }
+    
+    /* Thicker and darker border between sections */
+    section { margin-top: 16px; padding-top: 16px; border-top: 2px solid #333; }
+    section:first-of-type { border-top: none; padding-top: 0; }
+    
     h2 { font-size: 14px; font-weight: bold; color: #000; margin: 0 0 10px 0; text-transform: uppercase; letter-spacing: 0.5px; }
     .summary { font-size: 11px; text-align: justify; }
     
-    .experience-item, .education-item, .project-item { margin-bottom: 14px; page-break-inside: avoid; }
+    .experience-item, .education-item, .project-item { margin-bottom: 14px; page-break-inside: avoid; position: relative; }
     
     .experience-header, .education-header { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
     .experience-header strong, .education-header strong { font-size: 13px; color: #000; }
     .company, .institution { font-size: 12px; color: #111; font-weight: 500;}
-    .experience-dates, .education-dates { float: right; font-size: 10px; color: #666; font-weight: bold; margin-top: -16px; text-transform: uppercase; }
+    .experience-dates, .education-dates { position: absolute; top: 0; right: 0; font-size: 10px; color: #666; font-weight: bold; text-transform: uppercase; }
     
     .experience-description, .education-description, .project-description { font-size: 11px; color: #333; margin-top: 6px; }
     ul { margin: 6px 0; padding-left: 20px; }
@@ -180,9 +184,11 @@ async function updateResumeTemplates() {
     </div>
   </div>
   
-  <section data-section="summary">
-    <h2>SUMMARY</h2>
-    <div class="summary">{{summary}}</div>
+  <!-- SECTION ORDER CHANGED: Education → Skills → Work Experience -->
+  
+  <section data-section="educations">
+    <h2>EDUCATION</h2>
+    {{educations}}
   </section>
   
   <section data-section="skills">
@@ -198,11 +204,6 @@ async function updateResumeTemplates() {
   <section data-section="projects">
     <h2>PROJECTS</h2>
     {{projects}}
-  </section>
-
-  <section data-section="educations">
-    <h2>EDUCATION</h2>
-    {{educations}}
   </section>
 
   <section data-section="certifications">

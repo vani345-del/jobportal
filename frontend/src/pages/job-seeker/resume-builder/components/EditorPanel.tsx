@@ -5,10 +5,12 @@ import MultiEntrySection from './MultiEntrySection';
 import {
     selectHiddenSections,
     selectSectionOrder,
+    selectTemplateHtml,
     hideSection,
     showSection,
     setSectionOrder,
 } from '../../../../store/slices/resume-builder/editorSlice';
+import { isSectionInTemplate } from '../utils/templateParser';
 
 /**
  * EditorPanel Component
@@ -147,6 +149,7 @@ const EditorPanel: React.FC = () => {
     const dispatch = useDispatch();
     const hiddenSections = useSelector(selectHiddenSections);
     const sectionOrder = useSelector(selectSectionOrder);
+    const templateHtml = useSelector(selectTemplateHtml);
     const [draggingKey, setDraggingKey] = useState<string | null>(null);
     const [dragOverKey, setDragOverKey] = useState<string | null>(null);
 
@@ -167,8 +170,29 @@ const EditorPanel: React.FC = () => {
 
     const isHidden = (key: string) => hiddenSections.includes(key);
 
+    // Check if a section is custom (not in the template)
+    const isCustomSection = (key: string): boolean => {
+        if (!templateHtml) return false;
+        return !isSectionInTemplate(templateHtml, key);
+    };
+
     // Sections that are currently hidden (for the restore UI)
     const currentlyHidden = DELETABLE_SECTIONS.filter(s => isHidden(s.key));
+
+    // Sections not in the template AND not already in sectionOrder — available to add
+    const sectionsNotInTemplate = DELETABLE_SECTIONS.filter(s => {
+        if (!templateHtml) return false;
+        const notInTemplate = !isSectionInTemplate(templateHtml, s.key);
+        const notInOrder = !sectionOrder.includes(s.key);
+        const notHidden = !hiddenSections.includes(s.key);
+        return notInTemplate && notInOrder && notHidden;
+    });
+
+    // Add a section that's not in the template — appends to sectionOrder so it shows in editor + preview
+    const handleAddCustomSection = (key: string) => {
+        const newOrder = [...sectionOrder, key];
+        dispatch(setSectionOrder(newOrder));
+    };
 
     const renderSection = (key: string) => {
         if (isHidden(key)) return null;
@@ -192,6 +216,8 @@ const EditorPanel: React.FC = () => {
             certifications: <MultiEntrySection sectionType="certifications" defaultOpen={false} />,
             publications: <MultiEntrySection sectionType="publications" defaultOpen={false} />,
         };
+
+        const isCustom = isCustomSection(key);
 
         return (
             <div
@@ -248,6 +274,29 @@ const EditorPanel: React.FC = () => {
                             <circle cx="15" cy="19" r="1"></circle>
                         </svg>
                         <span>Drag {labelMap[key]}</span>
+                        {isCustom && (
+                            <span
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '3px',
+                                    padding: '2px 6px',
+                                    background: '#fef3c7',
+                                    color: '#92400e',
+                                    borderRadius: '4px',
+                                    fontSize: '10px',
+                                    fontWeight: 600,
+                                    textTransform: 'uppercase',
+                                    letterSpacing: '0.5px',
+                                }}
+                                title="This section is not in the selected template but will be included in preview and download"
+                            >
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                </svg>
+                                Custom
+                            </span>
+                        )}
                     </div>
 
                     <SectionDeleteButton sectionKey={key} sectionLabel={labelMap[key]} onHide={handleHide} />
@@ -322,6 +371,60 @@ const EditorPanel: React.FC = () => {
                                 onMouseOut={(e) => {
                                     e.currentTarget.style.borderColor = '#d1d5db';
                                     e.currentTarget.style.color = '#374151';
+                                }}
+                            >
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                                </svg>
+                                {s.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* Add sections not in template */}
+            {sectionsNotInTemplate.length > 0 && (
+                <div style={{
+                    marginTop: '16px',
+                    padding: '12px 16px',
+                    border: '1px dashed #a7f3d0',
+                    borderRadius: '12px',
+                    background: '#f0fdf4',
+                }}>
+                    <div style={{ fontSize: '12px', color: '#059669', marginBottom: '4px', fontWeight: 600 }}>
+                        ➕ Add optional sections
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '8px' }}>
+                        These sections aren't in your template but you can add them — they'll appear in the preview and download.
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                        {sectionsNotInTemplate.map(s => (
+                            <button
+                                key={s.key}
+                                type="button"
+                                onClick={() => handleAddCustomSection(s.key)}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    padding: '4px 12px',
+                                    background: '#fff',
+                                    border: '1px solid #a7f3d0',
+                                    borderRadius: '6px',
+                                    fontSize: '12px',
+                                    fontWeight: 500,
+                                    color: '#059669',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.15s ease',
+                                }}
+                                onMouseOver={(e) => {
+                                    e.currentTarget.style.borderColor = '#10B981';
+                                    e.currentTarget.style.background = '#ecfdf5';
+                                }}
+                                onMouseOut={(e) => {
+                                    e.currentTarget.style.borderColor = '#a7f3d0';
+                                    e.currentTarget.style.background = '#fff';
                                 }}
                             >
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

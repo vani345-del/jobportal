@@ -136,6 +136,22 @@ export class UserSubscription {
   @Column({ name: 'remaining_resumes_build', type: 'integer', default: 0 })
   remaining_resumes_build: number;
 
+  // Consultation Benefits (added for subscription-consultation integration)
+  @Column({ name: 'max_free_consult', type: 'smallint', default: 0 })
+  max_free_consultant: number;
+
+  @Column({ name: 'remain_free_consult', type: 'smallint', default: 0 })
+  remaining_free_consultant: number;
+
+  @Column({ name: 'consult_category_ids', type: 'int', array: true, nullable: true })
+  consultant_category_id: number[] | null;
+
+  @Column({ name: 'consult_service_ids', type: 'text', nullable: true })
+  consult_services_ids: string | null;
+
+  @Column({ name: 'max_discount_consult', type: 'smallint', default: 0 })
+  max_discount: number;
+
   @CreateDateColumn({ 
     type: 'timestamp',
     default: () => "CURRENT_TIMESTAMP"

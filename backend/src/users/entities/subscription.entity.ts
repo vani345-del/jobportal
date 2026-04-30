@@ -30,6 +30,10 @@ export class Subscription {
   @Column({ name: 'is_addon', type: 'boolean', default: false })
   is_addon: boolean;
 
+  // DYNAMIC FEATURES: Admin-configurable feature list for pricing page
+  @Column({ name: 'features', type: 'text', array: true, nullable: true })
+  features: string[] | null;
+
   // Limit definitions (copied to user_subscriptions at purchase)
   @Column({ name: 'max_resumes_download', type: 'integer', default: 0 })
   max_resumes_download: number;
@@ -51,6 +55,19 @@ export class Subscription {
 
   @Column({ name: 'max_resumes_build', type: 'integer', default: 0 })
   max_resumes_build: number;
+
+  // Consultation Benefits (added for subscription-consultation integration)
+  @Column({ name: 'max_free_consult', type: 'smallint', default: 0 })
+  max_free_consultant: number;
+
+  @Column({ name: 'consult_category_ids', type: 'int', array: true, nullable: true })
+  consultant_category_id: number[] | null;
+
+  @Column({ name: 'consult_service_ids', type: 'text', nullable: true })
+  consult_services_ids: string | null;
+
+  @Column({ name: 'max_discount_consult', type: 'smallint', default: 0 })
+  max_discount: number;
 
   @CreateDateColumn()
   created_at: Date;

@@ -22,6 +22,7 @@ import {
     setPreviewLoading,
     selectIsPreviewLoading,
     selectSelectedFont,
+    setTemplateHtml as setTemplateHtmlAction,
     type ResumeContent,
 } from '../../../store/slices/resume-builder/editorSlice';
 import {
@@ -39,6 +40,7 @@ import CompletenessIndicator from './components/CompletenessIndicator';
 import SaveVersionModal from './components/SaveVersionModal';
 import LoadExampleModal from './components/LoadExampleModal';
 import VersionHistoryPanel from './components/VersionHistoryPanel';
+import UpgradeModal from '../../../components/modals/UpgradeModal';
 
 /**
  * Initial empty resume content for edit history initialization.
@@ -237,6 +239,7 @@ export const ResumeEditor: React.FC = () => {
     const [isPreparingDownload, setIsPreparingDownload] = useState<'pdf' | 'docx' | null>(null);
     const [isSavingCompletedManual, setIsSavingCompletedManual] = useState(false);
     const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const [selectedDownloadFormat, setSelectedDownloadFormat] = useState<'pdf' | 'docx'>('pdf');
     const [isEditingName, setIsEditingName] = useState(false);
     const [nameValidationError, setNameValidationError] = useState<string | null>(null);
@@ -546,13 +549,24 @@ export const ResumeEditor: React.FC = () => {
                 // Extract template ID safely from populated relation or direct property
                 const resolvedTemplateId = resume.template?.id || (resume as any).template_id || 1;
 
-                // Load resume into Redux
+                // Fetch template HTML to initialize section order
+                // Wait for templates to be loaded if not already available
+                let templateHtmlForLoad: string | undefined;
+                if (templates.length > 0) {
+                    const template = templates.find((t) => Number(t.id) === Number(resolvedTemplateId));
+                    if (template) {
+                        templateHtmlForLoad = template.html_code;
+                    }
+                }
+
+                // Load resume into Redux with template HTML
                 dispatch(
                     loadResume({
                         resumeId,
                         templateId: resolvedTemplateId,
                         content: resumeContent,
                         fileName: resolvedResumeName,
+                        templateHtml: templateHtmlForLoad,
                     })
                 );
 
@@ -577,7 +591,7 @@ export const ResumeEditor: React.FC = () => {
         };
 
         loadResumeData();
-    }, [id, dispatch, pushState, navigate, getToken, location.state, showToast]);
+    }, [id, dispatch, pushState, navigate, getToken, location.state, showToast, templates]);
 
     /**
      * Fetch templates if not already loaded.
@@ -599,6 +613,14 @@ export const ResumeEditor: React.FC = () => {
 
     /**
      * Update template HTML when templateId or templates change.
+     * This effect handles:
+     * 1. Initial template load when editor opens
+     * 2. Template changes via "Change Template" button
+     * 
+     * When template HTML is found, it dispatches setTemplateHtml which:
+     * - Stores the template HTML in Redux
+     * - Parses the HTML to extract section order from placeholders
+     * - Updates the sectionOrder state to match the template structure
      */
     useEffect(() => {
         console.log('ResumeEditor - Template update effect triggered:', {
@@ -618,10 +640,24 @@ export const ResumeEditor: React.FC = () => {
             });
 
             if (template) {
+                // Validate template HTML exists
+                if (!template.html_code || template.html_code.trim().length === 0) {
+                    console.error('ResumeEditor - Template HTML is empty for template:', templateId);
+                    showToast('Template data is incomplete. Using default section order.', 'error');
+                    return;
+                }
+
+                // Update local state for preview rendering
                 setTemplateHtml(template.html_code);
-                console.log('ResumeEditor - Template HTML set successfully');
+                
+                // Dispatch Redux action to update template HTML and section order
+                // This will parse the template HTML and extract section order from placeholders
+                dispatch(setTemplateHtmlAction(template.html_code));
+                
+                console.log('ResumeEditor - Template HTML set successfully and section order updated');
             } else {
                 console.warn('ResumeEditor - Template not found for ID:', templateId);
+                showToast('Template not found. Using default section order.', 'error');
             }
         } else {
             console.log('ResumeEditor - Skipping template update:', {
@@ -629,7 +665,7 @@ export const ResumeEditor: React.FC = () => {
                 hasTemplates: templates.length > 0,
             });
         }
-    }, [templateId, templates]);
+    }, [templateId, templates, dispatch, showToast]);
 
     /**
      * Handle undo action.
@@ -825,8 +861,19 @@ export const ResumeEditor: React.FC = () => {
 
             await resumeBuilderApi.updateResumeStatus(resumeId, 'completed', token);
             showToast(`${format.toUpperCase()} downloaded successfully`, 'success');
-        } catch {
-            showToast('Download failed. Please try again.', 'error');
+        } catch (error: any) {
+            const msg: string = error?.response?.data?.message || error?.message || '';
+            const isLimitError =
+                msg.toLowerCase().includes('download limit') ||
+                msg.toLowerCase().includes('used all your resume downloads') ||
+                msg.toLowerCase().includes('upgrade your plan') ||
+                (error?.response?.status === 400 && msg.toLowerCase().includes('download'));
+
+            if (isLimitError) {
+                setShowUpgradeModal(true);
+            } else {
+                showToast('Download failed. Please try again.', 'error');
+            }
         } finally {
             setIsPreparingDownload(null);
         }
@@ -1429,6 +1476,14 @@ export const ResumeEditor: React.FC = () => {
                 onSuccess={() => showToast('Version restored successfully', 'success')}
                 onError={() => showToast('Failed to restore version. Please try again.', 'error')}
                 onRefreshPreview={handleRefreshPreview}
+            />
+
+            {/* Download Limit Upgrade Modal */}
+            <UpgradeModal
+                isOpen={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                message="You've reached your resume download limit. Upgrade your plan to download more resumes!"
+                featureType="resume"
             />
 
             {/* Responsive Styles */}

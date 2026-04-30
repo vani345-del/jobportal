@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
+import UpgradeModal from '../../components/modals/UpgradeModal';
 import { Edit2, Trash2, FileText, Download, ArrowRight, Wand2, Plus, Search, Filter, Upload, X } from 'lucide-react';
 import {
     fetchUserResumes,
@@ -21,6 +22,7 @@ import type { Resume } from './resume-builder/api/resumeBuilderApi';
 import type { AppDispatch } from '../../store';
 import TemplatePreviewCard from './resume-builder/components/TemplatePreviewCard';
 import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
+import { useSubscriptionUsage } from '../../hooks/useSubscriptionUsage';
 
 // Helper function to determine resume status for My Resumes table.
 // We intentionally keep only two states in the UI: Draft and Completed.
@@ -171,6 +173,9 @@ export default function ResumeBuilder() {
     const templates = useSelector(selectResumeTemplates);
     const templatesStatus = useSelector(selectResumeTemplatesStatus);
 
+    // Fetch usage stats for the upgrade modal
+    const { usage, refetch: refetchUsage } = useSubscriptionUsage();
+
     const [deleteConfirm, setDeleteConfirm] = useState<Resume | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -185,6 +190,7 @@ export default function ResumeBuilder() {
     const [uploadModalOpen, setUploadModalOpen] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [uploadError, setUploadError] = useState<string | null>(null);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
     // Fetch resumes and templates on mount
     useEffect(() => {
@@ -241,10 +247,23 @@ export default function ResumeBuilder() {
                 link.click();
                 document.body.removeChild(link);
                 URL.revokeObjectURL(url);
+                
+                // Refetch usage stats after successful download
+                refetchUsage();
             }
-        } catch {
-            setSuccessMessage('Failed to download resume. Please try again.');
-            setTimeout(() => setSuccessMessage(null), 3000);
+        } catch (error: any) {
+            console.error('Download error:', error);
+            const errorMessage = error.response?.data?.message || 'Failed to download resume. Please try again.';
+            
+            // Check if it's a limit reached error
+            if (errorMessage.includes('limit') || errorMessage.includes('upgrade') || error.response?.status === 400) {
+                // Refetch usage stats to show current limits in modal
+                await refetchUsage();
+                setShowUpgradeModal(true);
+            } else {
+                setSuccessMessage(errorMessage);
+                setTimeout(() => setSuccessMessage(null), 3000);
+            }
         } finally {
             setDownloadingId(null);
         }
@@ -1042,6 +1061,15 @@ export default function ResumeBuilder() {
                     isDeleting={isDeleting}
                 />
             )}
+
+            {/* Upgrade Modal */}
+            <UpgradeModal
+                isOpen={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                message="You've reached your resume download limit. Upgrade to download more resumes and unlock premium features!"
+                featureType="resume"
+                usageStats={usage}
+            />
         </div>
     );
 }

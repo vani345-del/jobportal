@@ -18,6 +18,7 @@ import { Throttle } from '@nestjs/throttler';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
 import { RequireValidTrialGuard } from '../../subscriptions/decorators/check-subscription.decorator';
 import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
+import { CreditTrackingService } from '../../subscriptions/credit-tracking.service';
 import { UsersService } from '../../users/users.service';
 import { CoverLettersService } from '../services/cover-letters.service';
 import { GenerateCoverLetterDto } from '../dto/generate-cover-letter.dto';
@@ -90,6 +91,7 @@ export class CoverLettersController {
         private readonly coverLettersService: CoverLettersService,
         private readonly usersService: UsersService,
         private readonly subscriptionsService: SubscriptionsService,
+        private readonly creditTrackingService: CreditTrackingService,
         @InjectRepository(AgentAssignment)
         private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
@@ -109,10 +111,10 @@ export class CoverLettersController {
                 'cover_letter'
             );
 
+            // Always get usage stats for display on frontend
+            const usageStats = await this.subscriptionsService.getUsageStats(delegation.userId);
+
             if (!canCreate.allowed) {
-                // Get usage stats for the upgrade modal
-                const usageStats = await this.subscriptionsService.getUsageStats(delegation.userId);
-                
                 return {
                     success: false,
                     allowed: false,
@@ -126,6 +128,7 @@ export class CoverLettersController {
                 success: true,
                 allowed: true,
                 message: 'You can create a cover letter',
+                usageStats, // Include usage stats even when allowed
             };
         } catch (error) {
             if (error instanceof HttpException) {
@@ -191,6 +194,23 @@ export class CoverLettersController {
                 console.error(`[CoverLetters] Failed to consume cover letter limit for user ${delegation.userId}: ${consumeResult.message}`);
                 // Note: Cover letter was already created, so we don't throw error here
                 // This is logged for monitoring purposes
+            } else {
+                // CREDIT TRACKING: Track cover letter creation usage
+                try {
+                    const activeSubs = await this.subscriptionsService.getActiveSubscriptions(delegation.userId);
+                    if (activeSubs.length > 0) {
+                        await this.creditTrackingService.trackCreditUsage({
+                            userId: delegation.userId,
+                            subscriptionId: activeSubs[0].subscription_id,
+                            userSubscriptionId: activeSubs[0].id,
+                            creditType: 'cover_letter_download', // Using download type as creation consumes download limit
+                            createdBy: delegation.userId,
+                        });
+                    }
+                } catch (error) {
+                    // Non-blocking: log error but don't fail the creation
+                    console.warn(`[CoverLetters] Failed to track credit usage for user ${delegation.userId}:`, error);
+                }
             }
 
             return {

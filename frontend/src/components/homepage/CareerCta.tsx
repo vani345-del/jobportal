@@ -21,6 +21,7 @@ interface Plan {
     max_jobs_apply?: number;
     max_jobs_tailor?: number;
     max_resumes_build?: number;
+    features?: string[];
 }
 
 async function startCheckout(planId: number, token: string) {
@@ -77,6 +78,7 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
     const [compactScale, setCompactScale] = useState(1);
     const [addonPlans, setAddonPlans] = useState<Plan[]>([]);
     const [trialPlans, setTrialPlans] = useState<Plan[]>([]);
+    const [mainPlans, setMainPlans] = useState<Plan[]>([]);
     const [trialEligibility, setTrialEligibility] = useState<{
         eligible: boolean;
         reason: string;
@@ -116,6 +118,23 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
         };
         fetchPlan();
     }, [isSignedIn, getToken]);
+
+    // Fetch main plans with dynamic features from API
+    useEffect(() => {
+        const fetchMainPlans = async () => {
+            try {
+                // Fetch main plans (Free, Basic, Premium - IDs 1, 2, 3)
+                const mainRes = await fetch(`${API_URL}/api/subscriptions/plans?ids=1,2,3`);
+                if (mainRes.ok) {
+                    const mainData = await mainRes.json();
+                    setMainPlans(mainData);
+                }
+            } catch (e) {
+                console.error('Failed to fetch main plans:', e);
+            }
+        };
+        fetchMainPlans();
+    }, []);
 
     // TASK 18.1 & 19.1: Fetch add-on and trial plans from API
     useEffect(() => {
@@ -316,9 +335,10 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
     }
 
     if (compact) {
-        const freeFeatures = ['Basic Resume Builder', '3 Job Applications/month', 'ATS Score Check (1/week)', 'Community Support'];
-        const basicFeatures = ['Advanced Resume Builder', 'Unlimited Job Applications', 'Unlimited ATS Checks', 'Cover Letter Generator', 'Priority Support', 'Interview Prep Tools'];
-        const premiumFeatures = ['Everything in Basic', '1-on-1 Consultation (2/month)', 'Attorney Consultation', 'Salary Negotiation Guide', 'Referral Network Access', 'Tax Filing Assistance', 'Dedicated Account Manager'];
+        // Get features from API data or fallback to hardcoded
+        const freeFeatures = mainPlans.find(p => p.id === 1)?.features || ['Basic Resume Builder', '3 Job Applications/month', 'ATS Score Check (1/week)', 'Community Support'];
+        const basicFeatures = mainPlans.find(p => p.id === 2)?.features || ['Advanced Resume Builder', 'Unlimited Job Applications', 'Unlimited ATS Checks', 'Cover Letter Generator', 'Priority Support', 'Interview Prep Tools'];
+        const premiumFeatures = mainPlans.find(p => p.id === 3)?.features || ['Everything in Basic', '1-on-1 Consultation (2/month)', 'Attorney Consultation', 'Salary Negotiation Guide', 'Referral Network Access', 'Tax Filing Assistance', 'Dedicated Account Manager'];
 
         return (
             <section className="h-full w-full relative overflow-hidden" style={{ background: 'linear-gradient(360deg, #FFFFFF 0%, #B3EBFA 100%)' }}>
@@ -338,7 +358,7 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                     <div className="bg-white rounded-[18px] p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full min-h-[300px] border border-transparent">
                                         <h3 className="text-lg font-bold text-[#0F1729] mb-2">Free</h3>
                                         <div className="flex items-baseline gap-1 mb-1.5">
-                                            <span className="text-4xl font-bold text-[#0F1729]">$0</span>
+                                            <span className="text-4xl font-bold text-[#0F1729]">${mainPlans.find(p => p.id === 1)?.price || '0'}</span>
                                             <span className="text-[#64748B] text-xs">/month</span>
                                         </div>
                                         <p className="text-[#64748B] text-xs mb-4">Perfect for getting started</p>
@@ -368,7 +388,7 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                         <div className="bg-[#2563EB] rounded-[20px] p-4 shadow-2xl flex flex-col items-center text-center w-full min-h-[340px] border border-[#2563EB] text-white relative overflow-hidden">
                                             <h3 className="text-lg font-bold mb-2 relative z-10">Basic</h3>
                                             <div className="flex items-baseline gap-1 mb-1.5 relative z-10">
-                                                <span className="text-4xl font-bold">$9.99</span>
+                                                <span className="text-4xl font-bold">${mainPlans.find(p => p.id === 2)?.price || '9.99'}</span>
                                                 <span className="text-white/70 text-xs">/month</span>
                                             </div>
                                             <p className="text-white/70 text-xs mb-4 relative z-10">Great for active job seekers</p>
@@ -381,7 +401,10 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                                 ))}
                                             </ul>
                                             <button
-                                                onClick={() => handleUpgrade(2, 'Basic', '9.99')}
+                                                onClick={() => {
+                                                    const basicPlan = mainPlans.find(p => p.id === 2);
+                                                    handleUpgrade(2, 'Basic', basicPlan?.price || '9.99');
+                                                }}
                                                 disabled={loadingPlanId !== null}
                                                 className="w-full bg-[#F97316] hover:bg-orange-600 text-white font-bold py-2 rounded-lg transition-colors mt-auto shadow-lg shadow-orange-900/20 relative z-10 text-xs disabled:opacity-70 disabled:cursor-not-allowed"
                                             >
@@ -393,7 +416,7 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                     <div className="bg-white rounded-[18px] p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full min-h-[340px] border border-transparent">
                                         <h3 className="text-lg font-bold text-[#0F1729] mb-2">Premium</h3>
                                         <div className="flex items-baseline gap-1 mb-1.5">
-                                            <span className="text-4xl font-bold text-[#0F1729]">$19.99</span>
+                                            <span className="text-4xl font-bold text-[#0F1729]">${mainPlans.find(p => p.id === 3)?.price || '19.99'}</span>
                                             <span className="text-[#64748B] text-xs">/month</span>
                                         </div>
                                         <p className="text-[#64748B] text-xs mb-4">For serious career growth</p>
@@ -406,7 +429,10 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                             ))}
                                         </ul>
                                         <button
-                                            onClick={() => handleUpgrade(3, 'Premium', '19.99')}
+                                            onClick={() => {
+                                                const premiumPlan = mainPlans.find(p => p.id === 3);
+                                                handleUpgrade(3, 'Premium', premiumPlan?.price || '19.99');
+                                            }}
                                             disabled={loadingPlanId !== null}
                                             className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-2 rounded-lg transition-colors mt-auto shadow-lg shadow-blue-200 text-xs disabled:opacity-70 disabled:cursor-not-allowed"
                                         >
@@ -450,12 +476,12 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                     <div className="order-2 lg:order-1 bg-white rounded-[16px] lg:rounded-[20px] xl:rounded-[24px] p-4 md:p-5 lg:p-6 xl:p-7 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full h-auto min-h-[320px] lg:min-h-[360px] xl:min-h-[400px] border border-transparent relative z-10 mb-6 lg:mb-0">
                         <h3 className="text-base lg:text-lg xl:text-xl font-bold text-[#0F1729] mb-2.5 lg:mb-3 xl:mb-3.5">Free</h3>
                         <div className="flex items-baseline gap-1 lg:gap-1.25 xl:gap-1.5 mb-1.5 lg:mb-2 xl:mb-2.5">
-                            <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl font-bold text-[#0F1729]">$0</span>
+                            <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl font-bold text-[#0F1729]">${mainPlans.find(p => p.id === 1)?.price || '0'}</span>
                             <span className="text-[#64748B] text-[10px] md:text-xs lg:text-xs xl:text-sm">/month</span>
                         </div>
                         <p className="text-[#64748B] text-[10px] lg:text-xs xl:text-xs mb-4 lg:mb-5 xl:mb-5.5">Perfect for getting started</p>
                         <ul className="space-y-2 lg:space-y-2.5 xl:space-y-3 mb-4 lg:mb-5 xl:mb-6 text-left w-full pl-2">
-                            {['Basic Resume Builder', '3 Job Applications/month', 'ATS Score Check (1/week)', 'Community Support'].map((item, i) => (
+                            {(mainPlans.find(p => p.id === 1)?.features || ['Basic Resume Builder', '3 Job Applications/month', 'ATS Score Check (1/week)', 'Community Support']).map((item, i) => (
                                 <li key={i} className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs text-[#334155]">
                                     <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
                                     {item}
@@ -487,14 +513,14 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                         {trialPlans.find(t => t.name.toLowerCase().includes('basic'))?.trial_duration_days} Days Free Trial
                                     </div>
                                     <div className="flex items-baseline gap-1 mb-1 relative z-10">
-                                        <span className="text-2xl md:text-3xl lg:text-4xl xl:text-4xl font-bold line-through opacity-70">$9.99</span>
+                                        <span className="text-2xl md:text-3xl lg:text-4xl xl:text-4xl font-bold line-through opacity-70">${mainPlans.find(p => p.id === 2)?.price || '9.99'}</span>
                                     </div>
-                                    <p className="text-white/90 text-xs lg:text-sm mb-2 relative z-10">Then $9.99/month</p>
+                                    <p className="text-white/90 text-xs lg:text-sm mb-2 relative z-10">Then ${mainPlans.find(p => p.id === 2)?.price || '9.99'}/month</p>
                                 </>
                             ) : (
                                 <>
                                     <div className="flex items-baseline gap-1 mb-1.5 lg:mb-2 xl:mb-2.5 relative z-10">
-                                        <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl font-bold">$9.99</span>
+                                        <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl font-bold">${mainPlans.find(p => p.id === 2)?.price || '9.99'}</span>
                                         <span className="text-white/70 text-[10px] md:text-xs lg:text-xs xl:text-sm">/month</span>
                                     </div>
                                     {trialEligibility && !trialEligibility.eligible && trialEligibility.hadTrialBefore && (
@@ -507,7 +533,7 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                             
                             <p className="text-white/70 text-[10px] lg:text-xs xl:text-xs mb-4 lg:mb-5 xl:mb-5.5 relative z-10">Great for active job seekers</p>
                             <ul className="space-y-2 lg:space-y-2.5 xl:space-y-3 mb-4 lg:mb-5 xl:mb-6 text-left w-full pl-2 relative z-10">
-                                {['Advanced Resume Builder', 'Unlimited Job Applications', 'Unlimited ATS Checks', 'Cover Letter Generator', 'Priority Support', 'Interview Prep Tools'].map((item, i) => (
+                                {(mainPlans.find(p => p.id === 2)?.features || ['Advanced Resume Builder', 'Unlimited Job Applications', 'Unlimited ATS Checks', 'Cover Letter Generator', 'Priority Support', 'Interview Prep Tools']).map((item, i) => (
                                     <li key={i} className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs">
                                         <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
                                         {item}
@@ -522,7 +548,8 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                                     if (trialPlan && trialEligibility?.eligible) {
                                         handleTrialStart(trialPlan.id, trialPlan.name);
                                     } else {
-                                        handleUpgrade(2, 'Basic', '9.99');
+                                        const basicPlan = mainPlans.find(p => p.id === 2);
+                                        handleUpgrade(2, 'Basic', basicPlan?.price || '9.99');
                                     }
                                 }}
                                 disabled={loadingPlanId !== null}
@@ -548,12 +575,12 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                     <div className="order-3 lg:order-3 bg-white rounded-[16px] lg:rounded-[20px] xl:rounded-[24px] p-4 md:p-5 lg:p-6 xl:p-7 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center w-full h-auto min-h-[400px] lg:min-h-[450px] xl:min-h-[500px] border border-transparent relative z-10">
                         <h3 className="text-base lg:text-lg xl:text-xl font-bold text-[#0F1729] mb-2.5 lg:mb-3 xl:mb-3.5">Premium</h3>
                         <div className="flex items-baseline gap-1 xl:gap-1.5 mb-1.5 lg:mb-2 xl:mb-2.5">
-                            <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl font-bold text-[#0F1729]">$19.99</span>
+                            <span className="text-3xl md:text-4xl lg:text-5xl xl:text-5xl font-bold text-[#0F1729]">${mainPlans.find(p => p.id === 3)?.price || '19.99'}</span>
                             <span className="text-[#64748B] text-[10px] md:text-xs lg:text-xs xl:text-sm">/month</span>
                         </div>
                         <p className="text-[#64748B] text-[10px] lg:text-xs xl:text-xs mb-4 lg:mb-5 xl:mb-5.5">For serious career growth</p>
                         <ul className="space-y-2 lg:space-y-2.5 xl:space-y-3 mb-4 lg:mb-5 xl:mb-6 text-left w-full pl-2">
-                            {['Everything in Basic', '1-on-1 Consultation (2/month)', 'Attorney Consultation', 'Salary Negotiation Guide', 'Referral Network Access', 'Tax Filing Assistance', 'Dedicated Account Manager'].map((item, i) => (
+                            {(mainPlans.find(p => p.id === 3)?.features || ['Everything in Basic', '1-on-1 Consultation (2/month)', 'Attorney Consultation', 'Salary Negotiation Guide', 'Referral Network Access', 'Tax Filing Assistance', 'Dedicated Account Manager']).map((item, i) => (
                                 <li key={i} className="flex items-center gap-2 lg:gap-2.5 xl:gap-3 text-[10px] lg:text-xs xl:text-xs text-[#334155]">
                                     <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 xl:w-4 xl:h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
                                     {item}
@@ -561,7 +588,10 @@ export default function CareerCta({ compact }: { compact?: boolean }) {
                             ))}
                         </ul>
                         <button
-                            onClick={() => handleUpgrade(3, 'Premium', '19.99')}
+                            onClick={() => {
+                                const premiumPlan = mainPlans.find(p => p.id === 3);
+                                handleUpgrade(3, 'Premium', premiumPlan?.price || '19.99');
+                            }}
                             disabled={loadingPlanId !== null}
                             className="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-2 lg:py-2.5 xl:py-3 rounded-lg lg:rounded-xl xl:rounded-[18px] transition-colors mt-auto shadow-lg shadow-blue-200 text-xs lg:text-sm xl:text-sm disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2">
                             {loadingPlanId === 3 ? (

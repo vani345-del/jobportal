@@ -16,7 +16,8 @@ import {
   Sparkles,
   Star,
 } from 'lucide-react';
-import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
+import Navbar from '../../../../components/layout/Navbar';
+import Footer from '../../../../components/layout/Footer';
 import { getApiUrl } from '../../../../config/api';
 
 interface MasterService {
@@ -286,7 +287,7 @@ export default function ConsultationServiceDetail() {
 
   return (
     <div className="min-h-screen bg-[#F3F1E4] text-gray-800 font-sans">
-      <DashboardNavbar />
+      <Navbar />
 
       <main className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <button
@@ -691,6 +692,8 @@ export default function ConsultationServiceDetail() {
           </>
         )}
       </main>
+      
+      <Footer />
     </div>
   );
 }

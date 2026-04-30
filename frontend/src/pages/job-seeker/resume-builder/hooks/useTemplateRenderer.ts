@@ -323,6 +323,7 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 --cp-preview-main-headline-font-size: 20pt;
                 --cp-preview-section-heading-font-size: 13pt;
                 --cp-preview-item-heading-font-size: 11.5pt;
+                --cp-preview-text-color: #1f2937;
             }
             * {
                 box-sizing: border-box;
@@ -334,10 +335,14 @@ const getPreviewStyles = (selectedFont?: string): string => {
             }
             body {
                 line-height: 1.4;
-                color: #1f2937;
-                font-size: var(--cp-preview-base-font-size);
+                color: var(--cp-preview-text-color) !important;
+                font-size: var(--cp-preview-base-font-size) !important;
                 margin: 0;
                 padding: 0;
+            }
+            /* CRITICAL: Force all text to use consistent dark gray color - no colored text except links */
+            body *:not(a):not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
+                color: var(--cp-preview-text-color) !important;
             }
             /* Production hierarchy: Main headline > section heading > inner item heading. */
             h1,
@@ -353,6 +358,7 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 font-weight: 700 !important;
                 margin-top: 0 !important;
                 margin-bottom: 4px !important;
+                color: var(--cp-preview-text-color) !important;
             }
             section > h2,
             section > h3,
@@ -363,13 +369,14 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 font-size: var(--cp-preview-section-heading-font-size) !important;
                 line-height: 1.3 !important;
                 font-weight: 700 !important;
+                color: var(--cp-preview-text-color) !important;
             }
             /* Normalize body text size so summary and section content stay consistent. */
             .resume-summary-text,
             section p,
             section li,
-            section span,
-            section a,
+            section span:not(.company):not(.institution):not(.field),
+            section div,
             section .company,
             section .institution,
             section .field,
@@ -384,11 +391,17 @@ const getPreviewStyles = (selectedFont?: string): string => {
             [data-section="summary"] p,
             [data-section="summary"] li,
             [data-section="summary"] span,
+            [data-section="summary"] div,
             [class*="summary"] p,
             [class*="summary"] li,
+            [class*="summary"] span,
+            [class*="summary"] div,
             [class*="profile"] p,
-            [class*="about"] p {
+            [class*="profile"] div,
+            [class*="about"] p,
+            [class*="about"] div {
                 font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
             }
             .resume-summary-text,
             [data-section="summary"] p,
@@ -399,7 +412,8 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 word-spacing: normal !important;
                 letter-spacing: normal !important;
                 text-align: left !important;
-                line-height: 1.5;
+                line-height: 1.5 !important;
+                color: var(--cp-preview-text-color) !important;
             }
             section {
                 margin: 0 0 12px;
@@ -422,23 +436,36 @@ const getPreviewStyles = (selectedFont?: string): string => {
             .certification-header strong,
             .publication-header strong {
                 font-size: var(--cp-preview-item-heading-font-size) !important;
-                line-height: 1.3;
-                font-weight: 700;
+                line-height: 1.3 !important;
+                font-weight: 700 !important;
+                color: var(--cp-preview-text-color) !important;
             }
             /* Force certification details to normal text weight, even if template wrappers are bold. */
             .certification-item,
             .certification-item * {
                 font-weight: 400 !important;
+                color: var(--cp-preview-text-color) !important;
             }
             .certification-header strong {
                 font-weight: 700 !important;
+                color: var(--cp-preview-text-color) !important;
             }
             .experience-dates, .education-dates, .project-dates, .certification-dates {
-                color: #666;
-                font-size: 1em;
+                color: #666 !important;
+                font-size: var(--cp-preview-base-font-size) !important;
             }
             .experience-description, .education-description, .project-description {
                 margin-top: 4px;
+                color: var(--cp-preview-text-color) !important;
+            }
+            .experience-description p,
+            .experience-description li,
+            .education-description p,
+            .education-description li,
+            .project-description p,
+            .project-description li {
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
             }
             .skill-tag {
                 display: inline-block;
@@ -446,20 +473,22 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 padding: 4px 8px;
                 border-radius: 4px;
                 margin: 2px;
-                font-size: 1em;
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
             }
             .skill-category-group {
                 margin-bottom: 6px;
             }
             .skill-category-inline {
                 display: block;
-                font-size: 1em;
-                line-height: 1.6;
+                font-size: var(--cp-preview-base-font-size) !important;
+                line-height: 1.6 !important;
+                color: var(--cp-preview-text-color) !important;
             }
             .skill-category-title {
-                font-size: 1em;
-                font-weight: 700;
-                color: #1f2937;
+                font-size: var(--cp-preview-base-font-size) !important;
+                font-weight: 700 !important;
+                color: var(--cp-preview-text-color) !important;
                 margin-bottom: 6px;
                 padding-bottom: 3px;
                 border-bottom: 1px solid #e5e7eb;
@@ -481,8 +510,8 @@ const getPreviewStyles = (selectedFont?: string): string => {
             }
             .skill-name {
                 min-width: 100px;
-                font-size: 1em;
-                color: #374151;
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
             }
             .skill-bar-container {
                 flex: 1;
@@ -498,15 +527,17 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 border-radius: 3px;
             }
             .company, .institution, .field, .certification-issuer {
-                color: #555;
+                color: #555 !important;
+                font-size: var(--cp-preview-base-font-size) !important;
             }
             .project-link, .credential-link {
-                color: #0066cc;
+                color: #0066cc !important;
                 text-decoration: none;
+                font-size: var(--cp-preview-base-font-size) !important;
             }
             .credential-id {
-                font-size: 1em;
-                color: #666;
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: #666 !important;
             }
             .publication-item {
                 margin-bottom: 12px;
@@ -518,20 +549,25 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 align-items: baseline;
             }
             .publication-publisher {
-                color: #555;
-                font-size: 1em;
+                color: #555 !important;
+                font-size: var(--cp-preview-base-font-size) !important;
             }
             .publication-date {
-                color: #666;
-                font-size: 1em;
+                color: #666 !important;
+                font-size: var(--cp-preview-base-font-size) !important;
             }
             .publication-link {
-                color: #0066cc;
+                color: #0066cc !important;
                 text-decoration: none;
-                font-size: 1em;
+                font-size: var(--cp-preview-base-font-size) !important;
             }
             .publication-description {
                 margin-top: 4px;
+                color: var(--cp-preview-text-color) !important;
+            }
+            /* Links should be blue */
+            a {
+                color: #0066cc !important;
             }
             [data-resume-item],
             .experience-item,
@@ -546,6 +582,7 @@ const getPreviewStyles = (selectedFont?: string): string => {
             h1, h2, h3, h4 {
                 break-after: avoid-page;
                 page-break-after: avoid;
+                color: var(--cp-preview-text-color) !important;
             }
             ul, ol, .description-list {
                 break-inside: auto;
@@ -554,6 +591,23 @@ const getPreviewStyles = (selectedFont?: string): string => {
             li {
                 break-inside: avoid-page;
                 page-break-inside: avoid;
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
+            }
+            /* Force all paragraphs to use consistent font size and color */
+            p {
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
+            }
+            /* Force all divs to use consistent font size and color */
+            div {
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
+            }
+            /* Force all spans to use consistent font size and color */
+            span {
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
             }
         </style>
     `;
@@ -855,57 +909,108 @@ export const useTemplateRenderer = (
             renderedPreview: rendered.substring(0, 300),
         });
 
-        // If template doesn't have project placeholders but we have projects content,
-        // inject a projects section before </body> so users can see it in live preview.
-        const hasProjectPlaceholder = templateHtml.includes('{{projects}}') || templateHtml.includes('{{project}}');
-        if (!hasProjectPlaceholder && content?.projects && content.projects.length > 0) {
-            const projectHtml = renderProjects(content.projects);
-            if (projectHtml) {
-                const projectSection = `
-                    <section data-section="projects">
-                        <h2>Projects</h2>
-                        ${projectHtml}
-                    </section>`;
-                if (rendered.includes('</body>')) {
-                    rendered = rendered.replace('</body>', `${projectSection}</body>`);
-                } else {
-                    rendered += projectSection;
+        // Inject custom sections (not in template) that have actual content.
+        // Rules:
+        //   1. Only inject if the section is in sectionOrder (user explicitly added it)
+        //   2. Only inject if the section has non-empty content (user typed something)
+        //   3. Inject at the correct position based on sectionOrder, not always at the end
+        const customSectionDefs: Array<{
+            key: string;
+            placeholders: string[];
+            buildHtml: () => string;
+        }> = [
+            {
+                key: 'summary',
+                placeholders: ['{{summary}}'],
+                buildHtml: () => {
+                    if (!content?.summary || content.summary.trim().length === 0) return '';
+                    const inner = `<span class="resume-summary-text">${sanitizeUserInput(content.summary)}</span>`;
+                    return `<section data-section="summary"><h2>Summary</h2><div class="summary">${inner}</div></section>`;
+                },
+            },
+            {
+                key: 'projects',
+                placeholders: ['{{projects}}', '{{project}}'],
+                buildHtml: () => {
+                    if (!content?.projects || content.projects.length === 0) return '';
+                    const inner = renderProjects(content.projects);
+                    return inner ? `<section data-section="projects"><h2>Projects</h2>${inner}</section>` : '';
+                },
+            },
+            {
+                key: 'certifications',
+                placeholders: ['{{certifications}}'],
+                buildHtml: () => {
+                    if (!content?.certifications || content.certifications.length === 0) return '';
+                    const inner = renderCertifications(content.certifications);
+                    return inner ? `<section data-section="certifications"><h2>Certifications</h2>${inner}</section>` : '';
+                },
+            },
+            {
+                key: 'publications',
+                placeholders: ['{{publications}}'],
+                buildHtml: () => {
+                    if (!content?.publications || content.publications.length === 0) return '';
+                    const inner = renderPublications(content.publications);
+                    return inner ? `<section data-section="publications"><h2>Publications</h2>${inner}</section>` : '';
+                },
+            },
+        ];
+
+        // Build the list of sections to inject: not in template + in sectionOrder + has content
+        const sectionsToInject = customSectionDefs
+            .filter(def => {
+                const notInTemplate = def.placeholders.every(p => !templateHtml.includes(p));
+                const inOrder = sectionOrder.includes(def.key);
+                return notInTemplate && inOrder;
+            })
+            .map(def => ({ key: def.key, html: def.buildHtml() }))
+            .filter(s => s.html.length > 0);
+
+        // Inject each section at the correct position based on sectionOrder.
+        // Find the nearest preceding section already in the rendered HTML and insert after it.
+        const appendToBody = (html: string) => {
+            rendered = rendered.includes('</body>')
+                ? rendered.replace('</body>', `${html}</body>`)
+                : rendered + html;
+        };
+
+        for (const { key, html } of sectionsToInject) {
+            const keyIndex = sectionOrder.indexOf(key);
+
+            // Find the closest section before this one that exists in the rendered HTML
+            let insertAfterKey: string | null = null;
+            for (let i = keyIndex - 1; i >= 0; i--) {
+                const prevKey = sectionOrder[i];
+                if (rendered.includes(`data-section="${prevKey}"`)) {
+                    insertAfterKey = prevKey;
+                    break;
                 }
             }
-        }
 
-        // If template doesn't have a {{certifications}} placeholder but we have certifications content,
-        // inject a certifications section before </body> so users can see it
-        if (!templateHtml.includes('{{certifications}}') && content?.certifications && content.certifications.length > 0) {
-            const certHtml = renderCertifications(content.certifications);
-            if (certHtml) {
-                const certSection = `
-                    <section data-section="certifications">
-                        <h2>Certifications</h2>
-                        ${certHtml}
-                    </section>`;
-                if (rendered.includes('</body>')) {
-                    rendered = rendered.replace('</body>', `${certSection}</body>`);
+            if (insertAfterKey) {
+                // Insert after the closing </section> of the preceding section
+                // Use a simple string split on the last occurrence of that section's closing tag
+                const marker = `data-section="${insertAfterKey}"`;
+                const markerIdx = rendered.lastIndexOf(marker);
+                if (markerIdx !== -1) {
+                    const closingIdx = rendered.indexOf('</section>', markerIdx);
+                    if (closingIdx !== -1) {
+                        const insertAt = closingIdx + '</section>'.length;
+                        rendered = rendered.slice(0, insertAt) + html + rendered.slice(insertAt);
+                    } else {
+                        appendToBody(html);
+                    }
                 } else {
-                    rendered += certSection;
+                    appendToBody(html);
                 }
-            }
-        }
-
-        // If template doesn't have a {{publications}} placeholder but we have publications content,
-        // inject a publications section before </body> so users can see it
-        if (!templateHtml.includes('{{publications}}') && content?.publications && content.publications.length > 0) {
-            const pubHtml = renderPublications(content.publications);
-            if (pubHtml) {
-                const pubSection = `
-                    <section data-section="publications">
-                        <h2>Publications</h2>
-                        ${pubHtml}
-                    </section>`;
-                if (rendered.includes('</body>')) {
-                    rendered = rendered.replace('</body>', `${pubSection}</body>`);
+            } else {
+                // No preceding section found — insert before the first <section> or before </body>
+                const firstSectionIdx = rendered.search(/<section[\s>]/i);
+                if (firstSectionIdx !== -1) {
+                    rendered = rendered.slice(0, firstSectionIdx) + html + rendered.slice(firstSectionIdx);
                 } else {
-                    rendered += pubSection;
+                    appendToBody(html);
                 }
             }
         }

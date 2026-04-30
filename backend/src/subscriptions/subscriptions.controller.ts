@@ -1,15 +1,17 @@
-import { Controller, Get, Post, Body, Req, UseGuards, UnauthorizedException, Request, Query, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Body, Req, UseGuards, UnauthorizedException, Request, Query, BadRequestException, NotFoundException } from '@nestjs/common';
 import { SubscriptionsService } from './subscriptions.service';
 import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
 import { UsersService } from '../users/users.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UsageStatsDto, SubscriptionLimitCheckDto } from './dto/usage-stats.dto';
+import { ConsultationBenefitService } from '../consultation/consultation-benefit.service';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
     constructor(
         private readonly subscriptionsService: SubscriptionsService,
-        private readonly usersService: UsersService
+        private readonly usersService: UsersService,
+        private readonly consultationBenefitService: ConsultationBenefitService,
     ) { }
 
     /**
@@ -19,9 +21,10 @@ export class SubscriptionsController {
     @Get('plans')
     async getPlans(
         @Query('is_addon') isAddon?: string,
-        @Query('is_trial') isTrial?: string
+        @Query('is_trial') isTrial?: string,
+        @Query('ids') ids?: string
     ) {
-        const filters: { is_addon?: boolean; is_trial?: boolean } = {};
+        const filters: { is_addon?: boolean; is_trial?: boolean; ids?: number[] } = {};
         
         if (isAddon !== undefined) {
             filters.is_addon = isAddon === 'true';
@@ -29,6 +32,10 @@ export class SubscriptionsController {
         
         if (isTrial !== undefined) {
             filters.is_trial = isTrial === 'true';
+        }
+        
+        if (ids !== undefined) {
+            filters.ids = ids.split(',').map(id => parseInt(id.trim())).filter(id => !isNaN(id));
         }
         
         return this.subscriptionsService.getPlans(filters);
@@ -177,5 +184,28 @@ export class SubscriptionsController {
         console.log('[SubscriptionsController] upgrading from trial for user:', user.id, 'plan:', body.planId);
         
         return this.subscriptionsService.upgradeFromTrial(user.id, body.planId, origin);
+    }
+
+    /**
+     * TASK 10.1: Get consultation benefits for authenticated user
+     * Returns aggregated consultation benefits across all active subscriptions
+     */
+    @Get('consultation-benefits')
+    @UseGuards(ClerkAuthGuard)
+    async getConsultationBenefits(@Req() req: any) {
+        const user = await this.usersService.findByClerkId(req.user.sub);
+        if (!user) throw new UnauthorizedException('User not found');
+        
+        // Get active subscriptions with benefits
+        const activeSubscriptions = await this.consultationBenefitService.getActiveSubscriptionsWithBenefits(user.id);
+        
+        if (activeSubscriptions.length === 0) {
+            throw new NotFoundException('No active subscription found');
+        }
+        
+        // Get user benefit details
+        const benefits = await this.consultationBenefitService.getUserBenefits(user.id);
+        
+        return benefits;
     }
 }

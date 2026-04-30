@@ -61,16 +61,14 @@ export default function Signup() {
     useEffect(() => {
         if (!isSignedIn) return;
 
-        if (redirectTarget) {
-            clearStoredRedirect();
-            navigate(redirectTarget, { replace: true });
-            return;
-        }
+        // For new signups, always clear the redirect and let UserSync handle navigation
+        // This prevents users from being redirected to pricing/other pages before onboarding
+        clearStoredRedirect();
 
         // Let UserSync handle the redirect — it checks onboarding status.
         const onboardingDone = localStorage.getItem('onboardingCompleted') === 'true';
         navigate(onboardingDone ? '/dashboard' : '/onboarding/step-1', { replace: true });
-    }, [isSignedIn, navigate, redirectTarget]);
+    }, [isSignedIn, navigate]);
 
     if (isSignedIn) return null;
 

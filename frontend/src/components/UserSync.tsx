@@ -105,8 +105,6 @@ export default function UserSync() {
                         }));
                     }
 
-                    setSynced(true);
-
                     // Update local storage
                     if (userData) {
                         localStorage.setItem('onboardingCompleted', String(userData.onboardingCompleted));
@@ -118,6 +116,18 @@ export default function UserSync() {
                         localStorage.setItem('onboardingCompleted', 'false');
                     }
 
+                    // Clear any stored post-auth redirect for new users or users who haven't completed onboarding
+                    // This ensures they go through the onboarding flow instead of being redirected to pricing/other pages
+                    const POST_AUTH_REDIRECT_KEY = 'cp_post_auth_redirect';
+                    if (isNewUser || (userData && !userData.onboardingCompleted)) {
+                        localStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+                        console.log('[UserSync] Cleared post-auth redirect for new/incomplete onboarding user');
+                    }
+
+                    // Small delay to ensure Redux state is updated before navigation
+                    await new Promise(resolve => setTimeout(resolve, 100));
+
+                    setSynced(true);
 
                     // Check if we should redirect to onboarding
                     const isOnboardingRoute = location.pathname.startsWith('/onboarding');
@@ -203,7 +213,7 @@ export default function UserSync() {
         if (userLoaded && authLoaded && user && !synced && !isProcessingSSO) {
             syncUser();
         }
-    }, [user, userLoaded, authLoaded, synced, isProcessingSSO]);
+    }, [user, userLoaded, authLoaded, synced, isProcessingSSO, navigate, dispatch, getToken]);
 
     useEffect(() => {
         if (syncing && !synced) {
