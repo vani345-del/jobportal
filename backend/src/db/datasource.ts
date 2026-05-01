@@ -61,6 +61,7 @@ import { ConsultationFeedback } from '../consultation/entities/consultation-feed
 import { RefundRequest } from '../consultation/entities/refund-request.entity';
 import { WithdrawalRequest } from '../consultation/entities/withdrawal-request.entity';
 import { Notification } from '../notifications/entities/notification.entity';
+import { UserNotificationPreferences } from '../users/entities/user-notification-preferences.entity';
 import { SelfMarketingRequest } from '../self-marketing/entities/self-marketing-request.entity';
 import { AgentProfile } from '../self-marketing/entities/agent-profile.entity';
 import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
@@ -178,6 +179,7 @@ export const connectionSource = new DataSource({
     RefundRequest,
     WithdrawalRequest,
     Notification,
+    UserNotificationPreferences,
     SelfMarketingRequest,
     AgentProfile,
     AgentAssignment,

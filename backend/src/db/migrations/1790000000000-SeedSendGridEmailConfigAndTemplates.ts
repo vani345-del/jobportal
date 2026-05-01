@@ -18,7 +18,7 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
   private readonly configRows: Array<{ key: string; value: string | null; description: string }> = [
     {
       key: 'SENDGRID_API_KEY',
-      value: null,
+      value: '',
       description: 'SendGrid API key with Mail Send permission',
     },
     {
@@ -28,7 +28,7 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
     },
     {
       key: 'SENDGRID_WEBHOOK_SIGNING_KEY',
-      value: null,
+      value: '',
       description: 'SendGrid Event Webhook public signing key for request validation',
     },
     {

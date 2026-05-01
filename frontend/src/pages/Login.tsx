@@ -109,7 +109,37 @@ export default function Login() {
 
             setError('Login could not be completed. Please try again.');
         } catch (err: any) {
-            // On error, check if user exists and what login methods are enabled
+            // First check Clerk's own error codes — they are the most accurate signal.
+            const clerkErrors: any[] = err?.errors || [];
+            const clerkCode = clerkErrors[0]?.code || '';
+            const clerkMessage = clerkErrors[0]?.message || '';
+
+            // If Clerk explicitly says the password is wrong, show that directly.
+            // This handles the case where a user registered with email/password,
+            // later linked Google, and is now trying to log in with their password.
+            if (
+                clerkCode === 'form_password_incorrect' ||
+                clerkCode === 'form_password_pwned' ||
+                clerkMessage.toLowerCase().includes('password is incorrect')
+            ) {
+                setError('Incorrect password. Forgot your password? You can reset it.');
+                setLoading(false);
+                return;
+            }
+
+            // If Clerk says the account doesn't exist at all, show that directly.
+            if (
+                clerkCode === 'form_identifier_not_found' ||
+                clerkCode === 'form_param_nil'
+            ) {
+                setError('No account found with this email.');
+                setLoading(false);
+                return;
+            }
+
+            // For other errors (e.g. strategy_for_user_invalid — meaning password login
+            // isn't set up for this account), fall back to checking the backend to give
+            // a helpful message about which OAuth provider they used.
             try {
                 const apiUrl = `${import.meta.env.VITE_API_URL || ''}/api/users/test/${encodeURIComponent(email)}`;
                 const resp = await axios.get(apiUrl);
@@ -117,19 +147,28 @@ export default function Login() {
                 if (user && !user.error) {
                     const isGoogle = user.is_google || user.isGoogle;
                     const isLinkedin = user.is_linkedin || user.isLinkedin;
-                    if (isGoogle && isLinkedin) {
-                        setError('You registered with Google and LinkedIn. You can log in with either, or reset your password to set a manual login.');
-                    } else if (isGoogle) {
-                        setError('You registered with Google. To log in manually, please reset your password.');
-                    } else if (isLinkedin) {
-                        setError('You registered with LinkedIn. To log in manually, please reset your password.');
+
+                    // Only show the OAuth message if the user truly has no password
+                    // (i.e. Clerk rejected the strategy, not just the password value).
+                    const isStrategyError =
+                        clerkCode === 'strategy_for_user_invalid' ||
+                        clerkCode === 'single_session_mode' ||
+                        clerkCode.includes('strategy');
+
+                    if (isStrategyError && isGoogle && isLinkedin) {
+                        setError('Your account uses Google and LinkedIn sign-in. Please use one of those buttons below, or reset your password to enable manual login.');
+                    } else if (isStrategyError && isGoogle) {
+                        setError('Your account uses Google sign-in. Please use the "Continue with Google" button, or reset your password to enable manual login.');
+                    } else if (isStrategyError && isLinkedin) {
+                        setError('Your account uses LinkedIn sign-in. Please use the "Continue with LinkedIn" button, or reset your password to enable manual login.');
                     } else {
+                        // Fallback: wrong password or unknown error
                         setError('Incorrect password. Forgot your password? You can reset it.');
                     }
                 } else {
                     setError('No account found with this email.');
                 }
-            } catch (fetchErr) {
+            } catch {
                 setError('Invalid email or password.');
             }
         } finally {

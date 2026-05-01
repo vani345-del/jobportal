@@ -429,6 +429,24 @@ export class UsersService {
         });
     }
 
+    /**
+     * Find user by Clerk ID including inactive users
+     * This method is useful for admin operations where you need to access inactive user data
+     */
+    async findByClerkIdIncludingInactive(clerkId: string) {
+        return this.usersRepository.findOne({
+            where: { clerk_user_id: clerkId },
+            relations: [
+                'role',
+                'subscriptions',
+                'subscriptions.subscription',
+                'resumes',
+                'resumes.profile_skills',
+                'resumes.profile_skills.skill'
+            ],
+        });
+    }
+
     async findRoleByClerkId(clerkId: string) {
         return this.usersRepository.findOne({
             where: { clerk_user_id: clerkId },

@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Body, Req, UseGuards, UnauthorizedException, Request, Query, BadRequestException, NotFoundException } from '@nestjs/common';
 import { SubscriptionsService } from './subscriptions.service';
 import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
+import { IsActiveGuard } from '../auth/guards/is-active.guard';
 import { UsersService } from '../users/users.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UsageStatsDto, SubscriptionLimitCheckDto } from './dto/usage-stats.dto';
@@ -17,6 +18,7 @@ export class SubscriptionsController {
     /**
      * TASK 15: Get all plans with optional filtering
      * Query params: is_addon (boolean), is_trial (boolean)
+     * PUBLIC ENDPOINT - No authentication required
      */
     @Get('plans')
     async getPlans(
@@ -42,7 +44,7 @@ export class SubscriptionsController {
     }
 
     @Get('check-restriction')
-    @UseGuards(ClerkAuthGuard)
+    @UseGuards(ClerkAuthGuard, IsActiveGuard)
     async checkRestriction(@Req() req: any, @Query('action') action: string): Promise<SubscriptionLimitCheckDto> {
         if (!['resume', 'cover_letter', 'ats', 'match', 'apply'].includes(action)) {
             throw new BadRequestException('Invalid action');
@@ -90,7 +92,7 @@ export class SubscriptionsController {
         };
     }
 
-    @UseGuards(ClerkAuthGuard)
+    @UseGuards(ClerkAuthGuard, IsActiveGuard)
     @Post('create-order')
     async createOrder(@Req() req: any, @Body() body: CreateOrderDto) {
         console.log('[SubscriptionsController] createOrder request:', { body, user: req.user.sub });
@@ -105,7 +107,7 @@ export class SubscriptionsController {
      * TASK 11: Add-on purchase endpoint
      * Allows users to purchase add-on plans on top of their existing subscription
      */
-    @UseGuards(ClerkAuthGuard)
+    @UseGuards(ClerkAuthGuard, IsActiveGuard)
     @Post('purchase-addon')
     async purchaseAddon(@Req() req: any, @Body() body: CreateOrderDto) {
         console.log('[SubscriptionsController] purchase-addon request:', { body, user: req.user.sub });
@@ -122,7 +124,7 @@ export class SubscriptionsController {
         return this.subscriptionsService.createOrder(user.id, body.planId, origin);
     }
 
-    @UseGuards(ClerkAuthGuard)
+    @UseGuards(ClerkAuthGuard, IsActiveGuard)
     @Post('verify-payment')
     async verifyPayment(@Req() req: any, @Body() body: { planId: number, paymentDetails: any }) {
         const user = await this.usersService.findByClerkId(req.user.sub);
@@ -131,7 +133,7 @@ export class SubscriptionsController {
     }
 
     @Get('trial-status')
-    @UseGuards(ClerkAuthGuard)
+    @UseGuards(ClerkAuthGuard, IsActiveGuard)
     async getTrialStatus(@Req() req: any) {
         const user = await this.usersService.findByClerkId(req.user.sub);
         if (!user) throw new UnauthorizedException('User not found');
@@ -139,7 +141,7 @@ export class SubscriptionsController {
     }
 
     @Get('usage')
-    @UseGuards(ClerkAuthGuard)
+    @UseGuards(ClerkAuthGuard, IsActiveGuard)
     async getUsageStats(@Req() req: any): Promise<UsageStatsDto | null> {
         const user = await this.usersService.findByClerkId(req.user.sub);
         if (!user) throw new UnauthorizedException('User not found');
@@ -147,7 +149,7 @@ export class SubscriptionsController {
     }
 
     @Post('extend-trial')
-    @UseGuards(ClerkAuthGuard)
+    @UseGuards(ClerkAuthGuard, IsActiveGuard)
     async extendTrial(@Req() req: any, @Body() body: { additionalDays: number }) {
         if (!body.additionalDays || body.additionalDays < 1) {
             throw new BadRequestException('additionalDays must be >= 1');
@@ -162,7 +164,7 @@ export class SubscriptionsController {
      * Returns eligibility status and reason
      */
     @Get('trial-eligibility')
-    @UseGuards(ClerkAuthGuard)
+    @UseGuards(ClerkAuthGuard, IsActiveGuard)
     async checkTrialEligibility(@Req() req: any) {
         const user = await this.usersService.findByClerkId(req.user.sub);
         if (!user) throw new UnauthorizedException('User not found');
@@ -173,7 +175,7 @@ export class SubscriptionsController {
      * TASK 16: Trial upgrade endpoint
      * Allow users on trial to upgrade to paid plan early
      */
-    @UseGuards(ClerkAuthGuard)
+    @UseGuards(ClerkAuthGuard, IsActiveGuard)
     @Post('upgrade-from-trial')
     async upgradeFromTrial(@Req() req: any, @Body() body: CreateOrderDto) {
         console.log('[SubscriptionsController] upgrade-from-trial request:', { body, user: req.user.sub });
@@ -191,7 +193,7 @@ export class SubscriptionsController {
      * Returns aggregated consultation benefits across all active subscriptions
      */
     @Get('consultation-benefits')
-    @UseGuards(ClerkAuthGuard)
+    @UseGuards(ClerkAuthGuard, IsActiveGuard)
     async getConsultationBenefits(@Req() req: any) {
         const user = await this.usersService.findByClerkId(req.user.sub);
         if (!user) throw new UnauthorizedException('User not found');
@@ -209,3 +211,4 @@ export class SubscriptionsController {
         return benefits;
     }
 }
+

@@ -446,6 +446,7 @@ export class AdminController {
         u.country,
         u.location,
         u.onboarding_completed,
+        u.is_active,
         u.current_company_start_date,
         u.created_at,
         r.name AS role_name,
@@ -500,7 +501,8 @@ export class AdminController {
         visa_status: row.visa_status || null,
         referral_count: Number(row.referral_count || 0),
         experience_years: experienceYears,
-        status: row.onboarding_completed ? 'Active' : 'Pending',
+        status: row.is_active === false ? 'Inactive' : (row.onboarding_completed ? 'Active' : 'Pending'),
+        is_active: row.is_active !== false,
         created_at: row.created_at,
       };
     });
@@ -615,6 +617,154 @@ export class AdminController {
     );
 
     return { success: true, message: 'User promoted to agent', role: 'agent' };
+  }
+
+  @Patch('users/:id/assign-role')
+  @Roles('admin', 'super admin')
+  async assignRole(
+    @Param('id', ParseIntPipe) userId: number,
+    @Body('role') roleName: string,
+  ) {
+    const ALLOWED_ROLES = ['author', 'recruiter', 'consultant', 'agent', 'job seeker'];
+    const normalized = (roleName || '').trim().toLowerCase();
+
+    if (!ALLOWED_ROLES.includes(normalized)) {
+      throw new BadRequestException(`Role "${roleName}" is not assignable. Allowed: ${ALLOWED_ROLES.join(', ')}`);
+    }
+
+    // "job seeker" is the default role — always use role_id = 1 to avoid creating duplicates
+    let role: any;
+    if (normalized === 'job seeker') {
+      role = await this.roleRepo.findOne({ where: { id: 1 } });
+      if (!role) {
+        // Fallback: find by name
+        role = await this.roleRepo.findOne({ where: { name: 'job seeker' } });
+      }
+      if (!role) {
+        throw new BadRequestException('Default "job seeker" role (id=1) not found in database');
+      }
+    } else {
+      // Find or create the role
+      role = await this.roleRepo.findOne({ where: { name: normalized } });
+      if (!role) {
+        role = this.roleRepo.create({ name: normalized, description: `${normalized} role` });
+        role = await this.roleRepo.save(role);
+      }
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      // Check which optional flag columns exist on cp.users
+      const flagCols = await manager.query<{ column_name: string }[]>(
+        `SELECT column_name FROM information_schema.columns
+          WHERE table_schema = 'cp' AND table_name = 'users'
+            AND column_name IN ('is_consultant', 'is_agent')`,
+      );
+      const hasIsConsultant = flagCols.some((r) => r.column_name === 'is_consultant');
+      const hasIsAgent      = flagCols.some((r) => r.column_name === 'is_agent');
+
+      // Build the SET clause dynamically so we only touch columns that exist
+      const setClauses: string[] = [
+        `role_id = $1`,
+        `onboarding_completed = TRUE`,
+      ];
+      const params: any[] = [role.id];
+
+      if (hasIsAgent) {
+        params.push(normalized === 'agent');          // $2
+        setClauses.push(`is_agent = $${params.length}`);
+      }
+      if (hasIsConsultant) {
+        params.push(normalized === 'consultant');     // $3 or $2
+        setClauses.push(`is_consultant = $${params.length}`);
+      }
+
+      params.push(userId);                            // last param = WHERE id
+      const updated = await manager.query<{ id: number }[]>(
+        `UPDATE cp.users SET ${setClauses.join(', ')} WHERE id = $${params.length} RETURNING id`,
+        params,
+      );
+      if (!updated.length) throw new NotFoundException('User not found');
+
+      // ── Consultant: create profile row if not exists ──────────────────
+      if (normalized === 'consultant') {
+        await manager.query(
+          `INSERT INTO cp.consultant_profiles (
+              consultant_id, about_me, carrer_journey, journey_through_resume,
+              is_available, rating, created_on, updated_on
+           )
+           SELECT $1, NULL, NULL, FALSE, TRUE, 0, NOW(), NOW()
+           WHERE NOT EXISTS (
+             SELECT 1 FROM cp.consultant_profiles WHERE consultant_id = $1
+           )`,
+          [userId],
+        );
+      }
+
+      // ── Agent: upsert agent profile ───────────────────────────────────
+      if (normalized === 'agent') {
+        await manager.query(
+          `INSERT INTO cp.agent_profiles (user_id, is_available, max_capacity, created_at, updated_at)
+           VALUES ($1, TRUE, 10, now(), now())
+           ON CONFLICT (user_id) DO UPDATE SET updated_at = now()`,
+          [userId],
+        );
+      }
+
+      // ── Leaving consultant role: disable the consultant profile ───────
+      // We don't delete it (preserves history) but mark it unavailable
+      if (normalized !== 'consultant') {
+        await manager.query(
+          `UPDATE cp.consultant_profiles SET is_available = FALSE, updated_on = NOW()
+            WHERE consultant_id = $1`,
+          [userId],
+        );
+      }
+
+      // ── Leaving agent role: mark agent profile unavailable ────────────
+      if (normalized !== 'agent') {
+        await manager.query(
+          `UPDATE cp.agent_profiles SET is_available = FALSE, updated_at = now()
+            WHERE user_id = $1`,
+          [userId],
+        );
+      }
+    });
+
+    return { success: true, message: `User role updated to ${normalized}`, role: normalized };
+  }
+
+  @Patch('users/:id/toggle-status')
+  @Roles('admin', 'super admin')
+  async toggleUserStatus(
+    @Param('id', ParseIntPipe) userId: number,
+    @Body('is_active') isActive: boolean,
+  ) {
+    if (typeof isActive !== 'boolean') {
+      throw new BadRequestException('is_active must be a boolean');
+    }
+
+    // Prevent deactivating admin/super admin users
+    const userRows = await this.dataSource.query<{ id: number; role_name: string }[]>(
+      `SELECT u.id, r.name AS role_name FROM cp.users u LEFT JOIN md.roles r ON r.id = u.role_id WHERE u.id = $1`,
+      [userId],
+    );
+    if (!userRows.length) throw new NotFoundException('User not found');
+
+    const userRole = (userRows[0].role_name || '').toLowerCase();
+    if (['admin', 'super admin'].includes(userRole)) {
+      throw new BadRequestException('Cannot deactivate admin users');
+    }
+
+    await this.dataSource.query(
+      `UPDATE cp.users SET is_active = $1 WHERE id = $2`,
+      [isActive, userId],
+    );
+
+    return {
+      success: true,
+      message: isActive ? 'User activated' : 'User deactivated',
+      is_active: isActive,
+    };
   }
 
   @Get('consultant-data')
@@ -2716,4 +2866,192 @@ export class AdminController {
       // The category filter is optional and independent of service selection
     }
   }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // USER ACCOUNT MANAGEMENT - Activate/Deactivate Users
+  // ─────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Activate a user account (set is_active = true)
+   * Allows the user to log in and access the application
+   */
+  @Post('users/:userId/activate')
+  @Roles('admin', 'super admin')
+  async activateUser(@Param('userId', ParseIntPipe) userId: number) {
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found`);
+    }
+
+    if (user.is_active) {
+      return {
+        success: true,
+        message: `User ${user.email} is already active`,
+        user: {
+          id: user.id,
+          email: user.email,
+          is_active: user.is_active,
+        },
+      };
+    }
+
+    user.is_active = true;
+    await this.userRepo.save(user);
+
+    console.log(`[Admin] User activated - ID: ${user.id}, Email: ${user.email}`);
+
+    return {
+      success: true,
+      message: `User ${user.email} has been activated successfully`,
+      user: {
+        id: user.id,
+        email: user.email,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        is_active: user.is_active,
+      },
+    };
+  }
+
+  /**
+   * Deactivate a user account (set is_active = false)
+   * Blocks the user from logging in and accessing the application
+   */
+  @Post('users/:userId/deactivate')
+  @Roles('admin', 'super admin')
+  async deactivateUser(
+    @Param('userId', ParseIntPipe) userId: number,
+    @Body() body: { reason?: string },
+  ) {
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found`);
+    }
+
+    if (!user.is_active) {
+      return {
+        success: true,
+        message: `User ${user.email} is already inactive`,
+        user: {
+          id: user.id,
+          email: user.email,
+          is_active: user.is_active,
+        },
+      };
+    }
+
+    user.is_active = false;
+    await this.userRepo.save(user);
+
+    const reason = body.reason || 'Not provided';
+    console.log(
+      `[Admin] User deactivated - ID: ${user.id}, Email: ${user.email}, Reason: ${reason}`,
+    );
+
+    // Optional: Send email notification to user about deactivation
+    // await this.emailNotificationService.sendToUserByTag({
+    //   userId: user.id,
+    //   customTag: EmailCustomTags.ACCOUNT_DEACTIVATED,
+    //   role: 'STUDENT',
+    //   variables: { reason },
+    //   eventName: 'account_deactivated',
+    //   entityId: `${user.id}`,
+    //   featureFlagKey: 'EMAIL_FEATURE_USERS_ENABLED',
+    // });
+
+    return {
+      success: true,
+      message: `User ${user.email} has been deactivated successfully`,
+      reason,
+      user: {
+        id: user.id,
+        email: user.email,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        is_active: user.is_active,
+      },
+    };
+  }
+
+  /**
+   * Get user account status
+   * Returns detailed information about a user's active status
+   */
+  @Get('users/:userId/status')
+  @Roles('admin', 'super admin')
+  async getUserStatus(@Param('userId', ParseIntPipe) userId: number) {
+    const user = await this.userRepo.findOne({
+      where: { id: userId },
+      relations: ['role'],
+    });
+
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found`);
+    }
+
+    return {
+      id: user.id,
+      email: user.email,
+      first_name: user.first_name,
+      last_name: user.last_name,
+      is_active: user.is_active,
+      role: user.role?.name || 'unknown',
+      created_at: user.created_at,
+      status_message: user.is_active
+        ? 'Account is active and can access the application'
+        : 'Account is inactive and cannot access the application',
+    };
+  }
+
+  /**
+   * Bulk activate/deactivate users
+   * Allows admins to activate or deactivate multiple users at once
+   */
+  @Post('users/bulk-status-update')
+  @Roles('admin', 'super admin')
+  async bulkUpdateUserStatus(
+    @Body() body: { userIds: number[]; is_active: boolean; reason?: string },
+  ) {
+    if (!body.userIds || body.userIds.length === 0) {
+      throw new BadRequestException('userIds array is required and cannot be empty');
+    }
+
+    if (typeof body.is_active !== 'boolean') {
+      throw new BadRequestException('is_active must be a boolean value');
+    }
+
+    const users = await this.userRepo.findByIds(body.userIds);
+
+    if (users.length === 0) {
+      throw new NotFoundException('No users found with the provided IDs');
+    }
+
+    const updatedUsers = [];
+    for (const user of users) {
+      user.is_active = body.is_active;
+      await this.userRepo.save(user);
+      updatedUsers.push({
+        id: user.id,
+        email: user.email,
+        is_active: user.is_active,
+      });
+    }
+
+    const action = body.is_active ? 'activated' : 'deactivated';
+    const reason = body.reason || 'Not provided';
+
+    console.log(
+      `[Admin] Bulk user ${action} - Count: ${updatedUsers.length}, Reason: ${reason}`,
+    );
+
+    return {
+      success: true,
+      message: `Successfully ${action} ${updatedUsers.length} user(s)`,
+      reason,
+      users: updatedUsers,
+    };
+  }
 }
+

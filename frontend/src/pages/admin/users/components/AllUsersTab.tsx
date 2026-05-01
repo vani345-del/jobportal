@@ -4,9 +4,6 @@ import axios from 'axios';
 import { Search, SlidersHorizontal, ChevronDown, MoreVertical, Loader2 } from 'lucide-react';
 import { API_BASE_URL, API_ENDPOINTS } from '../../../../config/api';
 
-// Roles that are considered "job seekers" — eligible for agent promotion
-const JOB_SEEKER_ROLES = new Set(['user', 'student', 'job seeker', 'job_seeker']);
-
 interface UserRow {
     id: number;
     first_name: string;
@@ -18,7 +15,8 @@ interface UserRow {
     visa_status: string | null;
     referral_count: number;
     experience_years: number | null;
-    status: 'Active' | 'Pending';
+    status: 'Active' | 'Pending' | 'Inactive';
+    is_active: boolean;
     created_at: string;
 }
 
@@ -51,13 +49,14 @@ function getRoleBadge(role: string) {
     );
 }
 
-function ActionMenu({ userId, userRole, onRoleChanged }: { userId: number; userRole: string; onRoleChanged: (id: number, newRole: string) => void }) {
+function ActionMenu({ userId, userRole, userStatus, isActive, onStatusChanged }: { userId: number; userRole: string; userStatus: string; isActive: boolean; onStatusChanged: (id: number, isActive: boolean) => void }) {
     const { getToken } = useAuth();
     const [open, setOpen] = useState(false);
-    const [assigning, setAssigning] = useState(false);
+    const [toggling, setToggling] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
 
-    const isJobSeeker = JOB_SEEKER_ROLES.has(userRole.toLowerCase());
+    // Don't show action menu for admin/super admin
+    const isAdmin = ['admin', 'super admin'].includes(userRole.toLowerCase());
 
     useEffect(() => {
         const handler = (e: MouseEvent) => {
@@ -67,41 +66,45 @@ function ActionMenu({ userId, userRole, onRoleChanged }: { userId: number; userR
         return () => document.removeEventListener('mousedown', handler);
     }, []);
 
-    const handleAssignAgent = async () => {
+    const handleToggleStatus = async () => {
         setOpen(false);
-        setAssigning(true);
+        setToggling(true);
         try {
             const token = await getToken();
-            const url = API_ENDPOINTS.admin.assignAgent.replace(':id', String(userId));
-            await axios.patch(`${API_BASE_URL}${url}`, {}, {
+            const url = (API_ENDPOINTS.admin as any).toggleUserStatus.replace(':id', String(userId));
+            await axios.patch(`${API_BASE_URL}${url}`, { is_active: !isActive }, {
                 headers: { Authorization: `Bearer ${token}` },
             });
-            onRoleChanged(userId, 'agent');
+            onStatusChanged(userId, !isActive);
         } catch {
             // silent — user can retry
         } finally {
-            setAssigning(false);
+            setToggling(false);
         }
     };
 
-    if (!isJobSeeker) return null;
+    if (isAdmin) return null;
 
     return (
         <div className="relative" ref={ref}>
             <button
                 onClick={() => setOpen((o) => !o)}
-                disabled={assigning}
+                disabled={toggling}
                 className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors disabled:opacity-40"
             >
-                {assigning ? <Loader2 size={16} className="animate-spin" /> : <MoreVertical size={16} />}
+                {toggling ? <Loader2 size={16} className="animate-spin" /> : <MoreVertical size={16} />}
             </button>
             {open && (
                 <div className="absolute right-0 mt-1 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-10 text-[13px]">
                     <button
-                        onClick={handleAssignAgent}
-                        className="w-full text-left px-4 py-2 hover:bg-[#F0FBF6] text-[#0B9D6E] font-medium"
+                        onClick={handleToggleStatus}
+                        className={`w-full text-left px-4 py-2 font-medium ${
+                            isActive
+                                ? 'hover:bg-red-50 text-red-600'
+                                : 'hover:bg-emerald-50 text-emerald-600'
+                        }`}
                     >
-                        Assign as Agent
+                        {isActive ? 'Deactivate User' : 'Activate User'}
                     </button>
                 </div>
             )}
@@ -118,8 +121,12 @@ export default function AllUsersTab() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const handleRoleChanged = useCallback((id: number, newRole: string) => {
-        setUsers((prev) => prev.map((u) => u.id === id ? { ...u, role: newRole } : u));
+    const handleStatusChanged = useCallback((id: number, newIsActive: boolean) => {
+        setUsers((prev) => prev.map((u) => u.id === id ? {
+            ...u,
+            is_active: newIsActive,
+            status: newIsActive ? (u.status === 'Inactive' ? 'Active' : u.status) : 'Inactive',
+        } : u));
     }, []);
 
     // Filters
@@ -328,7 +335,9 @@ export default function AllUsersTab() {
                                         className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                                             u.status === 'Active'
                                                 ? 'bg-[#E8F5F0] text-[#0B7A56]'
-                                                : 'bg-[#FFF9E8] text-[#B45309]'
+                                                : u.status === 'Inactive'
+                                                    ? 'bg-red-50 text-red-600'
+                                                    : 'bg-[#FFF9E8] text-[#B45309]'
                                         }`}
                                     >
                                         {u.status}
@@ -336,7 +345,7 @@ export default function AllUsersTab() {
                                 </td>
                                 {/* Action */}
                                 <td className="px-4 py-3.5">
-                                    <ActionMenu userId={u.id} userRole={u.role} onRoleChanged={handleRoleChanged} />
+                                    <ActionMenu userId={u.id} userRole={u.role} userStatus={u.status} isActive={u.is_active} onStatusChanged={handleStatusChanged} />
                                 </td>
                             </tr>
                         ))}

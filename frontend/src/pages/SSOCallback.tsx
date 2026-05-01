@@ -36,7 +36,10 @@ const sanitizeRedirectPath = (value: string | null): string => {
  */
 export default function SSOCallback() {
     const storedRedirect = sanitizeRedirectPath(localStorage.getItem(POST_AUTH_REDIRECT_KEY));
-    const redirectTarget = storedRedirect || '/dashboard';
+
+    // For new signups with no stored redirect, go to onboarding.
+    // UserSync will redirect to /dashboard if onboarding is already done.
+    const redirectTarget = storedRedirect || '/onboarding/step-1';
 
     if (storedRedirect) {
         localStorage.removeItem(POST_AUTH_REDIRECT_KEY);

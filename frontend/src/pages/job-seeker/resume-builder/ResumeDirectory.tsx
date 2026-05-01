@@ -101,7 +101,6 @@ const ResumeTemplatePreview: React.FC<{
     const [resumeDetail, setResumeDetail] = useState<Resume | null>(null);
     const [templateHtml, setTemplateHtml] = useState<string | null>(null);
     const [templateType, setTemplateType] = useState<string>('resume');
-    const [previewScale, setPreviewScale] = useState(0.28);
     const previewContainerRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
@@ -145,23 +144,6 @@ const ResumeTemplatePreview: React.FC<{
         };
     }, [resume.id, getToken]);
 
-    useEffect(() => {
-        const el = previewContainerRef.current;
-        if (!el) return;
-
-        const baseWidth = 793;
-        const resize = () => {
-            const w = el.clientWidth - 10;
-            const s = w / baseWidth;
-            if (Number.isFinite(s) && s > 0) setPreviewScale(s);
-        };
-
-        resize();
-        const observer = new ResizeObserver(resize);
-        observer.observe(el);
-        return () => observer.disconnect();
-    }, []);
-
     const content = useMemo(
         () => mapResumeToContent(resumeDetail, resume.file_name || 'Untitled Resume'),
         [resumeDetail, resume.file_name],
@@ -169,28 +151,47 @@ const ResumeTemplatePreview: React.FC<{
 
     const { renderedHtml } = useTemplateRenderer(templateHtml, content, undefined, templateType);
 
+    // 8px padding on each side = 16px total horizontal padding inside the card preview
+    const PREVIEW_PADDING = 8;
+
     return (
-        <div ref={previewContainerRef} className="absolute inset-0 overflow-hidden">
+        <div ref={previewContainerRef} className="absolute inset-0 overflow-hidden bg-white" style={{ padding: `${PREVIEW_PADDING}px` }}>
             {renderedHtml ? (
                 <iframe
                     srcDoc={renderedHtml}
                     title={`Resume ${resume.id} Preview`}
                     sandbox="allow-scripts"
                     scrolling="no"
-                    className="absolute top-0 left-0 border-none bg-white pointer-events-none"
+                    className="absolute border-none bg-white pointer-events-none"
                     style={{
                         width: '793px',
                         height: '1122px',
-                        transform: `scale(${previewScale})`,
                         transformOrigin: 'top left',
+                        top: `${PREVIEW_PADDING}px`,
+                        left: `${PREVIEW_PADDING}px`,
                         overflow: 'hidden',
+                    }}
+                    onLoad={(e) => {
+                        const iframe = e.target as HTMLIFrameElement;
+                        const container = previewContainerRef.current;
+                        if (container) {
+                            // Scale to fit within the padded area
+                            const availableWidth = container.clientWidth - PREVIEW_PADDING * 2;
+                            const scale = availableWidth / 793;
+                            iframe.style.transform = `scale(${scale})`;
+                        }
                     }}
                 />
             ) : (
-                <div className="w-36 h-40 bg-white rounded-lg shadow-md border border-gray-200 p-2 flex flex-col gap-1.5">
-                    {[90, 75, 85, 70, 80, 65].map((w, i) => (
-                        <div key={i} className="h-1 bg-gray-200 rounded" style={{ width: `${w}%` }} />
-                    ))}
+                /* Skeleton placeholder while loading */
+                <div className="absolute inset-0 flex flex-col gap-2 bg-white" style={{ padding: `${PREVIEW_PADDING}px` }}>
+                    <div className="h-3 bg-gray-200 rounded w-1/2 mx-auto animate-pulse" />
+                    <div className="h-2 bg-gray-100 rounded w-1/3 mx-auto animate-pulse" />
+                    <div className="mt-2 space-y-1.5">
+                        {[90, 75, 85, 70, 80, 65, 78, 60].map((w, i) => (
+                            <div key={i} className="h-1.5 bg-gray-100 rounded animate-pulse" style={{ width: `${w}%` }} />
+                        ))}
+                    </div>
                 </div>
             )}
         </div>
@@ -369,14 +370,17 @@ export const ResumeDirectory: React.FC = () => {
 
                 {/* ── Loading skeletons ── */}
                 {loading && (
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {Array(3).fill(null).map((_, i) => (
-                            <div key={i} className="bg-white rounded-2xl overflow-hidden animate-pulse">
-                                <div className="h-52 bg-gray-200" />
-                                <div className="p-4 space-y-2">
-                                    <div className="h-4 bg-gray-200 rounded w-3/4" />
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                        {Array(5).fill(null).map((_, i) => (
+                            <div key={i} className="bg-white rounded-xl overflow-hidden animate-pulse border border-gray-100">
+                                <div className="px-3 pt-2.5 pb-1.5 border-b border-gray-100">
+                                    <div className="h-3 bg-gray-200 rounded w-3/4 mb-1" />
+                                    <div className="h-2 bg-gray-100 rounded w-1/2" />
+                                </div>
+                                <div className="h-[220px] bg-gray-100" />
+                                <div className="p-3 space-y-2">
+                                    <div className="h-6 bg-gray-200 rounded" />
                                     <div className="h-8 bg-gray-200 rounded" />
-                                    <div className="h-10 bg-gray-200 rounded" />
                                 </div>
                             </div>
                         ))}
@@ -404,7 +408,7 @@ export const ResumeDirectory: React.FC = () => {
 
                 {/* ── Cards grid ── */}
                 {!loading && filtered.length > 0 && (
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                         {filtered.map(resume => {
                             const name = resume.file_name || 'Untitled Resume';
                             const atsScore = (resume as any).ats_score;
@@ -413,60 +417,66 @@ export const ResumeDirectory: React.FC = () => {
                             return (
                                 <div
                                     key={resume.id}
-                                    className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
+                                    className="bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-md transition-shadow flex flex-col"
                                 >
-                                    <div className="px-3 pt-3 pb-2 border-b border-gray-100">
-                                        <p className="text-sm font-bold text-gray-900 truncate">{name}</p>
-                                        <p className="text-[11px] text-gray-500 mt-0.5">Updated {formatDate(resume.updated_at)}</p>
+                                    {/* Name + date header */}
+                                    <div className="px-3 pt-2.5 pb-1.5 border-b border-gray-100">
+                                        <p className="text-xs font-bold text-gray-900 truncate">{name}</p>
+                                        <p className="text-[10px] text-gray-400 mt-0.5">Updated {formatDate(resume.updated_at)}</p>
                                     </div>
 
-                                    {/* ── Template ratio preview area ── */}
-                                    <div className="relative aspect-[793/1122] bg-white cursor-pointer" onClick={() => navigate(`/resume-builder/editor/${resume.id}`)}>
+                                    {/* ── Fixed-height template preview ── */}
+                                    <div
+                                        className="relative bg-white cursor-pointer overflow-hidden"
+                                        style={{ height: '220px' }}
+                                        onClick={() => navigate(`/resume-builder/editor/${resume.id}`)}
+                                    >
                                         <ResumeTemplatePreview resume={resume} getToken={getToken} />
                                     </div>
 
-                                    <div className="px-3 py-2 border-t border-gray-100 flex items-center justify-between gap-2">
-                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full whitespace-nowrap">
-                                            Resume Score: {score}%
+                                    {/* Score + status row */}
+                                    <div className="px-3 py-1.5 border-t border-gray-100 flex items-center justify-between gap-1">
+                                        <span className="inline-flex items-center text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full whitespace-nowrap">
+                                            Score: {score}%
                                         </span>
                                         {resumeStatus === 'completed' ? (
-                                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full whitespace-nowrap">
-                                                ● Completed
+                                            <span className="inline-flex items-center text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full whitespace-nowrap">
+                                                ● Done
                                             </span>
                                         ) : (
-                                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                                            <span className="inline-flex items-center text-[9px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full whitespace-nowrap">
                                                 ● Draft
                                             </span>
                                         )}
                                     </div>
 
-                                    {/* ── Edit + Delete row ── */}
-                                    <div className="px-3 pt-3 pb-2 border-t border-gray-100 flex items-center gap-2">
+                                    {/* Edit + Delete row */}
+                                    <div className="px-3 pt-2 pb-1.5 border-t border-gray-100 flex items-center gap-1.5">
                                         <button
                                             onClick={() => navigate(`/resume-builder/editor/${resume.id}`)}
-                                            className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl border border-gray-300 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors"
+                                            className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-gray-300 text-[11px] font-bold text-gray-700 hover:bg-gray-50 transition-colors"
                                         >
-                                            <Edit2 size={13} /> Edit now
+                                            <Edit2 size={11} /> Edit
                                         </button>
                                         <button
                                             onClick={() => setDeleteConfirm(resume)}
-                                            className="p-2 rounded-xl border border-gray-200 text-gray-400 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors"
+                                            className="p-1.5 rounded-lg border border-gray-200 text-gray-400 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors"
                                             title="Delete resume"
                                         >
-                                            <Trash2 size={15} />
+                                            <Trash2 size={13} />
                                         </button>
                                     </div>
 
-                                    {/* ── Download button ── */}
+                                    {/* Download button */}
                                     <div className="px-3 pb-3">
                                         <button
                                             onClick={() => navigate(`/resume-builder/success/${resume.id}`)}
-                                            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold text-white transition-colors shadow-sm"
+                                            className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg text-[11px] font-bold text-white transition-colors shadow-sm"
                                             style={{ backgroundColor: '#1a1a1a' }}
                                             onMouseEnter={e => ((e.currentTarget as HTMLButtonElement).style.backgroundColor = '#374151')}
                                             onMouseLeave={e => ((e.currentTarget as HTMLButtonElement).style.backgroundColor = '#1a1a1a')}
                                         >
-                                            Download <Download size={14} />
+                                            Download <Download size={12} />
                                         </button>
                                     </div>
                                 </div>

@@ -1107,14 +1107,13 @@ const JobInputForm: React.FC = () => {
                                 ) : usageStats ? (
                                     <>
                                         <span className="inline-flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-full">
-                                            ℹ️ You've used <strong className="text-gray-700">{usageStats.current} out of {usageStats.max}</strong> optimization credits this month.
+                                            ℹ️ You've used <strong className="text-gray-700">&nbsp;{usageStats.current} of {usageStats.max}&nbsp;</strong> optimization credits this month.
                                         </span>
-                                        <span className="text-sm text-gray-400">want need more?</span>
                                         <button 
                                             onClick={() => navigate('/billing')}
                                             className="text-green-600 font-bold text-xs hover:underline"
                                         >
-                                            💚 Upgrade to pro !
+                                            💚 Need more? Upgrade
                                         </button>
                                     </>
                                 ) : (

@@ -388,10 +388,11 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
 
         const baseWidth = 793;
         const baseHeight = 1122;
+        const PADDING = 8; // 8px padding on each side
 
         const resize = () => {
-            const w = el.clientWidth - 12;
-            const h = el.clientHeight - 12;
+            const w = el.clientWidth - PADDING * 2;
+            const h = el.clientHeight - PADDING * 2;
             const s = Math.min(w / baseWidth, h / baseHeight);
             if (Number.isFinite(s) && s > 0) {
                 setPreviewScale(s);
@@ -442,7 +443,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                     {formattedDate || 'Updated recently'}
                 </p>
 
-                <div ref={previewContainerRef} className="relative mt-3 mx-auto w-full max-w-62.5 aspect-3/4 bg-white rounded-lg border border-gray-200 overflow-hidden">
+                <div ref={previewContainerRef} className="relative mt-3 mx-auto w-full max-w-62.5 aspect-3/4 bg-white rounded-lg border border-gray-200 overflow-hidden" style={{ padding: '8px' }}>
                     {isLoadingTemplate ? (
                         <div className="absolute inset-0 flex flex-col gap-2 p-3 animate-pulse">
                             {Array.from({ length: 8 }).map((_, i) => (
@@ -459,12 +460,14 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                             title={`${name} Preview`}
                             sandbox="allow-scripts"
                             scrolling="no"
-                            className="absolute top-0 left-0 border-none bg-white pointer-events-none"
+                            className="absolute border-none bg-white pointer-events-none"
                             style={{
                                 width: '793px',
                                 height: '1122px',
                                 transform: `scale(${previewScale})`,
                                 transformOrigin: 'top left',
+                                top: '8px',
+                                left: '8px',
                                 overflow: 'hidden',
                             }}
                         />
@@ -509,7 +512,7 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
             className="bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer group overflow-hidden flex flex-col"
         >
             <div className="p-3 border-b border-gray-100">
-                <div ref={previewContainerRef} className="relative mx-auto w-full max-w-62.5 aspect-3/4 bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+                <div ref={previewContainerRef} className="relative mx-auto w-full max-w-62.5 aspect-3/4 bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden" style={{ padding: '8px' }}>
                     {isLoadingCoverLetter ? (
                         <div className="absolute inset-0 flex flex-col gap-2 p-3 animate-pulse">
                             <div className="h-2.5 bg-gray-300 rounded-sm w-1/2 mb-2" />
@@ -523,12 +526,14 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                         </div>
                     ) : coverLetterPreviewHtml ? (
                         <div
-                            className="absolute top-0 left-0"
+                            className="absolute"
                             style={{
                                 width: '793px',
                                 height: '1122px',
                                 transform: `scale(${previewScale})`,
                                 transformOrigin: 'top left',
+                                top: '8px',
+                                left: '8px',
                             }}
                         >
                             <iframe

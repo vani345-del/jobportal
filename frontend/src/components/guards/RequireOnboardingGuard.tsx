@@ -27,6 +27,19 @@ const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => 
         || applicationStatus === 'REJECTED'
         || applicationStatus === 'APPROVED';
 
+    // Fast-path: if localStorage already says onboarding is NOT done and user is signed in,
+    // redirect immediately without waiting for UserSync — eliminates the dashboard flash.
+    const localOnboardingDone = localStorage.getItem('onboardingCompleted');
+    if (
+        userLoaded &&
+        authLoaded &&
+        user &&
+        localOnboardingDone === 'false' &&
+        !hasProfileRequest
+    ) {
+        return <Navigate to="/onboarding/step-1" replace />;
+    }
+
     // Enhanced loading conditions to prevent dashboard flash
     const isStillLoading = 
         loading || 

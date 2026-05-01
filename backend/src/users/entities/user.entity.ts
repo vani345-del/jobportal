@@ -94,6 +94,9 @@ export class User {
     @Column({ default: false })
     onboarding_completed: boolean;
 
+    @Column({ default: true })
+    is_active: boolean;
+
     @Column({ nullable: true, unique: true })
     referral_code: string;
 

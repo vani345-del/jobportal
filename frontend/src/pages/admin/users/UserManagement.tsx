@@ -20,6 +20,7 @@ import { API_BASE_URL, API_ENDPOINTS } from '../../../config/api';
 import ConsultationDataTab from './components/ConsultationDataTab';
 import EventManagementTab from '../events/EventManagementTab';
 import AllUsersTab from './components/AllUsersTab';
+import RolesTab from './components/RolesTab';
 
 const PAYMENT_FREQUENCY_OPTIONS = ['Monthly', 'Weekly', 'Per Session'];
 const CURRENCY_OPTIONS = ['USD - US Dollar', 'EUR - Euro', 'GBP - British Pound', 'CAD - Canadian Dollar'];
@@ -314,14 +315,14 @@ export default function UserManagement() {
     const [statsData, setStatsData] = useState<StatCard[]>(CONSULTATION_STATS_DEFAULT);
     const [statsLoading, setStatsLoading] = useState(false);
 
-    type UserManagementTab = 'all' | 'consultation' | 'directory' | 'events';
+    type UserManagementTab = 'all' | 'consultation' | 'directory' | 'events' | 'roles';
 
     const resolveTabFromQuery = (tabValue: string | null): UserManagementTab => {
-        if (tabValue === 'all' || tabValue === 'directory' || tabValue === 'events') {
+        if (tabValue === 'all' || tabValue === 'directory' || tabValue === 'events' || tabValue === 'roles') {
             return tabValue;
         }
-
-        return 'consultation';
+        if (tabValue === 'consultation') return 'consultation';
+        return 'all';
     };
 
     const [activeTab, setActiveTab] = useState<UserManagementTab>(() =>
@@ -335,7 +336,7 @@ export default function UserManagement() {
 
     // Fetch tab-specific stats
     useEffect(() => {
-        if (activeTab === 'directory' || activeTab === 'events') {
+        if (activeTab === 'directory' || activeTab === 'events' || activeTab === 'roles') {
             setStatsData(CONSULTATION_STATS_DEFAULT);
             return;
         }
@@ -381,7 +382,7 @@ export default function UserManagement() {
         }
         const nextParams = new URLSearchParams(searchParams);
 
-        if (nextTab === 'consultation') {
+        if (nextTab === 'all') {
             nextParams.delete('tab');
         } else {
             nextParams.set('tab', nextTab);
@@ -393,6 +394,10 @@ export default function UserManagement() {
     const renderTabContent = () => {
         if (activeTab === 'all') {
             return <AllUsersTab />;
+        }
+
+        if (activeTab === 'roles') {
+            return <RolesTab />;
         }
 
         if (activeTab === 'consultation') {
@@ -493,6 +498,16 @@ export default function UserManagement() {
                         }`}
                     >
                         Company Directory
+                    </button>
+                    <button
+                        onClick={() => handleTabChange('roles')}
+                        className={`px-6 py-2 rounded-full text-sm font-medium transition-colors ${
+                            activeTab === 'roles'
+                                ? 'bg-[#0B9D6E] text-white shadow-sm'
+                                : 'text-gray-500 hover:text-gray-700'
+                        }`}
+                    >
+                        Roles
                     </button>
                 </div>
 

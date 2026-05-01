@@ -6181,7 +6181,7 @@ export class ConsultationService {
 
     // Average rating across all completed sessions
     const ratingRows = await this.feedbackRepo.query(
-      `SELECT COALESCE(AVG(rating), 0) AS avg FROM cp.consultation_feedbacks`,
+      `SELECT COALESCE(AVG(rating), 0) AS avg FROM cp.consultation_feedback`,
     );
     const avgRating = Number(ratingRows?.[0]?.avg || 0);
 
@@ -6358,7 +6358,7 @@ export class ConsultationService {
     const totalSessions = Number(sessionCountRows?.[0]?.total || 0);
 
     const ratingRows = await this.feedbackRepo.query(
-      `SELECT COALESCE(AVG(rating), 0) AS avg FROM cp.consultation_feedbacks WHERE consultant_id = $1`,
+      `SELECT COALESCE(AVG(rating), 0) AS avg FROM cp.consultation_feedback WHERE consultant_id = $1`,
       [profile?.id],
     );
     const avgRating = Number(Number(ratingRows?.[0]?.avg || 0).toFixed(2));

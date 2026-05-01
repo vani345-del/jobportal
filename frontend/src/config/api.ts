@@ -60,6 +60,8 @@ export const API_ENDPOINTS = {
         allUsers: '/api/admin/all-users',
         userStats: '/api/admin/user-stats',
         assignAgent: '/api/admin/users/:id/assign-agent',
+        assignRole: '/api/admin/users/:id/assign-role',
+        toggleUserStatus: '/api/admin/users/:id/toggle-status',
         consultantData: '/api/admin/consultant-data',
         consultationServices: '/api/admin/consultation-services',
         consultationServiceById: '/api/admin/consultation-services/:id',
