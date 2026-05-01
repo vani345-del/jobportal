@@ -63,9 +63,13 @@ export class JobMatchAiService {
                         content: prompt,
                     },
                 ],
-                temperature: 0.3,
                 max_completion_tokens: 2000,
             };
+
+            // Reasoning models (o1, o3, o4-mini, etc.) only support temperature=1 (default)
+            if (!this.model.match(/^o\d/i)) {
+                apiParams.temperature = 0.3;
+            }
 
             const completion = await Promise.race([
                 this.openai.chat.completions.create(apiParams),

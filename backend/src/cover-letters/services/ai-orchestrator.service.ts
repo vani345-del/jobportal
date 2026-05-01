@@ -84,7 +84,10 @@ export class AiOrchestratorService {
             };
 
             // Use max_completion_tokens (supported by all current OpenAI models)
-            apiParams.temperature = 0.7;
+            // Reasoning models (o1, o3, o4-mini, etc.) only support temperature=1 (default)
+            if (!/^o\d/i.test(this.model)) {
+                apiParams.temperature = 0.7;
+            }
             apiParams.max_completion_tokens = 4000;
 
             this.logger.log(`API params: model=${this.model}, token_limit=${apiParams.max_completion_tokens || apiParams.max_tokens}`);

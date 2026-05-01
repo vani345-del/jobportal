@@ -382,7 +382,10 @@ Critical rules:
             };
 
             // Use max_completion_tokens (supported by all current OpenAI models)
-            apiParams.temperature = 0.2;
+            // Reasoning models (o1, o3, o4-mini, etc.) only support temperature=1 (default)
+            if (!this.model.match(/^o\d/i)) {
+                apiParams.temperature = 0.2;
+            }
             apiParams.max_completion_tokens = 3000;
 
             const completion = await Promise.race([

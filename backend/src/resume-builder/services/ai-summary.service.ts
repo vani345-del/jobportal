@@ -22,6 +22,14 @@ export class AiSummaryService {
     }
 
     /**
+     * Returns true for reasoning models (o1, o3, o4-mini, etc.) that only
+     * support temperature=1 (the default) and reject any other value.
+     */
+    private isReasoningModel(): boolean {
+        return /^o\d/i.test(this.model);
+    }
+
+    /**
      * Improve a resume summary using AI
      */
     async improveSummary(summary: string, userInstruction?: string): Promise<string> {
@@ -46,7 +54,10 @@ export class AiSummaryService {
             };
 
             // Use max_completion_tokens (supported by all current OpenAI models)
-            apiParams.temperature = 0.5;
+            // Reasoning models (o1, o3, o4-mini, etc.) only support temperature=1 (default)
+            if (!this.isReasoningModel()) {
+                apiParams.temperature = 0.5;
+            }
             apiParams.max_completion_tokens = 500;
 
             this.logger.log(`API params: model=${this.model}, token_limit=${apiParams.max_completion_tokens || apiParams.max_tokens}`);
@@ -124,7 +135,10 @@ Return ONLY the improved summary text, nothing else.`;
 
             // Use max_completion_tokens (supported by all current OpenAI models)
             // To avoid TS errors with older openai package, cast to any
-            apiParams.temperature = 0.4;
+            // Reasoning models (o1, o3, o4-mini, etc.) only support temperature=1 (default)
+            if (!this.isReasoningModel()) {
+                apiParams.temperature = 0.4;
+            }
             (apiParams as any).max_completion_tokens = 600;
 
             this.logger.log(`API params: model=${this.model}, token_limit=${apiParams.max_completion_tokens || apiParams.max_tokens}`);
@@ -204,7 +218,10 @@ Return ONLY the improved bullet points separated by newlines, nothing else.`;
             };
 
             // Use max_completion_tokens (supported by all current OpenAI models)
-            apiParams.temperature = 0.4;
+            // Reasoning models (o1, o3, o4-mini, etc.) only support temperature=1 (default)
+            if (!this.isReasoningModel()) {
+                apiParams.temperature = 0.4;
+            }
             (apiParams as any).max_completion_tokens = 600;
 
             this.logger.log(`API params: model=${this.model}, token_limit=${apiParams.max_completion_tokens || apiParams.max_tokens}`);
@@ -279,7 +296,10 @@ Return ONLY the improved bullet points separated by newlines, nothing else.`;
             };
 
             // Use max_completion_tokens (supported by all current OpenAI models)
-            apiParams.temperature = 0.4;
+            // Reasoning models (o1, o3, o4-mini, etc.) only support temperature=1 (default)
+            if (!this.isReasoningModel()) {
+                apiParams.temperature = 0.4;
+            }
             (apiParams as any).max_completion_tokens = 400;
 
             const completion = await Promise.race([

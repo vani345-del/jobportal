@@ -75,6 +75,22 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
     const [isOnboardingCompleted, setIsOnboardingCompleted] = useState(false);
     const [loading, setLoading] = useState(true);
 
+    // Safety net: never leave loading=true for more than 5 seconds
+    useEffect(() => {
+        const timeout = setTimeout(() => {
+            setLoading(prev => {
+                if (prev) {
+                    console.warn('[OnboardingContext] Loading timeout hit — forcing loading=false');
+                    // Fall back to localStorage value
+                    const localStatus = localStorage.getItem('onboardingCompleted');
+                    setIsOnboardingCompleted(localStatus === 'true');
+                }
+                return false;
+            });
+        }, 5000);
+        return () => clearTimeout(timeout);
+    }, []);
+
     // Check if onboarding is completed on mount
     useEffect(() => {
         checkOnboardingStatus();
@@ -119,24 +135,26 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
     };
 
     /**
-     * Task 1.4: Check onboarding status from localStorage first, then sync with backend.
-     * Backend is trusted over localStorage when they conflict.
-     * Always syncs with backend to handle stale localStorage from previous user sessions.
+     * Task 1.4: Check onboarding status from localStorage first, then sync with backend
+     * only when necessary (no cached value exists).
+     * UserSync already calls /api/auth/sync on login and writes to localStorage,
+     * so we trust that value and avoid a duplicate network call.
      */
     const checkOnboardingStatus = async () => {
         try {
             const localStatus = localStorage.getItem('onboardingCompleted');
-            const localCompleted = localStatus === 'true';
 
-            // When authenticated, trust backend only to avoid stale localStorage flashes
-            // from previous users on the same browser.
+            if (localStatus !== null) {
+                // localStorage already has a value written by UserSync — trust it immediately.
+                setIsOnboardingCompleted(localStatus === 'true');
+                setLoading(false);
+                return;
+            }
+
+            // No cached value yet (e.g. first ever load before UserSync has run).
+            // Fall back to a backend sync to get the authoritative value.
             if (isLoaded && isSignedIn) {
-                // Start from local value, then reconcile with backend when available.
-                setIsOnboardingCompleted(localCompleted);
                 await syncWithBackend();
-            } else if (localCompleted) {
-                // For signed-out state, local cache is enough for UX.
-                setIsOnboardingCompleted(true);
             }
 
             setLoading(false);

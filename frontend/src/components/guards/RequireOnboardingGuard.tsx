@@ -63,13 +63,14 @@ const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => 
     }
 
     // Enhanced loading conditions to prevent dashboard flash
+    // Only block if a profile fetch is actively in-flight AND we have no profile data yet
     const isProfileLoading = user && !userProfile?.id && userStatus === 'loading';
     const isStillLoading = 
         loading || 
         isUserSyncing || 
         !userLoaded || 
         !authLoaded || 
-        isProfileLoading; // Only block while an active profile fetch is in-flight
+        isProfileLoading;
 
     // Show loading while checking onboarding status OR while UserSync is processing
     if (isStillLoading && !hasProfileRequest) {

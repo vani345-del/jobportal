@@ -415,7 +415,10 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             };
 
             // Use max_completion_tokens (supported by all current OpenAI models)
-            apiParams.temperature = 0.3;
+            // Reasoning models (o1, o3, o4-mini, etc.) only support temperature=1 (default)
+            if (!this.model.match(/^o\d/i)) {
+                apiParams.temperature = 0.3;
+            }
             apiParams.max_completion_tokens = 16000;
 
             // Call OpenAI with a 90-second timeout
