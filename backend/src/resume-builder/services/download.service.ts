@@ -59,11 +59,13 @@ export class DownloadService {
                 leftNode: any,
                 rightNode: any,
                 className: string,
-                rightWidthPx: number,
+                rightWidthPercent: number,
                 noWrapRight: boolean = true,
             ): any => {
                 if (!leftNode || !rightNode || leftNode === rightNode) return null;
                 if (leftNode.contains?.(rightNode) || rightNode.contains?.(leftNode)) return null;
+
+                const leftWidthPercent = 100 - rightWidthPercent;
 
                 const table = document.createElement('table');
                 table.className = className;
@@ -88,7 +90,7 @@ export class DownloadService {
 
                 const leftTd = document.createElement('td');
                 leftTd.className = `${className}__left`;
-                leftTd.style.width = '100%';
+                leftTd.style.width = `${leftWidthPercent}%`;
                 leftTd.style.verticalAlign = 'top';
                 leftTd.style.padding = '0';
                 leftTd.style.textAlign = 'left';
@@ -98,8 +100,7 @@ export class DownloadService {
 
                 const rightTd = document.createElement('td');
                 rightTd.className = `${className}__right`;
-                rightTd.style.width = `${rightWidthPx}px`;
-                rightTd.style.minWidth = `${rightWidthPx}px`;
+                rightTd.style.width = `${rightWidthPercent}%`;
                 rightTd.style.verticalAlign = 'top';
                 rightTd.style.padding = '0';
                 rightTd.style.textAlign = 'right';
@@ -190,7 +191,7 @@ export class DownloadService {
 
                 if (!left || !right) return;
 
-                const table = createTwoColTable(left, right, 'cp-docx-header-table', 260, false);
+                const table = createTwoColTable(left, right, 'cp-docx-header-table', 38, false);
                 if (!table) return;
 
                 header.insertBefore(table, header.firstChild);
@@ -218,7 +219,7 @@ export class DownloadService {
 
                     if (!left || !right) return;
 
-                    const table = createTwoColTable(left, right, 'cp-docx-row-table', 210);
+                    const table = createTwoColTable(left, right, 'cp-docx-row-table', 32);
                     if (!table) return;
 
                     item.insertBefore(table, item.firstChild);

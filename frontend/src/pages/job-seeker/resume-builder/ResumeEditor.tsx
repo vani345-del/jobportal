@@ -22,6 +22,8 @@ import {
     setPreviewLoading,
     selectIsPreviewLoading,
     selectSelectedFont,
+    selectSectionOrder,
+    selectHiddenSections,
     setTemplateHtml as setTemplateHtmlAction,
     type ResumeContent,
 } from '../../../store/slices/resume-builder/editorSlice';
@@ -262,6 +264,8 @@ export const ResumeEditor: React.FC = () => {
     const templates = useSelector((state: RootState) => selectResumeTemplates(state));
     const templatesStatus = useSelector((state: RootState) => selectResumeTemplatesStatus(state));
     const selectedFont = useSelector((state: RootState) => selectSelectedFont(state));
+    const sectionOrder = useSelector((state: RootState) => selectSectionOrder(state));
+    const hiddenSections = useSelector((state: RootState) => selectHiddenSections(state));
     const resumeFileName = useSelector((state: RootState) => selectResumeFileName(state));
     const isPreviewLoading = useSelector((state: RootState) => selectIsPreviewLoading(state));
     const isSaveInProgress = useSelector((state: RootState) => selectIsSaving(state));
@@ -844,8 +848,8 @@ export const ResumeEditor: React.FC = () => {
             }
 
             const response = format === 'pdf'
-                ? await resumeBuilderApi.downloadPDF(resumeId, token, selectedFont)
-                : await resumeBuilderApi.downloadDOCX(resumeId, token, selectedFont);
+                ? await resumeBuilderApi.downloadPDF(resumeId, token, selectedFont, sectionOrder, hiddenSections)
+                : await resumeBuilderApi.downloadDOCX(resumeId, token, selectedFont, sectionOrder, hiddenSections);
 
             const fallbackBaseName = buildResumeDownloadBaseName(
                 content,

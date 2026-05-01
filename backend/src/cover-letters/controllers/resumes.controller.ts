@@ -196,7 +196,9 @@ export class ResumesController {
                 resume_origin: 'user_upload'
             });
 
-            await this.resumeRepo.save(resume);
+            this.logger.log(`Saving resume record for user ${delegation.userId}`);
+            const savedResume = await this.resumeRepo.save(resume);
+            this.logger.log(`Resume record saved with id ${savedResume.id}`);
 
             // Do not auto-set as default. User must explicitly set via setDefaultResume endpoint.
             // This ensures default selection is always explicit user action.
@@ -207,18 +209,19 @@ export class ResumesController {
                     ? 'Resume uploaded but parsing failed'
                     : 'Resume uploaded and parsed successfully',
                 data: {
-                    id: resume.id,
-                    user_id: resume.user_id,
-                    headline: resume.headline,
-                    file_name: resume.file_name,
-                    file_url: resume.pdf_path,
-                    parsed_text: resume.parsed_text,
-                    is_manual: resume.is_manual,
-                    parsing_failed: resume.parsing_failed,
-                    created_on: resume.created_on,
+                    id: savedResume.id,
+                    user_id: savedResume.user_id,
+                    headline: savedResume.headline,
+                    file_name: savedResume.file_name,
+                    file_url: savedResume.pdf_path,
+                    parsed_text: savedResume.parsed_text,
+                    is_manual: savedResume.is_manual,
+                    parsing_failed: savedResume.parsing_failed,
+                    created_on: savedResume.created_on,
                 },
             };
         } catch (error) {
+            this.logger.error(`Resume upload failed: ${error.message}`, error.stack);
             if (error instanceof HttpException) {
                 throw error;
             }

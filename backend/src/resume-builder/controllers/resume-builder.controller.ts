@@ -599,10 +599,12 @@ export class ResumeBuilderController {
             const resume = await this.resumeBuilderService.getResumeById(delegation.userId, id);
             console.log(`[ResumeBuilder] PDF Download - Resume Origin: ${resume.resume_origin}`);
 
+            const { font, sectionOrder, hiddenSections } = req.body || {};
+
             // User-uploaded resumes don't consume download limits - they already own the file
             if (resume.resume_origin === 'user_upload') {
                 console.log(`[ResumeBuilder] PDF Download - User-uploaded resume, skipping limit check`);
-                const pdf = await this.resumeBuilderService.downloadPDF(delegation.userId, id, undefined, req.body?.font);
+                const pdf = await this.resumeBuilderService.downloadPDF(delegation.userId, id, undefined, font, sectionOrder, hiddenSections);
                 
                 const filenameBase = buildResumeDownloadBaseName(resume);
                 const filename = `${filenameBase}.pdf`;
@@ -655,7 +657,7 @@ export class ResumeBuilderController {
                 }
             }
 
-            const pdf = await this.resumeBuilderService.downloadPDF(delegation.userId, id, undefined, req.body?.font);
+            const pdf = await this.resumeBuilderService.downloadPDF(delegation.userId, id, undefined, font, sectionOrder, hiddenSections);
 
             // Mark resume as completed once a download succeeds.
             await this.resumeBuilderService.updateResumeStatus(delegation.userId, id, 'completed');
@@ -776,10 +778,12 @@ export class ResumeBuilderController {
 
             const resume = await this.resumeBuilderService.getResumeById(delegation.userId, id);
 
+            const { font, sectionOrder, hiddenSections } = req.body || {};
+
             // User-uploaded resumes don't consume download limits - they already own the file
             if (resume.resume_origin === 'user_upload') {
                 console.log(`[ResumeBuilder] DOCX Download - User-uploaded resume, skipping limit check`);
-                const docx = await this.resumeBuilderService.downloadDOCX(delegation.userId, id, undefined, req.body?.font);
+                const docx = await this.resumeBuilderService.downloadDOCX(delegation.userId, id, undefined, font, sectionOrder, hiddenSections);
                 
                 const filenameBase = buildResumeDownloadBaseName(resume);
                 const filename = `${filenameBase}.docx`;
@@ -829,7 +833,7 @@ export class ResumeBuilderController {
                 }
             }
 
-            const docx = await this.resumeBuilderService.downloadDOCX(delegation.userId, id, undefined, req.body?.font);
+            const docx = await this.resumeBuilderService.downloadDOCX(delegation.userId, id, undefined, font, sectionOrder, hiddenSections);
 
             // Mark resume as completed once a download succeeds.
             await this.resumeBuilderService.updateResumeStatus(delegation.userId, id, 'completed');

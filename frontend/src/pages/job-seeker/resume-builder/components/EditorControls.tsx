@@ -7,6 +7,8 @@ import {
     selectResumeId,
     selectTemplateId,
     selectSelectedFont,
+    selectSectionOrder,
+    selectHiddenSections,
     selectIsSaving,
     selectHasUnsavedChanges,
     setSelectedFont,
@@ -74,6 +76,8 @@ const EditorControls: React.FC<EditorControlsProps> = ({
     const resumeId = useSelector((state: RootState) => selectResumeId(state));
     const currentTemplateId = useSelector((state: RootState) => selectTemplateId(state));
     const selectedFont = useSelector((state: RootState) => selectSelectedFont(state));
+    const sectionOrder = useSelector((state: RootState) => selectSectionOrder(state));
+    const hiddenSections = useSelector((state: RootState) => selectHiddenSections(state));
     const isSaving = useSelector((state: RootState) => selectIsSaving(state));
     const hasUnsavedChanges = useSelector((state: RootState) => selectHasUnsavedChanges(state));
     const templates = useSelector((state: RootState) => selectResumeTemplates(state));
@@ -198,8 +202,8 @@ const EditorControls: React.FC<EditorControlsProps> = ({
             if (!token) throw new Error('Authentication required');
 
             const response = format === 'pdf'
-                ? await resumeBuilderApi.downloadPDF(resumeId, token, selectedFont)
-                : await resumeBuilderApi.downloadDOCX(resumeId, token, selectedFont);
+                ? await resumeBuilderApi.downloadPDF(resumeId, token, selectedFont, sectionOrder, hiddenSections)
+                : await resumeBuilderApi.downloadDOCX(resumeId, token, selectedFont, sectionOrder, hiddenSections);
 
             const mimeType = format === 'pdf'
                 ? 'application/pdf'

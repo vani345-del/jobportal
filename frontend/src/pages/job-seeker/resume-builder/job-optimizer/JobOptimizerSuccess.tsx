@@ -12,7 +12,7 @@ import {
     fetchResumeTemplates,
     selectResumeTemplates,
 } from '../../../../store/slices/resume-builder/templatesSlice';
-import { selectSelectedFont } from '../../../../store/slices/resume-builder/editorSlice';
+import { selectSelectedFont, selectSectionOrder, selectHiddenSections } from '../../../../store/slices/resume-builder/editorSlice';
 import { resumeBuilderApi, RESUME_AUTH_EXPIRED_EVENT } from '../api/resumeBuilderApi';
 import type { AppDispatch, RootState } from '../../../../store';
 
@@ -26,6 +26,8 @@ export const JobOptimizerSuccess: React.FC = () => {
     const status = useSelector(selectResumesStatus);
     const templates = useSelector(selectResumeTemplates);
     const selectedFont = useSelector((state: RootState) => selectSelectedFont(state));
+    const sectionOrder = useSelector((state: RootState) => selectSectionOrder(state));
+    const hiddenSections = useSelector((state: RootState) => selectHiddenSections(state));
 
     const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
     const [isDownloadingDOCX, setIsDownloadingDOCX] = useState(false);
@@ -81,7 +83,7 @@ export const JobOptimizerSuccess: React.FC = () => {
         try {
             const token = await getToken();
             if (!token) return;
-            const response = await resumeBuilderApi.downloadPDF(parseInt(id), token, selectedFont);
+            const response = await resumeBuilderApi.downloadPDF(parseInt(id), token, selectedFont, sectionOrder, hiddenSections);
             const blob = new Blob([response.data], { type: 'application/pdf' });
             const url = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
@@ -111,7 +113,7 @@ export const JobOptimizerSuccess: React.FC = () => {
         try {
             const token = await getToken();
             if (!token) return;
-            const response = await resumeBuilderApi.downloadDOCX(parseInt(id), token, selectedFont);
+            const response = await resumeBuilderApi.downloadDOCX(parseInt(id), token, selectedFont, sectionOrder, hiddenSections);
             const blob = new Blob([response.data], {
                 type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             });

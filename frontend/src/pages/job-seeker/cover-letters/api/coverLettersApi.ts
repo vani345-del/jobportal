@@ -80,11 +80,7 @@ export const coverLettersApi = {
     uploadResume: async (file: File) => {
         const formData = new FormData();
         formData.append('file', file);
-        return await axios.post(`${API_URL}/cover-letters/resumes/upload`, formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-            },
-        });
+        return await axios.post(`${API_URL}/cover-letters/resumes/upload`, formData);
     },
 
     // Cover Letters

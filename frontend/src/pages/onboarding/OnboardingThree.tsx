@@ -102,7 +102,6 @@ const OnboardingThree = () => {
             await axios.post(`${API_BASE_URL}/api/cover-letters/resumes/upload`, formData, {
                 headers: {
                     Authorization: `Bearer ${token}`,
-                    'Content-Type': 'multipart/form-data',
                 },
             });
             updateOnboardingData('resume', file);

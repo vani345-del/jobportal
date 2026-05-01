@@ -28,6 +28,7 @@ import { DownloadService } from './download.service';
 import { CompletenessService } from './completeness.service';
 import { User } from '../../users/entities/user.entity';
 import { EmailNotificationService } from '../../email/email-notification.service';
+import { renderForDownload, ResumeContent } from './shared-renderer';
 import { EmailCustomTags } from '../../email/email-custom-tags';
 
 @Injectable()
@@ -1309,90 +1310,100 @@ export class ResumeBuilderService {
         return html;
     }
 
+    // NOTE: injectMissingSections() and cleanupRenderedHtml() have been removed.
+    // Section injection and cleanup are now handled by the shared renderer
+    // (see shared-renderer.ts renderForDownload). Task 3.4 wires up downloadPDF/downloadDOCX.
+
     /**
-     * Clean up rendered HTML to remove empty sections and dangling separators.
-     * Mirrors the frontend useTemplateRenderer cleanup logic.
+     * Build structured ResumeContent from a Resume entity.
+     * The shared renderer consumes this shape (arrays of typed objects)
+     * rather than the pre-rendered HTML strings of ResumeRenderData.
      */
-    /**
-     * Inject certifications/publications sections if the template didn't have their placeholders.
-     */
-    private injectMissingSections(renderedHtml: string, originalTemplate: string, renderData: ResumeRenderData): string {
-        let result = renderedHtml;
+    private buildResumeContent(resume: Resume): ResumeContent {
+        const user = resume.user;
 
-        if (!originalTemplate.includes('{{certifications}}') && renderData.certifications) {
-            const section = `<section data-section="certifications"><h2>Certifications</h2>${renderData.certifications}</section>`;
-            if (result.includes('</body>')) {
-                result = result.replace('</body>', `${section}</body>`);
-            } else {
-                result += section;
-            }
-        }
+        // Read personal info from resume-level columns first, fall back to user
+        const firstName = resume.first_name || user?.first_name || '';
+        const lastName = resume.last_name || user?.last_name || '';
+        const phone = resume.mobile_no || user?.contact_number || '';
+        const email = resume.email || user?.email || '';
+        const linkedin = resume.linkedin_url || user?.linkedin_url || '';
+        const github = resume.github_url || user?.github_url || '';
+        const website = resume.website_url || user?.website_url || '';
+        const address = resume.city || [user?.city, user?.state, user?.country].filter(Boolean).join(', ') || '';
 
-        if (!originalTemplate.includes('{{publications}}') && renderData.publications) {
-            const section = `<section data-section="publications"><h2>Publications</h2>${renderData.publications}</section>`;
-            if (result.includes('</body>')) {
-                result = result.replace('</body>', `${section}</body>`);
-            } else {
-                result += section;
-            }
-        }
-
-        return result;
-    }
-
-    private cleanupRenderedHtml(html: string): string {
-        let result = html;
-
-        // Remove any remaining unresolved placeholders
-        result = result.replace(/\{\{\w+\}\}/g, '');
-
-        // Remove empty headline / title divs
-        result = result.replace(/<div\s+class="(headline|title)"[^>]*>\s*<\/div>/gi, '');
-
-        // Remove empty <span> elements
-        result = result.replace(/<span[^>]*>\s*<\/span>/gi, '');
-
-        // Clean up dangling pipes
-        result = result.replace(/(\s*\|\s*){2,}/g, ' | ');
-
-        // Clean up dangling bullet separators •
-        result = result.replace(/(\s*•\s*){2,}/g, ' • ');
-
-        // Clean up multiple <br> tags
-        result = result.replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
-
-        // Remove leading/trailing separators in contact areas
-        result = result.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*[|•]\s*/gi, '$1');
-        result = result.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*<br\s*\/?>\s*/gi, '$1');
-        result = result.replace(/\s*[|•]\s*(<\/div>)/gi, '$1');
-        result = result.replace(/\s*<br\s*\/?>\s*(<\/div>)/gi, '$1');
-
-        // Remove stray separators between empty elements
-        result = result.replace(/>\s*[|•]\s*</g, '><');
-        result = result.replace(/>\s*[|•]\s*$/g, '>');
-
-        // Remove empty sections (sections with only headings and no real content)
-        result = result.replace(
-            /<section[^>]*>([\s\S]*?)<\/section>/gi,
-            (fullMatch, innerContent) => {
-                const withoutHeading = innerContent
-                    .replace(/<h[23][^>]*>[\s\S]*?<\/h[23]>/gi, '')
-                    .replace(/<div[^>]*class="[^"]*summary[^"]*"[^>]*>\s*<\/div>/gi, '')
-                    .replace(/<div[^>]*class="[^"]*skills-container[^"]*"[^>]*>\s*<\/div>/gi, '')
-                    .replace(/<[^>]+>/g, '')
-                    .trim();
-                if (!withoutHeading) return '';
-                return fullMatch;
-            }
-        );
-
-        return result;
+        return {
+            personal_info: {
+                first_name: firstName,
+                last_name: lastName,
+                headline: resume.headline || '',
+                phone,
+                email,
+                linkedin,
+                github,
+                website,
+                address,
+            },
+            summary: resume.about || '',
+            experiences: (resume.experiences || []).map(exp => ({
+                id: Number(exp.id),
+                company: exp.company_name || '',
+                role: exp.job_role?.name || '',
+                start_date: exp.start_date ? new Date(exp.start_date).toISOString() : '',
+                end_date: exp.end_date ? new Date(exp.end_date).toISOString() : '',
+                is_current: exp.is_current || false,
+                description: exp.description || '',
+            })),
+            educations: (resume.educations || []).map(edu => ({
+                id: Number(edu.id),
+                institution: edu.school_name || '',
+                degree: edu.degree || '',
+                field_of_study: edu.field_of_study?.name || '',
+                start_date: edu.start_date ? new Date(edu.start_date).toISOString() : '',
+                end_date: edu.end_date ? new Date(edu.end_date).toISOString() : '',
+                gpa: edu.gpa != null ? String(edu.gpa) : undefined,
+                location: edu.location || undefined,
+                description: edu.description || '',
+            })),
+            skills: (resume.profile_skills || [])
+                .filter(ps => ps.skill?.name)
+                .map(ps => ({
+                    name: ps.skill?.name || '',
+                    category: ps.resume_category || undefined,
+                    rating: ps.proficiency != null && ps.proficiency > 0 ? ps.proficiency : undefined,
+                })),
+            projects: (resume.projects || []).map(proj => ({
+                id: Number(proj.id),
+                name: proj.title || '',
+                description: proj.description || '',
+                url: proj.project_url || '',
+                start_date: proj.start_date ? new Date(proj.start_date).toISOString() : '',
+                end_date: proj.end_date ? new Date(proj.end_date).toISOString() : '',
+            })),
+            certifications: (resume.certifications || []).map(cert => ({
+                id: Number(cert.id),
+                name: cert.name || '',
+                issuer: cert.issuer || '',
+                issue_date: cert.issue_date ? new Date(cert.issue_date).toISOString() : '',
+                expiry_date: cert.expiry_date ? new Date(cert.expiry_date).toISOString() : '',
+                credential_id: cert.credential_id || '',
+                credential_url: cert.credential_url || '',
+            })),
+            publications: (resume.publications || []).map(pub => ({
+                id: Number(pub.id),
+                title: pub.title || '',
+                publisher: pub.journal || '',
+                publication_date: pub.issue_date ? new Date(pub.issue_date).toISOString() : '',
+                url: pub.url || '',
+                description: pub.abstract || '',
+            })),
+        };
     }
 
     /**
      * Download resume as PDF
      */
-    async downloadPDF(userId: number, resumeId: number, templateId?: number, font?: string): Promise<Buffer> {
+    async downloadPDF(userId: number, resumeId: number, templateId?: number, font?: string, sectionOrder?: string[], hiddenSections?: string[]): Promise<Buffer> {
         const resume = await this.getResumeById(userId, resumeId);
 
         this.logger.log(`Generating PDF download for resume ${resumeId}`);
@@ -1413,11 +1424,15 @@ export class ResumeBuilderService {
             throw new NotFoundException('Template not found');
         }
 
-        // Build render data, render HTML, and clean up
-        const renderData = this.buildRenderData(resume);
-        const rawHTML = this.templateRendererService.renderTemplate(template.htmlCode, renderData);
-        const withSections = this.injectMissingSections(rawHTML, template.htmlCode, renderData);
-        const renderedHTML = this.cleanupRenderedHtml(withSections);
+        // Build structured resume content and render via shared renderer
+        const resumeContent = this.buildResumeContent(resume);
+        const renderedHTML = renderForDownload(
+            template.htmlCode,
+            resumeContent,
+            sectionOrder || [],
+            hiddenSections || [],
+            font,
+        );
 
         // Generate PDF
         const filename = `Resume_${resume.headline || 'Untitled'}_${resumeId}.pdf`;
@@ -1433,7 +1448,7 @@ export class ResumeBuilderService {
     /**
      * Download resume as DOCX
      */
-    async downloadDOCX(userId: number, resumeId: number, templateId?: number, font?: string): Promise<Buffer> {
+    async downloadDOCX(userId: number, resumeId: number, templateId?: number, font?: string, sectionOrder?: string[], hiddenSections?: string[]): Promise<Buffer> {
         const resume = await this.getResumeById(userId, resumeId);
 
         this.logger.log(`Generating DOCX download for resume ${resumeId}`);
@@ -1454,11 +1469,15 @@ export class ResumeBuilderService {
             throw new NotFoundException('Template not found');
         }
 
-        // Build render data, render HTML, and clean up
-        const renderData = this.buildRenderData(resume);
-        const rawHTML = this.templateRendererService.renderTemplate(template.htmlCode, renderData);
-        const withSections = this.injectMissingSections(rawHTML, template.htmlCode, renderData);
-        const renderedHTML = this.cleanupRenderedHtml(withSections);
+        // Build structured resume content and render via shared renderer
+        const resumeContent = this.buildResumeContent(resume);
+        const renderedHTML = renderForDownload(
+            template.htmlCode,
+            resumeContent,
+            sectionOrder || [],
+            hiddenSections || [],
+            font,
+        );
 
         // Generate DOCX
         const filename = `Resume_${resume.headline || 'Untitled'}_${resumeId}.docx`;

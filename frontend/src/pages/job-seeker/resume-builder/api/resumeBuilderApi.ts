@@ -364,10 +364,10 @@ export const resumeBuilderApi = {
         );
     },
 
-    downloadPDF: async (id: number, token: string, font?: string) => {
+    downloadPDF: async (id: number, token: string, font?: string, sectionOrder?: string[], hiddenSections?: string[]) => {
         return await resumeApi.post(
             `${API_URL}/resume-builder/resumes/${id}/download/pdf`,
-            { font },
+            { font, sectionOrder, hiddenSections },
             {
                 responseType: 'blob',
                 headers: { Authorization: `Bearer ${token}` },
@@ -385,10 +385,10 @@ export const resumeBuilderApi = {
         );
     },
 
-    downloadDOCX: async (id: number, token: string, font?: string) => {
+    downloadDOCX: async (id: number, token: string, font?: string, sectionOrder?: string[], hiddenSections?: string[]) => {
         return await resumeApi.post(
             `${API_URL}/resume-builder/resumes/${id}/download/docx`,
-            { font },
+            { font, sectionOrder, hiddenSections },
             {
                 responseType: 'blob',
                 headers: { Authorization: `Bearer ${token}` },
@@ -439,7 +439,6 @@ export const resumeBuilderApi = {
             {
                 headers: {
                     Authorization: `Bearer ${token}`,
-                    'Content-Type': 'multipart/form-data',
                 },
             }
         );

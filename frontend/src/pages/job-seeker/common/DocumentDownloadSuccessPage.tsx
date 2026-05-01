@@ -13,7 +13,7 @@ import {
     selectCurrentCoverLetter,
     selectCoverLettersStatus,
 } from '../../../store/slices/cover-letters/coverLettersSlice';
-import { selectSelectedFont } from '../../../store/slices/resume-builder/editorSlice';
+import { selectSelectedFont, selectSectionOrder, selectHiddenSections } from '../../../store/slices/resume-builder/editorSlice';
 import { resetJobOptimizer } from '../../../store/slices/resume-builder/jobOptimizerSlice';
 import { resumeBuilderApi } from '../resume-builder/api/resumeBuilderApi';
 import { coverLettersApi } from '../cover-letters/api/coverLettersApi';
@@ -103,6 +103,8 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
     const coverLetter = useSelector(selectCurrentCoverLetter);
     const coverLetterStatus = useSelector(selectCoverLettersStatus);
     const selectedFont = useSelector((state: RootState) => selectSelectedFont(state));
+    const sectionOrder = useSelector((state: RootState) => selectSectionOrder(state));
+    const hiddenSections = useSelector((state: RootState) => selectHiddenSections(state));
 
     const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
     const [isDownloadingDOCX, setIsDownloadingDOCX] = useState(false);
@@ -189,8 +191,8 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
 
             if (kind === 'resume') {
                 const response = format === 'pdf'
-                    ? await resumeBuilderApi.downloadPDF(docId, token, selectedFont)
-                    : await resumeBuilderApi.downloadDOCX(docId, token, selectedFont);
+                    ? await resumeBuilderApi.downloadPDF(docId, token, selectedFont, sectionOrder, hiddenSections)
+                    : await resumeBuilderApi.downloadDOCX(docId, token, selectedFont, sectionOrder, hiddenSections);
                 const cd = (response.headers as Record<string, string | undefined>)['content-disposition']
                     || (response.headers as Record<string, string | undefined>)['Content-Disposition'];
                 headerFilename = parseContentDispositionFilename(cd);
