@@ -21,9 +21,9 @@ import {
 
 function normalizeReviewStatus(value?: string | null) {
   const status = String(value ?? '').toLowerCase();
-  if (status === 'in_review') return 'in_review';
-  if (status === 'approved') return 'approved';
-  if (status === 'rejected') return 'rejected';
+  if (status === 'in_review' || status === 'pending') return 'in_review';
+  if (status === 'approved' || status === 'published') return 'approved';
+  if (status === 'rejected' || status === 'draft') return 'rejected';
   return 'none';
 }
 
@@ -68,7 +68,7 @@ export default function ArticleReviewDetailPage() {
     loadArticle();
   }, [loadArticle]);
 
-  const reviewStatus = normalizeReviewStatus(article?.reviewStatus);
+  const reviewStatus = normalizeReviewStatus(article?.reviewStatus || article?.status);
   const canModerate = reviewStatus === 'in_review';
 
   const wordsCount = useMemo(() => {

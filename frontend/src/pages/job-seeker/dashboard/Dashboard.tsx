@@ -16,9 +16,11 @@ import TrialBanner from '../../../components/subscription/TrialBanner';
 export default function Dashboard() {
     const { loading: onboardingLoading } = useOnboarding();
     const userProfile = useSelector((state: RootState) => state.user.profile);
+    const userStatus = useSelector((state: RootState) => state.user.status);
+    const isUserSyncing = typeof document !== 'undefined' && document.body.dataset.userSyncing === 'true';
     
     // Show loading if onboarding is still being checked or user profile is not loaded
-    const isLoading = onboardingLoading || !userProfile?.id;
+    const isLoading = onboardingLoading || ((isUserSyncing || userStatus === 'loading') && !userProfile?.id);
     
     if (isLoading) {
         return (

@@ -47,6 +47,12 @@ export default function UserSync() {
                     setSyncing(true);
 
                     const token = await getToken();
+                    if (!token) {
+                        console.warn('[UserSync] No auth token available yet. Retrying when ready.');
+                        hasSyncedRef.current = false;
+                        setSyncing(false);
+                        return;
+                    }
 
                     const browserTimeZone = (() => {
                         try {

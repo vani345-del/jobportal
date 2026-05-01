@@ -15,14 +15,30 @@ export interface ArticleReviewQueueResponse {
   total: number;
 }
 
+function mapReviewStatusToPostStatus(value?: string): string | undefined {
+  const normalized = String(value || '').trim().toLowerCase();
+  if (!normalized || normalized === 'all') return undefined;
+  if (normalized === 'in_review') return 'pending';
+  if (normalized === 'approved') return 'published';
+  if (normalized === 'rejected') return 'draft';
+  return normalized;
+}
+
 export async function fetchArticleReviewQueue(
   token: string,
   params: ArticleReviewQueueParams,
 ): Promise<ArticleReviewQueueResponse> {
+  const { reviewStatus, ...rest } = params;
+  const status = mapReviewStatusToPostStatus(reviewStatus);
+  const requestParams = {
+    ...rest,
+    ...(status ? { status } : {}),
+  };
+
   const { data } = await axios.get<ArticleReviewQueueResponse>(
     getApiUrl(API_ENDPOINTS.admin.articleReviewQueue),
     {
-      params,
+      params: requestParams,
       headers: { Authorization: `Bearer ${token}` },
     },
   );

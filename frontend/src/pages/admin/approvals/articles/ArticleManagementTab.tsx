@@ -29,9 +29,9 @@ const REVIEW_FILTERS: Array<{
 
 function normalizeReviewStatus(value?: string | null) {
   const status = String(value ?? '').toLowerCase();
-  if (status === 'in_review') return 'in_review';
-  if (status === 'approved') return 'approved';
-  if (status === 'rejected') return 'rejected';
+  if (status === 'in_review' || status === 'pending') return 'in_review';
+  if (status === 'approved' || status === 'published') return 'approved';
+  if (status === 'rejected' || status === 'draft') return 'rejected';
   return 'none';
 }
 
@@ -74,8 +74,19 @@ export default function ArticleManagementTab() {
       setArticles(Array.isArray(response.data) ? response.data : []);
       setTotal(Number(response.total || 0));
     } catch (error) {
-      console.error('[ArticleManagementTab] failed to fetch article queue', error);
-      showToast('Failed to load article review queue.', 'error');
+      const responseData = (error as any)?.response?.data;
+      const serverMessage = responseData?.message || responseData?.detail;
+      console.error('[ArticleManagementTab] failed to fetch article queue', {
+        serverMessage,
+        responseData,
+        error,
+      });
+      showToast(
+        serverMessage
+          ? `Failed to load article review queue: ${serverMessage}`
+          : 'Failed to load article review queue.',
+        'error',
+      );
     } finally {
       setLoading(false);
     }
@@ -192,7 +203,7 @@ export default function ArticleManagementTab() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {articles.map((article) => {
-                const reviewStatus = normalizeReviewStatus(article.reviewStatus);
+                const reviewStatus = normalizeReviewStatus(article.reviewStatus || article.status);
                 const submittedOn = article.reviewSubmittedAt || article.createdOn;
                 const isInReview = reviewStatus === 'in_review';
                 const rowAction = actionLoading[article.id];

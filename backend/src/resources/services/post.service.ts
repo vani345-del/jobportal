@@ -699,38 +699,78 @@ export class PostService {
     const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
     const skip = (safePage - 1) * safeLimit;
 
+    const postColumns = await this.getPostColumns();
+    const hasPostType = postColumns.has('post_type');
+    const hasStatus = postColumns.has('status');
+    const hasUpdatedOn = postColumns.has('updated_on');
+    const hasCreatedOn = postColumns.has('created_on');
+    const hasTitle = postColumns.has('title');
+    const hasExcerpt = postColumns.has('excerpt');
+
+    const adminColumns: Array<[property: string, columnName: string]> = [
+      ['id', 'id'],
+      ['authorId', 'author_id'],
+      ['title', 'title'],
+      ['slug', 'slug'],
+      ['excerpt', 'excerpt'],
+      ['thumbnailUrl', 'hero_image_url'],
+      ['status', 'status'],
+      ['readTimeMinutes', 'read_time_minutes'],
+      ['publishedAt', 'published_at'],
+      ['createdOn', 'created_on'],
+      ['updatedOn', 'updated_on'],
+    ];
+    const selectColumns = adminColumns
+      .filter(([, columnName]) => postColumns.has(columnName))
+      .map(([property]) => `p.${property}`);
+
     const qb = this.postRepo
       .createQueryBuilder('p')
-      .leftJoinAndSelect('p.author', 'a')
-      .leftJoinAndSelect('p.postTerms', 'pt')
-      .leftJoinAndSelect('pt.term', 't')
-      .leftJoinAndSelect('t.taxonomy', 'tx')
-      .where("LOWER(COALESCE(p.postType, 'article')) = 'article'");
+      .leftJoin('p.author', 'a');
+
+    if (selectColumns.length > 0) {
+      qb.select(selectColumns);
+    } else {
+      qb.select(['p.id']);
+    }
+
+    qb.addSelect(['a.id', 'a.first_name', 'a.last_name', 'a.avatar']);
+
+    if (hasPostType) {
+      qb.where("LOWER(COALESCE(p.postType, 'article')) = 'article'");
+    }
 
     // Filter by status if provided
-    if (status && status.toLowerCase() !== 'all') {
+    if (hasStatus && status && status.toLowerCase() !== 'all') {
       qb.andWhere('LOWER(p.status) = :status', { status: status.toLowerCase() });
     }
 
     if (search) {
-      qb.andWhere('(p.title ILIKE :search OR p.excerpt ILIKE :search)', {
-        search: `%${search}%`,
-      });
+      const searchValue = `%${search}%`;
+      if (hasTitle && hasExcerpt) {
+        qb.andWhere('(p.title ILIKE :search OR p.excerpt ILIKE :search)', { search: searchValue });
+      } else if (hasTitle) {
+        qb.andWhere('p.title ILIKE :search', { search: searchValue });
+      } else if (hasExcerpt) {
+        qb.andWhere('p.excerpt ILIKE :search', { search: searchValue });
+      }
     }
 
-    // Order: pending first, then draft, then published
-    qb.orderBy(
-      `CASE
-        WHEN LOWER(p.status) = 'pending' THEN 0
-        WHEN LOWER(p.status) = 'draft' THEN 1
-        WHEN LOWER(p.status) = 'published' THEN 2
-        ELSE 3
-      END`,
-      'ASC',
-    )
-      .addOrderBy('p.updatedOn', 'DESC')
-      .skip(skip)
-      .take(safeLimit);
+    // Use plain column ordering here; complex CASE expressions can fail alias parsing
+    // in TypeORM when combined with selected projections + getManyAndCount().
+    if (hasStatus) {
+      qb.orderBy('p.status', 'ASC');
+    }
+
+    if (hasUpdatedOn) {
+      qb.addOrderBy('p.updatedOn', 'DESC');
+    } else if (hasCreatedOn) {
+      qb.addOrderBy('p.createdOn', 'DESC');
+    } else {
+      qb.addOrderBy('p.id', 'DESC');
+    }
+
+    qb.skip(skip).take(safeLimit);
 
     const [data, total] = await qb.getManyAndCount();
     return { data: data.map((post) => this.normalizePostRecord(post)), total };

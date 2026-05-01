@@ -95,6 +95,16 @@ export default function ConsultationLogTab() {
     return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
+  const getDisplayName = (name: string | null | undefined, fallback: string) => {
+    const trimmed = (name || '').trim();
+    return trimmed || fallback;
+  };
+
+  const getInitial = (name: string | null | undefined, fallback: string) => {
+    const safeName = getDisplayName(name, fallback);
+    return safeName.charAt(0);
+  };
+
   return (
     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm">
       {/* Table header / controls */}
@@ -163,10 +173,14 @@ export default function ConsultationLogTab() {
                       <div className="w-8 h-8 rounded-full bg-gray-200 overflow-hidden shrink-0">
                         {row.student.avatar
                           ? <img src={row.student.avatar} alt="" className="w-full h-full object-cover" />
-                          : <div className="w-full h-full bg-emerald-100 flex items-center justify-center text-xs font-bold text-emerald-700">{row.student.name[0]}</div>}
+                          : (
+                            <div className="w-full h-full bg-emerald-100 flex items-center justify-center text-xs font-bold text-emerald-700">
+                              {getInitial(row.student.name, 'Student')}
+                            </div>
+                          )}
                       </div>
                       <div>
-                        <p className="font-medium text-gray-900">{row.student.name}</p>
+                        <p className="font-medium text-gray-900">{getDisplayName(row.student.name, 'Student')}</p>
                         <p className="text-xs text-gray-500">ID: #{row.student.id}</p>
                       </div>
                     </div>
@@ -176,9 +190,13 @@ export default function ConsultationLogTab() {
                       <div className="w-8 h-8 rounded-full bg-gray-200 overflow-hidden shrink-0">
                         {row.consultant.avatar
                           ? <img src={row.consultant.avatar} alt="" className="w-full h-full object-cover" />
-                          : <div className="w-full h-full bg-blue-100 flex items-center justify-center text-xs font-bold text-blue-700">{row.consultant.name[0]}</div>}
+                          : (
+                            <div className="w-full h-full bg-blue-100 flex items-center justify-center text-xs font-bold text-blue-700">
+                              {getInitial(row.consultant.name, 'Consultant')}
+                            </div>
+                          )}
                       </div>
-                      <p className="font-medium text-gray-900">{row.consultant.name}</p>
+                      <p className="font-medium text-gray-900">{getDisplayName(row.consultant.name, 'Consultant')}</p>
                     </div>
                   </td>
                   <td className="px-4 py-3 text-gray-600">

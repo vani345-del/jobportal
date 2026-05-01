@@ -26,6 +26,15 @@ export class AdminArticlesController {
     private readonly usersService: UsersService,
   ) {}
 
+  private resolveStatusFilter(status?: string, reviewStatus?: string): string | undefined {
+    const raw = String(status || reviewStatus || '').trim().toLowerCase();
+    if (!raw || raw === 'all') return undefined;
+    if (raw === 'in_review') return 'pending';
+    if (raw === 'approved') return 'published';
+    if (raw === 'rejected') return 'draft';
+    return raw;
+  }
+
   private async resolveAdminUser(req: any) {
     const clerkId = req.user?.sub;
     if (!clerkId) {
@@ -51,21 +60,30 @@ export class AdminArticlesController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('status') status?: string,
+    @Query('reviewStatus') reviewStatus?: string,
     @Query('search') search?: string,
   ) {
     try {
+      const resolvedStatus = this.resolveStatusFilter(status, reviewStatus);
       const result = await this.postService.getAdminArticleReviewQueue({
         page: page ? Number(page) : undefined,
         limit: limit ? Number(limit) : undefined,
-        status,
+        status: resolvedStatus,
         search,
       });
 
       return { success: true, ...result };
     } catch (error) {
+      console.error('[AdminArticlesController] Failed to load article review queue:', error);
       if (error instanceof HttpException) throw error;
+      const anyError = error as any;
       throw new HttpException(
-        { success: false, message: error.message },
+        {
+          success: false,
+          message: anyError?.message || 'Failed to load article review queue',
+          detail: anyError?.detail,
+          code: anyError?.code,
+        },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }

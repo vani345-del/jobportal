@@ -1,8 +1,10 @@
+import { useEffect, useRef } from 'react';
 import { Navigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useOnboarding } from '../../context/OnboardingContext';
 import { useUser, useAuth } from '@clerk/clerk-react';
-import type { RootState } from '../../store';
+import { fetchUserProfile } from '../../store/slices/profile/userSlice';
+import type { AppDispatch, RootState } from '../../store';
 
 /**
  * Guard for post-onboarding routes (dashboard, jobs, etc.)
@@ -12,14 +14,34 @@ import type { RootState } from '../../store';
 const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => {
     const { loading, isOnboardingCompleted } = useOnboarding();
     const { user, isLoaded: userLoaded } = useUser();
-    const { isLoaded: authLoaded } = useAuth();
+    const { isLoaded: authLoaded, getToken } = useAuth();
+    const dispatch = useDispatch<AppDispatch>();
     const applicationStatus = useSelector(
         (state: RootState) => state.user.profile?.applicationStatus,
     );
     const userProfile = useSelector((state: RootState) => state.user.profile);
+    const userStatus = useSelector((state: RootState) => state.user.status);
+    const hasRequestedProfileRef = useRef(false);
 
     // Check if UserSync is still syncing (prevents flash of dashboard before redirect)
     const isUserSyncing = typeof document !== 'undefined' && document.body.dataset.userSyncing === 'true';
+
+    useEffect(() => {
+        const ensureProfile = async () => {
+            if (!user || !userLoaded || !authLoaded) return;
+            if (userProfile?.id) return;
+            if (isUserSyncing) return;
+            if (hasRequestedProfileRef.current) return;
+
+            const token = await getToken();
+            if (!token) return;
+
+            hasRequestedProfileRef.current = true;
+            dispatch(fetchUserProfile({ token }));
+        };
+
+        ensureProfile();
+    }, [user, userLoaded, authLoaded, userProfile?.id, isUserSyncing, getToken, dispatch]);
 
     // Pending/rejected/approved profile requests skip onboarding.
     const hasProfileRequest =
@@ -41,12 +63,13 @@ const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => 
     }
 
     // Enhanced loading conditions to prevent dashboard flash
+    const isProfileLoading = user && !userProfile?.id && userStatus === 'loading';
     const isStillLoading = 
         loading || 
         isUserSyncing || 
         !userLoaded || 
         !authLoaded || 
-        (user && !userProfile?.id); // User is authenticated but profile not yet loaded
+        isProfileLoading; // Only block while an active profile fetch is in-flight
 
     // Show loading while checking onboarding status OR while UserSync is processing
     if (isStillLoading && !hasProfileRequest) {
