@@ -83,14 +83,9 @@ export class AiOrchestratorService {
                 ],
             };
 
-            // Set token limits based on model
-            if (this.model.includes('gpt-5-nano')) {
-                // gpt-5-nano needs max_completion_tokens and a high value
-                apiParams.max_completion_tokens = 16384;
-            } else {
-                apiParams.temperature = 0.7;
-                apiParams.max_tokens = 4000;
-            }
+            // Use max_completion_tokens (supported by all current OpenAI models)
+            apiParams.temperature = 0.7;
+            apiParams.max_completion_tokens = 4000;
 
             this.logger.log(`API params: model=${this.model}, token_limit=${apiParams.max_completion_tokens || apiParams.max_tokens}`);
 

@@ -64,7 +64,7 @@ export class JobMatchAiService {
                     },
                 ],
                 temperature: 0.3,
-                max_tokens: 2000,
+                max_completion_tokens: 2000,
             };
 
             const completion = await Promise.race([

@@ -45,13 +45,9 @@ export class AiSummaryService {
                 ],
             };
 
-            // Set token limits based on model
-            if (this.model.includes('gpt-5-nano') || this.model.includes('o1') || this.model.includes('o3')) {
-                apiParams.max_completion_tokens = 4000;
-            } else {
-                apiParams.temperature = 0.5;
-                apiParams.max_tokens = 500;
-            }
+            // Use max_completion_tokens (supported by all current OpenAI models)
+            apiParams.temperature = 0.5;
+            apiParams.max_completion_tokens = 500;
 
             this.logger.log(`API params: model=${this.model}, token_limit=${apiParams.max_completion_tokens || apiParams.max_tokens}`);
 
@@ -126,14 +122,10 @@ Return ONLY the improved summary text, nothing else.`;
                 ],
             };
 
-            // Set token limits based on model
-            if (this.model.includes('gpt-5-nano') || this.model.includes('o1') || this.model.includes('o3')) {
-                // To avoid TS errors with older openai package, cast to any
-                (apiParams as any).max_completion_tokens = 4000;
-            } else {
-                apiParams.temperature = 0.4;
-                apiParams.max_tokens = 600;
-            }
+            // Use max_completion_tokens (supported by all current OpenAI models)
+            // To avoid TS errors with older openai package, cast to any
+            apiParams.temperature = 0.4;
+            (apiParams as any).max_completion_tokens = 600;
 
             this.logger.log(`API params: model=${this.model}, token_limit=${apiParams.max_completion_tokens || apiParams.max_tokens}`);
 
@@ -211,12 +203,9 @@ Return ONLY the improved bullet points separated by newlines, nothing else.`;
                 ],
             };
 
-            if (this.model.includes('gpt-5-nano') || this.model.includes('o1') || this.model.includes('o3')) {
-                (apiParams as any).max_completion_tokens = 4000;
-            } else {
-                apiParams.temperature = 0.4;
-                apiParams.max_tokens = 600;
-            }
+            // Use max_completion_tokens (supported by all current OpenAI models)
+            apiParams.temperature = 0.4;
+            (apiParams as any).max_completion_tokens = 600;
 
             this.logger.log(`API params: model=${this.model}, token_limit=${apiParams.max_completion_tokens || apiParams.max_tokens}`);
 
@@ -289,12 +278,9 @@ Return ONLY the improved bullet points separated by newlines, nothing else.`;
                 ],
             };
 
-            if (this.model.includes('gpt-5-nano') || this.model.includes('o1') || this.model.includes('o3')) {
-                (apiParams as any).max_completion_tokens = 4000;
-            } else {
-                apiParams.temperature = 0.4;
-                apiParams.max_tokens = 400;
-            }
+            // Use max_completion_tokens (supported by all current OpenAI models)
+            apiParams.temperature = 0.4;
+            (apiParams as any).max_completion_tokens = 400;
 
             const completion = await Promise.race([
                 this.openai.chat.completions.create(apiParams),

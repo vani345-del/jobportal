@@ -414,13 +414,9 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
                 ],
             };
 
-            // Set token limits based on model
-            if (this.model.includes('gpt-5-nano') || this.model.includes('o1') || this.model.includes('o3')) {
-                apiParams.max_completion_tokens = 16000;
-            } else {
-                apiParams.temperature = 0.3;
-                apiParams.max_tokens = 8000;
-            }
+            // Use max_completion_tokens (supported by all current OpenAI models)
+            apiParams.temperature = 0.3;
+            apiParams.max_completion_tokens = 16000;
 
             // Call OpenAI with a 90-second timeout
             const completion = await Promise.race([

@@ -381,12 +381,9 @@ Critical rules:
                 ],
             };
 
-            if (this.model.includes('gpt-5-nano') || this.model.includes('o1') || this.model.includes('o3')) {
-                apiParams.max_completion_tokens = 16000;
-            } else {
-                apiParams.temperature = 0.2;
-                apiParams.max_tokens = 3000;
-            }
+            // Use max_completion_tokens (supported by all current OpenAI models)
+            apiParams.temperature = 0.2;
+            apiParams.max_completion_tokens = 3000;
 
             const completion = await Promise.race([
                 this.openai.chat.completions.create(apiParams),
