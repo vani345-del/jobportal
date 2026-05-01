@@ -3028,7 +3028,7 @@ export class AdminController {
       throw new NotFoundException('No users found with the provided IDs');
     }
 
-    const updatedUsers = [];
+    const updatedUsers: Array<{ id: number; email: string; is_active: boolean }> = [];
     for (const user of users) {
       user.is_active = body.is_active;
       await this.userRepo.save(user);
