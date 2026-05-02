@@ -101,7 +101,10 @@ export const jobMatchApi = {
         axios.post<{ success: boolean; data: JobMatchResult }>(
             `${API_URL}/job-match/analyze`,
             dto,
-            { headers: authHeader(token) },
+            {
+                headers: authHeader(token),
+                timeout: 120000, // 2 minutes — AI analysis can take up to 90s
+            },
         ),
 
     getHistory: async (token: string, limit = 20, offset = 0) =>

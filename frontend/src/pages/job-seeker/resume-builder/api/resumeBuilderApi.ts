@@ -402,7 +402,8 @@ export const resumeBuilderApi = {
             `${API_URL}/resume-builder/optimize`,
             dto,
             {
-                headers: { Authorization: `Bearer ${token}` }
+                headers: { Authorization: `Bearer ${token}` },
+                timeout: 180000, // 3 minutes — AI resume optimization can take up to 90s + retries
             }
         );
     },

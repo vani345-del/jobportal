@@ -95,7 +95,10 @@ export const atsApi = {
         }>(
             `${API_URL}/ats/analyze`,
             dto,
-            { headers: { Authorization: `Bearer ${token}` } },
+            {
+                headers: { Authorization: `Bearer ${token}` },
+                timeout: 120000, // 2 minutes — AI analysis can take up to 90s
+            },
         );
     },
 
