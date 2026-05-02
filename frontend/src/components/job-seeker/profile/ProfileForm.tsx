@@ -18,9 +18,10 @@ interface ProfileFormProps {
     type: SectionType;
     initialData?: any;
     onClose: (shouldRefresh?: boolean) => void;
+    isEditMode?: boolean;
 }
 
-export default function ProfileForm({ type, initialData, onClose }: ProfileFormProps) {
+export default function ProfileForm({ type, initialData, onClose, isEditMode = false }: ProfileFormProps) {
     // Normalize camelCase profile keys to snake_case so form fields work correctly
     const normalizeInitialData = (data: any): Record<string, any> => {
         if (!data) return {};
@@ -102,6 +103,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
     const [companyResults, setCompanyResults] = useState<{ id: number; company_name: string; logo_url?: string }[]>([]);
     const [showCompanyResults, setShowCompanyResults] = useState(false);
     const companyRef = useRef<HTMLDivElement>(null);
+    const currentCompanyStartDateInputRef = useRef<HTMLInputElement>(null);
 
     // Autocomplete for experience role
     const [expRoleSearch, setExpRoleSearch] = useState('');
@@ -114,6 +116,8 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
     const [expCompanyResults, setExpCompanyResults] = useState<{ id: number; company_name: string; logo_url?: string }[]>([]);
     const [showExpCompanyResults, setShowExpCompanyResults] = useState(false);
     const expCompanyRef = useRef<HTMLDivElement>(null);
+    const experienceStartDateInputRef = useRef<HTMLInputElement>(null);
+    const experienceEndDateInputRef = useRef<HTMLInputElement>(null);
 
     const { getToken } = useAuth();
 
@@ -138,6 +142,39 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
         if (!digits) return '';
         const normalized = clampNumber(Number(digits), 1900, currentYear);
         return String(normalized);
+    };
+
+    const openCurrentCompanyStartDatePicker = () => {
+        const input = currentCompanyStartDateInputRef.current;
+        if (!input) return;
+
+        input.focus();
+        const dateInput = input as HTMLInputElement & { showPicker?: () => void };
+        if (typeof dateInput.showPicker === 'function') {
+            dateInput.showPicker();
+        } else {
+            input.click();
+        }
+    };
+
+    const openDatePicker = (input: HTMLInputElement | null) => {
+        if (!input || input.disabled) return;
+
+        input.focus();
+        const dateInput = input as HTMLInputElement & { showPicker?: () => void };
+        if (typeof dateInput.showPicker === 'function') {
+            dateInput.showPicker();
+        } else {
+            input.click();
+        }
+    };
+
+    const openExperienceStartDatePicker = () => {
+        openDatePicker(experienceStartDateInputRef.current);
+    };
+
+    const openExperienceEndDatePicker = () => {
+        openDatePicker(experienceEndDateInputRef.current);
     };
 
     useEffect(() => {
@@ -477,7 +514,6 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                 const start = new Date(formData.start_date);
                 const end = new Date(formData.end_date);
                 if (end <= start) errors.end_date = 'End date must be after start date';
-                if (end > new Date()) errors.end_date = 'End date cannot be in the future';
             }
             if (Object.keys(errors).length > 0) {
                 setValidationErrors(errors);
@@ -853,8 +889,16 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
         }
     };
 
+    const handleCancel = () => {
+        setIsSubmitting(false);
+        setValidationErrors({});
+        onClose();
+    };
+
+    const submitButtonText = isEditMode ? 'Save Changes' : 'Save';
+
     // Common Button Style
-    const SubmitButton = ({ text = "Apply Now" }: { text?: string }) => (
+    const SubmitButton = ({ text = submitButtonText }: { text?: string }) => (
         <div className="flex justify-end pt-3 sm:pt-6 2xl:pt-8">
             <button
                 onClick={handleSubmit}
@@ -1091,34 +1135,56 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                             <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
                                 <div>
                                     <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
-                                    <input
-                                        name="start_date"
-                                        type="date"
-                                        value={formData.start_date ?? ''}
-                                        max={new Date().toISOString().split('T')[0]}
-                                        onChange={(e) => {
-                                            handleChange(e);
-                                            setValidationErrors(prev => ({ ...prev, start_date: '', end_date: '' }));
-                                        }}
-                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0 ${validationErrors.start_date ? 'border-red-400' : 'border-gray-200'}`}
-                                    />
+                                    <div className="relative">
+                                        <input
+                                            ref={experienceStartDateInputRef}
+                                            name="start_date"
+                                            type="date"
+                                            value={formData.start_date ?? ''}
+                                            max={new Date().toISOString().split('T')[0]}
+                                            onChange={(e) => {
+                                                handleChange(e);
+                                                setValidationErrors(prev => ({ ...prev, start_date: '', end_date: '' }));
+                                            }}
+                                            className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 md:pr-11 2xl:pr-14 text-xs md:text-sm 2xl:text-base text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0 ${validationErrors.start_date ? 'border-red-400' : 'border-gray-200'}`}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={openExperienceStartDatePicker}
+                                            className="absolute right-2 md:right-3 2xl:right-5 top-1/2 -translate-y-1/2 text-black hover:text-black transition-colors"
+                                            aria-label="Open experience start date picker"
+                                        >
+                                            <Calendar className="w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                        </button>
+                                    </div>
                                     {validationErrors.start_date && <p className="text-red-500 text-xs mt-1">{validationErrors.start_date}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
-                                    <input
-                                        name="end_date"
-                                        type="date"
-                                        value={formData.end_date ?? ''}
-                                        min={formData.start_date || undefined}
-                                        max={new Date().toISOString().split('T')[0]}
-                                        onChange={(e) => {
-                                            handleChange(e);
-                                            setValidationErrors(prev => ({ ...prev, end_date: '' }));
-                                        }}
-                                        disabled={formData.is_current}
-                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed [&::-webkit-calendar-picker-indicator]:opacity-0 ${validationErrors.end_date ? 'border-red-400' : 'border-gray-200'}`}
-                                    />
+                                    <div className="relative">
+                                        <input
+                                            ref={experienceEndDateInputRef}
+                                            name="end_date"
+                                            type="date"
+                                            value={formData.end_date ?? ''}
+                                            min={formData.start_date || undefined}
+                                            onChange={(e) => {
+                                                handleChange(e);
+                                                setValidationErrors(prev => ({ ...prev, end_date: '' }));
+                                            }}
+                                            disabled={formData.is_current}
+                                            className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 md:pr-11 2xl:pr-14 text-xs md:text-sm 2xl:text-base text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed [&::-webkit-calendar-picker-indicator]:opacity-0 ${validationErrors.end_date ? 'border-red-400' : 'border-gray-200'}`}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={openExperienceEndDatePicker}
+                                            disabled={formData.is_current}
+                                            className="absolute right-2 md:right-3 2xl:right-5 top-1/2 -translate-y-1/2 text-black hover:text-black transition-colors disabled:text-gray-300 disabled:cursor-not-allowed"
+                                            aria-label="Open experience end date picker"
+                                        >
+                                            <Calendar className="w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                        </button>
+                                    </div>
                                     {validationErrors.end_date && <p className="text-red-500 text-xs mt-1">{validationErrors.end_date}</p>}
                                 </div>
                             </div>
@@ -1197,7 +1263,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                             </div>
                         </div>
 
-                        <SubmitButton text="Save Changes" />
+                        <SubmitButton />
                     </div>
                 );
 
@@ -1843,26 +1909,34 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                     <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Start Date</label>
                                     <div className="relative">
                                         <input
+                                            ref={currentCompanyStartDateInputRef}
                                             name="current_company_start_date"
                                             type="date"
                                             onChange={handleChange}
                                             value={normalizeDate(
                                                 formData.current_company_start_date
                                             ) || ''}
-                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 pr-10 text-sm 2xl:py-4 2xl:px-5 2xl:pr-12 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
                                             placeholder="Select a date"
                                         />
-                                        <Calendar className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4 2xl:w-6 2xl:h-6" />
+                                        <button
+                                            type="button"
+                                            onClick={openCurrentCompanyStartDatePicker}
+                                            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-black hover:text-gray-900 transition-colors"
+                                            aria-label="Open start date picker"
+                                        >
+                                            <Calendar className="w-4 h-4 2xl:w-6 2xl:h-6" />
+                                        </button>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        {/* 3. Education Qualification & Industry */}
+                        {/* 3. Education Qualification */}
                         <div className="space-y-4">
                             <div className="flex items-center gap-2 mb-3">
                                 <GraduationCap className="text-[#059669] w-5 h-5 2xl:w-6 2xl:h-6" />
-                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-lg">Education Qualification & Industry</h3>
+                                <h3 className="text-[#0F172A] font-bold text-lg 2xl:text-lg">Education Qualification</h3>
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
@@ -2012,7 +2086,8 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         <div className="flex justify-end gap-3 pt-4 sm:pt-6 2xl:pt-8 border-t border-gray-50 mt-4">
                             <button
-                                onClick={() => onClose()}
+                                type="button"
+                                onClick={handleCancel}
                                 className="px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-medium text-gray-500 hover:text-gray-700 transition-all border border-gray-200 text-sm 2xl:text-base"
                             >
                                 Cancel
@@ -2025,7 +2100,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 {isSubmitting && (
                                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
                                 )}
-                                {isSubmitting ? 'Saving...' : 'Save Profile'}
+                                {isSubmitting ? 'Saving...' : submitButtonText}
                             </button>
                         </div>
                     </div>
@@ -2064,7 +2139,8 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         <div className="flex justify-end gap-3 pt-4 md:pt-6 2xl:pt-8 border-t border-gray-200">
                             <button
-                                onClick={() => onClose()}
+                                type="button"
+                                onClick={handleCancel}
                                 className="px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-medium text-gray-500 hover:text-gray-700 transition-all border border-gray-200 text-sm 2xl:text-base"
                             >
                                 Cancel
@@ -2077,7 +2153,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 {isSubmitting && (
                                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
                                 )}
-                                {isSubmitting ? 'Saving...' : 'Save Links'}
+                                {isSubmitting ? 'Saving...' : submitButtonText}
                             </button>
                         </div>
                     </div>
@@ -2186,7 +2262,8 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
 
                         <div className="flex justify-end gap-3 pt-4 md:pt-6 2xl:pt-8 border-t border-gray-200">
                             <button
-                                onClick={() => onClose()}
+                                type="button"
+                                onClick={handleCancel}
                                 className="px-6 py-2.5 2xl:px-10 2xl:py-4 rounded-lg 2xl:rounded-xl font-medium text-gray-500 hover:text-gray-700 transition-all border border-gray-200 text-sm 2xl:text-base"
                             >
                                 Cancel
@@ -2199,7 +2276,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
                                 {isSubmitting && (
                                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
                                 )}
-                                {isSubmitting ? 'Saving...' : 'Save Authorization'}
+                                {isSubmitting ? 'Saving...' : submitButtonText}
                             </button>
                         </div>
                     </div>
@@ -2213,7 +2290,7 @@ export default function ProfileForm({ type, initialData, onClose }: ProfileFormP
     };
 
     return (
-        <div className="pt-2 2xl:pt-4">
+        <div className="pt-2 2xl:pt-4 font-jakarta">
             {renderFields()}
         </div>
     );

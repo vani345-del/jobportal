@@ -8,6 +8,7 @@ interface ProfileProgressBarProps {
     projects: any[];
     certifications: any[];
     skills: any[];
+    workAuthorizations: any[];
 }
 
 const ProfileProgressBar: React.FC<ProfileProgressBarProps> = ({
@@ -16,7 +17,8 @@ const ProfileProgressBar: React.FC<ProfileProgressBarProps> = ({
     educations,
     projects,
     certifications,
-    skills
+    skills,
+    workAuthorizations,
 }) => {
     const calculateCompletion = () => {
         let earnedPoints = 0;
@@ -39,29 +41,42 @@ const ProfileProgressBar: React.FC<ProfileProgressBarProps> = ({
             earnedPoints += 10;
         }
 
-        // 3. Experience (15%) - At least one entry
+        // 3. Experience (12%) - At least one entry
         if (Array.isArray(experiences) && experiences.length > 0) {
-            earnedPoints += 15;
+            earnedPoints += 12;
         }
 
-        // 4. Education (15%) - At least one entry
+        // 4. Education (12%) - At least one entry
         if (Array.isArray(educations) && educations.length > 0) {
-            earnedPoints += 15;
+            earnedPoints += 12;
         }
 
-        // 5. Skills (10%) - At least one skill
+        // 5. Skills (8%) - At least one skill
         if (Array.isArray(skills) && skills.length > 0) {
-            earnedPoints += 10;
+            earnedPoints += 8;
         }
 
-        // 6. Projects (15%) - At least one project
+        // 6. Projects (12%) - At least one project
         if (Array.isArray(projects) && projects.length > 0) {
-            earnedPoints += 15;
+            earnedPoints += 12;
         }
 
-        // 7. Certifications (15%) - At least one certification
+        // 7. Certifications (12%) - At least one certification
         if (Array.isArray(certifications) && certifications.length > 0) {
-            earnedPoints += 15;
+            earnedPoints += 12;
+        }
+
+        // 8. Social Links (7%) - At least one usable URL
+        const hasGithub = Boolean(String(userData?.github_url || userData?.githubUrl || '').trim());
+        const hasLinkedin = Boolean(String(userData?.linkedin_url || userData?.linkedinUrl || '').trim());
+        const hasWebsite = Boolean(String(userData?.website_url || userData?.websiteUrl || '').trim());
+        if (hasGithub || hasLinkedin || hasWebsite) {
+            earnedPoints += 7;
+        }
+
+        // 9. Work Authorization (7%) - At least one entry
+        if (Array.isArray(workAuthorizations) && workAuthorizations.length > 0) {
+            earnedPoints += 7;
         }
 
         // Note: Publications are intentionally excluded from progress calculation

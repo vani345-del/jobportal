@@ -7,11 +7,11 @@ import ProfileForm from '../../components/job-seeker/profile/ProfileForm';
 import ProfileProgressBar from '../../components/job-seeker/profile/ProfileProgressBar';
 import { generateResumePdf } from '../../services/resumePdfService';
 import logo from '../../assets/CareerPanda-final-logo.png';
-import { Plus, GraduationCap, User, X, MapPin, FileText, Download, ChevronRight, Sparkles, ExternalLink, CalendarDays } from 'lucide-react';
+import { Plus, GraduationCap, User, X, MapPin, FileText, Download, ChevronRight, Sparkles, ExternalLink, CalendarDays, Camera, Loader2 } from 'lucide-react';
 import { FiEdit } from "react-icons/fi";
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
-import { fetchUserProfile } from '../../store/slices/profile/userSlice';
+import { fetchUserProfile, setProfile } from '../../store/slices/profile/userSlice';
 import { fetchExperiences } from '../../store/slices/profile/experienceSlice';
 import { fetchEducations } from '../../store/slices/profile/educationSlice';
 import { fetchCertifications } from '../../store/slices/profile/certificationSlice';
@@ -62,7 +62,7 @@ function Modal({ isOpen, onClose, title, children }: ModalProps) {
             <div className="relative bg-white rounded-2xl w-full max-w-2xl 2xl:max-w-4xl shadow-2xl transform transition-all scale-100 opacity-100 flex flex-col max-h-[90vh]">
                 {/* Header */}
                 <div className="flex items-center justify-between p-4 md:p-6 2xl:p-8 border-b border-gray-100">
-                    <h3 className="text-base md:text-xl 2xl:text-xl font-bold text-gray-900">{title}</h3>
+                    <h3 className="text-base md:text-lg font-bold text-gray-900">{title}</h3>
                     <button
                         onClick={onClose}
                         className="p-2 2xl:p-2.5 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition-colors"
@@ -84,13 +84,34 @@ function Modal({ isOpen, onClose, title, children }: ModalProps) {
 interface ProfileHeaderProps {
     profile: any; // User type ideally
     onEditProfile: () => void;
+    onAvatarUpload: (file: File) => Promise<void>;
+    isAvatarUploading: boolean;
 }
 
 function ProfileHeader({
     profile,
-    onEditProfile
+    onEditProfile,
+    onAvatarUpload,
+    isAvatarUploading,
 }: ProfileHeaderProps) {
     const [companyLogo, setCompanyLogo] = useState<string | null>(null);
+    const avatarInputRef = useRef<HTMLInputElement>(null);
+
+    const triggerAvatarPicker = () => {
+        if (isAvatarUploading) return;
+        avatarInputRef.current?.click();
+    };
+
+    const handleAvatarChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        try {
+            await onAvatarUpload(file);
+        } finally {
+            event.target.value = '';
+        }
+    };
 
     // Derived data - now using snake_case to match API response (User type)
     const firstName = profile?.first_name || "";
@@ -176,14 +197,53 @@ function ProfileHeader({
                         <div className="w-full h-40 md:h-48 rounded-xl" style={{ background: 'linear-gradient(85.47deg, #EEFFFA 1.27%, #CDFFEF 50.34%, rgba(208, 255, 241, 0.53) 99.42%)' }} />
                         {/* Avatar on left, centered on the boundary between banner and bottom */}
                         <div className="absolute bottom-0 left-8 md:left-12 translate-y-1/2 z-20">
-                            <div className="w-28 h-28 md:w-36 md:h-36 rounded-full border-[6px] border-white bg-[#E6FFFA] flex items-center justify-center text-[#059669] shadow-sm">
+                            <div
+                                className="group relative w-28 h-28 md:w-36 md:h-36 rounded-full border-[6px] border-white bg-[#E6FFFA] flex items-center justify-center text-[#059669] shadow-sm cursor-pointer overflow-hidden"
+                                onClick={triggerAvatarPicker}
+                                role="button"
+                                tabIndex={0}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        triggerAvatarPicker();
+                                    }
+                                }}
+                                aria-label="Upload profile avatar"
+                            >
                                 <User size={48} className="md:w-16 md:h-16" />
+                                {isAvatarUploading ? (
+                                    <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+                                        <Loader2 className="w-7 h-7 text-white animate-spin" />
+                                    </div>
+                                ) : (
+                                    <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                        <Camera className="w-6 h-6 text-white" />
+                                    </div>
+                                )}
                             </div>
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    triggerAvatarPicker();
+                                }}
+                                className="absolute bottom-1 right-1 md:bottom-2 md:right-2 w-8 h-8 md:w-10 md:h-10 rounded-full bg-[#059669] text-white flex items-center justify-center shadow-md hover:bg-[#047857] transition-colors"
+                                aria-label="Choose profile image"
+                            >
+                                <Camera className="w-4 h-4 md:w-5 md:h-5" />
+                            </button>
+                            <input
+                                ref={avatarInputRef}
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={handleAvatarChange}
+                            />
                         </div>
                     </div>
 
                     <div className="px-8 md:px-12 pt-20 md:pt-24 pb-6 flex items-center justify-between">
-                        <h4 className="text-xl md:text-3xl 2xl:text-5xl font-bold text-[#0F1729]">{fullName || "Your Name"}</h4>
+                        <h4 className="text-xl md:text-3xl xl:text-4xl font-bold text-[#0F1729]">{fullName || "Your Name"}</h4>
                         <button
                             onClick={onEditProfile}
                             className="flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors text-sm md:text-base font-medium"
@@ -216,7 +276,7 @@ function ProfileHeader({
                     </div>
                     {/* Headline — slightly left of center */}
                     <div className="absolute inset-0 flex items-center justify-center z-20 pr-[20%] md:pr-[25%]">
-                        <p className="text-xl sm:text-2xl md:text-4xl leading-snug" style={{ fontFamily: "'Georgia', 'Times New Roman', serif", fontWeight: 900 }}>
+                        <p className="text-lg sm:text-xl md:text-3xl leading-snug font-extrabold" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                             Always choose the path<br />
                             that's <span className="text-[#059669]">right for you....</span>
                         </p>
@@ -226,7 +286,19 @@ function ProfileHeader({
                 {/* Avatar — sits between banner and content, left aligned */}
                 <div className="relative h-8">
                     <div className="absolute left-4 sm:left-8 md:left-12 -top-16 z-30">
-                        <div className="w-32 h-32 md:w-36 md:h-36 rounded-full border-[5px] border-white bg-white shadow-xl overflow-hidden">
+                        <div
+                            className="group relative w-32 h-32 md:w-36 md:h-36 rounded-full border-[5px] border-white bg-white shadow-xl overflow-hidden cursor-pointer"
+                            onClick={triggerAvatarPicker}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    triggerAvatarPicker();
+                                }
+                            }}
+                            aria-label="Upload profile avatar"
+                        >
                             {profile?.avatar ? (
                                 <img src={profile.avatar} alt="Profile" className="w-full h-full object-cover" />
                             ) : (
@@ -234,7 +306,34 @@ function ProfileHeader({
                                     <User size={64} />
                                 </div>
                             )}
+                            {isAvatarUploading ? (
+                                <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+                                    <Loader2 className="w-8 h-8 text-white animate-spin" />
+                                </div>
+                            ) : (
+                                <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                    <Camera className="w-8 h-8 text-white" />
+                                </div>
+                            )}
                         </div>
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                triggerAvatarPicker();
+                            }}
+                            className="absolute bottom-1 right-1 md:bottom-2 md:right-2 w-8 h-8 md:w-10 md:h-10 rounded-full bg-[#059669] text-white flex items-center justify-center shadow-md hover:bg-[#047857] transition-colors"
+                            aria-label="Choose profile image"
+                        >
+                            <Camera className="w-4 h-4 md:w-5 md:h-5" />
+                        </button>
+                        <input
+                            ref={avatarInputRef}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handleAvatarChange}
+                        />
                     </div>
                 </div>
 
@@ -424,7 +523,7 @@ function ProfileSection({
 
             {/* Section Header */}
             <div className="flex justify-between items-center mb-2 md:mb-3 xl:mb-4 2xl:mb-4">
-                <h2 className="text-lg md:text-2xl lg:text-3xl xl:text-4xl font-bold text-[#0F1729] pl-1 md:pl-2 xl:pl-2 2xl:pl-3">{title}</h2>
+                <h2 className="text-lg md:text-2xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729] pl-1 md:pl-2 xl:pl-2 2xl:pl-3">{title}</h2>
                 {action ? action : (onAddClick && (
                     <button
                         onClick={onAddClick}
@@ -543,7 +642,7 @@ export default function ProfilePage() {
             window.removeEventListener('resize', measureOverflow);
         };
     }, [experiences, projects]);
-    const isLoading = status === 'loading';
+    const isLoading = status === 'loading' && !profile;
     const { getToken, isSignedIn } = useAuth();
     const { showToast } = useToast();
     const [activeModal, setActiveModal] = useState<string | null>(null);
@@ -557,6 +656,7 @@ export default function ProfilePage() {
     const [settingDefaultId, setSettingDefaultId] = useState<number | null>(null);
     const [isDownloadingResume, setIsDownloadingResume] = useState(false);
     const [workAuthorizations, setWorkAuthorizations] = useState<any[]>([]);
+    const [isAvatarUploading, setIsAvatarUploading] = useState(false);
 
     const getAuthToken = async () => {
         const templateToken = await getToken();
@@ -573,6 +673,55 @@ export default function ProfilePage() {
             setWorkAuthorizations(rows);
         } catch {
             setWorkAuthorizations([]);
+        }
+    };
+
+    const handleAvatarUpload = async (file: File) => {
+        if (!file.type.startsWith('image/')) {
+            showToast('Please upload a valid image file.', 'error');
+            return;
+        }
+
+        const maxSize = 12 * 1024 * 1024;
+        if (file.size > maxSize) {
+            showToast('Image must be under 12MB.', 'error');
+            return;
+        }
+
+        try {
+            setIsAvatarUploading(true);
+            const token = await getAuthToken();
+            if (!token) {
+                showToast('Authentication required to upload profile image.', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            const response = await axios.post(`${RESUME_API}/profile/upload-avatar`, formData, {
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                },
+            });
+
+            const avatarUrl = response.data?.avatarUrl as string | undefined;
+            if (!avatarUrl) {
+                throw new Error('Avatar URL was not returned from server');
+            }
+
+            if (profile?.id) {
+                dispatch(setProfile({ id: profile.id, avatar: avatarUrl }));
+            } else {
+                dispatch(fetchUserProfile({ token }));
+            }
+
+            showToast('Profile image updated successfully.', 'success');
+        } catch (error) {
+            console.error('Profile avatar upload failed:', error);
+            showToast('Failed to upload profile image. Please try again.', 'error');
+        } finally {
+            setIsAvatarUploading(false);
         }
     };
 
@@ -711,12 +860,21 @@ export default function ProfilePage() {
         // 2. About (10%)
         if (profile?.about && (profile.about as string).trim().length > 0) pts += 10;
 
-        // 3-7. Other sections (15% each)
-        if (Array.isArray(experiences) && experiences.length > 0) pts += 15;
-        if (Array.isArray(educations) && educations.length > 0) pts += 15;
-        if (Array.isArray(profileSkills) && profileSkills.length > 0) pts += 10;
-        if (Array.isArray(projects) && projects.length > 0) pts += 15;
-        if (Array.isArray(certifications) && certifications.length > 0) pts += 15;
+        // 3-7. Core sections
+        if (Array.isArray(experiences) && experiences.length > 0) pts += 12;
+        if (Array.isArray(educations) && educations.length > 0) pts += 12;
+        if (Array.isArray(profileSkills) && profileSkills.length > 0) pts += 8;
+        if (Array.isArray(projects) && projects.length > 0) pts += 12;
+        if (Array.isArray(certifications) && certifications.length > 0) pts += 12;
+
+        // 8. Social Links (7%)
+        const hasGithub = Boolean(String(profile?.github_url || profile?.githubUrl || '').trim());
+        const hasLinkedin = Boolean(String(profile?.linkedin_url || profile?.linkedinUrl || '').trim());
+        const hasWebsite = Boolean(String(profile?.website_url || profile?.websiteUrl || '').trim());
+        if (hasGithub || hasLinkedin || hasWebsite) pts += 7;
+
+        // 9. Work Authorization (7%)
+        if (Array.isArray(workAuthorizations) && workAuthorizations.length > 0) pts += 7;
 
         // Publications intentionally excluded
         return Math.min(pts, 100);
@@ -937,16 +1095,26 @@ export default function ProfilePage() {
         setActiveModal(section);
     };
 
-    const handleCloseModal = () => {
+    const handleCloseModal = async (shouldRefresh = false) => {
         setEditingItem(null);
         setActiveModal(null);
-        // NOTE: do NOT re-fetch here — fetching sets status='loading' which
-        // shows the full-page spinner. Re-fetches happen after successful saves
-        // inside ProfileForm via onClose, not on every dismiss.
+
+        if (!shouldRefresh) {
+            return;
+        }
+
+        const token = await getAuthToken();
+        if (!token) {
+            return;
+        }
+
+        // Keep modal dismiss instant, then refresh data that drives social/work auth UI and completion.
+        dispatch(fetchUserProfile({ token }));
+        loadWorkAuthorizations(token);
     };
 
     return (
-        <div className="min-h-screen bg-[#fcfbf7]">
+        <div className="min-h-screen bg-[#fcfbf7] font-jakarta">
             <DashboardNavbar />
 
             {/* Profile Completion Progress Bar */}
@@ -958,6 +1126,7 @@ export default function ProfilePage() {
                     projects={projects}
                     certifications={certifications}
                     skills={profileSkills}
+                    workAuthorizations={workAuthorizations}
                 />
             )}
 
@@ -987,6 +1156,8 @@ export default function ProfilePage() {
                                 <ProfileHeader
                                     profile={profile}
                                     onEditProfile={() => handleOpenModal('profile')}
+                                    onAvatarUpload={handleAvatarUpload}
+                                    isAvatarUploading={isAvatarUploading}
                                 />
 
                                 {/* About Section */}
@@ -1004,8 +1175,7 @@ export default function ProfilePage() {
                                 >
                                     {displayAboutText ? (
                                         <div className="space-y-4">
-                                            <p className="text-gray-600 leading-relaxed whitespace-pre-line"
-                                                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 500, fontStyle: 'italic', fontSize: '20px' }}>
+                                            <p className="text-gray-600 leading-relaxed whitespace-pre-line text-sm md:text-base lg:text-lg italic font-medium">
                                                 {displayAboutText}
                                             </p>
 
@@ -1021,12 +1191,12 @@ export default function ProfilePage() {
                                                         </div>
                                                         <div className="flex flex-wrap items-center gap-1">
                                                             {profileSkills.slice(0, 4).map((ps: any, index: number) => (
-                                                                <span key={ps.skill_id} className="text-[#3B82F6] text-[10px] md:text-xs 2xl:text-xl font-medium">
+                                                                <span key={ps.skill_id} className="text-[#3B82F6] text-[10px] md:text-xs lg:text-sm font-medium">
                                                                     {ps.skill?.name}{index < Math.min(profileSkills.length, 4) - 1 ? ',' : ''}
                                                                 </span>
                                                             ))}
                                                             {profileSkills.length > 4 && (
-                                                                <span className="text-[#3B82F6] text-[10px] md:text-xs 2xl:text-xl font-bold ml-1">
+                                                                <span className="text-[#3B82F6] text-[10px] md:text-xs lg:text-sm font-bold ml-1">
                                                                     + {profileSkills.length - 4} Skills
                                                                 </span>
                                                             )}
@@ -1069,10 +1239,7 @@ export default function ProfilePage() {
                                                 {(() => {
                                                     const githubUrl = profile?.github_url || profile?.githubUrl || '';
                                                     return (
-                                                        <a
-                                                            href={githubUrl || '#'}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
+                                                        <div
                                                             className="w-full h-11 px-3 rounded-lg border border-gray-300 bg-gray-50 flex items-center gap-2 text-sm text-gray-700"
                                                         >
                                                             <svg className="w-4 h-4 text-gray-800" fill="currentColor" viewBox="0 0 20 20">
@@ -1080,7 +1247,7 @@ export default function ProfilePage() {
                                                             </svg>
                                                             <span className="truncate">{githubUrl || 'github.com/your_username'}</span>
                                                             {githubUrl && <ExternalLink size={12} className="ml-auto text-gray-400" />}
-                                                        </a>
+                                                        </div>
                                                     );
                                                 })()}
                                             </div>
@@ -1089,10 +1256,7 @@ export default function ProfilePage() {
                                                 {(() => {
                                                     const linkedinUrl = profile?.linkedin_url || profile?.linkedinUrl || '';
                                                     return (
-                                                        <a
-                                                            href={linkedinUrl || '#'}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
+                                                        <div
                                                             className="w-full h-11 px-3 rounded-lg border border-gray-300 bg-gray-50 flex items-center gap-2 text-sm text-gray-700"
                                                         >
                                                             <svg className="w-4 h-4 text-[#0A66C2]" fill="currentColor" viewBox="0 0 20 20">
@@ -1100,7 +1264,7 @@ export default function ProfilePage() {
                                                             </svg>
                                                             <span className="truncate">{linkedinUrl || 'linkedin.com/in/your_username'}</span>
                                                             {linkedinUrl && <ExternalLink size={12} className="ml-auto text-gray-400" />}
-                                                        </a>
+                                                        </div>
                                                     );
                                                 })()}
                                             </div>
@@ -1209,14 +1373,14 @@ export default function ProfilePage() {
                                                             <FiEdit className="w-4 h-4" />
                                                         </button>
                                                         {/* Job Title */}
-                                                        <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0F1729] mb-2">{exp.title}</h4>
+                                                        <h4 className="text-base md:text-xl lg:text-2xl font-bold text-[#0F1729] mb-2">{exp.title}</h4>
 
                                                         {/* Company Name */}
-                                                        <p className="text-sm md:text-lg 2xl:text-2xl text-gray-800 font-medium mb-2">{exp.companyName || exp.company_name}</p>
+                                                        <p className="text-sm md:text-lg lg:text-xl text-gray-800 font-medium mb-2">{exp.companyName || exp.company_name}</p>
 
                                                         {/* Location */}
                                                         {exp.location && (
-                                                            <div className="flex items-center gap-1 text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
+                                                            <div className="flex items-center gap-1 text-gray-600 text-xs md:text-sm mb-2">
                                                                 <MapPin className="w-3 h-3 md:w-4 md:h-4 2xl:w-5 2xl:h-5" />
                                                                 <span>{exp.location}</span>
                                                             </div>
@@ -1224,7 +1388,7 @@ export default function ProfilePage() {
 
                                                         {/* Date Range with Duration */}
                                                         <div className="flex items-center gap-2 mb-3">
-                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                            <p className="text-gray-600 text-xs md:text-sm">
                                                                 {startDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
                                                                 {isCurrent ? 'Present' : endDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
                                                                 {' '}({duration})
@@ -1238,7 +1402,7 @@ export default function ProfilePage() {
                                                                     ref={(el) => {
                                                                         experienceDescRefs.current[exp.id] = el;
                                                                     }}
-                                                                    className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[24px] leading-[1.4] tracking-[0px] ${expandedExperienceIds[exp.id] ? '' : 'line-clamp-3'}`}
+                                                                    className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] ${expandedExperienceIds[exp.id] ? '' : 'line-clamp-3'}`}
                                                                 >
                                                                     {exp.description}
                                                                 </p>
@@ -1265,7 +1429,7 @@ export default function ProfilePage() {
                                                                 {exp.skills.map((skill: any) => (
                                                                     <span
                                                                         key={skill.id}
-                                                                        className="px-2.5 py-1 bg-gray-50 text-gray-600 text-[10px] md:text-xs 2xl:text-base rounded-md border border-gray-100 font-medium"
+                                                                        className="px-2.5 py-1 bg-gray-50 text-gray-600 text-[10px] md:text-xs rounded-md border border-gray-100 font-medium"
                                                                     >
                                                                         {skill.name}
                                                                     </span>
@@ -1331,18 +1495,18 @@ export default function ProfilePage() {
                                                             <FiEdit className="w-4 h-4" />
                                                         </button>
 
-                                                        <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0F1729] mb-1">{edu.schoolName || edu.school_name}</h4>
-                                                        <p className="text-sm md:text-lg 2xl:text-2xl text-gray-800 font-medium mb-2">{degreeLabel} in {fieldOfStudyLabel}</p>
+                                                        <h4 className="text-base md:text-xl lg:text-2xl font-bold text-[#0F1729] mb-1">{edu.schoolName || edu.school_name}</h4>
+                                                        <p className="text-sm md:text-lg lg:text-xl text-gray-800 font-medium mb-2">{degreeLabel} in {fieldOfStudyLabel}</p>
 
                                                         {edu.location && (
-                                                            <div className="flex items-center gap-1 text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
+                                                            <div className="flex items-center gap-1 text-gray-600 text-xs md:text-sm mb-2">
                                                                 <MapPin className="w-3 h-3 md:w-4 md:h-4 2xl:w-5 2xl:h-5" />
                                                                 <span>{edu.location}</span>
                                                             </div>
                                                         )}
 
                                                         <div className="flex items-center gap-2 mb-2">
-                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                            <p className="text-gray-600 text-xs md:text-sm">
                                                                 {dateRangeLabel}
                                                             </p>
                                                         </div>
@@ -1398,11 +1562,11 @@ export default function ProfilePage() {
                                                             <FiEdit className="w-4 h-4" />
                                                         </button>
                                                         {/* Project Title */}
-                                                        <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0f172a] mb-2">{project.title}</h4>
+                                                        <h4 className="text-base md:text-xl lg:text-2xl font-bold text-[#0f172a] mb-2">{project.title}</h4>
 
                                                         {/* Project URL */}
                                                         {(project.projectUrl || project.project_url) && (
-                                                            <a href={project.projectUrl || project.project_url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm 2xl:text-base hover:underline mb-2 inline-flex items-center gap-1">
+                                                            <a href={project.projectUrl || project.project_url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm hover:underline mb-2 inline-flex items-center gap-1">
                                                                 ?? View Project
                                                             </a>
                                                         )}
@@ -1414,7 +1578,7 @@ export default function ProfilePage() {
                                                                     ref={(el) => {
                                                                         projectDescRefs.current[project.id] = el;
                                                                     }}
-                                                                    className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[24px] leading-[1.4] tracking-[0px] ${expandedProjectIds[project.id] ? '' : 'line-clamp-3'}`}
+                                                                    className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] ${expandedProjectIds[project.id] ? '' : 'line-clamp-3'}`}
                                                                 >
                                                                     {project.description}
                                                                 </p>
@@ -1441,7 +1605,7 @@ export default function ProfilePage() {
                                                                 {project.skills.map((skill: any) => (
                                                                     <span
                                                                         key={skill.id}
-                                                                        className="px-2.5 py-1 bg-gray-50 text-gray-600 text-[10px] md:text-xs 2xl:text-base rounded-md border border-gray-100 font-medium"
+                                                                        className="px-2.5 py-1 bg-gray-50 text-gray-600 text-[10px] md:text-xs rounded-md border border-gray-100 font-medium"
                                                                     >
                                                                         {skill.name}
                                                                     </span>
@@ -1451,7 +1615,7 @@ export default function ProfilePage() {
 
                                                         {/* Date Range */}
                                                         <div className="flex items-center gap-2 mt-2 mb-3">
-                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                            <p className="text-gray-600 text-xs md:text-sm">
                                                                 {startDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
                                                                 {endDate ? endDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Ongoing'}
                                                             </p>
@@ -1510,22 +1674,22 @@ export default function ProfilePage() {
                                                         >
                                                             <FiEdit className="w-4 h-4" />
                                                         </button>
-                                                        <h4 className="text-base md:text-xl 2xl:text-3xl font-bold text-[#0f172a] mb-2">{cert.name}</h4>
-                                                        <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-[18px] 2xl:text-[24px] leading-[1.4] mb-3">{cert.issuer}</p>
+                                                        <h4 className="text-base md:text-xl lg:text-2xl font-bold text-[#0f172a] mb-2">{cert.name}</h4>
+                                                        <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] mb-3">{cert.issuer}</p>
 
                                                         <div className="flex items-center gap-2 mt-2 mb-3">
-                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                            <p className="text-gray-600 text-xs md:text-sm">
                                                                 {issueDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
                                                                 {expiryDate ? expiryDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'No Expiry'}
                                                             </p>
                                                         </div>
 
                                                         {cert.credential_id && (
-                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">Credential ID: {cert.credential_id}</p>
+                                                            <p className="text-gray-600 text-xs md:text-sm mb-2">Credential ID: {cert.credential_id}</p>
                                                         )}
 
                                                         {cert.credential_url && (
-                                                            <a href={cert.credential_url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm 2xl:text-base hover:underline">
+                                                            <a href={cert.credential_url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm hover:underline">
                                                                 View Credential
                                                             </a>
                                                         )}
@@ -1582,38 +1746,38 @@ export default function ProfilePage() {
                                                         >
                                                             <FiEdit className="w-4 h-4" />
                                                         </button>
-                                                        <h4 className="text-base md:text-lg 2xl:text-2xl font-bold text-[#0F1729] mb-2">{pub.title}</h4>
+                                                        <h4 className="text-base md:text-lg lg:text-xl font-bold text-[#0F1729] mb-2">{pub.title}</h4>
 
                                                         {pub.type && (
-                                                            <p className="text-sm md:text-base 2xl:text-xl text-gray-800 font-medium mb-2">{pub.type}</p>
+                                                            <p className="text-sm md:text-base lg:text-lg text-gray-800 font-medium mb-2">{pub.type}</p>
                                                         )}
 
                                                         {pub.authors && (
-                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">Authors: {pub.authors}</p>
+                                                            <p className="text-gray-600 text-xs md:text-sm mb-2">Authors: {pub.authors}</p>
                                                         )}
 
                                                         {(pub.journal || pub.volume || pub.issue) && (
-                                                            <p className="text-gray-600 text-xs md:text-sm 2xl:text-base mb-2">
+                                                            <p className="text-gray-600 text-xs md:text-sm mb-2">
                                                                 {pub.journal || 'Journal'}{pub.volume ? ` � Vol ${pub.volume}` : ''}{pub.issue ? ` � Issue ${pub.issue}` : ''}
                                                             </p>
                                                         )}
 
                                                         {issueDate && (
                                                             <div className="flex items-center gap-2 mt-2 mb-3">
-                                                                <p className="text-gray-600 text-xs md:text-sm 2xl:text-base">
+                                                                <p className="text-gray-600 text-xs md:text-sm">
                                                                     {issueDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
                                                                 </p>
                                                             </div>
                                                         )}
 
                                                         {pub.abstract && (
-                                                            <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-[16px] 2xl:text-[20px] leading-[19px] tracking-[0px] mt-3">
+                                                            <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] mt-3">
                                                                 {pub.abstract}
                                                             </p>
                                                         )}
 
                                                         {pub.url && (
-                                                            <a href={pub.url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm 2xl:text-base hover:underline inline-flex items-center gap-1 mt-2">
+                                                            <a href={pub.url} target="_blank" rel="noopener noreferrer" className="text-[#059669] text-xs md:text-sm hover:underline inline-flex items-center gap-1 mt-2">
                                                                 <ExternalLink className="w-3 h-3 md:w-4 md:h-4" />
                                                                 View Publication
                                                             </a>
@@ -1823,6 +1987,7 @@ export default function ProfilePage() {
                     <ProfileForm
                         type={activeModal}
                         initialData={editingItem}
+                        isEditMode={activeModal === 'about' ? hasAboutData : !!editingItem}
                         onClose={handleCloseModal}
                     />
                 )}
