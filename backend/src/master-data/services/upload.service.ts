@@ -436,13 +436,14 @@ export class UploadService implements OnModuleDestroy {
   }
 
   /**
-   * Server-side validation with database checks
-   *
-   * Performs comprehensive server-side validation:
-   * 1. Uses provided slug or auto-generates from name
-   * 2. Ensures slug uniqueness by appending numbers if needed
-   * 3. Resolves parent names to IDs for child tables
-   * 4. Detects name duplicates (warnings, not errors)
+  * Server-side validation with database checks
+  *
+  * Performs comprehensive server-side validation:
+  * 1. Resolves parent names to IDs for child tables
+  * 2. Detects duplicate names within the upload (warnings; duplicates are skipped)
+  * 3. Detects name duplicates in the database (warnings; duplicates are skipped)
+  * 4. Uses provided slug or auto-generates from name
+  * 5. Ensures slug uniqueness by appending numbers if needed
    *
    * @param table - Table name
    * @param rows - Array of parsed rows (already passed client validation)
@@ -463,6 +464,7 @@ export class UploadService implements OnModuleDestroy {
     const validatedRows: ValidatedRow[] = [];
 
     // Process each row
+    const acceptedNames = new Set<string>();
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const rowNumber = i + 1;
@@ -473,22 +475,7 @@ export class UploadService implements OnModuleDestroy {
         continue;
       }
 
-      // 1. Use provided slug or auto-generate from name
-      let slug = row.slug?.toLowerCase().trim();
-      if (!slug) {
-        slug = this.generateSlug(row.name);
-      }
-
-      // 2. Ensure slug uniqueness by appending numbers if needed
-      let slugAttempt = slug;
-      let counter = 1;
-      while (!(await this.masterDataService.isSlugUnique(table, slugAttempt))) {
-        slugAttempt = `${slug}-${counter}`;
-        counter++;
-      }
-      slug = slugAttempt;
-
-      // 3. Resolve parent names to IDs for child tables
+      // 1. Resolve parent names to IDs for child tables
       let parentId: number | null | undefined;
       if (table === 'fields-of-study' && row.degree_name) {
         parentId = await this.resolveParentId('degrees', row.degree_name);
@@ -514,40 +501,72 @@ export class UploadService implements OnModuleDestroy {
         }
       }
 
-      // 4. Check for name duplicates in database (warning, not error)
+      if (hasError) {
+        continue;
+      }
+
+      const normalizedName = row.name.trim().toLowerCase();
+
+      // 2. Skip duplicate names within the upload (warning)
+      if (acceptedNames.has(normalizedName)) {
+        warnings.push({
+          row: rowNumber,
+          field: 'name',
+          value: row.name,
+          warning: 'Name already exists — not inserted',
+        });
+        continue;
+      }
+
+      // 3. Check for name duplicates in database (warning, not error)
       const nameExists = await this.checkNameExists(table, row.name);
       if (nameExists) {
         warnings.push({
           row: rowNumber,
           field: 'name',
           value: row.name,
-          warning: 'Name already exists — will create duplicate',
+          warning: 'Name already exists — not inserted',
         });
+        continue;
       }
 
-      // If no errors, add to validated rows
-      if (!hasError) {
-        const validatedRow: ValidatedRow = {
-          row: rowNumber,
-          name: row.name.trim(),
-          slug,
-          description: table === 'skills' ? null : (row.description?.trim() || null),
-        };
+      acceptedNames.add(normalizedName);
 
-        // Add parent ID for child tables
-        if (table === 'fields-of-study' && parentId !== undefined && parentId !== null) {
-          validatedRow.degree_id = parentId;
-        } else if (table === 'job-roles' && parentId !== undefined && parentId !== null) {
-          validatedRow.industry_id = parentId;
-        }
-
-        // Add category for skills table
-        if (table === 'skills' && row.category) {
-          validatedRow.category = row.category.trim();
-        }
-
-        validatedRows.push(validatedRow);
+      // 4. Use provided slug or auto-generate from name
+      let slug = row.slug?.toLowerCase().trim();
+      if (!slug) {
+        slug = this.generateSlug(row.name);
       }
+
+      // 5. Ensure slug uniqueness by appending numbers if needed
+      let slugAttempt = slug;
+      let counter = 1;
+      while (!(await this.masterDataService.isSlugUnique(table, slugAttempt))) {
+        slugAttempt = `${slug}-${counter}`;
+        counter++;
+      }
+      slug = slugAttempt;
+
+      const validatedRow: ValidatedRow = {
+        row: rowNumber,
+        name: row.name.trim(),
+        slug,
+        description: table === 'skills' ? null : (row.description?.trim() || null),
+      };
+
+      // Add parent ID for child tables
+      if (table === 'fields-of-study' && parentId !== undefined && parentId !== null) {
+        validatedRow.degree_id = parentId;
+      } else if (table === 'job-roles' && parentId !== undefined && parentId !== null) {
+        validatedRow.industry_id = parentId;
+      }
+
+      // Add category for skills table
+      if (table === 'skills' && row.category) {
+        validatedRow.category = row.category.trim();
+      }
+
+      validatedRows.push(validatedRow);
     }
 
     return { errors, warnings, validatedRows };

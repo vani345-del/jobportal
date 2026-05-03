@@ -1,7 +1,7 @@
 /**
  * Master Data Index Page
  * 
- * Landing page for master data management with links to all 5 tables.
+ * Landing page for master data management with links to all 6 tables.
  * 
  * Task 21.1: Add Master Data section to admin sidebar
  * Requirements: 1.1-1.4
@@ -58,7 +58,7 @@ const tables: TableCard[] = [
   },
   {
     title: 'Countries',
-    description: 'Manage countries and regions',
+    description: 'Manage country codes and currencies',
     path: '/admin/master-data/countries',
     icon: Globe,
     color: 'bg-teal-500',
@@ -114,8 +114,8 @@ export const MasterDataIndex: React.FC = () => {
         <div className="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-6">
           <h3 className="text-sm font-semibold text-blue-900 mb-2">About Master Data</h3>
           <p className="text-sm text-blue-800">
-            Master data tables contain core reference data used throughout the platform.
-            Changes to these tables will affect user profiles, job postings, and other features.
+            Master data tables contain core reference data used throughout the platform. 
+            Changes to these tables will affect user profiles, job postings, and other features. 
             Please exercise caution when modifying or deleting records.
           </p>
         </div>

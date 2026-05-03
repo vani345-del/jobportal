@@ -40,6 +40,48 @@ const PAGE_MARGIN_MM = 10;
 const PAGE_MARGIN_PX = Math.round(PAGE_MARGIN_MM * MM_TO_PX);
 const A4_CONTENT_HEIGHT = A4_HEIGHT - (PAGE_MARGIN_PX * 2);
 
+const PDF_PARITY_CSS = `
+    @page { size: A4; margin: 10mm; }
+    section, [data-section] {
+        margin-top: 6px !important;
+        margin-bottom: 0 !important;
+        padding-bottom: 6px !important;
+    }
+    h2, h3 {
+        margin-top: 0 !important;
+        margin-bottom: 3px !important;
+        padding-bottom: 2px !important;
+    }
+    .experience-header strong,
+    .education-header strong,
+    .project-header strong,
+    .certification-header strong,
+    .publication-header strong {
+        font-size: 13px !important;
+    }
+    .experience-item,
+    .education-item,
+    .project-item,
+    .certification-item,
+    .publication-item {
+        margin-bottom: 6px !important;
+    }
+    .experience-description,
+    .education-description,
+    .project-description,
+    .publication-description {
+        margin-top: 2px !important;
+    }
+    .experience-description p,
+    .education-description p,
+    .project-description p,
+    .publication-description p {
+        margin: 0 !important;
+    }
+    ul, ol { margin: 1px 0 !important; }
+    li { margin-bottom: 1px !important; }
+`;
+
 const RESUME_ITEM_SELECTOR = [
     '[data-resume-item]',
     '.experience-item',
@@ -991,6 +1033,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     min-height: 100%;
                     overflow: hidden;
                 }
+                ${PDF_PARITY_CSS}
             </style>
         `;
 

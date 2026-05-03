@@ -32,6 +32,7 @@ import {
     selectResumeTemplates,
     selectResumeTemplatesStatus,
 } from '../../../store/slices/resume-builder/templatesSlice';
+import { fetchCurrentPlan } from '../../../store/slices/billingSlice';
 import { resumeBuilderApi, RESUME_AUTH_EXPIRED_EVENT } from './api/resumeBuilderApi';
 import { useAutoSave } from './hooks/useAutoSave';
 import { useEditHistory } from './hooks/useEditHistory';
@@ -269,6 +270,7 @@ export const ResumeEditor: React.FC = () => {
     const resumeFileName = useSelector((state: RootState) => selectResumeFileName(state));
     const isPreviewLoading = useSelector((state: RootState) => selectIsPreviewLoading(state));
     const isSaveInProgress = useSelector((state: RootState) => selectIsSaving(state));
+    const currentPlan = useSelector((state: RootState) => state.billing?.currentPlan);
     const hasOpenOverlay = showSaveVersionModal || showLoadExampleModal || showVersionHistoryPanel;
     const isActionBusy = Boolean(isPreparingDownload || isPreviewLoading || isSaveInProgress || isSavingCompletedManual || hasOpenOverlay);
     const isDownloadActionBusy = Boolean(isPreparingDownload || isPreviewLoading || isSavingCompletedManual || hasOpenOverlay);
@@ -417,6 +419,21 @@ export const ResumeEditor: React.FC = () => {
             window.removeEventListener(RESUME_AUTH_EXPIRED_EVENT, handleAuthExpired as EventListener);
         };
     }, [navigate, showToast]);
+
+    // Fetch current plan for download limit display
+    useEffect(() => {
+        const loadPlan = async () => {
+            try {
+                const token = await getToken();
+                if (token) {
+                    dispatch(fetchCurrentPlan(token) as any);
+                }
+            } catch (error) {
+                console.error('[ResumeEditor] Failed to fetch current plan:', error);
+            }
+        };
+        loadPlan();
+    }, [getToken, dispatch]);
 
 
 
@@ -866,17 +883,48 @@ export const ResumeEditor: React.FC = () => {
             await resumeBuilderApi.updateResumeStatus(resumeId, 'completed', token);
             showToast(`${format.toUpperCase()} downloaded successfully`, 'success');
         } catch (error: any) {
-            const msg: string = error?.response?.data?.message || error?.message || '';
-            const isLimitError =
-                msg.toLowerCase().includes('download limit') ||
-                msg.toLowerCase().includes('used all your resume downloads') ||
-                msg.toLowerCase().includes('upgrade your plan') ||
-                (error?.response?.status === 400 && msg.toLowerCase().includes('download'));
+            console.error('[ResumeEditor] Download error:', error);
+            
+            // CRITICAL: When responseType is 'blob', error.response.data is a Blob, not JSON
+            // We need to parse it to get the actual error message
+            let msg = '';
+            
+            try {
+                if (error?.response?.data instanceof Blob) {
+                    // Parse the Blob to get the JSON error message
+                    const text = await error.response.data.text();
+                    const errorData = JSON.parse(text);
+                    msg = errorData.message || errorData.error || '';
+                    console.log('[ResumeEditor] Parsed error from Blob:', errorData);
+                } else {
+                    // Fallback for non-Blob errors
+                    msg = error?.response?.data?.message || error?.message || '';
+                }
+            } catch (parseError) {
+                console.error('[ResumeEditor] Failed to parse error:', parseError);
+                msg = error?.message || '';
+            }
+            
+            console.log('[ResumeEditor] Final extracted message:', msg);
+            
+            // Check if this is a download limit error
+            const status = error?.response?.status;
+            const isLimitError = status === 400 && msg && (
+                msg.toLowerCase().includes('download') ||
+                msg.toLowerCase().includes('limit') ||
+                msg.toLowerCase().includes('upgrade') ||
+                msg.toLowerCase().includes('used all')
+            );
+
+            console.log('[ResumeEditor] Is limit error:', isLimitError);
 
             if (isLimitError) {
+                console.log('[ResumeEditor] SHOWING UPGRADE MODAL');
+                // Only show the upgrade modal, no toast message
                 setShowUpgradeModal(true);
             } else {
-                showToast('Download failed. Please try again.', 'error');
+                console.log('[ResumeEditor] SHOWING GENERIC ERROR');
+                showToast(msg || 'Download failed. Please try again.', 'error');
             }
         } finally {
             setIsPreparingDownload(null);
@@ -1487,6 +1535,9 @@ export const ResumeEditor: React.FC = () => {
                 isOpen={showUpgradeModal}
                 onClose={() => setShowUpgradeModal(false)}
                 message="You've reached your resume download limit. Upgrade your plan to download more resumes!"
+                current={currentPlan?.max_resumes_download - (currentPlan?.remaining_resumes_download || 0) || 0}
+                max={currentPlan?.max_resumes_download || 0}
+                planName={currentPlan?.subscription?.name || currentPlan?.name || 'free'}
                 featureType="resume"
             />
 

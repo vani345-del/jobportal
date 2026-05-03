@@ -17,9 +17,9 @@ import { MasterDataDrawer } from '../../../components/master-data/MasterDataDraw
 import { UploadModal } from '../../../components/master-data/UploadModal';
 import { DeleteConfirmModal } from '../../../components/master-data/DeleteConfirmModal';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
-import { useMasterData } from '../../../hooks/useMasterData';
+import { useMasterData, useParentOptions } from '../../../hooks/useMasterData';
 import { useMasterDataMutations } from '../../../hooks/useMasterDataMutations';
-import type { TableName, TableConfig, MasterDataRow } from '../../../types/masterData';
+import type { TableName, TableConfig, MasterDataRow, ParentOption } from '../../../types/masterData';
 import toast from 'react-hot-toast';
 
 interface MasterDataPageProps {
@@ -44,11 +44,11 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
 }) => {
   // State management
   const [page, setPage] = useState(1);
-  const [limit] = useState(25);
+  const [pageSize, setPageSize] = useState(25);
   const [search, setSearch] = useState('');
   const [sortColumn, setSortColumn] = useState<'name' | 'id' | 'created_on'>('created_on');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
-  const [parentFilter, setParentFilter] = useState<number | undefined>(undefined);
+  const [parentFilter, setParentFilter] = useState<number | null>(null);
   const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
   
   // Modal states
@@ -64,14 +64,21 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
   // Data fetching
   const { data, isLoading, refetch, isFetching } = useMasterData(table, {
     page,
-    limit,
+    limit: pageSize,
     search,
     sort: sortColumn,
     order: sortOrder,
-    ...(tableConfig.hasParent && parentFilter && {
+    ...(tableConfig.hasParent && parentFilter != null && {
       [tableConfig.parentTable === 'degrees' ? 'degree_id' : 'industry_id']: parentFilter,
     }),
   });
+
+  const { data: parentOptionsData } = useParentOptions(
+    tableConfig.parentTable || 'degrees',
+    tableConfig.hasParent
+  );
+
+  const parentOptions: ParentOption[] = parentOptionsData?.data || [];
 
   // Mutations
   const { deleteMutation, bulkDeleteMutation } = useMasterDataMutations(table, {
@@ -109,11 +116,20 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
   // Reset page when filters change
   useEffect(() => {
     setPage(1);
-  }, [search, sortColumn, sortOrder, parentFilter]);
+  }, [search, sortColumn, sortOrder, parentFilter, pageSize]);
 
   // Handlers
   const handleSearch = (value: string) => {
     setSearch(value);
+  };
+
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setPage(1);
+  };
+
+  const handleParentFilterChange = (parentId: number | null) => {
+    setParentFilter(parentId);
   };
 
   const handleSort = (column: string) => {
@@ -195,7 +211,6 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
   };
 
   const handleUploadSuccess = () => {
-    toast.success('Bulk upload completed successfully');
     refetch();
   };
 
@@ -260,11 +275,17 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
         {/* Search and Filters */}
         <div className="mb-6">
           <SearchAndFilters
-            search={search}
+            searchValue={search}
             onSearchChange={handleSearch}
-            parentFilter={parentFilter}
-            onParentFilterChange={setParentFilter}
-            tableConfig={tableConfig}
+            pageSize={pageSize}
+            onPageSizeChange={handlePageSizeChange}
+            selectedCount={selectedRows.size}
+            onBulkDelete={handleBulkDelete}
+            hasParentFilter={tableConfig.hasParent}
+            parentOptions={parentOptions}
+            parentValue={parentFilter}
+            onParentChange={handleParentFilterChange}
+            parentLabel={tableConfig.parentLabel}
           />
         </div>
 
@@ -291,8 +312,8 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
             <Pagination
               currentPage={page}
               totalPages={data.meta.totalPages}
-              totalItems={data.meta.total}
-              itemsPerPage={limit}
+              totalCount={data.meta.total}
+              pageSize={pageSize}
               onPageChange={handlePageChange}
             />
           </div>

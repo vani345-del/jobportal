@@ -324,6 +324,8 @@ export class DownloadService {
             .experience-item, .education-item, .project-item,
             .certification-item, .publication-item, .skill-category-group {
                 break-inside: avoid; page-break-inside: avoid;
+                /* Note: For items taller than 92% of page height, JavaScript will override
+                   this to break-inside: auto to allow content to span multiple pages */
             }
             h1, h2, h3, h4 { break-after: avoid-page; page-break-after: avoid; }
             h2 + *, h3 + * { break-before: avoid-page; page-break-before: avoid; }
@@ -336,6 +338,8 @@ export class DownloadService {
                 .experience-item, .education-item, .project-item,
                 .certification-item, .publication-item, .skill-category-group {
                     break-inside: avoid-page; page-break-inside: avoid;
+                    /* Note: For items taller than 92% of page height, JavaScript will override
+                       this to break-inside: auto to allow content to span multiple pages */
                 }
                 h1, h2, h3, h4 { break-after: avoid-page; page-break-after: avoid; }
             }
@@ -557,12 +561,26 @@ export class DownloadService {
 
                     if (heading && sectionItems.length > 0) {
                         const headingTop = getTop(heading);
-                        const firstItemBottom = getBottom(sectionItems[0]);
-                        const yInPage = headingTop % pageHeightPx;
-                        const remaining = pageHeightPx - yInPage;
-                        const required = firstItemBottom - headingTop;
-                        if (required > remaining && yInPage > 80) {
-                            section.classList.add('force-page-break-before');
+                        const sectionBottom = getBottom(section);
+                        const sectionHeight = sectionBottom - headingTop;
+                        
+                        // Check if section is too tall to fit on one page
+                        if (sectionHeight > pageHeightPx * 0.92) {
+                            // Section is too tall - DO NOT set break-inside on section
+                            // (this would allow heading to separate from content)
+                            // Instead, we'll handle individual items below
+                            // DO NOT add force-page-break-before - let it flow naturally
+                        } else {
+                            // Section fits on one page - check if it fits on current page
+                            const firstItemBottom = getBottom(sectionItems[0]);
+                            const yInPage = headingTop % pageHeightPx;
+                            const remaining = pageHeightPx - yInPage;
+                            const required = firstItemBottom - headingTop;
+                            
+                            if (required > remaining && yInPage > 80) {
+                                // Section doesn't fit on current page - move to next page
+                                section.classList.add('force-page-break-before');
+                            }
                         }
                     }
 
@@ -570,7 +588,15 @@ export class DownloadService {
                         const itemTop = getTop(item);
                         const itemBottom = getBottom(item);
                         const itemHeight = itemBottom - itemTop;
-                        if (itemHeight > pageHeightPx * 0.92) return;
+                        
+                        // For very tall items (>92% of page height), allow them to span multiple pages
+                        // by removing the page-break-inside: avoid CSS property
+                        if (itemHeight > pageHeightPx * 0.92) {
+                            (item as HTMLElement).style.breakInside = 'auto';
+                            (item as HTMLElement).style.pageBreakInside = 'auto';
+                            return;
+                        }
+                        
                         const yInPage = itemTop % pageHeightPx;
                         const remaining = pageHeightPx - yInPage;
                         if (remaining < itemHeight && yInPage > 120) {

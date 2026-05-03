@@ -17,6 +17,7 @@ import {
   Mail
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import { Pagination } from '../../../components/master-data/Pagination';
 import { campaignApi, type Campaign } from '../../../services/campaignApi';
 
 const STATUS_COLORS: Record<string, { bg: string; text: string; icon: any }> = {
@@ -29,6 +30,8 @@ const STATUS_COLORS: Record<string, { bg: string; text: string; icon: any }> = {
   cancelled: { bg: 'bg-gray-100', text: 'text-gray-500', icon: XCircle },
 };
 
+const PAGE_SIZE = 10;
+
 export default function Campaigns() {
   const navigate = useNavigate();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -38,6 +41,7 @@ export default function Campaigns() {
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [stats, setStats] = useState({
     active: 0,
     totalSent: 0,
@@ -54,12 +58,13 @@ export default function Campaigns() {
     try {
       const response = await campaignApi.list({
         page,
-        limit: 10,
+        limit: PAGE_SIZE,
         status: statusFilter || undefined,
         search: searchQuery || undefined,
       });
       setCampaigns(response.data || []);
       setTotalPages(response.totalPages || 1);
+      setTotalCount(response.total || 0);
 
       // Calculate stats from response data
       const campaignData = response.data || [];
@@ -82,6 +87,8 @@ export default function Campaigns() {
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to load campaigns');
       setCampaigns([]);
+      setTotalPages(1);
+      setTotalCount(0);
     } finally {
       setIsLoading(false);
     }
@@ -405,53 +412,14 @@ export default function Campaigns() {
             </table>
           )}
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200 sm:px-6">
-              <div className="flex-1 flex justify-between sm:hidden">
-                <button
-                  onClick={() => setPage(p => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
-                >
-                  Previous
-                </button>
-                <button
-                  onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                  disabled={page === totalPages}
-                  className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
-                >
-                  Next
-                </button>
-              </div>
-              <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-sm text-gray-700">
-                    Page <span className="font-medium">{page}</span> of{' '}
-                    <span className="font-medium">{totalPages}</span>
-                  </p>
-                </div>
-                <div>
-                  <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px">
-                    <button
-                      onClick={() => setPage(p => Math.max(1, p - 1))}
-                      disabled={page === 1}
-                      className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
-                    >
-                      Previous
-                    </button>
-                    <button
-                      onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                      disabled={page === totalPages}
-                      className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
-                    >
-                      Next
-                    </button>
-                  </nav>
-                </div>
-              </div>
-            </div>
-          )}
+          <Pagination
+            currentPage={page}
+            totalPages={totalPages}
+            totalCount={totalCount}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+            className="mt-0 border-t border-gray-200 px-6 py-4"
+          />
         </div>
       </div>
     </div>

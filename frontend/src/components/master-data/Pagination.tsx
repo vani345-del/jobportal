@@ -18,6 +18,7 @@ interface PaginationProps {
   totalCount: number;
   pageSize: number;
   onPageChange: (page: number) => void;
+  className?: string;
 }
 
 /**
@@ -64,6 +65,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   totalCount = 0,
   pageSize = 25,
   onPageChange,
+  className = '',
 }) => {
   // Calculate record range with safety checks
   const safeCurrentPage = Number(currentPage) || 1;
@@ -101,7 +103,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   }
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-4 px-2">
+    <div className={`flex flex-col sm:flex-row items-center justify-between gap-4 mt-4 px-2 ${className}`}>
       {/* Record count info */}
       <div className="text-sm text-gray-600">
         Showing <span className="font-semibold text-gray-900">{startRecord}</span> to{' '}

@@ -106,6 +106,7 @@ import FieldsOfStudyPage from './pages/admin/master-data/fields-of-study'
 import IndustriesPage from './pages/admin/master-data/industries'
 import JobRolesPage from './pages/admin/master-data/job-roles'
 import SkillsPage from './pages/admin/master-data/skills'
+import CountriesPage from './pages/admin/master-data/countries'
 import SubscriptionManagement from './pages/admin/subscriptions/SubscriptionManagement'
 import EditSubscriptionPlan from './pages/admin/subscriptions/EditSubscriptionPlan'
 
@@ -363,6 +364,7 @@ export default function App() {
               <Route path="/admin/master-data/industries" element={<ProtectedRoute><AdminGuard><IndustriesPage /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/master-data/job-roles" element={<ProtectedRoute><AdminGuard><JobRolesPage /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/master-data/skills" element={<ProtectedRoute><AdminGuard><SkillsPage /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/master-data/countries" element={<ProtectedRoute><AdminGuard><CountriesPage /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/subscriptions" element={<ProtectedRoute><AdminGuard><SubscriptionManagement /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/subscriptions/edit/:id" element={<ProtectedRoute><AdminGuard><EditSubscriptionPlan /></AdminGuard></ProtectedRoute>} />
 

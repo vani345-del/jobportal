@@ -299,11 +299,15 @@ export class CampaignSchedulerService implements OnModuleInit {
       // Find campaigns that are scheduled and due
       // Status is stored as bigint, so we need to check for null or specific values
       // For now, skip this check if no campaigns have string status
-      const dueCampaigns = await this.campaignRepo
-        .createQueryBuilder('campaign')
-        .where('campaign.scheduled_at <= :now', { now })
-        .andWhere('campaign.scheduled_at IS NOT NULL')
-        .getMany();
+      const dueCampaigns = await this.runWithTransientRetry(
+        'Scheduled campaign check',
+        () =>
+          this.campaignRepo
+            .createQueryBuilder('campaign')
+            .where('campaign.scheduled_at <= :now', { now })
+            .andWhere('campaign.scheduled_at IS NOT NULL')
+            .getMany(),
+      );
 
       // Filter to only scheduled campaigns
       const scheduledCampaigns = dueCampaigns.filter(c => {
@@ -352,7 +356,10 @@ export class CampaignSchedulerService implements OnModuleInit {
   async recoverInterruptedCampaigns(): Promise<void> {
     try {
       // Find all campaigns and filter in memory to handle mixed status types
-      const allCampaigns = await this.campaignRepo.find();
+      const allCampaigns = await this.runWithTransientRetry(
+        'Interrupted campaign recovery',
+        () => this.campaignRepo.find(),
+      );
       
       const interruptedCampaigns = allCampaigns.filter(c => {
         const numericStatus = typeof c.status === 'string' ? parseInt(c.status, 10) : c.status;
@@ -414,9 +421,13 @@ export class CampaignSchedulerService implements OnModuleInit {
    */
   private async executeScheduledCampaign(campaignId: number): Promise<void> {
     // Verify campaign still exists and is in correct state
-    const campaign = await this.campaignRepo.findOne({
-      where: { id: campaignId },
-    });
+    const campaign = await this.runWithTransientRetry(
+      `Load campaign ${campaignId}`,
+      () =>
+        this.campaignRepo.findOne({
+          where: { id: campaignId },
+        }),
+    );
 
     if (!campaign) {
       this.logger.warn(`Campaign ${campaignId} not found, skipping execution`);
@@ -470,7 +481,10 @@ export class CampaignSchedulerService implements OnModuleInit {
   private async rescheduleExistingCampaigns(): Promise<void> {
     try {
       // Find all campaigns and filter in memory to handle mixed status types
-      const allCampaigns = await this.campaignRepo.find();
+      const allCampaigns = await this.runWithTransientRetry(
+        'Campaign reschedule scan',
+        () => this.campaignRepo.find(),
+      );
       
       const scheduledCampaigns = allCampaigns.filter(c => {
         const numericStatus = typeof c.status === 'string' ? parseInt(c.status, 10) : c.status;
@@ -541,5 +555,34 @@ export class CampaignSchedulerService implements OnModuleInit {
    */
   private getJobId(campaignId: number): string {
     return `${this.JOB_ID_PREFIX}schedule-${campaignId}`;
+  }
+
+  private isTransientDbDisconnectError(error: unknown): boolean {
+    const message = String((error as Error | undefined)?.message || '').toLowerCase();
+    return (
+      message.includes('connection terminated unexpectedly') ||
+      message.includes('connection terminated') ||
+      message.includes('econnreset') ||
+      message.includes('ecconnreset') ||
+      message.includes('server closed the connection unexpectedly')
+    );
+  }
+
+  private async runWithTransientRetry<T>(
+    actionLabel: string,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await operation();
+    } catch (error) {
+      if (!this.isTransientDbDisconnectError(error)) {
+        throw error;
+      }
+
+      this.logger.warn(
+        `${actionLabel} failed due to transient DB disconnect. Retrying once.`,
+      );
+      return await operation();
+    }
   }
 }

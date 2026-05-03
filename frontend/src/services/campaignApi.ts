@@ -101,7 +101,21 @@ export const campaignApi = {
     search?: string;
   }): Promise<CampaignListResponse> => {
     const response = await api.get('/admin/campaigns', { params });
-    return response.data;
+    const payload = response.data;
+    const data = payload?.data ?? [];
+    const meta = payload?.meta ?? {};
+    const total = meta.total ?? payload.total ?? data.length ?? 0;
+    const limit = meta.limit ?? payload.limit ?? params?.limit ?? data.length ?? 0;
+    const safeLimit = limit || 1;
+    const totalPages = meta.totalPages ?? payload.totalPages ?? Math.max(1, Math.ceil(total / safeLimit));
+
+    return {
+      data,
+      total,
+      page: meta.page ?? payload.page ?? params?.page ?? 1,
+      limit: safeLimit,
+      totalPages,
+    };
   },
 
   // Get single campaign by ID

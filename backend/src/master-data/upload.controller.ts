@@ -153,13 +153,14 @@ export class UploadController {
    *
    * POST /admin/master/:table/upload/validate
    *
-   * Performs server-side validation on uploaded file:
-   * 1. Auto-generates slugs for empty slug fields
-   * 2. Checks slug uniqueness against database
-   * 3. Resolves parent names to IDs for child tables
-   * 4. Detects name duplicates (warnings)
-   * 5. Stores validated data in session cache with 10-minute TTL
-   * 6. Returns validation result with errors, warnings, preview, and session token
+  * Performs server-side validation on uploaded file:
+  * 1. Resolves parent names to IDs for child tables
+  * 2. Detects duplicate names within the upload (warnings; duplicates are skipped)
+  * 3. Detects name duplicates in the database (warnings; duplicates are skipped)
+  * 4. Auto-generates slugs for empty slug fields
+  * 5. Checks slug uniqueness against database
+  * 6. Stores validated data in session cache with 10-minute TTL
+  * 7. Returns validation result with errors, warnings, preview, and session token
    *
    * @param table - Table name
    * @param file - Uploaded CSV or XLSX file
