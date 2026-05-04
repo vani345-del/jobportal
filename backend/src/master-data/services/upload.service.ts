@@ -246,8 +246,7 @@ export class UploadService implements OnModuleDestroy {
       });
     }
 
-    // Slug validation removed - system will auto-generate slugs
-    // No validation needed here
+    // Slug format validation is handled server-side when needed
 
     // Validate description length (if provided)
     if (row.description && row.description.length > 500) {
@@ -440,10 +439,10 @@ export class UploadService implements OnModuleDestroy {
   *
   * Performs comprehensive server-side validation:
   * 1. Resolves parent names to IDs for child tables
-  * 2. Detects duplicate names within the upload (warnings; duplicates are skipped)
-  * 3. Detects name duplicates in the database (warnings; duplicates are skipped)
+  * 2. Detects duplicate names within the upload (errors)
+  * 3. Detects name duplicates in the database (errors)
   * 4. Uses provided slug or auto-generates from name
-  * 5. Ensures slug uniqueness by appending numbers if needed
+  * 5. Validates slug uniqueness (errors on duplicates)
    *
    * @param table - Table name
    * @param rows - Array of parsed rows (already passed client validation)
@@ -464,7 +463,8 @@ export class UploadService implements OnModuleDestroy {
     const validatedRows: ValidatedRow[] = [];
 
     // Process each row
-    const acceptedNames = new Set<string>();
+    const acceptedNames = new Map<string, number>();
+    const acceptedSlugs = new Map<string, number>();
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const rowNumber = i + 1;
@@ -507,30 +507,30 @@ export class UploadService implements OnModuleDestroy {
 
       const normalizedName = row.name.trim().toLowerCase();
 
-      // 2. Skip duplicate names within the upload (warning)
-      if (acceptedNames.has(normalizedName)) {
-        warnings.push({
+      // 2. Detect duplicate names within the upload (error)
+      const existingNameRow = acceptedNames.get(normalizedName);
+      if (existingNameRow) {
+        errors.push({
           row: rowNumber,
           field: 'name',
           value: row.name,
-          warning: 'Name already exists — not inserted',
+          error: `Duplicate name in file (first occurrence at row ${existingNameRow})`,
         });
         continue;
       }
+      acceptedNames.set(normalizedName, rowNumber);
 
-      // 3. Check for name duplicates in database (warning, not error)
+      // 3. Check for name duplicates in database (error)
       const nameExists = await this.checkNameExists(table, row.name);
       if (nameExists) {
-        warnings.push({
+        errors.push({
           row: rowNumber,
           field: 'name',
           value: row.name,
-          warning: 'Name already exists — not inserted',
+          error: 'Name already exists in system',
         });
         continue;
       }
-
-      acceptedNames.add(normalizedName);
 
       // 4. Use provided slug or auto-generate from name
       let slug = row.slug?.toLowerCase().trim();
@@ -538,14 +538,40 @@ export class UploadService implements OnModuleDestroy {
         slug = this.generateSlug(row.name);
       }
 
-      // 5. Ensure slug uniqueness by appending numbers if needed
-      let slugAttempt = slug;
-      let counter = 1;
-      while (!(await this.masterDataService.isSlugUnique(table, slugAttempt))) {
-        slugAttempt = `${slug}-${counter}`;
-        counter++;
+      if (!slug) {
+        errors.push({
+          row: rowNumber,
+          field: 'slug',
+          value: row.slug || '',
+          error: 'Slug could not be generated from name',
+        });
+        continue;
       }
-      slug = slugAttempt;
+
+      // 5. Detect duplicate slugs within the upload (error)
+      const existingSlugRow = acceptedSlugs.get(slug);
+      if (existingSlugRow) {
+        errors.push({
+          row: rowNumber,
+          field: 'slug',
+          value: slug,
+          error: `Duplicate slug in file (first occurrence at row ${existingSlugRow})`,
+        });
+        continue;
+      }
+      acceptedSlugs.set(slug, rowNumber);
+
+      // 6. Check slug uniqueness in database (error)
+      const slugUnique = await this.masterDataService.isSlugUnique(table, slug);
+      if (!slugUnique) {
+        errors.push({
+          row: rowNumber,
+          field: 'slug',
+          value: slug,
+          error: 'Slug already exists in system',
+        });
+        continue;
+      }
 
       const validatedRow: ValidatedRow = {
         row: rowNumber,
@@ -985,10 +1011,85 @@ export class UploadService implements OnModuleDestroy {
         `Processing batch ${batchNumber}/${batches.length} (${batch.length} rows)`,
       );
 
+      const normalizedSlugs = batch.map((row) => row.slug.trim().toLowerCase());
+      const normalizedNames = batch.map((row) => row.name.trim().toLowerCase());
+
+      const existing = await repository
+        .createQueryBuilder('entity')
+        .select(['entity.slug', 'entity.name'])
+        .where('entity.slug IN (:...slugs)', { slugs: normalizedSlugs })
+        .orWhere('LOWER(entity.name) IN (:...names)', { names: normalizedNames })
+        .getMany();
+
+      const existingSlugSet = new Set(
+        existing.map((row) => String(row.slug).trim().toLowerCase()),
+      );
+      const existingNameSet = new Set(
+        existing.map((row) => String(row.name).trim().toLowerCase()),
+      );
+
+      const batchSlugSet = new Set<string>();
+      const batchNameSet = new Set<string>();
+      const uniqueRows: ValidatedRow[] = [];
+      const batchFailures: Array<{ row: number; error: string }> = [];
+
+      for (const row of batch) {
+        const normalizedSlug = row.slug.trim().toLowerCase();
+        const normalizedName = row.name.trim().toLowerCase();
+
+        if (existingSlugSet.has(normalizedSlug)) {
+          batchFailures.push({
+            row: row.row,
+            error: 'Slug already exists in system',
+          });
+          continue;
+        }
+
+        if (existingNameSet.has(normalizedName)) {
+          batchFailures.push({
+            row: row.row,
+            error: 'Name already exists in system',
+          });
+          continue;
+        }
+
+        if (batchSlugSet.has(normalizedSlug)) {
+          batchFailures.push({
+            row: row.row,
+            error: 'Duplicate slug in upload batch',
+          });
+          continue;
+        }
+
+        if (batchNameSet.has(normalizedName)) {
+          batchFailures.push({
+            row: row.row,
+            error: 'Duplicate name in upload batch',
+          });
+          continue;
+        }
+
+        batchSlugSet.add(normalizedSlug);
+        batchNameSet.add(normalizedName);
+        uniqueRows.push(row);
+      }
+
+      if (batchFailures.length > 0) {
+        result.failed += batchFailures.length;
+        result.failedRows.push(...batchFailures);
+      }
+
+      if (uniqueRows.length === 0) {
+        this.logger.warn(
+          `Batch ${batchNumber} skipped (no unique rows after validation)`,
+        );
+        continue;
+      }
+
       try {
         // Use transaction for each batch
         await repository.manager.transaction(async (transactionalEntityManager) => {
-          const entities = batch.map((row) => {
+          const entities = uniqueRows.map((row) => {
             const entity: any = {
               name: row.name,
               slug: row.slug,
@@ -1023,14 +1124,14 @@ export class UploadService implements OnModuleDestroy {
             .execute();
 
           // If we reach here, the batch succeeded
-          result.inserted += batch.length;
+          result.inserted += uniqueRows.length;
           this.logger.log(
-            `Batch ${batchNumber} inserted successfully (${batch.length} rows)`,
+            `Batch ${batchNumber} inserted successfully (${uniqueRows.length} rows)`,
           );
         });
       } catch (error) {
         // Batch failed - rollback is automatic, log and continue
-        result.failed += batch.length;
+        result.failed += uniqueRows.length;
 
         this.logger.error(
           `Batch ${batchNumber} failed: ${error.message}`,
@@ -1038,7 +1139,7 @@ export class UploadService implements OnModuleDestroy {
         );
 
         // Add failed rows to result
-        batch.forEach((row) => {
+        uniqueRows.forEach((row) => {
           result.failedRows.push({
             row: row.row,
             error: error.message || 'Unknown error during batch insert',

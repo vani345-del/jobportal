@@ -234,6 +234,16 @@ export class MasterDataService {
   ): Promise<MasterDataDto> {
     const repository = this.getRepository(table);
 
+    // Validate name uniqueness
+    const nameUnique = await this.isNameUnique(table, dto.name);
+    if (!nameUnique) {
+      throw new BadRequestException({
+        code: 'DUPLICATE_NAME',
+        message: 'A record with this name already exists',
+        field: 'name',
+      });
+    }
+
     // Validate slug uniqueness
     const slugExists = await this.isSlugUnique(table, dto.slug);
     if (!slugExists) {
@@ -296,6 +306,22 @@ export class MasterDataService {
 
     // Store old data for audit log
     const oldData = { ...entity };
+
+    // Validate name uniqueness if name is being updated
+    if (dto.name) {
+      const nextName = dto.name.trim().toLowerCase();
+      const currentName = (entity.name || '').trim().toLowerCase();
+      if (nextName !== currentName) {
+        const nameUnique = await this.isNameUnique(table, dto.name, id);
+        if (!nameUnique) {
+          throw new BadRequestException({
+            code: 'DUPLICATE_NAME',
+            message: 'A record with this name already exists',
+            field: 'name',
+          });
+        }
+      }
+    }
 
     // Validate slug uniqueness if slug is being updated
     if (dto.slug && dto.slug !== entity.slug) {
@@ -575,6 +601,28 @@ export class MasterDataService {
     const queryBuilder = repository.createQueryBuilder('entity');
 
     queryBuilder.where('entity.slug = :slug', { slug: slug.toLowerCase() });
+
+    if (excludeId) {
+      queryBuilder.andWhere('entity.id != :excludeId', { excludeId });
+    }
+
+    const count = await queryBuilder.getCount();
+    return count === 0;
+  }
+
+  /**
+   * Validate name uniqueness (case-insensitive)
+   */
+  async isNameUnique(
+    table: TableName,
+    name: string,
+    excludeId?: number,
+  ): Promise<boolean> {
+    const repository = this.getRepository(table);
+    const normalizedName = name.trim().toLowerCase();
+    const queryBuilder = repository.createQueryBuilder('entity');
+
+    queryBuilder.where('LOWER(entity.name) = :name', { name: normalizedName });
 
     if (excludeId) {
       queryBuilder.andWhere('entity.id != :excludeId', { excludeId });

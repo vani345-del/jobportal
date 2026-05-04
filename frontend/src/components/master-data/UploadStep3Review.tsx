@@ -165,20 +165,6 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
                 </div>
               </div>
 
-              {serverValidation.errorRows && serverValidation.errorRows.length > 0 && (
-                <div className="flex items-center gap-3">
-                  <div className="flex-shrink-0 w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center">
-                    <AlertCircle className="w-5 h-5 text-red-600" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-red-600">
-                      {serverValidation.errorRows.length}
-                    </p>
-                    <p className="text-xs text-gray-600">Server Errors</p>
-                  </div>
-                </div>
-              )}
-
               {serverValidation.warningRows && serverValidation.warningRows.length > 0 && (
                 <div className="flex items-center gap-3">
                   <div className="flex-shrink-0 w-10 h-10 bg-yellow-100 rounded-lg flex items-center justify-center">
@@ -199,15 +185,6 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
           {hasErrors && (
             <>
               <UploadErrorTable errors={serverValidation.errorRows} />
-              <div className="flex justify-end">
-                <button
-                  onClick={onDownloadErrorReport}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  <Download className="w-4 h-4" />
-                  Download Error Report
-                </button>
-              </div>
             </>
           )}
 

@@ -155,10 +155,10 @@ export class UploadController {
    *
   * Performs server-side validation on uploaded file:
   * 1. Resolves parent names to IDs for child tables
-  * 2. Detects duplicate names within the upload (warnings; duplicates are skipped)
-  * 3. Detects name duplicates in the database (warnings; duplicates are skipped)
+  * 2. Detects duplicate names within the upload (errors)
+  * 3. Detects name duplicates in the database (errors)
   * 4. Auto-generates slugs for empty slug fields
-  * 5. Checks slug uniqueness against database
+  * 5. Validates slug uniqueness against database (errors on duplicates)
   * 6. Stores validated data in session cache with 10-minute TTL
   * 7. Returns validation result with errors, warnings, preview, and session token
    *

@@ -18,6 +18,7 @@ import { triggerDownload } from '../../services/masterDataUploadApi';
 import type { TableName, TableConfig } from '../../types/masterData';
 import type { ClientValidationResult } from '../../utils/fileParsingUtils';
 import toast from 'react-hot-toast';
+import { getApiErrorDetails } from '../../utils/apiError';
 
 interface UploadModalProps {
   isOpen: boolean;
@@ -80,7 +81,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         onClose();
       },
       onError: (error) => {
-        toast.error(error.message || 'Failed to insert records');
+        const details = getApiErrorDetails(error, 'Failed to insert records');
+        toast.error(details.message);
       },
     });
   };

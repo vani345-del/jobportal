@@ -13,6 +13,8 @@ import { X, Loader2 } from 'lucide-react';
 import { ParentSelect } from './ParentSelect';
 import { useMasterDataMutations } from '../../hooks/useMasterDataMutations';
 import { generateSlug, getSlugValidationError } from '../../utils/slugUtils';
+import { getApiErrorDetails } from '../../utils/apiError';
+import toast from 'react-hot-toast';
 import type {
   TableName,
   TableConfig,
@@ -111,12 +113,15 @@ export const MasterDataDrawer: React.FC<MasterDataDrawerProps> = ({
         onClose();
       },
       onError: (error) => {
-        // Handle API errors
-        if (error.message.includes('slug')) {
-          setErrors((prev) => ({ ...prev, slug: 'This slug is already in use' }));
+        const details = getApiErrorDetails(error, 'Failed to create record');
+        if (details.field === 'slug') {
+          setErrors((prev) => ({ ...prev, slug: details.message }));
+        } else if (details.field === 'name') {
+          setErrors((prev) => ({ ...prev, name: details.message }));
         } else {
-          setErrors((prev) => ({ ...prev, name: error.message }));
+          setErrors((prev) => ({ ...prev, name: details.message }));
         }
+        toast.error(details.message);
       },
     },
     onUpdate: {
@@ -125,11 +130,15 @@ export const MasterDataDrawer: React.FC<MasterDataDrawerProps> = ({
         onClose();
       },
       onError: (error) => {
-        if (error.message.includes('slug')) {
-          setErrors((prev) => ({ ...prev, slug: 'This slug is already in use' }));
+        const details = getApiErrorDetails(error, 'Failed to update record');
+        if (details.field === 'slug') {
+          setErrors((prev) => ({ ...prev, slug: details.message }));
+        } else if (details.field === 'name') {
+          setErrors((prev) => ({ ...prev, name: details.message }));
         } else {
-          setErrors((prev) => ({ ...prev, name: error.message }));
+          setErrors((prev) => ({ ...prev, name: details.message }));
         }
+        toast.error(details.message);
       },
     },
   });
