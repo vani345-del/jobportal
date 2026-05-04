@@ -89,7 +89,7 @@ const ProfileProgressBar: React.FC<ProfileProgressBarProps> = ({
     const firstName = userData?.preferred_name || userData?.first_name || 'Job Seeker';
 
     return (
-        <div className="w-full max-w-7xl mx-auto px-4 md:px-8 mt-4">
+        <div className="w-full max-w-7xl 2xl:max-w-[2000px] mx-auto px-4 md:px-8 mt-4">
             <div className="bg-[#059669] text-white rounded-2xl md:rounded-[20px] p-3 md:p-4 shadow-md relative overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-4 md:gap-6">
                 <div className="flex-1 w-full space-y-2 md:space-y-3">
                     <h3 className="text-base md:text-lg 2xl:text-xl font-bold leading-tight max-w-2xl">

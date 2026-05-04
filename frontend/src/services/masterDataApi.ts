@@ -131,8 +131,15 @@ export async function bulkDeleteMasterData(
   data: BulkDeleteRequest,
   token: string
 ): Promise<ResponseEnvelope<BulkDeleteResult>> {
-  const response = await api.delete(`/admin/master/${table}/bulk`, {
-    data,
+  const ids = data.ids
+    .map((id) => Number(id))
+    .filter((id) => Number.isFinite(id));
+
+  if (ids.length === 0) {
+    throw new Error('No valid IDs provided for bulk delete');
+  }
+
+  const response = await api.post(`/admin/master/${table}/bulk`, { ids }, {
     headers: {
       Authorization: `Bearer ${token}`,
     },

@@ -364,7 +364,6 @@ function ProfileHeader({
                                         <MapPin size={16} className="text-blue-600" />
                                         <span>{location}</span>
                                     </div>
-                                    <span className="text-[#059669] font-medium">Contact Info</span>
                                 </div>
 
                                 {websiteUrl && (
@@ -437,45 +436,6 @@ function ProfileHeader({
                         </div>
                     </div>
 
-                    {/* Action Cards Row */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4 w-full">
-                        {/* Active Looking Card */}
-                        <div className="bg-[linear-gradient(180deg,#FEFFFF_0%,#D4F4FD_100%)] border border-[#D1FAE5] rounded-xl p-2 md:p-3 flex items-center gap-2 shadow-sm w-full">
-                            <div className="w-9 h-9 md:w-11 md:h-11 bg-transparent rounded-lg flex items-center justify-center shrink-0">
-                                <img
-                                    src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770980583/Gemini_Generated_Image_4hn74p4hn74p4hn7-removebg-preview_1_fszzx3.png"
-                                    alt="Active"
-                                    className="w-full h-full object-contain"
-                                />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <h3 className="font-bold text-gray-900 text-xs md:text-sm mb-0.5 leading-tight">Actively looking for a role</h3>
-                                <p className="text-[10px] text-gray-500 mb-1.5 truncate">User Experience designer, Product design</p>
-                                <button className="flex items-center gap-1 bg-[#059669] hover:bg-[#047857] text-white px-2 py-1 rounded-full text-[9px] md:text-[10px] font-bold transition-colors">
-                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
-                                    Job Portal
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* ATS Score Card */}
-                        <div className="bg-[linear-gradient(180deg,#FEFFFF_0%,#D4F4FD_100%)] border border-[#BAE6FD] rounded-xl p-2 md:p-3 flex items-center gap-2 shadow-sm w-full">
-                            <div className="w-9 h-9 md:w-11 md:h-11 bg-transparent rounded-full flex items-center justify-center shrink-0">
-                                <img
-                                    src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770980582/speedometer_3563395_1_rud5je.png"
-                                    alt="ATS Score"
-                                    className="w-full h-full object-contain"
-                                />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <h3 className="font-bold text-gray-900 text-xs md:text-sm mb-0.5 leading-tight">Check your ATS score?</h3>
-                                <p className="text-[10px] text-gray-500 mb-1.5 truncate">User Experience designer</p>
-                                <button className="bg-[#059669] hover:bg-[#047857] text-white px-2 py-1 rounded-full text-[9px] md:text-[10px] font-bold transition-colors">
-                                    Check Score
-                                </button>
-                            </div>
-                        </div>
-                    </div>
                 </div>
 
 
@@ -1822,6 +1782,7 @@ export default function ProfilePage() {
                                     </div>
                                 </div>
 
+
                                 {/* My Resume Card */}
                                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
 
@@ -1963,9 +1924,53 @@ export default function ProfilePage() {
                                             );
                                         })}{/* end sidebarSelectableResumes.map */}
 
-
                                     </div>{/* end px-3 pb-3 */}
                                 </div>{/* end My Resume Card */}
+
+                                <div className="grid grid-cols-1 gap-3">
+                                    {/* Active Looking Card */}
+                                    <div className="bg-[linear-gradient(180deg,#FEFFFF_0%,#D4F4FD_100%)] border border-[#D1FAE5] rounded-xl p-3 flex items-center gap-2 shadow-sm w-full">
+                                        <div className="w-10 h-10 bg-transparent rounded-lg flex items-center justify-center shrink-0">
+                                            <img
+                                                src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770980583/Gemini_Generated_Image_4hn74p4hn74p4hn7-removebg-preview_1_fszzx3.png"
+                                                alt="Active"
+                                                className="w-full h-full object-contain"
+                                            />
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <h3 className="font-bold text-gray-900 text-xs md:text-sm mb-0.5 leading-tight">Actively looking for jobs</h3>
+                                            <p className="text-[10px] text-gray-500 mb-1.5 truncate">User Experience designer, Product design</p>
+                                            <button
+                                                onClick={() => navigate('/jobs')}
+                                                className="flex items-center gap-1 bg-[#059669] hover:bg-[#047857] text-white px-2.5 py-1 rounded-full text-[9px] md:text-[10px] font-bold transition-colors"
+                                            >
+                                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                                                Job Portal
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* ATS Score Card */}
+                                    <div className="bg-[linear-gradient(180deg,#FEFFFF_0%,#D4F4FD_100%)] border border-[#BAE6FD] rounded-xl p-3 flex items-center gap-2 shadow-sm w-full">
+                                        <div className="w-10 h-10 bg-transparent rounded-full flex items-center justify-center shrink-0">
+                                            <img
+                                                src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770980582/speedometer_3563395_1_rud5je.png"
+                                                alt="ATS Score"
+                                                className="w-full h-full object-contain"
+                                            />
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <h3 className="font-bold text-gray-900 text-xs md:text-sm mb-0.5 leading-tight">Check your ATS score</h3>
+                                            <p className="text-[10px] text-gray-500 mb-1.5 truncate">User Experience designer</p>
+                                            <button
+                                                onClick={() => navigate('/ats-check')}
+                                                className="bg-[#059669] hover:bg-[#047857] text-white px-2.5 py-1 rounded-full text-[9px] md:text-[10px] font-bold transition-colors"
+                                            >
+                                                Check Score
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
 
                             </aside>
 

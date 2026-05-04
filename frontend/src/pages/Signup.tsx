@@ -37,7 +37,9 @@ export default function Signup() {
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [oauthLoading, setOauthLoading] = useState<string | null>(null);
     const queryRedirect = sanitizeRedirectPath(new URLSearchParams(location.search).get('redirect'));
-    const storedRedirect = sanitizeRedirectPath(localStorage.getItem(POST_AUTH_REDIRECT_KEY));
+    const storedRedirect = queryRedirect
+        ? sanitizeRedirectPath(localStorage.getItem(POST_AUTH_REDIRECT_KEY))
+        : '';
     const redirectTarget = queryRedirect || storedRedirect;
 
     const clearStoredRedirect = () => {
@@ -55,7 +57,10 @@ export default function Signup() {
     useEffect(() => {
         if (queryRedirect) {
             localStorage.setItem(POST_AUTH_REDIRECT_KEY, queryRedirect);
+            return;
         }
+        // Clear stale redirects when user visits /register directly.
+        localStorage.removeItem(POST_AUTH_REDIRECT_KEY);
     }, [queryRedirect]);
 
     useEffect(() => {

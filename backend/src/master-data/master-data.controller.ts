@@ -229,6 +229,51 @@ export class MasterDataController {
   }
 
   /**
+   * Bulk delete master data records
+   *
+   * POST /admin/master/:table/bulk
+   *
+   * @param table - Table name
+   * @param dto - Bulk delete data with array of IDs
+   * @param request - Authenticated request with user info
+   * @returns Bulk delete result with counts
+   *
+   * @requirements 7.1-7.10
+   */
+  @Post(':table/bulk')
+  @HttpCode(HttpStatus.OK)
+  async bulkDelete(
+    @Param('table') table: string,
+    @Body() dto: BulkDeleteDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<ResponseEnvelope<BulkDeleteResult>> {
+    try {
+      this.validateTableName(table);
+
+      const adminUserId = parseInt(request.user.userId, 10);
+
+      const result = await this.masterDataService.bulkDelete(
+        table as TableName,
+        dto.ids,
+        adminUserId,
+      );
+
+      const message =
+        result.failed === 0
+          ? `${result.deleted} records deleted successfully`
+          : `${result.deleted} deleted, ${result.failed} failed`;
+
+      return {
+        success: true,
+        data: result,
+        message,
+      };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  /**
    * Delete a master data record
    *
    * DELETE /admin/master/:table/:id
@@ -261,51 +306,6 @@ export class MasterDataController {
       return {
         success: true,
         message: 'Deleted successfully',
-      };
-    } catch (error) {
-      return this.handleError(error);
-    }
-  }
-
-  /**
-   * Bulk delete master data records
-   *
-   * DELETE /admin/master/:table/bulk
-   *
-   * @param table - Table name
-   * @param dto - Bulk delete data with array of IDs
-   * @param request - Authenticated request with user info
-   * @returns Bulk delete result with counts
-   *
-   * @requirements 7.1-7.10
-   */
-  @Delete(':table/bulk')
-  @HttpCode(HttpStatus.OK)
-  async bulkDelete(
-    @Param('table') table: string,
-    @Body() dto: BulkDeleteDto,
-    @Req() request: AuthenticatedRequest,
-  ): Promise<ResponseEnvelope<BulkDeleteResult>> {
-    try {
-      this.validateTableName(table);
-
-      const adminUserId = parseInt(request.user.userId, 10);
-
-      const result = await this.masterDataService.bulkDelete(
-        table as TableName,
-        dto.ids,
-        adminUserId,
-      );
-
-      const message =
-        result.failed === 0
-          ? `${result.deleted} records deleted successfully`
-          : `${result.deleted} deleted, ${result.failed} failed`;
-
-      return {
-        success: true,
-        data: result,
-        message,
       };
     } catch (error) {
       return this.handleError(error);
