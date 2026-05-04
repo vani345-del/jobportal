@@ -126,15 +126,14 @@ export class ConsultantApplicationService {
         await this.consultantProfileRepo.save(profile);
       }
     }
-  }
 
     return this.applicationRepo.save(application);
   }
 
   async getApplicationByUserId(userId: number) {
-  return this.applicationRepo.findOne({
-    where: { user_id: userId },
-    order: { created_at: 'DESC' },
-  });
-}
+    return this.applicationRepo.findOne({
+      where: { user_id: userId },
+      order: { created_at: 'DESC' },
+    });
+  }
 }
