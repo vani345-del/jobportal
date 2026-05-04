@@ -581,10 +581,10 @@ export class AdminController {
     }
 
     return [
-      { title: 'Job Applied',     value: String(Number(jb.total_applied || 0)), trend: appliedTrend },
-      { title: 'Interviewed',     value: String(Number(jb.interviewed  || 0)), trend: null },
-      { title: 'Offer Made',      value: String(Number(jb.offer_made   || 0)), trend: null },
-      { title: 'Rejected People', value: String(Number(jb.rejected     || 0)), trend: null, isNegative: true },
+      { title: 'Job Applied', value: String(Number(jb.total_applied || 0)), trend: appliedTrend },
+      { title: 'Interviewed', value: String(Number(jb.interviewed || 0)), trend: null },
+      { title: 'Offer Made', value: String(Number(jb.offer_made || 0)), trend: null },
+      { title: 'Rejected People', value: String(Number(jb.rejected || 0)), trend: null, isNegative: true },
     ];
   }
 
@@ -660,7 +660,7 @@ export class AdminController {
             AND column_name IN ('is_consultant', 'is_agent')`,
       );
       const hasIsConsultant = flagCols.some((r) => r.column_name === 'is_consultant');
-      const hasIsAgent      = flagCols.some((r) => r.column_name === 'is_agent');
+      const hasIsAgent = flagCols.some((r) => r.column_name === 'is_agent');
 
       // Build the SET clause dynamically so we only touch columns that exist
       const setClauses: string[] = [
@@ -685,9 +685,10 @@ export class AdminController {
       );
       if (!updated.length) throw new NotFoundException('User not found');
 
-      // ── Consultant: create profile row if not exists ──────────────────
+      // ── Consultant: create profile row if not exists, or reactivate if exists ──
       if (normalized === 'consultant') {
-        await manager.query(
+        // First, try to insert a new profile
+        const insertResult = await manager.query(
           `INSERT INTO cp.consultant_profiles (
               consultant_id, about_me, carrer_journey, journey_through_resume,
               is_available, rating, created_on, updated_on
@@ -695,17 +696,28 @@ export class AdminController {
            SELECT $1, NULL, NULL, FALSE, TRUE, 0, NOW(), NOW()
            WHERE NOT EXISTS (
              SELECT 1 FROM cp.consultant_profiles WHERE consultant_id = $1
-           )`,
+           )
+           RETURNING id`,
           [userId],
         );
+
+        // If profile already exists, reactivate it
+        if (insertResult.length === 0) {
+          await manager.query(
+            `UPDATE cp.consultant_profiles 
+             SET is_available = TRUE, updated_on = NOW()
+             WHERE consultant_id = $1`,
+            [userId],
+          );
+        }
       }
 
-      // ── Agent: upsert agent profile ───────────────────────────────────
+      // ── Agent: upsert agent profile and ensure it's available ────────
       if (normalized === 'agent') {
         await manager.query(
           `INSERT INTO cp.agent_profiles (user_id, is_available, max_capacity, created_at, updated_at)
            VALUES ($1, TRUE, 10, now(), now())
-           ON CONFLICT (user_id) DO UPDATE SET updated_at = now()`,
+           ON CONFLICT (user_id) DO UPDATE SET is_available = TRUE, updated_at = now()`,
           [userId],
         );
       }
@@ -1126,7 +1138,7 @@ export class AdminController {
             created_on,
             updated_on
           )
-          VALUES ($1, NULL, NULL, FALSE, FALSE, 0, $2, $3, NOW(), NOW())
+          VALUES ($1, NULL, NULL, FALSE, TRUE, 0, $2, $3, NOW(), NOW())
           RETURNING id, consultant_id, commission_type, consultant_profile_commission_percentage
           `,
           [
@@ -1298,9 +1310,8 @@ export class AdminController {
       const newCommissionType =
         this.normalizeCommissionType(row?.new_commission_type) || 'service';
 
-      const changedByName = `${row?.changed_by_first_name || ''} ${
-        row?.changed_by_last_name || ''
-      }`
+      const changedByName = `${row?.changed_by_first_name || ''} ${row?.changed_by_last_name || ''
+        }`
         .trim() || String(row?.changed_by_email || 'Admin');
 
       return {
@@ -1837,15 +1848,15 @@ export class AdminController {
       updated_at: app.updated_at,
       user: app.user
         ? {
-            id: app.user.id,
-            first_name: app.user.first_name,
-            last_name: app.user.last_name,
-            email: app.user.email,
-            avatar: app.user.avatar,
-            linkedin_url: app.user.linkedin_url,
-            current_position: app.user.current_position,
-            current_company: app.user.current_company,
-          }
+          id: app.user.id,
+          first_name: app.user.first_name,
+          last_name: app.user.last_name,
+          email: app.user.email,
+          avatar: app.user.avatar,
+          linkedin_url: app.user.linkedin_url,
+          current_position: app.user.current_position,
+          current_company: app.user.current_company,
+        }
         : null,
     }));
   }
@@ -1926,7 +1937,7 @@ export class AdminController {
         // Ensure consultant profile exists so consultant dashboard/features work immediately after approval.
         // Note: is_available is set to TRUE so the account is enabled by default after approval.
         // Admin can disable the account later if needed.
-        await manager.query(
+        const insertResult = await manager.query(
           `
           INSERT INTO cp.consultant_profiles (
             consultant_id,
@@ -1952,9 +1963,22 @@ export class AdminController {
             FROM cp.consultant_profiles
             WHERE consultant_id = $1
           )
+          RETURNING id
           `,
           [targetUserId, app.experience ?? app.resume ?? null],
         );
+
+        // If profile already exists, reactivate it
+        if (insertResult.length === 0) {
+          await manager.query(
+            `UPDATE cp.consultant_profiles 
+             SET is_available = TRUE, 
+                 about_me = COALESCE($2, about_me),
+                 updated_on = NOW()
+             WHERE consultant_id = $1`,
+            [targetUserId, app.experience ?? app.resume ?? null],
+          );
+        }
       }
     });
 
@@ -2194,13 +2218,13 @@ export class AdminController {
             `,
             [row.consult_category_ids],
           );
-          
+
           consultCategoryDetails = categoryRows.map((cr: any) => ({
             id: Number(cr.id),
             name: cr.category,
           }));
         }
-        
+
         // Resolve service names
         let consultServiceDetails = [];
         if (row.consult_service_ids) {
@@ -2209,7 +2233,7 @@ export class AdminController {
             .split(',')
             .map((id: string) => parseInt(id.trim()))
             .filter((id: number) => !isNaN(id));
-          
+
           if (serviceIds.length > 0) {
             const serviceRows = await this.dataSource.query(
               `
@@ -2223,7 +2247,7 @@ export class AdminController {
               `,
               [serviceIds],
             );
-            
+
             consultServiceDetails = serviceRows.map((sr: any) => ({
               id: Number(sr.id),
               name: sr.service,
@@ -2304,7 +2328,7 @@ export class AdminController {
     }
 
     const row = rows[0];
-    
+
     // Resolve category names
     let consultCategoryDetails = [];
     if (row.consult_category_ids && row.consult_category_ids.length > 0) {
@@ -2316,13 +2340,13 @@ export class AdminController {
         `,
         [row.consult_category_ids],
       );
-      
+
       consultCategoryDetails = categoryRows.map((cr: any) => ({
         id: Number(cr.id),
         name: cr.category,
       }));
     }
-    
+
     // Resolve service names
     let consultServiceDetails = [];
     if (row.consult_service_ids) {
@@ -2331,7 +2355,7 @@ export class AdminController {
         .split(',')
         .map((id: string) => parseInt(id.trim()))
         .filter((id: number) => !isNaN(id));
-      
+
       if (serviceIds.length > 0) {
         const serviceRows = await this.dataSource.query(
           `
@@ -2345,7 +2369,7 @@ export class AdminController {
           `,
           [serviceIds],
         );
-        
+
         consultServiceDetails = serviceRows.map((sr: any) => ({
           id: Number(sr.id),
           name: sr.service,
@@ -2380,8 +2404,8 @@ export class AdminController {
       max_job_match: Number(row.max_job_match || 0),
       max_resumes_build: Number(row.max_resumes_build || 0),
       max_free_consultant: Number(row.max_free_consult || 0),
-      consultant_category_id: row.consult_category_ids && row.consult_category_ids.length > 0 
-        ? Number(row.consult_category_ids[0]) 
+      consultant_category_id: row.consult_category_ids && row.consult_category_ids.length > 0
+        ? Number(row.consult_category_ids[0])
         : null,
       consultant_category_details: consultCategoryDetails,
       consult_services_ids: parsedServiceIds,
@@ -2475,7 +2499,7 @@ export class AdminController {
     );
 
     const row = inserted[0];
-    
+
     // Resolve category and service names for response
     let consultantCategoryName = null;
     if (row.consultant_category_id) {
@@ -2614,7 +2638,7 @@ export class AdminController {
           .map((id: string) => parseInt(id.trim()))
           .filter((id: number) => !isNaN(id));
       }
-      
+
       await this.validateConsultationBenefits(
         dto.max_discount ?? existing.max_discount_consult,
         dto.consultant_category_id ?? (existing.consult_category_ids?.[0] || null),
@@ -2695,7 +2719,7 @@ export class AdminController {
         [id],
       );
       const row = existingRows[0];
-      
+
       let parsedServiceIds: number[] = [];
       if (row.consult_service_ids) {
         parsedServiceIds = row.consult_service_ids
@@ -2721,8 +2745,8 @@ export class AdminController {
         max_job_match: Number(row.max_job_match || 0),
         max_resumes_build: Number(row.max_resumes_build || 0),
         max_free_consultant: Number(row.max_free_consult || 0),
-        consultant_category_id: row.consult_category_ids && row.consult_category_ids.length > 0 
-          ? Number(row.consult_category_ids[0]) 
+        consultant_category_id: row.consult_category_ids && row.consult_category_ids.length > 0
+          ? Number(row.consult_category_ids[0])
           : null,
         consult_services_ids: parsedServiceIds,
         max_discount: Number(row.max_discount_consult || 0),
@@ -2742,7 +2766,7 @@ export class AdminController {
     );
 
     const row = updatedRows[0];
-    
+
     // Parse consult_service_ids from comma-separated string to array of numbers
     let parsedServiceIds: number[] = [];
     if (row.consult_service_ids) {
@@ -2769,8 +2793,8 @@ export class AdminController {
       max_job_match: Number(row.max_job_match || 0),
       max_resumes_build: Number(row.max_resumes_build || 0),
       max_free_consultant: Number(row.max_free_consult || 0),
-      consultant_category_id: row.consult_category_ids && row.consult_category_ids.length > 0 
-        ? Number(row.consult_category_ids[0]) 
+      consultant_category_id: row.consult_category_ids && row.consult_category_ids.length > 0
+        ? Number(row.consult_category_ids[0])
         : null,
       consult_services_ids: parsedServiceIds,
       max_discount: Number(row.max_discount_consult || 0),

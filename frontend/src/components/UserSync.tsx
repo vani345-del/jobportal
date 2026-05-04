@@ -33,6 +33,25 @@ export default function UserSync() {
 
     // Guard against multiple sync attempts
     const hasSyncedRef = useRef(false);
+    const syncTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+    // Safety timeout: if syncing takes more than 10 seconds, force complete
+    useEffect(() => {
+        if (syncing && !synced) {
+            syncTimeoutRef.current = setTimeout(() => {
+                console.warn('[UserSync] Sync timeout - forcing completion');
+                setSynced(true);
+                setSyncing(false);
+                hasSyncedRef.current = true;
+            }, 10000); // 10 second timeout
+        }
+
+        return () => {
+            if (syncTimeoutRef.current) {
+                clearTimeout(syncTimeoutRef.current);
+            }
+        };
+    }, [syncing, synced]);
 
     useEffect(() => {
         const syncUser = async () => {
@@ -134,6 +153,12 @@ export default function UserSync() {
                     await new Promise(resolve => setTimeout(resolve, 100));
 
                     setSynced(true);
+                    setSyncing(false); // Clear syncing state after successful sync
+
+                    // Clear the timeout
+                    if (syncTimeoutRef.current) {
+                        clearTimeout(syncTimeoutRef.current);
+                    }
 
                     // Check if we should redirect to onboarding
                     const isOnboardingRoute = location.pathname.startsWith('/onboarding');
@@ -177,8 +202,8 @@ export default function UserSync() {
                         );
                     const needsOnboarding = userData
                         ? userData.onboardingCompleted !== true
-                            && !Boolean(roleDashboardPath)
-                            && !hasProfileRequestStatus
+                        && !Boolean(roleDashboardPath)
+                        && !hasProfileRequestStatus
                         : Boolean(isNewUser);
 
                     const shouldSkipAutoRedirect = normalizedRole === 'consultant' && isConsultationRoute;
@@ -208,10 +233,18 @@ export default function UserSync() {
                     }
                 } catch (error) {
                     console.error('[UserSync] Sync error:', error);
+
+                    // Clear syncing state on error
+                    setSyncing(false);
+
                     // If sync fails, we don't necessarily redirect, 
                     // but we stop trying for this session
                     setSynced(true); // Stop further sync attempts for this session
-                    setSyncing(false);
+
+                    // Clear the timeout
+                    if (syncTimeoutRef.current) {
+                        clearTimeout(syncTimeoutRef.current);
+                    }
                 }
             }
         };

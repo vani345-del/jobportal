@@ -28,7 +28,7 @@ export class ConsultantApplicationService {
     @InjectRepository(ConsultantProfile)
     private consultantProfileRepo: Repository<ConsultantProfile>,
     private dataSource: DataSource,
-  ) {}
+  ) { }
 
   async submitApplication(userId: number, dto: CreateConsultantApplicationDto) {
     // Check if user already has a pending application
@@ -107,7 +107,7 @@ export class ConsultantApplicationService {
         );
       }
 
-      // Create Consultant Profile if it doesn't exist
+      // Create Consultant Profile if it doesn't exist, or reactivate if exists
       let profile = await this.consultantProfileRepo.findOne({
         where: { consultant_id: user.id },
       });
@@ -116,18 +116,25 @@ export class ConsultantApplicationService {
         profile = this.consultantProfileRepo.create({
           consultant_id: user.id,
           about_me: application.experience,
+          is_available: true, // Set as available when approved
         });
+        await this.consultantProfileRepo.save(profile);
+      } else {
+        // Profile exists, reactivate it
+        profile.is_available = true;
+        profile.about_me = application.experience || profile.about_me;
         await this.consultantProfileRepo.save(profile);
       }
     }
+  }
 
     return this.applicationRepo.save(application);
   }
 
   async getApplicationByUserId(userId: number) {
-    return this.applicationRepo.findOne({
-      where: { user_id: userId },
-      order: { created_at: 'DESC' },
-    });
-  }
+  return this.applicationRepo.findOne({
+    where: { user_id: userId },
+    order: { created_at: 'DESC' },
+  });
+}
 }

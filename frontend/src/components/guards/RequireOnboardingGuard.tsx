@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useOnboarding } from '../../context/OnboardingContext';
@@ -22,9 +22,29 @@ const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => 
     const userProfile = useSelector((state: RootState) => state.user.profile);
     const userStatus = useSelector((state: RootState) => state.user.status);
     const hasRequestedProfileRef = useRef(false);
+    const [forceComplete, setForceComplete] = useState(false);
 
     // Check if UserSync is still syncing (prevents flash of dashboard before redirect)
     const isUserSyncing = typeof document !== 'undefined' && document.body.dataset.userSyncing === 'true';
+
+    // Safety timeout: if loading takes more than 5 seconds, force complete
+    useEffect(() => {
+        const isStillLoading =
+            loading ||
+            isUserSyncing ||
+            !userLoaded ||
+            !authLoaded ||
+            (user && !userProfile?.id && userStatus === 'loading');
+
+        if (isStillLoading && !forceComplete) {
+            const timeout = setTimeout(() => {
+                console.warn('[RequireOnboardingGuard] Loading timeout - forcing completion');
+                setForceComplete(true);
+            }, 5000); // 5 second timeout
+
+            return () => clearTimeout(timeout);
+        }
+    }, [loading, isUserSyncing, userLoaded, authLoaded, user, userProfile?.id, userStatus, forceComplete]);
 
     useEffect(() => {
         const ensureProfile = async () => {
@@ -65,21 +85,29 @@ const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => 
     // Enhanced loading conditions to prevent dashboard flash
     // Only block if a profile fetch is actively in-flight AND we have no profile data yet
     const isProfileLoading = user && !userProfile?.id && userStatus === 'loading';
-    const isStillLoading = 
-        loading || 
-        isUserSyncing || 
-        !userLoaded || 
-        !authLoaded || 
+    const isStillLoading =
+        loading ||
+        isUserSyncing ||
+        !userLoaded ||
+        !authLoaded ||
         isProfileLoading;
 
     // Show loading while checking onboarding status OR while UserSync is processing
-    if (isStillLoading && !hasProfileRequest) {
+    // But not if we've hit the timeout
+    if (isStillLoading && !hasProfileRequest && !forceComplete) {
         return (
             <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-gradient-to-br from-[#F3F1E4] to-[#DDFFF4]">
                 <div className="w-8 h-8 border-2 border-[#059669] border-t-transparent rounded-full animate-spin mb-3"></div>
                 <p className="text-gray-700 font-medium text-sm">Setting up your dashboard...</p>
             </div>
         );
+    }
+
+    // If we hit the timeout and still don't have onboarding status, allow through
+    // This prevents infinite loading but may show dashboard briefly before redirect
+    if (forceComplete && !isOnboardingCompleted && !hasProfileRequest && !userProfile?.id) {
+        console.warn('[RequireOnboardingGuard] Timeout reached with incomplete data - allowing through');
+        return children;
     }
 
     if (!isOnboardingCompleted && !hasProfileRequest) {

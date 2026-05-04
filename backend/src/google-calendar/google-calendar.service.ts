@@ -25,7 +25,7 @@ export class GoogleCalendarService {
   private static readonly ADMIN_TOKEN_LAST_ERROR_AT_KEY =
     'CONSULTATION_ADMIN_GOOGLE_TOKEN_LAST_ERROR_AT';
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource) { }
 
   private async markAdminTokenState(
     state: 'connected' | 'invalid' | 'disconnected' | 'missing',
@@ -83,15 +83,15 @@ export class GoogleCalendarService {
     const connected = Boolean(await this.getAdminRefreshToken());
     const rawState = String(
       (await this.getConfigValue(GoogleCalendarService.ADMIN_TOKEN_STATUS_KEY)) ||
-        (connected ? 'connected' : 'missing'),
+      (connected ? 'connected' : 'missing'),
     )
       .trim()
       .toLowerCase();
 
     const state: 'connected' | 'invalid' | 'disconnected' | 'missing' =
       rawState === 'invalid' ||
-      rawState === 'disconnected' ||
-      rawState === 'missing'
+        rawState === 'disconnected' ||
+        rawState === 'missing'
         ? rawState
         : connected
           ? 'connected'
@@ -308,7 +308,7 @@ export class GoogleCalendarService {
         created_on,
         updated_on
       )
-      VALUES ($1, NULL, NULL, false, false, NOW(), NOW())
+      VALUES ($1, NULL, NULL, false, true, NOW(), NOW())
       RETURNING id
       `,
       [consultantUserId],
@@ -630,9 +630,9 @@ export class GoogleCalendarService {
       meetingMode === 'admin'
         ? [{ source: 'admin', token: adminRefreshToken }]
         : [
-            { source: 'consultant', token: consultantRefreshToken },
-            { source: 'admin', token: adminRefreshToken },
-          ];
+          { source: 'consultant', token: consultantRefreshToken },
+          { source: 'admin', token: adminRefreshToken },
+        ];
 
     if (meetingMode === 'admin' && !adminRefreshToken) {
       this.logger.warn(
@@ -743,9 +743,9 @@ export class GoogleCalendarService {
       meetingMode === 'admin'
         ? [{ source: 'admin', token: adminRefreshToken }]
         : [
-            { source: 'consultant', token: consultantRefreshToken },
-            { source: 'admin', token: adminRefreshToken },
-          ];
+          { source: 'consultant', token: consultantRefreshToken },
+          { source: 'admin', token: adminRefreshToken },
+        ];
 
     for (const attempt of tokenAttempts) {
       if (!attempt.token) {
@@ -795,9 +795,9 @@ export class GoogleCalendarService {
       meetingMode === 'admin'
         ? [{ source: 'admin', token: adminRefreshToken }]
         : [
-            { source: 'consultant', token: consultantRefreshToken },
-            { source: 'admin', token: adminRefreshToken },
-          ];
+          { source: 'consultant', token: consultantRefreshToken },
+          { source: 'admin', token: adminRefreshToken },
+        ];
 
     for (const attempt of tokenAttempts) {
       if (!attempt.token) {
