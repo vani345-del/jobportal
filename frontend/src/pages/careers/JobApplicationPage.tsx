@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from '../../config/axios';
 import { ApplicationForm } from '../../components/careers/ApplicationForm';
+import { useSubscriptionUsage } from '../../hooks/useSubscriptionUsage';
+import UpgradeModal from '../../components/modals/UpgradeModal';
 
 interface Job {
   id: number;
@@ -15,10 +17,29 @@ interface Job {
 export const JobApplicationPage: React.FC = () => {
   const { jobId } = useParams<{ jobId: string }>();
   const navigate = useNavigate();
+  const { checkLimit, usage, fetchUsage } = useSubscriptionUsage();
+
   const [job, setJob] = useState<Job | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [checkingLimit, setCheckingLimit] = useState(true);
+
+  // Check subscription limit on page load
+  useEffect(() => {
+    const checkApplyLimit = async () => {
+      setCheckingLimit(true);
+      const limitCheck = await checkLimit('apply');
+      if (!limitCheck.allowed) {
+        await fetchUsage();
+        setShowUpgradeModal(true);
+      }
+      setCheckingLimit(false);
+    };
+
+    checkApplyLimit();
+  }, []);
 
   useEffect(() => {
     const fetchJob = async () => {
@@ -49,12 +70,14 @@ export const JobApplicationPage: React.FC = () => {
     navigate('/careers');
   };
 
-  if (loading) {
+  if (loading || checkingLimit) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading job details...</p>
+          <p className="mt-4 text-gray-600">
+            {checkingLimit ? 'Checking subscription limits...' : 'Loading job details...'}
+          </p>
         </div>
       </div>
     );
@@ -103,6 +126,16 @@ export const JobApplicationPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+      <UpgradeModal
+        isOpen={showUpgradeModal}
+        onClose={() => {
+          setShowUpgradeModal(false);
+          navigate('/careers');
+        }}
+        featureType="apply"
+        usageStats={usage}
+      />
+
       <div className="max-w-4xl mx-auto">
         {/* Back Button */}
         <button

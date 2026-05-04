@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import axios from '../../config/axios';
 import { uploadFileToCloudinary } from '../../utils/cloudinaryUpload';
 import { validateFile, formatFileSize } from '../../utils/fileValidation';
+import { useSubscriptionUsage } from '../../hooks/useSubscriptionUsage';
+import UpgradeModal from '../modals/UpgradeModal';
 
 interface ApplicationFormProps {
   jobId: number;
@@ -33,6 +35,9 @@ export const ApplicationForm: React.FC<ApplicationFormProps> = ({
   onSuccess,
   onCancel,
 }) => {
+  const { checkLimit, usage, fetchUsage } = useSubscriptionUsage();
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+
   const [formState, setFormState] = useState<ApplicationFormState>({
     applicantName: '',
     applicantEmail: '',
@@ -73,7 +78,7 @@ export const ApplicationForm: React.FC<ApplicationFormProps> = ({
 
     try {
       setFormState((prev) => ({ ...prev, isUploadingResume: true, errors: { ...prev.errors, resume: '' } }));
-      
+
       const url = await uploadFileToCloudinary(file, {
         folder: 'job-applications/resumes',
         publicIdHint: `${formState.applicantName || 'applicant'}-resume`,
@@ -109,7 +114,7 @@ export const ApplicationForm: React.FC<ApplicationFormProps> = ({
 
     try {
       setFormState((prev) => ({ ...prev, isUploadingCoverLetter: true, errors: { ...prev.errors, coverLetter: '' } }));
-      
+
       const url = await uploadFileToCloudinary(file, {
         folder: 'job-applications/cover-letters',
         publicIdHint: `${formState.applicantName || 'applicant'}-cover-letter`,
@@ -164,6 +169,14 @@ export const ApplicationForm: React.FC<ApplicationFormProps> = ({
 
     if (!validateForm()) return;
 
+    // Check subscription limit before submitting
+    const limitCheck = await checkLimit('apply');
+    if (!limitCheck.allowed) {
+      await fetchUsage(); // Refresh usage stats
+      setShowUpgradeModal(true);
+      return;
+    }
+
     try {
       setFormState((prev) => ({ ...prev, isSubmitting: true }));
 
@@ -185,6 +198,15 @@ export const ApplicationForm: React.FC<ApplicationFormProps> = ({
       onSuccess();
     } catch (error: any) {
       console.error('Error submitting application:', error);
+
+      // Check if error is due to subscription limit
+      if (error?.response?.status === 401 && error?.response?.data?.message?.includes('limit')) {
+        await fetchUsage(); // Refresh usage stats
+        setShowUpgradeModal(true);
+        setFormState((prev) => ({ ...prev, isSubmitting: false }));
+        return;
+      }
+
       const message =
         error?.response?.data?.message ||
         (Array.isArray(error?.response?.data?.message)
@@ -200,187 +222,115 @@ export const ApplicationForm: React.FC<ApplicationFormProps> = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-3xl mx-auto bg-white rounded-lg shadow-md p-8">
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold text-gray-900">Apply for: {jobTitle}</h2>
-      </div>
+    <>
+      <UpgradeModal
+        isOpen={showUpgradeModal}
+        onClose={() => setShowUpgradeModal(false)}
+        featureType="apply"
+        usageStats={usage}
+      />
 
-      {formState.errors.general && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-md">
-          <p className="text-red-800 text-sm">{formState.errors.general}</p>
-        </div>
-      )}
-
-      {/* Personal Information */}
-      <div className="mb-8">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Personal Information</h3>
-        
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Full Name <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={formState.applicantName}
-              onChange={(e) => updateField('applicantName', e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="John Doe"
-            />
-            {formState.errors.applicantName && (
-              <p className="mt-1 text-sm text-red-600">{formState.errors.applicantName}</p>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Email <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="email"
-              value={formState.applicantEmail}
-              onChange={(e) => updateField('applicantEmail', e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="john@example.com"
-            />
-            {formState.errors.applicantEmail && (
-              <p className="mt-1 text-sm text-red-600">{formState.errors.applicantEmail}</p>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
-            <input
-              type="tel"
-              value={formState.applicantPhone}
-              onChange={(e) => updateField('applicantPhone', e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="+1 (555) 123-4567"
-            />
-            {formState.errors.applicantPhone && (
-              <p className="mt-1 text-sm text-red-600">{formState.errors.applicantPhone}</p>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">LinkedIn URL</label>
-            <input
-              type="url"
-              value={formState.applicantLinkedin}
-              onChange={(e) => updateField('applicantLinkedin', e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="https://linkedin.com/in/johndoe"
-            />
-            {formState.errors.applicantLinkedin && (
-              <p className="mt-1 text-sm text-red-600">{formState.errors.applicantLinkedin}</p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Documents */}
-      <div className="mb-8">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Documents</h3>
-        
-        {/* Resume Upload */}
+      <form onSubmit={handleSubmit} className="max-w-3xl mx-auto bg-white rounded-lg shadow-md p-8">
         <div className="mb-6">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Resume <span className="text-red-500">*</span>
-          </label>
-          <div className="border-2 border-dashed border-gray-300 rounded-md p-6 text-center">
-            {formState.resumeUrl ? (
-              <div className="flex items-center justify-between bg-green-50 p-4 rounded-md">
-                <div className="flex items-center">
-                  <svg className="w-6 h-6 text-green-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  <span className="text-sm text-gray-700">
-                    {formState.resumeFile?.name} ({formatFileSize(formState.resumeFile?.size || 0)})
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setFormState((prev) => ({ ...prev, resumeFile: null, resumeUrl: '' }))}
-                  className="text-red-600 hover:text-red-800 text-sm"
-                >
-                  Remove
-                </button>
-              </div>
-            ) : (
-              <>
-                <input
-                  type="file"
-                  accept=".pdf,.doc,.docx"
-                  onChange={handleResumeUpload}
-                  disabled={formState.isUploadingResume}
-                  className="hidden"
-                  id="resume-upload"
-                />
-                <label
-                  htmlFor="resume-upload"
-                  className="cursor-pointer inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {formState.isUploadingResume ? 'Uploading...' : 'Upload Resume'}
-                </label>
-                <p className="mt-2 text-xs text-gray-500">PDF, DOC, or DOCX (Max 10MB)</p>
-              </>
-            )}
-          </div>
-          {formState.errors.resume && (
-            <p className="mt-1 text-sm text-red-600">{formState.errors.resume}</p>
-          )}
+          <h2 className="text-2xl font-bold text-gray-900">Apply for: {jobTitle}</h2>
         </div>
 
-        {/* Cover Letter */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Cover Letter <span className="text-red-500">*</span>
-          </label>
-          
-          <div className="flex gap-4 mb-4">
-            <label className="flex items-center">
-              <input
-                type="radio"
-                checked={formState.coverLetterType === 'text'}
-                onChange={() => updateField('coverLetterType', 'text')}
-                className="mr-2"
-              />
-              <span className="text-sm text-gray-700">Write cover letter</span>
-            </label>
-            <label className="flex items-center">
-              <input
-                type="radio"
-                checked={formState.coverLetterType === 'file'}
-                onChange={() => updateField('coverLetterType', 'file')}
-                className="mr-2"
-              />
-              <span className="text-sm text-gray-700">Upload file</span>
-            </label>
+        {formState.errors.general && (
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-md">
+            <p className="text-red-800 text-sm">{formState.errors.general}</p>
           </div>
+        )}
 
-          {formState.coverLetterType === 'text' ? (
-            <textarea
-              value={formState.coverLetterText}
-              onChange={(e) => updateField('coverLetterText', e.target.value)}
-              rows={8}
-              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="Tell us why you're interested in this position..."
-            />
-          ) : (
+        {/* Personal Information */}
+        <div className="mb-8">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Personal Information</h3>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Full Name <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={formState.applicantName}
+                onChange={(e) => updateField('applicantName', e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="John Doe"
+              />
+              {formState.errors.applicantName && (
+                <p className="mt-1 text-sm text-red-600">{formState.errors.applicantName}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Email <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="email"
+                value={formState.applicantEmail}
+                onChange={(e) => updateField('applicantEmail', e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="john@example.com"
+              />
+              {formState.errors.applicantEmail && (
+                <p className="mt-1 text-sm text-red-600">{formState.errors.applicantEmail}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+              <input
+                type="tel"
+                value={formState.applicantPhone}
+                onChange={(e) => updateField('applicantPhone', e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="+1 (555) 123-4567"
+              />
+              {formState.errors.applicantPhone && (
+                <p className="mt-1 text-sm text-red-600">{formState.errors.applicantPhone}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">LinkedIn URL</label>
+              <input
+                type="url"
+                value={formState.applicantLinkedin}
+                onChange={(e) => updateField('applicantLinkedin', e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="https://linkedin.com/in/johndoe"
+              />
+              {formState.errors.applicantLinkedin && (
+                <p className="mt-1 text-sm text-red-600">{formState.errors.applicantLinkedin}</p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Documents */}
+        <div className="mb-8">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Documents</h3>
+
+          {/* Resume Upload */}
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Resume <span className="text-red-500">*</span>
+            </label>
             <div className="border-2 border-dashed border-gray-300 rounded-md p-6 text-center">
-              {formState.coverLetterUrl ? (
+              {formState.resumeUrl ? (
                 <div className="flex items-center justify-between bg-green-50 p-4 rounded-md">
                   <div className="flex items-center">
                     <svg className="w-6 h-6 text-green-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                     </svg>
                     <span className="text-sm text-gray-700">
-                      {formState.coverLetterFile?.name} ({formatFileSize(formState.coverLetterFile?.size || 0)})
+                      {formState.resumeFile?.name} ({formatFileSize(formState.resumeFile?.size || 0)})
                     </span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setFormState((prev) => ({ ...prev, coverLetterFile: null, coverLetterUrl: '' }))}
+                    onClick={() => setFormState((prev) => ({ ...prev, resumeFile: null, resumeUrl: '' }))}
                     className="text-red-600 hover:text-red-800 text-sm"
                   >
                     Remove
@@ -391,46 +341,127 @@ export const ApplicationForm: React.FC<ApplicationFormProps> = ({
                   <input
                     type="file"
                     accept=".pdf,.doc,.docx"
-                    onChange={handleCoverLetterUpload}
-                    disabled={formState.isUploadingCoverLetter}
+                    onChange={handleResumeUpload}
+                    disabled={formState.isUploadingResume}
                     className="hidden"
-                    id="cover-letter-upload"
+                    id="resume-upload"
                   />
                   <label
-                    htmlFor="cover-letter-upload"
+                    htmlFor="resume-upload"
                     className="cursor-pointer inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
                   >
-                    {formState.isUploadingCoverLetter ? 'Uploading...' : 'Upload Cover Letter'}
+                    {formState.isUploadingResume ? 'Uploading...' : 'Upload Resume'}
                   </label>
                   <p className="mt-2 text-xs text-gray-500">PDF, DOC, or DOCX (Max 10MB)</p>
                 </>
               )}
             </div>
-          )}
-          {formState.errors.coverLetter && (
-            <p className="mt-1 text-sm text-red-600">{formState.errors.coverLetter}</p>
-          )}
-        </div>
-      </div>
+            {formState.errors.resume && (
+              <p className="mt-1 text-sm text-red-600">{formState.errors.resume}</p>
+            )}
+          </div>
 
-      {/* Actions */}
-      <div className="flex justify-end gap-4">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={formState.isSubmitting}
-          className="px-6 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={formState.isSubmitting || formState.isUploadingResume || formState.isUploadingCoverLetter}
-          className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
-        >
-          {formState.isSubmitting ? 'Submitting...' : 'Submit Application'}
-        </button>
-      </div>
-    </form>
+          {/* Cover Letter */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Cover Letter <span className="text-red-500">*</span>
+            </label>
+
+            <div className="flex gap-4 mb-4">
+              <label className="flex items-center">
+                <input
+                  type="radio"
+                  checked={formState.coverLetterType === 'text'}
+                  onChange={() => updateField('coverLetterType', 'text')}
+                  className="mr-2"
+                />
+                <span className="text-sm text-gray-700">Write cover letter</span>
+              </label>
+              <label className="flex items-center">
+                <input
+                  type="radio"
+                  checked={formState.coverLetterType === 'file'}
+                  onChange={() => updateField('coverLetterType', 'file')}
+                  className="mr-2"
+                />
+                <span className="text-sm text-gray-700">Upload file</span>
+              </label>
+            </div>
+
+            {formState.coverLetterType === 'text' ? (
+              <textarea
+                value={formState.coverLetterText}
+                onChange={(e) => updateField('coverLetterText', e.target.value)}
+                rows={8}
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Tell us why you're interested in this position..."
+              />
+            ) : (
+              <div className="border-2 border-dashed border-gray-300 rounded-md p-6 text-center">
+                {formState.coverLetterUrl ? (
+                  <div className="flex items-center justify-between bg-green-50 p-4 rounded-md">
+                    <div className="flex items-center">
+                      <svg className="w-6 h-6 text-green-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span className="text-sm text-gray-700">
+                        {formState.coverLetterFile?.name} ({formatFileSize(formState.coverLetterFile?.size || 0)})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFormState((prev) => ({ ...prev, coverLetterFile: null, coverLetterUrl: '' }))}
+                      className="text-red-600 hover:text-red-800 text-sm"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx"
+                      onChange={handleCoverLetterUpload}
+                      disabled={formState.isUploadingCoverLetter}
+                      className="hidden"
+                      id="cover-letter-upload"
+                    />
+                    <label
+                      htmlFor="cover-letter-upload"
+                      className="cursor-pointer inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
+                    >
+                      {formState.isUploadingCoverLetter ? 'Uploading...' : 'Upload Cover Letter'}
+                    </label>
+                    <p className="mt-2 text-xs text-gray-500">PDF, DOC, or DOCX (Max 10MB)</p>
+                  </>
+                )}
+              </div>
+            )}
+            {formState.errors.coverLetter && (
+              <p className="mt-1 text-sm text-red-600">{formState.errors.coverLetter}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex justify-end gap-4">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={formState.isSubmitting}
+            className="px-6 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={formState.isSubmitting || formState.isUploadingResume || formState.isUploadingCoverLetter}
+            className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
+          >
+            {formState.isSubmitting ? 'Submitting...' : 'Submit Application'}
+          </button>
+        </div>
+      </form>
+    </>
   );
 };

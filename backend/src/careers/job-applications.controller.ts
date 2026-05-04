@@ -8,6 +8,8 @@ import {
   Query,
   ParseIntPipe,
   UseGuards,
+  Req,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { JobApplicationsService } from './job-applications.service';
 import { CreateJobApplicationDto } from './dto/create-job-application.dto';
@@ -16,23 +18,51 @@ import { ApplicationSubmissionResponseDto } from './dto/application-response.dto
 import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { UsersService } from '../users/users.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 
 @Controller('careers')
 export class JobApplicationsController {
   constructor(
     private readonly jobApplicationsService: JobApplicationsService,
-  ) {}
+    private readonly usersService: UsersService,
+    private readonly subscriptionsService: SubscriptionsService,
+  ) { }
 
-  // Public endpoint - Submit job application
+  // Authenticated endpoint - Submit job application (requires subscription limit)
   @Post('public/:jobId/apply')
+  @UseGuards(ClerkAuthGuard)
   async submitApplication(
+    @Req() req: any,
     @Param('jobId', ParseIntPipe) jobId: number,
     @Body() createDto: CreateJobApplicationDto,
   ): Promise<ApplicationSubmissionResponseDto> {
+    // Get authenticated user
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    // Check if user can perform apply action
+    const limitCheck = await this.subscriptionsService.canPerformAction(
+      user.id,
+      'apply',
+    );
+
+    if (!limitCheck.allowed) {
+      throw new UnauthorizedException(
+        limitCheck.message || 'You have reached your job application limit. Please upgrade your plan.',
+      );
+    }
+
+    // Create the application
     const application = await this.jobApplicationsService.create(
       jobId,
       createDto,
     );
+
+    // Consume the limit after successful application
+    await this.subscriptionsService.consumeLimit(user.id, 'apply');
 
     return {
       success: true,
