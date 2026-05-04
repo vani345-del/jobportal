@@ -15,6 +15,8 @@ import { ConfirmationPopup } from '../my-jobs/components/ConfirmationPopup';
 import ReportJobModal from '../../../components/job-seeker/jobs/ReportJobModal';
 import { reportJobApi } from './api/reportJobApi';
 import { useToast } from '../../../context/ToastContext';
+import { useSubscriptionUsage } from '../../../hooks/useSubscriptionUsage';
+import UpgradeModal from '../../../components/modals/UpgradeModal';
 import type { RootState, AppDispatch } from '../../../store';
 import {
     fetchJobById,
@@ -52,6 +54,7 @@ export default function JobDetailsPage() {
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
     const { showToast } = useToast();
+    const { usage, checkLimit } = useSubscriptionUsage();
 
     const selectedJob = useSelector(selectSelectedJob);
     const similarJobs = useSelector(selectSimilarJobs);
@@ -83,6 +86,7 @@ export default function JobDetailsPage() {
     const [showReportModal, setShowReportModal] = useState(false);
     const [isReporting, setIsReporting] = useState(false);
     const [isOpeningCoverLetter, setIsOpeningCoverLetter] = useState(false);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
     // Find tracked job artifacts (resume/cover letter) for the current job
     const currentTrackedJob = selectedJob ? matchTrackedJob(
@@ -238,6 +242,19 @@ export default function JobDetailsPage() {
         return error?.message || fallback;
     };
 
+    const checkApplyLimit = async () => {
+        const limitCheck = await checkLimit('apply');
+        if (!limitCheck.allowed) {
+            if (String(limitCheck.message || '').toLowerCase().includes('authentication')) {
+                showToast('Authentication required', 'error');
+                return false;
+            }
+            setShowUpgradeModal(true);
+            return false;
+        }
+        return true;
+    };
+
     // Handle bookmark toggle
     const handleBookmark = async () => {
         if (!selectedJob) return;
@@ -324,8 +341,11 @@ export default function JobDetailsPage() {
     };
 
     // Handle Apply Now button click
-    const handleApplyNow = () => {
+    const handleApplyNow = async () => {
         if (!selectedJob || !selectedJob.job_link) return;
+
+        const allowed = await checkApplyLimit();
+        if (!allowed) return;
 
         // Check if it's an internal job (easy_apply = true)
         if (selectedJob.easy_apply) {
@@ -345,6 +365,10 @@ export default function JobDetailsPage() {
         setIsApplying(true);
 
         try {
+            const allowed = await checkApplyLimit();
+            if (!allowed) {
+                return;
+            }
             const token = await getToken();
             if (!token) {
                 showToast('Authentication required', 'error');
@@ -400,6 +424,11 @@ export default function JobDetailsPage() {
         setIsApplying(true);
 
         try {
+            const allowed = await checkApplyLimit();
+            if (!allowed) {
+                setShowApplicationConfirmation(false);
+                return;
+            }
             const token = await getToken();
             if (!token) {
                 showToast('Authentication required', 'error');
@@ -805,6 +834,14 @@ export default function JobDetailsPage() {
                     isLoading={isApplying}
                 />
             )}
+
+            <UpgradeModal
+                isOpen={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                message="You've reached your job application limit. Upgrade to apply to more jobs and unlock premium features!"
+                featureType="apply"
+                usageStats={usage}
+            />
         </div>
     );
 }

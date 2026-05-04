@@ -20,20 +20,124 @@ const getScoreColor = (score: number) => {
     return '#DC2626'; // Red
 };
 
+const clampScore = (score: number) => Math.min(100, Math.max(0, Math.round(score)));
+
+const getPreviewLines = (previewText?: string): string[] => {
+    const compact = (previewText || '').replace(/\s+/g, ' ').trim();
+    if (!compact) return [];
+
+    const words = compact.split(' ');
+    const lines: string[] = [];
+    let current = '';
+
+    for (const word of words) {
+        const candidate = current ? `${current} ${word}` : word;
+        if (candidate.length <= 42) {
+            current = candidate;
+            continue;
+        }
+
+        if (current) lines.push(current);
+        current = word;
+        if (lines.length >= 6) break;
+    }
+
+    if (lines.length < 6 && current) {
+        lines.push(current);
+    }
+
+    return lines.slice(0, 6);
+};
+
+const mapResumeToContent = (resume: Resume | null, fallbackName: string): ResumeContent | null => {
+    if (!resume) return null;
+
+    const user = (resume.user || {}) as any;
+    const r = resume as any;
+    const safeHeadline = resume.headline || fallbackName || '';
+
+    return {
+        personal_info: {
+            first_name: r.first_name || user.first_name || '',
+            last_name: r.last_name || user.last_name || '',
+            headline: safeHeadline,
+            phone: r.mobile_no || user.contact_number || '',
+            email: r.email || user.email || '',
+            linkedin: r.linkedin_url || user.linkedin_url || '',
+            github: r.github_url || user.github_url || '',
+            website: r.website_url || user.website_url || '',
+            address: r.city || [user.city, user.state, user.country].filter(Boolean).join(', ') || '',
+        },
+        summary: resume.about || '',
+        experiences: (resume.experiences || []).map((exp: any) => ({
+            id: exp.id,
+            company: exp.company_name || exp.company || '',
+            role: exp.job_role?.name || exp.role || exp.job_title || '',
+            start_date: exp.start_date || '',
+            end_date: exp.end_date || '',
+            is_current: Boolean(exp.is_current),
+            description: exp.description || '',
+        })),
+        educations: (resume.educations || []).map((edu: any) => ({
+            id: edu.id,
+            institution: edu.institution_name || edu.institution || '',
+            degree: edu.degree || '',
+            field_of_study: edu.field_of_study || '',
+            start_date: edu.start_date || '',
+            end_date: edu.end_date || '',
+            gpa: edu.gpa || '',
+            location: edu.location || '',
+            description: edu.description || '',
+        })),
+        skills: (resume.profile_skills || []).map((s: any) => ({
+            name: s.skill?.name || s.skill_name || s.name || '',
+            category: s.resume_category || s.category || 'Skills',
+            rating: s.proficiency || s.rating || undefined,
+        })),
+        projects: (resume.projects || []).map((proj: any) => ({
+            id: proj.id,
+            name: proj.title || proj.name || '',
+            description: proj.description || '',
+            url: proj.project_url || proj.url || '',
+            start_date: proj.start_date || '',
+            end_date: proj.end_date || '',
+        })),
+        certifications: (resume.certifications || []).map((cert: any) => ({
+            id: cert.id,
+            name: cert.name || '',
+            issuer: cert.issuer || '',
+            issue_date: cert.issue_date || '',
+            expiry_date: cert.expiry_date || '',
+            credential_id: cert.credential_id || '',
+            credential_url: cert.credential_url || '',
+        })),
+        publications: (resume.publications || []).map((pub: any) => ({
+            id: pub.id,
+            title: pub.title || '',
+            publisher: pub.publisher || pub.journal || '',
+            publication_date: pub.publication_date || pub.issue_date || '',
+            url: pub.url || '',
+            description: pub.description || pub.abstract || '',
+        })),
+    };
+};
+
 const getScoreBgColor = (score: number) => {
     if (score >= 80) return '#D1FAE5'; // Light Emerald
     if (score >= 60) return '#FEF3C7'; // Light Amber
     return '#FEE2E2'; // Light Red
 };
 
-const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 132 }) => {
+const ScoreRing: React.FC<{ score?: number | null; size?: number }> = ({ score, size = 132 }) => {
     const strokeWidth = 7;
     const padding = 14;
     const innerSize = size - padding;
     const radius = (innerSize - strokeWidth) / 2;
     const circumference = 2 * Math.PI * radius;
-    const offset = circumference - (score / 100) * circumference;
-    const color = getScoreColor(score);
+    const hasScore = Number.isFinite(score);
+    const normalizedScore = hasScore ? clampScore(Number(score)) : 0;
+    const offset = circumference - (normalizedScore / 100) * circumference;
+    const color = hasScore ? getScoreColor(normalizedScore) : '#9CA3AF';
 
     return (
         <div className="relative flex items-center justify-center shrink-0 bg-white rounded-full p-2 shadow-sm ring-4 ring-[#DBEAFE] border border-[#BFDBFE]" style={{ width: size, height: size }}>
@@ -43,24 +147,38 @@ const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 1
                     strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset} fill="none" />
             </svg>
             <div className="flex flex-col items-center z-10 text-center">
-                <span className="text-3xl font-extrabold text-gray-900 leading-none">{score}<span className="text-xs text-gray-400 font-bold">/100</span></span>
-                <span className="text-[10px] uppercase font-bold text-gray-500 tracking-wider mt-1">SCORE</span>
+                {hasScore ? (
+                    <span className="text-3xl font-extrabold text-gray-900 leading-none">
+                        {normalizedScore}
+                        <span className="text-xs text-gray-400 font-bold">/100</span>
+                    </span>
+                ) : (
+                    <span className="text-2xl font-extrabold text-gray-400 leading-none">--</span>
+                )}
+                <span className="text-[10px] uppercase font-bold text-gray-500 tracking-wider mt-1">
+                    {hasScore ? 'Score' : 'No Score Yet'}
+                </span>
             </div>
         </div>
     );
 };
 
 // Perfectly scales a real HTML document to fit inside the small card width using an iframe
-const AtsActualResumePreview: React.FC<{ resume?: Resume }> = ({ resume }) => {
+const AtsActualResumePreview: React.FC<{ resume?: Resume; templateHtml?: string | null }> = ({ resume, templateHtml }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [scale, setScale] = useState(0.2);
+    const previewPadding = 10;
 
     useEffect(() => {
         const el = containerRef.current;
         if (!el) return;
         const resize = () => {
-            const w = el.clientWidth;
-            if (w > 0) setScale(w / 794);
+            const w = el.clientWidth - previewPadding * 2;
+            const h = el.clientHeight - previewPadding * 2;
+            if (w > 0 && h > 0) {
+                const nextScale = Math.min(w / 794, h / 1122);
+                if (nextScale > 0) setScale(nextScale);
+            }
         };
         resize();
         const ro = new ResizeObserver(resize);
@@ -69,30 +187,13 @@ const AtsActualResumePreview: React.FC<{ resume?: Resume }> = ({ resume }) => {
     }, []);
 
     // Build content safely (null when no resume data)
-    const content: ResumeContent | null = resume ? {
-        personal_info: {
-            first_name: resume.user?.first_name || '',
-            last_name: resume.user?.last_name || '',
-            headline: resume.headline || '',
-            phone: resume.user?.phone || '',
-            email: resume.user?.email || '',
-            linkedin: resume.user?.linkedin || '',
-            github: resume.user?.github || '',
-            website: resume.user?.website || '',
-            address: resume.user?.address || '',
-        },
-        summary: resume.about || '',
-        experiences: resume.experiences || [],
-        educations: resume.educations || [],
-        skills: resume.profile_skills || [],
-        projects: resume.projects || [],
-        certifications: resume.certifications || [],
-        publications: resume.publications || [],
-    } : null;
+    const content = mapResumeToContent(resume || null, resume?.headline || resume?.file_name || '');
 
     // Always call the hook (rules of hooks) — returns '' when templateHtml is null
-    const templateHtml = resume?.template?.html_code ?? null;
-    const { renderedHtml: rawRenderedHtml } = useTemplateRenderer(templateHtml, content, 'Arial');
+    const templateSource = templateHtml || resume?.template?.html_code || null;
+    const { renderedHtml: rawRenderedHtml } = useTemplateRenderer(templateSource, content, 'Arial');
+    const previewText = resume?.preview_text || resume?.parsed_text || resume?.about || '';
+    const previewLines = getPreviewLines(previewText);
 
     if (!resume) {
         return (
@@ -102,17 +203,15 @@ const AtsActualResumePreview: React.FC<{ resume?: Resume }> = ({ resume }) => {
         );
     }
 
-    if (!resume.template?.html_code) {
-        // Fallback for uploaded resumes without a template (show parsed text)
+    if (!templateSource && previewLines.length > 0) {
         return (
-            <div className="w-full bg-white border-b border-[#E5E5E5] p-3 text-[6px] leading-2.25 text-gray-600 overflow-hidden font-sans tracking-tight relative" style={{ aspectRatio: '793/1122', wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-                <div className="w-full text-center border-b border-gray-100 pb-1 mb-2">
-                    <div className="text-[8px] font-serif font-bold text-gray-800 uppercase tracking-wide w-full">
-                        {resume.user?.first_name || ''} {resume.user?.last_name || ''}
-                    </div>
-                </div>
-                <div className="opacity-90 pb-6 whitespace-pre-wrap">
-                    {resume.parsed_text || resume.about || 'No text extracted'}
+            <div className="w-full bg-white border-b border-[#E5E5E5] p-3 text-[7px] leading-3 text-gray-600 overflow-hidden font-sans tracking-tight relative" style={{ aspectRatio: '793/1122' }}>
+                <div className="flex flex-col gap-1">
+                    {previewLines.map((line, i) => (
+                        <p key={`${resume.id}-preview-${i}`} className="truncate">
+                            {line}
+                        </p>
+                    ))}
                 </div>
                 <div className="absolute bottom-0 left-0 w-full h-16 bg-linear-to-t from-white to-transparent pointer-events-none"></div>
             </div>
@@ -143,7 +242,7 @@ const AtsActualResumePreview: React.FC<{ resume?: Resume }> = ({ resume }) => {
         <div
             ref={containerRef}
             className="w-full relative overflow-hidden bg-white border-b border-[#E5E5E5]"
-            style={{ aspectRatio: '793/1122' }}
+            style={{ aspectRatio: '793/1122', padding: previewPadding }}
         >
             <div
                 className="absolute top-0 left-0"
@@ -169,11 +268,28 @@ const AtsActualResumePreview: React.FC<{ resume?: Resume }> = ({ resume }) => {
     );
 };
 
+const UploadedResumePreview: React.FC<{ fileName?: string; resumeName?: string }> = ({ fileName, resumeName }) => {
+    const displayName = String(fileName || resumeName || 'Uploaded resume').trim();
+    return (
+        <div
+            className="w-full bg-[#F8FAFC] flex flex-col items-center justify-center gap-2 border-b border-[#E5E5E5] text-center px-4"
+            style={{ aspectRatio: '793/1122' }}
+        >
+            <div className="h-11 w-11 rounded-full bg-white shadow-sm border border-gray-200 flex items-center justify-center">
+                <FileText size={20} className="text-[#2563EB]" />
+            </div>
+            <p className="text-[11px] font-bold text-gray-700 uppercase tracking-widest">Uploaded Resume</p>
+            <p className="text-[10px] text-gray-500 font-semibold truncate max-w-full">{displayName}</p>
+        </div>
+    );
+};
+
 export const AtsLandingPage: React.FC = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
     const [items, setItems] = useState<AtsSummaryItem[]>([]);
     const [resumesMap, setResumesMap] = useState<Record<number, Resume>>({});
+    const [templatesMap, setTemplatesMap] = useState<Record<number, string>>({});
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
@@ -202,13 +318,37 @@ export const AtsLandingPage: React.FC = () => {
                 const fullResumes = await Promise.all(fullResumePromises);
 
                 const rMap: Record<number, Resume> = {};
+                const templateIds = new Set<number>();
+
                 fullResumes.forEach(res => {
                     if (res?.data?.data) {
-                        const r = res.data.data;
+                        const r = res.data.data as Resume;
                         rMap[r.id] = r;
+                        if (r.template_id && !r.is_manual) {
+                            templateIds.add(Number(r.template_id));
+                        }
                     }
                 });
+
                 setResumesMap(rMap);
+
+                if (templateIds.size > 0) {
+                    const uniqueIds = Array.from(templateIds);
+                    const templateResponses = await Promise.all(
+                        uniqueIds.map((id) => resumeBuilderApi.fetchTemplateById(id, token).catch(() => null))
+                    );
+                    const tMap: Record<number, string> = {};
+                    templateResponses.forEach((resp, index) => {
+                        const html = resp?.data?.data?.html_code;
+                        const templateId = uniqueIds[index];
+                        if (html && templateId) {
+                            tMap[templateId] = html;
+                        }
+                    });
+                    setTemplatesMap(tMap);
+                } else {
+                    setTemplatesMap({});
+                }
             } catch (err: any) {
                 setError(err.response?.data?.message || err.message || 'Failed to load summaries');
             } finally {
@@ -220,8 +360,14 @@ export const AtsLandingPage: React.FC = () => {
 
     const handleCheckScore = () => navigate('/ats-check/analyze');
     const handleViewReport = (resumeId: number) => navigate(`/ats-check/report/${resumeId}`);
-    const latestItem = items[0];
-    const heroScore = Math.max(latestItem?.score ?? 92, 96);
+    const latestItem = useMemo(() => {
+        if (!items.length) return null;
+        return [...items].sort(
+            (a, b) => new Date(b.analyzed_on).getTime() - new Date(a.analyzed_on).getTime(),
+        )[0];
+    }, [items]);
+    const heroScore = latestItem ? clampScore(latestItem.score) : null;
+    const latestFileName = latestItem?.file_name || latestItem?.resume_name || '';
 
     const filteredItems = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
@@ -303,12 +449,14 @@ export const AtsLandingPage: React.FC = () => {
                                 {latestItem ? (
                                     <div className="inline-flex items-center gap-2 bg-white px-4 py-2.5 rounded-xl border border-gray-200 shadow-sm max-w-full">
                                         <FileText className="text-red-500 shrink-0" size={16} />
-                                        <span className="text-sm font-bold text-gray-700 truncate">{latestItem.resume_name}</span>
+                                        <span className="text-sm font-bold text-gray-700 truncate">
+                                            {latestFileName}
+                                        </span>
                                     </div>
                                 ) : (
                                     <div className="inline-flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-gray-200 shadow-sm">
                                         <FileText className="text-gray-400" size={14} />
-                                        <span className="text-xs text-gray-500">No resume analyzed yet</span>
+                                        <span className="text-xs text-gray-500">No ATS check yet</span>
                                     </div>
                                 )}
                             </div>
@@ -394,30 +542,40 @@ export const AtsLandingPage: React.FC = () => {
 
                     {!loading && !error && filteredItems.length > 0 && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                            {filteredItems.map((item) => (
-                                <div key={item.resume_id} className="bg-white rounded-2xl border border-[#E5E5E5] shadow-sm overflow-hidden flex flex-col group hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1.5 cursor-pointer relative" onClick={() => handleViewReport(item.resume_id)}>
+                            {filteredItems.map((item) => {
+                                const resume = resumesMap[item.resume_id];
+                                const isUploadedResume = Boolean(resume?.is_manual);
+                                const titleText = item.file_name || item.resume_name;
+                                const templateHtml = resume?.template?.html_code || (resume?.template_id ? templatesMap[resume.template_id] : null);
 
-                                    {/* Actual Full-Rendered HTML Resume Miniature */}
-                                    <AtsActualResumePreview resume={resumesMap[item.resume_id]} />
+                                return (
+                                    <div key={item.resume_id} className="bg-white rounded-2xl border border-[#E5E5E5] shadow-sm overflow-hidden flex flex-col group hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1.5 cursor-pointer relative" onClick={() => handleViewReport(item.resume_id)}>
 
-                                    {/* Hover Overlay */}
-                                    <div className="absolute inset-0 bg-panda-green/10 backdrop-blur-[1.5px] opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center pointer-events-none z-10">
-                                        <button
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                handleViewReport(item.resume_id);
-                                            }}
-                                            className="bg-panda-green hover:bg-[#047857] text-white font-bold px-6 py-2.5 rounded-xl shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-all pointer-events-auto"
-                                        >
-                                            View Report
-                                        </button>
-                                    </div>
+                                        {/* Resume preview / uploaded placeholder */}
+                                        {isUploadedResume ? (
+                                            <UploadedResumePreview fileName={item.file_name} resumeName={item.resume_name} />
+                                        ) : (
+                                            <AtsActualResumePreview resume={resume} templateHtml={templateHtml} />
+                                        )}
+
+                                        {/* Hover Overlay */}
+                                        <div className="absolute inset-0 bg-panda-green/10 backdrop-blur-[1.5px] opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center pointer-events-none z-10">
+                                            <button
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleViewReport(item.resume_id);
+                                                }}
+                                                className="bg-panda-green hover:bg-[#047857] text-white font-bold px-6 py-2.5 rounded-xl shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-all pointer-events-auto"
+                                            >
+                                                View Report
+                                            </button>
+                                        </div>
 
                                     {/* Footer */}
-                                    <div className="p-3 bg-white z-20 relative">
+                                        <div className="p-3 bg-white z-20 relative">
                                         <div className="flex justify-between items-start mb-3">
                                             <div className="pr-2">
-                                                <h3 className="font-extrabold text-gray-900 text-sm mb-0.5 truncate" title={item.resume_name}>{item.resume_name}</h3>
+                                                    <h3 className="font-extrabold text-gray-900 text-sm mb-0.5 truncate" title={titleText}>{titleText}</h3>
                                                 <p className="text-[10px] text-gray-500 font-medium tracking-wide">Updated {formatDate(item.analyzed_on)}</p>
                                             </div>
                                             <button className="text-gray-400 hover:text-gray-900 transition-colors pointer-events-auto">
@@ -434,7 +592,8 @@ export const AtsLandingPage: React.FC = () => {
                                         </div>
                                     </div>
                                 </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
                 </section>
@@ -463,7 +622,7 @@ export const AtsLandingPage: React.FC = () => {
                 </section>
 
                 {/* ── HOW IT WORKS ────────────────────────────────────────────── */}
-                < section className="bg-white rounded-2xl p-3 md:p-4 shadow-sm border border-gray-200 max-w-7xl mx-auto my-2 relative overflow-hidden" >
+                <section className="bg-white rounded-2xl p-3 md:p-4 shadow-sm border border-gray-200 max-w-7xl mx-auto my-2 relative overflow-hidden">
                     <h2 className="text-xl md:text-2xl font-extrabold text-gray-900 text-center mb-4 flex items-center justify-center gap-2">
                         Panda's Guide: How It Works <span className="text-xl">🐼</span>
                     </h2>

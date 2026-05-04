@@ -193,21 +193,9 @@ export class UploadController {
 
       this.logger.log(`Parsed ${rows.length} rows from file`);
 
-      // Trim all string values in parsed rows to handle trailing spaces
-      const trimmedRows = rows.map(row => {
-        const trimmed: ParsedRow = {};
-        for (const key in row) {
-          if (row.hasOwnProperty(key)) {
-            const value = row[key];
-            trimmed[key] = typeof value === 'string' ? value.trim() : value;
-          }
-        }
-        return trimmed;
-      });
-
       // Log first few rows for debugging
-      if (trimmedRows.length > 0) {
-        const sampleRows = trimmedRows.slice(0, 5);
+      if (rows.length > 0) {
+        const sampleRows = rows.slice(0, 5);
         sampleRows.forEach((row, idx) => {
           const slugInfo = row.slug
             ? `slug="${row.slug}" (chars: ${Array.from(row.slug).map(c => c.charCodeAt(0)).join(',')})`
@@ -219,7 +207,7 @@ export class UploadController {
       }
 
       // Validate row count
-      const rowCountError = this.uploadService.validateRowCount(trimmedRows.length);
+      const rowCountError = this.uploadService.validateRowCount(rows.length);
       if (rowCountError) {
         throw new BadRequestException({
           code: 'TOO_MANY_ROWS',
@@ -229,7 +217,7 @@ export class UploadController {
 
       // Perform server-side validation
       const { errors, warnings, validatedRows } =
-        await this.uploadService.validateRowsServer(table as TableName, trimmedRows);
+        await this.uploadService.validateRowsServer(table as TableName, rows);
 
       this.logger.log(
         `Validation complete: ${validatedRows.length} valid, ${errors.length} errors, ${warnings.length} warnings`,

@@ -118,8 +118,19 @@ function ArticleCard({
 
 // -- Community Grid Card ---------------------------------------------------
 function CommunityGridCard({ post }: { post: Post }) {
+  const navigate = useNavigate();
+
+  const handleClick = () => {
+    if (post.slug) {
+      navigate(`/resources/articles/${post.slug}`);
+    }
+  };
+
   return (
-    <div className="bg-white rounded-[20px] shadow-sm border border-gray-100 overflow-hidden hover:shadow-lg transition-all duration-300 group flex flex-col h-full">
+    <div
+      onClick={handleClick}
+      className="bg-white rounded-[20px] shadow-sm border border-gray-100 overflow-hidden hover:shadow-lg transition-all duration-300 group flex flex-col h-full cursor-pointer"
+    >
       <div className="h-48 bg-gray-50 relative overflow-hidden shrink-0">
         <img
           src={post.thumbnailUrl || DEFAULT_IMAGE}

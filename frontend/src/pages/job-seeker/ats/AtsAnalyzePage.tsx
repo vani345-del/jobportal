@@ -4,7 +4,7 @@ import { useAuth } from "@clerk/clerk-react";
 import { ChevronLeft, Upload, FileText, CheckCircle2, X } from "lucide-react";
 import DashboardNavbar from "../../../components/layout/DashboardNavbar";
 import { useSubscriptionUsage } from "../../../hooks/useSubscriptionUsage";
-import SubscriptionLimitOverlay from "../../../components/subscription/SubscriptionLimitOverlay";
+import UpgradeModal from "../../../components/modals/UpgradeModal";
 
 import { resumeBuilderApi, type ResumeListItem } from "../resume-builder/api/resumeBuilderApi";
 import { formatUtcToLocal } from '../../../lib/dateTime';
@@ -30,6 +30,8 @@ export const AtsAnalyzePage: React.FC = () => {
     const [uploading, setUploading] = useState(false);
     const [uploadedFile, setUploadedFile] = useState<{ id: number; name: string } | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const [limitModalAutoOpened, setLimitModalAutoOpened] = useState(false);
     const [dragging, setDragging] = useState(false);
     const [jobTitle, setJobTitle] = useState('');
     const [jobDescription, setJobDescription] = useState('');
@@ -58,6 +60,14 @@ export const AtsAnalyzePage: React.FC = () => {
         };
         void load();
     }, [getToken]);
+
+    useEffect(() => {
+        if (limitModalAutoOpened) return;
+        if (usage && usage.atsRuns.max > 0 && usage.atsRuns.current >= usage.atsRuns.max) {
+            setShowUpgradeModal(true);
+            setLimitModalAutoOpened(true);
+        }
+    }, [usage, limitModalAutoOpened]);
 
     const doUpload = async (file: File) => {
         if (!ALLOWED_TYPES.includes(file.type)) { setError("Only PDF and DOCX files are supported."); return; }
@@ -111,9 +121,10 @@ export const AtsAnalyzePage: React.FC = () => {
         // Check ATS limit before proceeding
         const limitCheck = await checkLimit('ats');
         if (!limitCheck.allowed) {
-            setError(limitCheck.message || "ATS analysis limit reached. Please upgrade your plan.");
+            setShowUpgradeModal(true);
             return;
         }
+        setShowUpgradeModal(false);
         
         navigate("/ats-check/generating", {
             state: { 
@@ -132,6 +143,9 @@ export const AtsAnalyzePage: React.FC = () => {
     console.log('[ATS Debug] Saved resumes data:', savedResumes);
 
     const isFormValid = selectedId !== null;
+    const usageLabel = usage
+        ? `${usage.atsRuns.current} out of ${usage.atsRuns.max}`
+        : 'Loading usage...';
 
     return (
         <div className="min-h-screen bg-[#F6F5EE] font-['Plus_Jakarta_Sans',sans-serif]">
@@ -148,15 +162,7 @@ export const AtsAnalyzePage: React.FC = () => {
                 </button>
 
                 {/* Main Content Card */}
-                <SubscriptionLimitOverlay
-                    isLimitReached={usage ? usage.atsRuns.current >= usage.atsRuns.max && usage.atsRuns.max > 0 : false}
-                    current={usage?.atsRuns.current || 0}
-                    max={usage?.atsRuns.max || 0}
-                    planName={usage?.planName || 'free'}
-                    featureName="ATS Analysis"
-                    className="rounded-2xl"
-                >
-                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                     {/* Header inside card */}
                     <div className="p-6 md:p-8 border-b border-gray-100">
                         <div className="text-center">
@@ -354,7 +360,7 @@ export const AtsAnalyzePage: React.FC = () => {
                                 </div>
                                 <p className="text-gray-600">
                                     You've used <span className="font-bold text-gray-900">
-                                        {usage?.atsRuns.current || 0} out of {usage?.atsRuns.max || 3}
+                                        {usageLabel}
                                     </span> ATS analysis credits this month.
                                 </p>
                                 <button 
@@ -379,7 +385,13 @@ export const AtsAnalyzePage: React.FC = () => {
                         </div>
                     </div>
                     </div>
-                </SubscriptionLimitOverlay>
+                <UpgradeModal
+                    isOpen={showUpgradeModal}
+                    onClose={() => setShowUpgradeModal(false)}
+                    message="You've reached your ATS analysis limit. Upgrade to run more scans and unlock premium features!"
+                    featureType="ats"
+                    usageStats={usage}
+                />
             </main>
         </div>
     );

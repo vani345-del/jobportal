@@ -325,8 +325,10 @@ export class MyJobsService {
             });
         }
 
+        const wasApplied = job.applied === true;
+
         // SUBSCRIPTION CHECK: If changing to 'applied' status and job wasn't already applied
-        if (status === JobStatus.APPLIED && !job.applied) {
+        if (status === JobStatus.APPLIED && !wasApplied) {
             const canApply = await this.subscriptionsService.canPerformAction(
                 userId,
                 'apply'
@@ -352,7 +354,7 @@ export class MyJobsService {
         const savedJob = await this.jobRepository.save(job);
 
         // CONSUME LIMIT: If status changed to 'applied' and job wasn't already applied
-        if (status === JobStatus.APPLIED && !job.applied) {
+        if (status === JobStatus.APPLIED && !wasApplied) {
             const consumeResult = await this.subscriptionsService.consumeLimit(
                 userId,
                 'apply'

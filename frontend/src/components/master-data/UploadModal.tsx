@@ -76,10 +76,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   const handleConfirmInsert = () => {
     upload.confirmInsertMutation.mutate(undefined, {
       onSuccess: (result) => {
-        const message = result.failed > 0
-          ? `${result.inserted} records inserted, ${result.failed} skipped`
-          : `${result.inserted} records inserted successfully`;
-        toast.success(message);
+        toast.success(`${result.inserted} records inserted successfully`);
         onSuccess();
         onClose();
       },

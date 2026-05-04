@@ -14,6 +14,7 @@ import {
 import type { PublicEvent } from '../../types/event';
 import {
   EVENT_IMAGE_PLACEHOLDER,
+  buildEventUtcIso,
   formatEventDateLabel,
   formatEventTimeRangeLabel,
   getClosedReasonLabel,
@@ -157,8 +158,8 @@ export default function EventDetailPage() {
       return;
     }
 
-    if (!registrationOpen) {
-      showToast(getClosedReasonLabel(registrationClosedReason), 'error');
+    if (!effectiveRegistrationOpen) {
+      showToast(getClosedReasonLabel(effectiveClosedReason), 'error');
       return;
     }
 
@@ -255,6 +256,20 @@ export default function EventDetailPage() {
   const durationMinutes = Number(event.duration_min || 90);
   const eventTimezone = String(event.timezone || 'UTC');
   const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || eventTimezone;
+  const eventStartIso = buildEventUtcIso(event.start_date, event.start_time);
+  const eventStart = eventStartIso ? new Date(eventStartIso) : null;
+  const eventEnd = eventStart
+    ? new Date(eventStart.getTime() + Math.max(1, durationMinutes) * 60 * 1000)
+    : null;
+  const isPastEventByTime = eventEnd ? Date.now() >= eventEnd.getTime() : false;
+  const isStartedByTime = !isPastEventByTime && eventStart
+    ? Date.now() >= eventStart.getTime()
+    : false;
+  const localClosedReason = registrationOpen
+    ? (isPastEventByTime ? 'event_ended' : isStartedByTime ? 'event_started' : null)
+    : null;
+  const effectiveRegistrationOpen = registrationOpen && !localClosedReason;
+  const effectiveClosedReason = registrationOpen ? localClosedReason : registrationClosedReason;
   const userLocalTimeRange = formatEventTimeRangeLabel(
     event.start_date,
     event.start_time,
@@ -372,14 +387,16 @@ export default function EventDetailPage() {
                 <button
                   type="button"
                   onClick={handleBook}
-                  disabled={booking || alreadyRegistered || !registrationOpen}
+                  disabled={booking || alreadyRegistered || !effectiveRegistrationOpen}
                   className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#099250] px-4 text-sm font-bold text-white transition-colors hover:bg-[#087443] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {booking ? 'Processing...' : alreadyRegistered ? 'Already Registered' : 'Confirm Booking'}
                 </button>
 
-                {!registrationOpen && (
-                  <p className="mt-3 text-xs text-[#B42318]">{getClosedReasonLabel(registrationClosedReason)}</p>
+                {!effectiveRegistrationOpen && (
+                  <p className="mt-3 text-xs text-[#B42318]">
+                    {getClosedReasonLabel(effectiveClosedReason)}
+                  </p>
                 )}
 
                 {registrationLoading && (

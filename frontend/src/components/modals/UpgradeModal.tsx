@@ -154,18 +154,18 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
     const featureCards = getFeatureCards();
 
     return (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 backdrop-blur-sm">
-            <div className="relative w-full max-w-2xl mx-4 bg-white rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300">
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+            <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300 max-h-[90vh] flex flex-col">
                 {/* Close Button */}
                 <button
                     onClick={onClose}
-                    className="absolute top-4 right-4 z-10 p-2 rounded-full bg-white/80 hover:bg-white transition-colors"
+                    className="absolute top-3 right-3 z-10 p-2 rounded-full bg-white/80 hover:bg-white transition-colors"
                 >
                     <X size={20} className="text-gray-600" />
                 </button>
 
                 {/* Header Image */}
-                <div className="relative h-48 bg-gradient-to-br from-emerald-500 to-teal-600 overflow-hidden">
+                <div className="relative h-32 sm:h-40 md:h-48 bg-gradient-to-br from-emerald-500 to-teal-600 overflow-hidden">
                     <img
                         src="https://res.cloudinary.com/dinjlr7se/image/upload/v1774852687/articles/applying-more-isn-t-always-the-best-job-strategy-1774852685756.png"
                         alt="Upgrade"
@@ -180,7 +180,7 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 </div>
 
                 {/* Content */}
-                <div className="p-8">
+                <div className="p-5 sm:p-6 md:p-8 overflow-y-auto flex-1">
                     {/* Usage Stats */}
                     <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg">
                         <div className="flex items-center justify-between mb-2">
@@ -207,7 +207,7 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
                     </div>
 
                     {/* Features */}
-                    <div className="mb-8 grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="mb-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                         {featureCards.map((card, index) => {
                             const IconComponent = card.icon;
                             const colorClasses = {
@@ -229,16 +229,16 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
                     </div>
 
                     {/* Actions */}
-                    <div className="flex gap-3">
+                    <div className="flex flex-col sm:flex-row gap-3">
                         <button
                             onClick={onClose}
-                            className="flex-1 px-6 py-3 border-2 border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition-colors"
+                            className="w-full sm:flex-1 px-6 py-3 border-2 border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition-colors"
                         >
                             Go Back
                         </button>
                         <button
                             onClick={handleUpgrade}
-                            className="flex-1 px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-semibold rounded-lg hover:from-emerald-700 hover:to-teal-700 transition-all shadow-lg hover:shadow-xl"
+                            className="w-full sm:flex-1 px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-semibold rounded-lg hover:from-emerald-700 hover:to-teal-700 transition-all shadow-lg hover:shadow-xl"
                         >
                             View Plans & Upgrade
                         </button>

@@ -1,13 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-
-
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import TemplateCard from './components/TemplateCard';
 import { useTemplateRenderer } from './hooks/useTemplateRenderer';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
-import UpgradeModal from '../../../components/modals/UpgradeModal';
 
 import {
     fetchResumeTemplates,
@@ -58,17 +55,6 @@ export const TemplateSelection: React.FC = () => {
     const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
     const [filterExp, setFilterExp] = useState('All');
     const [sortType, setSortType] = useState('Trending');
-    const [errorModal, setErrorModal] = useState<{ title: string; message: string; type: 'limit' | 'error' } | null>(null);
-    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-    const [subscriptionData, setSubscriptionData] = useState<{
-        canCreate: boolean;
-        message: string | null;
-        current: number;
-        max: number;
-        planName: string;
-        usageStats?: any;
-    } | null>(null);
-    const [isCheckingSubscription, setIsCheckingSubscription] = useState(false);
 
     useEffect(() => {
         if (isOptimizerMode && (!optimizerResumeId || !optimizerJobContext)) {
@@ -211,16 +197,6 @@ export const TemplateSelection: React.FC = () => {
         selectedTemplate?.template_type
     );
 
-    // Inject padding into resume HTML so content doesn't touch the edges
-    const previewDoc = useMemo(() => {
-        if (!previewHtml) return undefined;
-        const paddingStyle = `<style>html,body{margin:0;padding:0;box-sizing:border-box;}body{padding:24px 28px !important;}</style>`;
-        if (previewHtml.includes('</head>')) {
-            return previewHtml.replace('</head>', `${paddingStyle}</head>`);
-        }
-        return paddingStyle + previewHtml;
-    }, [previewHtml]);
-
     const persistDefaultTemplate = async (templateId: number): Promise<boolean> => {
         if (!templateId || isSavingDefault) return false;
 
@@ -253,79 +229,16 @@ export const TemplateSelection: React.FC = () => {
         if (!templateId || isCreating) return;
 
         setIsCreating(true);
-        
-        // Proceed with resume creation - backend will check limits and track usage
         try {
             const token = await getToken();
             if (token) {
-                console.log('[TemplateSelection] Creating resume with template:', templateId);
                 const result = await dispatch(
                     createResume({ dto: { template_id: templateId }, token })
                 ).unwrap();
-                console.log('[TemplateSelection] Resume created successfully:', result.id);
                 navigate(`/resume-builder/editor/${result.id}`);
             }
-        } catch (err: any) {
-            console.error('[TemplateSelection] Failed to create resume:', err);
-
-            // Extract error message - err is the payload from rejectWithValue
-            const errorMessage = typeof err === 'string'
-                ? err
-                : err?.message || 'Failed to create resume. Please try again.';
-
-            // Check if it's a limit error
-            const isLimitError = errorMessage.toLowerCase().includes('limit') || 
-                                 errorMessage.toLowerCase().includes('upgrade') ||
-                                 errorMessage.toLowerCase().includes('reached');
-
-            if (isLimitError) {
-                // Fetch current usage stats for the modal
-                const token = await getToken();
-                if (token) {
-                    try {
-                        const usageResponse = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/subscriptions/usage`, {
-                            headers: {
-                                'Authorization': `Bearer ${token}`,
-                                'Content-Type': 'application/json',
-                            },
-                        });
-
-                        let usageStats = null;
-                        if (usageResponse.ok) {
-                            usageStats = await usageResponse.json();
-                        }
-
-                        setSubscriptionData({
-                            canCreate: false,
-                            message: errorMessage,
-                            current: usageStats?.resumesBuild?.current || 0,
-                            max: usageStats?.resumesBuild?.max || 1,
-                            planName: usageStats?.planName || 'free',
-                            usageStats: usageStats,
-                        });
-                        setShowUpgradeModal(true);
-                    } catch (apiError) {
-                        // Fallback if API call fails
-                        setSubscriptionData({
-                            canCreate: false,
-                            message: errorMessage,
-                            current: 0,
-                            max: 1,
-                            planName: 'free',
-                            usageStats: null,
-                        });
-                        setShowUpgradeModal(true);
-                    }
-                }
-            } else {
-                // Non-limit errors - show old error modal
-                setErrorModal({
-                    title: 'Error Creating Resume',
-                    message: errorMessage,
-                    type: 'error',
-                });
-            }
-
+        } catch (err) {
+            console.error('Failed to create resume:', err);
             setIsCreating(false);
         }
     };
@@ -333,64 +246,9 @@ export const TemplateSelection: React.FC = () => {
     const handleContinue = async () => {
         if (!selectedTemplateId) return;
 
-        // Check subscription limits BEFORE proceeding (optimizer mode only)
         if (isOptimizerMode) {
-            setIsCheckingSubscription(true);
-            try {
-                const token = await getToken();
-                if (!token) {
-                    setIsCheckingSubscription(false);
-                    return;
-                }
-
-                const response = await resumeBuilderApi.canCreateResume(token);
-                
-                // Handle new format (when limit is reached)
-                if (response.data.success === false && !response.data.allowed) {
-                    setSubscriptionData({
-                        canCreate: false,
-                        message: response.data.message || 'You have reached your plan limit.',
-                        current: response.data.usageStats?.resumes?.current || 0,
-                        max: response.data.usageStats?.resumes?.max || 1,
-                        planName: response.data.usageStats?.planName || 'free',
-                        usageStats: response.data.usageStats,
-                    });
-                    setShowUpgradeModal(true);
-                    setIsCheckingSubscription(false);
-                    return;
-                }
-                
-                // Handle legacy format (when allowed) or new format success
-                if (response.data.success && response.data.data) {
-                    const { canCreate, message, usage } = response.data.data;
-                    
-                    if (!canCreate) {
-                        // Show upgrade modal and STOP - do not proceed
-                        setSubscriptionData({
-                            canCreate: false,
-                            message: message || 'You have reached your plan limit.',
-                            current: usage?.current || 0,
-                            max: usage?.max || 1,
-                            planName: usage?.planName || 'free',
-                            usageStats: null, // Legacy format doesn't have usageStats
-                        });
-                        setShowUpgradeModal(true);
-                        setIsCheckingSubscription(false);
-                        return;
-                    }
-                }
-
-                // Only proceed if subscription check passed
-                setIsCheckingSubscription(false);
-                dispatch(setOptimizerSelectedTemplateId(selectedTemplateId));
-                navigate('/resume-builder/job-optimizer/progress');
-            } catch (error) {
-                console.error('Failed to check subscription:', error);
-                setIsCheckingSubscription(false);
-                // Continue anyway if check fails (don't block user)
-                dispatch(setOptimizerSelectedTemplateId(selectedTemplateId));
-                navigate('/resume-builder/job-optimizer/progress');
-            }
+            dispatch(setOptimizerSelectedTemplateId(selectedTemplateId));
+            navigate('/resume-builder/job-optimizer/progress');
             return;
         }
 
@@ -648,11 +506,11 @@ export const TemplateSelection: React.FC = () => {
                                     ) : (
                                         <button
                                             onClick={handleContinue}
-                                            disabled={!selectedTemplateId || isCreating || isCheckingSubscription}
-                                            className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating && !isCheckingSubscription ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
+                                            disabled={!selectedTemplateId || isCreating}
+                                            className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
                                         >
-                                            {(isCreating || isCheckingSubscription) && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
-                                            {isCheckingSubscription ? 'Checking...' : (isOptimizerMode ? 'Analyze & Tailor' : 'Next')}
+                                            {isCreating && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
+                                            {isOptimizerMode ? 'Analyze & Tailor' : 'Next'}
                                         </button>
                                     )}
                                 </div>
@@ -663,7 +521,7 @@ export const TemplateSelection: React.FC = () => {
                                 <div className="preview-container">
                                     {selectedTemplate ? (
                                         <>
-                                            <div className="mb-2 flex-shrink-0">
+                                            <div className="mb-2">
                                                 <h3 className="text-lg font-semibold text-gray-900 m-0">
                                                     {selectedTemplate.template_name}:
                                                 </h3>
@@ -676,9 +534,9 @@ export const TemplateSelection: React.FC = () => {
                                                     {selectedTemplate.description}
                                                 </p>
                                             </div>
-                                            <div className="preview-iframe-container">
+                                            <div className="preview-iframe-container shadow-[0_0_15px_rgba(0,0,0,0.1)] rounded-sm border border-gray-200">
                                                 <iframe
-                                                    srcDoc={previewDoc}
+                                                    srcDoc={previewHtml}
                                                     title="Resume Preview"
                                                     sandbox="allow-scripts"
                                                     className="preview-iframe"
@@ -726,11 +584,11 @@ export const TemplateSelection: React.FC = () => {
                             ) : (
                                 <button
                                     onClick={handleContinue}
-                                    disabled={!selectedTemplateId || isCreating || isCheckingSubscription}
-                                    className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating && !isCheckingSubscription ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
+                                    disabled={!selectedTemplateId || isCreating}
+                                    className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
                                 >
-                                    {(isCreating || isCheckingSubscription) && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
-                                    {isCheckingSubscription ? 'Checking...' : (isOptimizerMode ? 'Analyze & Tailor' : 'Continue')}
+                                    {isCreating && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
+                                    {isOptimizerMode ? 'Analyze & Tailor' : 'Continue'}
                                 </button>
                             )}
                         </div>
@@ -771,63 +629,11 @@ export const TemplateSelection: React.FC = () => {
                     </div>
                 )}
 
-                {errorModal && errorModal.type === 'error' && (
-                    <div className="fixed inset-0 z-[1250] bg-black/50 backdrop-blur-[2px] flex items-center justify-center px-4">
-                        <div className="w-full max-w-md rounded-2xl shadow-2xl border p-6 bg-red-50 border-red-200">
-                            <div className="flex items-start gap-4 mb-4">
-                                <div className="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center bg-red-200">
-                                    <svg className="w-6 h-6 text-red-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                    </svg>
-                                </div>
-                                <div className="flex-1">
-                                    <h3 className="text-lg font-bold mb-1 text-red-900">
-                                        {errorModal.title}
-                                    </h3>
-                                    <p className="text-sm leading-relaxed text-red-800">
-                                        {errorModal.message}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="flex gap-2">
-                                <button
-                                    onClick={() => setErrorModal(null)}
-                                    className="flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors bg-red-200 text-red-900 hover:bg-red-300"
-                                >
-                                    Got it
-                                </button>
-                                <button
-                                    onClick={() => {
-                                        setErrorModal(null);
-                                        navigate('/resume-builder');
-                                    }}
-                                    className="flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-colors bg-red-600 hover:bg-red-700"
-                                >
-                                    Go Back
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
                 {toast && (
                     <div className={`fixed right-6 top-6 z-[1300] rounded-lg px-4 py-3 text-sm font-semibold shadow-lg ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
                         {toast.message}
                     </div>
                 )}
-
-                {/* Upgrade Modal */}
-                <UpgradeModal
-                    isOpen={showUpgradeModal}
-                    onClose={() => setShowUpgradeModal(false)}
-                    message={subscriptionData?.message || undefined}
-                    current={subscriptionData?.current}
-                    max={subscriptionData?.max}
-                    planName={subscriptionData?.planName}
-                    featureType="resume"
-                    usageStats={subscriptionData?.usageStats}
-                />
 
                 {/* Responsive Styles */}
                 <style>{`
@@ -862,15 +668,17 @@ export const TemplateSelection: React.FC = () => {
 
             .preview-iframe-container {
                 flex: 1;
-                min-height: 0;
-                overflow-y: auto;
-                overflow-x: hidden;
+                position: relative;
+                background: #fff;
+                overflow: hidden;
             }
 
             .preview-iframe {
-                display: block;
+                position: absolute;
+                top: 0;
+                left: 0;
                 width: 100%;
-                height: 1500px;
+                height: 100%;
                 border: none;
                 background: white;
             }
@@ -915,13 +723,6 @@ export const TemplateSelection: React.FC = () => {
                     overflow: hidden;
                     display: flex;
                     flex-direction: column;
-                }
-
-                .preview-iframe-container {
-                    flex: 1;
-                    min-height: 0;
-                    overflow-y: auto;
-                    overflow-x: hidden;
                 }
             }
 

@@ -28,9 +28,10 @@ import { formatRelativeTime } from '../../../lib/dateTime';
 interface JobCardProps {
     job: any;
     onCreateAIResume?: (job: any) => void;
+    checkApplyLimit?: () => Promise<boolean>;
 }
 
-export default function JobCard({ job }: JobCardProps) {
+export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
     const toText = (value: unknown): string => {
         if (typeof value === 'string') return value.trim();
         if (Array.isArray(value)) {
@@ -365,10 +366,16 @@ export default function JobCard({ job }: JobCardProps) {
     const [showApplicationConfirmation, setShowApplicationConfirmation] = useState(false);
 
     // Apply Now button logic matching JobDetailsPage
-    const handleApply = (e: React.MouseEvent) => {
+    const handleApply = async (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
         if (!job || !job.jobLink) return;
+        if (checkApplyLimit) {
+            const allowed = await checkApplyLimit();
+            if (!allowed) {
+                return;
+            }
+        }
         window.open(job.jobLink, '_blank', 'noopener,noreferrer');
         setShowApplicationConfirmation(true);
     };
@@ -380,6 +387,13 @@ export default function JobCard({ job }: JobCardProps) {
         if (isApplying) return;
         setIsApplying(true);
         try {
+            if (checkApplyLimit) {
+                const allowed = await checkApplyLimit();
+                if (!allowed) {
+                    setShowApplicationConfirmation(false);
+                    return;
+                }
+            }
             const token = await getToken();
             if (!token) {
                 showToast('Authentication required', 'error');

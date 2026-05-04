@@ -106,6 +106,14 @@ export function getClosedReasonLabel(reason?: string | null): string {
     return 'This event is not open for registration yet.';
   }
 
+  if (normalized === 'event_started') {
+    return 'This event has already started, so booking is closed.';
+  }
+
+  if (normalized === 'event_ended') {
+    return 'This event has ended, so booking is closed.';
+  }
+
   return 'Registration currently closed.';
 }
 

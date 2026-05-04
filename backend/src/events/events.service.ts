@@ -483,6 +483,9 @@ export class EventsService {
           total_registered: row.total_registered,
           registration_end_date: row.registration_end_date,
           timezone: row.timezone,
+          start_date: row.start_date,
+          start_time: row.start_time,
+          duration_min: row.duration_min,
         } as any);
 
         const canJoin =
@@ -1371,12 +1374,100 @@ export class EventsService {
     return formatter.format(new Date());
   }
 
+  private parseEventStartUtc(startDate: unknown, startTime: unknown): Date | null {
+    const startDateText = String(startDate || '').trim();
+    const startTimeText = String(startTime || '').trim();
+
+    const parseIsoTimestamp = (value: string): Date | null => {
+      if (!value) {
+        return null;
+      }
+
+      const hasTime = /\d{2}:\d{2}/.test(value);
+      if (!hasTime) {
+        return null;
+      }
+
+      let candidate = value.includes('T') ? value : value.replace(' ', 'T');
+      const hasTimezone = /Z$|[+-]\d{2}:?\d{2}$/.test(candidate);
+      if (!hasTimezone) {
+        candidate = `${candidate}Z`;
+      }
+
+      const parsed = new Date(candidate);
+      if (Number.isNaN(parsed.getTime())) {
+        return null;
+      }
+
+      return parsed;
+    };
+
+    const parsedStartDate = parseIsoTimestamp(startDateText);
+    if (parsedStartDate) {
+      return parsedStartDate;
+    }
+
+    const parsedStartTime = parseIsoTimestamp(startTimeText);
+    if (parsedStartTime) {
+      return parsedStartTime;
+    }
+
+    const datePart = startDateText.slice(0, 10);
+    if (!/^(\d{4})-(\d{2})-(\d{2})$/.test(datePart)) {
+      return null;
+    }
+
+    let timePart = '00:00:00';
+    if (/^\d{2}:\d{2}$/.test(startTimeText)) {
+      timePart = `${startTimeText}:00`;
+    } else if (/^\d{2}:\d{2}:\d{2}$/.test(startTimeText)) {
+      timePart = startTimeText;
+    } else if (startTimeText) {
+      return null;
+    }
+
+    const iso = `${datePart}T${timePart}Z`;
+    const parsed = new Date(iso);
+    if (Number.isNaN(parsed.getTime())) {
+      return null;
+    }
+
+    return parsed;
+  }
+
+  private resolveEventEndUtc(
+    startDate: unknown,
+    startTime: unknown,
+    durationMin: unknown,
+  ): { start: Date | null; end: Date | null } {
+    const start = this.parseEventStartUtc(startDate, startTime);
+    if (!start) {
+      return { start: null, end: null };
+    }
+
+    const duration =
+      durationMin !== undefined && durationMin !== null
+        ? Number(durationMin)
+        : 60;
+
+    const normalizedDuration =
+      Number.isFinite(duration) && duration > 0 ? Math.round(duration) : 60;
+
+    return {
+      start,
+      end: new Date(start.getTime() + normalizedDuration * 60 * 1000),
+    };
+  }
+
   private computeRegistrationState(event: {
     status?: unknown;
     capacity?: unknown;
     total_registered?: unknown;
     registration_end_date?: unknown;
     timezone?: unknown;
+    start_date?: unknown;
+    start_time?: unknown;
+    duration_min?: unknown;
   }): { registrationOpen: boolean; closedReason: string | null } {
     const status = this.normalizeStatus(event.status) || EventStatus.DRAFT;
 
@@ -1396,6 +1487,20 @@ export class EventsService {
 
     if (capacity !== null && Number.isFinite(capacity) && totalRegistered >= capacity) {
       return { registrationOpen: false, closedReason: 'capacity_reached' };
+    }
+
+    const { start: eventStartUtc, end: eventEndUtc } = this.resolveEventEndUtc(
+      event.start_date,
+      event.start_time,
+      event.duration_min,
+    );
+
+    if (eventEndUtc && Date.now() >= eventEndUtc.getTime()) {
+      return { registrationOpen: false, closedReason: 'event_ended' };
+    }
+
+    if (eventStartUtc && Date.now() >= eventStartUtc.getTime()) {
+      return { registrationOpen: false, closedReason: 'event_started' };
     }
 
     const registrationEndDate = this.normalizeOptionalDate(event.registration_end_date);
@@ -1422,6 +1527,12 @@ export class EventsService {
     }
     if (reason === 'registration_deadline_passed') {
       return 'Registration deadline has passed for this event.';
+    }
+    if (reason === 'event_started') {
+      return 'This event has already started, so registration is closed.';
+    }
+    if (reason === 'event_ended') {
+      return 'This event has already ended.';
     }
 
     return 'Registration is currently not available for this event.';

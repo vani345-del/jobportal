@@ -5,6 +5,8 @@ import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import JobCard from '../../../components/job-seeker/jobs/JobCard';
 import { useNavigate } from 'react-router-dom';
 import type { RootState, AppDispatch } from '../../../store';
+import { useSubscriptionUsage } from '../../../hooks/useSubscriptionUsage';
+import UpgradeModal from '../../../components/modals/UpgradeModal';
 import {
     fetchRecentJobs,
     searchJobsWithFilters,
@@ -39,6 +41,7 @@ import {
 import FiltersForm from '../../../components/jobs/FiltersForm';
 import { normalizeLogoUrl } from '../../../lib/logoUrl';
 import { encodeId } from '../../../utils/idEncoder';
+import { useToast } from '../../../context/ToastContext';
 
 
 const CATEGORIES = [
@@ -105,6 +108,9 @@ export default function JobPage() {
     const [searchInput, setSearchInput] = useState(currentFilters.searchString || '');
     const [sortColumn, setSortColumn] = useState(currentFilters.sortColumn || 'post_date');
     const [sortOrder, setSortOrder] = useState(currentFilters.sortOrder || 'DESC');
+    const { usage, checkLimit } = useSubscriptionUsage();
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const { showToast } = useToast();
     const hasActiveFilters = Object.keys(currentFilters).length > 0;
     const isDelegatedAgentSession =
         String(profileRole || '').toLowerCase() === 'agent' && Boolean(delegatedUserId);
@@ -212,6 +218,19 @@ export default function JobPage() {
         const filters = { ...currentFilters, sortColumn, sortOrder };
         dispatch(searchJobsWithFilters({ filters, page: newPage, pageSize: pagination.limit, token: authToken }));
     }, [dispatch, currentFilters, sortColumn, sortOrder, pagination, authToken]);
+
+    const checkApplyLimit = useCallback(async () => {
+        const limitCheck = await checkLimit('apply');
+        if (!limitCheck.allowed) {
+            if (String(limitCheck.message || '').toLowerCase().includes('authentication')) {
+                showToast('Authentication required', 'error');
+                return false;
+            }
+            setShowUpgradeModal(true);
+            return false;
+        }
+        return true;
+    }, [checkLimit, showToast]);
 
     const mappedJobs: any[] = useMemo(() => {
         return (jobsState.jobs || []).map((raw: any, index: number) => {
@@ -522,7 +541,7 @@ export default function JobPage() {
                                         }}
                                         className="block hover:opacity-95 transition-opacity cursor-pointer"
                                     >
-                                        <JobCard job={job} onCreateAIResume={handleCreateAIResume} />
+                                        <JobCard job={job} onCreateAIResume={handleCreateAIResume} checkApplyLimit={checkApplyLimit} />
                                     </div>
                                 ))}
 
@@ -560,7 +579,7 @@ export default function JobPage() {
                                         }}
                                         className="block hover:opacity-95 transition-opacity cursor-pointer"
                                     >
-                                        <JobCard job={job} onCreateAIResume={handleCreateAIResume} />
+                                        <JobCard job={job} onCreateAIResume={handleCreateAIResume} checkApplyLimit={checkApplyLimit} />
                                     </div>
                                 ))}
                             </div>
@@ -616,6 +635,13 @@ export default function JobPage() {
 
                 </div>
             </div>
+            <UpgradeModal
+                isOpen={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                message="You've reached your job application limit. Upgrade to apply to more jobs and unlock premium features!"
+                featureType="apply"
+                usageStats={usage}
+            />
         </div>
     );
 }

@@ -17,6 +17,8 @@ import { normalizeLogoUrl } from '../../../lib/logoUrl';
 import { useToast } from '../../../context/ToastContext';
 import { encodeId } from '../../../utils/idEncoder';
 import { setAutoPopulatedJobDetails, setContextTrackedJobId, setEntryPointSource } from '../../../store/slices/cover-letters/wizardSlice';
+import { useSubscriptionUsage } from '../../../hooks/useSubscriptionUsage';
+import UpgradeModal from '../../modals/UpgradeModal';
 
 interface CompanyJobsTabProps {
     jobs: any[];
@@ -28,9 +30,10 @@ interface CompanyJobCardProps {
     job: any;
     companyLogo?: string;
     companyName?: string;
+    checkApplyLimit?: () => Promise<boolean>;
 }
 
-const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, companyName }) => {
+const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, companyName, checkApplyLimit }) => {
     const dispatch = useDispatch<AppDispatch>();
     const myJobs = useSelector(selectMyJobs);
     const { getToken } = useAuth();
@@ -102,9 +105,15 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
         }
     };
 
-    const handleApply = (e: React.MouseEvent) => {
+    const handleApply = async (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
+        if (checkApplyLimit) {
+            const allowed = await checkApplyLimit();
+            if (!allowed) {
+                return;
+            }
+        }
         if (jobLink) {
             window.open(jobLink, '_blank', 'noopener,noreferrer');
         }
@@ -115,6 +124,13 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
         if (isApplying) return;
         setIsApplying(true);
         try {
+            if (checkApplyLimit) {
+                const allowed = await checkApplyLimit();
+                if (!allowed) {
+                    setShowConfirmation(false);
+                    return;
+                }
+            }
             const token = await getToken();
             if (!token) { showToast('Authentication required', 'error'); return; }
             let tracked = getTrackedJob();
@@ -323,6 +339,22 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
 
 const CompanyJobsTab: React.FC<CompanyJobsTabProps> = ({ jobs, companyName, logoUrl }) => {
     const [searchQuery, setSearchQuery] = useState('');
+    const { usage, checkLimit } = useSubscriptionUsage();
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const { showToast } = useToast();
+
+    const checkApplyLimit = async () => {
+        const limitCheck = await checkLimit('apply');
+        if (!limitCheck.allowed) {
+            if (String(limitCheck.message || '').toLowerCase().includes('authentication')) {
+                showToast('Authentication required', 'error');
+                return false;
+            }
+            setShowUpgradeModal(true);
+            return false;
+        }
+        return true;
+    };
 
     const filteredJobs = jobs.filter(job =>
         (job.role || job.job_title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -347,7 +379,13 @@ const CompanyJobsTab: React.FC<CompanyJobsTabProps> = ({ jobs, companyName, logo
             <div className="space-y-4">
                 {filteredJobs.length > 0 ? (
                     filteredJobs.map((job) => (
-                        <CompanyJobCard key={job.id} job={job} companyName={companyName} companyLogo={logoUrl} />
+                        <CompanyJobCard
+                            key={job.id}
+                            job={job}
+                            companyName={companyName}
+                            companyLogo={logoUrl}
+                            checkApplyLimit={checkApplyLimit}
+                        />
                     ))
                 ) : (
                     <div className="text-center py-12 bg-white rounded-2xl border border-gray-100 border-dashed">
@@ -357,6 +395,13 @@ const CompanyJobsTab: React.FC<CompanyJobsTabProps> = ({ jobs, companyName, logo
                     </div>
                 )}
             </div>
+            <UpgradeModal
+                isOpen={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                message="You've reached your job application limit. Upgrade to apply to more jobs and unlock premium features!"
+                featureType="apply"
+                usageStats={usage}
+            />
         </div>
     );
 };
