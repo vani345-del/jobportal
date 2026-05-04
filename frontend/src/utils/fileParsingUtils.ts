@@ -65,11 +65,11 @@ export function validateFileSize(file: File): void {
  */
 export function validateFileFormat(file: File): string {
   const fileExtension = file.name.toLowerCase().slice(file.name.lastIndexOf('.'));
-  
+
   if (!VALID_EXTENSIONS.includes(fileExtension)) {
     throw new Error('Only .csv and .xlsx files are supported');
   }
-  
+
   return fileExtension;
 }
 
@@ -91,11 +91,19 @@ export function parseCSVFile(file: File): Promise<ParsedRow[]> {
       header: true,
       skipEmptyLines: true,
       transformHeader: (header: string) => header.toLowerCase().trim(),
+      transform: (value: string) => value.trim(), // Trim all cell values
       complete: (results) => {
-        const rows = results.data.map((row: any, index: number) => ({
-          row: index + 2, // +2 because row 1 is header, and we're 0-indexed
-          ...row,
-        }));
+        const rows = results.data.map((row: any, index: number) => {
+          // Trim all string values in the row
+          const trimmedRow: any = { row: index + 2 }; // +2 because row 1 is header, and we're 0-indexed
+          for (const key in row) {
+            if (row.hasOwnProperty(key)) {
+              const value = row[key];
+              trimmedRow[key] = typeof value === 'string' ? value.trim() : value;
+            }
+          }
+          return trimmedRow;
+        });
         resolve(rows as ParsedRow[]);
       },
       error: (error) => {
@@ -118,15 +126,15 @@ export async function parseExcelFile(file: File): Promise<ParsedRow[]> {
   const workbook = XLSX.read(arrayBuffer, { type: 'array' });
   const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
   const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-  
+
   if (jsonData.length === 0) {
     throw new Error('Excel file is empty');
   }
-  
+
   // Extract headers and rows
   const headers = (jsonData[0] as string[]).map(h => String(h).toLowerCase().trim());
   const dataRows = jsonData.slice(1) as any[][];
-  
+
   const parsedRows = dataRows.map((row, index) => {
     const rowObj: ParsedRow = { row: index + 2 };
     headers.forEach((header, colIndex) => {
@@ -134,7 +142,7 @@ export async function parseExcelFile(file: File): Promise<ParsedRow[]> {
     });
     return rowObj;
   });
-  
+
   return parsedRows;
 }
 
@@ -150,10 +158,10 @@ export async function parseExcelFile(file: File): Promise<ParsedRow[]> {
 export async function parseFile(file: File): Promise<ParsedRow[]> {
   // Validate file size
   validateFileSize(file);
-  
+
   // Validate and get file format
   const fileExtension = validateFileFormat(file);
-  
+
   // Parse based on format
   if (fileExtension === '.csv') {
     return parseCSVFile(file);
@@ -180,13 +188,13 @@ export function validateColumns(
   tableConfig: TableConfig
 ): { missingColumns: string[]; unknownColumns: string[] } {
   const normalizedHeaders = headers.map(h => h.toLowerCase().trim());
-  
+
   // Required columns
   const requiredColumns = ['name'];
-  
+
   // Optional columns
   const optionalColumns = ['slug', 'description'];
-  
+
   // Add parent column for child tables
   if (tableConfig.hasParent) {
     if (tableConfig.parentTable === 'degrees') {
@@ -195,24 +203,24 @@ export function validateColumns(
       requiredColumns.push('industry_name');
     }
   }
-  
+
   // Add category for skills table
   if (tableConfig.hasCategory) {
     optionalColumns.push('category');
   }
-  
+
   const allValidColumns = [...requiredColumns, ...optionalColumns];
-  
+
   // Check for missing required columns
   const missingColumns = requiredColumns.filter(
     col => !normalizedHeaders.includes(col.toLowerCase())
   );
-  
+
   // Check for unknown columns
   const unknownColumns = normalizedHeaders.filter(
     header => !allValidColumns.some(col => col.toLowerCase() === header)
   );
-  
+
   return { missingColumns, unknownColumns };
 }
 
@@ -239,7 +247,7 @@ export function validateRow(
 ): { errors: RowError[]; warnings: RowWarning[] } {
   const errors: RowError[] = [];
   const warnings: RowWarning[] = [];
-  
+
   // Validate name (required)
   if (!row.name || row.name.trim() === '') {
     errors.push({
@@ -256,10 +264,10 @@ export function validateRow(
       error: 'Name exceeds 200 characters',
     });
   }
-  
+
   // Slug validation removed - system will auto-generate slugs
   // No validation needed here
-  
+
   // Validate description (optional, max 500 chars)
   if (row.description && row.description.length > 500) {
     errors.push({
@@ -269,12 +277,12 @@ export function validateRow(
       error: 'Description exceeds 500 characters',
     });
   }
-  
+
   // Validate parent field for child tables
   if (tableConfig.hasParent) {
     const parentField = tableConfig.parentTable === 'degrees' ? 'degree_name' : 'industry_name';
     const parentValue = row[parentField];
-    
+
     if (!parentValue || parentValue.trim() === '') {
       errors.push({
         row: rowIndex,
@@ -284,7 +292,7 @@ export function validateRow(
       });
     }
   }
-  
+
   return { errors, warnings };
 }
 
@@ -304,21 +312,21 @@ export function validateRows(
   const errors: RowError[] = [];
   const warnings: RowWarning[] = [];
   const slugsInFile = new Set<string>();
-  
+
   // Validate row count
   if (rows.length > MAX_ROWS) {
     throw new Error(
       `File has ${rows.length} rows. Maximum allowed per upload is 5,000. Please split the file.`
     );
   }
-  
+
   // Validate each row
   rows.forEach((row) => {
     const validation = validateRow(row, row.row, tableConfig, slugsInFile);
     errors.push(...validation.errors);
     warnings.push(...validation.warnings);
   });
-  
+
   return { errors, warnings };
 }
 
@@ -361,17 +369,17 @@ export async function validateFileClientSide(
 ): Promise<ClientValidationResult> {
   // Parse file
   const parsedRows = await parseFile(file);
-  
+
   // Validate columns
   const headers = Object.keys(parsedRows[0] || {}).filter(key => key !== 'row');
   const { missingColumns, unknownColumns } = validateColumns(headers, tableConfig);
-  
+
   if (missingColumns.length > 0) {
     throw new Error(
       `Missing required columns: ${missingColumns.join(', ')}`
     );
   }
-  
+
   // Initialize warnings for unknown columns
   const warnings: RowWarning[] = [];
   if (unknownColumns.length > 0) {
@@ -382,11 +390,11 @@ export async function validateFileClientSide(
       warning: `Unknown columns will be ignored: ${unknownColumns.join(', ')}`,
     });
   }
-  
+
   // Validate rows
   const { errors, warnings: rowWarnings } = validateRows(parsedRows, tableConfig);
   warnings.push(...rowWarnings);
-  
+
   // Calculate summary
   const errorRowNumbers = new Set(errors.map(e => e.row));
   const summary = {
@@ -395,6 +403,6 @@ export async function validateFileClientSide(
     errorRows: errorRowNumbers.size,
     warningRows: warnings.length,
   };
-  
+
   return { errors, warnings, summary };
 }

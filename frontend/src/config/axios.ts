@@ -6,7 +6,7 @@ export const API_BASE_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUr
 // Create axios instance
 const api = axios.create({
     baseURL: API_BASE_URL,
-    timeout: 30000, // 30 seconds
+    timeout: 120000, // 120 seconds (2 minutes) for large file uploads
     withCredentials: true, // Enable cookies for CSRF protection
 });
 

@@ -435,14 +435,14 @@ export class UploadService implements OnModuleDestroy {
   }
 
   /**
-  * Server-side validation with database checks
+  * Server-side validation with database checks (OPTIMIZED for large uploads)
   *
   * Performs comprehensive server-side validation:
   * 1. Resolves parent names to IDs for child tables
   * 2. Detects duplicate names within the upload (errors)
-  * 3. Detects name duplicates in the database (errors)
+  * 3. Detects name duplicates in the database (errors) - BATCH QUERY
   * 4. Uses provided slug or auto-generates from name
-  * 5. Validates slug uniqueness (errors on duplicates)
+  * 5. Validates slug uniqueness (errors on duplicates) - BATCH QUERY
    *
    * @param table - Table name
    * @param rows - Array of parsed rows (already passed client validation)
@@ -462,40 +462,124 @@ export class UploadService implements OnModuleDestroy {
     const warnings: RowWarning[] = [];
     const validatedRows: ValidatedRow[] = [];
 
-    // Process each row
-    const acceptedNames = new Map<string, number>();
-    const acceptedSlugs = new Map<string, number>();
+    this.logger.log(`Starting server validation for ${rows.length} rows`);
+
+    // OPTIMIZATION: Collect all names and slugs first for batch queries
+    const allNames = new Set<string>();
+    const allSlugs = new Set<string>();
+    const rowDataMap = new Map<number, { name: string; slug: string; originalRow: ParsedRow }>();
+
+    // First pass: generate slugs and collect data
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const rowNumber = i + 1;
-      let hasError = false;
 
-      // Skip rows without name (should have been caught by client validation)
       if (!row.name || row.name.trim() === '') {
         continue;
       }
 
-      // 1. Resolve parent names to IDs for child tables
+      const name = row.name.trim();
+      let slug = row.slug?.toLowerCase().trim();
+      if (!slug) {
+        slug = this.generateSlug(name);
+      }
+
+      allNames.add(name.toLowerCase());
+      allSlugs.add(slug);
+      rowDataMap.set(rowNumber, { name, slug, originalRow: row });
+    }
+
+    this.logger.log(`Batch checking ${allNames.size} unique names and ${allSlugs.size} unique slugs`);
+
+    // OPTIMIZATION: Batch query for existing names
+    const repository = this.getRepository(table);
+    const existingNames = new Set<string>();
+    if (allNames.size > 0) {
+      const existingRecords = await repository
+        .createQueryBuilder('entity')
+        .select('LOWER(entity.name)', 'name')
+        .where('LOWER(entity.name) IN (:...names)', { names: Array.from(allNames) })
+        .getRawMany();
+
+      existingRecords.forEach(record => {
+        existingNames.add(record.name.toLowerCase());
+      });
+      this.logger.log(`Found ${existingNames.size} existing names in database`);
+    }
+
+    // OPTIMIZATION: Batch query for existing slugs
+    const existingSlugs = new Set<string>();
+    if (allSlugs.size > 0) {
+      const existingSlugRecords = await repository
+        .createQueryBuilder('entity')
+        .select('entity.slug', 'slug')
+        .where('entity.slug IN (:...slugs)', { slugs: Array.from(allSlugs) })
+        .getRawMany();
+
+      existingSlugRecords.forEach(record => {
+        existingSlugs.add(record.slug.toLowerCase());
+      });
+      this.logger.log(`Found ${existingSlugs.size} existing slugs in database`);
+    }
+
+    // OPTIMIZATION: Resolve all parent IDs at once for child tables
+    const parentIdMap = new Map<string, number>();
+    if (table === 'fields-of-study' || table === 'job-roles') {
+      const parentNames = new Set<string>();
+      rows.forEach(row => {
+        const parentField = table === 'fields-of-study' ? 'degree_name' : 'industry_name';
+        if (row[parentField]) {
+          parentNames.add(row[parentField].trim().toLowerCase());
+        }
+      });
+
+      if (parentNames.size > 0) {
+        const parentTable = table === 'fields-of-study' ? 'degrees' : 'industries';
+        const parentRepo = this.getRepository(parentTable as TableName);
+        const parents = await parentRepo
+          .createQueryBuilder('entity')
+          .select(['entity.id', 'entity.name'])
+          .where('LOWER(entity.name) IN (:...names)', { names: Array.from(parentNames) })
+          .getMany();
+
+        parents.forEach(parent => {
+          parentIdMap.set(parent.name.toLowerCase(), parent.id);
+        });
+        this.logger.log(`Resolved ${parentIdMap.size} parent IDs`);
+      }
+    }
+
+    // Second pass: validate each row using cached data
+    const acceptedNames = new Map<string, number>();
+    const acceptedSlugs = new Map<string, number>();
+
+    for (const [rowNumber, data] of rowDataMap.entries()) {
+      const { name, slug, originalRow } = data;
+      let hasError = false;
+
+      // 1. Resolve parent ID for child tables
       let parentId: number | null | undefined;
-      if (table === 'fields-of-study' && row.degree_name) {
-        parentId = await this.resolveParentId('degrees', row.degree_name);
-        if (parentId === null) {
+      if (table === 'fields-of-study' && originalRow.degree_name) {
+        const parentKey = originalRow.degree_name.trim().toLowerCase();
+        parentId = parentIdMap.get(parentKey);
+        if (parentId === undefined) {
           errors.push({
             row: rowNumber,
             field: 'degree_name',
-            value: row.degree_name,
-            error: `Degree '${row.degree_name}' not found in system`,
+            value: originalRow.degree_name,
+            error: `Degree '${originalRow.degree_name}' not found in system`,
           });
           hasError = true;
         }
-      } else if (table === 'job-roles' && row.industry_name) {
-        parentId = await this.resolveParentId('industries', row.industry_name);
-        if (parentId === null) {
+      } else if (table === 'job-roles' && originalRow.industry_name) {
+        const parentKey = originalRow.industry_name.trim().toLowerCase();
+        parentId = parentIdMap.get(parentKey);
+        if (parentId === undefined) {
           errors.push({
             row: rowNumber,
             field: 'industry_name',
-            value: row.industry_name,
-            error: `Industry '${row.industry_name}' not found in system`,
+            value: originalRow.industry_name,
+            error: `Industry '${originalRow.industry_name}' not found in system`,
           });
           hasError = true;
         }
@@ -505,7 +589,7 @@ export class UploadService implements OnModuleDestroy {
         continue;
       }
 
-      const normalizedName = row.name.trim().toLowerCase();
+      const normalizedName = name.toLowerCase();
 
       // 2. Detect duplicate names within the upload (error)
       const existingNameRow = acceptedNames.get(normalizedName);
@@ -513,36 +597,31 @@ export class UploadService implements OnModuleDestroy {
         errors.push({
           row: rowNumber,
           field: 'name',
-          value: row.name,
+          value: name,
           error: `Duplicate name in file (first occurrence at row ${existingNameRow})`,
         });
         continue;
       }
       acceptedNames.set(normalizedName, rowNumber);
 
-      // 3. Check for name duplicates in database (error)
-      const nameExists = await this.checkNameExists(table, row.name);
-      if (nameExists) {
-        errors.push({
+      // 3. Check for name duplicates in database (warning, not error)
+      if (existingNames.has(normalizedName)) {
+        warnings.push({
           row: rowNumber,
           field: 'name',
-          value: row.name,
-          error: 'Name already exists in system',
+          value: name,
+          warning: 'Name already exists in system - will be skipped',
         });
         continue;
       }
 
-      // 4. Use provided slug or auto-generate from name
-      let slug = row.slug?.toLowerCase().trim();
-      if (!slug) {
-        slug = this.generateSlug(row.name);
-      }
+      // 4. Slug is already generated in first pass
 
       if (!slug) {
         errors.push({
           row: rowNumber,
           field: 'slug',
-          value: row.slug || '',
+          value: originalRow.slug || '',
           error: 'Slug could not be generated from name',
         });
         continue;
@@ -561,23 +640,22 @@ export class UploadService implements OnModuleDestroy {
       }
       acceptedSlugs.set(slug, rowNumber);
 
-      // 6. Check slug uniqueness in database (error)
-      const slugUnique = await this.masterDataService.isSlugUnique(table, slug);
-      if (!slugUnique) {
-        errors.push({
+      // 6. Check slug uniqueness in database (warning, not error)
+      if (existingSlugs.has(slug)) {
+        warnings.push({
           row: rowNumber,
           field: 'slug',
           value: slug,
-          error: 'Slug already exists in system',
+          warning: 'Slug already exists in system - will be skipped',
         });
         continue;
       }
 
       const validatedRow: ValidatedRow = {
         row: rowNumber,
-        name: row.name.trim(),
+        name: name,
         slug,
-        description: table === 'skills' ? null : (row.description?.trim() || null),
+        description: table === 'skills' ? null : (originalRow.description?.trim() || null),
       };
 
       // Add parent ID for child tables
@@ -588,12 +666,14 @@ export class UploadService implements OnModuleDestroy {
       }
 
       // Add category for skills table
-      if (table === 'skills' && row.category) {
-        validatedRow.category = row.category.trim();
+      if (table === 'skills' && originalRow.category) {
+        validatedRow.category = originalRow.category.trim();
       }
 
       validatedRows.push(validatedRow);
     }
+
+    this.logger.log(`Validation complete: ${validatedRows.length} valid, ${errors.length} errors`);
 
     return { errors, warnings, validatedRows };
   }

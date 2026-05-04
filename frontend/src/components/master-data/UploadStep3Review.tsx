@@ -64,16 +64,19 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
   insertProgress,
   sessionTimeRemaining,
 }) => {
-  // Trigger server validation on mount
+  // Trigger server validation on mount (only once)
+  const validationTriggeredRef = React.useRef(false);
+
   useEffect(() => {
-    if (!serverValidation && !isValidating) {
+    if (!serverValidation && !isValidating && !validationTriggeredRef.current) {
+      validationTriggeredRef.current = true;
       onValidate();
     }
-  }, []);
+  }, []); // Empty dependency array - only run once on mount
 
   const hasErrors = serverValidation?.errorRows && serverValidation.errorRows.length > 0;
   const hasWarnings = serverValidation?.warningRows && serverValidation.warningRows.length > 0;
-  const canInsert = serverValidation && !hasErrors && !isValidating && !isInserting;
+  const canInsert = serverValidation && serverValidation.validRows > 0 && !isValidating && !isInserting;
 
   // Session expiration warning (less than 60 seconds)
   const isSessionExpiringSoon =
@@ -125,10 +128,13 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
         <div className="flex flex-col items-center justify-center py-12">
           <Loader2 className="w-12 h-12 text-[#059669] animate-spin mb-4" />
           <p className="text-sm font-medium text-gray-700">
-            Validating with server...
+            Validating {file?.name || 'file'} with server...
           </p>
           <p className="text-xs text-gray-500 mt-1">
             Checking slug uniqueness and resolving parent references
+          </p>
+          <p className="text-xs text-gray-400 mt-2">
+            This may take up to 2 minutes for large files
           </p>
         </div>
       )}
@@ -161,9 +167,23 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
                   <p className="text-2xl font-bold text-green-600">
                     {serverValidation.validRows}
                   </p>
-                  <p className="text-xs text-gray-600">Valid Rows</p>
+                  <p className="text-xs text-gray-600">New Unique Rows</p>
                 </div>
               </div>
+
+              {serverValidation.errorRows && serverValidation.errorRows.length > 0 && (
+                <div className="flex items-center gap-3">
+                  <div className="flex-shrink-0 w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center">
+                    <AlertCircle className="w-5 h-5 text-red-600" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold text-red-600">
+                      {serverValidation.errorRows.length}
+                    </p>
+                    <p className="text-xs text-gray-600">Invalid Rows</p>
+                  </div>
+                </div>
+              )}
 
               {serverValidation.warningRows && serverValidation.warningRows.length > 0 && (
                 <div className="flex items-center gap-3">
@@ -174,7 +194,7 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
                     <p className="text-2xl font-bold text-yellow-600">
                       {serverValidation.warningRows.length}
                     </p>
-                    <p className="text-xs text-gray-600">Warnings</p>
+                    <p className="text-xs text-gray-600">Duplicate Rows (Will Skip)</p>
                   </div>
                 </div>
               )}
@@ -184,28 +204,46 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
           {/* Server Errors */}
           {hasErrors && (
             <>
+              <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+                  <div className="flex-1">
+                    <h4 className="text-sm font-semibold text-red-900 mb-2">
+                      Validation Errors ({serverValidation.errorRows.length})
+                    </h4>
+                    <p className="text-sm text-red-700">
+                      Please fix the errors below before proceeding. Common issues include duplicate names,
+                      duplicate slugs, or invalid parent references.
+                    </p>
+                  </div>
+                </div>
+              </div>
               <UploadErrorTable errors={serverValidation.errorRows} />
             </>
           )}
 
           {/* Warnings */}
-          {hasWarnings && !hasErrors && (
+          {hasWarnings && (
             <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
                 <div className="flex-1">
                   <h4 className="text-sm font-semibold text-yellow-900 mb-2">
-                    Warnings ({serverValidation.warningRows.length})
+                    Warnings ({serverValidation.warningRows.length} rows will be skipped)
                   </h4>
-                  <div className="space-y-1">
-                    {serverValidation.warningRows.slice(0, 5).map((warning, index) => (
+                  <p className="text-sm text-yellow-700 mb-3">
+                    These rows already exist in the database and will be skipped during insert.
+                    Only new unique rows will be inserted.
+                  </p>
+                  <div className="space-y-1 max-h-40 overflow-y-auto">
+                    {serverValidation.warningRows.slice(0, 10).map((warning, index) => (
                       <p key={index} className="text-sm text-yellow-700">
                         Row {warning.row}: {warning.warning}
                       </p>
                     ))}
-                    {serverValidation.warningRows.length > 5 && (
+                    {serverValidation.warningRows.length > 10 && (
                       <p className="text-sm text-yellow-700 italic">
-                        ...and {serverValidation.warningRows.length - 5} more warnings
+                        ...and {serverValidation.warningRows.length - 10} more warnings
                       </p>
                     )}
                   </div>
@@ -281,7 +319,7 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
           )}
 
           {/* Success Message */}
-          {!hasErrors && (
+          {!hasErrors && serverValidation.validRows > 0 && (
             <div className="bg-green-50 border border-green-200 rounded-lg p-4">
               <div className="flex items-start gap-3">
                 <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
@@ -290,8 +328,33 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
                     Ready to Insert
                   </h4>
                   <p className="text-sm text-green-700 mt-1">
-                    All validations passed. Click "Insert" to add{' '}
-                    {serverValidation.validRows} records to the database.
+                    {hasWarnings ? (
+                      <>
+                        {serverValidation.validRows} new unique records will be inserted.
+                        {serverValidation.warningRows.length} duplicate rows will be skipped.
+                      </>
+                    ) : (
+                      <>
+                        All {serverValidation.validRows} records passed validation and will be inserted.
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* No Valid Rows Message */}
+          {!hasErrors && serverValidation.validRows === 0 && (
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="text-sm font-semibold text-yellow-900">
+                    No New Records to Insert
+                  </h4>
+                  <p className="text-sm text-yellow-700 mt-1">
+                    All rows in the file already exist in the database. No new records will be inserted.
                   </p>
                 </div>
               </div>
@@ -325,9 +388,9 @@ export const UploadStep3Review: React.FC<UploadStep3ReviewProps> = ({
           {isInserting && <Loader2 className="w-4 h-4 animate-spin" />}
           {isInserting
             ? 'Inserting...'
-            : serverValidation
-            ? `Insert ${serverValidation.validRows} Valid Rows`
-            : 'Insert'}
+            : serverValidation && serverValidation.validRows > 0
+              ? `Insert ${serverValidation.validRows} New ${serverValidation.validRows === 1 ? 'Row' : 'Rows'}`
+              : 'No Rows to Insert'}
         </button>
       </div>
     </div>
