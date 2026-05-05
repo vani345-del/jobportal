@@ -7,19 +7,21 @@ import ProfileForm from '../../components/job-seeker/profile/ProfileForm';
 import ProfileProgressBar from '../../components/job-seeker/profile/ProfileProgressBar';
 import { generateResumePdf } from '../../services/resumePdfService';
 import logo from '../../assets/CareerPanda-final-logo.png';
-import { Plus, GraduationCap, User, X, MapPin, FileText, Download, ChevronRight, Sparkles, ExternalLink, CalendarDays, Camera, Loader2 } from 'lucide-react';
+import { Plus, GraduationCap, User, X, MapPin, FileText, Download, ChevronRight, Sparkles, ExternalLink, CalendarDays, Camera, Loader2, Upload, Trash2 } from 'lucide-react';
 import { FiEdit } from "react-icons/fi";
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import { fetchUserProfile, setProfile } from '../../store/slices/profile/userSlice';
 import { fetchExperiences } from '../../store/slices/profile/experienceSlice';
 import { fetchEducations } from '../../store/slices/profile/educationSlice';
-import { fetchCertifications } from '../../store/slices/profile/certificationSlice';
+import { fetchCertifications, uploadCertificationPDF, deleteCertificationPDF } from '../../store/slices/profile/certificationSlice';
 import { fetchPublications } from '../../store/slices/profile/publicationSlice';
 import type { RootState, AppDispatch } from '../../store';
 import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
 import { useToast } from '../../context/ToastContext';
 import { formatUtcToLocal } from '../../lib/dateTime';
+import { uploadProjectPDF as uploadProjectPDFToCloudinary, uploadCertificationPDF as uploadCertificationPDFToCloudinary } from '../resources/services/cloudinaryService';
+import { uploadProjectPDF, deleteProjectPDF } from '../../store/slices/profile/projectSlice';
 
 const RAW_API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const RESUME_API = RAW_API.endsWith('/api') ? RAW_API : `${RAW_API.replace(/\/$/, '')}/api`;
@@ -558,6 +560,12 @@ export default function ProfilePage() {
     const experienceDescRefs = useRef<Record<number, HTMLParagraphElement | null>>({});
     const projectDescRefs = useRef<Record<number, HTMLParagraphElement | null>>({});
 
+    // PDF upload state management
+    const [uploadingProjectPdfId, setUploadingProjectPdfId] = useState<number | null>(null);
+    const [uploadingCertificationPdfId, setUploadingCertificationPdfId] = useState<number | null>(null);
+    const projectPdfInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
+    const certificationPdfInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
+
     const dispatch = useDispatch<AppDispatch>();
     const { profile, status, error } = useSelector((state: RootState) => state.user);
     const { experiences } = useSelector((state: RootState) => state.experiences);
@@ -1071,6 +1079,98 @@ export default function ProfilePage() {
         // Keep modal dismiss instant, then refresh data that drives social/work auth UI and completion.
         dispatch(fetchUserProfile({ token }));
         loadWorkAuthorizations(token);
+    };
+
+    // PDF Management Handlers for Projects
+    const handleProjectPdfUpload = async (projectId: number, file: File) => {
+        setUploadingProjectPdfId(projectId);
+        try {
+            const token = await getAuthToken();
+            if (!token) {
+                showToast('Authentication required', 'error');
+                return;
+            }
+
+            // Upload to Cloudinary
+            const pdfUrl = await uploadProjectPDFToCloudinary(file);
+
+            // Update backend
+            await dispatch(uploadProjectPDF({ token, id: projectId, pdfUrl })).unwrap();
+
+            showToast('PDF uploaded successfully', 'success');
+        } catch (error: any) {
+            console.error('Project PDF upload failed:', error);
+            const message = error.message || 'Failed to upload PDF. Please try again.';
+            showToast(message, 'error');
+        } finally {
+            setUploadingProjectPdfId(null);
+        }
+    };
+
+    const handleProjectPdfDelete = async (projectId: number) => {
+        const confirmed = window.confirm('Are you sure you want to delete this PDF?');
+        if (!confirmed) return;
+
+        try {
+            const token = await getAuthToken();
+            if (!token) {
+                showToast('Authentication required', 'error');
+                return;
+            }
+
+            await dispatch(deleteProjectPDF({ token, id: projectId })).unwrap();
+            showToast('PDF deleted successfully', 'success');
+        } catch (error: any) {
+            console.error('Project PDF delete failed:', error);
+            const message = error.message || 'Failed to delete PDF. Please try again.';
+            showToast(message, 'error');
+        }
+    };
+
+    // PDF Management Handlers for Certifications
+    const handleCertificationPdfUpload = async (certificationId: number, file: File) => {
+        setUploadingCertificationPdfId(certificationId);
+        try {
+            const token = await getAuthToken();
+            if (!token) {
+                showToast('Authentication required', 'error');
+                return;
+            }
+
+            // Upload to Cloudinary
+            const pdfUrl = await uploadCertificationPDFToCloudinary(file);
+
+            // Update backend
+            await dispatch(uploadCertificationPDF({ token, id: certificationId, pdfUrl })).unwrap();
+
+            showToast('PDF uploaded successfully', 'success');
+        } catch (error: any) {
+            console.error('Certification PDF upload failed:', error);
+            const message = error.message || 'Failed to upload PDF. Please try again.';
+            showToast(message, 'error');
+        } finally {
+            setUploadingCertificationPdfId(null);
+        }
+    };
+
+    const handleCertificationPdfDelete = async (certificationId: number) => {
+        const confirmed = window.confirm('Are you sure you want to delete this PDF?');
+        if (!confirmed) return;
+
+        try {
+            const token = await getAuthToken();
+            if (!token) {
+                showToast('Authentication required', 'error');
+                return;
+            }
+
+            await dispatch(deleteCertificationPDF({ token, id: certificationId })).unwrap();
+            showToast('PDF deleted successfully', 'success');
+        } catch (error: any) {
+            console.error('Certification PDF delete failed:', error);
+            const message = error.message || 'Failed to delete PDF. Please try again.';
+            showToast(message, 'error');
+        }
     };
 
     return (
@@ -1592,6 +1692,68 @@ export default function ProfilePage() {
                                                                 />
                                                             </div>
                                                         )}
+
+                                                        {/* PDF Management UI */}
+                                                        <div className="mt-4 pt-4 border-t border-gray-100">
+                                                            <div className="flex items-center gap-2 flex-wrap">
+                                                                {project.pdfUrl ? (
+                                                                    <>
+                                                                        {/* Download PDF Button */}
+                                                                        <button
+                                                                            onClick={() => window.open(project.pdfUrl, '_blank')}
+                                                                            className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors text-xs md:text-sm font-medium"
+                                                                        >
+                                                                            <Download size={14} />
+                                                                            <span>Download PDF</span>
+                                                                        </button>
+                                                                        {/* Delete PDF Button */}
+                                                                        <button
+                                                                            onClick={() => handleProjectPdfDelete(project.id)}
+                                                                            className="flex items-center gap-2 px-3 py-1.5 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors text-xs md:text-sm font-medium"
+                                                                        >
+                                                                            <Trash2 size={14} />
+                                                                            <span>Delete PDF</span>
+                                                                        </button>
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        {/* Upload PDF Button */}
+                                                                        <input
+                                                                            ref={(el) => {
+                                                                                projectPdfInputRefs.current[project.id] = el;
+                                                                            }}
+                                                                            type="file"
+                                                                            accept="application/pdf"
+                                                                            className="hidden"
+                                                                            onChange={(e) => {
+                                                                                const file = e.target.files?.[0];
+                                                                                if (file) {
+                                                                                    handleProjectPdfUpload(project.id, file);
+                                                                                }
+                                                                                e.target.value = '';
+                                                                            }}
+                                                                        />
+                                                                        <button
+                                                                            onClick={() => projectPdfInputRefs.current[project.id]?.click()}
+                                                                            disabled={uploadingProjectPdfId === project.id}
+                                                                            className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 text-emerald-600 rounded-lg hover:bg-emerald-100 transition-colors text-xs md:text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                                                                        >
+                                                                            {uploadingProjectPdfId === project.id ? (
+                                                                                <>
+                                                                                    <Loader2 size={14} className="animate-spin" />
+                                                                                    <span>Uploading...</span>
+                                                                                </>
+                                                                            ) : (
+                                                                                <>
+                                                                                    <Upload size={14} />
+                                                                                    <span>Upload PDF</span>
+                                                                                </>
+                                                                            )}
+                                                                        </button>
+                                                                    </>
+                                                                )}
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                 );
                                             })}
@@ -1665,6 +1827,68 @@ export default function ProfilePage() {
                                                                 />
                                                             </div>
                                                         )}
+
+                                                        {/* PDF Management UI */}
+                                                        <div className="mt-4 pt-4 border-t border-gray-100">
+                                                            <div className="flex items-center gap-2 flex-wrap">
+                                                                {cert.pdf_url ? (
+                                                                    <>
+                                                                        {/* Download PDF Button */}
+                                                                        <button
+                                                                            onClick={() => window.open(cert.pdf_url, '_blank')}
+                                                                            className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors text-xs md:text-sm font-medium"
+                                                                        >
+                                                                            <Download size={14} />
+                                                                            <span>Download PDF</span>
+                                                                        </button>
+                                                                        {/* Delete PDF Button */}
+                                                                        <button
+                                                                            onClick={() => handleCertificationPdfDelete(cert.id)}
+                                                                            className="flex items-center gap-2 px-3 py-1.5 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors text-xs md:text-sm font-medium"
+                                                                        >
+                                                                            <Trash2 size={14} />
+                                                                            <span>Delete PDF</span>
+                                                                        </button>
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        {/* Upload PDF Button */}
+                                                                        <input
+                                                                            ref={(el) => {
+                                                                                certificationPdfInputRefs.current[cert.id] = el;
+                                                                            }}
+                                                                            type="file"
+                                                                            accept="application/pdf"
+                                                                            className="hidden"
+                                                                            onChange={(e) => {
+                                                                                const file = e.target.files?.[0];
+                                                                                if (file) {
+                                                                                    handleCertificationPdfUpload(cert.id, file);
+                                                                                }
+                                                                                e.target.value = '';
+                                                                            }}
+                                                                        />
+                                                                        <button
+                                                                            onClick={() => certificationPdfInputRefs.current[cert.id]?.click()}
+                                                                            disabled={uploadingCertificationPdfId === cert.id}
+                                                                            className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 text-emerald-600 rounded-lg hover:bg-emerald-100 transition-colors text-xs md:text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                                                                        >
+                                                                            {uploadingCertificationPdfId === cert.id ? (
+                                                                                <>
+                                                                                    <Loader2 size={14} className="animate-spin" />
+                                                                                    <span>Uploading...</span>
+                                                                                </>
+                                                                            ) : (
+                                                                                <>
+                                                                                    <Upload size={14} />
+                                                                                    <span>Upload PDF</span>
+                                                                                </>
+                                                                            )}
+                                                                        </button>
+                                                                    </>
+                                                                )}
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                 );
                                             })}

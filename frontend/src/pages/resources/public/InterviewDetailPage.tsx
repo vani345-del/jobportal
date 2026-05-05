@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation } from 'react-router-dom';
 import { useAuth, useUser } from '@clerk/clerk-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchCurrentPlan } from '../../../store/slices/billingSlice';
@@ -83,6 +83,30 @@ function stripEditorUI(html: string): string {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
   doc.querySelectorAll('[data-media-header], [data-delete-btn]').forEach((el) => el.remove());
   doc.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
+  doc.querySelectorAll('mark').forEach((el) => {
+    const parent = el.parentNode;
+    if (!parent) return;
+    while (el.firstChild) parent.insertBefore(el.firstChild, el);
+    parent.removeChild(el);
+  });
+  doc.querySelectorAll('[style]').forEach((el) => {
+    const style = el.getAttribute('style') || '';
+    const cleaned = style
+      .split(';')
+      .map((rule) => rule.trim())
+      .filter((rule) => rule && !/^background(-color)?\s*:/i.test(rule))
+      .join('; ');
+
+    if (cleaned) el.setAttribute('style', cleaned);
+    else el.removeAttribute('style');
+  });
+  doc.querySelectorAll('span').forEach((el) => {
+    if (el.attributes.length === 0 && el.parentNode) {
+      const parent = el.parentNode;
+      while (el.firstChild) parent.insertBefore(el.firstChild, el);
+      parent.removeChild(el);
+    }
+  });
   return doc.body.innerHTML;
 }
 
@@ -610,6 +634,7 @@ function AccordionSidebar({
 export default function InterviewDetailPage() {
   const dispatch = useDispatch();
   const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
   const { getToken, isSignedIn } = useAuth();
   const { user } = useUser();
   const userFirstName = user?.firstName ?? '';
@@ -637,6 +662,7 @@ export default function InterviewDetailPage() {
 
   const contentRef = useRef<HTMLDivElement>(null);
   const mcqList: MCQItemData[] = (post as any)?.contentJson?.mcqs ?? [];
+  const viewParam = useMemo(() => new URLSearchParams(location.search).get('view'), [location.search]);
 
   const activeChapterHtml = useMemo(
     () => getSectionHtml(processedHtml, sections, activeChapterIdx),
@@ -656,6 +682,12 @@ export default function InterviewDetailPage() {
   const hasPreviewChapterRemainder = Boolean(
     previewChapterContent.remainingHtml?.replace(/<[^>]+>/g, ' ').trim(),
   );
+
+  useEffect(() => {
+    if (viewParam !== 'mcq') return;
+    if (!isFullAccess || mcqList.length === 0) return;
+    setViewMode('mcq');
+  }, [viewParam, isFullAccess, mcqList.length]);
 
   useEffect(() => {
     if (!isSignedIn) return;
@@ -697,7 +729,7 @@ export default function InterviewDetailPage() {
         setFollowersCount((res as any).followersCount ?? 0);
         const relRes = await fetchPublicInterviews({ limit: 5, page: 1 });
         setRelated((relRes.data ?? []).filter((p) => p.slug !== slug).slice(0, 4));
-        const html = res.post.contentHtml ?? '';
+        const html = stripEditorUI(res.post.contentHtml ?? '');
         const withIds = addHeadingIds(html);
         setProcessedHtml(withIds);
         setSections(parseSections(withIds));

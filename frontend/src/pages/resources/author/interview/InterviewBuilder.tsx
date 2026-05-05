@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import type { ClipboardEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
@@ -180,6 +181,36 @@ function MiniToolbar({ onExec }: { onExec: (cmd: string, val?: string) => void }
   );
 }
 
+const unwrapElement = (el: Element) => {
+  const parent = el.parentNode;
+  if (!parent) return;
+  while (el.firstChild) parent.insertBefore(el.firstChild, el);
+  parent.removeChild(el);
+};
+
+const sanitizePastedHtml = (html: string): string => {
+  if (!html || typeof DOMParser === 'undefined') return html;
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+
+  doc.querySelectorAll('mark').forEach((el) => unwrapElement(el));
+  doc.querySelectorAll('[style]').forEach((el) => {
+    const style = el.getAttribute('style') || '';
+    const cleaned = style
+      .split(';')
+      .map((rule) => rule.trim())
+      .filter((rule) => rule && !/^background(-color)?\s*:/i.test(rule))
+      .join('; ');
+
+    if (cleaned) el.setAttribute('style', cleaned);
+    else el.removeAttribute('style');
+  });
+  doc.querySelectorAll('span').forEach((el) => {
+    if (el.attributes.length === 0) unwrapElement(el);
+  });
+
+  return doc.body.innerHTML;
+};
+
 // ══════════════════════════════════════════════════════════════════════════
 //  BLOCK EDITORS
 // ══════════════════════════════════════════════════════════════════════════
@@ -189,6 +220,27 @@ function TextBlockEditor({ block, onChange, onDelete }: {
   const ref = useRef<HTMLDivElement>(null);
   const initializedRef = useRef(false);
   const exec = (cmd: string, val?: string) => { ref.current?.focus(); document.execCommand(cmd, false, val); };
+  const handlePaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    const html = e.clipboardData?.getData('text/html');
+    const text = e.clipboardData?.getData('text/plain');
+    if (!html && !text) return;
+
+    e.preventDefault();
+    if (html) {
+      const cleaned = sanitizePastedHtml(html);
+      document.execCommand('insertHTML', false, cleaned);
+    } else if (text) {
+      const inserted = document.execCommand('insertText', false, text);
+      if (!inserted) {
+        const escaped = escapeHtml(text).replace(/\r?\n/g, '<br />');
+        document.execCommand('insertHTML', false, escaped);
+      }
+    }
+
+    requestAnimationFrame(() => {
+      onChange({ ...block, html: ref.current?.innerHTML ?? '' });
+    });
+  };
 
   // Set initial HTML only once on mount
   useEffect(() => {
@@ -214,6 +266,7 @@ function TextBlockEditor({ block, onChange, onDelete }: {
           empty:before:content-[attr(data-placeholder)] empty:before:text-gray-300 empty:before:pointer-events-none
           [&_strong]:font-bold [&_em]:italic [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-panda-green [&_a]:underline"
         onInput={() => onChange({ ...block, html: ref.current?.innerHTML ?? '' })}
+        onPaste={handlePaste}
       />
     </div>
   );

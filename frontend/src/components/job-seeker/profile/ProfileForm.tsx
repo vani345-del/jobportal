@@ -657,7 +657,7 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                 // Validate required fields
                 const typeValue = formData.type?.trim() || '';
                 const titleValue = formData.title?.trim() || '';
-                
+
                 if (!typeValue) {
                     showToast('Publication type is required');
                     setIsSubmitting(false);
@@ -685,7 +685,7 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                 const filteredData = Object.fromEntries(
                     Object.entries(publicationData).filter(([_, v]) => v !== undefined && v !== '')
                 );
-                
+
                 console.log('Publication submission data:', filteredData);
 
                 const { createPublication, updatePublication } = await import('../../../store/slices/profile/publicationSlice');
@@ -1553,6 +1553,22 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                 )}
                         </div>
 
+                        {/* PDF Upload */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Project PDF Document</label>
+                            <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-sm font-medium mb-2">Upload a PDF document for this project (Max 10MB)</p>
+                            <input
+                                name="pdf_url"
+                                type="text"
+                                value={formData.pdf_url || formData.pdfUrl || ''}
+                                onChange={handleChange}
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                placeholder="PDF URL (will be added after project creation)"
+                                disabled
+                            />
+                            <p className="text-[#64748B] text-[10px] md:text-xs mt-1 italic">Note: PDF can be uploaded after creating the project</p>
+                        </div>
+
                         <SubmitButton />
                     </div>
                 );
@@ -1682,6 +1698,22 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                     </button>
                                 </div>
                             )}
+                        </div>
+
+                        {/* PDF Upload */}
+                        <div>
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Certification PDF Document</label>
+                            <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-sm font-medium mb-2">Upload a PDF document for this certification (Max 10MB)</p>
+                            <input
+                                name="pdf_url"
+                                type="text"
+                                value={formData.pdf_url || ''}
+                                onChange={handleChange}
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                placeholder="PDF URL (will be added after certification creation)"
+                                disabled
+                            />
+                            <p className="text-[#64748B] text-[10px] md:text-xs mt-1 italic">Note: PDF can be uploaded after creating the certification</p>
                         </div>
 
                         <SubmitButton />
@@ -2189,30 +2221,30 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                 ) : (
                                     workAuthorizationTypes.length > 0 ? (
                                         <div className="border border-gray-200 rounded-lg md:rounded-xl p-3 md:p-4 2xl:p-5 bg-white max-h-52 overflow-y-auto space-y-2">
-                                        {workAuthorizationTypes.map((authType: any) => {
-                                            const authTypeId = Number(authType.id);
-                                            const checked = selectedWaTypeIds.includes(authTypeId);
+                                            {workAuthorizationTypes.map((authType: any) => {
+                                                const authTypeId = Number(authType.id);
+                                                const checked = selectedWaTypeIds.includes(authTypeId);
 
-                                            return (
-                                                <label key={authTypeId} className="flex items-center gap-2 text-xs md:text-sm 2xl:text-base text-gray-800 cursor-pointer">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={checked}
-                                                        onChange={(e) => {
-                                                            setSelectedWaTypeIds((prev) => {
-                                                                if (e.target.checked) {
-                                                                    if (prev.includes(authTypeId)) return prev;
-                                                                    return [...prev, authTypeId];
-                                                                }
-                                                                return prev.filter((id) => id !== authTypeId);
-                                                            });
-                                                        }}
-                                                        className="w-4 h-4 rounded border-gray-300"
-                                                    />
-                                                    <span>{authType.name}</span>
-                                                </label>
-                                            );
-                                        })}
+                                                return (
+                                                    <label key={authTypeId} className="flex items-center gap-2 text-xs md:text-sm 2xl:text-base text-gray-800 cursor-pointer">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={checked}
+                                                            onChange={(e) => {
+                                                                setSelectedWaTypeIds((prev) => {
+                                                                    if (e.target.checked) {
+                                                                        if (prev.includes(authTypeId)) return prev;
+                                                                        return [...prev, authTypeId];
+                                                                    }
+                                                                    return prev.filter((id) => id !== authTypeId);
+                                                                });
+                                                            }}
+                                                            className="w-4 h-4 rounded border-gray-300"
+                                                        />
+                                                        <span>{authType.name}</span>
+                                                    </label>
+                                                );
+                                            })}
                                         </div>
                                     ) : (
                                         <div className="w-full border border-gray-200 rounded-lg md:rounded-xl py-3 px-3 text-xs md:text-sm 2xl:text-base text-amber-700 bg-amber-50">

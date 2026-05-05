@@ -37,14 +37,45 @@ export const JobOptimizerSuccess: React.FC = () => {
     const [lastFailedAction, setLastFailedAction] = useState<'pdf' | 'docx' | null>(null);
 
     // Detect if an error is a download limit error
-    const isDownloadLimitError = (error: any): boolean => {
-        const msg: string = error?.response?.data?.message || error?.message || '';
+    const isDownloadLimitMessage = (message: string): boolean => {
+        const msg = (message || '').toLowerCase();
         return (
-            msg.toLowerCase().includes('download limit') ||
-            msg.toLowerCase().includes('used all your resume downloads') ||
-            msg.toLowerCase().includes('upgrade your plan') ||
-            error?.response?.status === 400 && msg.toLowerCase().includes('download')
+            msg.includes('download limit') ||
+            msg.includes('resume downloads') ||
+            msg.includes('used all your resume downloads') ||
+            msg.includes('job-tailored resume') ||
+            msg.includes('job tailored resume') ||
+            msg.includes('upgrade your plan') ||
+            msg.includes('purchase an add-on') ||
+            msg.includes('purchase an addon')
         );
+    };
+
+    const extractDownloadErrorMessage = async (error: any): Promise<string> => {
+        const responseData = error?.response?.data;
+
+        if (responseData instanceof Blob) {
+            try {
+                const text = await responseData.text();
+                if (text) {
+                    try {
+                        const parsed = JSON.parse(text);
+                        if (typeof parsed?.message === 'string') return parsed.message;
+                        if (Array.isArray(parsed?.message)) return parsed.message.join(', ');
+                    } catch {
+                        return text;
+                    }
+                }
+            } catch {
+                // Fall through to other handlers.
+            }
+        }
+
+        if (typeof responseData?.message === 'string') return responseData.message;
+        if (Array.isArray(responseData?.message)) return responseData.message.join(', ');
+        if (typeof responseData === 'string') return responseData;
+        if (typeof error?.message === 'string') return error.message;
+        return '';
     };
 
     useEffect(() => {
@@ -94,10 +125,11 @@ export const JobOptimizerSuccess: React.FC = () => {
             document.body.removeChild(link);
             window.URL.revokeObjectURL(url);
         } catch (error: any) {
-            if (isDownloadLimitError(error)) {
+            const errorMessage = await extractDownloadErrorMessage(error);
+            if (isDownloadLimitMessage(errorMessage)) {
                 setShowLimitModal(true);
             } else {
-                setDownloadError(error.message || 'Failed to generate PDF. Please try again.');
+                setDownloadError(errorMessage || 'Failed to generate PDF. Please try again.');
                 setLastFailedAction('pdf');
                 setShowErrorModal(true);
             }
@@ -126,10 +158,11 @@ export const JobOptimizerSuccess: React.FC = () => {
             document.body.removeChild(link);
             window.URL.revokeObjectURL(url);
         } catch (error: any) {
-            if (isDownloadLimitError(error)) {
+            const errorMessage = await extractDownloadErrorMessage(error);
+            if (isDownloadLimitMessage(errorMessage)) {
                 setShowLimitModal(true);
             } else {
-                setDownloadError(error.message || 'Failed to generate Word document. Please try again.');
+                setDownloadError(errorMessage || 'Failed to generate Word document. Please try again.');
                 setLastFailedAction('docx');
                 setShowErrorModal(true);
             }

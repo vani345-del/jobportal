@@ -4,7 +4,7 @@ import { fetchPublicInterviews } from '../services/resourceService';
 import type { Post } from '../services/resourceService';
 import {
   Code2, Building2, Eye, Heart, Clock,
-  TrendingUp, FileText, Hash, ChevronRight, Home,
+  TrendingUp, Hash, ChevronRight, Home,
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 
@@ -41,6 +41,12 @@ const MNCS = [
   { name: 'Sevenone', logo: 'https://res.cloudinary.com/dinjlr7se/image/upload/v1772792825/Vector_2_zru83m.png' },
 ];
 
+const COMPANY_GROUPS = [
+  { id: 'faang-companies', label: 'FAANG Companies', companies: FAANG },
+  { id: 'top-startups', label: 'Top Startups', companies: STARTUPS },
+  { id: 'top-mncs', label: 'Top MNCs', companies: MNCS },
+];
+
 const CARD_ACCENTS = [
   { from: '#FFF7ED', to: '#FEF3C7', icon: '#D97706' },
   { from: '#EFF6FF', to: '#EDE9FE', icon: '#6366F1' },
@@ -52,7 +58,22 @@ const CARD_ACCENTS = [
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────
 
-function Sidebar() {
+function Sidebar({ companyGroups, showMcq }: { companyGroups: { id: string; label: string }[]; showMcq: boolean }) {
+  const navItems = [
+    {
+      id: 'popular-guides',
+      label: 'Popular Guides',
+      icon: TrendingUp,
+    },
+    {
+      id: 'top-companies',
+      label: 'Companies',
+      icon: Building2,
+      children: companyGroups,
+    },
+    ...(showMcq ? [{ id: 'mcq', label: 'MCQ', icon: Hash }] : []),
+  ];
+
   return (
     <aside className="w-56 shrink-0 hidden lg:block">
       <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 sticky top-6">
@@ -61,36 +82,46 @@ function Sidebar() {
           Interview Preparation
         </h2>
         <nav className="space-y-0.5">
-          <a
-            href="#popular-guides"
-            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-panda-green bg-emerald-50 transition"
-          >
-            <TrendingUp size={15} /> Popular Guides
-          </a>
+          {navItems.map((item, idx) => {
+            const Icon = item.icon;
+            if (item.children) {
+              return (
+                <div key={item.id} className={idx === 0 ? '' : 'pt-1'}>
+                  <a
+                    href={`#${item.id}`}
+                    className="flex items-center gap-2.5 px-3 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50 rounded-xl transition"
+                  >
+                    <Icon size={15} /> {item.label}
+                  </a>
+                  <div className="ml-5 mt-0.5 space-y-0.5">
+                    {item.children.map((child) => (
+                      <a
+                        key={child.id}
+                        href={`#${child.id}`}
+                        className="flex items-center gap-1.5 px-2 py-2 rounded-lg text-xs font-medium text-gray-500 hover:text-panda-green hover:bg-emerald-50 transition"
+                      >
+                        <ChevronRight size={11} /> {child.label}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              );
+            }
 
-          <div className="pt-1">
-            <span className="flex items-center gap-2.5 px-3 py-2 text-sm font-semibold text-gray-600">
-              <Building2 size={15} /> Companies
-            </span>
-            <div className="ml-5 mt-0.5 space-y-0.5">
-              {['FAANG Companies', 'Top Startups', 'Top MNCs'].map((label) => (
-                <a
-                  key={label}
-                  href={`#${label.toLowerCase().replace(/\s+/g, '-')}`}
-                  className="flex items-center gap-1.5 px-2 py-2 rounded-lg text-xs font-medium text-gray-500 hover:text-panda-green hover:bg-emerald-50 transition"
-                >
-                  <ChevronRight size={11} /> {label}
-                </a>
-              ))}
-            </div>
-          </div>
-
-          <a href="#cheatcodes" className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition">
-            <FileText size={15} /> Cheat codes
-          </a>
-          <a href="#mcq" className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition">
-            <Hash size={15} /> MCQ
-          </a>
+            return (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold transition ${
+                  item.id === 'popular-guides'
+                    ? 'text-panda-green bg-emerald-50'
+                    : 'text-gray-600 hover:bg-gray-50'
+                }`}
+              >
+                <Icon size={15} /> {item.label}
+              </a>
+            );
+          })}
         </nav>
       </div>
     </aside>
@@ -99,7 +130,17 @@ function Sidebar() {
 
 // ─── Guide Card (dynamic) ─────────────────────────────────────────────────
 
-function GuideCard({ post, index }: { post: Post; index: number }) {
+function GuideCard({
+  post,
+  index,
+  linkTo,
+  ctaLabel,
+}: {
+  post: Post;
+  index: number;
+  linkTo?: string;
+  ctaLabel?: string;
+}) {
   const accent = CARD_ACCENTS[index % CARD_ACCENTS.length];
   const topic = post.postTerms?.[0]?.term?.name ?? 'Interview Questions';
   const bullets = [
@@ -107,9 +148,11 @@ function GuideCard({ post, index }: { post: Post; index: number }) {
     'Self practice with MCQs',
     'Practice coding problems from top companies',
   ];
+  const target = linkTo ?? `/resources/interviews/${post.slug}`;
+  const ctaText = ctaLabel ?? 'View details';
 
   return (
-    <Link to={`/resources/interviews/${post.slug}`} className="block group h-full">
+    <Link to={target} className="block group h-full">
       <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-lg transition-all duration-300 h-full flex flex-col">
         {/* Coloured header */}
         <div
@@ -149,7 +192,7 @@ function GuideCard({ post, index }: { post: Post; index: number }) {
               <span className="flex items-center gap-0.5"><Clock size={11} /> {post.readTimeMinutes ?? 5}m</span>
             </div>
             <span className="inline-flex items-center gap-1 text-xs font-bold text-white bg-panda-green px-3 py-2 rounded-xl group-hover:bg-emerald-700 transition">
-              View details
+              {ctaText}
             </span>
           </div>
         </div>
@@ -227,7 +270,7 @@ export default function InterviewListPage() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex gap-7 items-start">
 
         {/* Left Sidebar */}
-        <Sidebar />
+        <Sidebar companyGroups={COMPANY_GROUPS} showMcq={guides.length > 0} />
 
         {/* Main Content */}
         <main className="flex-1 min-w-0 space-y-8">
@@ -278,32 +321,54 @@ export default function InterviewListPage() {
             </p>
 
             {/* FAANG */}
-            <div id="faang-companies" className="mb-8">
-              <p className="text-xs font-black text-gray-400 uppercase tracking-wider mb-4">FAANG Companies</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {FAANG.map((c) => <CompanyCard key={c.name} name={c.name} logo={c.logo} />)}
+            {COMPANY_GROUPS.map((group, idx) => (
+              <div key={group.id} id={group.id} className={idx < COMPANY_GROUPS.length - 1 ? 'mb-8' : ''}>
+                <p className="text-xs font-black text-gray-400 uppercase tracking-wider mb-4">{group.label}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {group.companies.map((c) => <CompanyCard key={c.name} name={c.name} logo={c.logo} />)}
+                </div>
+                {idx < COMPANY_GROUPS.length - 1 && <div className="border-t border-gray-100 my-6" />}
               </div>
-            </div>
+            ))}
+          </section>
 
-            <div className="border-t border-gray-100 my-6" />
-
-            {/* Top Startups */}
-            <div id="top-startups" className="mb-8">
-              <p className="text-xs font-black text-gray-400 uppercase tracking-wider mb-4">Top Level Startup</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {STARTUPS.map((c) => <CompanyCard key={c.name} name={c.name} logo={c.logo} />)}
+          {/* ── MCQ Practice ── */}
+          <section id="mcq" className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+            <div className="flex items-center gap-3 mb-1">
+              <div className="w-10 h-10 rounded-xl bg-rose-500 flex items-center justify-center shrink-0">
+                <Hash size={18} className="text-white" />
               </div>
+              <h2 className="text-xl font-black text-gray-900">MCQ Practice</h2>
             </div>
+            <p className="text-sm text-gray-400 mb-7 ml-14 leading-relaxed">
+              Jump into quick quizzes for each guide and test your interview readiness.
+            </p>
 
-            <div className="border-t border-gray-100 my-6" />
-
-            {/* Top MNCs */}
-            <div id="top-mncs">
-              <p className="text-xs font-black text-gray-400 uppercase tracking-wider mb-4">Top MNC</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {MNCS.map((c) => <CompanyCard key={c.name} name={c.name} logo={c.logo} />)}
+            {loading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="bg-white rounded-2xl h-60 animate-pulse border border-gray-100" />
+                ))}
               </div>
-            </div>
+            ) : guides.length === 0 ? (
+              <div className="bg-white rounded-2xl py-14 text-center border border-gray-100 shadow-sm">
+                <Hash size={28} className="text-gray-200 mx-auto mb-3" />
+                <p className="font-black text-gray-500 text-sm">No MCQ guides yet</p>
+                <p className="text-gray-400 text-xs mt-1">Check back soon!</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {guides.map((g, i) => (
+                  <GuideCard
+                    key={g.id}
+                    post={g}
+                    index={i}
+                    linkTo={`/resources/interviews/${g.slug}?view=mcq`}
+                    ctaLabel="Start MCQ"
+                  />
+                ))}
+              </div>
+            )}
           </section>
 
         </main>
