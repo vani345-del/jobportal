@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { sampleResumesData } from './sample-resumes-data';
 
 /**
  * Fills template HTML with sample data for preview
