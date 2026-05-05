@@ -441,17 +441,6 @@ export class ProfileController {
         }
     }
 
-    @Delete('projects/:id/pdf')
-    async deleteProjectPdf(@Req() req: any, @Param('id') id: string) {
-        const clerkId = req.user.sub;
-        const user = await this.usersService.findByClerkId(clerkId);
-        if (!user) throw new Error('User not found');
-        const resume = await this.getResumeForUser(user.id);
-
-        await this.projectService.deletePdf(+id, resume.id);
-        return { message: 'PDF deleted successfully' };
-    }
-
     // ===== PUBLICATION ENDPOINTS =====
 
     @Post('publications')
