@@ -46,6 +46,7 @@ export const useSubscriptionUsage = () => {
             }
 
             const data = await response.json();
+            console.log('[useSubscriptionUsage] Fetched usage stats:', data);
             setUsage(data);
             setError(null);
         } catch (err) {
@@ -78,9 +79,9 @@ export const useSubscriptionUsage = () => {
             return await response.json();
         } catch (err) {
             console.error('Error checking subscription limit:', err);
-            return { 
-                allowed: false, 
-                message: err instanceof Error ? err.message : 'Failed to check subscription limit' 
+            return {
+                allowed: false,
+                message: err instanceof Error ? err.message : 'Failed to check subscription limit'
             };
         }
     };
@@ -91,6 +92,7 @@ export const useSubscriptionUsage = () => {
 
     return {
         usage,
+        usageStats: usage,
         loading,
         error,
         refetch: fetchUsage,

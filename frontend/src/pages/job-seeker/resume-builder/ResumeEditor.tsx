@@ -6,6 +6,8 @@ import type { RootState, AppDispatch } from '../../../store';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 
 import { SuccessToast } from '../my-jobs/components/SuccessToast';
+import UpgradeModal from '../../../components/modals/UpgradeModal';
+import { useSubscriptionUsage } from '../../../hooks/useSubscriptionUsage';
 import {
     loadResume,
     restoreVersion,
@@ -117,9 +119,13 @@ const buildDefaultResumeName = (
     const safeRole = normalizeDefaultNameSegment(role);
     const safeCompany = normalizeDefaultNameSegment(company);
 
-    const raw = hasJobId
-        ? [safeRole || 'Role', safeCompany || 'Company'].join('_')
-        : (safeRole || 'Role');
+    // Format: "Role with Company" or just "Role" if no company
+    let raw: string;
+    if (hasJobId && safeCompany) {
+        raw = `${safeRole || 'Role'} with ${safeCompany}`;
+    } else {
+        raw = safeRole || 'Role';
+    }
 
     return raw.slice(0, MAX_DOCUMENT_NAME_LENGTH);
 };
@@ -163,12 +169,9 @@ const buildResumeDownloadBaseName = (content: ResumeContent, company?: string | 
         'User'
     );
     const role = normalizeDownloadSegment(content.personal_info?.headline, 'Role');
-    const companySegment = normalizeDownloadSegment(company || getPrimaryCompanyFromContent(content));
 
+    // Format: "FullName_Resume_Role" (no company name)
     const parts = [fullName, 'Resume', role];
-    if (companySegment) {
-        parts.push(companySegment);
-    }
 
     return parts.join('_');
 };
@@ -234,6 +237,7 @@ export const ResumeEditor: React.FC = () => {
     const [showSaveVersionModal, setShowSaveVersionModal] = useState(false);
     const [showLoadExampleModal, setShowLoadExampleModal] = useState(false);
     const [showVersionHistoryPanel, setShowVersionHistoryPanel] = useState(false);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const [showMobileMenu, setShowMobileMenu] = useState(false);
     const [isPreparingDownload, setIsPreparingDownload] = useState<'pdf' | 'docx' | null>(null);
     const [isSavingCompletedManual, setIsSavingCompletedManual] = useState(false);
@@ -281,6 +285,7 @@ export const ResumeEditor: React.FC = () => {
     const { triggerSave, saveStatus } = useAutoSave({ debounceMs: 2000, enabled: !isLoading });
     const { canUndo, canRedo, undo, redo, pushState, currentContent: historyContent } = useEditHistory(initialContent);
     const { percentage } = useCompletenessCalculator(content);
+    const { usageStats, refetch: refetchUsage } = useSubscriptionUsage();
 
     // Refs to access latest values inside the unmount cleanup
     const triggerSaveRef = useRef(triggerSave);
@@ -843,8 +848,15 @@ export const ResumeEditor: React.FC = () => {
 
             await resumeBuilderApi.updateResumeStatus(resumeId, 'completed', token);
             showToast(`${format.toUpperCase()} downloaded successfully`, 'success');
-        } catch {
-            showToast('Download failed. Please try again.', 'error');
+        } catch (error: any) {
+            // Check if it's a limit reached error (400 status)
+            if (error?.response?.status === 400) {
+                // Refetch usage stats and show upgrade modal
+                await refetchUsage();
+                setShowUpgradeModal(true);
+            } else {
+                showToast('Download failed. Please try again.', 'error');
+            }
         } finally {
             setIsPreparingDownload(null);
         }
@@ -899,7 +911,7 @@ export const ResumeEditor: React.FC = () => {
             }}>
                 <div style={{ maxWidth: '1920px', margin: '0 auto' }}>
                     {/* Top row: Back + Title + Finish Now */}
-                    <div className="header-controls" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                    <div className="header-controls" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: '8px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 auto' }}>
                             <button
                                 onClick={handleBack}
@@ -1182,9 +1194,11 @@ export const ResumeEditor: React.FC = () => {
                                         cursor: isDownloadActionBusy ? 'not-allowed' : 'pointer',
                                         display: 'flex',
                                         alignItems: 'center',
+                                        justifyContent: 'center',
                                         gap: '6px',
                                         transition: 'background 0.15s',
                                         whiteSpace: 'nowrap',
+                                        minWidth: '165px',
                                     }}
                                     onMouseEnter={(e) => {
                                         if (!isDownloadActionBusy) {
@@ -1448,6 +1462,15 @@ export const ResumeEditor: React.FC = () => {
                 onError={() => showToast('Failed to restore version. Please try again.', 'error')}
                 onRefreshPreview={handleRefreshPreview}
             />
+
+            {/* Upgrade Modal */}
+            {showUpgradeModal && (
+                <UpgradeModal
+                    isOpen={showUpgradeModal}
+                    onClose={() => setShowUpgradeModal(false)}
+                    usageStats={usageStats}
+                />
+            )}
 
             {/* Responsive Styles */}
             <style>
