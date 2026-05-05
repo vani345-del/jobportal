@@ -400,7 +400,14 @@ export class DownloadService {
                 line-height: 1.4 !important;
             }
             
-            /* Page break rules */
+            /* Page break rules - LESS AGGRESSIVE for better flow */
+            /* Allow sections to flow naturally, only break when necessary */
+            section, [data-section] {
+                break-inside: auto;
+                page-break-inside: auto;
+            }
+            
+            /* Keep individual items together */
             .experience-item, .education-item, .project-item,
             .certification-item, .publication-item, .skill-category-group {
                 break-inside: avoid; 
@@ -409,7 +416,7 @@ export class DownloadService {
             
             /* Headings should stay with content */
             h1, h2, h3, h4 { 
-                break-after: avoid-page; 
+                break-after: avoid; 
                 page-break-after: avoid; 
                 orphans: 3;
                 widows: 3;
@@ -417,7 +424,7 @@ export class DownloadService {
             
             /* Keep heading with next element */
             h2 + *, h3 + * { 
-                break-before: avoid-page; 
+                break-before: avoid; 
                 page-break-before: avoid; 
             }
             
@@ -428,7 +435,7 @@ export class DownloadService {
             }
             
             li { 
-                break-inside: avoid-page; 
+                break-inside: avoid; 
                 page-break-inside: avoid; 
                 orphans: 2; 
                 widows: 2; 
@@ -446,20 +453,22 @@ export class DownloadService {
                     padding: 0 !important; 
                 }
                 
-                /* Remove any top margin/padding when element is at page start */
-                section, [data-section], .experience-item, .education-item, 
-                .project-item, .certification-item, .publication-item {
+                /* Allow natural flow */
+                section, [data-section] {
                     page-break-after: auto;
+                    break-after: auto;
                 }
                 
+                /* Keep items together */
                 .experience-item, .education-item, .project-item,
                 .certification-item, .publication-item, .skill-category-group {
-                    break-inside: avoid-page; 
+                    break-inside: avoid; 
                     page-break-inside: avoid;
                 }
                 
+                /* Keep headings with content */
                 h1, h2, h3, h4 { 
-                    break-after: avoid-page; 
+                    break-after: avoid; 
                     page-break-after: avoid; 
                 }
             }
@@ -642,129 +651,9 @@ export class DownloadService {
 
             await new Promise(resolve => setTimeout(resolve, 500));
 
-            const printablePageHeightPx = 1123 - (Math.round((10 / 25.4) * 96) * 2);
-            await page.evaluate((pageHeightPx: number) => {
-                const itemSelector = [
-                    '[data-resume-item]',
-                    '.experience-item',
-                    '.education-item',
-                    '.project-item',
-                    '.certification-item',
-                    '.publication-item',
-                    '.skill-category-group',
-                ].join(', ');
-                const sectionLikeSelector = 'section, [data-section], [data-resume-section], .resume-section';
-
-                const getTop = (el: Element): number => el.getBoundingClientRect().top + window.scrollY;
-                const getBottom = (el: Element): number => el.getBoundingClientRect().bottom + window.scrollY;
-                const getHeight = (el: Element): number => el.getBoundingClientRect().height;
-
-                const getContentRoot = (): HTMLElement => {
-                    const body = document.body;
-                    if (!body) return document.documentElement as HTMLElement;
-                    if (body.children.length === 1) {
-                        const soleChild = body.firstElementChild as HTMLElement | null;
-                        if (soleChild && soleChild.children.length > 1) {
-                            return soleChild;
-                        }
-                    }
-                    return body as HTMLElement;
-                };
-
-                const contentRoot = getContentRoot();
-                const rootStyles = window.getComputedStyle(contentRoot);
-                const rootPaddingTop = parseFloat(rootStyles.paddingTop || '0') || 0;
-                const pageOffsetPx = getTop(contentRoot) + rootPaddingTop;
-
-                const normalizeToPage = (value: number): number => {
-                    const normalized = value - pageOffsetPx;
-                    const mod = normalized % pageHeightPx;
-                    return mod < 0 ? mod + pageHeightPx : mod;
-                };
-
-                const findSectionLikeBlocks = (): Element[] => {
-                    const sections = Array.from(document.querySelectorAll(sectionLikeSelector));
-                    if (sections.length > 0) return sections;
-                    const body = document.body;
-                    if (!body || body.children.length !== 1) return [];
-                    const wrapper = body.firstElementChild as HTMLElement | null;
-                    if (!wrapper || wrapper.children.length <= 1) return [];
-                    return Array.from(wrapper.children).filter((child) => {
-                        const hasHeading = Array.from(child.children).some((node) => /^H[1-4]$/.test(node.tagName));
-                        const hasItems = Boolean(child.querySelector(itemSelector));
-                        return hasHeading || hasItems;
-                    });
-                };
-
-                const sections = findSectionLikeBlocks();
-
-                sections.forEach((section) => {
-                    const heading = section.querySelector('h1, h2, h3, h4');
-                    const sectionItems = Array.from(section.querySelectorAll(itemSelector)).filter((item) => {
-                        const nearestSectionLike = item.closest(sectionLikeSelector);
-                        return nearestSectionLike ? nearestSectionLike === section : true;
-                    });
-
-                    if (heading) {
-                        const headingTop = getTop(heading);
-                        const headingHeight = getHeight(heading);
-                        const yInPage = normalizeToPage(headingTop);
-
-                        // If section has items, check if heading + first item fit together
-                        if (sectionItems.length > 0) {
-                            const firstItem = sectionItems[0];
-                            const firstItemHeight = getHeight(firstItem);
-                            const combinedHeight = Math.max(
-                                getBottom(firstItem) - headingTop,
-                                headingHeight + firstItemHeight
-                            ) + 8;
-                            const remaining = pageHeightPx - yInPage;
-
-                            // If heading + first item don't fit on current page, move section to next page
-                            if (combinedHeight > remaining && yInPage > 100) {
-                                (section as HTMLElement).style.breakBefore = 'page';
-                                (section as HTMLElement).style.pageBreakBefore = 'always';
-                                (section as HTMLElement).style.marginTop = '0';
-                                (section as HTMLElement).style.paddingTop = '0';
-                            }
-                        } else {
-                            // Section has no items, just check if heading fits
-                            const remaining = pageHeightPx - yInPage;
-                            if (headingHeight + 40 > remaining && yInPage > 100) {
-                                (section as HTMLElement).style.breakBefore = 'page';
-                                (section as HTMLElement).style.pageBreakBefore = 'always';
-                                (section as HTMLElement).style.marginTop = '0';
-                                (section as HTMLElement).style.paddingTop = '0';
-                            }
-                        }
-                    }
-
-                    // Handle individual items within the section
-                    sectionItems.forEach((item) => {
-                        const itemTop = getTop(item);
-                        const itemHeight = getHeight(item);
-
-                        // For very tall items (>85% of page height), allow them to span multiple pages
-                        if (itemHeight > pageHeightPx * 0.85) {
-                            (item as HTMLElement).style.breakInside = 'auto';
-                            (item as HTMLElement).style.pageBreakInside = 'auto';
-                            return;
-                        }
-
-                        // Check if item fits on current page
-                        const yInPage = normalizeToPage(itemTop);
-                        const remaining = pageHeightPx - yInPage;
-
-                        // If item doesn't fit and we're not at the very top of the page, move to next page
-                        if (itemHeight > remaining && yInPage > 120) {
-                            (item as HTMLElement).style.breakBefore = 'page';
-                            (item as HTMLElement).style.pageBreakBefore = 'always';
-                            (item as HTMLElement).style.marginTop = '0';
-                            (item as HTMLElement).style.paddingTop = '0';
-                        }
-                    });
-                });
-            }, printablePageHeightPx);
+            // DISABLED: Aggressive JavaScript pagination that causes poor page breaks
+            // Let CSS page-break rules handle pagination naturally for better results
+            // The browser's native pagination with CSS rules produces better, more compact PDFs
 
             this.logger.log('Page content loaded, generating PDF...');
 

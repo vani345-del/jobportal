@@ -255,6 +255,7 @@ export const ResumeEditor: React.FC = () => {
     // Redux state
     const content = useSelector((state: RootState) => selectResumeContent(state));
     const templateId = useSelector((state: RootState) => selectTemplateId(state));
+    const resumeId = useSelector((state: RootState) => selectResumeId(state));
     const hasUnsavedChanges = useSelector((state: RootState) => selectHasUnsavedChanges(state));
     const saveError = useSelector((state: RootState) => selectSaveError(state));
     const templates = useSelector((state: RootState) => selectResumeTemplates(state));
@@ -664,9 +665,6 @@ export const ResumeEditor: React.FC = () => {
             }
         }
     }, [historyContent, resumeId, templateId, resumeFileName, dispatch, content]);
-
-    // Resume ID from Redux (numeric)
-    const resumeId = useSelector((state: RootState) => selectResumeId(state));
 
     /**
      * Handle refresh preview: save → fetch from DB → update previewContent.

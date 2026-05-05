@@ -296,7 +296,7 @@ export class SubscriptionsService {
 
     async canPerformAction(
         userId: number,
-        action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply' | 'build',
+        action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply' | 'build' | 'tailor',
         resumeOrigin?: 'user_builder' | 'ai_generated' | 'user_upload' | 'system_placeholder'
     ): Promise<{ allowed: boolean; message?: string }> {
         console.log(`[Subscriptions] canPerformAction - User: ${userId}, Action: ${action}, ResumeOrigin: ${resumeOrigin}`);
@@ -349,6 +349,11 @@ export class SubscriptionsService {
                 remaining = aggregatedLimits.remaining_resumes_build;
                 actionName = 'resume builds';
                 console.log(`[Subscriptions] Resume Build Limit Check - User: ${userId}, Total Remaining: ${remaining}`);
+                break;
+            case 'tailor':
+                remaining = aggregatedLimits.remaining_jobs_tailor;
+                actionName = 'job-tailored resumes';
+                console.log(`[Subscriptions] Job Tailor Limit Check - User: ${userId}, Total Remaining: ${remaining}`);
                 break;
         }
 
