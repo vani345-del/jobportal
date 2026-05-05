@@ -113,7 +113,7 @@ export class ConsultationService {
     private readonly stripeConnectService: StripeConnectService,
     private readonly eventEmitter: EventEmitter2,
     private readonly consultationBenefitService: ConsultationBenefitService,
-  ) {}
+  ) { }
 
   private roundMoney(value: number): number {
     const parsed = Number(value || 0);
@@ -522,20 +522,20 @@ export class ConsultationService {
       refunded_by: request.refunded_by ? Number(request.refunded_by) : null,
       consultation: consultation
         ? {
-            id: Number(consultation.id),
-            scheduled_at: consultation.scheduled_at,
-            duration_min: consultation.duration_min,
-            status: Number(consultation.status),
-            paid_amount: Number(consultation.paid_amount || 0),
-            currency: consultation.currency,
-            cancelled_by: cancelledBy || null,
-            cancelled_reason: consultation.cancelled_reason,
-            rescheduled_reason: consultation.rescheduled_reason,
-            service: {
-              id: Number(service?.id || 0),
-              title: service?.service || 'Consultation',
-            },
-          }
+          id: Number(consultation.id),
+          scheduled_at: consultation.scheduled_at,
+          duration_min: consultation.duration_min,
+          status: Number(consultation.status),
+          paid_amount: Number(consultation.paid_amount || 0),
+          currency: consultation.currency,
+          cancelled_by: cancelledBy || null,
+          cancelled_reason: consultation.cancelled_reason,
+          rescheduled_reason: consultation.rescheduled_reason,
+          service: {
+            id: Number(service?.id || 0),
+            title: service?.service || 'Consultation',
+          },
+        }
         : null,
       student: {
         id: Number(student?.id || 0),
@@ -1950,196 +1950,196 @@ export class ConsultationService {
         limit = 6,
       } = query;
 
-    const loadProfiles = () =>
-      this.consultantProfileRepo.find({
-        relations: [
-          'consultant',
-          'services',
-          'services.service',
-          'services.category',
-          'availability',
-          'feedback',
-          'feedback.user',
-        ],
+      const loadProfiles = () =>
+        this.consultantProfileRepo.find({
+          relations: [
+            'consultant',
+            'services',
+            'services.service',
+            'services.category',
+            'availability',
+            'feedback',
+            'feedback.user',
+          ],
+        });
+
+      let profiles = [] as ConsultantProfile[];
+
+      try {
+        profiles = await loadProfiles();
+      } catch (initialError) {
+        if (!this.isTransientDbDisconnectError(initialError)) {
+          throw initialError;
+        }
+
+        this.logger.warn(
+          'Transient DB disconnect while listing consultants. Retrying once.',
+        );
+        profiles = await loadProfiles();
+      }
+
+      const nowTs = Date.now();
+
+      let mapped = profiles.map((p) => ({
+        id: p.id,
+        consultant_id: p.consultant_id,
+        about_me: p.about_me,
+        carrer_journey: p.carrer_journey,
+        journey_through_resume: p.journey_through_resume,
+        is_available: p.is_available,
+        rating: p.rating,
+        first_name: p.consultant?.first_name,
+        last_name: p.consultant?.last_name,
+        avatar: p.consultant?.avatar,
+        location: p.consultant?.location,
+        current_position: p.consultant?.current_position,
+        current_company: p.consultant?.current_company,
+        linkedin_url: p.consultant?.linkedin_url,
+        services: p.services
+          ?.filter((s) => s.is_active && Boolean(s.service?.status))
+          .map((s) => ({
+            id: s.id,
+            title: s.title,
+            description: s.description,
+            pricing: Number(s.pricing) || Number(s.service?.default_price) || 0,
+            currency: s.currency,
+            duration_min: s.duration_min,
+            buffer_min: s.buffer_min,
+            service: s.service?.service,
+            category: s.category?.category,
+          })),
+        availability: (p.availability || []).filter((slot) => {
+          const endMs = new Date(slot.end_time).getTime();
+          return Number.isFinite(endMs) && endMs > nowTs;
+        }),
+        feedback: p.feedback?.map((f: any) => ({
+          id: f?.id,
+          rating: f?.rating,
+          feedback: f?.feedback,
+          created_on: f?.created_on,
+          user: {
+            first_name: f?.user?.first_name,
+            last_name: f?.user?.last_name,
+            avatar: f?.user?.avatar,
+          },
+        })),
+      }));
+
+      // Filter Logic
+      mapped = mapped.filter((mentor) => {
+        // 0. Must have at least one active service — hide consultants with no services
+        if (!mentor.services || mentor.services.length === 0) {
+          return false;
+        }
+
+        // 1. Search
+        if (search) {
+          const q = search.toLowerCase();
+          const name =
+            `${mentor.first_name || ''} ${mentor.last_name || ''}`.toLowerCase();
+          const role = (mentor.current_position || '').toLowerCase();
+          const cats = Array.from(
+            new Set(mentor.services?.map((s: any) => s.category) || []),
+          )
+            .join(' ')
+            .toLowerCase();
+          if (!name.includes(q) && !role.includes(q) && !cats.includes(q)) {
+            return false;
+          }
+        }
+
+        // 2. Expertise
+        if (expertise && expertise.length > 0) {
+          const categories = Array.from(
+            new Set(mentor.services?.map((s: any) => s.category) || []),
+          ) as string[];
+          if (!expertise.some((exp) => categories.includes(exp))) {
+            return false;
+          }
+        }
+
+        // 3. Rating Range
+        if (ratingRange) {
+          const rating = Number(mentor.rating) || 0;
+          if (ratingRange === '4.0-4.5' && (rating < 4.0 || rating > 4.5))
+            return false;
+          if (ratingRange === '4.5-5.0' && (rating < 4.5 || rating > 5.0))
+            return false;
+        }
+
+        // 4. Price Max
+        if (maxPrice && maxPrice < 250) {
+          const getLowestPrice = (m: any) =>
+            m.services?.length
+              ? Math.min(...m.services.map((s: any) => Number(s.pricing)))
+              : Number.MAX_SAFE_INTEGER;
+          if (getLowestPrice(mentor) > maxPrice) return false;
+        }
+
+        // 5. Availability
+        if (availability && availability.length > 0) {
+          if (!mentor.availability || mentor.availability.length === 0)
+            return false;
+          const now = new Date();
+          now.setHours(0, 0, 0, 0);
+
+          const hasToday = mentor.availability.some((slot: any) => {
+            if (!slot.start_time) return false;
+            const slotDate = new Date(slot.start_time);
+            slotDate.setHours(0, 0, 0, 0);
+            return slotDate.getTime() === now.getTime();
+          });
+
+          const hasThisWeek = mentor.availability.some((slot: any) => {
+            if (!slot.start_time) return false;
+            const slotDate = new Date(slot.start_time);
+            slotDate.setHours(0, 0, 0, 0);
+            const diffTime = slotDate.getTime() - now.getTime();
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            return diffDays >= 0 && diffDays <= 7;
+          });
+
+          if (availability.includes('Available Today') && !hasToday) return false;
+          if (availability.includes('This Week') && !hasThisWeek) return false;
+        }
+
+        return true;
       });
 
-    let profiles = [] as ConsultantProfile[];
-
-    try {
-      profiles = await loadProfiles();
-    } catch (initialError) {
-      if (!this.isTransientDbDisconnectError(initialError)) {
-        throw initialError;
-      }
-
-      this.logger.warn(
-        'Transient DB disconnect while listing consultants. Retrying once.',
-      );
-      profiles = await loadProfiles();
-    }
-
-    const nowTs = Date.now();
-
-    let mapped = profiles.map((p) => ({
-      id: p.id,
-      consultant_id: p.consultant_id,
-      about_me: p.about_me,
-      carrer_journey: p.carrer_journey,
-      journey_through_resume: p.journey_through_resume,
-      is_available: p.is_available,
-      rating: p.rating,
-      first_name: p.consultant?.first_name,
-      last_name: p.consultant?.last_name,
-      avatar: p.consultant?.avatar,
-      location: p.consultant?.location,
-      current_position: p.consultant?.current_position,
-      current_company: p.consultant?.current_company,
-      linkedin_url: p.consultant?.linkedin_url,
-      services: p.services
-        ?.filter((s) => s.is_active && Boolean(s.service?.status))
-        .map((s) => ({
-          id: s.id,
-          title: s.title,
-          description: s.description,
-          pricing: Number(s.pricing) || Number(s.service?.default_price) || 0,
-          currency: s.currency,
-          duration_min: s.duration_min,
-          buffer_min: s.buffer_min,
-          service: s.service?.service,
-          category: s.category?.category,
-        })),
-      availability: (p.availability || []).filter((slot) => {
-        const endMs = new Date(slot.end_time).getTime();
-        return Number.isFinite(endMs) && endMs > nowTs;
-      }),
-      feedback: p.feedback?.map((f: any) => ({
-        id: f?.id,
-        rating: f?.rating,
-        feedback: f?.feedback,
-        created_on: f?.created_on,
-        user: {
-          first_name: f?.user?.first_name,
-          last_name: f?.user?.last_name,
-          avatar: f?.user?.avatar,
-        },
-      })),
-    }));
-
-    // Filter Logic
-    mapped = mapped.filter((mentor) => {
-      // 0. Must have at least one active service — hide consultants with no services
-      if (!mentor.services || mentor.services.length === 0) {
-        return false;
-      }
-
-      // 1. Search
-      if (search) {
-        const q = search.toLowerCase();
-        const name =
-          `${mentor.first_name || ''} ${mentor.last_name || ''}`.toLowerCase();
-        const role = (mentor.current_position || '').toLowerCase();
-        const cats = Array.from(
-          new Set(mentor.services?.map((s: any) => s.category) || []),
-        )
-          .join(' ')
-          .toLowerCase();
-        if (!name.includes(q) && !role.includes(q) && !cats.includes(q)) {
-          return false;
+      // Sort Logic
+      mapped.sort((a, b) => {
+        // Sort Default / Highest Rated
+        if (sort === 'Highest Rated' || !sort) {
+          return (Number(b.rating) || 0) - (Number(a.rating) || 0);
         }
-      }
 
-      // 2. Expertise
-      if (expertise && expertise.length > 0) {
-        const categories = Array.from(
-          new Set(mentor.services?.map((s: any) => s.category) || []),
-        ) as string[];
-        if (!expertise.some((exp) => categories.includes(exp))) {
-          return false;
-        }
-      }
-
-      // 3. Rating Range
-      if (ratingRange) {
-        const rating = Number(mentor.rating) || 0;
-        if (ratingRange === '4.0-4.5' && (rating < 4.0 || rating > 4.5))
-          return false;
-        if (ratingRange === '4.5-5.0' && (rating < 4.5 || rating > 5.0))
-          return false;
-      }
-
-      // 4. Price Max
-      if (maxPrice && maxPrice < 250) {
         const getLowestPrice = (m: any) =>
           m.services?.length
             ? Math.min(...m.services.map((s: any) => Number(s.pricing)))
             : Number.MAX_SAFE_INTEGER;
-        if (getLowestPrice(mentor) > maxPrice) return false;
-      }
+        const priceA = getLowestPrice(a);
+        const priceB = getLowestPrice(b);
 
-      // 5. Availability
-      if (availability && availability.length > 0) {
-        if (!mentor.availability || mentor.availability.length === 0)
-          return false;
-        const now = new Date();
-        now.setHours(0, 0, 0, 0);
+        if (sort === 'Price: Low to High') return priceA - priceB;
+        if (sort === 'Price: High to Low') return priceB - priceA;
 
-        const hasToday = mentor.availability.some((slot: any) => {
-          if (!slot.start_time) return false;
-          const slotDate = new Date(slot.start_time);
-          slotDate.setHours(0, 0, 0, 0);
-          return slotDate.getTime() === now.getTime();
-        });
+        return 0;
+      });
 
-        const hasThisWeek = mentor.availability.some((slot: any) => {
-          if (!slot.start_time) return false;
-          const slotDate = new Date(slot.start_time);
-          slotDate.setHours(0, 0, 0, 0);
-          const diffTime = slotDate.getTime() - now.getTime();
-          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-          return diffDays >= 0 && diffDays <= 7;
-        });
+      // Pagination Logic
+      const total = mapped.length;
+      const totalPages = Math.ceil(total / limit);
+      const paginated = mapped.slice((page - 1) * limit, page * limit);
 
-        if (availability.includes('Available Today') && !hasToday) return false;
-        if (availability.includes('This Week') && !hasThisWeek) return false;
-      }
-
-      return true;
-    });
-
-    // Sort Logic
-    mapped.sort((a, b) => {
-      // Sort Default / Highest Rated
-      if (sort === 'Highest Rated' || !sort) {
-        return (Number(b.rating) || 0) - (Number(a.rating) || 0);
-      }
-
-      const getLowestPrice = (m: any) =>
-        m.services?.length
-          ? Math.min(...m.services.map((s: any) => Number(s.pricing)))
-          : Number.MAX_SAFE_INTEGER;
-      const priceA = getLowestPrice(a);
-      const priceB = getLowestPrice(b);
-
-      if (sort === 'Price: Low to High') return priceA - priceB;
-      if (sort === 'Price: High to Low') return priceB - priceA;
-
-      return 0;
-    });
-
-    // Pagination Logic
-    const total = mapped.length;
-    const totalPages = Math.ceil(total / limit);
-    const paginated = mapped.slice((page - 1) * limit, page * limit);
-
-    return {
-      data: paginated,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages,
-      },
-    };
+      return {
+        data: paginated,
+        meta: {
+          total,
+          page,
+          limit,
+          totalPages,
+        },
+      };
     } catch (error) {
       this.logger.error(`Error listing consultants: ${error.message}`, error.stack);
       return { data: [], meta: { total: 0, page: 1, limit: 1, totalPages: 0 } };
@@ -2316,38 +2316,38 @@ export class ConsultationService {
         row.is_free_consultation === '1',
       user: userId
         ? {
-            id: userId,
-            first_name: row.user_first_name,
-            last_name: row.user_last_name,
-            avatar: row.user_avatar,
-            email: row.user_email,
-          }
+          id: userId,
+          first_name: row.user_first_name,
+          last_name: row.user_last_name,
+          avatar: row.user_avatar,
+          email: row.user_email,
+        }
         : null,
       service:
         row.service_id !== null && row.service_id !== undefined
           ? {
-              id: Number(row.service_id),
-              service: row.service_name,
-              title: row.service_name,
-            }
+            id: Number(row.service_id),
+            service: row.service_name,
+            title: row.service_name,
+          }
           : null,
       consultant: consultantProfileId
         ? {
-            id: consultantProfileId,
-            consultant_id: consultantUserId,
-            avatar: row.consultant_avatar || null,
-            current_position: row.consultant_current_position || null,
-            current_company: row.consultant_current_company || null,
-            consultant: consultantUserId
-              ? {
-                  id: consultantUserId,
-                  first_name: row.consultant_first_name,
-                  last_name: row.consultant_last_name,
-                  avatar: row.consultant_avatar,
-                  email: row.consultant_email,
-                }
-              : null,
-          }
+          id: consultantProfileId,
+          consultant_id: consultantUserId,
+          avatar: row.consultant_avatar || null,
+          current_position: row.consultant_current_position || null,
+          current_company: row.consultant_current_company || null,
+          consultant: consultantUserId
+            ? {
+              id: consultantUserId,
+              first_name: row.consultant_first_name,
+              last_name: row.consultant_last_name,
+              avatar: row.consultant_avatar,
+              email: row.consultant_email,
+            }
+            : null,
+        }
         : null,
     };
   }
@@ -2998,7 +2998,7 @@ export class ConsultationService {
         isFreeConsultation = true;
         finalPaidAmount = 0;
         benefitSubscriptionId = eligibility.subscriptionId;
-        
+
         this.logger.log({
           event: 'free_consultation_marked',
           userId,
@@ -3012,11 +3012,11 @@ export class ConsultationService {
           consultantService.service_id,
           dto.paid_amount,
         );
-        
+
         discountApplied = discountDetails.discountPercentage;
         finalPaidAmount = discountDetails.finalPrice;
         benefitSubscriptionId = discountDetails.subscriptionId;
-        
+
         this.logger.log({
           event: 'discount_applied',
           userId,
@@ -3085,7 +3085,7 @@ export class ConsultationService {
           consultantService.service_id,
           savedBooking.id,
         );
-        
+
         this.logger.log({
           event: 'free_consultation_applied',
           userId,
@@ -3099,7 +3099,7 @@ export class ConsultationService {
           userId,
           savedBooking.id,
         );
-        
+
         this.logger.log({
           event: 'discount_usage_tracked',
           userId,
@@ -3214,7 +3214,7 @@ export class ConsultationService {
         isFreeConsultation = true;
         finalPaidAmount = 0;
         benefitSubscriptionId = eligibility.subscriptionId;
-        
+
         this.logger.log({
           event: 'free_consultation_checkout_eligible',
           userId,
@@ -3228,11 +3228,11 @@ export class ConsultationService {
           consultantService.service_id,
           dto.paid_amount,
         );
-        
+
         discountApplied = discountDetails.discountPercentage;
         finalPaidAmount = discountDetails.finalPrice;
         benefitSubscriptionId = discountDetails.subscriptionId;
-        
+
         this.logger.log({
           event: 'discount_checkout_applied',
           userId,
@@ -3283,7 +3283,7 @@ export class ConsultationService {
           consultantService.service_id,
           savedBooking.id,
         );
-        
+
         this.logger.log({
           event: 'free_consultation_booked_directly',
           userId,
@@ -3712,6 +3712,8 @@ export class ConsultationService {
           userMessage: 'Your session has been booked successfully! Check your email for the meeting link.',
           consultantSubject: 'New Session Booked',
           consultantMessage: 'A new session has been booked with you. Please check your schedule.',
+          userRedirectUrl: `/consultations/${booking.id}`,
+          consultantRedirectUrl: `/consultant/consultations/${booking.id}`,
         });
       }
     } catch (notifErr) {
@@ -3728,6 +3730,7 @@ export class ConsultationService {
           type: NotificationTypeId.BOOKING_SUCCESS,
           subject: 'New Session Booked',
           message: 'A consultation has been booked by a user.',
+          redirectUrl: `/admin/consultations/${booking.id}`,
         });
       }
     } catch (notifErr) {
@@ -4095,7 +4098,7 @@ export class ConsultationService {
       consultation.rejected_on = now;
       consultation.cancelled_reason =
         dto.reason ?? consultation.cancelled_reason ?? 'Consultant rejected the request';
-      
+
       // If rejecting a reschedule request, the requirement says "amount will be refunded"
       // This implies it should be treated as a cancellation that triggers refund.
       consultation.status = ConsultationStatus.CANCELLED;
@@ -4119,8 +4122,8 @@ export class ConsultationService {
 
       const nextDurationMin = this.getSafeDurationMinutes(
         dto.duration_min ??
-          consultation.duration_min ??
-          consultantServiceForSession?.duration_min,
+        consultation.duration_min ??
+        consultantServiceForSession?.duration_min,
         50,
       );
       const nextBufferMin = this.getEffectiveBufferMinutes(
@@ -5439,7 +5442,7 @@ export class ConsultationService {
     const sessionsToUpdate = overdueSessions.filter((session) => {
       const endTime = new Date(
         new Date(session.scheduled_at).getTime() +
-          session.duration_min * 60 * 1000,
+        session.duration_min * 60 * 1000,
       );
       return endTime < now;
     });
@@ -5511,14 +5514,14 @@ export class ConsultationService {
   async getAdminDashboardStats() {
     const totalUsers = await this.userRepo.count();
     const totalSessions = await this.userConsultationRepo.count();
-    
+
     // Revenue from completed sessions
     const revenueResult = await this.userConsultationRepo
       .createQueryBuilder('uc')
       .select('SUM(uc.paid_amount)', 'total')
       .where('uc.status = :status', { status: ConsultationStatus.COMPLETED })
       .getRawOne();
-    
+
     const totalRevenue = Number(revenueResult?.total) || 0;
 
     // Pending Payouts
@@ -5527,13 +5530,13 @@ export class ConsultationService {
       .select('SUM(wr.withdrawal_amount)', 'total')
       .where('wr.status = :status', { status: WithdrawalStatus.PENDING })
       .getRawOne();
-    
+
     const totalPendingPayouts = Number(pendingPayoutsResult?.total) || 0;
 
     // Pending Approvals (Consultants)
     const pendingApprovals = await this.consultantProfileRepo.count({
-        where: { is_available: false } // Assuming is_available means approved/active profile
-        // Actually I should check ConsultantApplication table if it exists
+      where: { is_available: false } // Assuming is_available means approved/active profile
+      // Actually I should check ConsultantApplication table if it exists
     });
 
     // Average Rating
@@ -5542,7 +5545,7 @@ export class ConsultationService {
       .select('AVG(cp.rating)', 'avg')
       .where('cp.rating > 0')
       .getRawOne();
-    
+
     const avgRating = Number(Number(avgRatingResult?.avg || 0).toFixed(1));
 
     return {
@@ -5604,8 +5607,8 @@ export class ConsultationService {
 
     const nextDurationMin = this.getSafeDurationMinutes(
       dto.duration_min ??
-        consultation.duration_min ??
-        consultantServiceForSession?.duration_min,
+      consultation.duration_min ??
+      consultantServiceForSession?.duration_min,
       50,
     );
     const nextBufferMin = this.getEffectiveBufferMinutes(
@@ -5735,7 +5738,7 @@ export class ConsultationService {
     });
 
     const sessionsAsStudent = await this.getConsultationSessionsByUserId(userId);
-    
+
     let sessionsAsConsultant: UserConsultation[] = [];
     if (profile) {
       sessionsAsConsultant = (await this.getConsultationSessionsByConsultantProfileId(
@@ -5774,7 +5777,7 @@ export class ConsultationService {
       .map((service) =>
         this.normalizeCommissionPercentage(
           service.service?.default_commision_percentage ??
-            service.commision_percentage,
+          service.commision_percentage,
         ),
       )
       .filter((value): value is number => value !== null);

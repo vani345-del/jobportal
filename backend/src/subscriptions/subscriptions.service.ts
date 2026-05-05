@@ -129,10 +129,10 @@ export class SubscriptionsService {
      */
     async getMainSubscription(userId: number): Promise<UserSubscription | null> {
         const activeSubs = await this.getActiveSubscriptions(userId);
-        
+
         // Find the main plan (is_addon=false)
         const mainSub = activeSubs.find(sub => !sub.is_addon);
-        
+
         if (!mainSub) {
             console.log(`[Subscriptions] No main subscription found for user ${userId}`);
             return null;
@@ -295,20 +295,20 @@ export class SubscriptionsService {
     }
 
     async canPerformAction(
-        userId: number, 
+        userId: number,
         action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply' | 'build',
         resumeOrigin?: 'user_builder' | 'ai_generated' | 'user_upload' | 'system_placeholder'
     ): Promise<{ allowed: boolean; message?: string }> {
         console.log(`[Subscriptions] canPerformAction - User: ${userId}, Action: ${action}, ResumeOrigin: ${resumeOrigin}`);
-        
+
         // Use aggregated limits across all active subscriptions (main + add-ons)
         const aggregatedLimits = await this.getAggregatedLimits(userId);
         console.log(`[Subscriptions] Aggregated Limits:`, aggregatedLimits);
-        
+
         // Check if user has any active subscriptions
         const activeSubs = await this.getActiveSubscriptions(userId);
         console.log(`[Subscriptions] Active Subscriptions Count: ${activeSubs.length}`);
-        
+
         if (activeSubs.length === 0) {
             console.error(`[Subscriptions] No active subscription found for user ${userId}`);
             return { allowed: false, message: 'No active subscription found. Please upgrade your plan.' };
@@ -321,9 +321,17 @@ export class SubscriptionsService {
 
         switch (action) {
             case 'resume':
-                // ALL resumes use the same download limit regardless of origin
-                remaining = aggregatedLimits.remaining_resumes_download;
-                actionName = 'resume downloads';
+                // Check resume origin to determine which limit to use
+                if (resumeOrigin === 'ai_generated') {
+                    // AI-generated resumes use job-tailored limit
+                    remaining = aggregatedLimits.remaining_jobs_tailor;
+                    actionName = 'job-tailored resumes';
+                    console.log(`[Subscriptions] Job-Tailored Resume Limit Check - User: ${userId}, Total Remaining: ${remaining}`);
+                } else {
+                    // All other resumes use download limit
+                    remaining = aggregatedLimits.remaining_resumes_download;
+                    actionName = 'resume downloads';
+                }
                 break;
             case 'cover_letter':
                 remaining = aggregatedLimits.remaining_cover_letters_download;
@@ -353,9 +361,9 @@ export class SubscriptionsService {
         // Check if user has remaining quota across all subscriptions
         if (remaining <= 0) {
             console.error(`[Subscriptions] Limit reached - User: ${userId}, Action: ${actionName}, Remaining: ${remaining}`);
-            return { 
-                allowed: false, 
-                message: `You have used all your ${actionName}. Please upgrade your plan or purchase an add-on.` 
+            return {
+                allowed: false,
+                message: `You have used all your ${actionName}. Please upgrade your plan or purchase an add-on.`
             };
         }
 
@@ -385,8 +393,8 @@ export class SubscriptionsService {
         ]);
 
         // For job tailor, count AI-generated resumes
-        const jobTailorCount = await this.resumeRepo.count({ 
-            where: { user_id: userId, resume_origin: 'ai_generated' } 
+        const jobTailorCount = await this.resumeRepo.count({
+            where: { user_id: userId, resume_origin: 'ai_generated' }
         });
 
         // IMPORTANT: In config mode, remaining can be GREATER than max (merged limits)
@@ -407,27 +415,27 @@ export class SubscriptionsService {
         // not the plan's max_resumes_download
 
         const stats = {
-            resumes: { 
+            resumes: {
                 current: Math.max(0, aggregatedLimits.max_resumes_download - aggregatedLimits.remaining_resumes_download),
                 max: aggregatedLimits.max_resumes_download,
                 remaining: aggregatedLimits.remaining_resumes_download
             },
-            coverLetters: { 
+            coverLetters: {
                 current: Math.max(0, aggregatedLimits.max_cover_letters_download - aggregatedLimits.remaining_cover_letters_download),
                 max: aggregatedLimits.max_cover_letters_download,
                 remaining: aggregatedLimits.remaining_cover_letters_download
             },
-            atsRuns: { 
+            atsRuns: {
                 current: Math.max(0, aggregatedLimits.max_ats_checks - aggregatedLimits.remaining_ats_checks),
                 max: aggregatedLimits.max_ats_checks,
                 remaining: aggregatedLimits.remaining_ats_checks
             },
-            jobMatches: { 
+            jobMatches: {
                 current: Math.max(0, aggregatedLimits.max_job_match - aggregatedLimits.remaining_job_match),
                 max: aggregatedLimits.max_job_match,
                 remaining: aggregatedLimits.remaining_job_match
             },
-            jobApplies: { 
+            jobApplies: {
                 current: Math.max(0, aggregatedLimits.max_jobs_apply - aggregatedLimits.remaining_jobs_apply),
                 max: aggregatedLimits.max_jobs_apply,
                 remaining: aggregatedLimits.remaining_jobs_apply
@@ -446,22 +454,22 @@ export class SubscriptionsService {
 
         // Get main subscription for plan details
         const mainSub = activeSubs.find(sub => !sub.is_addon);
-        
+
         // TASK 17: Build subscriptions array with details
         const now = new Date();
         const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-        
+
         // TASK 17.3: Sort by is_addon ascending (main plan first)
         const sortedSubs = [...activeSubs].sort((a, b) => {
             if (a.is_addon === b.is_addon) return 0;
             return a.is_addon ? 1 : -1; // false (main plan) comes before true (add-on)
         });
-        
+
         const subscriptions = sortedSubs.map(sub => {
             // TASK 17.4: Add expiring_soon flag for subscriptions ending within 7 days
             const endDate = sub.end_date ? new Date(sub.end_date) : null;
             const expiringSoon = endDate ? endDate <= sevenDaysFromNow : false;
-            
+
             return {
                 id: sub.id,
                 planName: sub.subscription.name,
@@ -493,12 +501,12 @@ export class SubscriptionsService {
             // Sum free consultations
             totalFreeConsultations += sub.max_free_consultant || 0;
             remainingFreeConsultations += sub.remaining_free_consultant || 0;
-            
+
             // Find maximum discount
             if ((sub.max_discount || 0) > maxDiscount) {
                 maxDiscount = sub.max_discount || 0;
             }
-            
+
             // Union category restrictions
             if (sub.consultant_category_id && Array.isArray(sub.consultant_category_id)) {
                 for (const categoryId of sub.consultant_category_id) {
@@ -507,7 +515,7 @@ export class SubscriptionsService {
                     }
                 }
             }
-            
+
             // Union service ID restrictions
             if (sub.consult_services_ids) {
                 const serviceIds = sub.consult_services_ids.split(',').map((id: string) => parseInt(id.trim())).filter((id: number) => !isNaN(id));
@@ -584,7 +592,7 @@ export class SubscriptionsService {
 
         // Use the current plan's duration_days instead of hardcoded 30
         const planDurationDays = currentSub.subscription.duration_days || 30;
-        
+
         // Consumed_Price = (Current_Date - Plan_Start_Date) * (Current_Plan_Price / Plan_Duration_Days)
         const dailyRate = Number(currentSub.subscription.price) / planDurationDays;
         const consumedPrice = diffInDays * dailyRate;
@@ -607,11 +615,11 @@ export class SubscriptionsService {
             console.log('[Subscriptions] ========================================');
             console.log('[Subscriptions] READING UPGRADE MODE FROM DATABASE');
             console.log('[Subscriptions] ========================================');
-            
+
             // Try direct query first for debugging
             const allKeys = await this.configKeyRepo.find();
             console.log(`[Subscriptions] Total config keys found: ${allKeys.length}`);
-            
+
             const configKey = await this.configKeyRepo.findOne({
                 where: { key: 'PAYMENT_UPGRADE_TYPE' }
             });
@@ -628,7 +636,7 @@ export class SubscriptionsService {
             console.log(`[Subscriptions]    - Key: ${configKey.key}`);
             console.log(`[Subscriptions]    - Value: "${configKey.value}"`);
             console.log(`[Subscriptions]    - Description: ${configKey.description || 'N/A'}`);
-            
+
             const mode = configKey.value.toLowerCase().trim();
             if (mode !== 'payment' && mode !== 'config') {
                 console.error(`[Subscriptions] ❌ Invalid PAYMENT_UPGRADE_TYPE: "${mode}"`);
@@ -652,7 +660,7 @@ export class SubscriptionsService {
      * CALCULATE PRORATED CHARGE (PAYMENT MODE)
      */
     private calculateProrationCharge(
-        currentSub: UserSubscription, 
+        currentSub: UserSubscription,
         newPlan: Subscription
     ): number {
         // If current plan is free, charge full price
@@ -666,7 +674,7 @@ export class SubscriptionsService {
         const usedDays = Math.max(0, Math.floor(diffInMs / (1000 * 60 * 60 * 24)));
 
         const planDurationDays = currentSub.subscription.duration_days || 30;
-        
+
         // Consumed_Price = used_days * (current_price / duration_days)
         const dailyRate = Number(currentSub.paid_amount || currentSub.subscription.price) / planDurationDays;
         const consumedPrice = usedDays * dailyRate;
@@ -778,11 +786,11 @@ export class SubscriptionsService {
         // TASK 10.1: Detect add-on plans (is_addon=true)
         if (plan.is_addon) {
             console.log(`[SubscriptionsService] Add-on plan detected: ${plan.name}`);
-            
+
             // TASK 10.2: Validate user has at least one active main plan (is_addon=false)
             const activeSubs = await this.getActiveSubscriptions(userId);
             const hasMainPlan = activeSubs.some(sub => !sub.is_addon);
-            
+
             // TASK 10.3: If no main plan, reject with error
             if (!hasMainPlan) {
                 console.error(`[SubscriptionsService] User ${userId} has no active main plan, cannot purchase add-on`);
@@ -823,10 +831,10 @@ export class SubscriptionsService {
         // TASK 5.1: Detect trial plans (is_trial=true)
         if (plan.is_trial) {
             console.log(`[SubscriptionsService] Trial plan detected: ${plan.name}, trial_duration_days: ${plan.trial_duration_days}`);
-            
+
             // VALIDATION: Check if user is eligible for trial
             const currentSub = await this.getMainSubscription(userId);
-            
+
             // Rule 1: Can't start trial if already on paid plan (Basic or Premium)
             if (currentSub && currentSub.subscription.name !== 'free') {
                 console.error(`[SubscriptionsService] User ${userId} cannot start trial - already on paid plan: ${currentSub.subscription.name}`);
@@ -834,21 +842,21 @@ export class SubscriptionsService {
                     'You already have a paid subscription. Free trials are only available for new users on the Free plan.'
                 );
             }
-            
+
             // Rule 2: Can't start trial if already had one before (one trial per user lifetime)
             const hadTrialBefore = await this.userSubscriptionRepo.findOne({
                 where: { user_id: userId, trial_active: true }
             });
-            
+
             if (hadTrialBefore) {
                 console.error(`[SubscriptionsService] User ${userId} cannot start trial - already used trial before`);
                 throw new BadRequestException(
                     'You have already used your free trial. Please upgrade to a paid plan to continue using premium features.'
                 );
             }
-            
+
             console.log(`[SubscriptionsService] User ${userId} is eligible for trial - proceeding with trial activation`);
-            
+
             // Expire existing active main plan (Free plan)
             if (currentSub) {
                 console.log(`[SubscriptionsService] Expiring current subscription: ${currentSub.subscription.name} (ID: ${currentSub.subscription_id})`);
@@ -949,7 +957,7 @@ export class SubscriptionsService {
         if (currentSub) {
             console.log(`[SubscriptionsService] Active main subscription found: ${currentSub.subscription.name} (ID: ${currentSub.subscription_id})`);
             console.log(`[SubscriptionsService] Current plan price: ${currentSub.subscription.price}, New plan price: ${plan.price}`);
-            
+
             // Restriction: Re-subscribing same plan
             if (currentSub.subscription_id === planId) {
                 throw new BadRequestException('Your current plan is still active.');
@@ -997,7 +1005,7 @@ export class SubscriptionsService {
         try {
             const provider = await this.paymentGatewayFactory.getActiveProvider();
             console.log(`[SubscriptionsService] Payment Provider: ${provider.getProviderName()}`);
-            
+
             const result = await provider.createCheckoutSession(
                 amountToPay,
                 'USD',
@@ -1415,8 +1423,7 @@ export class SubscriptionsService {
             });
         } catch (error) {
             console.warn(
-                `[Subscriptions] Failed to enqueue subscription emails for user ${userId}: ${
-                    (error as any)?.message || error
+                `[Subscriptions] Failed to enqueue subscription emails for user ${userId}: ${(error as any)?.message || error
                 }`,
             );
         }
@@ -1506,7 +1513,7 @@ export class SubscriptionsService {
         const now = new Date();
         const trialEndDate = new Date(activeSub.trial_end_date);
         const diffInMs = trialEndDate.getTime() - now.getTime();
-        
+
         // TASK 6.2: Calculate daysRemaining: CEIL((trial_end_date - now) / 86400000)
         const daysRemaining = Math.ceil(diffInMs / 86400000);
 
@@ -1645,7 +1652,7 @@ export class SubscriptionsService {
      */
     async upgradeFromTrial(userId: number, planId: number, origin?: string) {
         console.log(`[SubscriptionsService] Starting trial upgrade for user ${userId}, plan ${planId}`);
-        
+
         // Get current subscription and verify it's a trial
         const currentSub = await this.getMainSubscription(userId);
         if (!currentSub || !currentSub.trial_active) {
@@ -1758,7 +1765,7 @@ export class SubscriptionsService {
      * - 'ai_generated' → remaining_job_tailored (job-tailored resumes)
      */
     async consumeLimit(
-        userId: number, 
+        userId: number,
         action: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply' | 'tailor' | 'build',
         resumeOrigin?: 'user_builder' | 'ai_generated' | 'user_upload' | 'system_placeholder'
     ): Promise<{ success: boolean; message?: string }> {
@@ -1766,11 +1773,11 @@ export class SubscriptionsService {
 
         // TASK 14.2: Get all active subscriptions sorted by end_date ASC (expire soonest first)
         const activeSubs = await this.getActiveSubscriptions(userId);
-        
+
         if (activeSubs.length === 0) {
-            return { 
-                success: false, 
-                message: 'No active subscription found. Please upgrade your plan.' 
+            return {
+                success: false,
+                message: 'No active subscription found. Please upgrade your plan.'
             };
         }
 
@@ -1780,9 +1787,16 @@ export class SubscriptionsService {
 
         switch (action) {
             case 'resume':
-                // ALL resumes use the same download limit regardless of origin
-                remainingField = 'remaining_resumes_download';
-                actionName = 'resume downloads';
+                // Check resume origin to determine which limit to use
+                if (resumeOrigin === 'ai_generated') {
+                    // AI-generated resumes use job-tailored limit
+                    remainingField = 'remaining_jobs_tailor';
+                    actionName = 'job-tailored resumes';
+                } else {
+                    // All other resumes use download limit
+                    remainingField = 'remaining_resumes_download';
+                    actionName = 'resume downloads';
+                }
                 break;
             case 'cover_letter':
                 remainingField = 'remaining_cover_letters_download';
@@ -1815,7 +1829,7 @@ export class SubscriptionsService {
         // TASK 14.3: Decrement remaining limit from first subscription with available quota
         for (const sub of activeSubs) {
             const remaining = sub[remainingField] as number;
-            
+
             if (remaining > 0) {
                 // TASK 14.5: Update database atomically to prevent race conditions
                 try {

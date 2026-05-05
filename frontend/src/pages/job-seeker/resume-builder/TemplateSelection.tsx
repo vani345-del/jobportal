@@ -383,7 +383,7 @@ export const TemplateSelection: React.FC = () => {
                     </div>
                 </div>
 
-                <main className="w-full px-4 sm:px-6 lg:px-8 py-3 flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:py-4">
+                <main className="w-full px-4 sm:px-6 lg:px-8 py-3 flex-1 overflow-y-auto flex flex-col md:py-4">
 
                     {!isDefaultPickerMode && defaultTemplateId && (
                         <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -517,11 +517,11 @@ export const TemplateSelection: React.FC = () => {
                             </div>
 
                             {/* Right Panel - Live Preview (desktop only) */}
-                            <div className="preview-panel pl-2">
+                            <div className="preview-panel">
                                 <div className="preview-container">
                                     {selectedTemplate ? (
                                         <>
-                                            <div className="mb-2">
+                                            <div className="preview-header mb-3">
                                                 <h3 className="text-lg font-semibold text-gray-900 m-0">
                                                     {selectedTemplate.template_name}:
                                                 </h3>
@@ -534,13 +534,15 @@ export const TemplateSelection: React.FC = () => {
                                                     {selectedTemplate.description}
                                                 </p>
                                             </div>
-                                            <div className="preview-iframe-container shadow-[0_0_15px_rgba(0,0,0,0.1)] rounded-sm border border-gray-200">
-                                                <iframe
-                                                    srcDoc={previewHtml}
-                                                    title="Resume Preview"
-                                                    sandbox="allow-scripts"
-                                                    className="preview-iframe"
-                                                />
+                                            <div className="preview-iframe-wrapper">
+                                                <div className="preview-iframe-container shadow-[0_0_15px_rgba(0,0,0,0.1)] rounded-sm border border-gray-200">
+                                                    <iframe
+                                                        srcDoc={previewHtml}
+                                                        title="Resume Preview"
+                                                        sandbox=""
+                                                        className="preview-iframe"
+                                                    />
+                                                </div>
                                             </div>
                                         </>
                                     ) : (
@@ -657,13 +659,26 @@ export const TemplateSelection: React.FC = () => {
                 width: 100%;
                 display: none;
                 overflow: hidden;
+                padding: 0 16px 16px 24px;
             }
 
             .preview-container {
                 height: 100%;
                 display: flex;
                 flex-direction: column;
-                overflow: hidden;
+                min-height: 100%;
+            }
+
+            .preview-header {
+                flex-shrink: 0;
+                margin-bottom: 12px;
+            }
+
+            .preview-iframe-wrapper {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
             }
 
             .preview-iframe-container {
@@ -671,6 +686,7 @@ export const TemplateSelection: React.FC = () => {
                 position: relative;
                 background: #fff;
                 overflow: hidden;
+                min-height: 500px;
             }
 
             .preview-iframe {
@@ -681,6 +697,8 @@ export const TemplateSelection: React.FC = () => {
                 height: 100%;
                 border: none;
                 background: white;
+                padding: 20px;
+                box-sizing: border-box;
             }
 
             .preview-placeholder {
@@ -716,13 +734,19 @@ export const TemplateSelection: React.FC = () => {
                     flex-direction: column;
                     width: 60%;
                     overflow: hidden;
+                    padding: 0 20px 20px 28px;
                 }
 
                 .preview-container {
                     flex: 1;
-                    overflow: hidden;
                     display: flex;
                     flex-direction: column;
+                    min-height: 100%;
+                    overflow: hidden;
+                }
+
+                .preview-iframe-container {
+                    min-height: 600px;
                 }
             }
 
@@ -735,7 +759,33 @@ export const TemplateSelection: React.FC = () => {
 
                 .preview-panel {
                     flex: 1;
-                    padding-left: 16px;
+                    padding: 0 32px 24px 36px;
+                }
+
+                .preview-iframe-container {
+                    min-height: 700px;
+                }
+            }
+
+            /* Large Desktop */
+            @media (min-width: 1440px) {
+                .preview-panel {
+                    padding: 0 40px 28px 44px;
+                }
+
+                .preview-iframe-container {
+                    min-height: 800px;
+                }
+            }
+
+            /* Extra Large Desktop */
+            @media (min-width: 1920px) {
+                .preview-panel {
+                    padding: 0 48px 32px 52px;
+                }
+
+                .preview-iframe-container {
+                    min-height: 900px;
                 }
             }
 
@@ -743,6 +793,16 @@ export const TemplateSelection: React.FC = () => {
             .template-list-panel::-webkit-scrollbar {
                 width: 0px;
                 background: transparent;
+            }
+
+            /* Hide scrollbar on preview panel */
+            .preview-panel::-webkit-scrollbar {
+                display: none;
+            }
+
+            .preview-panel {
+                -ms-overflow-style: none;
+                scrollbar-width: none;
             }
 `}</style>
             </div>

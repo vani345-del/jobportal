@@ -7,6 +7,7 @@ export interface Certification {
     expiry_date?: string;
     credential_id?: string;
     credential_url?: string;
+    pdfUrl?: string;
     created_on?: string;
     updated_on?: string;
 }

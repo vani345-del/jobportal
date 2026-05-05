@@ -213,31 +213,69 @@ export default function ResumeBuilder() {
     const defaultTemplateName = templates.find((template) => template.id === defaultTemplateId)?.template_name || null;
 
     const handleDownload = async (resume: Resume) => {
-        if (downloadingId === resume.id) return;
+        console.log('[Download] Button clicked for resume:', resume.id, 'is_manual:', resume.is_manual, 'pdf_path:', resume.pdf_path);
+
+        if (downloadingId === resume.id) {
+            console.log('[Download] Already downloading, skipping');
+            return;
+        }
+
         setDownloadingId(resume.id);
+
         try {
             const token = await getToken();
-            if (!token) return;
+            if (!token) {
+                console.log('[Download] No token available');
+                return;
+            }
+
             if (resume.is_manual) {
+                console.log('[Download] Processing manual/uploaded resume');
                 // Uploaded resume — download via backend proxy
                 if (resume.pdf_path) {
+                    console.log('[Download] Fetching file from backend proxy');
                     const response = await resumeBuilderApi.downloadManualFile(resume.id, token);
-                    const blob = new Blob([response.data], { type: 'application/pdf' });
+                    console.log('[Download] Response received:', response.headers);
+
+                    // Get content type from response headers or default to PDF
+                    const contentType = response.headers['content-type'] || 'application/pdf';
+                    console.log('[Download] Content type:', contentType);
+
+                    const blob = new Blob([response.data], { type: contentType });
                     const url = URL.createObjectURL(blob);
                     const link = document.createElement('a');
                     link.href = url;
-                    link.download = resume.file_name || 'Resume.pdf';
+
+                    // Determine file extension from content type
+                    let fileName = resume.file_name || 'Resume';
+                    if (!fileName.includes('.')) {
+                        if (contentType.includes('pdf')) {
+                            fileName += '.pdf';
+                        } else if (contentType.includes('word') || contentType.includes('document')) {
+                            fileName += '.docx';
+                        } else {
+                            fileName += '.pdf'; // default
+                        }
+                    }
+
+                    console.log('[Download] Downloading as:', fileName);
+                    link.download = fileName;
                     document.body.appendChild(link);
                     link.click();
                     document.body.removeChild(link);
                     URL.revokeObjectURL(url);
+                    console.log('[Download] Manual resume download complete');
                 } else {
+                    console.log('[Download] No pdf_path found for manual resume');
                     setSuccessMessage('No downloadable file found for this resume.');
                     setTimeout(() => setSuccessMessage(null), 3000);
                 }
             } else {
+                console.log('[Download] Processing builder resume');
                 // Builder resume — fetch PDF blob
                 const response = await resumeBuilderApi.downloadPDF(resume.id, token);
+                console.log('[Download] Builder PDF response received');
+
                 const blob = new Blob([response.data], { type: 'application/pdf' });
                 const url = URL.createObjectURL(blob);
                 const link = document.createElement('a');
@@ -247,24 +285,30 @@ export default function ResumeBuilder() {
                 link.click();
                 document.body.removeChild(link);
                 URL.revokeObjectURL(url);
-                
+                console.log('[Download] Builder resume download complete');
+
                 // Refetch usage stats after successful download
                 refetchUsage();
             }
         } catch (error: any) {
-            console.error('Download error:', error);
+            console.error('[Download] Error occurred:', error);
+            console.error('[Download] Error response:', error.response);
+
             const errorMessage = error.response?.data?.message || 'Failed to download resume. Please try again.';
-            
+
             // Check if it's a limit reached error
             if (errorMessage.includes('limit') || errorMessage.includes('upgrade') || error.response?.status === 400) {
+                console.log('[Download] Limit reached, showing upgrade modal');
                 // Refetch usage stats to show current limits in modal
                 await refetchUsage();
                 setShowUpgradeModal(true);
             } else {
+                console.log('[Download] Showing error message:', errorMessage);
                 setSuccessMessage(errorMessage);
                 setTimeout(() => setSuccessMessage(null), 3000);
             }
         } finally {
+            console.log('[Download] Cleaning up, resetting downloadingId');
             setDownloadingId(null);
         }
     };
@@ -811,7 +855,11 @@ export default function ResumeBuilder() {
                                                     <div className="flex items-center justify-end gap-2 transition-opacity">
                                                         {/* Download button — visible for all resumes */}
                                                         <button
-                                                            onClick={() => handleDownload(resume)}
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                console.log('[Download] Button clicked!', resume);
+                                                                handleDownload(resume);
+                                                            }}
                                                             className="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
                                                             title="Download PDF"
                                                             disabled={downloadingId === resume.id}
@@ -958,7 +1006,11 @@ export default function ResumeBuilder() {
                                             {/* Actions Row */}
                                             <div className="flex gap-2">
                                                 <button
-                                                    onClick={() => handleDownload(resume)}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        console.log('[Download] Mobile button clicked!', resume);
+                                                        handleDownload(resume);
+                                                    }}
                                                     className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-lg transition-colors font-medium text-sm"
                                                     disabled={downloadingId === resume.id}
                                                 >

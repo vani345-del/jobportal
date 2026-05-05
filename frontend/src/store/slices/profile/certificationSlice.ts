@@ -57,6 +57,28 @@ export const deleteCertification = createAsyncThunk('certification/deleteCertifi
     }
 });
 
+export const uploadCertificationPDF = createAsyncThunk('certification/uploadCertificationPDF', async ({ token, id, pdfUrl }: { token: string; id: number; pdfUrl: string }, { rejectWithValue }) => {
+    try {
+        const response = await axios.post(`${API_URL}/${id}/upload-pdf`, { pdfUrl }, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        return { id, pdfUrl: response.data.pdfUrl };
+    } catch (error: any) {
+        return rejectWithValue(error.response?.data || 'Failed to upload certification PDF');
+    }
+});
+
+export const deleteCertificationPDF = createAsyncThunk('certification/deleteCertificationPDF', async ({ token, id }: { token: string; id: number }, { rejectWithValue }) => {
+    try {
+        const response = await axios.delete(`${API_URL}/${id}/pdf`, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        return { id, message: response.data.message };
+    } catch (error: any) {
+        return rejectWithValue(error.response?.data || 'Failed to delete certification PDF');
+    }
+});
+
 const initialState: CertificationState = {
     certifications: [],
     loading: false,
@@ -117,6 +139,38 @@ const certificationSlice = createSlice({
                 state.certifications = state.certifications.filter(c => c.id !== action.payload);
             })
             .addCase(deleteCertification.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string;
+            })
+            // Upload certification PDF
+            .addCase(uploadCertificationPDF.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(uploadCertificationPDF.fulfilled, (state, action) => {
+                state.loading = false;
+                const index = state.certifications.findIndex(c => c.id === action.payload.id);
+                if (index !== -1) {
+                    state.certifications[index].pdfUrl = action.payload.pdfUrl;
+                }
+            })
+            .addCase(uploadCertificationPDF.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string;
+            })
+            // Delete certification PDF
+            .addCase(deleteCertificationPDF.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(deleteCertificationPDF.fulfilled, (state, action) => {
+                state.loading = false;
+                const index = state.certifications.findIndex(c => c.id === action.payload.id);
+                if (index !== -1) {
+                    state.certifications[index].pdfUrl = undefined;
+                }
+            })
+            .addCase(deleteCertificationPDF.rejected, (state, action) => {
                 state.loading = false;
                 state.error = action.payload as string;
             });

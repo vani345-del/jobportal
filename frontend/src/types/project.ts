@@ -3,6 +3,7 @@ export interface Project {
     title: string;
     description?: string;
     projectUrl?: string;
+    pdfUrl?: string;
     startDate: string;
     endDate?: string;
     skills?: any[];

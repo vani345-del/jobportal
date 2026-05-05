@@ -413,3 +413,160 @@ export async function uploadSelfMarketingFile(file: File, fileType: 'resume' | '
 
   return uploadedUrl;
 }
+
+/**
+ * Validates that a file is a PDF and within the 10MB size limit.
+ * Throws an error if validation fails.
+ *
+ * @param file - The file to validate
+ * @throws Error if file is not a PDF or exceeds 10MB
+ */
+function validatePDF(file: File): void {
+  const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
+
+  const extension = file.name.split('.').pop()?.toLowerCase();
+
+  if (extension !== 'pdf') {
+    throw new Error('Only PDF files are allowed');
+  }
+
+  if (file.type !== 'application/pdf') {
+    throw new Error('Only PDF files are allowed');
+  }
+
+  if (file.size > MAX_FILE_SIZE) {
+    throw new Error('File size must not exceed 10MB');
+  }
+}
+
+/**
+ * Uploads a project PDF to Cloudinary under the `projects/` folder.
+ * Validates file type and size before uploading.
+ *
+ * @param file - The PDF file to upload
+ * @returns    - The secure CDN URL of the uploaded PDF
+ * @throws Error if validation fails or upload fails
+ */
+export async function uploadProjectPDF(file: File): Promise<string> {
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
+  const apiKey = import.meta.env.VITE_CLOUDINARY_API_KEY as string;
+  const apiSecret = import.meta.env.VITE_CLOUDINARY_API_SECRET as string;
+  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string;
+
+  if (!cloudName) {
+    throw new Error('Cloudinary is not configured. Set VITE_CLOUDINARY_CLOUD_NAME.');
+  }
+
+  // Validate the PDF file
+  validatePDF(file);
+
+  const folder = 'projects';
+  const uniqueId = `project-${Date.now()}`;
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('folder', folder);
+  formData.append('public_id', uniqueId);
+
+  if (apiKey && apiSecret) {
+    const timestamp = Math.round(Date.now() / 1000).toString();
+    const paramsToSign = `folder=${folder}&public_id=${uniqueId}&timestamp=${timestamp}`;
+
+    const encoder = new TextEncoder();
+    const data = encoder.encode(paramsToSign + apiSecret);
+    const hashBuffer = await crypto.subtle.digest('SHA-1', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const signature = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+
+    formData.append('api_key', apiKey);
+    formData.append('timestamp', timestamp);
+    formData.append('signature', signature);
+  } else if (uploadPreset) {
+    formData.append('upload_preset', uploadPreset);
+  } else {
+    throw new Error('Cloudinary credentials not configured. Set API key/secret or upload preset.');
+  }
+
+  const res = await fetch(
+    `https://api.cloudinary.com/v1_1/${cloudName}/raw/upload`,
+    { method: 'POST', body: formData },
+  );
+
+  if (!res.ok) {
+    const errorBody = await res.text().catch(() => '');
+    console.error('Cloudinary project PDF upload error:', res.status, errorBody);
+    throw new Error('Upload failed, please try again');
+  }
+
+  const json = await res.json();
+  const secureUrl: string = json.secure_url ?? json.url;
+  if (!secureUrl) throw new Error('No URL returned from Cloudinary');
+
+  return secureUrl;
+}
+
+/**
+ * Uploads a certification PDF to Cloudinary under the `certifications/` folder.
+ * Validates file type and size before uploading.
+ *
+ * @param file - The PDF file to upload
+ * @returns    - The secure CDN URL of the uploaded PDF
+ * @throws Error if validation fails or upload fails
+ */
+export async function uploadCertificationPDF(file: File): Promise<string> {
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
+  const apiKey = import.meta.env.VITE_CLOUDINARY_API_KEY as string;
+  const apiSecret = import.meta.env.VITE_CLOUDINARY_API_SECRET as string;
+  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string;
+
+  if (!cloudName) {
+    throw new Error('Cloudinary is not configured. Set VITE_CLOUDINARY_CLOUD_NAME.');
+  }
+
+  // Validate the PDF file
+  validatePDF(file);
+
+  const folder = 'certifications';
+  const uniqueId = `certification-${Date.now()}`;
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('folder', folder);
+  formData.append('public_id', uniqueId);
+
+  if (apiKey && apiSecret) {
+    const timestamp = Math.round(Date.now() / 1000).toString();
+    const paramsToSign = `folder=${folder}&public_id=${uniqueId}&timestamp=${timestamp}`;
+
+    const encoder = new TextEncoder();
+    const data = encoder.encode(paramsToSign + apiSecret);
+    const hashBuffer = await crypto.subtle.digest('SHA-1', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const signature = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+
+    formData.append('api_key', apiKey);
+    formData.append('timestamp', timestamp);
+    formData.append('signature', signature);
+  } else if (uploadPreset) {
+    formData.append('upload_preset', uploadPreset);
+  } else {
+    throw new Error('Cloudinary credentials not configured. Set API key/secret or upload preset.');
+  }
+
+  const res = await fetch(
+    `https://api.cloudinary.com/v1_1/${cloudName}/raw/upload`,
+    { method: 'POST', body: formData },
+  );
+
+  if (!res.ok) {
+    const errorBody = await res.text().catch(() => '');
+    console.error('Cloudinary certification PDF upload error:', res.status, errorBody);
+    throw new Error('Upload failed, please try again');
+  }
+
+  const json = await res.json();
+  const secureUrl: string = json.secure_url ?? json.url;
+  if (!secureUrl) throw new Error('No URL returned from Cloudinary');
+
+  return secureUrl;
+}

@@ -20,7 +20,7 @@ export class NotificationService {
     @InjectRepository(Notification)
     private readonly repo: Repository<Notification>,
     private readonly eventEmitter: EventEmitter2,
-  ) {}
+  ) { }
 
   /**
    * Persist a single notification.
@@ -38,6 +38,7 @@ export class NotificationService {
         sender_mobile_no: null,
         email_subject: dto.email_subject,
         message_text: dto.message_text,
+        redirect_url: dto.redirect_url ?? null,
         status: NotificationStatus.UNREAD,
       });
       const saved = await this.repo.save(entity);
@@ -63,6 +64,8 @@ export class NotificationService {
     userMessage: string;
     consultantSubject: string;
     consultantMessage: string;
+    userRedirectUrl?: string;
+    consultantRedirectUrl?: string;
   }): Promise<void> {
     await Promise.all([
       this.create({
@@ -71,6 +74,7 @@ export class NotificationService {
         sender_id: params.consultantUserId,
         email_subject: params.userSubject,
         message_text: params.userMessage,
+        redirect_url: params.userRedirectUrl,
       }),
       this.create({
         notification_type: params.type,
@@ -78,6 +82,7 @@ export class NotificationService {
         sender_id: params.userId,
         email_subject: params.consultantSubject,
         message_text: params.consultantMessage,
+        redirect_url: params.consultantRedirectUrl,
       }),
     ]);
   }
@@ -91,6 +96,7 @@ export class NotificationService {
     type: NotificationTypeId;
     subject: string;
     message: string;
+    redirectUrl?: string;
   }): Promise<void> {
     await this.create({
       notification_type: params.type,
@@ -98,6 +104,7 @@ export class NotificationService {
       sender_id: params.senderId,
       email_subject: params.subject,
       message_text: params.message,
+      redirect_url: params.redirectUrl,
     });
   }
 

@@ -49,4 +49,34 @@ export class CertificationService {
         const certification = await this.findOne(id, resumeId);
         await this.certificationRepository.remove(certification);
     }
+
+    async uploadPdf(certificationId: number, resumeId: number, pdfUrl: string): Promise<Certification> {
+        const certification = await this.certificationRepository.findOne({
+            where: { id: certificationId, resume_id: resumeId },
+        });
+
+        if (!certification) {
+            throw new NotFoundException(`Certification with ID ${certificationId} not found`);
+        }
+
+        certification.pdf_url = pdfUrl;
+        return this.certificationRepository.save(certification);
+    }
+
+    async deletePdf(certificationId: number, resumeId: number): Promise<void> {
+        const certification = await this.certificationRepository.findOne({
+            where: { id: certificationId, resume_id: resumeId },
+        });
+
+        if (!certification) {
+            throw new NotFoundException(`Certification with ID ${certificationId} not found`);
+        }
+
+        if (!certification.pdf_url) {
+            throw new NotFoundException('No PDF found for this certification');
+        }
+
+        certification.pdf_url = null;
+        await this.certificationRepository.save(certification);
+    }
 }

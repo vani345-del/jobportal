@@ -9,4 +9,5 @@ export class CreateNotificationDto {
   sender_email_id?: string;
   email_subject: string;
   message_text: string;
+  redirect_url?: string;
 }

@@ -11,6 +11,7 @@ export interface AppNotification {
     target_user_id: number;
     email_subject: string | null;
     message_text: string | null;
+    redirect_url: string | null;
     status: number; // 0 = unread, 1 = read
     delivered_at: string;
 }

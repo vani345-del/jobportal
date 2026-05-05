@@ -33,6 +33,9 @@ export class Project {
   @Column({ name: 'project_url', nullable: true })
   project_url: string;
 
+  @Column({ name: 'pdf_url', type: 'text', nullable: true })
+  pdf_url: string | null;
+
   @Column({ name: 'start_date', type: 'date' })
   start_date: Date;
 

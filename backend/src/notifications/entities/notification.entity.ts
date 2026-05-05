@@ -33,6 +33,11 @@ export enum NotificationTypeId {
   RESOURCE_SUBMITTED = 20,
   DAILY_SUMMARY = 21,
   CONSULTANT_PROFILE_APPROVED = 22,
+  // Resume-related notification types
+  RESUME_DOWNLOADED = 23,
+  RESUME_ATS_CHECK_COMPLETED = 24,
+  RESUME_JOB_MATCH_COMPLETED = 25,
+  RESUME_TAILORED_COMPLETED = 26,
 }
 
 /**
@@ -88,6 +93,10 @@ export class Notification {
   /** Full notification message body */
   @Column({ type: 'text', nullable: true })
   message_text: string | null;
+
+  /** Optional redirect URL for when the notification is clicked */
+  @Column({ type: 'varchar', nullable: true })
+  redirect_url: string | null;
 
   /**
    * Read/unread state.

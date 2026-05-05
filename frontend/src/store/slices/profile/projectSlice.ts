@@ -72,6 +72,28 @@ export const deleteProject = createAsyncThunk('project/deleteProject', async ({ 
     }
 });
 
+export const uploadProjectPDF = createAsyncThunk('project/uploadProjectPDF', async ({ token, id, pdfUrl }: { token: string; id: number; pdfUrl: string }, { rejectWithValue }) => {
+    try {
+        const response = await axios.post(`${API_URL}/${id}/upload-pdf`, { pdfUrl }, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        return { id, pdfUrl: response.data.pdfUrl };
+    } catch (error: any) {
+        return rejectWithValue(error.response?.data || 'Failed to upload project PDF');
+    }
+});
+
+export const deleteProjectPDF = createAsyncThunk('project/deleteProjectPDF', async ({ token, id }: { token: string; id: number }, { rejectWithValue }) => {
+    try {
+        const response = await axios.delete(`${API_URL}/${id}/pdf`, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        return { id, message: response.data.message };
+    } catch (error: any) {
+        return rejectWithValue(error.response?.data || 'Failed to delete project PDF');
+    }
+});
+
 // Initial state
 const initialState: ProjectState = {
     projects: [],
@@ -138,6 +160,38 @@ const projectSlice = createSlice({
                 state.projects = state.projects.filter(p => p.id !== action.payload);
             })
             .addCase(deleteProject.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string;
+            })
+            // Upload project PDF
+            .addCase(uploadProjectPDF.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(uploadProjectPDF.fulfilled, (state, action) => {
+                state.loading = false;
+                const index = state.projects.findIndex(p => p.id === action.payload.id);
+                if (index !== -1) {
+                    state.projects[index].pdfUrl = action.payload.pdfUrl;
+                }
+            })
+            .addCase(uploadProjectPDF.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string;
+            })
+            // Delete project PDF
+            .addCase(deleteProjectPDF.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(deleteProjectPDF.fulfilled, (state, action) => {
+                state.loading = false;
+                const index = state.projects.findIndex(p => p.id === action.payload.id);
+                if (index !== -1) {
+                    state.projects[index].pdfUrl = undefined;
+                }
+            })
+            .addCase(deleteProjectPDF.rejected, (state, action) => {
                 state.loading = false;
                 state.error = action.payload as string;
             });

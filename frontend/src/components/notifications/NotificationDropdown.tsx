@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
+import { useNavigate } from 'react-router-dom';
 import { fetchEventSource } from '@microsoft/fetch-event-source';
 import {
     Bell,
@@ -62,17 +63,17 @@ const TYPE_CONFIG: Record<number, {
     bg: string;
     Icon: React.FC<{ size?: number; className?: string }>;
 }> = {
-    1: { bg: 'bg-green-100',  Icon: Calendar      },
-    2: { bg: 'bg-blue-100',   Icon: CheckCircle2  },
-    3: { bg: 'bg-red-100',    Icon: XCircle       },
-    4: { bg: 'bg-orange-100', Icon: RefreshCw     },
-    5: { bg: 'bg-green-100',  Icon: DollarSign    },
-    6: { bg: 'bg-red-100',    Icon: AlertCircle   },
-    7: { bg: 'bg-sky-100',    Icon: Calendar      },
-    8: { bg: 'bg-amber-100',  Icon: FileText      },
+    1: { bg: 'bg-green-100', Icon: Calendar },
+    2: { bg: 'bg-blue-100', Icon: CheckCircle2 },
+    3: { bg: 'bg-red-100', Icon: XCircle },
+    4: { bg: 'bg-orange-100', Icon: RefreshCw },
+    5: { bg: 'bg-green-100', Icon: DollarSign },
+    6: { bg: 'bg-red-100', Icon: AlertCircle },
+    7: { bg: 'bg-sky-100', Icon: Calendar },
+    8: { bg: 'bg-amber-100', Icon: FileText },
     9: { bg: 'bg-emerald-100', Icon: CheckCircle2 },
-    10: { bg: 'bg-rose-100',  Icon: XCircle       },
-    16: { bg: 'bg-indigo-100', Icon: FileText     },
+    10: { bg: 'bg-rose-100', Icon: XCircle },
+    16: { bg: 'bg-indigo-100', Icon: FileText },
 };
 
 const DEFAULT_CONFIG = {
@@ -83,10 +84,12 @@ const DEFAULT_CONFIG = {
 function NotificationRow({
     notification,
     onMarkRead,
+    onNavigate,
     isAdminView,
 }: {
     notification: AppNotification;
     onMarkRead: (id: number) => void;
+    onNavigate: (notification: AppNotification) => void;
     isAdminView: boolean;
 }) {
     const config = TYPE_CONFIG[notification.notification_type] ?? DEFAULT_CONFIG;
@@ -98,10 +101,22 @@ function NotificationRow({
         ? sanitizeAdminNotificationMessage(rawMessage)
         : rawMessage;
 
+    const handleClick = () => {
+        // Mark as read if unread
+        if (isUnread) {
+            onMarkRead(notification.id);
+        }
+        // Navigate if redirect URL exists
+        if (notification.redirect_url) {
+            onNavigate(notification);
+        }
+    };
+
     return (
         <div
-            className={`flex items-start gap-3 px-4 py-4 border-b border-gray-100 last:border-0 bg-white`}
-            onClick={() => { if (isUnread) onMarkRead(notification.id); }}
+            className={`flex items-start gap-3 px-4 py-4 border-b border-gray-100 last:border-0 bg-white ${notification.redirect_url ? 'cursor-pointer hover:bg-gray-50' : ''
+                } transition-colors`}
+            onClick={handleClick}
         >
             {/* Avatar */}
             <div className={`relative flex-shrink-0 w-11 h-11 rounded-full ${bg} flex items-center justify-center`}>
@@ -129,6 +144,7 @@ function NotificationRow({
 export default function NotificationDropdown() {
     const { getToken, isLoaded, isSignedIn } = useAuth();
     const dispatch = useDispatch<AppDispatch>();
+    const navigate = useNavigate();
 
     const { notifications, unreadCount, loading } = useSelector(
         (state: RootState) => state.notifications,
@@ -210,7 +226,7 @@ export default function NotificationDropdown() {
         return () => ctrl.abort();
     }, [dispatch, getToken, isLoaded, isSignedIn]);
 
-    // ── Load list when panel opens + auto-mark all read ──────────────────────
+    // ── Load list when panel opens (removed auto-mark all read) ──────────────
     useEffect(() => {
         if (!open) return;
         let mounted = true;
@@ -218,10 +234,8 @@ export default function NotificationDropdown() {
             try {
                 const token = await getToken();
                 if (!token || !mounted) return;
-                // Load the list first so the user sees the notifications
+                // Load the list so the user sees the notifications
                 await dispatch(fetchNotifications({ token, page: 1, limit: 20 }));
-                // Then clear the badge by marking all as read
-                if (mounted) dispatch(markAllNotificationsRead(token));
             } catch { /* silent */ }
         })();
         return () => { mounted = false; };
@@ -272,6 +286,13 @@ export default function NotificationDropdown() {
         } catch { /* silent */ }
     };
 
+    const handleNavigate = (notification: AppNotification) => {
+        if (notification.redirect_url) {
+            setOpen(false); // Close the drawer
+            navigate(notification.redirect_url);
+        }
+    };
+
     const grouped = groupByDate(notifications);
 
     return (
@@ -287,9 +308,8 @@ export default function NotificationDropdown() {
                     <Bell
                         size={18}
                         strokeWidth={open ? 2.5 : 2}
-                        className={`mb-0.5 transition-transform group-hover:scale-110 ${
-                            open ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'
-                        }`}
+                        className={`mb-0.5 transition-transform group-hover:scale-110 ${open ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'
+                            }`}
                     />
                     {unreadCount > 0 && (
                         <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-0.5 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center leading-none">
@@ -367,6 +387,7 @@ export default function NotificationDropdown() {
                                                     key={n.id}
                                                     notification={n}
                                                     onMarkRead={handleMarkRead}
+                                                    onNavigate={handleNavigate}
                                                     isAdminView={isAdminView}
                                                 />
                                             ))}

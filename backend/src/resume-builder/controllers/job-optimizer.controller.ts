@@ -28,6 +28,8 @@ import { EmailNotificationService } from '../../email/email-notification.service
 import { EmailCustomTags } from '../../email/email-custom-tags';
 import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 import { CreditTrackingService } from '../../subscriptions/credit-tracking.service';
+import { NotificationService } from '../../notifications/notification.service';
+import { NotificationTypeId } from '../../notifications/entities/notification.entity';
 
 /**
  * JobOptimizerController
@@ -49,6 +51,7 @@ export class JobOptimizerController {
         private readonly emailNotificationService: EmailNotificationService,
         private readonly subscriptionsService: SubscriptionsService,
         private readonly creditTrackingService: CreditTrackingService,
+        private readonly notificationService: NotificationService,
         @InjectRepository(AgentAssignment)
         private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
@@ -149,6 +152,21 @@ export class JobOptimizerController {
             } catch (emailError) {
                 // Log email error but don't fail the optimization
                 console.error('Failed to send resume completion email:', emailError);
+            }
+
+            // Send in-app notification for tailored resume completion
+            try {
+                await this.notificationService.createForUser({
+                    userId: delegation.userId,
+                    senderId: delegation.userId,
+                    type: NotificationTypeId.RESUME_TAILORED_COMPLETED,
+                    subject: 'Tailored Resume Ready',
+                    message: `Your tailored resume "${optimizedResume.headline || 'Resume'}" is ready for download!`,
+                    redirectUrl: `/resume-builder/editor/${optimizedResume.id}`,
+                });
+            } catch (notifError) {
+                // Non-blocking: log error but don't fail the optimization
+                console.error('[JobOptimizer] Failed to send tailored resume notification:', notifError);
             }
 
             // Return success response with optimized resume data
@@ -272,7 +290,7 @@ export class JobOptimizerController {
             if (!canCreate.allowed) {
                 // Get usage stats for the upgrade modal
                 const usageStats = await this.subscriptionsService.getUsageStats(delegation.userId);
-                
+
                 return {
                     success: false,
                     allowed: false,

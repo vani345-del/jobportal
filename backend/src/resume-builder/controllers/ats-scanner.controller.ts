@@ -17,6 +17,8 @@ import { SubscriptionsService } from '../../subscriptions/subscriptions.service'
 import { UsersService } from '../../users/users.service';
 import { AtsScannerService } from '../services/ats-scanner.service';
 import { AtsAnalyzeDto } from '../dto/ats-analyze.dto';
+import { NotificationService } from '../../notifications/notification.service';
+import { NotificationTypeId } from '../../notifications/entities/notification.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
@@ -29,6 +31,7 @@ export class AtsScannerController {
         private readonly atsScannerService: AtsScannerService,
         private readonly usersService: UsersService,
         private readonly subscriptionsService: SubscriptionsService,
+        private readonly notificationService: NotificationService,
         @InjectRepository(AgentAssignment)
         private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
@@ -69,6 +72,21 @@ export class AtsScannerController {
                 console.error(`[ATS] Failed to consume ATS limit for user ${delegation.userId}: ${consumeResult.message}`);
                 // Note: ATS analysis was already completed, so we don't throw error here
                 // This is logged for monitoring purposes
+            }
+
+            // Send in-app notification for ATS check completion
+            try {
+                await this.notificationService.createForUser({
+                    userId: delegation.userId,
+                    senderId: delegation.userId,
+                    type: NotificationTypeId.RESUME_ATS_CHECK_COMPLETED,
+                    subject: 'ATS Check Completed',
+                    message: `Your ATS check for "${resume.file_name || resume.headline || 'Resume'}" is complete. Score: ${report.overall_score}/100`,
+                    redirectUrl: `/ats-check/report/${resume.id}`,
+                });
+            } catch (notifError) {
+                // Non-blocking: log error but don't fail the analysis
+                console.error('[ATS] Failed to send ATS check notification:', notifError);
             }
 
             return {

@@ -15,6 +15,11 @@ export class CreateProjectDto {
   @IsUrl()
   project_url?: string;
 
+  @IsOptional()
+  @ValidateIf(o => o.pdf_url && o.pdf_url !== '')
+  @IsUrl()
+  pdf_url?: string;
+
   @IsDateString()
   start_date: string;
 

@@ -25,6 +25,8 @@ import { SubscriptionsService } from '../../subscriptions/subscriptions.service'
 import { CreditTrackingService } from '../../subscriptions/credit-tracking.service';
 import { UsersService } from '../../users/users.service';
 import { ResumeBuilderService } from '../services/resume-builder.service';
+import { NotificationService } from '../../notifications/notification.service';
+import { NotificationTypeId } from '../../notifications/entities/notification.entity';
 import { CreateResumeDto } from '../dto/create-resume.dto';
 import { UpdateResumeDto } from '../dto/update-resume.dto';
 import { SwitchTemplateDto } from '../dto/switch-template.dto';
@@ -105,6 +107,7 @@ export class ResumeBuilderController {
         private readonly usersService: UsersService,
         private readonly subscriptionsService: SubscriptionsService,
         private readonly creditTrackingService: CreditTrackingService,
+        private readonly notificationService: NotificationService,
         @InjectRepository(AgentAssignment)
         private readonly assignmentRepo: Repository<AgentAssignment>,
     ) { }
@@ -166,12 +169,12 @@ export class ResumeBuilderController {
                 console.error(`[ResumeBuilder] WARNING: Resume was created but limit was not consumed!`);
             } else {
                 console.log(`[ResumeBuilder] ✅ Successfully consumed 1 resume build`);
-                
+
                 // CREDIT TRACKING: Track resume build usage in cp.plan_credits_tracking
                 console.log(`[ResumeBuilder] Tracking credit usage in cp.plan_credits_tracking...`);
                 try {
                     const activeSubs = await this.subscriptionsService.getActiveSubscriptions(delegation.userId);
-                    
+
                     if (activeSubs.length === 0) {
                         console.error(`[ResumeBuilder] ❌ No active subscriptions found for tracking`);
                         console.error(`[ResumeBuilder] User ID: ${delegation.userId}`);
@@ -180,7 +183,7 @@ export class ResumeBuilderController {
                         console.log(`[ResumeBuilder] Found ${activeSubs.length} active subscription(s)`);
                         console.log(`[ResumeBuilder] Using subscription ID: ${activeSubs[0].subscription_id}`);
                         console.log(`[ResumeBuilder] User subscription ID: ${activeSubs[0].id}`);
-                        
+
                         await this.creditTrackingService.trackCreditUsage({
                             userId: delegation.userId,
                             subscriptionId: activeSubs[0].subscription_id,
@@ -189,7 +192,7 @@ export class ResumeBuilderController {
                             resumeId: resume.id,
                             createdBy: delegation.userId,
                         });
-                        
+
                         console.log(`[ResumeBuilder] ✅ Successfully tracked resume build in cp.plan_credits_tracking`);
                         console.log(`[ResumeBuilder] Credit Type: resume_build`);
                         console.log(`[ResumeBuilder] Resume ID: ${resume.id}`);
@@ -587,7 +590,7 @@ export class ResumeBuilderController {
     ) {
         try {
             console.log(`[ResumeBuilder] PDF Download Request - Resume ID: ${id}`);
-            
+
             const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
             if (!delegation) {
                 console.error(`[ResumeBuilder] PDF Download Failed - User not found`);
@@ -605,7 +608,7 @@ export class ResumeBuilderController {
             if (resume.resume_origin === 'user_upload') {
                 console.log(`[ResumeBuilder] PDF Download - User-uploaded resume, skipping limit check`);
                 const pdf = await this.resumeBuilderService.downloadPDF(delegation.userId, id, undefined, font, sectionOrder, hiddenSections);
-                
+
                 const filenameBase = buildResumeDownloadBaseName(resume);
                 const filename = `${filenameBase}.pdf`;
 
@@ -621,7 +624,7 @@ export class ResumeBuilderController {
             // Check if this resume was already downloaded before (check tracking table)
             const activeSubs = await this.subscriptionsService.getActiveSubscriptions(delegation.userId);
             let alreadyDownloaded = false;
-            
+
             if (activeSubs.length > 0) {
                 const existingTracking = await this.creditTrackingService.getCreditHistory(
                     delegation.userId,
@@ -630,10 +633,10 @@ export class ResumeBuilderController {
                         limit: 1000 // Check all history
                     }
                 );
-                
+
                 // Check if this specific resume was downloaded before
                 alreadyDownloaded = existingTracking.some(track => track.resume_id === id);
-                
+
                 if (alreadyDownloaded) {
                     console.log(`[ResumeBuilder] PDF Download - Resume ${id} was already downloaded, skipping limit check`);
                 }
@@ -703,6 +706,21 @@ export class ResumeBuilderController {
                 'Content-Disposition': `attachment; filename="${filename}"`,
                 'Content-Length': pdf.length,
             });
+
+            // Send in-app notification for resume download
+            try {
+                await this.notificationService.createForUser({
+                    userId: delegation.userId,
+                    senderId: delegation.userId,
+                    type: NotificationTypeId.RESUME_DOWNLOADED,
+                    subject: 'Resume Downloaded',
+                    message: `Your resume "${resume.headline || resume.file_name || 'Resume'}" has been downloaded successfully.`,
+                    redirectUrl: `/resume-builder/editor/${id}`,
+                });
+            } catch (notifError) {
+                // Non-blocking: log error but don't fail the download
+                console.error('[ResumeBuilder] Failed to send resume download notification:', notifError);
+            }
 
             res.send(pdf);
         } catch (error) {
@@ -784,7 +802,7 @@ export class ResumeBuilderController {
             if (resume.resume_origin === 'user_upload') {
                 console.log(`[ResumeBuilder] DOCX Download - User-uploaded resume, skipping limit check`);
                 const docx = await this.resumeBuilderService.downloadDOCX(delegation.userId, id, undefined, font, sectionOrder, hiddenSections);
-                
+
                 const filenameBase = buildResumeDownloadBaseName(resume);
                 const filename = `${filenameBase}.docx`;
 
@@ -800,7 +818,7 @@ export class ResumeBuilderController {
             // Check if this resume was already downloaded before (check tracking table)
             const activeSubs = await this.subscriptionsService.getActiveSubscriptions(delegation.userId);
             let alreadyDownloaded = false;
-            
+
             if (activeSubs.length > 0) {
                 const existingTracking = await this.creditTrackingService.getCreditHistory(
                     delegation.userId,
@@ -809,10 +827,10 @@ export class ResumeBuilderController {
                         limit: 1000 // Check all history
                     }
                 );
-                
+
                 // Check if this specific resume was downloaded before
                 alreadyDownloaded = existingTracking.some(track => track.resume_id === id);
-                
+
                 if (alreadyDownloaded) {
                     console.log(`[ResumeBuilder] DOCX Download - Resume ${id} was already downloaded, skipping limit check`);
                 }
@@ -842,33 +860,33 @@ export class ResumeBuilderController {
             if (!alreadyDownloaded) {
                 // CONSUME LIMIT: Decrement remaining resume download count
                 const consumeResult = await this.subscriptionsService.consumeLimit(
-                delegation.userId,
-                'resume',
-                resume.resume_origin as any
-            );
+                    delegation.userId,
+                    'resume',
+                    resume.resume_origin as any
+                );
 
-            if (!consumeResult.success) {
-                console.warn(`[ResumeBuilder] Failed to consume resume download limit for user ${delegation.userId}: ${consumeResult.message}`);
-            } else {
-                // CREDIT TRACKING: Track resume download usage
-                try {
-                    const activeSubs = await this.subscriptionsService.getActiveSubscriptions(delegation.userId);
-                    if (activeSubs.length > 0) {
-                        // All resumes use 'resume_download' credit type
-                        await this.creditTrackingService.trackCreditUsage({
-                            userId: delegation.userId,
-                            subscriptionId: activeSubs[0].subscription_id,
-                            userSubscriptionId: activeSubs[0].id,
-                            creditType: 'resume_download',
-                            resumeId: id,
-                            createdBy: delegation.userId,
-                        });
+                if (!consumeResult.success) {
+                    console.warn(`[ResumeBuilder] Failed to consume resume download limit for user ${delegation.userId}: ${consumeResult.message}`);
+                } else {
+                    // CREDIT TRACKING: Track resume download usage
+                    try {
+                        const activeSubs = await this.subscriptionsService.getActiveSubscriptions(delegation.userId);
+                        if (activeSubs.length > 0) {
+                            // All resumes use 'resume_download' credit type
+                            await this.creditTrackingService.trackCreditUsage({
+                                userId: delegation.userId,
+                                subscriptionId: activeSubs[0].subscription_id,
+                                userSubscriptionId: activeSubs[0].id,
+                                creditType: 'resume_download',
+                                resumeId: id,
+                                createdBy: delegation.userId,
+                            });
+                        }
+                    } catch (error) {
+                        // Non-blocking: log error but don't fail the download
+                        console.warn(`[ResumeBuilder] Failed to track credit usage for user ${delegation.userId}:`, error);
                     }
-                } catch (error) {
-                    // Non-blocking: log error but don't fail the download
-                    console.warn(`[ResumeBuilder] Failed to track credit usage for user ${delegation.userId}:`, error);
                 }
-            }
             }
 
             const filenameBase = buildResumeDownloadBaseName(resume);

@@ -22,6 +22,8 @@ import { UsersService } from '../../users/users.service';
 import { JobMatchService } from '../services/job-match.service';
 import { CreateJobMatchDto } from '../dto/create-job-match.dto';
 import { UpdateJobMatchStatusDto } from '../dto/update-job-match-status.dto';
+import { NotificationService } from '../../notifications/notification.service';
+import { NotificationTypeId } from '../../notifications/entities/notification.entity';
 import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
 import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 
@@ -32,9 +34,10 @@ export class JobMatchController {
         private readonly jobMatchService: JobMatchService,
         private readonly usersService: UsersService,
         private readonly subscriptionsService: SubscriptionsService,
+        private readonly notificationService: NotificationService,
         @InjectRepository(AgentAssignment)
         private readonly assignmentRepo: Repository<AgentAssignment>,
-    ) {}
+    ) { }
 
     /**
      * GET /api/job-match/can-create
@@ -53,7 +56,7 @@ export class JobMatchController {
         if (!canCreate.allowed) {
             // Get usage stats for the upgrade modal
             const usageStats = await this.subscriptionsService.getUsageStats(delegation.userId);
-            
+
             return {
                 success: false,
                 allowed: false,
@@ -102,6 +105,21 @@ export class JobMatchController {
             console.error(`[JobMatch] Failed to consume job match limit for user ${delegation.userId}: ${consumeResult.message}`);
             // Note: Job match was already created, so we don't throw error here
             // This is logged for monitoring purposes
+        }
+
+        // Send in-app notification for job match completion
+        try {
+            await this.notificationService.createForUser({
+                userId: delegation.userId,
+                senderId: delegation.userId,
+                type: NotificationTypeId.RESUME_JOB_MATCH_COMPLETED,
+                subject: 'Job Match Completed',
+                message: `Your job match analysis is complete. Match score: ${result.matchScore || 'N/A'}`,
+                redirectUrl: '/job-match/history',
+            });
+        } catch (notifError) {
+            // Non-blocking: log error but don't fail the match
+            console.error('[JobMatch] Failed to send job match notification:', notifError);
         }
 
         return { success: true, data: result };

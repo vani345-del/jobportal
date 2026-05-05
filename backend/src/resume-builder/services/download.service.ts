@@ -51,6 +51,37 @@ export class DownloadService {
             const dom = new JSDOM(fullHtml);
             const document = dom.window.document;
 
+            // ========== STRIP ALL COLORS FOR DOCX ==========
+            // Remove color-related CSS from all <style> tags
+            const allStyleBlocks = Array.from(document.querySelectorAll('style'));
+            allStyleBlocks.forEach((styleEl: any) => {
+                let css = styleEl.textContent || '';
+                // Remove color, background-color, background properties
+                css = css.replace(/color\s*:\s*[^;]+;?/gi, '');
+                css = css.replace(/background-color\s*:\s*[^;]+;?/gi, '');
+                css = css.replace(/background\s*:\s*[^;]+;?/gi, '');
+                // Keep border colors as black
+                css = css.replace(/border(-\w+)?-color\s*:\s*[^;]+;?/gi, 'border$1-color: #000;');
+                styleEl.textContent = css;
+            });
+
+            // Remove inline color styles from all elements
+            const allElements = Array.from(document.querySelectorAll('*'));
+            allElements.forEach((el: any) => {
+                if (el.style) {
+                    el.style.color = '';
+                    el.style.backgroundColor = '';
+                    el.style.background = '';
+                    // Keep border colors as black
+                    if (el.style.borderColor) el.style.borderColor = '#000';
+                    if (el.style.borderTopColor) el.style.borderTopColor = '#000';
+                    if (el.style.borderBottomColor) el.style.borderBottomColor = '#000';
+                    if (el.style.borderLeftColor) el.style.borderLeftColor = '#000';
+                    if (el.style.borderRightColor) el.style.borderRightColor = '#000';
+                }
+            });
+            // ================================================
+
             const getDirectChildByClass = (parent: any, className: string): any => {
                 return Array.from(parent?.children || []).find((node: any) => node?.classList?.contains(className)) || null;
             };
@@ -309,39 +340,128 @@ export class DownloadService {
             * { box-sizing: border-box; }
             html, body { margin: 0 !important; padding: 0 !important; width: 100%; }
             html, body, body * { font-family: ${fontFamily}; }
-            section, [data-section] { margin-top: 6px !important; margin-bottom: 0 !important; padding-bottom: 6px !important; }
-            h2, h3 { margin-top: 0 !important; margin-bottom: 3px !important; padding-bottom: 2px !important; }
-            .experience-header strong, .education-header strong,
-            .project-header strong, .certification-header strong { font-size: 13px !important; }
+            
+            /* Section spacing - consistent and minimal */
+            section, [data-section] { 
+                margin-top: 8px !important; 
+                margin-bottom: 0 !important; 
+                padding-top: 0 !important;
+                padding-bottom: 6px !important; 
+            }
+            
+            /* First section should have no top margin */
+            section:first-of-type, [data-section]:first-of-type {
+                margin-top: 0 !important;
+            }
+            
+            /* Heading spacing */
+            h2, h3 { 
+                margin-top: 0 !important; 
+                margin-bottom: 4px !important; 
+                padding-top: 0 !important;
+                padding-bottom: 2px !important; 
+            }
+            
+            /* Item spacing */
             .experience-item, .education-item, .project-item,
-            .certification-item, .publication-item { margin-bottom: 6px !important; }
+            .certification-item, .publication-item { 
+                margin-bottom: 8px !important;
+                margin-top: 0 !important;
+                padding-top: 0 !important;
+            }
+            
+            /* Last item in section should have no bottom margin */
+            .experience-item:last-child, .education-item:last-child, 
+            .project-item:last-child, .certification-item:last-child, 
+            .publication-item:last-child {
+                margin-bottom: 0 !important;
+            }
+            
+            /* Description spacing */
             .experience-description, .education-description,
-            .project-description, .publication-description { margin-top: 2px !important; }
+            .project-description, .publication-description { 
+                margin-top: 3px !important; 
+                margin-bottom: 0 !important;
+            }
+            
             .experience-description p, .education-description p,
-            .project-description p { margin: 0 !important; }
-            ul, ol { margin: 1px 0 !important; }
-            li { margin-bottom: 1px !important; }
+            .project-description p { 
+                margin: 0 !important; 
+                padding: 0 !important;
+            }
+            
+            /* List spacing */
+            ul, ol { 
+                margin: 2px 0 !important; 
+                padding-left: 18px !important;
+            }
+            li { 
+                margin-bottom: 2px !important; 
+                line-height: 1.4 !important;
+            }
+            
+            /* Page break rules */
             .experience-item, .education-item, .project-item,
             .certification-item, .publication-item, .skill-category-group {
-                break-inside: avoid; page-break-inside: avoid;
-                /* Note: For items taller than 92% of page height, JavaScript will override
-                   this to break-inside: auto to allow content to span multiple pages */
+                break-inside: avoid; 
+                page-break-inside: avoid;
             }
-            h1, h2, h3, h4 { break-after: avoid-page; page-break-after: avoid; }
-            h2 + *, h3 + * { break-before: avoid-page; page-break-before: avoid; }
-            ul, ol, .description-list { break-inside: auto; page-break-inside: auto; }
-            li { break-inside: avoid-page; page-break-inside: avoid; orphans: 1; widows: 1; }
-            p { orphans: 3; widows: 3; }
+            
+            /* Headings should stay with content */
+            h1, h2, h3, h4 { 
+                break-after: avoid-page; 
+                page-break-after: avoid; 
+                orphans: 3;
+                widows: 3;
+            }
+            
+            /* Keep heading with next element */
+            h2 + *, h3 + * { 
+                break-before: avoid-page; 
+                page-break-before: avoid; 
+            }
+            
+            /* Lists can break but items should stay together */
+            ul, ol, .description-list { 
+                break-inside: auto; 
+                page-break-inside: auto; 
+            }
+            
+            li { 
+                break-inside: avoid-page; 
+                page-break-inside: avoid; 
+                orphans: 2; 
+                widows: 2; 
+            }
+            
+            p { 
+                orphans: 3; 
+                widows: 3; 
+            }
+            
+            /* Print media rules */
             @media print {
-                html, body { margin: 0 !important; padding: 0 !important; }
-                .force-page-break-before { break-before: page; page-break-before: always; }
+                html, body { 
+                    margin: 0 !important; 
+                    padding: 0 !important; 
+                }
+                
+                /* Remove any top margin/padding when element is at page start */
+                section, [data-section], .experience-item, .education-item, 
+                .project-item, .certification-item, .publication-item {
+                    page-break-after: auto;
+                }
+                
                 .experience-item, .education-item, .project-item,
                 .certification-item, .publication-item, .skill-category-group {
-                    break-inside: avoid-page; page-break-inside: avoid;
-                    /* Note: For items taller than 92% of page height, JavaScript will override
-                       this to break-inside: auto to allow content to span multiple pages */
+                    break-inside: avoid-page; 
+                    page-break-inside: avoid;
                 }
-                h1, h2, h3, h4 { break-after: avoid-page; page-break-after: avoid; }
+                
+                h1, h2, h3, h4 { 
+                    break-after: avoid-page; 
+                    page-break-after: avoid; 
+                }
             }
         ` : '';
 
@@ -536,6 +656,7 @@ export class DownloadService {
 
                 const getTop = (el: Element): number => el.getBoundingClientRect().top + window.scrollY;
                 const getBottom = (el: Element): number => el.getBoundingClientRect().bottom + window.scrollY;
+                const getHeight = (el: Element): number => el.getBoundingClientRect().height;
 
                 const findSectionLikeBlocks = (): Element[] => {
                     const sections = Array.from(document.querySelectorAll(sectionLikeSelector));
@@ -552,6 +673,7 @@ export class DownloadService {
                 };
 
                 const sections = findSectionLikeBlocks();
+
                 sections.forEach((section) => {
                     const heading = section.querySelector('h1, h2, h3, h4');
                     const sectionItems = Array.from(section.querySelectorAll(itemSelector)).filter((item) => {
@@ -559,48 +681,59 @@ export class DownloadService {
                         return nearestSectionLike ? nearestSectionLike === section : true;
                     });
 
-                    if (heading && sectionItems.length > 0) {
+                    if (heading) {
                         const headingTop = getTop(heading);
-                        const sectionBottom = getBottom(section);
-                        const sectionHeight = sectionBottom - headingTop;
-                        
-                        // Check if section is too tall to fit on one page
-                        if (sectionHeight > pageHeightPx * 0.92) {
-                            // Section is too tall - DO NOT set break-inside on section
-                            // (this would allow heading to separate from content)
-                            // Instead, we'll handle individual items below
-                            // DO NOT add force-page-break-before - let it flow naturally
-                        } else {
-                            // Section fits on one page - check if it fits on current page
-                            const firstItemBottom = getBottom(sectionItems[0]);
-                            const yInPage = headingTop % pageHeightPx;
+                        const headingHeight = getHeight(heading);
+                        const yInPage = headingTop % pageHeightPx;
+
+                        // If section has items, check if heading + first item fit together
+                        if (sectionItems.length > 0) {
+                            const firstItem = sectionItems[0];
+                            const firstItemHeight = getHeight(firstItem);
+                            const combinedHeight = headingHeight + firstItemHeight + 20; // 20px buffer
                             const remaining = pageHeightPx - yInPage;
-                            const required = firstItemBottom - headingTop;
-                            
-                            if (required > remaining && yInPage > 80) {
-                                // Section doesn't fit on current page - move to next page
-                                section.classList.add('force-page-break-before');
+
+                            // If heading + first item don't fit on current page, move section to next page
+                            if (combinedHeight > remaining && yInPage > 100) {
+                                (section as HTMLElement).style.breakBefore = 'page';
+                                (section as HTMLElement).style.pageBreakBefore = 'always';
+                                (section as HTMLElement).style.marginTop = '0';
+                                (section as HTMLElement).style.paddingTop = '0';
+                            }
+                        } else {
+                            // Section has no items, just check if heading fits
+                            const remaining = pageHeightPx - yInPage;
+                            if (headingHeight + 40 > remaining && yInPage > 100) {
+                                (section as HTMLElement).style.breakBefore = 'page';
+                                (section as HTMLElement).style.pageBreakBefore = 'always';
+                                (section as HTMLElement).style.marginTop = '0';
+                                (section as HTMLElement).style.paddingTop = '0';
                             }
                         }
                     }
 
-                    sectionItems.forEach((item) => {
+                    // Handle individual items within the section
+                    sectionItems.forEach((item, index) => {
                         const itemTop = getTop(item);
-                        const itemBottom = getBottom(item);
-                        const itemHeight = itemBottom - itemTop;
-                        
-                        // For very tall items (>92% of page height), allow them to span multiple pages
-                        // by removing the page-break-inside: avoid CSS property
-                        if (itemHeight > pageHeightPx * 0.92) {
+                        const itemHeight = getHeight(item);
+
+                        // For very tall items (>85% of page height), allow them to span multiple pages
+                        if (itemHeight > pageHeightPx * 0.85) {
                             (item as HTMLElement).style.breakInside = 'auto';
                             (item as HTMLElement).style.pageBreakInside = 'auto';
                             return;
                         }
-                        
+
+                        // Check if item fits on current page
                         const yInPage = itemTop % pageHeightPx;
                         const remaining = pageHeightPx - yInPage;
-                        if (remaining < itemHeight && yInPage > 120) {
-                            item.classList.add('force-page-break-before');
+
+                        // If item doesn't fit and we're not at the very top of the page, move to next page
+                        if (itemHeight > remaining && yInPage > 120) {
+                            (item as HTMLElement).style.breakBefore = 'page';
+                            (item as HTMLElement).style.pageBreakBefore = 'always';
+                            (item as HTMLElement).style.marginTop = '0';
+                            (item as HTMLElement).style.paddingTop = '0';
                         }
                     });
                 });

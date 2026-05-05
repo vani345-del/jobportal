@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Project } from '../entities/project.entity';
@@ -14,7 +14,7 @@ export class ProjectService {
     private projectsRepository: Repository<Project>,
     @InjectRepository(Skill)
     private skillsRepository: Repository<Skill>,
-  ) {}
+  ) { }
 
   async create(
     resumeId: number,
@@ -85,5 +85,35 @@ export class ProjectService {
       throw new Error('Project not found');
     }
     await this.projectsRepository.remove(project);
+  }
+
+  async uploadPdf(projectId: number, resumeId: number, pdfUrl: string): Promise<Project> {
+    const project = await this.projectsRepository.findOne({
+      where: { id: projectId, resume_id: resumeId },
+    });
+
+    if (!project) {
+      throw new NotFoundException(`Project with ID ${projectId} not found`);
+    }
+
+    project.pdf_url = pdfUrl;
+    return this.projectsRepository.save(project);
+  }
+
+  async deletePdf(projectId: number, resumeId: number): Promise<void> {
+    const project = await this.projectsRepository.findOne({
+      where: { id: projectId, resume_id: resumeId },
+    });
+
+    if (!project) {
+      throw new NotFoundException(`Project with ID ${projectId} not found`);
+    }
+
+    if (!project.pdf_url) {
+      throw new NotFoundException('No PDF found for this project');
+    }
+
+    project.pdf_url = null;
+    await this.projectsRepository.save(project);
   }
 }

@@ -5,6 +5,7 @@ import { ConfigModule } from '@nestjs/config';
 // Import UsersModule for authentication
 import { UsersModule } from '../users/users.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
+import { NotificationModule } from '../notifications/notification.module';
 
 // Entities
 import { ResumeTemplate } from './entities/resume-template.entity';
@@ -60,6 +61,7 @@ import { EmailModule } from '../email/email.module';
         ConfigModule,
         UsersModule,
         SubscriptionsModule,
+        NotificationModule,
         EmailModule,
     ],
     controllers: [ResumeTemplatesController, ResumeBuilderController, JobOptimizerController, AiResumeController, AtsScannerController],

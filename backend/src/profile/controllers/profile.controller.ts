@@ -195,6 +195,17 @@ export class ProfileController {
         return { message: 'Project deleted successfully' };
     }
 
+    @Delete('projects/:id/pdf')
+    async deleteProjectPdf(@Req() req: any, @Param('id') id: string) {
+        const clerkId = req.user.sub;
+        const user = await this.usersService.findByClerkId(clerkId);
+        if (!user) throw new Error('User not found');
+        const resume = await this.getResumeForUser(user.id);
+
+        await this.projectService.deletePdf(+id, resume.id);
+        return { message: 'PDF deleted successfully' };
+    }
+
     // ===== EDUCATION ENDPOINTS =====
 
     @Post('educations')
@@ -341,6 +352,55 @@ export class ProfileController {
         return { message: 'Certification deleted successfully' };
     }
 
+    @UseInterceptors(FileInterceptor('file'))
+    @Post('certifications/:id/upload-pdf')
+    async uploadCertificationPdf(@Req() req: any, @Param('id') id: string, @UploadedFile() file: Multer.File) {
+        if (!file) {
+            throw new BadRequestException('No file uploaded');
+        }
+
+        // Validate file type
+        const extension = file.originalname.split('.').pop()?.toLowerCase();
+        if (extension !== 'pdf') {
+            throw new BadRequestException('Only PDF files are allowed');
+        }
+
+        if (file.mimetype !== 'application/pdf') {
+            throw new BadRequestException('Only PDF files are allowed');
+        }
+
+        // Validate file size (10MB = 10485760 bytes)
+        const MAX_FILE_SIZE = 10 * 1024 * 1024;
+        if (file.size > MAX_FILE_SIZE) {
+            throw new BadRequestException('File size must not exceed 10MB');
+        }
+
+        const clerkId = req.user.sub;
+        const user = await this.usersService.findByClerkId(clerkId);
+        if (!user) throw new Error('User not found');
+        const resume = await this.getResumeForUser(user.id);
+
+        try {
+            const pdfUrl = await this.uploadPdfToCloudinary(file, 'certifications');
+            const certification = await this.certificationService.uploadPdf(+id, resume.id, pdfUrl);
+            return { pdfUrl: certification.pdf_url };
+        } catch (error) {
+            console.error('Certification PDF upload error:', error);
+            throw new BadRequestException('Upload failed, please try again');
+        }
+    }
+
+    @Delete('certifications/:id/pdf')
+    async deleteCertificationPdf(@Req() req: any, @Param('id') id: string) {
+        const clerkId = req.user.sub;
+        const user = await this.usersService.findByClerkId(clerkId);
+        if (!user) throw new Error('User not found');
+        const resume = await this.getResumeForUser(user.id);
+
+        await this.certificationService.deletePdf(+id, resume.id);
+        return { message: 'PDF deleted successfully' };
+    }
+
     // ===== PUBLICATION ENDPOINTS =====
 
     @Post('publications')
@@ -351,7 +411,7 @@ export class ProfileController {
         console.log('DTO type:', typeof createPublicationDto);
         console.log('DTO JSON:', JSON.stringify(createPublicationDto));
         console.log('===============================');
-        
+
         const clerkId = req.user.sub;
         const user = await this.usersService.findByClerkId(clerkId);
         if (!user) throw new Error('User not found');
@@ -387,7 +447,7 @@ export class ProfileController {
         console.log('Received DTO:', updatePublicationDto);
         console.log('DTO JSON:', JSON.stringify(updatePublicationDto));
         console.log('===============================');
-        
+
         const clerkId = req.user.sub;
         const user = await this.usersService.findByClerkId(clerkId);
         if (!user) throw new Error('User not found');
@@ -550,6 +610,30 @@ export class ProfileController {
                     if (error) {
                         console.error(`Cloudinary upload error: ${error.message}`);
                         reject(new Error('Failed to upload file to cloud storage'));
+                    } else if (result) {
+                        resolve(result.secure_url);
+                    } else {
+                        reject(new Error('Upload result is undefined'));
+                    }
+                }
+            );
+
+            uploadStream.end(file.buffer);
+        });
+    }
+
+    private async uploadPdfToCloudinary(file: Multer.File, folder: string): Promise<string> {
+        return new Promise((resolve, reject) => {
+            const uploadStream = cloudinary.uploader.upload_stream(
+                {
+                    folder: folder,
+                    resource_type: 'raw',
+                    public_id: `${folder.replace('/', '-')}-${Date.now()}`,
+                },
+                (error, result) => {
+                    if (error) {
+                        console.error(`Cloudinary PDF upload error: ${error.message}`);
+                        reject(new Error('Upload failed, please try again'));
                     } else if (result) {
                         resolve(result.secure_url);
                     } else {

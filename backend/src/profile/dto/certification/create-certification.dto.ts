@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsDateString } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsDateString, IsUrl, ValidateIf } from 'class-validator';
 
 export class CreateCertificationDto {
     @IsString()
@@ -24,4 +24,9 @@ export class CreateCertificationDto {
     @IsString()
     @IsOptional()
     credential_url?: string;
+
+    @IsOptional()
+    @ValidateIf(o => o.pdf_url && o.pdf_url !== '')
+    @IsUrl()
+    pdf_url?: string;
 }

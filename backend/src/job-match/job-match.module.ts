@@ -13,6 +13,7 @@ import { JobMatchAiService } from './services/job-match-ai.service';
 
 import { UsersModule } from '../users/users.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
+import { NotificationModule } from '../notifications/notification.module';
 import { EmailModule } from '../email/email.module';
 
 @Module({
@@ -21,10 +22,11 @@ import { EmailModule } from '../email/email.module';
         ConfigModule,
         UsersModule,
         SubscriptionsModule,
+        NotificationModule,
         EmailModule,
     ],
     controllers: [JobMatchController],
     providers: [JobMatchService, JobMatchAiService],
     exports: [JobMatchService],
 })
-export class JobMatchModule {}
+export class JobMatchModule { }

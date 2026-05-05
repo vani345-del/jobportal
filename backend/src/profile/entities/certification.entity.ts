@@ -31,6 +31,9 @@ export class Certification {
     @Column({ name: 'credential_url', type: 'text', nullable: true })
     credential_url: string;
 
+    @Column({ name: 'pdf_url', type: 'text', nullable: true })
+    pdf_url: string | null;
+
 
     @CreateDateColumn({ name: 'created_on', type: 'timestamp without time zone' })
     created_on: Date;
