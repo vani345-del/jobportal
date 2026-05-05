@@ -34,18 +34,7 @@
     "migration:generate": "npm run typeorm -- migration:generate src/db/migrations/Migration",
     "migration:run": "npm run typeorm -- migration:run",
     "migration:revert": "npm run typeorm -- migration:revert",
-    "seed": "ts-node -r tsconfig-paths/register src/db/seed.ts",
-    "seed:filters": "ts-node -r tsconfig-paths/register src/db/seed-filters.ts",
-    "seed:cover-letters": "ts-node -r tsconfig-paths/register src/db/seed-cover-letters-only.ts",
-    "seed:resume-templates": "ts-node -r tsconfig-paths/register src/db/update-resume-templates-only.ts",
-    "update:templates": "ts-node -r tsconfig-paths/register src/db/update-templates-only.ts",
-    "fix:resume-templates": "ts-node -r tsconfig-paths/register src/db/fix-templates-with-placeholders.ts",
-    "check:templates": "ts-node -r tsconfig-paths/register src/db/check-templates.ts",
-    "check:template-content": "ts-node -r tsconfig-paths/register src/db/check-template-content.ts",
-    "update:better-templates": "ts-node -r tsconfig-paths/register src/db/update-templates-with-better-styling.ts",
-    "logos:backfill": "ts-node -r tsconfig-paths/register backfill_company_logos.ts",
-    "logos:backfill:commit": "ts-node -r tsconfig-paths/register backfill_company_logos.ts --commit",
-    "logos:backfill:real": "ts-node -r tsconfig-paths/register backfill_company_logos.ts --commit --overwrite --strict-real"
+    "seed": "ts-node -r tsconfig-paths/register src/db/seed.ts"
   },
   "dependencies": {
     "@clerk/clerk-sdk-node": "^4.13.23",
