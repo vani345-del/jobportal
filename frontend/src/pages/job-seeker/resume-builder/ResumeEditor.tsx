@@ -8,6 +8,7 @@ import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { SuccessToast } from '../my-jobs/components/SuccessToast';
 import {
     loadResume,
+    restoreVersion,
     setFileName,
     selectResumeFileName,
     selectResumeContent,
@@ -277,7 +278,7 @@ export const ResumeEditor: React.FC = () => {
 
     // Hooks
     const { triggerSave, saveStatus } = useAutoSave({ debounceMs: 2000, enabled: !isLoading });
-    const { canUndo, canRedo, undo, redo, pushState } = useEditHistory(initialContent);
+    const { canUndo, canRedo, undo, redo, pushState, currentContent: historyContent } = useEditHistory(initialContent);
     const { percentage } = useCompletenessCalculator(content);
 
     // Refs to access latest values inside the unmount cleanup
@@ -635,15 +636,34 @@ export const ResumeEditor: React.FC = () => {
      * Handle undo action.
      */
     const handleUndo = useCallback(() => {
+        if (!canUndo || !resumeId || !templateId) return;
         undo();
-    }, [undo]);
+    }, [undo, canUndo, resumeId, templateId]);
 
     /**
      * Handle redo action.
      */
     const handleRedo = useCallback(() => {
+        if (!canRedo || !resumeId || !templateId) return;
         redo();
-    }, [redo]);
+    }, [redo, canRedo, resumeId, templateId]);
+
+    /**
+     * Apply history content to Redux when undo/redo changes it
+     */
+    useEffect(() => {
+        if (historyContent && resumeId && templateId) {
+            // Only update if the history content is different from current Redux content
+            if (JSON.stringify(historyContent) !== JSON.stringify(content)) {
+                dispatch(restoreVersion({
+                    resumeId,
+                    templateId,
+                    content: historyContent,
+                    fileName: resumeFileName,
+                }));
+            }
+        }
+    }, [historyContent, resumeId, templateId, resumeFileName, dispatch, content]);
 
     // Resume ID from Redux (numeric)
     const resumeId = useSelector((state: RootState) => selectResumeId(state));

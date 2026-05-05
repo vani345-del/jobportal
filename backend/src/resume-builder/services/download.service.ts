@@ -633,6 +633,7 @@ export class DownloadService {
             page.setDefaultNavigationTimeout(30000);
             page.setDefaultTimeout(30000);
             await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 1 });
+            await page.emulateMediaType('print');
 
             await page.setContent(wrappedHTML, {
                 waitUntil: 'domcontentloaded',
@@ -657,6 +658,29 @@ export class DownloadService {
                 const getTop = (el: Element): number => el.getBoundingClientRect().top + window.scrollY;
                 const getBottom = (el: Element): number => el.getBoundingClientRect().bottom + window.scrollY;
                 const getHeight = (el: Element): number => el.getBoundingClientRect().height;
+
+                const getContentRoot = (): HTMLElement => {
+                    const body = document.body;
+                    if (!body) return document.documentElement as HTMLElement;
+                    if (body.children.length === 1) {
+                        const soleChild = body.firstElementChild as HTMLElement | null;
+                        if (soleChild && soleChild.children.length > 1) {
+                            return soleChild;
+                        }
+                    }
+                    return body as HTMLElement;
+                };
+
+                const contentRoot = getContentRoot();
+                const rootStyles = window.getComputedStyle(contentRoot);
+                const rootPaddingTop = parseFloat(rootStyles.paddingTop || '0') || 0;
+                const pageOffsetPx = getTop(contentRoot) + rootPaddingTop;
+
+                const normalizeToPage = (value: number): number => {
+                    const normalized = value - pageOffsetPx;
+                    const mod = normalized % pageHeightPx;
+                    return mod < 0 ? mod + pageHeightPx : mod;
+                };
 
                 const findSectionLikeBlocks = (): Element[] => {
                     const sections = Array.from(document.querySelectorAll(sectionLikeSelector));
@@ -684,13 +708,16 @@ export class DownloadService {
                     if (heading) {
                         const headingTop = getTop(heading);
                         const headingHeight = getHeight(heading);
-                        const yInPage = headingTop % pageHeightPx;
+                        const yInPage = normalizeToPage(headingTop);
 
                         // If section has items, check if heading + first item fit together
                         if (sectionItems.length > 0) {
                             const firstItem = sectionItems[0];
                             const firstItemHeight = getHeight(firstItem);
-                            const combinedHeight = headingHeight + firstItemHeight + 20; // 20px buffer
+                            const combinedHeight = Math.max(
+                                getBottom(firstItem) - headingTop,
+                                headingHeight + firstItemHeight
+                            ) + 8;
                             const remaining = pageHeightPx - yInPage;
 
                             // If heading + first item don't fit on current page, move section to next page
@@ -713,7 +740,7 @@ export class DownloadService {
                     }
 
                     // Handle individual items within the section
-                    sectionItems.forEach((item, index) => {
+                    sectionItems.forEach((item) => {
                         const itemTop = getTop(item);
                         const itemHeight = getHeight(item);
 
@@ -725,7 +752,7 @@ export class DownloadService {
                         }
 
                         // Check if item fits on current page
-                        const yInPage = itemTop % pageHeightPx;
+                        const yInPage = normalizeToPage(itemTop);
                         const remaining = pageHeightPx - yInPage;
 
                         // If item doesn't fit and we're not at the very top of the page, move to next page

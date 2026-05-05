@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { useSelector, useDispatch } from 'react-redux';
 import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
+import UpgradeModal from '../../../../components/modals/UpgradeModal';
+import { useSubscriptionUsage } from '../../../../hooks/useSubscriptionUsage';
 import {
     fetchResumeById,
     selectCurrentResume,
@@ -28,6 +30,9 @@ export const JobOptimizerSuccess: React.FC = () => {
     const selectedFont = useSelector((state: RootState) => selectSelectedFont(state));
     const sectionOrder = useSelector((state: RootState) => selectSectionOrder(state));
     const hiddenSections = useSelector((state: RootState) => selectHiddenSections(state));
+
+    // Fetch usage stats for the upgrade modal
+    const { usage, refetch: refetchUsage } = useSubscriptionUsage();
 
     const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
     const [isDownloadingDOCX, setIsDownloadingDOCX] = useState(false);
@@ -127,6 +132,8 @@ export const JobOptimizerSuccess: React.FC = () => {
         } catch (error: any) {
             const errorMessage = await extractDownloadErrorMessage(error);
             if (isDownloadLimitMessage(errorMessage)) {
+                // Refetch usage stats to show current limits in modal
+                await refetchUsage();
                 setShowLimitModal(true);
             } else {
                 setDownloadError(errorMessage || 'Failed to generate PDF. Please try again.');
@@ -160,6 +167,8 @@ export const JobOptimizerSuccess: React.FC = () => {
         } catch (error: any) {
             const errorMessage = await extractDownloadErrorMessage(error);
             if (isDownloadLimitMessage(errorMessage)) {
+                // Refetch usage stats to show current limits in modal
+                await refetchUsage();
                 setShowLimitModal(true);
             } else {
                 setDownloadError(errorMessage || 'Failed to generate Word document. Please try again.');
@@ -197,158 +206,158 @@ export const JobOptimizerSuccess: React.FC = () => {
     return (
         <div className="min-h-screen flex flex-col bg-gray-50">
             <DashboardNavbar />
-            
+
             <main className="flex-1 py-6 px-4 sm:px-6 lg:px-8">
-            {/* Back to Dashboard Link */}
-            <div className="max-w-3xl mx-auto mb-6">
-                <button
-                    onClick={() => navigate('/dashboard')}
-                    className="flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors"
-                >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                    </svg>
-                    <span className="text-sm font-medium">Back to Dashboard</span>
-                </button>
-            </div>
-
-            {/* Main Content Container */}
-            <div className="max-w-3xl mx-auto">
-                {/* Success Icon */}
-                <div className="flex justify-center mb-4">
-                    <div className="w-16 h-16 rounded-full bg-emerald-500 flex items-center justify-center shadow-lg">
-                        <svg className="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                        </svg>
-                    </div>
-                </div>
-
-                {/* Heading */}
-                <h1 className="text-center text-3xl sm:text-4xl font-bold text-gray-900 mb-2">
-                    <span className="text-emerald-500">Nailed it!</span> Your resume is optimized and ready to go ⚡
-                </h1>
-
-                {/* Subtitle */}
-                <p className="text-center text-base text-gray-600 mb-6">
-                    You're all set to apply with confidence role of{' '}
-                    <span className="font-semibold text-emerald-600">{resume?.headline || 'Senior Software Engineer'}</span>
-                </p>
-
-                {/* Download Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
-                    {/* PDF Card */}
-                    <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow">
-                        <div className="flex justify-center mb-4">
-                            <div className="w-14 h-14 rounded-xl bg-red-50 flex items-center justify-center">
-                                <svg className="w-8 h-8 text-red-500" viewBox="0 0 24 24" fill="currentColor">
-                                    <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm-1 2l5 5h-5V4z" />
-                                </svg>
-                            </div>
-                        </div>
-                        <h3 className="text-center font-bold text-gray-900 text-lg mb-2">Download PDF</h3>
-                        <p className="text-center text-sm text-gray-500 mb-4">
-                            Designed for direct submission, preserving formatting across all devices.
-                        </p>
-                        <button
-                            onClick={handleDownloadPDF}
-                            disabled={isDownloadingPDF}
-                            className="w-full py-3 rounded-xl border-2 border-gray-300 text-sm font-semibold text-gray-700 hover:border-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                        >
-                            {isDownloadingPDF ? 'Downloading...' : 'Get PDF (2.4 MB)'}
-                        </button>
-                    </div>
-
-                    {/* Word Card */}
-                    <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow relative">
-                        <div className="absolute top-4 right-4">
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
-                                💚 Pro
-                            </span>
-                        </div>
-                        <div className="flex justify-center mb-4">
-                            <div className="w-14 h-14 rounded-xl bg-blue-50 flex items-center justify-center">
-                                <svg className="w-8 h-8 text-blue-600" viewBox="0 0 24 24" fill="currentColor">
-                                    <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm-1 2l5 5h-5V4z" />
-                                </svg>
-                            </div>
-                        </div>
-                        <h3 className="text-center font-bold text-gray-900 text-lg mb-2">Download Word</h3>
-                        <p className="text-center text-sm text-gray-500 mb-4">
-                            Fully editable .docx format - best if you need to make final manual twaks.
-                        </p>
-                        <button
-                            onClick={handleDownloadDOCX}
-                            disabled={isDownloadingDOCX}
-                            className="w-full py-3 rounded-xl border-2 border-gray-300 text-sm font-semibold text-gray-700 hover:border-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                        >
-                            {isDownloadingDOCX ? 'Downloading...' : 'Get Word (1.5 MB)'}
-                        </button>
-                    </div>
-                </div>
-
-                {/* Error Banner */}
-                {downloadError && !showErrorModal && (
-                    <div className="rounded-xl bg-red-50 border border-red-200 p-4 flex items-center gap-3 mb-5">
-                        <svg className="w-5 h-5 text-red-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                        </svg>
-                        <p className="text-sm text-red-700 flex-1">{downloadError}</p>
-                        <button onClick={() => setDownloadError(null)} className="text-red-400 hover:text-red-600 font-bold text-xl">×</button>
-                    </div>
-                )}
-
-                {/* Action Buttons */}
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-5">
+                {/* Back to Dashboard Link */}
+                <div className="max-w-3xl mx-auto mb-6">
                     <button
-                        onClick={handleEditManually}
-                        className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-emerald-500 bg-emerald-500 text-white font-semibold text-sm hover:bg-emerald-600 hover:border-emerald-600 transition-all min-w-[180px]"
+                        onClick={() => navigate('/dashboard')}
+                        className="flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors"
                     >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                         </svg>
-                        Edit Manually
-                    </button>
-                    <button
-                        onClick={() => navigate('/resume-builder')}
-                        className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-gray-300 bg-white text-gray-700 font-semibold text-sm hover:bg-gray-50 hover:border-gray-400 transition-all min-w-[180px]"
-                    >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-                        </svg>
-                        View All Build
+                        <span className="text-sm font-medium">Back to Dashboard</span>
                     </button>
                 </div>
 
-                {/* Tailor Another Resume Link */}
-                <div className="flex justify-center mb-6">
-                    <button
-                        onClick={() => navigate('/resume-builder/job-optimizer/input')}
-                        className="inline-flex items-center gap-2 text-emerald-600 hover:text-emerald-700 font-medium text-sm transition-colors"
-                    >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                        </svg>
-                        Tailor Another Resume?
-                    </button>
-                </div>
+                {/* Main Content Container */}
+                <div className="max-w-3xl mx-auto">
+                    {/* Success Icon */}
+                    <div className="flex justify-center mb-4">
+                        <div className="w-16 h-16 rounded-full bg-emerald-500 flex items-center justify-center shadow-lg">
+                            <svg className="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                            </svg>
+                        </div>
+                    </div>
 
-                {/* What's NEXT DEXTER Box */}
-                <div className="bg-gradient-to-br from-cyan-50 to-blue-50 border-2 border-cyan-200 rounded-2xl p-6 shadow-sm">
-                    <h3 className="flex items-center gap-2 text-lg font-bold text-gray-900 mb-3">
-                        <span className="text-2xl">💡</span>
-                        <span>What's NEXT DEXTER ?</span>
-                    </h3>
-                    <p className="text-sm text-gray-700 leading-relaxed">
-                        Apply within 24 hours for the best chances of visibility. we're also generated a matching cover letter draft for you{' '}
-                        <button
-                            onClick={() => navigate('/cover-letters')}
-                            className="text-emerald-600 hover:text-emerald-700 font-semibold hover:underline"
-                        >
-                            view Cover Letter
-                        </button>
+                    {/* Heading */}
+                    <h1 className="text-center text-3xl sm:text-4xl font-bold text-gray-900 mb-2">
+                        <span className="text-emerald-500">Nailed it!</span> Your resume is optimized and ready to go ⚡
+                    </h1>
+
+                    {/* Subtitle */}
+                    <p className="text-center text-base text-gray-600 mb-6">
+                        You're all set to apply with confidence role of{' '}
+                        <span className="font-semibold text-emerald-600">{resume?.headline || 'Senior Software Engineer'}</span>
                     </p>
+
+                    {/* Download Cards */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
+                        {/* PDF Card */}
+                        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow">
+                            <div className="flex justify-center mb-4">
+                                <div className="w-14 h-14 rounded-xl bg-red-50 flex items-center justify-center">
+                                    <svg className="w-8 h-8 text-red-500" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm-1 2l5 5h-5V4z" />
+                                    </svg>
+                                </div>
+                            </div>
+                            <h3 className="text-center font-bold text-gray-900 text-lg mb-2">Download PDF</h3>
+                            <p className="text-center text-sm text-gray-500 mb-4">
+                                Designed for direct submission, preserving formatting across all devices.
+                            </p>
+                            <button
+                                onClick={handleDownloadPDF}
+                                disabled={isDownloadingPDF}
+                                className="w-full py-3 rounded-xl border-2 border-gray-300 text-sm font-semibold text-gray-700 hover:border-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                            >
+                                {isDownloadingPDF ? 'Downloading...' : 'Get PDF (2.4 MB)'}
+                            </button>
+                        </div>
+
+                        {/* Word Card */}
+                        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow relative">
+                            <div className="absolute top-4 right-4">
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
+                                    💚 Pro
+                                </span>
+                            </div>
+                            <div className="flex justify-center mb-4">
+                                <div className="w-14 h-14 rounded-xl bg-blue-50 flex items-center justify-center">
+                                    <svg className="w-8 h-8 text-blue-600" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm-1 2l5 5h-5V4z" />
+                                    </svg>
+                                </div>
+                            </div>
+                            <h3 className="text-center font-bold text-gray-900 text-lg mb-2">Download Word</h3>
+                            <p className="text-center text-sm text-gray-500 mb-4">
+                                Fully editable .docx format - best if you need to make final manual twaks.
+                            </p>
+                            <button
+                                onClick={handleDownloadDOCX}
+                                disabled={isDownloadingDOCX}
+                                className="w-full py-3 rounded-xl border-2 border-gray-300 text-sm font-semibold text-gray-700 hover:border-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                            >
+                                {isDownloadingDOCX ? 'Downloading...' : 'Get Word (1.5 MB)'}
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Error Banner */}
+                    {downloadError && !showErrorModal && (
+                        <div className="rounded-xl bg-red-50 border border-red-200 p-4 flex items-center gap-3 mb-5">
+                            <svg className="w-5 h-5 text-red-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                            </svg>
+                            <p className="text-sm text-red-700 flex-1">{downloadError}</p>
+                            <button onClick={() => setDownloadError(null)} className="text-red-400 hover:text-red-600 font-bold text-xl">×</button>
+                        </div>
+                    )}
+
+                    {/* Action Buttons */}
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-5">
+                        <button
+                            onClick={handleEditManually}
+                            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-emerald-500 bg-emerald-500 text-white font-semibold text-sm hover:bg-emerald-600 hover:border-emerald-600 transition-all min-w-[180px]"
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                            Edit Manually
+                        </button>
+                        <button
+                            onClick={() => navigate('/resume-builder')}
+                            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-gray-300 bg-white text-gray-700 font-semibold text-sm hover:bg-gray-50 hover:border-gray-400 transition-all min-w-[180px]"
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                            </svg>
+                            View All Build
+                        </button>
+                    </div>
+
+                    {/* Tailor Another Resume Link */}
+                    <div className="flex justify-center mb-6">
+                        <button
+                            onClick={() => navigate('/resume-builder/job-optimizer/input')}
+                            className="inline-flex items-center gap-2 text-emerald-600 hover:text-emerald-700 font-medium text-sm transition-colors"
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                            Tailor Another Resume?
+                        </button>
+                    </div>
+
+                    {/* What's NEXT DEXTER Box */}
+                    <div className="bg-gradient-to-br from-cyan-50 to-blue-50 border-2 border-cyan-200 rounded-2xl p-6 shadow-sm">
+                        <h3 className="flex items-center gap-2 text-lg font-bold text-gray-900 mb-3">
+                            <span className="text-2xl">💡</span>
+                            <span>What's NEXT DEXTER ?</span>
+                        </h3>
+                        <p className="text-sm text-gray-700 leading-relaxed">
+                            Apply within 24 hours for the best chances of visibility. we're also generated a matching cover letter draft for you{' '}
+                            <button
+                                onClick={() => navigate('/cover-letters')}
+                                className="text-emerald-600 hover:text-emerald-700 font-semibold hover:underline"
+                            >
+                                view Cover Letter
+                            </button>
+                        </p>
+                    </div>
                 </div>
-            </div>
             </main>
 
             {/* Error Modal */}
@@ -387,42 +396,13 @@ export const JobOptimizerSuccess: React.FC = () => {
             )}
 
             {/* Download Limit Modal */}
-            {showLimitModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-                    <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
-                        <div className="flex justify-center mb-4">
-                            <div className="w-14 h-14 rounded-full bg-amber-100 flex items-center justify-center">
-                                <svg className="w-7 h-7 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                                </svg>
-                            </div>
-                        </div>
-                        <h3 className="text-center text-xl font-bold text-gray-900 mb-2">
-                            Download Limit Reached
-                        </h3>
-                        <p className="text-center text-gray-600 mb-2">
-                            You've used all your resume downloads for this plan.
-                        </p>
-                        <p className="text-center text-sm text-gray-500 mb-6">
-                            Upgrade your plan or purchase a download add-on to continue downloading resumes.
-                        </p>
-                        <div className="flex flex-col gap-3">
-                            <button
-                                onClick={() => { setShowLimitModal(false); navigate('/pricing'); }}
-                                className="w-full py-3 bg-emerald-600 text-white rounded-xl font-semibold text-sm hover:bg-emerald-700 transition-colors"
-                            >
-                                🚀 Upgrade Plan
-                            </button>
-                            <button
-                                onClick={() => setShowLimitModal(false)}
-                                className="w-full py-2.5 border-2 border-gray-200 rounded-xl text-gray-600 font-semibold text-sm hover:bg-gray-50 transition-colors"
-                            >
-                                Maybe Later
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <UpgradeModal
+                isOpen={showLimitModal}
+                onClose={() => setShowLimitModal(false)}
+                message="You've reached your resume download limit. Upgrade to download more resumes and unlock premium features!"
+                featureType="resume"
+                usageStats={usage}
+            />
         </div>
     );
 };

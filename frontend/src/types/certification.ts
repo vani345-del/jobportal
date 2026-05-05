@@ -7,7 +7,8 @@ export interface Certification {
     expiry_date?: string;
     credential_id?: string;
     credential_url?: string;
-    pdfUrl?: string;
+    pdf_url?: string;  // Backend returns snake_case
+    pdfUrl?: string;   // Redux stores camelCase
     created_on?: string;
     updated_on?: string;
 }

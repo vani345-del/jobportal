@@ -20,7 +20,6 @@ import type { RootState, AppDispatch } from '../../store';
 import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
 import { useToast } from '../../context/ToastContext';
 import { formatUtcToLocal } from '../../lib/dateTime';
-import { uploadProjectPDF as uploadProjectPDFToCloudinary, uploadCertificationPDF as uploadCertificationPDFToCloudinary } from '../resources/services/cloudinaryService';
 import { uploadProjectPDF, deleteProjectPDF } from '../../store/slices/profile/projectSlice';
 
 const RAW_API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -563,6 +562,8 @@ export default function ProfilePage() {
     // PDF upload state management
     const [uploadingProjectPdfId, setUploadingProjectPdfId] = useState<number | null>(null);
     const [uploadingCertificationPdfId, setUploadingCertificationPdfId] = useState<number | null>(null);
+    const [downloadingProjectPdfId, setDownloadingProjectPdfId] = useState<number | null>(null);
+    const [downloadingCertificationPdfId, setDownloadingCertificationPdfId] = useState<number | null>(null);
     const projectPdfInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
     const certificationPdfInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
 
@@ -1091,11 +1092,8 @@ export default function ProfilePage() {
                 return;
             }
 
-            // Upload to Cloudinary
-            const pdfUrl = await uploadProjectPDFToCloudinary(file);
-
-            // Update backend
-            await dispatch(uploadProjectPDF({ token, id: projectId, pdfUrl })).unwrap();
+            // Send file directly to backend (backend handles Cloudinary upload)
+            await dispatch(uploadProjectPDF({ token, id: projectId, file })).unwrap();
 
             showToast('PDF uploaded successfully', 'success');
         } catch (error: any) {
@@ -1104,6 +1102,28 @@ export default function ProfilePage() {
             showToast(message, 'error');
         } finally {
             setUploadingProjectPdfId(null);
+        }
+    };
+
+    const handleProjectPdfDownload = async (projectId: number, pdfUrl: string, projectTitle: string) => {
+        setDownloadingProjectPdfId(projectId);
+        try {
+            const response = await fetch(pdfUrl);
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${projectTitle.replace(/[^a-z0-9]/gi, '_')}_project.pdf`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
+            showToast('PDF downloaded successfully', 'success');
+        } catch (error) {
+            console.error('Project PDF download failed:', error);
+            showToast('Failed to download PDF', 'error');
+        } finally {
+            setDownloadingProjectPdfId(null);
         }
     };
 
@@ -1137,11 +1157,8 @@ export default function ProfilePage() {
                 return;
             }
 
-            // Upload to Cloudinary
-            const pdfUrl = await uploadCertificationPDFToCloudinary(file);
-
-            // Update backend
-            await dispatch(uploadCertificationPDF({ token, id: certificationId, pdfUrl })).unwrap();
+            // Send file directly to backend (backend handles Cloudinary upload)
+            await dispatch(uploadCertificationPDF({ token, id: certificationId, file })).unwrap();
 
             showToast('PDF uploaded successfully', 'success');
         } catch (error: any) {
@@ -1150,6 +1167,28 @@ export default function ProfilePage() {
             showToast(message, 'error');
         } finally {
             setUploadingCertificationPdfId(null);
+        }
+    };
+
+    const handleCertificationPdfDownload = async (certificationId: number, pdfUrl: string, certName: string) => {
+        setDownloadingCertificationPdfId(certificationId);
+        try {
+            const response = await fetch(pdfUrl);
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${certName.replace(/[^a-z0-9]/gi, '_')}_certification.pdf`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
+            showToast('PDF downloaded successfully', 'success');
+        } catch (error) {
+            console.error('Certification PDF download failed:', error);
+            showToast('Failed to download PDF', 'error');
+        } finally {
+            setDownloadingCertificationPdfId(null);
         }
     };
 
@@ -1696,15 +1735,25 @@ export default function ProfilePage() {
                                                         {/* PDF Management UI */}
                                                         <div className="mt-4 pt-4 border-t border-gray-100">
                                                             <div className="flex items-center gap-2 flex-wrap">
-                                                                {project.pdfUrl ? (
+                                                                {(project.pdfUrl || project.pdf_url) ? (
                                                                     <>
                                                                         {/* Download PDF Button */}
                                                                         <button
-                                                                            onClick={() => window.open(project.pdfUrl, '_blank')}
-                                                                            className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors text-xs md:text-sm font-medium"
+                                                                            onClick={() => handleProjectPdfDownload(project.id, project.pdfUrl || project.pdf_url, project.title)}
+                                                                            disabled={downloadingProjectPdfId === project.id}
+                                                                            className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors text-xs md:text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                                                                         >
-                                                                            <Download size={14} />
-                                                                            <span>Download PDF</span>
+                                                                            {downloadingProjectPdfId === project.id ? (
+                                                                                <>
+                                                                                    <Loader2 size={14} className="animate-spin" />
+                                                                                    <span>Downloading...</span>
+                                                                                </>
+                                                                            ) : (
+                                                                                <>
+                                                                                    <Download size={14} />
+                                                                                    <span>Download PDF</span>
+                                                                                </>
+                                                                            )}
                                                                         </button>
                                                                         {/* Delete PDF Button */}
                                                                         <button
@@ -1831,15 +1880,25 @@ export default function ProfilePage() {
                                                         {/* PDF Management UI */}
                                                         <div className="mt-4 pt-4 border-t border-gray-100">
                                                             <div className="flex items-center gap-2 flex-wrap">
-                                                                {cert.pdf_url ? (
+                                                                {(cert.pdf_url || cert.pdfUrl) ? (
                                                                     <>
                                                                         {/* Download PDF Button */}
                                                                         <button
-                                                                            onClick={() => window.open(cert.pdf_url, '_blank')}
-                                                                            className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors text-xs md:text-sm font-medium"
+                                                                            onClick={() => handleCertificationPdfDownload(cert.id, cert.pdf_url || cert.pdfUrl, cert.name)}
+                                                                            disabled={downloadingCertificationPdfId === cert.id}
+                                                                            className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors text-xs md:text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                                                                         >
-                                                                            <Download size={14} />
-                                                                            <span>Download PDF</span>
+                                                                            {downloadingCertificationPdfId === cert.id ? (
+                                                                                <>
+                                                                                    <Loader2 size={14} className="animate-spin" />
+                                                                                    <span>Downloading...</span>
+                                                                                </>
+                                                                            ) : (
+                                                                                <>
+                                                                                    <Download size={14} />
+                                                                                    <span>Download PDF</span>
+                                                                                </>
+                                                                            )}
                                                                         </button>
                                                                         {/* Delete PDF Button */}
                                                                         <button

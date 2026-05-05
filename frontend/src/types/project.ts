@@ -3,7 +3,9 @@ export interface Project {
     title: string;
     description?: string;
     projectUrl?: string;
-    pdfUrl?: string;
+    project_url?: string;
+    pdf_url?: string;  // Backend returns snake_case
+    pdfUrl?: string;   // Redux stores camelCase
     startDate: string;
     endDate?: string;
     skills?: any[];

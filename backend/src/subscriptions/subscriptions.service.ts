@@ -321,17 +321,11 @@ export class SubscriptionsService {
 
         switch (action) {
             case 'resume':
-                // Check resume origin to determine which limit to use
-                if (resumeOrigin === 'ai_generated') {
-                    // AI-generated resumes use job-tailored limit
-                    remaining = aggregatedLimits.remaining_jobs_tailor;
-                    actionName = 'job-tailored resumes';
-                    console.log(`[Subscriptions] Job-Tailored Resume Limit Check - User: ${userId}, Total Remaining: ${remaining}`);
-                } else {
-                    // All other resumes use download limit
-                    remaining = aggregatedLimits.remaining_resumes_download;
-                    actionName = 'resume downloads';
-                }
+                // ALL resume downloads use the same download limit
+                // regardless of resume_origin (user_builder, ai_generated, etc.)
+                remaining = aggregatedLimits.remaining_resumes_download;
+                actionName = 'resume downloads';
+                console.log(`[Subscriptions] Resume Download Limit Check - User: ${userId}, Origin: ${resumeOrigin}, Total Remaining: ${remaining}`);
                 break;
             case 'cover_letter':
                 remaining = aggregatedLimits.remaining_cover_letters_download;
@@ -1787,16 +1781,11 @@ export class SubscriptionsService {
 
         switch (action) {
             case 'resume':
-                // Check resume origin to determine which limit to use
-                if (resumeOrigin === 'ai_generated') {
-                    // AI-generated resumes use job-tailored limit
-                    remainingField = 'remaining_jobs_tailor';
-                    actionName = 'job-tailored resumes';
-                } else {
-                    // All other resumes use download limit
-                    remainingField = 'remaining_resumes_download';
-                    actionName = 'resume downloads';
-                }
+                // ALL resume downloads use the same download limit
+                // regardless of resume_origin (user_builder, ai_generated, etc.)
+                remainingField = 'remaining_resumes_download';
+                actionName = 'resume downloads';
+                console.log(`[Subscriptions] Consuming resume download - User: ${userId}, Origin: ${resumeOrigin}`);
                 break;
             case 'cover_letter':
                 remainingField = 'remaining_cover_letters_download';

@@ -57,10 +57,16 @@ export const deleteCertification = createAsyncThunk('certification/deleteCertifi
     }
 });
 
-export const uploadCertificationPDF = createAsyncThunk('certification/uploadCertificationPDF', async ({ token, id, pdfUrl }: { token: string; id: number; pdfUrl: string }, { rejectWithValue }) => {
+export const uploadCertificationPDF = createAsyncThunk('certification/uploadCertificationPDF', async ({ token, id, file }: { token: string; id: number; file: File }, { rejectWithValue }) => {
     try {
-        const response = await axios.post(`${API_URL}/${id}/upload-pdf`, { pdfUrl }, {
-            headers: { Authorization: `Bearer ${token}` }
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const response = await axios.post(`${API_URL}/${id}/upload-pdf`, formData, {
+            headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'multipart/form-data'
+            }
         });
         return { id, pdfUrl: response.data.pdfUrl };
     } catch (error: any) {

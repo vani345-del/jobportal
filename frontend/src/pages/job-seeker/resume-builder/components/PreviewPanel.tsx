@@ -387,7 +387,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
 
             // Find the new template HTML from templates array
             const newTemplate = templates.find((t) => Number(t.id) === Number(templateId));
-            
+
             // Update Redux state with new template ID and HTML
             // This will trigger section order update via the Redux action
             if (newTemplate) {
@@ -1225,6 +1225,9 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 justifyContent: 'space-between',
                 flexWrap: 'wrap',
                 gap: '8px',
+                position: 'sticky',
+                top: 0,
+                zIndex: 10,
             }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, flexWrap: 'wrap' }}>
                     {/* Font Selection Dropdown */}
@@ -1643,22 +1646,23 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                                     const isActiveTemplate = Number(template.id) === Number(templateId);
                                     const isDefaultTemplate = Number(template.id) === Number(defaultTemplateId);
                                     return (
-                                    <div key={template.id} style={{
-                                        border: isActiveTemplate ? '2px solid #10B981' : '1px solid #e5e7eb',
-                                        borderRadius: '8px',
-                                        overflow: 'hidden',
-                                        opacity: isPreviewBusy ? 0.5 : 1,
-                                        pointerEvents: isPreviewBusy ? 'none' : 'auto',
-                                        boxShadow: isActiveTemplate ? '0 0 0 2px rgba(16, 185, 129, 0.15)' : 'none',
-                                    }}>
-                                        <TemplateCard
-                                            template={template}
-                                            isSelected={isActiveTemplate}
-                                            isDefault={isDefaultTemplate}
-                                            onClick={handleTemplateSelect}
-                                        />
-                                    </div>
-                                )})
+                                        <div key={template.id} style={{
+                                            border: isActiveTemplate ? '2px solid #10B981' : '1px solid #e5e7eb',
+                                            borderRadius: '8px',
+                                            overflow: 'hidden',
+                                            opacity: isPreviewBusy ? 0.5 : 1,
+                                            pointerEvents: isPreviewBusy ? 'none' : 'auto',
+                                            boxShadow: isActiveTemplate ? '0 0 0 2px rgba(16, 185, 129, 0.15)' : 'none',
+                                        }}>
+                                            <TemplateCard
+                                                template={template}
+                                                isSelected={isActiveTemplate}
+                                                isDefault={isDefaultTemplate}
+                                                onClick={handleTemplateSelect}
+                                            />
+                                        </div>
+                                    )
+                                })
                             ) : (
                                 <p style={{ gridColumn: '1 / -1', textAlign: 'center', color: '#6b7280', padding: '40px 0' }}>
                                     No templates found.

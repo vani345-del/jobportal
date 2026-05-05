@@ -43,6 +43,18 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
             return '';
         };
 
+        // Filter out PDF URLs from credential_url field
+        let credentialUrl = data.credential_url ?? '';
+        if (credentialUrl && (credentialUrl.includes('.pdf') || credentialUrl.includes('/certifications/certification-'))) {
+            credentialUrl = ''; // Clear PDF URLs from credential_url
+        }
+
+        // Filter out PDF URLs from project_url field  
+        let projectUrl = data.project_url ?? data.projectUrl ?? '';
+        if (projectUrl && (projectUrl.includes('.pdf') || projectUrl.includes('/projects/project-'))) {
+            projectUrl = ''; // Clear PDF URLs from project_url
+        }
+
         return {
             ...data,
             first_name: data.first_name ?? data.firstName ?? '',
@@ -73,6 +85,9 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
             school_name: data.school_name ?? data.schoolName ?? '',
             start_date: toDateInput(data.start_date ?? data.startDate),
             end_date: toDateInput(data.end_date ?? data.endDate),
+            credential_url: credentialUrl, // Use filtered credential_url
+            project_url: projectUrl, // Use filtered project_url
+            projectUrl: projectUrl, // Also set camelCase version
         };
     };
     const [formData, setFormData] = useState<Record<string, any>>(() => normalizeInitialData(initialData));
@@ -1457,22 +1472,6 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                             </div>
                         </div>
 
-                        {/* Project Link */}
-                        <div>
-                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Project Link</label>
-                            <div className="relative">
-                                <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
-                                <input
-                                    name="project_url"
-                                    type="text"
-                                    value={formData.project_url || formData.projectUrl || ''}
-                                    onChange={handleChange}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
-                                    placeholder="Enter your Project Link"
-                                />
-                            </div>
-                        </div>
-
                         {/* Dates */}
                         <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
                             <div>
@@ -1551,22 +1550,6 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                         </button>
                                     </div>
                                 )}
-                        </div>
-
-                        {/* PDF Upload */}
-                        <div>
-                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Project PDF Document</label>
-                            <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-sm font-medium mb-2">Upload a PDF document for this project (Max 10MB)</p>
-                            <input
-                                name="pdf_url"
-                                type="text"
-                                value={formData.pdf_url || formData.pdfUrl || ''}
-                                onChange={handleChange}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
-                                placeholder="PDF URL (will be added after project creation)"
-                                disabled
-                            />
-                            <p className="text-[#64748B] text-[10px] md:text-xs mt-1 italic">Note: PDF can be uploaded after creating the project</p>
                         </div>
 
                         <SubmitButton />
@@ -1698,22 +1681,6 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                     </button>
                                 </div>
                             )}
-                        </div>
-
-                        {/* PDF Upload */}
-                        <div>
-                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Certification PDF Document</label>
-                            <p className="text-[#64748B] text-[10px] md:text-xs 2xl:text-sm font-medium mb-2">Upload a PDF document for this certification (Max 10MB)</p>
-                            <input
-                                name="pdf_url"
-                                type="text"
-                                value={formData.pdf_url || ''}
-                                onChange={handleChange}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
-                                placeholder="PDF URL (will be added after certification creation)"
-                                disabled
-                            />
-                            <p className="text-[#64748B] text-[10px] md:text-xs mt-1 italic">Note: PDF can be uploaded after creating the certification</p>
                         </div>
 
                         <SubmitButton />
