@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { setupAxiosInterceptors } from './utils/axiosInterceptors'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -100,6 +100,7 @@ import AddService from './pages/admin/services/AddService'
 import ActiveService from './pages/admin/services/ActiveService'
 import AdminCareers from './pages/admin/careers/AdminCareers'
 import { AdminJobApplicationsPage } from './pages/admin/careers/AdminJobApplicationsPage'
+import AdminConsultationRedirect from './pages/admin/consultations/AdminConsultationRedirect'
 import MasterDataIndex from './pages/admin/master-data/MasterDataIndex'
 import DegreesPage from './pages/admin/master-data/degrees'
 import FieldsOfStudyPage from './pages/admin/master-data/fields-of-study'
@@ -113,6 +114,7 @@ import EditSubscriptionPlan from './pages/admin/subscriptions/EditSubscriptionPl
 // Consultant pages
 import ConsultantDashboard from './pages/consultant/dashboard/ConsultantDashboard'
 import ConsultantGuard from './components/guards/ConsultantGuard'
+import AuthorGuard from './components/guards/AuthorGuard'
 import {
   ConsultantExpertise,
   ConsultantServiceDetails,
@@ -218,6 +220,12 @@ function RouteScrollToTop() {
   return null
 }
 
+function ConsultationSessionLegacyRedirect() {
+  const { id } = useParams()
+  const target = id ? `/consultation/session/${id}` : '/consultation'
+  return <Navigate to={target} replace />
+}
+
 export default function App() {
   // Setup axios interceptors on app initialization
   useEffect(() => {
@@ -321,21 +329,22 @@ export default function App() {
               <Route path="/resources/interviews/:slug" element={<BlockAgentGuard><InterviewDetailPage /></BlockAgentGuard>} />
 
               {/* Resources — Author (protected, role_id 5) */}
-              <Route path="/author/resources/dashboard" element={<ProtectedRoute><AuthorDashboard /></ProtectedRoute>} />
-              <Route path="/author/resources/posts" element={<ProtectedRoute><ContentLibrary /></ProtectedRoute>} />
-              <Route path="/author/resources/posts/new" element={<ProtectedRoute><CreatePost /></ProtectedRoute>} />
-              <Route path="/author/resources/posts/edit/:postId" element={<ProtectedRoute><EditPost /></ProtectedRoute>} />
-              <Route path="/author/resources/articles" element={<ProtectedRoute><AuthorArticlesPage /></ProtectedRoute>} />
-              <Route path="/author/resources/rankings" element={<ProtectedRoute><AuthorRankingsPage /></ProtectedRoute>} />
-              <Route path="/author/resources/rankings/new" element={<ProtectedRoute><RankingBuilder /></ProtectedRoute>} />
-              <Route path="/author/resources/rankings/edit/:postId" element={<ProtectedRoute><RankingBuilder /></ProtectedRoute>} />
-              <Route path="/author/resources/interviews" element={<ProtectedRoute><AuthorInterviewsPage /></ProtectedRoute>} />
-              <Route path="/author/resources/interviews/new" element={<ProtectedRoute><InterviewBuilder /></ProtectedRoute>} />
-              <Route path="/author/resources/interviews/edit/:postId" element={<ProtectedRoute><InterviewBuilder /></ProtectedRoute>} />
-              <Route path="/author/resources/profile" element={<ProtectedRoute><AuthorProfile /></ProtectedRoute>} />
+              <Route path="/author/resources/dashboard" element={<ProtectedRoute><AuthorGuard><AuthorDashboard /></AuthorGuard></ProtectedRoute>} />
+              <Route path="/author/resources/posts" element={<ProtectedRoute><AuthorGuard><ContentLibrary /></AuthorGuard></ProtectedRoute>} />
+              <Route path="/author/resources/posts/new" element={<ProtectedRoute><AuthorGuard><CreatePost /></AuthorGuard></ProtectedRoute>} />
+              <Route path="/author/resources/posts/edit/:postId" element={<ProtectedRoute><AuthorGuard><EditPost /></AuthorGuard></ProtectedRoute>} />
+              <Route path="/author/resources/articles" element={<ProtectedRoute><AuthorGuard><AuthorArticlesPage /></AuthorGuard></ProtectedRoute>} />
+              <Route path="/author/resources/rankings" element={<ProtectedRoute><AuthorGuard><AuthorRankingsPage /></AuthorGuard></ProtectedRoute>} />
+              <Route path="/author/resources/rankings/new" element={<ProtectedRoute><AuthorGuard><RankingBuilder /></AuthorGuard></ProtectedRoute>} />
+              <Route path="/author/resources/rankings/edit/:postId" element={<ProtectedRoute><AuthorGuard><RankingBuilder /></AuthorGuard></ProtectedRoute>} />
+              <Route path="/author/resources/interviews" element={<ProtectedRoute><AuthorGuard><AuthorInterviewsPage /></AuthorGuard></ProtectedRoute>} />
+              <Route path="/author/resources/interviews/new" element={<ProtectedRoute><AuthorGuard><InterviewBuilder /></AuthorGuard></ProtectedRoute>} />
+              <Route path="/author/resources/interviews/edit/:postId" element={<ProtectedRoute><AuthorGuard><InterviewBuilder /></AuthorGuard></ProtectedRoute>} />
+              <Route path="/author/resources/profile" element={<ProtectedRoute><AuthorGuard><AuthorProfile /></AuthorGuard></ProtectedRoute>} />
               
               {/* Admin Routes — Protected with AdminGuard */}
               <Route path="/admin/dashboard" element={<ProtectedRoute><AdminGuard><AdminDashboard /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/consultations/:id" element={<ProtectedRoute><AdminGuard><AdminConsultationRedirect /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/users" element={<ProtectedRoute><AdminGuard><UserManagement /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/events/create" element={<ProtectedRoute><AdminGuard><EventEditorPage mode="create" /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/events/:id/edit" element={<ProtectedRoute><AdminGuard><EventEditorPage mode="edit" /></AdminGuard></ProtectedRoute>} />
@@ -369,6 +378,8 @@ export default function App() {
               <Route path="/admin/subscriptions/edit/:id" element={<ProtectedRoute><AdminGuard><EditSubscriptionPlan /></AdminGuard></ProtectedRoute>} />
 
               {/* Consultant Routes — Protected with ConsultantGuard (APPROVED role only) */}
+              <Route path="/consultant/consultations" element={<ProtectedRoute><ConsultantGuard><Navigate to="/consultant/profile/calendar" replace /></ConsultantGuard></ProtectedRoute>} />
+              <Route path="/consultant/consultations/:id" element={<ProtectedRoute><ConsultantGuard><Navigate to="/consultant/profile/calendar" replace /></ConsultantGuard></ProtectedRoute>} />
               <Route path="/consultant/profile/dashboard" element={<ProtectedRoute><ConsultantGuard><ConsultantDashboard /></ConsultantGuard></ProtectedRoute>} />
               <Route path="/consultant/profile/expertise" element={<ProtectedRoute><ConsultantGuard><ConsultantExpertise /></ConsultantGuard></ProtectedRoute>} />
               <Route path="/consultant/profile/expertise/:id" element={<ProtectedRoute><ConsultantGuard><ConsultantServiceDetails /></ConsultantGuard></ProtectedRoute>} />
@@ -418,6 +429,7 @@ export default function App() {
               <Route path="/ats-check/generating" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsGeneratingPage /></ScopedProtectedRoute>} />
               <Route path="/ats-check/report/:resumeId" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsReportPage /></ScopedProtectedRoute>} />
               {/* Consultation Browse Pages - PUBLIC (no login required to view) */}
+              <Route path="/consultations" element={<Navigate to="/consultation" replace />} />
               <Route path="/consultation" element={<BlockAgentGuard><ConsultantList /></BlockAgentGuard>} />
               <Route path="/consultation-booking" element={<BlockAgentGuard><ConsultantList /></BlockAgentGuard>} />
               <Route path="/consultation/home" element={<BlockAgentGuard><ConsultantList /></BlockAgentGuard>} />
@@ -426,6 +438,7 @@ export default function App() {
               <Route path="/consultation/profile/:id" element={<BlockAgentGuard><ConsultationProfileDetails /></BlockAgentGuard>} />
               
               {/* Consultation Booking & Payment Pages - PROTECTED (login required) */}
+              <Route path="/consultations/:id" element={<ProtectedRoute><BlockAgentGuard><ConsultationSessionLegacyRedirect /></BlockAgentGuard></ProtectedRoute>} />
               <Route path="/consultation/payment-success" element={<ProtectedRoute><BlockAgentGuard><ConsultationPaymentCallback /></BlockAgentGuard></ProtectedRoute>} />
               <Route path="/consultation/success" element={<ProtectedRoute><BlockAgentGuard><ConsultationSuccess /></BlockAgentGuard></ProtectedRoute>} />
               <Route path="/consultation/feedback/:id" element={<ProtectedRoute><BlockAgentGuard><ConsultationFeedback /></BlockAgentGuard></ProtectedRoute>} />

@@ -15,24 +15,24 @@ export class NotificationRedirectUtil {
         switch (type) {
             case NotificationTypeId.BOOKING_SUCCESS:
                 return userRole === 'student'
-                    ? `/consultations/${consultationId}`
-                    : `/consultant/consultations/${consultationId}`;
+                    ? `/consultation/session/${consultationId}`
+                    : '/consultant/profile/calendar';
 
             case NotificationTypeId.SESSION_COMPLETED:
             case NotificationTypeId.SESSION_CANCELLED:
             case NotificationTypeId.SESSION_RESCHEDULED:
                 return userRole === 'student'
-                    ? `/consultations/${consultationId}`
-                    : `/consultant/consultations/${consultationId}`;
+                    ? `/consultation/session/${consultationId}`
+                    : '/consultant/profile/calendar';
 
             case NotificationTypeId.CONSULTATION_REMINDER:
             case NotificationTypeId.CONSULTATION_STARTED:
                 return userRole === 'student'
-                    ? `/consultations/${consultationId}`
-                    : `/consultant/consultations/${consultationId}`;
+                    ? `/consultation/session/${consultationId}`
+                    : '/consultant/profile/calendar';
 
             default:
-                return userRole === 'student' ? '/consultations' : '/consultant/consultations';
+                return userRole === 'student' ? '/consultation' : '/consultant/profile/calendar';
         }
     }
 
@@ -44,10 +44,10 @@ export class NotificationRedirectUtil {
             case NotificationTypeId.REFUND_REQUESTED:
             case NotificationTypeId.REFUND_APPROVED:
             case NotificationTypeId.REFUND_DENIED:
-                return `/consultations/${consultationId}`;
+                return `/consultation/session/${consultationId}`;
 
             default:
-                return '/consultations';
+                return '/consultation';
         }
     }
 

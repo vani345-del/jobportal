@@ -484,7 +484,7 @@ function ProfileSection({
 
             {/* Section Header */}
             <div className="flex justify-between items-center mb-2 md:mb-3 xl:mb-4 2xl:mb-4">
-                <h2 className="text-lg md:text-2xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729] pl-1 md:pl-2 xl:pl-2 2xl:pl-3">{title}</h2>
+                <h2 className="text-base md:text-lg lg:text-xl xl:text-xl font-bold text-[#0F1729] pl-1 md:pl-2 xl:pl-2 2xl:pl-3">{title}</h2>
                 {action ? action : (onAddClick && (
                     <button
                         onClick={onAddClick}
@@ -1434,7 +1434,7 @@ export default function ProfilePage() {
                                 {experiences && experiences.length > 0 ? (
                                     <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
                                         <div className="flex items-center justify-between mb-6 md:mb-8">
-                                            <h3 className="text-lg md:text-2xl lg:text-3xl xl:text-4xl font-bold text-[#0F1729]">Experience</h3>
+                                            <h3 className="text-base md:text-lg lg:text-xl xl:text-xl font-bold text-[#0F1729]">Experience</h3>
                                             <button
                                                 onClick={() => handleOpenModal('experience')}
                                                 className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
@@ -1472,10 +1472,10 @@ export default function ProfilePage() {
                                                             <FiEdit className="w-4 h-4" />
                                                         </button>
                                                         {/* Job Title */}
-                                                        <h4 className="text-base md:text-xl lg:text-2xl font-bold text-[#0F1729] mb-2">{exp.title}</h4>
+                                                        <h4 className="text-sm md:text-base lg:text-lg font-bold text-[#0F1729] mb-2">{exp.title}</h4>
 
                                                         {/* Company Name */}
-                                                        <p className="text-sm md:text-lg lg:text-xl text-gray-800 font-medium mb-2">{exp.companyName || exp.company_name}</p>
+                                                        <p className="text-xs md:text-sm lg:text-base text-gray-800 font-medium mb-2">{exp.companyName || exp.company_name}</p>
 
                                                         {/* Location */}
                                                         {exp.location && (
@@ -1554,7 +1554,7 @@ export default function ProfilePage() {
                                 {educations && educations.length > 0 ? (
                                     <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
                                         <div className="flex items-center justify-between mb-6 md:mb-8">
-                                            <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Education Qualification</h3>
+                                            <h3 className="text-base md:text-lg lg:text-xl xl:text-xl font-bold text-[#0F1729]">Education Qualification</h3>
                                             <button
                                                 onClick={() => handleOpenModal('education')}
                                                 className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
@@ -1594,8 +1594,8 @@ export default function ProfilePage() {
                                                             <FiEdit className="w-4 h-4" />
                                                         </button>
 
-                                                        <h4 className="text-base md:text-xl lg:text-2xl font-bold text-[#0F1729] mb-1">{edu.schoolName || edu.school_name}</h4>
-                                                        <p className="text-sm md:text-lg lg:text-xl text-gray-800 font-medium mb-2">{degreeLabel} in {fieldOfStudyLabel}</p>
+                                                        <h4 className="text-sm md:text-base lg:text-lg font-bold text-[#0F1729] mb-1">{edu.schoolName || edu.school_name}</h4>
+                                                        <p className="text-xs md:text-sm lg:text-base text-gray-800 font-medium mb-2">{degreeLabel} in {fieldOfStudyLabel}</p>
 
                                                         {edu.location && (
                                                             <div className="flex items-center gap-1 text-gray-600 text-xs md:text-sm mb-2">
@@ -1634,7 +1634,7 @@ export default function ProfilePage() {
                                 {projects && projects.length > 0 ? (
                                     <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
                                         <div className="flex items-center justify-between mb-6 md:mb-8">
-                                            <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Projects</h3>
+                                            <h3 className="text-base md:text-lg lg:text-xl xl:text-xl font-bold text-[#0F1729]">Projects</h3>
                                             <button
                                                 onClick={() => handleOpenModal('projects')}
                                                 className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
@@ -1822,7 +1822,7 @@ export default function ProfilePage() {
                                 {certifications && certifications.length > 0 ? (
                                     <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
                                         <div className="flex items-center justify-between mb-6 md:mb-8">
-                                            <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Certifications</h3>
+                                            <h3 className="text-base md:text-lg lg:text-xl xl:text-xl font-bold text-[#0F1729]">Certifications</h3>
                                             <button
                                                 onClick={() => handleOpenModal('certifications')}
                                                 className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"
@@ -1967,7 +1967,7 @@ export default function ProfilePage() {
                                 {publications && publications.length > 0 ? (
                                     <div className="bg-[#F0FDF4] rounded-2xl p-6 md:p-8 2xl:p-12 shadow-sm border border-[#E2E8F0]">
                                         <div className="flex items-center justify-between mb-6 md:mb-8">
-                                            <h3 className="text-lg md:text-xl lg:text-2xl xl:text-3xl font-bold text-[#0F1729]">Publications & Patents</h3>
+                                            <h3 className="text-base md:text-lg lg:text-xl xl:text-xl font-bold text-[#0F1729]">Publications & Patents</h3>
                                             <button
                                                 onClick={() => handleOpenModal('publications')}
                                                 className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-[#059669] hover:bg-gray-50 transition-colors"

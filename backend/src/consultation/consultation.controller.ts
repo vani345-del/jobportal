@@ -641,6 +641,13 @@ export class ConsultationController {
 
   @UseGuards(ClerkAuthGuard, RolesGuard)
   @Roles('admin', 'super admin')
+  @Get('admin/sessions/:id')
+  async getSessionAdmin(@Param('id', ParseIntPipe) id: number) {
+    return this.consultationService.getSessionByIdAdmin(id);
+  }
+
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('admin', 'super admin')
   @Get('admin/refund-requests')
   async listRefundRequestsAdmin(
     @Query('status') status?: string,

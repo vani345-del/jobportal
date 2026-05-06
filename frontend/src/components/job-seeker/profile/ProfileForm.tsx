@@ -133,6 +133,8 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
     const expCompanyRef = useRef<HTMLDivElement>(null);
     const experienceStartDateInputRef = useRef<HTMLInputElement>(null);
     const experienceEndDateInputRef = useRef<HTMLInputElement>(null);
+    const educationStartDateInputRef = useRef<HTMLInputElement>(null);
+    const educationEndDateInputRef = useRef<HTMLInputElement>(null);
 
     const { getToken } = useAuth();
 
@@ -190,6 +192,14 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
 
     const openExperienceEndDatePicker = () => {
         openDatePicker(experienceEndDateInputRef.current);
+    };
+
+    const openEducationStartDatePicker = () => {
+        openDatePicker(educationStartDateInputRef.current);
+    };
+
+    const openEducationEndDatePicker = () => {
+        openDatePicker(educationEndDateInputRef.current);
     };
 
     useEffect(() => {
@@ -1334,25 +1344,47 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                         <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
                             <div>
                                 <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
-                                <input
-                                    name="start_date"
-                                    type="date"
-                                    onChange={handleChange}
-                                    value={formData.start_date || (initialData as any)?.start_date || (initialData as any)?.startDate || ''}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
-                                    placeholder="Enter the date"
-                                />
+                                <div className="relative">
+                                    <input
+                                        ref={educationStartDateInputRef}
+                                        name="start_date"
+                                        type="date"
+                                        onChange={handleChange}
+                                        value={formData.start_date || (initialData as any)?.start_date || (initialData as any)?.startDate || ''}
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 md:pr-11 2xl:pr-14 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
+                                        placeholder="Enter the date"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={openEducationStartDatePicker}
+                                        className="absolute right-2 md:right-3 2xl:right-5 top-1/2 -translate-y-1/2 text-black hover:text-black transition-colors"
+                                        aria-label="Open education start date picker"
+                                    >
+                                        <Calendar className="w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                    </button>
+                                </div>
                             </div>
                             <div>
                                 <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">End Date</label>
-                                <input
-                                    name="end_date"
-                                    type="date"
-                                    onChange={handleChange}
-                                    value={formData.end_date || (initialData as any)?.end_date || (initialData as any)?.endDate || ''}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
-                                    placeholder="Enter the end date"
-                                />
+                                <div className="relative">
+                                    <input
+                                        ref={educationEndDateInputRef}
+                                        name="end_date"
+                                        type="date"
+                                        onChange={handleChange}
+                                        value={formData.end_date || (initialData as any)?.end_date || (initialData as any)?.endDate || ''}
+                                        className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 px-2.5 md:px-3 2xl:px-5 pr-10 md:pr-11 2xl:pr-14 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none [&::-webkit-calendar-picker-indicator]:opacity-0"
+                                        placeholder="Enter the end date"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={openEducationEndDatePicker}
+                                        className="absolute right-2 md:right-3 2xl:right-5 top-1/2 -translate-y-1/2 text-black hover:text-black transition-colors"
+                                        aria-label="Open education end date picker"
+                                    >
+                                        <Calendar className="w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
@@ -1362,7 +1394,7 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                             <FullAddressInput
                                 value={formData.location || ''}
                                 onChange={(val) => setFormData(prev => ({ ...prev, location: val }))}
-                                placeholder="Chennai, TamilNadu"
+                                placeholder="City, State/Province"
                             />
                         </div>
 
@@ -1939,18 +1971,6 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
-                                {/* Industry */}
-                                <div>
-                                    <SearchableSelect
-                                        label="Industry"
-                                        options={masterIndustries}
-                                        value={formData.industry || ''}
-                                        onChange={(val: string) => setFormData(prev => ({ ...prev, industry: val }))}
-                                        placeholder="Select Industry"
-                                        icon={<GraduationCap size={18} />}
-                                    />
-                                </div>
-
                                 {/* University */}
                                 <div>
                                     <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">University/College</label>

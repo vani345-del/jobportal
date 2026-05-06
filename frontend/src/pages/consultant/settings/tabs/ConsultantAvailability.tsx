@@ -119,7 +119,7 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { getToken } = useAuth();
+  const { getToken, isLoaded: authLoaded } = useAuth();
   const { showToast } = useToast();
   const userTimeZone = useMemo(() => getViewerTimeZone('UTC'), []);
 
@@ -215,13 +215,18 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
   };
 
   useEffect(() => {
+    if (!authLoaded) return;
     fetchAvailability();
-  }, []);
+  }, [authLoaded]);
 
   const fetchAvailability = async () => {
     try {
       setLoading(true);
       const token = await getToken();
+      if (!token) {
+        setError('Authentication required. Please sign in again.');
+        return;
+      }
       const response = await axios.get(getApiUrl('/api/consultations/consultant/profile'), {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -315,6 +320,11 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
     try {
       setSaving(true);
       const token = await getToken();
+      if (!token) {
+        setError('Authentication required. Please sign in again.');
+        showToast('Please sign in again to save availability.', 'error');
+        return;
+      }
 
       const slotsToSave: any[] = [];
       Object.entries(availabilityForSave).forEach(([date, slots]) => {
@@ -340,8 +350,16 @@ const ConsultantAvailability: React.FC<ConsultantAvailabilityProps> = ({ onBack 
       showToast('Availability saved successfully.', 'success');
     } catch (err: any) {
       console.error('Error saving availability:', err);
-      const message = err.response?.data?.message || 'Failed to save availability. Please check your data.';
-      setError(Array.isArray(message) ? message[0] : message);
+      const status = err?.response?.status;
+      let message = err?.response?.data?.message || 'Failed to save availability. Please check your data.';
+      if (status === 401) {
+        message = 'Authentication required. Please sign in again.';
+      } else if (status === 403) {
+        message = 'Consultant access is not available yet. Please refresh or contact support.';
+      }
+      const normalized = Array.isArray(message) ? message[0] : message;
+      setError(normalized);
+      showToast(normalized, 'error');
     } finally {
       setSaving(false);
     }

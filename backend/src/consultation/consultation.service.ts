@@ -3362,6 +3362,123 @@ export class ConsultationService {
         relations: ['consultant', 'consultant.consultant', 'service'],
       });
 
+      // Notify user and consultant about successful booking
+      try {
+        const consultantUserId = fullBooking?.consultant?.consultant_id
+          ? Number(fullBooking.consultant.consultant_id)
+          : null;
+        if (consultantUserId && userId) {
+          await this.notificationService.createPair({
+            userId,
+            consultantUserId,
+            type: NotificationTypeId.BOOKING_SUCCESS,
+            userSubject: 'Session Confirmed',
+            userMessage: 'Your session has been booked successfully! Check your email for the meeting link.',
+            consultantSubject: 'New Session Booked',
+            consultantMessage: 'A new session has been booked with you. Please check your schedule.',
+            userRedirectUrl: `/consultation/session/${savedBooking.id}`,
+            consultantRedirectUrl: '/consultant/profile/calendar',
+          });
+        }
+      } catch (notifErr) {
+        this.logger.error('Failed to send booking notifications', notifErr?.stack ?? notifErr);
+      }
+
+      // Notify admin about new booking
+      try {
+        const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+        const consultantUserId = fullBooking?.consultant?.consultant_id
+          ? Number(fullBooking.consultant.consultant_id)
+          : null;
+        if (adminUserId) {
+          await this.notificationService.createForUser({
+            userId: adminUserId,
+            senderId: userId,
+            type: NotificationTypeId.BOOKING_SUCCESS,
+            subject: 'New Session Booked',
+            message: 'A consultation has been booked by a user.',
+            redirectUrl: consultantUserId ? `/admin/users/${consultantUserId}` : '/admin/users',
+          });
+        }
+      } catch (notifErr) {
+        this.logger.error('Failed to send admin booking notification', notifErr?.stack ?? notifErr);
+      }
+
+      try {
+        const consultantUserId = fullBooking?.consultant?.consultant_id
+          ? Number(fullBooking.consultant.consultant_id)
+          : null;
+        const consultationDate = new Date(savedBooking.scheduled_at);
+
+        await this.emailNotificationService.sendToUserByTag({
+          userId,
+          customTag: EmailCustomTags.STUDENT_CONSULTATION_BOOKED,
+          role: 'STUDENT',
+          variables: {
+            consultation_date: consultationDate.toISOString(),
+            consultation_time: consultationDate.toISOString(),
+            consultant_name: [
+              fullBooking?.consultant?.consultant?.first_name,
+              fullBooking?.consultant?.consultant?.last_name,
+            ]
+              .filter(Boolean)
+              .join(' ')
+              .trim(),
+          },
+          eventName: 'consultation_booked',
+          entityId: `${savedBooking.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+        });
+
+        if ((savedBooking.paid_amount || 0) > 0 || savedBooking.invoice_url) {
+          await this.emailNotificationService.sendToUserByTag({
+            userId,
+            customTag: EmailCustomTags.STUDENT_CONSULTATION_PAYMENT_DETAILS,
+            role: 'STUDENT',
+            variables: {
+              paid_amount: Number(savedBooking.paid_amount || 0),
+              currency: savedBooking.currency || 'USD',
+              invoice_url: savedBooking.invoice_url || '',
+            },
+            eventName: 'consultation_payment_processed',
+            entityId: `${savedBooking.id}`,
+            featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+          });
+        }
+
+        if (consultantUserId) {
+          await this.emailNotificationService.sendToUserByTag({
+            userId: consultantUserId,
+            customTag: EmailCustomTags.CONSULTANT_NEW_BOOKING,
+            role: 'CONSULTANT',
+            variables: {
+              consultation_date: consultationDate.toISOString(),
+              consultation_time: consultationDate.toISOString(),
+            },
+            eventName: 'consultation_booked',
+            entityId: `${savedBooking.id}`,
+            featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+          });
+        }
+
+        await this.emailNotificationService.sendToAdminsByTag({
+          customTag: EmailCustomTags.ADMIN_NEW_CONSULTATION_BOOKED,
+          role: 'ADMIN',
+          variables: {
+            consultation_id: savedBooking.id,
+            paid_amount: Number(savedBooking.paid_amount || 0),
+            currency: savedBooking.currency || 'USD',
+          },
+          eventName: 'consultation_booked',
+          entityId: `${savedBooking.id}`,
+          featureFlagKey: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
+        });
+      } catch (emailErr) {
+        this.logger.warn(
+          `Failed to enqueue consultation booking emails for booking #${savedBooking.id}: ${emailErr?.message || emailErr}`,
+        );
+      }
+
       // Return success response with full booking data
       return {
         isFreeConsultation: true,
@@ -3712,8 +3829,8 @@ export class ConsultationService {
           userMessage: 'Your session has been booked successfully! Check your email for the meeting link.',
           consultantSubject: 'New Session Booked',
           consultantMessage: 'A new session has been booked with you. Please check your schedule.',
-          userRedirectUrl: `/consultations/${booking.id}`,
-          consultantRedirectUrl: `/consultant/consultations/${booking.id}`,
+          userRedirectUrl: `/consultation/session/${booking.id}`,
+          consultantRedirectUrl: '/consultant/profile/calendar',
         });
       }
     } catch (notifErr) {
@@ -3723,6 +3840,9 @@ export class ConsultationService {
     // Notify admin about new booking
     try {
       const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+      const consultantUserId = booking.consultant?.consultant_id
+        ? Number(booking.consultant.consultant_id)
+        : null;
       if (adminUserId) {
         await this.notificationService.createForUser({
           userId: adminUserId,
@@ -3730,7 +3850,7 @@ export class ConsultationService {
           type: NotificationTypeId.BOOKING_SUCCESS,
           subject: 'New Session Booked',
           message: 'A consultation has been booked by a user.',
-          redirectUrl: `/admin/consultations/${booking.id}`,
+          redirectUrl: consultantUserId ? `/admin/users/${consultantUserId}` : '/admin/users',
         });
       }
     } catch (notifErr) {
@@ -5508,6 +5628,22 @@ export class ConsultationService {
         limit,
         totalPages: Math.ceil(total / limit),
       },
+    };
+  }
+
+  async getSessionByIdAdmin(sessionId: number) {
+    const session = await this.userConsultationRepo.findOne({
+      where: { id: sessionId },
+      relations: ['user', 'consultant', 'consultant.consultant', 'service'],
+    });
+
+    if (!session) {
+      throw new NotFoundException('Consultation session not found');
+    }
+
+    return {
+      ...session,
+      amount: Number(session.paid_amount),
     };
   }
 
