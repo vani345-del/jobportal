@@ -5,6 +5,8 @@ import { useAuth } from '@clerk/clerk-react';
 import TemplateCard from './components/TemplateCard';
 import { useTemplateRenderer } from './hooks/useTemplateRenderer';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import UpgradeModal from '../../../components/modals/UpgradeModal';
+import { useSubscriptionUsage } from '../../../hooks/useSubscriptionUsage';
 
 import {
     fetchResumeTemplates,
@@ -46,6 +48,9 @@ export const TemplateSelection: React.FC = () => {
     // Fetch resumes to check for existing data to use in preview
     const resumes = useSelector(selectResumes);
 
+    // Fetch subscription usage stats for UpgradeModal
+    const { usageStats } = useSubscriptionUsage();
+
     const [isCreating, setIsCreating] = useState(false);
     const [isSavingDefault, setIsSavingDefault] = useState(false);
     const [defaultTemplateId, setDefaultTemplateId] = useState<number | null>(null);
@@ -55,6 +60,8 @@ export const TemplateSelection: React.FC = () => {
     const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
     const [filterExp, setFilterExp] = useState('All');
     const [sortType, setSortType] = useState('Trending');
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const [upgradeModalMessage, setUpgradeModalMessage] = useState('');
 
     useEffect(() => {
         if (isOptimizerMode && (!optimizerResumeId || !optimizerJobContext)) {
@@ -237,8 +244,22 @@ export const TemplateSelection: React.FC = () => {
                 ).unwrap();
                 navigate(`/resume-builder/editor/${result.id}`);
             }
-        } catch (err) {
+        } catch (err: any) {
             console.error('Failed to create resume:', err);
+
+            // Check if this is a limit-related error
+            const errorMessage = err?.message || err?.response?.data?.message || err?.toString() || '';
+            const isLimitError = errorMessage.toLowerCase().includes('limit') ||
+                errorMessage.toLowerCase().includes('upgrade') ||
+                errorMessage.toLowerCase().includes('used all');
+
+            if (isLimitError) {
+                setUpgradeModalMessage(errorMessage);
+                setShowUpgradeModal(true);
+            } else {
+                showToast('error', errorMessage || 'Failed to create resume. Please try again.');
+            }
+
             setIsCreating(false);
         }
     };
@@ -636,6 +657,14 @@ export const TemplateSelection: React.FC = () => {
                         {toast.message}
                     </div>
                 )}
+
+                {/* Upgrade Modal */}
+                <UpgradeModal
+                    isOpen={showUpgradeModal}
+                    onClose={() => setShowUpgradeModal(false)}
+                    message={upgradeModalMessage}
+                    featureType="resume"
+                />
 
                 {/* Responsive Styles */}
                 <style>{`

@@ -13,8 +13,6 @@ import {
     selectCertifications,
     setPublications,
     selectPublications,
-    selectResumeContent,
-    setPreviewContent,
     type Experience,
     type Education,
     type StructuredSkill,
@@ -763,7 +761,6 @@ const EntryForm: React.FC<EntryFormProps> = ({
 const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true }) => {
     const dispatch = useDispatch();
     const skills = useSelector(selectSkills);
-    const resumeContent = useSelector(selectResumeContent);
     const { getToken } = useAuth();
     const DEFAULT_CATEGORY = 'Skills';
     const LEVEL_OPTIONS = ['Beginner', 'Intermediate', 'Advanced', 'Expert'] as const;
@@ -838,7 +835,6 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
         });
 
         dispatch(setSkills(nextSkills));
-        dispatch(setPreviewContent({ ...resumeContent, skills: nextSkills }));
 
         setSkillInput('');
         setShowResults(false);
@@ -849,13 +845,11 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
         if (!nextSkills[index]) return;
         nextSkills[index] = { ...nextSkills[index], rating: levelToRating(level) };
         dispatch(setSkills(nextSkills));
-        dispatch(setPreviewContent({ ...resumeContent, skills: nextSkills }));
     };
 
     const handleRemoveSkill = (index: number) => {
         const nextSkills = skills.filter((_, i) => i !== index);
         dispatch(setSkills(nextSkills));
-        dispatch(setPreviewContent({ ...resumeContent, skills: nextSkills }));
     };
 
     const groupedSkills = skills.reduce((acc, skill, index) => {
@@ -1008,7 +1002,6 @@ interface GenericMultiEntrySectionProps {
 const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sectionType, defaultOpen = true }) => {
     const dispatch = useDispatch();
     const config = sectionConfig[sectionType];
-    const resumeContent = useSelector(selectResumeContent);
     const experiences = useSelector(selectExperiences);
     const educations = useSelector(selectEducations);
     const projects = useSelector(selectProjects);
@@ -1089,47 +1082,38 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
 
     const handleAdd = () => {
         const newEntry = { ...config.emptyEntry };
-        let updatedPreviewContent = resumeContent;
 
         switch (sectionType) {
             case 'experience': {
                 const next = [...experiences, newEntry as unknown as Experience];
                 dispatch(setExperiences(next));
-                updatedPreviewContent = { ...resumeContent, experiences: next };
                 break;
             }
             case 'education': {
                 const next = [...educations, newEntry as unknown as Education];
                 dispatch(setEducations(next));
-                updatedPreviewContent = { ...resumeContent, educations: next };
                 break;
             }
             case 'projects': {
                 const next = [...projects, newEntry as unknown as Project];
                 dispatch(setProjects(next));
-                updatedPreviewContent = { ...resumeContent, projects: next };
                 break;
             }
             case 'certifications': {
                 const next = [...certifications, newEntry as unknown as Certification];
                 dispatch(setCertifications(next));
-                updatedPreviewContent = { ...resumeContent, certifications: next };
                 break;
             }
             case 'publications': {
                 const next = [...publications, newEntry as unknown as Publication];
                 dispatch(setPublications(next));
-                updatedPreviewContent = { ...resumeContent, publications: next };
                 break;
             }
         }
-
-        dispatch(setPreviewContent(updatedPreviewContent));
     };
 
     const handleUpdate = (index: number, field: string, value: unknown) => {
         const data = { [field]: value };
-        let updatedPreviewContent = resumeContent;
 
         switch (sectionType) {
             case 'experience': {
@@ -1137,7 +1121,6 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
                 if (!next[index]) break;
                 next[index] = { ...next[index], ...(data as Partial<Experience>) };
                 dispatch(setExperiences(next));
-                updatedPreviewContent = { ...resumeContent, experiences: next };
                 break;
             }
             case 'education': {
@@ -1145,7 +1128,6 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
                 if (!next[index]) break;
                 next[index] = { ...next[index], ...(data as Partial<Education>) };
                 dispatch(setEducations(next));
-                updatedPreviewContent = { ...resumeContent, educations: next };
                 break;
             }
             case 'projects': {
@@ -1153,7 +1135,6 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
                 if (!next[index]) break;
                 next[index] = { ...next[index], ...(data as Partial<Project>) };
                 dispatch(setProjects(next));
-                updatedPreviewContent = { ...resumeContent, projects: next };
                 break;
             }
             case 'certifications': {
@@ -1161,7 +1142,6 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
                 if (!next[index]) break;
                 next[index] = { ...next[index], ...(data as Partial<Certification>) };
                 dispatch(setCertifications(next));
-                updatedPreviewContent = { ...resumeContent, certifications: next };
                 break;
             }
             case 'publications': {
@@ -1169,51 +1149,39 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
                 if (!next[index]) break;
                 next[index] = { ...next[index], ...(data as Partial<Publication>) };
                 dispatch(setPublications(next));
-                updatedPreviewContent = { ...resumeContent, publications: next };
                 break;
             }
         }
-
-        dispatch(setPreviewContent(updatedPreviewContent));
     };
 
     const handleRemove = (index: number) => {
-        let updatedPreviewContent = resumeContent;
-
         switch (sectionType) {
             case 'experience': {
                 const next = experiences.filter((_, i) => i !== index);
                 dispatch(setExperiences(next));
-                updatedPreviewContent = { ...resumeContent, experiences: next };
                 break;
             }
             case 'education': {
                 const next = educations.filter((_, i) => i !== index);
                 dispatch(setEducations(next));
-                updatedPreviewContent = { ...resumeContent, educations: next };
                 break;
             }
             case 'projects': {
                 const next = projects.filter((_, i) => i !== index);
                 dispatch(setProjects(next));
-                updatedPreviewContent = { ...resumeContent, projects: next };
                 break;
             }
             case 'certifications': {
                 const next = certifications.filter((_, i) => i !== index);
                 dispatch(setCertifications(next));
-                updatedPreviewContent = { ...resumeContent, certifications: next };
                 break;
             }
             case 'publications': {
                 const next = publications.filter((_, i) => i !== index);
                 dispatch(setPublications(next));
-                updatedPreviewContent = { ...resumeContent, publications: next };
                 break;
             }
         }
-
-        dispatch(setPreviewContent(updatedPreviewContent));
     };
 
     const handleReorder = (sourceIndex: number, targetIndex: number) => {
@@ -1223,32 +1191,23 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
         const [moved] = reordered.splice(sourceIndex, 1);
         reordered.splice(targetIndex, 0, moved);
 
-        let updatedPreviewContent = resumeContent;
-
         switch (sectionType) {
             case 'experience':
                 dispatch(setExperiences(reordered as Experience[]));
-                updatedPreviewContent = { ...resumeContent, experiences: reordered as Experience[] };
                 break;
             case 'education':
                 dispatch(setEducations(reordered as Education[]));
-                updatedPreviewContent = { ...resumeContent, educations: reordered as Education[] };
                 break;
             case 'projects':
                 dispatch(setProjects(reordered as Project[]));
-                updatedPreviewContent = { ...resumeContent, projects: reordered as Project[] };
                 break;
             case 'certifications':
                 dispatch(setCertifications(reordered as Certification[]));
-                updatedPreviewContent = { ...resumeContent, certifications: reordered as Certification[] };
                 break;
             case 'publications':
                 dispatch(setPublications(reordered as Publication[]));
-                updatedPreviewContent = { ...resumeContent, publications: reordered as Publication[] };
                 break;
         }
-
-        dispatch(setPreviewContent(updatedPreviewContent));
     };
 
     const addButtonText = { experience: 'Add Experience', education: 'Add Education', projects: 'Add Project', certifications: 'Add Certification', publications: 'Add Publication' }[sectionType] || 'Add';

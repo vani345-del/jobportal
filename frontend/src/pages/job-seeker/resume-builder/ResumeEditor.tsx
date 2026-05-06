@@ -320,7 +320,11 @@ export const ResumeEditor: React.FC = () => {
             return;
         }
 
-        if ((resumeFileName || '').trim().length > 0) {
+        const currentName = (resumeFileName || '').trim();
+
+        // Only auto-update if the name is empty or is a system default
+        // This prevents overriding user's custom names when headline changes
+        if (currentName.length > 0 && !isSystemDefaultResumeName(currentName)) {
             return;
         }
 
@@ -475,18 +479,23 @@ export const ResumeEditor: React.FC = () => {
                 const user = (resume.user || {}) as any;
                 const r = resume as any;
                 const resolvedRoleName = resolveRoleHeadline(r.headline, user.current_position);
-                const resumeNameSource = (r.file_name || '').toString();
+                const resumeNameSource = (r.file_name || '').toString().trim();
                 const stateCompany = normalizeDefaultNameSegment((location.state as any)?.companyName);
                 const experienceCompany = normalizeDefaultNameSegment((resume.experiences || [])[0]?.company_name);
                 const targetCompany = stateCompany || experienceCompany;
                 const hasJobId = Number(r.job_id || (location.state as any)?.jobId || 0) > 0;
+
+                // Only auto-generate name if file_name is empty, invalid, or a system default
+                // This preserves user's custom names while providing fallback for new/legacy resumes
                 const shouldApplyDefaultResumeName =
-                    isSystemDefaultResumeName(resumeNameSource) ||
-                    isLegacyRoleBasedFileName(resumeNameSource, resolvedRoleName) ||
-                    isInvalidResumeFileNameValue(resumeNameSource);
+                    !resumeNameSource || // Empty
+                    isSystemDefaultResumeName(resumeNameSource) || // System default like "My Resume"
+                    isLegacyRoleBasedFileName(resumeNameSource, resolvedRoleName) || // Legacy role-based name
+                    isInvalidResumeFileNameValue(resumeNameSource); // Invalid (too long, etc)
+
                 const resolvedResumeName = shouldApplyDefaultResumeName
                     ? buildDefaultResumeName(resolvedRoleName, targetCompany, hasJobId)
-                    : resumeNameSource.trim().slice(0, MAX_DOCUMENT_NAME_LENGTH);
+                    : resumeNameSource.slice(0, MAX_DOCUMENT_NAME_LENGTH);
 
                 setDefaultNameContext({ hasJobId, company: targetCompany });
                 const resumeContent: ResumeContent = {
@@ -644,6 +653,7 @@ export const ResumeEditor: React.FC = () => {
     const handleUndo = useCallback(() => {
         if (!canUndo || !resumeId || !templateId) return;
         undo();
+        // The useEffect below will handle applying the history content
     }, [undo, canUndo, resumeId, templateId]);
 
     /**
@@ -652,15 +662,23 @@ export const ResumeEditor: React.FC = () => {
     const handleRedo = useCallback(() => {
         if (!canRedo || !resumeId || !templateId) return;
         redo();
+        // The useEffect below will handle applying the history content
     }, [redo, canRedo, resumeId, templateId]);
 
     /**
      * Apply history content to Redux when undo/redo changes it
+     * Only runs when historyContent changes (from undo/redo), not on every content change
      */
+    const prevHistoryContentRef = useRef(historyContent);
     useEffect(() => {
+        // Only apply if historyContent actually changed (undo/redo was called)
+        // and it's different from what we had before
         if (historyContent && resumeId && templateId) {
-            // Only update if the history content is different from current Redux content
-            if (JSON.stringify(historyContent) !== JSON.stringify(content)) {
+            const historyChanged = JSON.stringify(prevHistoryContentRef.current) !== JSON.stringify(historyContent);
+            const contentDifferent = JSON.stringify(historyContent) !== JSON.stringify(content);
+
+            if (historyChanged && contentDifferent) {
+                console.log('[ResumeEditor] Applying undo/redo - restoring version from history');
                 dispatch(restoreVersion({
                     resumeId,
                     templateId,
@@ -668,6 +686,8 @@ export const ResumeEditor: React.FC = () => {
                     fileName: resumeFileName,
                 }));
             }
+
+            prevHistoryContentRef.current = historyContent;
         }
     }, [historyContent, resumeId, templateId, resumeFileName, dispatch, content]);
 

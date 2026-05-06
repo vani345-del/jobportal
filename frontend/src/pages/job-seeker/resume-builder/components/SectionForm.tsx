@@ -4,9 +4,7 @@ import {
     updatePersonalInfo,
     updateSummary,
     selectPersonalInfo,
-    selectResumeContent,
     selectSummary,
-    setPreviewContent,
     type PersonalInfo,
 } from '../../../../store/slices/resume-builder/editorSlice';
 import { useAuth } from '@clerk/clerk-react';
@@ -139,19 +137,12 @@ const SummaryIcon = () => (
 const PersonalInfoForm: React.FC = () => {
     const dispatch = useDispatch();
     const personalInfo = useSelector(selectPersonalInfo);
-    const resumeContent = useSelector(selectResumeContent);
+
+    console.log('[PersonalInfoForm] Current personalInfo:', personalInfo);
 
     const handleChange = (field: keyof PersonalInfo, value: string) => {
+        console.log('[PersonalInfoForm] handleChange called:', { field, value });
         dispatch(updatePersonalInfo({ [field]: value }));
-        dispatch(
-            setPreviewContent({
-                ...resumeContent,
-                personal_info: {
-                    ...resumeContent.personal_info,
-                    [field]: value,
-                },
-            })
-        );
     };
 
     const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -170,7 +161,10 @@ const PersonalInfoForm: React.FC = () => {
                     <input
                         type="text"
                         value={personalInfo.first_name}
-                        onChange={(e) => handleChange('first_name', e.target.value)}
+                        onChange={(e) => {
+                            console.log('[Input] First name onChange:', e.target.value);
+                            handleChange('first_name', e.target.value);
+                        }}
                         placeholder="Enter first name"
                         style={inputStyle}
                         onFocus={handleFocus}
@@ -326,7 +320,6 @@ const PersonalInfoForm: React.FC = () => {
 const SummaryAiButton: React.FC = () => {
     const dispatch = useDispatch();
     const summary = useSelector(selectSummary);
-    const resumeContent = useSelector(selectResumeContent);
     const [isGenerating, setIsGenerating] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [isAiModalOpen, setIsAiModalOpen] = useState(false);
@@ -372,7 +365,6 @@ const SummaryAiButton: React.FC = () => {
             const data = await response.json();
             if (data.success && data.data?.improved_summary) {
                 dispatch(updateSummary(data.data.improved_summary));
-                dispatch(setPreviewContent({ ...resumeContent, summary: data.data.improved_summary }));
             } else {
                 throw new Error('Invalid response from server');
             }
@@ -443,11 +435,9 @@ const SummaryAiButton: React.FC = () => {
 const SummaryForm: React.FC = () => {
     const dispatch = useDispatch();
     const summary = useSelector(selectSummary);
-    const resumeContent = useSelector(selectResumeContent);
 
     const handleChange = (value: string) => {
         dispatch(updateSummary(value));
-        dispatch(setPreviewContent({ ...resumeContent, summary: value }));
     };
 
     const handleFocus = (e: React.FocusEvent<HTMLTextAreaElement>) => {

@@ -96,6 +96,10 @@ export class AIOptimizerService {
         const templateHtml = await this.fetchTemplateHtml(dto.template_id);
         this.logger.log(`Successfully fetched template HTML for template ${dto.template_id}`);
 
+        // Step 2.5: Detect which sections are supported by the template
+        const templateSections = this.detectTemplateSections(templateHtml);
+        this.logger.log(`Template ${dto.template_id} supports sections: ${templateSections.join(', ')}`);
+
         // Step 3: Call AI service for optimization
         // Validates: Requirements 6.4, 6.5, 6.6, 6.7, 6.8, 6.9
         const sourceUser = sourceResume.user;
@@ -160,6 +164,7 @@ export class AIOptimizerService {
             jobTitle: sanitizeText(dto.job_title),
             jobDescription: sanitizeText(dto.job_description),
             templateHtml: sanitizeText(templateHtml),
+            templateSections: templateSections, // Pass supported sections to AI
         });
         this.logger.log(`Successfully optimized resume content for user ${userId}`);
 
@@ -263,6 +268,51 @@ export class AIOptimizerService {
     }
 
     /**
+     * Detect which sections are supported by a template and their order
+     * 
+     * @param templateHtml - The template HTML code
+     * @returns Array of section names in the order they appear in the template
+     */
+    private detectTemplateSections(templateHtml: string): string[] {
+        // Define all possible section patterns to look for
+        const sectionPatterns = [
+            { name: 'summary', patterns: [/\{\{summary\}\}/i, /data-section=["']summary["']/i] },
+            { name: 'educations', patterns: [/\{\{educations?\}\}/i, /data-section=["']educations?["']/i] },
+            { name: 'skills', patterns: [/\{\{skills?\}\}/i, /data-section=["']skills?["']/i] },
+            { name: 'experiences', patterns: [/\{\{experiences?\}\}/i, /data-section=["']experiences?["']/i] },
+            { name: 'projects', patterns: [/\{\{projects?\}\}/i, /data-section=["']projects?["']/i] },
+            { name: 'certifications', patterns: [/\{\{certifications?\}\}/i, /data-section=["']certifications?["']/i] },
+            { name: 'publications', patterns: [/\{\{publications?\}\}/i, /data-section=["']publications?["']/i] },
+        ];
+
+        // Find the position of each section in the template HTML
+        const sectionPositions: Array<{ name: string; position: number }> = [];
+
+        for (const section of sectionPatterns) {
+            for (const pattern of section.patterns) {
+                const match = templateHtml.match(pattern);
+                if (match && match.index !== undefined) {
+                    sectionPositions.push({
+                        name: section.name,
+                        position: match.index
+                    });
+                    break; // Found this section, move to next
+                }
+            }
+        }
+
+        // Sort sections by their position in the template HTML (maintains template order)
+        sectionPositions.sort((a, b) => a.position - b.position);
+
+        // Extract section names in template order
+        const orderedSections = sectionPositions.map(s => s.name);
+
+        this.logger.log(`Template sections detected in order: ${orderedSections.join(' → ')}`);
+
+        return orderedSections;
+    }
+
+    /**
      * Call AI service to optimize resume content
      * 
      * Implements retry logic with exponential backoff:
@@ -287,7 +337,7 @@ export class AIOptimizerService {
         try {
             this.logger.log(`Calling OpenAI for resume optimization (attempt ${retryCount + 1}/${MAX_RETRIES})`);
 
-            const systemPrompt = `You are an expert ATS resume optimizer and professional resume writer. Given a candidate's resume data (both structured fields and raw parsed text when available) and a target job description, you will:
+            const systemPrompt = `You are an expert ATS resume optimizer and professional resume writer. Given a candidate's resume data (both structured fields and raw parsed text when available), a target job description, and the selected resume template's supported sections, you will:
 
 1. EXTRACT the top 10-15 most important keywords from the job description
 2. OPTIMIZE the resume content for ATS keyword matching while staying strictly truthful
@@ -296,6 +346,19 @@ export class AIOptimizerService {
 5. PRESERVE all quantifiable achievements and metrics from the source resume
 6. STRATEGICALLY POSITION the content to address potential concerns
 7. DETECT the company type (startup vs enterprise) and adjust tone accordingly
+8. RESPECT THE TEMPLATE STRUCTURE - Only include sections that exist in the selected template
+
+CRITICAL TEMPLATE COMPLIANCE: You MUST only return content for sections that are supported by the selected template, and you MUST return them in the EXACT ORDER specified below.
+
+Template supports these sections IN THIS ORDER: ${payload.templateSections.join(' → ')}.
+
+SECTION ORDER RULES:
+1. Return sections in the EXACT order listed above
+2. If template does NOT include a section, return empty array/string for that section
+3. Do NOT reorder sections - follow the template's structure exactly
+4. The order in your JSON response MUST match the template order
+
+If the template does NOT include a section (e.g., no "summary" section), you MUST NOT include that section in your response, even if the candidate has content for it. Return empty arrays/strings for unsupported sections.
 
 Your output must be professional, ATS-friendly, and truthful to the candidate's actual experience.
 
@@ -657,10 +720,15 @@ Job Description Keywords (CRITICAL): React, TypeScript, AWS, microservices, CI/C
 • Implemented CI/CD pipelines using GitHub Actions and AWS CodePipeline, enabling automated testing and deployment to production
 • Integrated AWS services (S3, Lambda, DynamoDB, CloudWatch) for file storage, serverless functions, and application monitoring
 
-Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure and field names:
+Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure and field names.
+
+TEMPLATE COMPLIANCE: Only include sections that are supported by the template. For unsupported sections, return empty arrays or empty strings.
+
+Template supports: ${payload.templateSections.join(', ')}
+
 {
   "headline": "string – Use the TARGET JOB TITLE provided in the user prompt. MUST be 2-5 words maximum. NO pipes, commas, slashes. DO NOT use the candidate's current title.",
-  "about": "string – 3-4 sentence professional summary. The FIRST SENTENCE must explicitly name the target job title (e.g., 'Experienced [Target Job Title] with...'). Incorporate the top 5 most important keywords from the job description. Based on the candidate's actual experience only.",
+  "about": "string – ${payload.templateSections.includes('summary') ? '3-4 sentence professional summary. The FIRST SENTENCE must explicitly name the target job title (e.g., \'Experienced [Target Job Title] with...\')' : 'LEAVE EMPTY - template does not support summary section'}",
   "personal_info": {
     "first_name": "string",
     "last_name": "string",
@@ -670,55 +738,12 @@ Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure
     "linkedin_url": "string",
     "website_url": "string"
   },
-  "experiences": [
-    {
-      "company": "string – exact company name from source",
-      "role": "string – exact job title from source",
-      "start_date": "YYYY-MM-DD",
-      "end_date": "YYYY-MM-DD or empty string if current",
-      "is_current": false,
-      "description": "string – improved bullet points using • character, MINIMUM of 3 bullet points, one per line"
-    }
-  ],
-  "educations": [
-    {
-      "institution": "string – exact school name from source",
-      "degree": "string – exact degree from source",
-      "field_of_study": "string – exact field from source",
-      "start_date": "YYYY-MM-DD",
-      "end_date": "YYYY-MM-DD",
-      "description": "string – relevant coursework or achievements from source"
-    }
-  ],
-  "skills": ["skill1", "skill2", "skill3"],
-  "projects": [
-    {
-      "name": "string – exact project name from source",
-      "description": "string – improved project description using • character, MINIMUM of 3 bullet points, one per line",
-      "url": "string – project URL or empty string",
-      "start_date": "YYYY-MM-DD or empty string",
-      "end_date": "YYYY-MM-DD or empty string"
-    }
-  ],
-  "certifications": [
-    {
-      "name": "string – exact certification name from source",
-      "issuer": "string – exact issuing organization from source",
-      "issue_date": "YYYY-MM-DD or empty string",
-      "expiry_date": "YYYY-MM-DD or empty string",
-      "credential_id": "string or empty string",
-      "credential_url": "string – URL or empty string"
-    }
-  ],
-  "publications": [
-    {
-      "title": "string – exact publication title from source",
-      "publisher": "string – exact publisher from source",
-      "publication_date": "YYYY-MM-DD or empty string",
-      "url": "string – URL or empty string",
-      "description": "string – brief summary"
-    }
-  ]
+  "experiences": ${payload.templateSections.includes('experiences') ? '[{...}] – Include optimized work experience' : '[] – EMPTY ARRAY - template does not support experiences section'},
+  "educations": ${payload.templateSections.includes('educations') ? '[{...}] – Include education history' : '[] – EMPTY ARRAY - template does not support educations section'},
+  "skills": ${payload.templateSections.includes('skills') ? '["skill1", "skill2"] – Include relevant skills' : '[] – EMPTY ARRAY - template does not support skills section'},
+  "projects": ${payload.templateSections.includes('projects') ? '[{...}] – Include relevant projects' : '[] – EMPTY ARRAY - template does not support projects section'},
+  "certifications": ${payload.templateSections.includes('certifications') ? '[{...}] – Include certifications' : '[] – EMPTY ARRAY - template does not support certifications section'},
+  "publications": ${payload.templateSections.includes('publications') ? '[{...}] – Include publications' : '[] – EMPTY ARRAY - template does not support publications section'}
 }
 
 FIELD NAME RULES:
@@ -739,12 +764,17 @@ CONTENT RULES:
 Title: ${payload.jobTitle}
 Description: ${payload.jobDescription}
 
+## Template Section Order
+The selected template requires sections in this EXACT order: ${payload.templateSections.join(' → ')}
+You MUST return sections in this order in your JSON response.
+
 ## Your Task
 1. FIRST: Extract the top 10-15 keywords from the job description above
 2. THEN: Optimize the candidate's resume below using those keywords
 3. ENSURE: All experience and project descriptions use bullet point format with • character and strong action verbs
 4. PRESERVE: All quantifiable metrics and achievements from the source resume
 5. POSITION: Strategically address any concerns (overqualification, education mismatch, career transition)
+6. ORDER: Return sections in the exact template order specified above
 
 ## Candidate Resume
 ${JSON.stringify(payload.resumeContent, null, 2)}`;
@@ -1071,6 +1101,7 @@ interface AIOptimizationPayload {
     jobTitle: string;
     jobDescription: string;
     templateHtml: string;
+    templateSections: string[]; // Sections supported by the selected template
 }
 
 /**
