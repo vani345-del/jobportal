@@ -105,7 +105,10 @@ export const atsApi = {
     fetchSummaries: async (token: string) => {
         return await axios.get<{ success: boolean; data: AtsSummaryItem[] }>(
             `${API_URL}/ats/reports`,
-            { headers: { Authorization: `Bearer ${token}` } },
+            {
+                headers: { Authorization: `Bearer ${token}` },
+                timeout: 15000, // 15 seconds for mobile networks
+            },
         );
     },
 
@@ -122,7 +125,10 @@ export const atsApi = {
             };
         }>(
             `${API_URL}/ats/reports/${resumeId}`,
-            { headers: { Authorization: `Bearer ${token}` } },
+            {
+                headers: { Authorization: `Bearer ${token}` },
+                timeout: 15000, // 15 seconds for mobile networks
+            },
         );
     },
 };

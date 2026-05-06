@@ -303,9 +303,19 @@ export const AtsLandingPage: React.FC = () => {
                 const token = await getToken();
                 if (!token) return;
 
+                // Add timeout and retry logic for mobile networks
+                const fetchWithTimeout = async (promise: Promise<any>, timeoutMs = 15000) => {
+                    return Promise.race([
+                        promise,
+                        new Promise((_, reject) =>
+                            setTimeout(() => reject(new Error('Request timeout')), timeoutMs)
+                        )
+                    ]);
+                };
+
                 const [atsRes, resumesRes] = await Promise.all([
-                    atsApi.fetchSummaries(token),
-                    resumeBuilderApi.fetchUserResumes(token).catch(() => ({ data: { data: [] } }))
+                    fetchWithTimeout(atsApi.fetchSummaries(token)),
+                    fetchWithTimeout(resumeBuilderApi.fetchUserResumes(token)).catch(() => ({ data: { data: [] } }))
                 ]);
 
                 setItems(atsRes.data.data || []);
@@ -313,7 +323,7 @@ export const AtsLandingPage: React.FC = () => {
                 const fetchedResumes = resumesRes?.data?.data || [];
                 // Fetch fully populated resume objects to get template relations and experiences
                 const fullResumePromises = fetchedResumes.map((r: any) =>
-                    resumeBuilderApi.fetchResume(r.id, token).catch(() => null)
+                    fetchWithTimeout(resumeBuilderApi.fetchResume(r.id, token)).catch(() => null)
                 );
                 const fullResumes = await Promise.all(fullResumePromises);
 
@@ -335,7 +345,7 @@ export const AtsLandingPage: React.FC = () => {
                 if (templateIds.size > 0) {
                     const uniqueIds = Array.from(templateIds);
                     const templateResponses = await Promise.all(
-                        uniqueIds.map((id) => resumeBuilderApi.fetchTemplateById(id, token).catch(() => null))
+                        uniqueIds.map((id) => fetchWithTimeout(resumeBuilderApi.fetchTemplateById(id, token)).catch(() => null))
                     );
                     const tMap: Record<number, string> = {};
                     templateResponses.forEach((resp, index) => {
@@ -350,7 +360,10 @@ export const AtsLandingPage: React.FC = () => {
                     setTemplatesMap({});
                 }
             } catch (err: any) {
-                setError(err.response?.data?.message || err.message || 'Failed to load summaries');
+                const errorMessage = err.message === 'Request timeout'
+                    ? 'Request timed out. Please check your connection and try again.'
+                    : err.response?.data?.message || err.message || 'Failed to load summaries';
+                setError(errorMessage);
             } finally {
                 setLoading(false);
             }
@@ -366,7 +379,9 @@ export const AtsLandingPage: React.FC = () => {
             (a, b) => new Date(b.analyzed_on).getTime() - new Date(a.analyzed_on).getTime(),
         )[0];
     }, [items]);
-    const heroScore = latestItem ? clampScore(latestItem.score) : null;
+
+    // Show placeholder 96% score if no ATS analysis done yet, otherwise show actual latest score
+    const heroScore = latestItem ? clampScore(latestItem.score) : 96;
     const latestFileName = latestItem?.file_name || latestItem?.resume_name || '';
 
     const filteredItems = useMemo(() => {
@@ -444,7 +459,11 @@ export const AtsLandingPage: React.FC = () => {
                             <ScoreRing score={heroScore} />
                             <div className="flex-1">
                                 <h3 className="text-xl md:text-2xl font-extrabold text-gray-900 leading-tight mb-2">
-                                    Check Out How Your Current<br />Resume Ranked!
+                                    {latestItem ? (
+                                        <>Check Out How Your Current<br />Resume Ranked!</>
+                                    ) : (
+                                        <>Ready to See How Your<br />Resume Performs?</>
+                                    )}
                                 </h3>
                                 {latestItem ? (
                                     <div className="inline-flex items-center gap-2 bg-white px-4 py-2.5 rounded-xl border border-gray-200 shadow-sm max-w-full">
@@ -456,31 +475,47 @@ export const AtsLandingPage: React.FC = () => {
                                 ) : (
                                     <div className="inline-flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-gray-200 shadow-sm">
                                         <FileText className="text-gray-400" size={14} />
-                                        <span className="text-xs text-gray-500">No ATS check yet</span>
+                                        <span className="text-xs text-gray-500">No ATS analysis yet - get started!</span>
                                     </div>
                                 )}
                             </div>
                         </div>
 
                         <div className="flex flex-col gap-3 w-full md:w-auto mt-2 md:mt-0 items-center md:items-end">
-                            <button
-                                onClick={() => latestItem && handleViewReport(latestItem.resume_id)}
-                                disabled={!latestItem}
-                                className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-panda-green hover:bg-[#047857] disabled:opacity-50 text-white px-5 py-2 rounded-lg font-bold transition-all shadow-sm hover:shadow-md text-sm"
-                            >
-                                <TrendingUp size={15} />
-                                View Analysis
-                            </button>
-                            <button
-                                onClick={handleCheckScore}
-                                className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 px-5 py-2 rounded-lg font-bold transition-colors shadow-sm text-sm"
-                            >
-                                Refresh score
-                            </button>
-                            {latestItem?.analyzed_on && (
-                                <p className="text-xs font-medium text-gray-500 mt-1 uppercase tracking-wide">
-                                    Last analyzed on {formatDate(latestItem.analyzed_on)}
-                                </p>
+                            {latestItem ? (
+                                <>
+                                    <button
+                                        onClick={() => handleViewReport(latestItem.resume_id)}
+                                        className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-panda-green hover:bg-[#047857] text-white px-5 py-2 rounded-lg font-bold transition-all shadow-sm hover:shadow-md text-sm"
+                                    >
+                                        <TrendingUp size={15} />
+                                        View Analysis
+                                    </button>
+                                    <button
+                                        onClick={handleCheckScore}
+                                        className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 px-5 py-2 rounded-lg font-bold transition-colors shadow-sm text-sm"
+                                    >
+                                        Refresh score
+                                    </button>
+                                    {latestItem.analyzed_on && (
+                                        <p className="text-xs font-medium text-gray-500 mt-1 uppercase tracking-wide">
+                                            Last analyzed on {formatDate(latestItem.analyzed_on)}
+                                        </p>
+                                    )}
+                                </>
+                            ) : (
+                                <>
+                                    <button
+                                        onClick={handleCheckScore}
+                                        className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-panda-green hover:bg-[#047857] text-white px-5 py-2 rounded-lg font-bold transition-all shadow-sm hover:shadow-md text-sm"
+                                    >
+                                        <TrendingUp size={15} />
+                                        Get Your First Score
+                                    </button>
+                                    <p className="text-xs font-medium text-gray-500 mt-1 uppercase tracking-wide text-center">
+                                        Upload or select a resume to begin
+                                    </p>
+                                </>
                             )}
                         </div>
                     </div>
@@ -519,13 +554,36 @@ export const AtsLandingPage: React.FC = () => {
                         </div>
                     </div>
 
-                    {loading && <div className="py-12 flex justify-center"><div className="w-8 h-8 border-4 border-panda-green border-t-transparent rounded-full animate-spin"></div></div>}
-                    {error && !loading && <div className="py-6 text-sm text-red-600 font-bold bg-red-50 rounded-xl text-center border border-red-100">{error}</div>}
+                    {loading && (
+                        <div className="py-12 flex justify-center">
+                            <div className="flex flex-col items-center gap-3">
+                                <div className="w-8 h-8 border-4 border-panda-green border-t-transparent rounded-full animate-spin"></div>
+                                <p className="text-sm text-gray-600">Loading your resume scores...</p>
+                            </div>
+                        </div>
+                    )}
+                    {error && !loading && (
+                        <div className="py-6 text-sm text-red-600 font-bold bg-red-50 rounded-xl text-center border border-red-100">
+                            <p className="mb-3">{error}</p>
+                            <button
+                                onClick={() => window.location.reload()}
+                                className="inline-flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors"
+                            >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                </svg>
+                                Retry
+                            </button>
+                        </div>
+                    )}
 
                     {!loading && !error && items.length === 0 && (
                         <div className="py-12 bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col items-center">
                             <FileText size={48} className="text-gray-300 mb-4" />
-                            <p className="text-gray-500 font-bold text-lg mb-4">No ATS scans yet.</p>
+                            <p className="text-gray-500 font-bold text-lg mb-2">No ATS scans yet.</p>
+                            <p className="text-gray-400 text-sm mb-4 text-center max-w-md">
+                                Upload a resume or select from your saved resumes to get your first ATS compatibility score.
+                            </p>
                             <button onClick={handleCheckScore} className="bg-panda-green hover:bg-[#047857] text-white font-bold py-2.5 px-6 rounded-xl transition-colors shadow-md">
                                 Check ATS Score
                             </button>
@@ -571,27 +629,27 @@ export const AtsLandingPage: React.FC = () => {
                                             </button>
                                         </div>
 
-                                    {/* Footer */}
+                                        {/* Footer */}
                                         <div className="p-3 bg-white z-20 relative">
-                                        <div className="flex justify-between items-start mb-3">
-                                            <div className="pr-2">
+                                            <div className="flex justify-between items-start mb-3">
+                                                <div className="pr-2">
                                                     <h3 className="font-extrabold text-gray-900 text-sm mb-0.5 truncate" title={titleText}>{titleText}</h3>
-                                                <p className="text-[10px] text-gray-500 font-medium tracking-wide">Updated {formatDate(item.analyzed_on)}</p>
+                                                    <p className="text-[10px] text-gray-500 font-medium tracking-wide">Updated {formatDate(item.analyzed_on)}</p>
+                                                </div>
+                                                <button className="text-gray-400 hover:text-gray-900 transition-colors pointer-events-auto">
+                                                    <MoreVertical size={16} />
+                                                </button>
                                             </div>
-                                            <button className="text-gray-400 hover:text-gray-900 transition-colors pointer-events-auto">
-                                                <MoreVertical size={16} />
-                                            </button>
-                                        </div>
-                                        <div>
-                                            <span
-                                                className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold shadow-sm border border-transparent"
-                                                style={{ backgroundColor: getScoreBgColor(item.score), color: getScoreColor(item.score), borderColor: getScoreBgColor(item.score) === '#D1FAE5' ? '#A7F3D0' : getScoreBgColor(item.score) === '#FEF3C7' ? '#FDE68A' : '#FECACA' }}
-                                            >
-                                                Resume Score: {item.score}%
-                                            </span>
+                                            <div>
+                                                <span
+                                                    className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold shadow-sm border border-transparent"
+                                                    style={{ backgroundColor: getScoreBgColor(item.score), color: getScoreColor(item.score), borderColor: getScoreBgColor(item.score) === '#D1FAE5' ? '#A7F3D0' : getScoreBgColor(item.score) === '#FEF3C7' ? '#FDE68A' : '#FECACA' }}
+                                                >
+                                                    Resume Score: {item.score}%
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
                                 );
                             })}
                         </div>

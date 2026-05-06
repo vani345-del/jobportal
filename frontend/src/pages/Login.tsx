@@ -145,10 +145,17 @@ export default function Login() {
             // For other errors (e.g. strategy_for_user_invalid — meaning password login
             // isn't set up for this account), fall back to checking the backend to give
             // a helpful message about which OAuth provider they used.
+            // Add timeout for mobile networks
             try {
                 const apiUrl = `${import.meta.env.VITE_API_URL || ''}/api/users/test/${encodeURIComponent(email)}`;
-                const resp = await axios.get(apiUrl);
-                const user = resp.data;
+                const resp = await Promise.race([
+                    axios.get(apiUrl, { timeout: 5000 }),
+                    new Promise((_, reject) =>
+                        setTimeout(() => reject(new Error('Request timeout')), 5000)
+                    )
+                ]);
+
+                const user = (resp as any).data;
                 if (user && !user.error) {
                     const isGoogle = user.is_google || user.isGoogle;
                     const isLinkedin = user.is_linkedin || user.isLinkedin;
@@ -173,8 +180,17 @@ export default function Login() {
                 } else {
                     setError('No account found with this email.');
                 }
-            } catch {
-                setError('Invalid email or password.');
+            } catch (apiError: any) {
+                // If the API call fails (timeout, network error, etc.), show a generic error
+                // This prevents the login from hanging on mobile networks
+                console.error('Failed to fetch user OAuth status:', apiError);
+
+                // Show appropriate error based on Clerk error code
+                if (clerkCode.includes('strategy')) {
+                    setError('Your account may use social sign-in. Try Google or LinkedIn buttons below, or reset your password.');
+                } else {
+                    setError('Invalid email or password. Please check your credentials and try again.');
+                }
             }
         } finally {
             setLoading(false);

@@ -174,12 +174,18 @@ export default function UserSync() {
                         author: '/author/resources/dashboard',
                         recruiter: '/recruiter/dashboard',
                         agent: '/agent/dashboard',
+                        admin: '/admin/dashboard',
+                        'super admin': '/admin/dashboard',
+                        superadmin: '/admin/dashboard',
                     };
                     const roleRoutePrefixMap: Record<string, string> = {
                         consultant: '/consultant/profile',
                         author: '/author/resources',
                         recruiter: '/recruiter',
                         agent: '/agent',
+                        admin: '/admin',
+                        'super admin': '/admin',
+                        superadmin: '/admin',
                     };
                     const roleDashboardPath = roleDashboardMap[normalizedRole] || '';
                     const roleRoutePrefix = roleRoutePrefixMap[normalizedRole] || roleDashboardPath;
@@ -197,8 +203,13 @@ export default function UserSync() {
                         Boolean(roleDashboardPath) &&
                         (normalizedRole !== 'consultant' || consultantAccountEnabled) &&
                         (
-                            userData?.applicationStatus === 'APPROVED'
-                            || userData?.applicationStatus == null
+                            // Admin users should always be considered approved
+                            normalizedRole === 'admin' ||
+                            normalizedRole === 'super admin' ||
+                            normalizedRole === 'superadmin' ||
+                            // Other roles need approval status
+                            userData?.applicationStatus === 'APPROVED' ||
+                            userData?.applicationStatus == null
                         );
                     const needsOnboarding = userData
                         ? userData.onboardingCompleted !== true
@@ -208,9 +219,31 @@ export default function UserSync() {
 
                     const shouldSkipAutoRedirect = normalizedRole === 'consultant' && isConsultationRoute;
 
+                    // Debug logging for admin users
+                    if (normalizedRole === 'admin' || normalizedRole === 'super admin' || normalizedRole === 'superadmin') {
+                        console.log('[UserSync] Admin user detected:', {
+                            normalizedRole,
+                            roleDashboardPath,
+                            isApprovedRoleUser,
+                            isRoleDashboardRoute,
+                            shouldSkipAutoRedirect,
+                            currentPath: location.pathname,
+                            applicationStatus: userData?.applicationStatus
+                        });
+                    }
+
+                    // Special handling for admin users - they should always go to admin dashboard
+                    if ((normalizedRole === 'admin' || normalizedRole === 'super admin' || normalizedRole === 'superadmin') &&
+                        !location.pathname.startsWith('/admin') &&
+                        !shouldSkipAutoRedirect) {
+                        console.log('[UserSync] Admin user — redirecting to admin dashboard');
+                        navigate('/admin/dashboard', { replace: true });
+                        return;
+                    }
+
                     if (isApprovedRoleUser && !isRoleDashboardRoute && !shouldSkipAutoRedirect) {
                         // Admin-approved role users should land on their role dashboard.
-                        console.log('[UserSync] Approved role user — redirecting to role dashboard');
+                        console.log('[UserSync] Approved role user — redirecting to role dashboard:', roleDashboardPath);
                         localStorage.removeItem('consultant_invite_token'); // clean up
                         navigate(roleDashboardPath, { replace: true });
                     } else if (
