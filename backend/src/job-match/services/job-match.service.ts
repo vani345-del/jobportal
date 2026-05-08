@@ -248,14 +248,49 @@ export class JobMatchService {
     }
 
     private buildResumeText(resume: Resume): string {
-        // If we have robust parsed_text (> 150 chars), prefer it.
-        if (resume.parsed_text && resume.parsed_text.trim().length > 150) {
+        // For AI-generated resumes (parsed_text is null), always use structured fields.
+        // For uploaded resumes with rich parsed_text, prefer it ONLY if structured fields are sparse.
+        const hasStructuredContent =
+            (resume.profile_skills && resume.profile_skills.length > 0) ||
+            (resume.experiences && resume.experiences.length > 0) ||
+            (resume.educations && resume.educations.length > 0);
+
+        const shouldUseParsedText =
+            !hasStructuredContent &&
+            resume.parsed_text &&
+            resume.parsed_text.trim().length > 150;
+
+        if (shouldUseParsedText) {
             return resume.parsed_text;
         }
 
-        // Synthesize text from structured fields
+        // Synthesize text from structured fields.
+        // IMPORTANT: Put SKILLS first so they are never truncated by the AI prompt character limit.
         const parts: string[] = [];
         if (resume.headline) parts.push(`HEADLINE: ${resume.headline}`);
+
+        // ---- SKILLS FIRST ----
+        if (resume.profile_skills && resume.profile_skills.length > 0) {
+            // Group by category for richer matching
+            const byCategory = new Map<string, string[]>();
+            for (const ps of resume.profile_skills) {
+                const name = ps.skill?.name;
+                if (!name) continue;
+                const cat = (ps as any).resume_category || 'Technical Skills';
+                if (!byCategory.has(cat)) byCategory.set(cat, []);
+                byCategory.get(cat)!.push(name);
+            }
+            if (byCategory.size > 1) {
+                parts.push('SKILLS:');
+                for (const [cat, skillNames] of byCategory) {
+                    parts.push(`  ${cat}: ${skillNames.join(', ')}`);
+                }
+            } else {
+                const allSkills = [...byCategory.values()].flat();
+                if (allSkills.length > 0) parts.push(`SKILLS: ${allSkills.join(', ')}`);
+            }
+        }
+
         if (resume.about) parts.push(`SUMMARY: ${resume.about}`);
 
         if (resume.experiences && resume.experiences.length > 0) {
@@ -272,12 +307,6 @@ export class JobMatchService {
                 parts.push(`- ${edu.degree || ''} in ${edu.field_of_study?.name || ''} from ${edu.school_name || ''}`);
                 if (edu.description) parts.push(`  ${edu.description}`);
             });
-        }
-
-        if (resume.profile_skills && resume.profile_skills.length > 0) {
-            parts.push('SKILLS:');
-            const skills = resume.profile_skills.map(ps => ps.skill?.name || '').filter(Boolean);
-            if (skills.length > 0) parts.push(skills.join(', '));
         }
 
         if (resume.projects && resume.projects.length > 0) {

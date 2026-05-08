@@ -25,6 +25,9 @@ import {
     setPreviewLoading,
     selectIsPreviewLoading,
     selectSelectedFont,
+    selectSectionOrder,
+    selectHiddenSections,
+    setSectionOrder,
     type ResumeContent,
 } from '../../../store/slices/resume-builder/editorSlice';
 import {
@@ -33,6 +36,8 @@ import {
     selectResumeTemplatesStatus,
 } from '../../../store/slices/resume-builder/templatesSlice';
 import { resumeBuilderApi, RESUME_AUTH_EXPIRED_EVENT } from './api/resumeBuilderApi';
+import { TEMPLATE_TYPE_CANONICAL_ORDERS } from './utils/sampleData';
+import { extractSectionOrderFromTemplate } from './utils/templateParser';
 import { useAutoSave } from './hooks/useAutoSave';
 import { useEditHistory } from './hooks/useEditHistory';
 import { useCompletenessCalculator } from './hooks/useCompletenessCalculator';
@@ -268,6 +273,8 @@ export const ResumeEditor: React.FC = () => {
     const resumeFileName = useSelector((state: RootState) => selectResumeFileName(state));
     const isPreviewLoading = useSelector((state: RootState) => selectIsPreviewLoading(state));
     const isSaveInProgress = useSelector((state: RootState) => selectIsSaving(state));
+    const sectionOrder = useSelector((state: RootState) => selectSectionOrder(state));
+    const hiddenSections = useSelector((state: RootState) => selectHiddenSections(state));
     const hasOpenOverlay = showSaveVersionModal || showLoadExampleModal || showVersionHistoryPanel;
     const isActionBusy = Boolean(isPreparingDownload || isPreviewLoading || isSaveInProgress || isSavingCompletedManual || hasOpenOverlay);
     const isDownloadActionBusy = Boolean(isPreparingDownload || isPreviewLoading || isSavingCompletedManual || hasOpenOverlay);
@@ -569,6 +576,7 @@ export const ResumeEditor: React.FC = () => {
                         templateId: resolvedTemplateId,
                         content: resumeContent,
                         fileName: resolvedResumeName,
+                        font: r.font_name || undefined,
                     })
                 );
 
@@ -635,6 +643,20 @@ export const ResumeEditor: React.FC = () => {
 
             if (template) {
                 setTemplateHtml(template.html_code);
+                // Derive section order from the actual template HTML — this is the most accurate
+                // source because it reflects only the sections this template actually supports.
+                // Prevents extra sections (projects, certifications, etc.) from appearing in
+                // templates that don't define those sections.
+                const fromHtml = extractSectionOrderFromTemplate(template.html_code);
+                if (fromHtml.length > 0) {
+                    dispatch(setSectionOrder(fromHtml));
+                } else {
+                    // Fallback: use canonical order for template type if HTML parsing yields nothing
+                    const canonical = TEMPLATE_TYPE_CANONICAL_ORDERS[template.template_type];
+                    if (canonical && canonical.length > 0) {
+                        dispatch(setSectionOrder(canonical));
+                    }
+                }
                 console.log('ResumeEditor - Template HTML set successfully');
             } else {
                 console.warn('ResumeEditor - Template not found for ID:', templateId);
@@ -851,8 +873,8 @@ export const ResumeEditor: React.FC = () => {
             }
 
             const response = format === 'pdf'
-                ? await resumeBuilderApi.downloadPDF(resumeId, token, selectedFont)
-                : await resumeBuilderApi.downloadDOCX(resumeId, token, selectedFont);
+                ? await resumeBuilderApi.downloadPDF(resumeId, token, selectedFont, sectionOrder, hiddenSections)
+                : await resumeBuilderApi.downloadDOCX(resumeId, token, selectedFont, sectionOrder, hiddenSections);
 
             const fallbackBaseName = buildResumeDownloadBaseName(
                 content,

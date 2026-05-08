@@ -60,7 +60,7 @@ export class AtsScannerController {
                 );
             }
 
-            const { resume, report } = await this.atsScannerService.analyzeResume(delegation.userId, dto.resume_id);
+            const { resume, report, atsRun } = await this.atsScannerService.analyzeResume(delegation.userId, dto.resume_id);
 
             // CONSUME LIMIT: Decrement remaining ATS check count
             const consumeResult = await this.subscriptionsService.consumeLimit(
@@ -94,10 +94,11 @@ export class AtsScannerController {
                 message: 'ATS analysis completed successfully',
                 data: {
                     resume_id: resume.id,
+                    run_id: atsRun.id,
                     resume_name: resume.file_name || resume.headline || 'Resume',
                     score: report.overall_score,
                     issues_count: report.issues_count,
-                    analyzed_on: resume.ats_last_scanned_on,
+                    analyzed_on: atsRun.created_on,
                     report,
                 },
             };
@@ -162,6 +163,80 @@ export class AtsScannerController {
                     score: report.overall_score,
                     issues_count: report.issues_count,
                     analyzed_on: resume.ats_last_scanned_on || resume.updated_on,
+                    report,
+                },
+            };
+        } catch (error) {
+            if (error instanceof HttpException) {
+                throw error;
+            }
+            throw new InternalServerErrorException('Failed to fetch ATS report');
+        }
+    }
+
+    /**
+     * Get ATS run history for a resume.
+     * GET /api/ats/reports/:resumeId/history
+     */
+    @Get('reports/:resumeId/history')
+    async getReportHistory(
+        @Param('resumeId', ParseIntPipe) resumeId: number,
+        @Req() req: any,
+    ) {
+        try {
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'ats.read');
+            if (!delegation) throw new NotFoundException('User not found');
+
+            const runs = await this.atsScannerService.getHistoryForResume(delegation.userId, resumeId);
+
+            return {
+                success: true,
+                data: runs.map((run) => ({
+                    run_id: run.id,
+                    resume_id: run.resume_id,
+                    score: run.score,
+                    issues_count: run.result_json?.issues_count ?? 0,
+                    analyzed_on: run.created_on,
+                    snapshot_version: run.snapshot_version ?? null,
+                })),
+            };
+        } catch (error) {
+            if (error instanceof HttpException) {
+                throw error;
+            }
+            throw new InternalServerErrorException('Failed to fetch ATS history');
+        }
+    }
+
+    /**
+     * Get a specific ATS report run for a resume.
+     * GET /api/ats/reports/:resumeId/run/:runId
+     */
+    @Get('reports/:resumeId/run/:runId')
+    async getReportRun(
+        @Param('resumeId', ParseIntPipe) resumeId: number,
+        @Param('runId', ParseIntPipe) runId: number,
+        @Req() req: any,
+    ) {
+        try {
+            const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'ats.read');
+            if (!delegation) throw new NotFoundException('User not found');
+
+            const { resume, report, atsRun } = await this.atsScannerService.getReportForResumeRun(
+                delegation.userId,
+                resumeId,
+                runId,
+            );
+
+            return {
+                success: true,
+                data: {
+                    resume_id: resume.id,
+                    run_id: atsRun.id,
+                    resume_name: resume.file_name || resume.headline || 'Resume',
+                    score: report.overall_score,
+                    issues_count: report.issues_count,
+                    analyzed_on: atsRun.created_on,
                     report,
                 },
             };

@@ -94,6 +94,11 @@ export class SaveWorkAuthDto {
   requiresH1bSponsorship?: boolean;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  customTypeName?: string;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   sponsorshipTimeline?: number;

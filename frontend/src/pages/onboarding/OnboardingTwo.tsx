@@ -6,7 +6,6 @@ import { API_BASE_URL } from '../../config/api';
 import ProgressBar from '../../components/onboarding/ProgressBar';
 import OnboardingHeader from '../../components/onboarding/OnboardingHeader';
 import FullAddressInput from '../../components/job-seeker/common/FullAddressInput';
-import ChipInput from '../../components/ChipInput';
 import axios from 'axios';
 import logo from '../../assets/blacklogo1.png';
 
@@ -19,15 +18,19 @@ export function validateDateRange(startDate: string, expiryDate: string): string
 }
 
 export function validateVisaDates(startDate: string, expiryDate: string): string | null {
-    if (startDate && !expiryDate) {
-        return 'Please select visa expiry date.';
+    // Only validate the relationship between the two dates when both are provided
+    if (startDate && expiryDate) {
+        const start = new Date(startDate);
+        const expiry = new Date(expiryDate);
+        start.setHours(0, 0, 0, 0);
+        expiry.setHours(0, 0, 0, 0);
+
+        if (expiry <= start) {
+            return 'Expiry date must be after the start date';
+        }
     }
 
-    if (!startDate && expiryDate) {
-        return 'Please select visa start date.';
-    }
-
-    return validateDateRange(startDate, expiryDate);
+    return null;
 }
 
 const VISA_OPTIONS = ['F-1', 'OPT', 'H-1B', 'Green Card', 'Citizen', 'TN', 'L-1', 'Other'];
@@ -46,21 +49,7 @@ const OnboardingTwo = () => {
     const { getToken } = useAuth();
     const { onboardingData, updateOnboardingData, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
 
-    useEffect(() => {
-        if (isOnboardingCompleted) {
-            navigate('/dashboard', { replace: true });
-        }
-    }, [isOnboardingCompleted, navigate]);
-
-    if (contextLoading) {
-        return (
-            <div className="min-h-screen w-screen flex flex-col items-center justify-center bg-[#F3F1E4]">
-                <div className="w-16 h-16 border-4 border-[#008459] border-t-transparent rounded-full animate-spin mb-4"></div>
-                <p className="text-gray-600 font-medium font-jakarta text-lg sm:text-xl">Loading your profile...</p>
-            </div>
-        );
-    }
-
+    // All useState MUST be declared before any early return (Rules of Hooks)
     const [location, setLocation] = useState('');
     const [locationObj, setLocationObj] = useState<{
         formatted: string;
@@ -68,62 +57,35 @@ const OnboardingTwo = () => {
         state?: string;
         country?: string;
     } | null>(null);
-    const [visaStatuses, setVisaStatuses] = useState<string[]>([]);
+    const [selectedVisaTypeId, setSelectedVisaTypeId] = useState<number | null>(null);
+    const [customVisaName, setCustomVisaName] = useState('');
     const [startDate, setStartDate] = useState('');
     const [expiryDate, setExpiryDate] = useState('');
     const [requiresH1b, setRequiresH1b] = useState(false);
     const [workAuthTypes, setWorkAuthTypes] = useState<WorkAuthorizationType[]>([]);
+    const [isLoadingAuthTypes, setIsLoadingAuthTypes] = useState(false);
     const [dateError, setDateError] = useState('');
     const [locationError, setLocationError] = useState('');
     const [visaError, setVisaError] = useState('');
-    const [customVisaStatus, setCustomVisaStatus] = useState('');
-    const [isAddingCustomVisa, setIsAddingCustomVisa] = useState(false);
+    const [customNameError, setCustomNameError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [apiError, setApiError] = useState('');
 
-    const normalizedVisaOptions = (() => {
-        const sourceOptions = workAuthTypes.length > 0 ? workAuthTypes.map((type) => type.name) : VISA_OPTIONS;
-        const seen = new Set<string>();
-        const withoutOther: string[] = [];
+    // Check if "Other" is selected
+    // NOTE: bigint IDs from PostgreSQL arrive as strings from the API; use Number() for comparison
+    const selectedType = workAuthTypes.find(t => Number(t.id) === selectedVisaTypeId);
+    const isOtherSelected = !!(selectedType && selectedType.name && selectedType.name.toLowerCase().includes('other'));
 
-        sourceOptions.forEach((option) => {
-            const trimmed = String(option || '').trim();
-            if (!trimmed) return;
-            const normalized = trimmed.toLowerCase();
-            if (seen.has(normalized) || normalized === OTHER_VISA_OPTION.toLowerCase()) return;
-            seen.add(normalized);
-            withoutOther.push(trimmed);
-        });
-
-        return [...withoutOther, OTHER_VISA_OPTION];
-    })();
-
-    const addCustomVisaChip = () => {
-        const trimmed = customVisaStatus.trim();
-        if (!trimmed) {
-            setVisaError('Please enter your custom visa status.');
-            return;
+    useEffect(() => {
+        if (isOnboardingCompleted) {
+            navigate('/dashboard', { replace: true });
         }
-
-        if (!visaStatuses.includes(trimmed)) {
-            setVisaStatuses((prev) => [...prev, trimmed]);
-        }
-
-        setCustomVisaStatus('');
-        setIsAddingCustomVisa(false);
-        setVisaError('');
-    };
-
-    const handleCustomVisaKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            addCustomVisaChip();
-        }
-    };
+    }, [isOnboardingCompleted, navigate]);
 
     useEffect(() => {
         const loadWorkAuthTypes = async () => {
             try {
+                setIsLoadingAuthTypes(true);
                 const token = await getToken();
                 if (!token) return;
 
@@ -135,11 +97,22 @@ const OnboardingTwo = () => {
                 setWorkAuthTypes(rows);
             } catch {
                 setWorkAuthTypes([]);
+            } finally {
+                setIsLoadingAuthTypes(false);
             }
         };
 
         loadWorkAuthTypes();
     }, [getToken]);
+
+    if (contextLoading) {
+        return (
+            <div className="min-h-screen w-screen flex flex-col items-center justify-center bg-[#F3F1E4]">
+                <div className="w-16 h-16 border-4 border-[#008459] border-t-transparent rounded-full animate-spin mb-4"></div>
+                <p className="text-gray-600 font-medium font-jakarta text-lg sm:text-xl">Loading your profile...</p>
+            </div>
+        );
+    }
 
     // Task 3.7: handleNext — validate, call backend, update context, navigate
     const handleNext = async () => {
@@ -148,6 +121,7 @@ const OnboardingTwo = () => {
         setApiError('');
         setLocationError('');
         setVisaError('');
+        setCustomNameError('');
         setDateError('');
 
         if (!trimmedLocation) {
@@ -155,21 +129,16 @@ const OnboardingTwo = () => {
             return;
         }
 
-        if (visaStatuses.length === 0) {
-            setVisaError('Please add at least one visa/work authorization status.');
+        if (!selectedVisaTypeId) {
+            setVisaError('Please select your visa/work authorization status.');
             return;
         }
 
-        const pendingCustomVisaStatus = customVisaStatus.trim();
-        if (isAddingCustomVisa && !pendingCustomVisaStatus) {
-            setVisaError('Please enter your custom visa status.');
+        // Validate custom visa name if "Other" is selected
+        if (isOtherSelected && !customVisaName.trim()) {
+            setCustomNameError('Please enter your visa or work authorization type.');
             return;
         }
-
-        const visaStatusesForSave = Array.from(new Set([
-            ...visaStatuses.map((status) => String(status || '').trim()).filter(Boolean),
-            ...(isAddingCustomVisa && pendingCustomVisaStatus ? [pendingCustomVisaStatus] : []),
-        ]));
 
         const error = validateVisaDates(startDate, expiryDate);
         if (error) {
@@ -182,20 +151,12 @@ const OnboardingTwo = () => {
         setIsSubmitting(true);
         try {
             const token = await getToken();
-            const otherTypeId = workAuthTypes.find(
-                (type) => type.name?.trim().toLowerCase() === OTHER_VISA_OPTION.toLowerCase()
-            )?.id;
 
-            const selectedVisaTypeIds = visaStatusesForSave
-                .map((selectedName) => {
-                    const normalizedSelected = selectedName.trim().toLowerCase();
-                    const matchedType = workAuthTypes.find(
-                        (type) => type.name?.trim().toLowerCase() === normalizedSelected
-                    )?.id;
-
-                    return matchedType ?? otherTypeId;
-                })
-                .filter((id): id is number => typeof id === 'number');
+            // Get the selected visa type name
+            const selectedTypeName = selectedType?.name || '';
+            const visaStatusForSave = isOtherSelected && customVisaName.trim()
+                ? customVisaName.trim()
+                : selectedTypeName;
 
             await axios.post(
                 `${API_BASE_URL}/api/auth/onboarding/work-auth`,
@@ -206,8 +167,9 @@ const OnboardingTwo = () => {
                     notLookingRightNow: onboardingData.jobIntent === 'not_looking',
                     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                     location: payloadLocation,
-                    visaStatuses: visaStatusesForSave,
-                    visaTypeIds: selectedVisaTypeIds,
+                    visaStatuses: [visaStatusForSave],
+                    visaTypeIds: [selectedVisaTypeId],
+                    customTypeName: isOtherSelected ? customVisaName.trim() : undefined,
                     startDate,
                     expiryDate,
                     requiresH1bSponsorship: requiresH1b,
@@ -218,7 +180,7 @@ const OnboardingTwo = () => {
             );
             updateOnboardingData('location', payloadLocation);
             updateOnboardingData('visa', {
-                statuses: visaStatusesForSave,
+                statuses: [visaStatusForSave],
                 startDate,
                 expiryDate,
                 requiresH1bSponsorship: requiresH1b,
@@ -310,61 +272,81 @@ const OnboardingTwo = () => {
                         )}
                     </div>
 
-                    {/* Task 5.3: Visa status chip input */}
-                    <ChipInput
-                        label="What is your current visa status"
-                        chips={visaStatuses}
-                        onAdd={(val) => {
-                            setVisaError('');
-                            const normalized = val.trim().toLowerCase();
-                            if (normalized === OTHER_VISA_OPTION.toLowerCase()) {
-                                setIsAddingCustomVisa(true);
-                                setCustomVisaStatus('');
-                                return;
-                            }
-
-                            if (!visaStatuses.includes(val)) {
-                                setVisaStatuses((prev) => [...prev, val]);
-                            }
-                        }}
-                        onRemove={(val) => {
-                            setVisaError('');
-                            setVisaStatuses((prev) => prev.filter((s) => s !== val));
-                        }}
-                        predefinedOptions={normalizedVisaOptions}
-                        keepDropdownOpenOnSelect={(option) => option.trim().toLowerCase() === OTHER_VISA_OPTION.toLowerCase()}
-                        dropdownContent={isAddingCustomVisa ? (
-                            <div className="space-y-2">
-                                <p className="text-xs font-medium text-gray-700">Please specify your visa status</p>
-                                <div className="flex items-center gap-2">
-                                    <input
-                                        type="text"
-                                        value={customVisaStatus}
-                                        autoFocus
-                                        onChange={(e) => {
-                                            setCustomVisaStatus(e.target.value);
-                                            setVisaError('');
-                                        }}
-                                        onKeyDown={handleCustomVisaKeyDown}
-                                        placeholder="Type your visa status"
-                                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={addCustomVisaChip}
-                                        className="px-4 py-2 text-sm font-medium rounded-lg bg-panda-green text-white hover:bg-[#047857] transition-colors"
-                                    >
-                                        Add
-                                    </button>
+                    {/* Visa Status Dropdown */}
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                            What is your current visa status? *
+                        </label>
+                        {isLoadingAuthTypes ? (
+                            <div className="w-full border border-gray-300 rounded-lg py-6 px-3 flex items-center justify-center bg-white">
+                                <div className="flex items-center gap-2 text-sm text-gray-600">
+                                    <span className="w-4 h-4 border-2 border-gray-300 border-t-teal-600 rounded-full animate-spin shrink-0" />
+                                    <span>Loading visa types...</span>
                                 </div>
                             </div>
-                        ) : null}
-                        placeholder="Select or type a visa status"
-                    />
-                    {visaError && (
-                        <p className="text-sm text-red-600" role="alert">
-                            {visaError}
-                        </p>
+                        ) : workAuthTypes.length > 0 ? (
+                            <div className="border border-gray-300 rounded-lg p-4 bg-white max-h-60 overflow-y-auto space-y-2">
+                                {workAuthTypes.map((authType) => {
+                                    const authTypeId = Number(authType.id);
+                                    const checked = selectedVisaTypeId === authTypeId;
+
+                                    return (
+                                        <label key={authTypeId} className="flex items-center gap-2 text-sm text-gray-800 cursor-pointer hover:bg-gray-50 p-2 rounded-lg transition-colors">
+                                            <input
+                                                type="radio"
+                                                name="visa_type"
+                                                checked={checked}
+                                                onChange={() => {
+                                                    setSelectedVisaTypeId(authTypeId);
+                                                    setVisaError('');
+                                                    // Clear custom name if switching away from "Other"
+                                                    if (!authType.name?.toLowerCase().includes('other')) {
+                                                        setCustomVisaName('');
+                                                    }
+                                                }}
+                                                className="w-4 h-4 text-teal-600 border-gray-300 focus:ring-teal-500"
+                                            />
+                                            <span>{authType.name}</span>
+                                        </label>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            <div className="w-full border border-gray-300 rounded-lg py-3 px-3 text-sm text-amber-700 bg-amber-50">
+                                Visa types are unavailable. Please refresh the page and try again.
+                            </div>
+                        )}
+                        {visaError && (
+                            <p className="mt-1 text-sm text-red-600" role="alert">
+                                {visaError}
+                            </p>
+                        )}
+                    </div>
+
+                    {/* Custom Visa Name - Show only when "Other" is selected */}
+                    {isOtherSelected && (
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Please specify your work authorization type <span className="text-red-500">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                value={customVisaName}
+                                onChange={(e) => {
+                                    setCustomVisaName(e.target.value);
+                                    if (e.target.value.trim()) setCustomNameError('');
+                                }}
+                                placeholder="e.g., TN Visa, STEM OPT, L-1, O-1..."
+                                className={`w-full rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent border ${
+                                    customNameError ? 'border-red-500 bg-red-50' : 'border-gray-300'
+                                }`}
+                            />
+                            {customNameError && (
+                                <p className="mt-1 text-sm text-red-600" role="alert">
+                                    {customNameError}
+                                </p>
+                            )}
+                        </div>
                     )}
 
                     {/* Task 5.4: Date fields */}
@@ -384,7 +366,9 @@ const OnboardingTwo = () => {
                                     setStartDate(e.target.value);
                                     setDateError('');
                                 }}
-                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                                className={`w-full rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent border ${
+                                    dateError ? 'border-red-500 bg-red-50' : 'border-gray-300'
+                                }`}
                             />
                         </div>
                         <div>
@@ -398,12 +382,13 @@ const OnboardingTwo = () => {
                                 id="visa-expiry-date"
                                 type="date"
                                 value={expiryDate}
-                                min={startDate || undefined}
                                 onChange={(e) => {
                                     setExpiryDate(e.target.value);
                                     setDateError('');
                                 }}
-                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                                className={`w-full rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent border ${
+                                    dateError ? 'border-red-500 bg-red-50' : 'border-gray-300'
+                                }`}
                             />
                         </div>
                     </div>

@@ -341,12 +341,13 @@ export class DownloadService {
             html, body { margin: 0 !important; padding: 0 !important; width: 100%; }
             html, body, body * { font-family: ${fontFamily}; }
             
-            /* Section spacing - consistent and minimal */
+            /* Section spacing - MUST match PDF_PARITY_CSS in PreviewPanel.tsx exactly
+               so that page breaks occur at the same positions in both preview and PDF */
             section, [data-section] { 
-                margin-top: 8px !important; 
+                margin-top: 6px !important; 
                 margin-bottom: 0 !important; 
-                padding-top: 0 !important;
                 padding-bottom: 6px !important; 
+                padding-top: 0 !important;
             }
             
             /* First section should have no top margin */
@@ -354,18 +355,18 @@ export class DownloadService {
                 margin-top: 0 !important;
             }
             
-            /* Heading spacing */
+            /* Heading spacing - MUST match PDF_PARITY_CSS */
             h2, h3 { 
                 margin-top: 0 !important; 
-                margin-bottom: 4px !important; 
+                margin-bottom: 3px !important; 
                 padding-top: 0 !important;
                 padding-bottom: 2px !important; 
             }
             
-            /* Item spacing */
+            /* Item spacing - MUST match PDF_PARITY_CSS */
             .experience-item, .education-item, .project-item,
             .certification-item, .publication-item { 
-                margin-bottom: 8px !important;
+                margin-bottom: 6px !important;
                 margin-top: 0 !important;
                 padding-top: 0 !important;
             }
@@ -377,10 +378,10 @@ export class DownloadService {
                 margin-bottom: 0 !important;
             }
             
-            /* Description spacing */
+            /* Description spacing - MUST match PDF_PARITY_CSS */
             .experience-description, .education-description,
             .project-description, .publication-description { 
-                margin-top: 3px !important; 
+                margin-top: 2px !important; 
                 margin-bottom: 0 !important;
             }
             
@@ -530,8 +531,12 @@ export class DownloadService {
             li { margin: 0; padding: 0; line-height: 1.3; font-size: 10.5pt; }
             .description-list { margin: 1pt 0; padding-left: 14pt; }
             .description-list li { margin: 0; line-height: 1.25; }
-            .certification-item, .certification-item * { font-weight: 400; }
-            .certification-header strong { font-weight: 700; font-size: 11.5pt !important; }
+            .certification-item, .certification-item * { font-weight: 400 !important; }
+            .certification-header strong { font-weight: 700 !important; font-size: 11.5pt !important; }
+            .publication-item, .publication-item * { font-weight: 400 !important; }
+            .publication-header strong { font-weight: 700 !important; font-size: 11.5pt !important; }
+            li { font-weight: 400 !important; }
+            .experience-header strong, .education-header strong, .project-header strong { font-weight: 700 !important; }
             .summary, .resume-summary-text {
                 word-spacing: normal; letter-spacing: normal; text-align: left;
                 line-height: 1.4; font-size: 10.5pt; margin: 0; padding: 0;

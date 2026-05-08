@@ -39,6 +39,7 @@ export interface UpdateResumeDto {
     headline?: string;
     about?: string;
     file_name?: string;
+    font_name?: string;
     personal_info?: {
         first_name?: string;
         last_name?: string;
@@ -194,6 +195,7 @@ export interface ExistingOptimizationResponse {
 
 export interface OptimizedResumeResponse extends Resume {
     reused_existing?: boolean;
+    template_sections?: string[];
 }
 
 export interface DefaultResumeTemplateResponse {

@@ -181,6 +181,7 @@ export class JobOptimizerController {
                     created_at: optimizedResume.created_on,
                     updated_at: optimizedResume.updated_on,
                     reused_existing: optimizationResult.reusedExisting,
+                    template_sections: optimizationResult.templateSections,
                 },
             };
         } catch (error) {

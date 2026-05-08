@@ -29,6 +29,9 @@ export class UserWorkAuthorization {
     @Column({ name: 'source', type: 'text', nullable: true })
     source: string | null;
 
+    @Column({ name: 'custom_type_name', type: 'varchar', length: 255, nullable: true })
+    custom_type_name: string | null;
+
     @CreateDateColumn({ name: 'created_on' })
     created_on: Date;
 

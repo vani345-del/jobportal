@@ -313,9 +313,11 @@ export const renderSkills = (skills: StructuredSkill[]): string => {
             .join(', ');
 
         if (skillNames) {
+            // If only the default uncategorized 'Skills' group, render without the bold prefix
+            const isDefaultCategory = category === 'Skills';
             htmlFragments.push(`
                 <div class="skill-category-group" data-resume-item="skill-category">
-                    <span class="skill-category-inline"><strong>${escapeHtml(category)}:</strong> ${skillNames}</span>
+                    <span class="skill-category-inline">${isDefaultCategory ? skillNames : `<strong>${escapeHtml(category)}:</strong> ${skillNames}`}</span>
                 </div>
             `);
         }
@@ -428,6 +430,35 @@ export const buildPlaceholderMap = (content: ResumeContent): Record<string, stri
 };
 
 // ─── Section Reordering (using jsdom instead of browser DOMParser) ──────────
+
+/**
+ * Extract the section order from a template HTML string by scanning for
+ * `data-section` attributes and `{{placeholder}}` positions.
+ * Used as a fallback when the frontend does not supply a sectionOrder.
+ */
+export function extractTemplateSectionOrder(html: string): string[] {
+    if (!html) return [];
+
+    const KNOWN = ['summary', 'educations', 'skills', 'experiences', 'projects', 'certifications', 'publications'];
+    const positions: Array<{ name: string; pos: number }> = [];
+
+    for (const name of KNOWN) {
+        // Look for data-section attribute first (most reliable)
+        const attrIdx = html.indexOf(`data-section="${name}"`);
+        if (attrIdx !== -1) {
+            positions.push({ name, pos: attrIdx });
+            continue;
+        }
+        // Fall back to {{placeholder}} position
+        const phIdx = html.indexOf(`{{${name}}}`);
+        if (phIdx !== -1) {
+            positions.push({ name, pos: phIdx });
+        }
+    }
+
+    positions.sort((a, b) => a.pos - b.pos);
+    return positions.map(p => p.name);
+}
 
 const HEADING_TO_SECTION_KEY: Record<string, string> = {
     'summary': 'summary',
@@ -705,12 +736,16 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 font-weight: 700 !important;
                 color: var(--cp-preview-text-color) !important;
             }
+            /* Force certification/publication details to normal text weight, even if template wrappers are bold. */
             .certification-item,
-            .certification-item * {
+            .certification-item *,
+            .publication-item,
+            .publication-item * {
                 font-weight: 400 !important;
                 color: var(--cp-preview-text-color) !important;
             }
-            .certification-header strong {
+            .certification-header strong,
+            .publication-header strong {
                 font-weight: 700 !important;
                 color: var(--cp-preview-text-color) !important;
             }
@@ -855,7 +890,15 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 break-inside: avoid-page;
                 page-break-inside: avoid;
                 font-size: var(--cp-preview-base-font-size) !important;
+                font-weight: 400 !important;
                 color: var(--cp-preview-text-color) !important;
+            }
+            .certification-header strong,
+            .publication-header strong,
+            .experience-header strong,
+            .education-header strong,
+            .project-header strong {
+                font-weight: 700 !important;
             }
             p {
                 font-size: var(--cp-preview-base-font-size) !important;
@@ -929,6 +972,17 @@ export function renderForDownload(
 ): string {
     if (!templateHtml) return '';
 
+    // Derive the sections this template actually supports (from data-section attrs or placeholders)
+    // Then clamp the incoming sectionOrder to ONLY those sections.
+    // This is the single defensive gate that prevents non-template sections from appearing
+    // regardless of what the frontend sends.
+    const templateSections = extractTemplateSectionOrder(templateHtml);
+    const effectiveSectionOrder = templateSections.length > 0
+        ? (sectionOrder.length > 0
+            ? sectionOrder.filter(key => templateSections.includes(key))
+            : templateSections)
+        : sectionOrder;
+
     // 1. Build placeholder map from resume content (identical to frontend)
     const placeholderMap = buildPlaceholderMap(resumeData);
 
@@ -984,11 +1038,11 @@ export function renderForDownload(
         },
     ];
 
-    // Build the list of sections to inject: not in template + in sectionOrder + has content
+    // Build the list of sections to inject: not in template + in effectiveSectionOrder + has content
     const sectionsToInject = customSectionDefs
         .filter(def => {
             const notInTemplate = def.placeholders.every(p => !templateHtml.includes(p));
-            const inOrder = sectionOrder.includes(def.key);
+            const inOrder = effectiveSectionOrder.includes(def.key);
             return notInTemplate && inOrder;
         })
         .map(def => ({ key: def.key, html: def.buildHtml() }))
@@ -1002,11 +1056,11 @@ export function renderForDownload(
     };
 
     for (const { key, html } of sectionsToInject) {
-        const keyIndex = sectionOrder.indexOf(key);
+        const keyIndex = effectiveSectionOrder.indexOf(key);
 
         let insertAfterKey: string | null = null;
         for (let i = keyIndex - 1; i >= 0; i--) {
-            const prevKey = sectionOrder[i];
+            const prevKey = effectiveSectionOrder[i];
             if (rendered.includes(`data-section="${prevKey}"`)) {
                 insertAfterKey = prevKey;
                 break;
@@ -1063,8 +1117,8 @@ export function renderForDownload(
     // 6. Remove empty sections and hidden sections
     rendered = removeEmptySections(rendered, hiddenSections);
 
-    // 7. Reorder sections based on sectionOrder
-    rendered = reorderSectionsInHtml(rendered, sectionOrder);
+    // 7. Reorder sections based on effectiveSectionOrder (template-scoped)
+    rendered = reorderSectionsInHtml(rendered, effectiveSectionOrder);
 
     // 8. Inject preview styles (same styles the frontend uses)
     const previewStyles = getPreviewStyles(font);

@@ -7,6 +7,15 @@ export interface AtsAnalyzeDto {
     resume_id: number;
 }
 
+export interface AtsHistoryItem {
+    run_id: number;
+    resume_id: number | null;
+    score: number;
+    issues_count: number;
+    analyzed_on: string;
+    snapshot_version?: number | null;
+}
+
 export interface AtsSummaryItem {
     resume_id: number;
     resume_name: string;
@@ -86,6 +95,7 @@ export const atsApi = {
             success: boolean;
             data: {
                 resume_id: number;
+                run_id: number;
                 resume_name: string;
                 score: number;
                 issues_count: number;
@@ -117,6 +127,7 @@ export const atsApi = {
             success: boolean;
             data: {
                 resume_id: number;
+                run_id?: number;
                 resume_name: string;
                 score: number;
                 issues_count: number;
@@ -128,6 +139,37 @@ export const atsApi = {
             {
                 headers: { Authorization: `Bearer ${token}` },
                 timeout: 15000, // 15 seconds for mobile networks
+            },
+        );
+    },
+
+    fetchReportRun: async (resumeId: number, runId: number, token: string) => {
+        return await axios.get<{
+            success: boolean;
+            data: {
+                resume_id: number;
+                run_id: number;
+                resume_name: string;
+                score: number;
+                issues_count: number;
+                analyzed_on: string;
+                report: AtsReport;
+            };
+        }>(
+            `${API_URL}/ats/reports/${resumeId}/run/${runId}`,
+            {
+                headers: { Authorization: `Bearer ${token}` },
+                timeout: 15000,
+            },
+        );
+    },
+
+    fetchHistory: async (resumeId: number, token: string) => {
+        return await axios.get<{ success: boolean; data: AtsHistoryItem[] }>(
+            `${API_URL}/ats/reports/${resumeId}/history`,
+            {
+                headers: { Authorization: `Bearer ${token}` },
+                timeout: 15000,
             },
         );
     },

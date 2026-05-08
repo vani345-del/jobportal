@@ -201,9 +201,12 @@ const renderSkills = (skills: StructuredSkill[]): string => {
             .join(', ');
 
         if (skillNames) {
+            // Named categories (e.g. Frontend, Backend) show their label.
+            // The generic 'Skills' bucket (uncategorized) renders without a redundant prefix.
+            const isDefaultBucket = category === 'Skills';
             htmlFragments.push(`
                 <div class="skill-category-group" data-resume-item="skill-category">
-                    <span class="skill-category-inline"><strong>${escapeHtml(category)}:</strong> ${skillNames}</span>
+                    <span class="skill-category-inline">${isDefaultBucket ? skillNames : `<strong>${escapeHtml(category)}:</strong> ${skillNames}`}</span>
                 </div>
             `);
         }
@@ -440,13 +443,16 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 font-weight: 700 !important;
                 color: var(--cp-preview-text-color) !important;
             }
-            /* Force certification details to normal text weight, even if template wrappers are bold. */
+            /* Force certification/publication details to normal text weight, even if template wrappers are bold. */
             .certification-item,
-            .certification-item * {
+            .certification-item *,
+            .publication-item,
+            .publication-item * {
                 font-weight: 400 !important;
                 color: var(--cp-preview-text-color) !important;
             }
-            .certification-header strong {
+            .certification-header strong,
+            .publication-header strong {
                 font-weight: 700 !important;
                 color: var(--cp-preview-text-color) !important;
             }
@@ -592,7 +598,15 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 break-inside: avoid-page;
                 page-break-inside: avoid;
                 font-size: var(--cp-preview-base-font-size) !important;
+                font-weight: 400 !important;
                 color: var(--cp-preview-text-color) !important;
+            }
+            .certification-header strong,
+            .publication-header strong,
+            .experience-header strong,
+            .education-header strong,
+            .project-header strong {
+                font-weight: 700 !important;
             }
             /* Force all paragraphs to use consistent font size and color */
             p {

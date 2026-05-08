@@ -28,6 +28,7 @@ export class WorkAuthorizationService {
             .addSelect('wa.end_date', 'end_date')
             .addSelect('wa.is_active', 'is_active')
             .addSelect('wa.source', 'source')
+            .addSelect('wa.custom_type_name', 'custom_type_name')
             .addSelect('wa.created_on', 'created_on')
             .addSelect('wa.updated_on', 'updated_on')
             .addSelect('wt.name', 'type_name')
@@ -43,9 +44,11 @@ export class WorkAuthorizationService {
             end_date: row.end_date,
             is_active: row.is_active,
             source: row.source,
+            custom_type_name: row.custom_type_name,
             created_on: row.created_on,
             updated_on: row.updated_on,
-            type_name: row.type_name || 'Unknown',
+            // Use custom_type_name if available, otherwise use type_name from master data
+            type_name: row.custom_type_name || row.type_name || 'Unknown',
         } as UserWorkAuthorization & { type_name?: string }));
     }
 
@@ -59,6 +62,7 @@ export class WorkAuthorizationService {
         startDate?: Date,
         endDate?: Date,
         source?: string,
+        customTypeName?: string,
     ): Promise<UserWorkAuthorization> {
         const waType = await this.authTypeRepository.findOne({ where: { id: waTypeId } });
         if (!waType) {
@@ -71,6 +75,7 @@ export class WorkAuthorizationService {
             start_date: startDate,
             end_date: endDate,
             source,
+            custom_type_name: customTypeName,
             is_active: true,
         });
 
@@ -84,6 +89,7 @@ export class WorkAuthorizationService {
         startDate?: Date,
         endDate?: Date,
         source?: string,
+        customTypeName?: string,
         isActive?: boolean,
     ): Promise<UserWorkAuthorization> {
         const workAuth = await this.workAuthRepository.findOne({
@@ -104,6 +110,7 @@ export class WorkAuthorizationService {
         if (startDate !== undefined) workAuth.start_date = startDate;
         if (endDate !== undefined) workAuth.end_date = endDate;
         if (source !== undefined) workAuth.source = source;
+        if (customTypeName !== undefined) workAuth.custom_type_name = customTypeName;
         if (isActive !== undefined) workAuth.is_active = isActive;
 
         return this.workAuthRepository.save(workAuth);

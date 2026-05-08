@@ -27,6 +27,7 @@ export interface JobOptimizerState {
     uploadError: string | null;
     reusedExistingOptimization: boolean;
     sourceResumeSnapshot: Resume | null;
+    templateSections: string[];
 }
 
 const initialState: JobOptimizerState = {
@@ -43,6 +44,7 @@ const initialState: JobOptimizerState = {
     uploadError: null,
     reusedExistingOptimization: false,
     sourceResumeSnapshot: null,
+    templateSections: [],
 };
 
 // Async thunks
@@ -135,6 +137,9 @@ const jobOptimizerSlice = createSlice({
         setSourceResumeSnapshot: (state, action: PayloadAction<Resume | null>) => {
             state.sourceResumeSnapshot = action.payload;
         },
+        setTemplateSections: (state, action: PayloadAction<string[]>) => {
+            state.templateSections = action.payload;
+        },
         resetOptimizationRunState: (state) => {
             state.selectedTemplateId = null;
             state.optimizationStatus = 'idle';
@@ -142,6 +147,7 @@ const jobOptimizerSlice = createSlice({
             state.error = null;
             state.reusedExistingOptimization = false;
             state.sourceResumeSnapshot = null;
+            state.templateSections = [];
         },
         resetJobOptimizer: () => initialState,
     },
@@ -158,6 +164,7 @@ const jobOptimizerSlice = createSlice({
                 state.optimizedResumeId = action.payload.id;
                 state.error = null;
                 state.reusedExistingOptimization = Boolean(action.payload.reused_existing);
+                state.templateSections = action.payload.template_sections || [];
             })
             .addCase(optimizeResume.rejected, (state, action) => {
                 state.optimizationStatus = 'failed';
@@ -224,6 +231,7 @@ export const {
     optimizationFailed,
     clearUploadError,
     setSourceResumeSnapshot,
+    setTemplateSections,
     resetOptimizationRunState,
     resetJobOptimizer,
 } = jobOptimizerSlice.actions;
@@ -255,5 +263,7 @@ export const selectReusedExistingOptimization = (state: { jobOptimizer: JobOptim
     state.jobOptimizer.reusedExistingOptimization;
 export const selectSourceResumeSnapshot = (state: { jobOptimizer: JobOptimizerState }) =>
     state.jobOptimizer.sourceResumeSnapshot;
+export const selectTemplateSections = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.templateSections;
 
 export default jobOptimizerSlice.reducer;

@@ -118,8 +118,9 @@ function ProfileHeader({
     const firstName = profile?.first_name || "";
     const lastName = profile?.last_name || "";
     const preferredName = profile?.preferred_name || "";
-    const displayFirstName = preferredName || firstName;
-    const fullName = (displayFirstName && lastName) ? `${displayFirstName} ${lastName}`.trim() : (displayFirstName || lastName || profile?.name || "");
+
+    // Profile info section should ALWAYS show firstName + lastName (never preferred name)
+    const fullName = (firstName && lastName) ? `${firstName} ${lastName}`.trim() : (firstName || lastName || profile?.name || "");
 
     const currentPosition = profile?.current_position || "";
     const currentCompany = profile?.current_company || "";
@@ -1375,13 +1376,15 @@ export default function ProfilePage() {
                                 <ProfileSection
                                     title="Work Authorization"
                                     action={
-                                        <button
-                                            onClick={() => handleOpenModal('work-authorization')}
-                                            className="p-2 hover:bg-gray-100 rounded-full text-[#059669] hover:text-[#047857] transition-colors border border-transparent hover:border-gray-200"
-                                            aria-label="Add work authorization"
-                                        >
-                                            <Plus strokeWidth={3} size={18} />
-                                        </button>
+                                        workAuthorizations && workAuthorizations.length > 0 ? null : (
+                                            <button
+                                                onClick={() => handleOpenModal('work-authorization')}
+                                                className="p-2 hover:bg-gray-100 rounded-full text-[#059669] hover:text-[#047857] transition-colors border border-transparent hover:border-gray-200"
+                                                aria-label="Add work authorization"
+                                            >
+                                                <Plus strokeWidth={3} size={18} />
+                                            </button>
+                                        )
                                     }
                                 >
                                     {workAuthorizations.length > 0 ? (

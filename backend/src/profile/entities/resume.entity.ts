@@ -115,6 +115,10 @@ export class Resume {
     @Column({ name: 'status', type: 'varchar', length: 20, default: 'draft' })
     status: string;
 
+    // Selected font for resume editor (persisted so the editor restores it on reload)
+    @Column({ name: 'font_name', type: 'varchar', length: 100, nullable: true })
+    font_name: string | null;
+
     // Full ATS analysis report stored as JSON string. Optional.
     @Column({ name: 'ats_report', type: 'text', nullable: true })
     ats_report: string | null;

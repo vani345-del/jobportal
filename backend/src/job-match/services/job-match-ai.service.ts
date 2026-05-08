@@ -68,7 +68,7 @@ export class JobMatchAiService {
 
             // Reasoning models (o1, o3, o4-mini, etc.) only support temperature=1 (default)
             if (!this.model.match(/^o\d/i)) {
-                apiParams.temperature = 0.3;
+                apiParams.temperature = 0;
             }
 
             const completion = await Promise.race([
@@ -118,7 +118,7 @@ export class JobMatchAiService {
         const sanitizedResume = this.sanitizeText(resumeText);
         const sanitizedJD = this.sanitizeText(jobDescription);
         
-        const truncatedResume = sanitizedResume.slice(0, 4000) || 'No resume text available';
+        const truncatedResume = sanitizedResume.slice(0, 6000) || 'No resume text available';
         const truncatedJD = sanitizedJD.slice(0, 3000) || 'No job description available';
 
         return `Analyze the following resume against the job description for the role: ${jobTitle}
@@ -147,13 +147,15 @@ Return a JSON object with EXACTLY this structure:
 }
 
 Scoring guidelines:
-- overallMatchScore: weighted average (skills 40%, experience 35%, keywords 25%)
-- skillMatchScore: percentage of required skills present in resume
-- experienceMatchScore: how well experience aligns with role requirements
-- keywordMatchScore: percentage of key JD keywords found in resume
+- overallMatchScore: weighted average (skills 40%, experience 35%, keywords 25%). Round to nearest integer.
+- skillMatchScore: percentage of skills present in the resume vs skills listed in the JD. A skill is PRESENT if it appears in the resume's SKILLS section OR is clearly demonstrated in experience/project bullet points. Knowledge areas like 'algorithms', 'data structures', 'data modeling', 'schema design' are MATCHED if they appear anywhere in the resume (skills section, experience bullets, project descriptions). If ALL explicitly required JD skills are found anywhere in the resume, skillMatchScore MUST be 90-100. Do NOT penalize for skills present in the resume but not required by the JD.
+- experienceMatchScore: evaluate the RELEVANCE and QUALITY of experience descriptions — look for JD keywords used in bullet points, relevant domains, and demonstrated responsibilities that match the role. Do NOT reduce this score simply because exact years of experience are not stated. If experience bullets clearly align with the JD responsibilities, score 80-90.
+- keywordMatchScore: percentage of key JD keywords (technologies, methodologies, role-specific terms) found anywhere in the resume. Case-insensitive matching. If the resume clearly incorporates the major JD keywords, score 85-95.
 - matchQualityLabel: Excellent Fit (80+), Good Fit (65-79), Average Fit (50-64), Needs Improvement (<50)
-- If the resume text is shorter than 200 words, cap overallMatchScore at 45 maximum due to insufficient content to evaluate
-- optimizationAdvice items MUST be specific (e.g. "Add 'Kubernetes' to your skills section — it is listed as required in the JD" not "Add more keywords")`;
+- IMPORTANT: If skillMatchScore >= 88 AND keywordMatchScore >= 85, overallMatchScore MUST be at least 82, regardless of the weighted average.
+- If the resume text is shorter than 200 words, cap overallMatchScore at 45 maximum due to insufficient content to evaluate.
+- missingSkills MUST ONLY contain skills from the REQUIRED section of the JD that are genuinely absent from the ENTIRE resume (skills section AND experience bullets). Skills listed only in 'Bonus Points', 'Nice to Have', or 'Preferred' sections of the JD must NOT appear in missingSkills — they are optional. Knowledge areas (algorithms, data structures) demonstrated anywhere in the resume count as present. Do NOT invent missing skills.
+- optimizationAdvice items MUST be specific (e.g. "Add 'Kubernetes' to your skills section — it is listed as required in the JD" not "Add more keywords"). If the resume is already a strong match, advice should focus on quantifying achievements or minor improvements, not inventing gaps.`;
     }
 
     private parseAnalysisResponse(responseText: string): JobMatchAnalysisResult {

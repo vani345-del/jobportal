@@ -11,10 +11,11 @@ import {
     Sparkles,
     XCircle,
 } from "lucide-react";
-import { atsApi, type AtsIssue, type AtsReport } from "../../../services/atsApi";
+import { atsApi, type AtsHistoryItem, type AtsIssue, type AtsReport } from "../../../services/atsApi";
 import type { RootState } from "../../../store";
 import { useSubscriptionUsage } from "../../../hooks/useSubscriptionUsage";
 import SubscriptionLimitOverlay from "../../../components/subscription/SubscriptionLimitOverlay";
+import { formatUtcToLocal } from "../../../lib/dateTime";
 
 type PlanTier = "free" | "basic" | "premium";
 
@@ -84,6 +85,11 @@ const safeShortText = (value: string, fallback: string): string => {
     if (!text) return fallback;
     if (text.length <= 220) return text;
     return `${text.slice(0, 217).trim()}...`;
+};
+
+const formatRunDate = (iso?: string): string => {
+    if (!iso) return "";
+    return formatUtcToLocal(iso, { format: "MMM D, YYYY h:mm A", fallback: "" });
 };
 
 const getErrorMessage = (err: unknown): string => {
@@ -327,10 +333,19 @@ export const AtsReportPage: React.FC = () => {
     const [report, setReport] = useState<AtsReport | null>(null);
     const [meta, setMeta] = useState<{ resume_name: string; score: number; issues_count: number; analyzed_on?: string } | null>(null);
     const [selectedSection, setSelectedSection] = useState("resume-index");
+    const [history, setHistory] = useState<AtsHistoryItem[]>([]);
+    const [selectedRunId, setSelectedRunId] = useState<number | null>(null);
 
     const state = (location.state as AtsReportLocationState | null) ?? null;
     const fromEditor = state?.from_editor === true;
     const editorResumeId = state?.editor_resume_id;
+
+    const runIdParam = useMemo(() => {
+        const raw = new URLSearchParams(location.search).get("runId");
+        if (!raw) return null;
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    }, [location.search]);
 
     const activePlan = useMemo(() => normalizePlan(billingPlanName || profileSubscription), [billingPlanName, profileSubscription]);
 
@@ -374,8 +389,13 @@ export const AtsReportPage: React.FC = () => {
                     return;
                 }
 
-                const res = await atsApi.fetchReport(Number(resumeId), token);
-                const data = res.data.data;
+                const historyPromise = atsApi.fetchHistory(Number(resumeId), token).catch(() => null);
+                const reportPromise = runIdParam
+                    ? atsApi.fetchReportRun(Number(resumeId), runIdParam, token)
+                    : atsApi.fetchReport(Number(resumeId), token);
+
+                const [reportRes, historyRes] = await Promise.all([reportPromise, historyPromise]);
+                const data = reportRes.data.data;
                 setMeta({
                     resume_name: data.resume_name,
                     score: clampScore(data.score),
@@ -383,6 +403,15 @@ export const AtsReportPage: React.FC = () => {
                     analyzed_on: data.analyzed_on,
                 });
                 setReport(data.report);
+
+                if (historyRes?.data?.data) {
+                    setHistory(historyRes.data.data);
+                    const defaultRunId = historyRes.data.data[0]?.run_id ?? null;
+                    setSelectedRunId(runIdParam ?? defaultRunId);
+                } else {
+                    setHistory([]);
+                    setSelectedRunId(runIdParam ?? null);
+                }
             } catch (err: unknown) {
                 setError(getErrorMessage(err));
             } finally {
@@ -391,7 +420,7 @@ export const AtsReportPage: React.FC = () => {
         };
 
         void load();
-    }, [getToken, resumeId]);
+    }, [getToken, resumeId, runIdParam]);
 
     if (loading) {
         return (
@@ -566,6 +595,15 @@ export const AtsReportPage: React.FC = () => {
         { id: "buzzwords", label: "Buzzword Detection", score: scores.buzzwords, issues: buzzwordIssues },
     ];
 
+    const handleRunChange = (nextRunId: number) => {
+        if (!resumeId) return;
+        setSelectedRunId(nextRunId);
+        navigate(`/ats-check/report/${resumeId}?runId=${nextRunId}`, {
+            replace: true,
+            state,
+        });
+    };
+
     const jumpToSection = (id: string): void => {
         const node = document.getElementById(id);
         if (!node) return;
@@ -618,6 +656,29 @@ export const AtsReportPage: React.FC = () => {
                                     {meta.resume_name}
                                 </p>
                             </div>
+
+                            {history.length > 0 && (
+                                <div className="space-y-2 border-t border-gray-100 pt-4">
+                                    <div className="flex items-center justify-between">
+                                        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-gray-500">Scan History</p>
+                                        <span className="text-[10px] font-semibold text-gray-400">{history.length} runs</span>
+                                    </div>
+                                    <select
+                                        className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700"
+                                        value={selectedRunId ?? history[0]?.run_id ?? ""}
+                                        onChange={(event) => handleRunChange(Number(event.target.value))}
+                                    >
+                                        {history.map((run) => (
+                                            <option key={run.run_id} value={run.run_id}>
+                                                {formatRunDate(run.analyzed_on)} · {clampScore(run.score)}/100
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {meta.analyzed_on && (
+                                        <p className="text-[10px] text-gray-500">Showing scan from {formatRunDate(meta.analyzed_on)}</p>
+                                    )}
+                                </div>
+                            )}
 
                             <div className="space-y-2 border-t border-gray-100 pt-4">
                                 {sidebarMetrics.map((metric) => (

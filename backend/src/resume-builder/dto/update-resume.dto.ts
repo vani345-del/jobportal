@@ -270,6 +270,11 @@ export class UpdateResumeDto {
     @MaxLength(255)
     file_name?: string;
 
+    @IsString()
+    @IsOptional()
+    @MaxLength(100)
+    font_name?: string;
+
     @ValidateNested()
     @Type(() => PersonalInfoDto)
     @IsOptional()

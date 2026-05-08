@@ -104,6 +104,7 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
     const [masterFieldsOfStudy, setMasterFieldsOfStudy] = useState<any[]>([]);
     const [masterIndustries, setMasterIndustries] = useState<any[]>([]);
     const [workAuthorizationTypes, setWorkAuthorizationTypes] = useState<any[]>([]);
+    const [isLoadingAuthTypes, setIsLoadingAuthTypes] = useState(false);
     const [selectedWaTypeIds, setSelectedWaTypeIds] = useState<number[]>([]);
     const searchRef = useRef<HTMLDivElement>(null);
 
@@ -231,6 +232,12 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
             const existingTypeId = Number(initialData?.wa_type_id);
             if (Number.isFinite(existingTypeId) && existingTypeId > 0) {
                 setSelectedWaTypeIds([existingTypeId]);
+                // Also set in formData for radio button
+                setFormData(prev => ({
+                    ...prev,
+                    wa_type_id: existingTypeId,
+                    custom_type_name: initialData?.custom_type_name || ''
+                }));
             } else {
                 setSelectedWaTypeIds([]);
             }
@@ -239,6 +246,12 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
         const fetchDegrees = async () => {
             try {
                 const token = await getToken();
+
+                // Set loading state for work authorization types
+                if (type === 'work-authorization') {
+                    setIsLoadingAuthTypes(true);
+                }
+
                 const [degreesRes, fieldsRes, industriesRes, workAuthRes] = await Promise.all([
                     fetch(getApiUrl(API_ENDPOINTS.profile.masterDegrees), {
                         headers: { 'Authorization': `Bearer ${token}` }
@@ -272,6 +285,11 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                 }
             } catch (error) {
                 console.error('Error fetching master data:', error);
+            } finally {
+                // Clear loading state
+                if (type === 'work-authorization') {
+                    setIsLoadingAuthTypes(false);
+                }
             }
         };
         fetchDegrees();
@@ -756,6 +774,73 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
 
             // Handle work-authorization form submission
             if (type === 'work-authorization') {
+                const errors: Record<string, string> = {};
+
+                // Validate authorization type
+                if (!formData.wa_type_id) {
+                    errors.wa_type_id = 'Authorization type is required';
+                }
+
+                // Check if "Other" is selected - find the selected type name
+                const selectedType = workAuthorizationTypes.find((t: any) => Number(t.id) === Number(formData.wa_type_id));
+                const isOtherSelected = selectedType && selectedType.name && selectedType.name.toLowerCase().includes('other');
+
+                // Validate custom type name if "Other" is selected
+                if (isOtherSelected && !formData.custom_type_name?.trim()) {
+                    errors.custom_type_name = 'Please specify the visa/authorization type';
+                }
+
+                // Comprehensive date validation
+                const today = new Date();
+                today.setHours(0, 0, 0, 0); // Reset time to start of day for accurate comparison
+
+                // Validate start date
+                if (formData.start_date) {
+                    const startDate = new Date(formData.start_date);
+                    startDate.setHours(0, 0, 0, 0);
+
+                    // Start date cannot be in the future
+                    if (startDate > today) {
+                        errors.start_date = 'Start date cannot be in the future';
+                    }
+                }
+
+                // Validate end date
+                if (formData.end_date) {
+                    const endDate = new Date(formData.end_date);
+                    endDate.setHours(0, 0, 0, 0);
+
+                    // End date cannot be in the past
+                    if (endDate < today) {
+                        errors.end_date = 'End date cannot be in the past';
+                    }
+
+                    // If both dates are provided, validate relationship
+                    if (formData.start_date) {
+                        const startDate = new Date(formData.start_date);
+                        startDate.setHours(0, 0, 0, 0);
+
+                        // End date must be after start date (not same day)
+                        if (endDate <= startDate) {
+                            errors.end_date = 'End date must be after start date (same day not allowed)';
+                        }
+
+                        // Additional check: end date must be at least 1 day after start date
+                        const daysDifference = Math.floor((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+                        if (daysDifference < 1) {
+                            errors.end_date = 'End date must be at least 1 day after start date';
+                        }
+                    }
+                }
+
+                if (Object.keys(errors).length > 0) {
+                    setValidationErrors(errors);
+                    setIsSubmitting(false);
+                    return;
+                }
+
+                setValidationErrors({});
+
                 const validWaTypeIds = new Set(
                     workAuthorizationTypes
                         .map((authType: any) => Number(authType.id))
@@ -772,16 +857,11 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                     start_date: normalizeDate(formData.start_date) || undefined,
                     end_date: normalizeDate(formData.end_date) || undefined,
                     source: formData.source?.trim() || undefined,
+                    custom_type_name: formData.custom_type_name?.trim() || undefined,
                 };
 
-                // Edit existing row (single item)
+                // Edit existing row (single item) - user can only have ONE work authorization
                 if (formData.id) {
-                    if (!formData.wa_type_id) {
-                        showToast('Authorization type is required');
-                        setIsSubmitting(false);
-                        return;
-                    }
-
                     const selectedId = Number(formData.wa_type_id);
                     if (!validWaTypeIds.has(selectedId)) {
                         showToast('Please select a valid authorization type from the list.');
@@ -815,37 +895,33 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                     return;
                 }
 
-                // Create new rows (multi select)
-                const filteredTypeIds = selectedWaTypeIds.filter((id) => validWaTypeIds.has(id));
-
-                if (filteredTypeIds.length === 0) {
-                    showToast('Authorization type is required');
+                // Create new row (single selection only - user can only have ONE work authorization)
+                const selectedId = Number(formData.wa_type_id);
+                if (!validWaTypeIds.has(selectedId)) {
+                    showToast('Please select a valid authorization type from the list.');
                     setIsSubmitting(false);
                     return;
                 }
 
                 const endpoint = `${getApiUrl(API_ENDPOINTS.profile.base)}/work-authorizations`;
-                await Promise.all(
-                    filteredTypeIds.map(async (waTypeId) => {
-                        const response = await fetch(endpoint, {
-                            method: 'POST',
-                            headers: {
-                                'Authorization': `Bearer ${token}`,
-                                'Content-Type': 'application/json'
-                            },
-                            body: JSON.stringify({ wa_type_id: waTypeId, ...sharedWorkAuthData })
-                        });
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ wa_type_id: selectedId, ...sharedWorkAuthData })
+                });
 
-                        if (!response.ok) {
-                            const errorData = await response.json();
-                            throw new Error(errorData.message || 'Failed to save work authorization');
-                        }
-                    })
-                );
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.message || 'Failed to save work authorization');
+                }
 
-                showToast('Work authorizations added successfully');
+                showToast('Work authorization added successfully');
                 onClose(true);
                 return;
+
             }
 
             // Handle profile/about form submission
@@ -2185,61 +2261,72 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                             {/* Work Auth Type */}
                             <div>
                                 <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Authorization Type *</label>
-                                {formData.id ? (
-                                    workAuthorizationTypes.length > 0 ? (
-                                        <select
-                                            name="wa_type_id"
-                                            onChange={handleChange}
-                                            value={formData.wa_type_id || ''}
-                                            className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
-                                        >
-                                            <option value="">Select Authorization Type</option>
-                                            {workAuthorizationTypes.map((authType: any) => (
-                                                <option key={authType.id} value={authType.id}>
-                                                    {authType.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    ) : (
-                                        <div className="w-full border border-gray-200 rounded-lg md:rounded-xl py-3 px-3 text-xs md:text-sm 2xl:text-base text-amber-700 bg-amber-50">
-                                            Authorization types are unavailable. Refresh the page and try again.
+                                {isLoadingAuthTypes ? (
+                                    <div className="w-full border border-gray-200 rounded-lg md:rounded-xl py-6 px-3 flex items-center justify-center bg-white">
+                                        <div className="flex items-center gap-2 text-xs md:text-sm 2xl:text-base text-gray-600">
+                                            <span className="w-4 h-4 border-2 border-gray-300 border-t-[#059669] rounded-full animate-spin shrink-0" />
+                                            <span>Loading authorization types...</span>
                                         </div>
-                                    )
-                                ) : (
-                                    workAuthorizationTypes.length > 0 ? (
-                                        <div className="border border-gray-200 rounded-lg md:rounded-xl p-3 md:p-4 2xl:p-5 bg-white max-h-52 overflow-y-auto space-y-2">
-                                            {workAuthorizationTypes.map((authType: any) => {
-                                                const authTypeId = Number(authType.id);
-                                                const checked = selectedWaTypeIds.includes(authTypeId);
+                                    </div>
+                                ) : workAuthorizationTypes.length > 0 ? (
+                                    <div className="border border-gray-200 rounded-lg md:rounded-xl p-3 md:p-4 2xl:p-5 bg-white max-h-52 overflow-y-auto space-y-2">
+                                        {workAuthorizationTypes.map((authType: any) => {
+                                            const authTypeId = Number(authType.id);
+                                            const checked = formData.wa_type_id === authTypeId;
 
-                                                return (
-                                                    <label key={authTypeId} className="flex items-center gap-2 text-xs md:text-sm 2xl:text-base text-gray-800 cursor-pointer">
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={checked}
-                                                            onChange={(e) => {
-                                                                setSelectedWaTypeIds((prev) => {
-                                                                    if (e.target.checked) {
-                                                                        if (prev.includes(authTypeId)) return prev;
-                                                                        return [...prev, authTypeId];
-                                                                    }
-                                                                    return prev.filter((id) => id !== authTypeId);
-                                                                });
-                                                            }}
-                                                            className="w-4 h-4 rounded border-gray-300"
-                                                        />
-                                                        <span>{authType.name}</span>
-                                                    </label>
-                                                );
-                                            })}
-                                        </div>
-                                    ) : (
-                                        <div className="w-full border border-gray-200 rounded-lg md:rounded-xl py-3 px-3 text-xs md:text-sm 2xl:text-base text-amber-700 bg-amber-50">
-                                            Authorization types are unavailable. Refresh the page and try again.
-                                        </div>
-                                    )
+                                            return (
+                                                <label key={authTypeId} className="flex items-center gap-2 text-xs md:text-sm 2xl:text-base text-gray-800 cursor-pointer hover:bg-gray-50 p-2 rounded-lg transition-colors">
+                                                    <input
+                                                        type="radio"
+                                                        name="wa_type_id"
+                                                        checked={checked}
+                                                        onChange={() => {
+                                                            setFormData(prev => ({ ...prev, wa_type_id: authTypeId }));
+                                                            setSelectedWaTypeIds([authTypeId]);
+                                                        }}
+                                                        className="w-4 h-4 text-[#059669] border-gray-300 focus:ring-[#059669]"
+                                                    />
+                                                    <span>{authType.name}</span>
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    <div className="w-full border border-gray-200 rounded-lg md:rounded-xl py-3 px-3 text-xs md:text-sm 2xl:text-base text-amber-700 bg-amber-50">
+                                        Authorization types are unavailable. Refresh the page and try again.
+                                    </div>
+                                )}
+                                {validationErrors.wa_type_id && (
+                                    <p className="text-red-600 text-xs mt-1">{validationErrors.wa_type_id}</p>
                                 )}
                             </div>
+
+                            {/* Custom Type Name - Show only when "Other" is selected */}
+                            {(() => {
+                                const selectedType = workAuthorizationTypes.find((t: any) => Number(t.id) === Number(formData.wa_type_id));
+                                const isOtherSelected = selectedType && selectedType.name && selectedType.name.toLowerCase().includes('other');
+
+                                if (!isOtherSelected) return null;
+
+                                return (
+                                    <div>
+                                        <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">
+                                            Specify Visa/Authorization Type *
+                                        </label>
+                                        <input
+                                            name="custom_type_name"
+                                            onChange={handleChange}
+                                            value={formData.custom_type_name || ''}
+                                            type="text"
+                                            placeholder="e.g., H1B, L1, O1, etc."
+                                            className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
+                                        />
+                                        {validationErrors.custom_type_name && (
+                                            <p className="text-red-600 text-xs mt-1">{validationErrors.custom_type_name}</p>
+                                        )}
+                                    </div>
+                                );
+                            })()}
 
                             {/* Start Date */}
                             <div>
@@ -2249,8 +2336,12 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                     onChange={handleChange}
                                     value={formData.start_date || ''}
                                     type="date"
+                                    max={new Date().toISOString().split('T')[0]}
                                     className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                 />
+                                {validationErrors.start_date && (
+                                    <p className="text-red-600 text-xs mt-1">{validationErrors.start_date}</p>
+                                )}
                             </div>
 
                             {/* End Date */}
@@ -2261,8 +2352,20 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                     onChange={handleChange}
                                     value={formData.end_date || ''}
                                     type="date"
+                                    min={
+                                        formData.start_date
+                                            ? (() => {
+                                                const startDate = new Date(formData.start_date);
+                                                startDate.setDate(startDate.getDate() + 1); // Add 1 day to start date
+                                                return startDate.toISOString().split('T')[0];
+                                            })()
+                                            : new Date().toISOString().split('T')[0]
+                                    }
                                     className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                 />
+                                {validationErrors.end_date && (
+                                    <p className="text-red-600 text-xs mt-1">{validationErrors.end_date}</p>
+                                )}
                             </div>
 
                             {/* Source */}

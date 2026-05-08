@@ -14,6 +14,7 @@ import {
     setPreviewContent,
     selectIsSaving,
     selectSaveError,
+    selectSelectedFont,
     type ResumeContent,
 } from '../../../../store/slices/resume-builder/editorSlice';
 import { resumeBuilderApi, type UpdateResumeDto } from '../api/resumeBuilderApi';
@@ -130,6 +131,7 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
     const resumeId = useSelector((state: RootState) => selectResumeId(state));
     const resumeFileName = useSelector((state: RootState) => selectResumeFileName(state));
     const content = useSelector((state: RootState) => selectResumeContent(state));
+    const selectedFont = useSelector((state: RootState) => selectSelectedFont(state));
     const hasUnsavedChanges = useSelector((state: RootState) => selectHasUnsavedChanges(state));
     const isSaving = useSelector(selectIsSaving);
     const saveError = useSelector(selectSaveError);
@@ -140,6 +142,7 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
     const retryCountRef = useRef(0);
     const contentRef = useRef(content);
     const fileNameRef = useRef(resumeFileName);
+    const fontRef = useRef(selectedFont);
     const isSavingRef = useRef(false);
     const inFlightSavePromiseRef = useRef<Promise<void> | null>(null);
 
@@ -151,6 +154,10 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
     useEffect(() => {
         fileNameRef.current = resumeFileName;
     }, [resumeFileName]);
+
+    useEffect(() => {
+        fontRef.current = selectedFont;
+    }, [selectedFont]);
 
     /**
      * Performs the actual save operation with retry logic.
@@ -180,6 +187,7 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
 
                     const dto = contentToDto(contentRef.current);
                     dto.file_name = getValidFileNameForPersist(fileNameRef.current);
+                    dto.font_name = fontRef.current || undefined;
                     await resumeBuilderApi.updateResume(resumeId, dto, token);
 
                     // Success - reset retry count and update state

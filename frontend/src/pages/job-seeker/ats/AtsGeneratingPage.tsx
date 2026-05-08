@@ -34,6 +34,7 @@ export const AtsGeneratingPage: React.FC = () => {
     const [status, setStatus] = useState<'running' | 'done' | 'error'>('running');
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [resumeId, setResumeId] = useState<number | null>(null);
+    const [runId, setRunId] = useState<number | null>(null);
     const apiCalledRef = useRef(false);
 
     // Guard: redirect if no state
@@ -79,7 +80,10 @@ export const AtsGeneratingPage: React.FC = () => {
                     { resume_id: state.resume_id },
                     token,
                 );
-                setResumeId(res.data.data.resume_id);
+                const analyzedResumeId = res.data.data.resume_id;
+                const runId = res.data.data.run_id;
+                setResumeId(analyzedResumeId);
+                setRunId(runId || null);
                 // Mark all steps complete
                 setCompletedSteps([0, 1, 2, 3]);
                 setCurrentStepIndex(3);
@@ -98,7 +102,10 @@ export const AtsGeneratingPage: React.FC = () => {
     useEffect(() => {
         if (status === 'done' && resumeId) {
             const timer = setTimeout(() => {
-                navigate(`/ats-check/report/${resumeId}`, {
+                const targetUrl = runId
+                    ? `/ats-check/report/${resumeId}?runId=${runId}`
+                    : `/ats-check/report/${resumeId}`;
+                navigate(targetUrl, {
                     state: {
                         from_editor: state?.from_editor,
                         editor_resume_id: state?.editor_resume_id,
@@ -107,7 +114,7 @@ export const AtsGeneratingPage: React.FC = () => {
             }, 900);
             return () => clearTimeout(timer);
         }
-    }, [status, resumeId, navigate]);
+    }, [status, resumeId, runId, navigate]);
 
     const handleRetry = () => {
         navigate('/ats-check/analyze', { state });

@@ -521,6 +521,7 @@ export class ProfileController {
             body.start_date ? new Date(body.start_date) : undefined,
             body.end_date ? new Date(body.end_date) : undefined,
             body.source,
+            body.custom_type_name,
         );
 
         return workAuth;
@@ -555,6 +556,7 @@ export class ProfileController {
             body.start_date ? new Date(body.start_date) : undefined,
             body.end_date ? new Date(body.end_date) : undefined,
             body.source,
+            body.custom_type_name,
             body.is_active,
         );
 

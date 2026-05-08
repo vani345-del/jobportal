@@ -5,6 +5,7 @@ import { useAuth } from '@clerk/clerk-react';
 import { setSelectedTemplate } from '../../../../store/slices/resume-builder/templatesSlice';
 import type { ResumeTemplate } from '../api/resumeBuilderApi';
 import { useTemplateRenderer } from '../hooks/useTemplateRenderer';
+import { TEMPLATE_TYPE_CANONICAL_ORDERS } from '../utils/sampleData';
 
 interface TemplatePreviewCardProps {
     template: ResumeTemplate;
@@ -28,12 +29,18 @@ const TemplatePreviewCard: React.FC<TemplatePreviewCardProps> = ({ template }) =
     const badge = getTemplateTypeBadge(template.template_type);
     const resumeBuilderTemplatePath = '/resume-builder/templates';
 
-    // Use the same renderer as TemplateSelection page — fills all placeholders with persona sample data
+    // Use the same renderer as TemplateSelection page — fills all placeholders with persona sample data.
+    // Apply the canonical section order for this template type so sections are shown in the correct
+    // position (e.g. for 'professional': Summary → Skills → Experience → Projects → Education → …).
+    const sectionOrder = TEMPLATE_TYPE_CANONICAL_ORDERS[template.template_type] ?? [];
+
     const { renderedHtml } = useTemplateRenderer(
         template.html_code || null,
         null,
         undefined,
         template.template_type,
+        [],           // hiddenSections — none hidden in preview
+        sectionOrder, // enforce canonical section order for this template type
     );
 
     return (

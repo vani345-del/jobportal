@@ -308,3 +308,35 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
         publications: '',
     },
 };
+
+/**
+ * Canonical section orders for known template types.
+ *
+ * These define the AUTHORITATIVE section order for each template type.
+ * They are applied:
+ *   1. In the Resume Template card previews (ResumeBuilder landing page)
+ *   2. In the popup template previews (TemplateSelection page)
+ *   3. In the Resume Editor section panel and live preview
+ *   4. In downloaded PDFs/DOCXs (via the sectionOrder passed to the backend)
+ *
+ * Only template types whose HTML stored in the DB has a non-canonical order
+ * need an entry here. Templates that are already correct can be omitted.
+ *
+ * Section key names must match those used in the template HTML placeholders
+ * ({{summary}}, {{skills}}, {{experiences}}, {{projects}}, {{educations}},
+ *  {{certifications}}, {{publications}}).
+ */
+export const TEMPLATE_TYPE_CANONICAL_ORDERS: Record<string, string[]> = {
+    // Template 3 — Professional / Full Stack Developer
+    // Desired order: Summary → Skills → Professional Experience → Projects
+    //                → Education → Certifications → Publications
+    'professional': [
+        'summary',
+        'skills',
+        'experiences',
+        'projects',
+        'educations',
+        'certifications',
+        'publications',
+    ],
+};

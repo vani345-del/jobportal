@@ -28,7 +28,7 @@ import { DownloadService } from './download.service';
 import { CompletenessService } from './completeness.service';
 import { User } from '../../users/entities/user.entity';
 import { EmailNotificationService } from '../../email/email-notification.service';
-import { renderForDownload, ResumeContent } from './shared-renderer';
+import { renderForDownload, ResumeContent, extractTemplateSectionOrder } from './shared-renderer';
 import { EmailCustomTags } from '../../email/email-custom-tags';
 
 @Injectable()
@@ -239,7 +239,9 @@ export class ResumeBuilderService {
         const resume = await this.getResumeById(userId, resumeId);
         const previousStatus = resume.status;
         resume.status = status;
-        await this.resumeRepo.save(resume);
+        // Avoid saving the full resume entity (with relations) to prevent accidental
+        // relation updates (e.g., profile_skills resume_id being set to null).
+        await this.resumeRepo.update({ id: resumeId }, { status });
 
         // Send email notification when resume is completed (downloaded)
         if (status === 'completed' && previousStatus !== 'completed') {
@@ -269,28 +271,48 @@ export class ResumeBuilderService {
         const resume = await this.getResumeById(userId, resumeId);
 
         this.logger.log(`Updating resume ${resumeId} for user ${userId}`);
+        try {
+            this.logger.log(`Incoming personal_info for resume ${resumeId}: ${JSON.stringify(dto.personal_info || {})}`);
+        } catch (e) {
+            this.logger.log(`Incoming personal_info for resume ${resumeId}: <unserializable>`);
+        }
 
         // Update basic fields
         if (dto.headline !== undefined) resume.headline = dto.headline;
         if (dto.about !== undefined) resume.about = dto.about;
         if (dto.template_id !== undefined) resume.template_id = dto.template_id;
         if (dto.file_name !== undefined) resume.file_name = dto.file_name;
+        if (dto.font_name !== undefined) resume.font_name = dto.font_name || null;
 
-        // Handle personal_info - update headline on resume and persist contact fields on User entity
-        if (dto.personal_info?.headline !== undefined) {
+        // Helper: only set when incoming value is a non-empty string (prevents accidental overwrites
+        // with empty values from the client). If the client intentionally wants to clear a field,
+        // a dedicated API should be used.
+        const isNonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+
+        // Handle personal_info - update headline on resume when non-empty
+        if (dto.personal_info?.headline !== undefined && isNonEmptyString(dto.personal_info.headline)) {
             resume.headline = dto.personal_info.headline;
         }
 
         // Persist personal_info fields to the resume entity's own columns (per-resume personal info)
         if (dto.personal_info) {
-            if (dto.personal_info.first_name !== undefined) resume.first_name = dto.personal_info.first_name;
-            if (dto.personal_info.last_name !== undefined) resume.last_name = dto.personal_info.last_name;
-            if (dto.personal_info.phone !== undefined) resume.mobile_no = dto.personal_info.phone;
-            if (dto.personal_info.email !== undefined) resume.email = dto.personal_info.email;
-            if (dto.personal_info.linkedin !== undefined) resume.linkedin_url = dto.personal_info.linkedin;
-            if (dto.personal_info.github !== undefined) resume.github_url = dto.personal_info.github;
-            if (dto.personal_info.website !== undefined) resume.website_url = dto.personal_info.website;
-            if (dto.personal_info.address !== undefined) resume.city = dto.personal_info.address;
+            const firstName = dto.personal_info.first_name;
+            const lastName = dto.personal_info.last_name;
+            const phone = dto.personal_info.phone;
+            const email = dto.personal_info.email;
+            const linkedin = dto.personal_info.linkedin;
+            const github = dto.personal_info.github;
+            const website = dto.personal_info.website;
+            const address = dto.personal_info.address;
+
+            if (isNonEmptyString(firstName)) resume.first_name = firstName.trim();
+            if (isNonEmptyString(lastName)) resume.last_name = lastName.trim();
+            if (isNonEmptyString(phone)) resume.mobile_no = phone.trim();
+            if (isNonEmptyString(email)) resume.email = email.trim();
+            if (isNonEmptyString(linkedin)) resume.linkedin_url = linkedin.trim();
+            if (isNonEmptyString(github)) resume.github_url = github.trim();
+            if (isNonEmptyString(website)) resume.website_url = website.trim();
+            if (isNonEmptyString(address)) resume.city = address.trim();
         }
 
         // Increment version (version V → V+1)
@@ -298,6 +320,11 @@ export class ResumeBuilderService {
 
         // Save the resume first
         await this.resumeRepo.save(resume);
+        try {
+            this.logger.log(`Saved resume ${resumeId} personal fields: ${JSON.stringify({ first_name: resume.first_name, last_name: resume.last_name, mobile_no: resume.mobile_no, email: resume.email, linkedin_url: resume.linkedin_url, github_url: resume.github_url, website_url: resume.website_url, city: resume.city })}`);
+        } catch (e) {
+            this.logger.log(`Saved resume ${resumeId} personal fields: <unserializable>`);
+        }
 
         // Handle experiences
         if (dto.experiences !== undefined) {
@@ -1426,10 +1453,15 @@ export class ResumeBuilderService {
 
         // Build structured resume content and render via shared renderer
         const resumeContent = this.buildResumeContent(resume);
+        // If no sectionOrder provided (or empty), derive it from the template HTML
+        // so sections always render in the correct template-defined order.
+        const effectiveSectionOrder = (sectionOrder && sectionOrder.length > 0)
+            ? sectionOrder
+            : extractTemplateSectionOrder(template.htmlCode);
         const renderedHTML = renderForDownload(
             template.htmlCode,
             resumeContent,
-            sectionOrder || [],
+            effectiveSectionOrder,
             hiddenSections || [],
             font,
         );
@@ -1471,10 +1503,14 @@ export class ResumeBuilderService {
 
         // Build structured resume content and render via shared renderer
         const resumeContent = this.buildResumeContent(resume);
+        // If no sectionOrder provided (or empty), derive it from the template HTML
+        const effectiveSectionOrder = (sectionOrder && sectionOrder.length > 0)
+            ? sectionOrder
+            : extractTemplateSectionOrder(template.htmlCode);
         const renderedHTML = renderForDownload(
             template.htmlCode,
             resumeContent,
-            sectionOrder || [],
+            effectiveSectionOrder,
             hiddenSections || [],
             font,
         );

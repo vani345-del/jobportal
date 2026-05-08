@@ -14,8 +14,10 @@ import {
     fetchResumeTemplates,
     selectResumeTemplates,
 } from '../../../../store/slices/resume-builder/templatesSlice';
-import { selectSelectedFont, selectSectionOrder, selectHiddenSections } from '../../../../store/slices/resume-builder/editorSlice';
+import { selectSelectedFont, selectSectionOrder, selectHiddenSections, setSectionOrder } from '../../../../store/slices/resume-builder/editorSlice';
 import { resumeBuilderApi, RESUME_AUTH_EXPIRED_EVENT } from '../api/resumeBuilderApi';
+import { extractSectionOrderFromTemplate } from '../utils/templateParser';
+import { selectTemplateSections } from '../../../../store/slices/resume-builder/jobOptimizerSlice';
 import type { AppDispatch, RootState } from '../../../../store';
 
 export const JobOptimizerSuccess: React.FC = () => {
@@ -30,6 +32,7 @@ export const JobOptimizerSuccess: React.FC = () => {
     const selectedFont = useSelector((state: RootState) => selectSelectedFont(state));
     const sectionOrder = useSelector((state: RootState) => selectSectionOrder(state));
     const hiddenSections = useSelector((state: RootState) => selectHiddenSections(state));
+    const optimizerTemplateSections = useSelector((state: RootState) => selectTemplateSections(state as any));
 
     // Fetch usage stats for the upgrade modal
     const { usage, refetch: refetchUsage } = useSubscriptionUsage();
@@ -111,6 +114,28 @@ export const JobOptimizerSuccess: React.FC = () => {
         window.addEventListener(RESUME_AUTH_EXPIRED_EVENT, handleAuthExpired as EventListener);
         return () => window.removeEventListener(RESUME_AUTH_EXPIRED_EVENT, handleAuthExpired as EventListener);
     }, [navigate]);
+
+    // Derive template section order and sync it to editorSlice so PDF/DOCX downloads
+    // use the correct order for the template that was selected during optimization.
+    // Priority: 1) templateSections stored in Redux during optimization
+    //           2) derive from template HTML if templates are loaded
+    useEffect(() => {
+        // Primary: use sections detected by backend during optimization (most accurate)
+        if (optimizerTemplateSections && optimizerTemplateSections.length > 0) {
+            dispatch(setSectionOrder(optimizerTemplateSections));
+            return;
+        }
+        // Fallback: derive from template HTML when navigating to this page directly
+        if (!resume?.template_id || templates.length === 0) return;
+        const template = templates.find((t: any) => t.id === resume.template_id);
+        if (!template) return;
+        const htmlCode = template?.html_code || (template as any).htmlCode || '';
+        if (!htmlCode) return;
+        const order = extractSectionOrderFromTemplate(htmlCode);
+        if (order.length > 0) {
+            dispatch(setSectionOrder(order));
+        }
+    }, [optimizerTemplateSections, resume?.template_id, templates, dispatch]);
 
     const handleDownloadPDF = async () => {
         if (!id) return;

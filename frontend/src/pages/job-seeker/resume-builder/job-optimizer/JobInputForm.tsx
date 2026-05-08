@@ -178,9 +178,17 @@ const JobInputForm: React.FC = () => {
 
     /* ── Auto-fill from location.state / Redux / tracked cp.jobs row ── */
     useEffect(() => {
+        // Reset everything so the hydrate effect re-runs cleanly for the new job.
+        // resolvedTrackedJobId is in the hydrate effect's dep array, so resetting it
+        // here triggers a second render where the hydrate effect re-runs with fresh state.
         hydrationAttemptedRef.current = null;
+        initialTabSyncRef.current = false;
         setLastHydratedTrackedJobId(hasTrackedJobId ? trackedJobIdFromQuery : null);
-    }, [location.search]);
+        setResolvedTrackedJobId(hasTrackedJobId ? trackedJobIdFromQuery : null);
+        setJobTitle('');
+        setJobDescription('');
+        setErrors({});
+    }, [location.search]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Prevent stale optimization completion from previous flow from skipping directly to download.
     useEffect(() => {
@@ -203,12 +211,14 @@ const JobInputForm: React.FC = () => {
             const initialTitle = stateTitle || (queryJobId && selectedJob ? (selectedJob.job_title || '') : '');
             const initialDescription = stateDesc || (queryJobId && selectedJob ? (selectedJob.job_description || '') : '');
 
-            if (initialTitle) {
-                setJobTitle((prev) => prev || initialTitle);
-            }
-
-            if (initialDescription) {
-                setJobDescription((prev) => prev || initialDescription);
+            // For job-card entry: always overwrite with fresh data from the selected job card.
+            // For manual entry: only fill if empty (preserve what the user typed).
+            if (isFromJobCard) {
+                if (initialTitle) setJobTitle(initialTitle);
+                if (initialDescription) setJobDescription(initialDescription);
+            } else {
+                if (initialTitle) setJobTitle((prev) => prev || initialTitle);
+                if (initialDescription) setJobDescription((prev) => prev || initialDescription);
             }
 
             if (stateResumeId) {
@@ -259,12 +269,13 @@ const JobInputForm: React.FC = () => {
 
                 if (!isMounted) return;
 
+                // This path is only reached for the isFromJobCard flow — always overwrite.
                 if (trackedJob?.jobTitle) {
-                    setJobTitle((prev) => prev || trackedJob.jobTitle);
+                    setJobTitle(trackedJob.jobTitle);
                 }
 
                 if (trackedJob?.jobDescription) {
-                    setJobDescription((prev) => prev || trackedJob.jobDescription);
+                    setJobDescription(trackedJob.jobDescription);
                 }
             } catch (error) {
                 console.warn('Failed to auto-fill optimizer job details from tracked job:', error);
@@ -1050,7 +1061,13 @@ const JobInputForm: React.FC = () => {
                                     <textarea
                                         id="jobDescription"
                                         value={jobDescription}
-                                        onChange={(e) => setJobDescription(e.target.value)}
+                                        onChange={(e) => {
+                                            setJobDescription(e.target.value);
+                                            // Clear the error immediately when the field has content
+                                            if (e.target.value.trim() && errors.jobDescription) {
+                                                setErrors((prev) => ({ ...prev, jobDescription: undefined }));
+                                            }
+                                        }}
                                         onBlur={() => handleBlur('jobDescription')}
                                         placeholder="Paste the full job description here..."
                                         rows={12}
@@ -1062,7 +1079,7 @@ const JobInputForm: React.FC = () => {
                                     {touched.jobDescription && errors.jobDescription && (
                                         <p className="mt-1 text-xs text-red-500">{errors.jobDescription}</p>
                                     )}
-                                    {shouldShowMissingDescriptionError && (
+                                    {shouldShowMissingDescriptionError && !(touched.jobDescription && errors.jobDescription) && (
                                         <p className="mt-1 text-xs text-red-500">Job description is required to proceed.</p>
                                     )}
                                     {showWarning && !errors.jobDescription && (

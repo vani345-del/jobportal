@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import TemplateCard from './components/TemplateCard';
 import { useTemplateRenderer } from './hooks/useTemplateRenderer';
+import { TEMPLATE_TYPE_CANONICAL_ORDERS } from './utils/sampleData';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import UpgradeModal from '../../../components/modals/UpgradeModal';
 import { useSubscriptionUsage } from '../../../hooks/useSubscriptionUsage';
@@ -197,11 +198,21 @@ export const TemplateSelection: React.FC = () => {
 
 
 
+    // Compute the canonical section order for the selected template type.
+    // For template types that have a defined canonical order (e.g. 'professional'),
+    // this ensures sections are shown in the correct order in the popup preview.
+    const previewSectionOrder = useMemo(() => {
+        if (!selectedTemplate?.template_type) return [];
+        return TEMPLATE_TYPE_CANONICAL_ORDERS[selectedTemplate.template_type] ?? [];
+    }, [selectedTemplate?.template_type]);
+
     const { renderedHtml: previewHtml } = useTemplateRenderer(
         selectedTemplate?.html_code || null,
         null,
         undefined,
-        selectedTemplate?.template_type
+        selectedTemplate?.template_type,
+        [],                  // hiddenSections — none hidden in preview
+        previewSectionOrder, // enforce canonical section order for this template type
     );
 
     const persistDefaultTemplate = async (templateId: number): Promise<boolean> => {
@@ -404,7 +415,7 @@ export const TemplateSelection: React.FC = () => {
                     </div>
                 </div>
 
-                <main className="w-full px-4 sm:px-6 lg:px-8 py-3 flex-1 overflow-y-auto flex flex-col md:py-4">
+                <main className="ts-main w-full px-4 sm:px-6 lg:px-8 py-3 flex-1 overflow-y-auto flex flex-col md:py-4">
 
                     {!isDefaultPickerMode && defaultTemplateId && (
                         <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -556,12 +567,67 @@ export const TemplateSelection: React.FC = () => {
                                                 </p>
                                             </div>
                                             <div className="preview-iframe-wrapper">
-                                                <div className="preview-iframe-container shadow-[0_0_15px_rgba(0,0,0,0.1)] rounded-sm border border-gray-200">
+                                                {/* Container height is set dynamically in onLoad to match the
+                                                    actual scaled content height, so templates with many sections
+                                                    (e.g. professional: Summary→Skills→Experience→Projects→
+                                                    Certifications→Publications) are never clipped.
+                                                    overflow:hidden clips the 793px layout box to visual bounds. */}
+                                                <div
+                                                    className="shadow-[0_0_15px_rgba(0,0,0,0.1)] rounded-sm border border-gray-200 overflow-hidden"
+                                                    style={{ position: 'relative', width: '100%', minHeight: '200px' }}
+                                                    ref={(container) => {
+                                                        if (!container) return;
+                                                        const iframe = container.querySelector('iframe') as HTMLIFrameElement | null;
+                                                        if (iframe && iframe.contentDocument?.body) {
+                                                            const contentH = Math.max(iframe.contentDocument.body.scrollHeight, 1122);
+                                                            const scale = container.clientWidth / 793;
+                                                            iframe.style.height = `${contentH}px`;
+                                                            iframe.style.transform = `scale(${scale})`;
+                                                            container.style.height = `${contentH * scale}px`;
+                                                        }
+                                                    }}
+                                                >
                                                     <iframe
                                                         srcDoc={previewHtml}
                                                         title="Resume Preview"
-                                                        sandbox=""
-                                                        className="preview-iframe"
+                                                        sandbox="allow-same-origin allow-scripts"
+                                                        scrolling="no"
+                                                        style={{
+                                                            position: 'absolute',
+                                                            top: 0,
+                                                            left: 0,
+                                                            width: '793px',
+                                                            height: '1122px',
+                                                            border: 'none',
+                                                            background: 'white',
+                                                            transformOrigin: 'top left',
+                                                            padding: '20px',
+                                                            boxSizing: 'border-box',
+                                                        }}
+                                                        onLoad={(e) => {
+                                                            const iframe = e.target as HTMLIFrameElement;
+                                                            const container = iframe.parentElement;
+                                                            if (!container || !iframe.contentDocument?.body) return;
+                                                            // Read actual content height — may exceed 1122px for
+                                                            // templates with many sections.
+                                                            const contentH = Math.max(iframe.contentDocument.body.scrollHeight, 1122);
+                                                            const scale = container.clientWidth / 793;
+                                                            // Resize iframe to full content so nothing is cut off
+                                                            iframe.style.height = `${contentH}px`;
+                                                            iframe.style.transform = `scale(${scale})`;
+                                                            // Resize container to match scaled content height
+                                                            container.style.height = `${contentH * scale}px`;
+                                                            const handleResize = () => {
+                                                                const cnt = iframe.parentElement;
+                                                                if (!cnt || !iframe.contentDocument?.body) return;
+                                                                const h = Math.max(iframe.contentDocument.body.scrollHeight, 1122);
+                                                                const s = cnt.clientWidth / 793;
+                                                                iframe.style.height = `${h}px`;
+                                                                iframe.style.transform = `scale(${s})`;
+                                                                cnt.style.height = `${h * s}px`;
+                                                            };
+                                                            window.addEventListener('resize', handleResize);
+                                                        }}
                                                     />
                                                 </div>
                                             </div>
@@ -688,14 +754,11 @@ export const TemplateSelection: React.FC = () => {
                 width: 100%;
                 display: none;
                 overflow: hidden;
-                padding: 0 16px 16px 24px;
             }
 
             .preview-container {
-                height: 100%;
                 display: flex;
                 flex-direction: column;
-                min-height: 100%;
             }
 
             .preview-header {
@@ -704,31 +767,16 @@ export const TemplateSelection: React.FC = () => {
             }
 
             .preview-iframe-wrapper {
-                flex: 1;
+                /* No flex:1 — sized by the dynamic container inside so its
+                   height counts toward the panel's scrollHeight correctly. */
                 display: flex;
                 flex-direction: column;
-                min-height: 0;
+                padding: 8px 16px 24px;
             }
 
-            .preview-iframe-container {
-                flex: 1;
-                position: relative;
-                background: #fff;
-                overflow: hidden;
-                min-height: 500px;
-            }
-
-            .preview-iframe {
-                position: absolute;
-                top: 0;
-                left: 0;
-                width: 100%;
-                height: 100%;
-                border: none;
-                background: white;
-                padding: 20px;
-                box-sizing: border-box;
-            }
+            /* .preview-iframe-container and .preview-iframe are no longer used —
+               the preview now uses an inline A4-proportioned div with a scale
+               transform matching TemplatePreviewCard on the landing page. */
 
             .preview-placeholder {
                 flex: 1;
@@ -741,19 +789,34 @@ export const TemplateSelection: React.FC = () => {
                 border-radius: 8px;
             }
 
-            /* Tablet+ (2 columns, fixed height, show preview) */
+            /* Tablet+ — panels scroll independently.
+               Key: overflow:hidden on every ANCESTOR bounds the flex layout so that
+               min-height:0 on each panel gives overflow-y:auto a real scroll context. */
             @media (min-width: 768px) {
+                /* Stop main from scrolling — its bounded height propagates into the
+                   flex children so each panel can scroll on its own. */
+                .ts-main {
+                    overflow: hidden;
+                }
+
                 .template-selection-layout {
                     flex-direction: row;
+                    /* align-items:stretch (default) makes both panels fill the full height
+                       of this container, which itself fills main via flex-1 min-h-0 (Tailwind). */
                     align-items: stretch;
                     gap: 0;
-                    height: 100%;
                     overflow: hidden;
+                    /* DO NOT set height:100% — flex-1 min-h-0 on the element already
+                       fills main's height; height:100% would create a new percentage-
+                       resolution chain that may not resolve when the parent height comes
+                       from flex layout rather than an explicit value. */
                 }
 
                 .template-list-panel {
                     width: 40%;
-                    max-height: none;
+                    /* min-height:0 allows the flex item to be SMALLER than its content,
+                       which is the prerequisite for overflow-y:auto to activate scroll. */
+                    min-height: 0;
                     overflow-y: auto;
                     flex-shrink: 0;
                 }
@@ -762,21 +825,21 @@ export const TemplateSelection: React.FC = () => {
                     display: flex;
                     flex-direction: column;
                     width: 60%;
-                    overflow: hidden;
-                    padding: 0 20px 20px 28px;
+                    /* Same min-height:0 trick — panel is bounded by stretch alignment,
+                       overflow-y:auto then scrolls the content that doesn't fit. */
+                    min-height: 0;
+                    overflow-y: auto;
+                    padding: 24px 28px;
                 }
 
                 .preview-container {
-                    flex: 1;
+                    /* No flex:1 — let content height propagate up so panel scroll
+                       accounts for the full resume height. */
                     display: flex;
                     flex-direction: column;
-                    min-height: 100%;
-                    overflow: hidden;
+                    overflow: visible;
                 }
 
-                .preview-iframe-container {
-                    min-height: 600px;
-                }
             }
 
             /* Desktop */
@@ -788,34 +851,25 @@ export const TemplateSelection: React.FC = () => {
 
                 .preview-panel {
                     flex: 1;
-                    padding: 0 32px 24px 36px;
+                    padding: 28px 36px;
                 }
 
-                .preview-iframe-container {
-                    min-height: 700px;
-                }
             }
 
             /* Large Desktop */
             @media (min-width: 1440px) {
                 .preview-panel {
-                    padding: 0 40px 28px 44px;
+                    padding: 32px 44px;
                 }
 
-                .preview-iframe-container {
-                    min-height: 800px;
-                }
             }
 
             /* Extra Large Desktop */
             @media (min-width: 1920px) {
                 .preview-panel {
-                    padding: 0 48px 32px 52px;
+                    padding: 36px 52px;
                 }
 
-                .preview-iframe-container {
-                    min-height: 900px;
-                }
             }
 
             /* Hide scrollbar on template list panel */
@@ -824,14 +878,27 @@ export const TemplateSelection: React.FC = () => {
                 background: transparent;
             }
 
-            /* Hide scrollbar on preview panel */
+            /* Thin visible scrollbar on preview panel so user knows it scrolls */
             .preview-panel::-webkit-scrollbar {
-                display: none;
+                width: 5px;
+            }
+
+            .preview-panel::-webkit-scrollbar-track {
+                background: transparent;
+            }
+
+            .preview-panel::-webkit-scrollbar-thumb {
+                background: rgba(0, 0, 0, 0.18);
+                border-radius: 4px;
+            }
+
+            .preview-panel::-webkit-scrollbar-thumb:hover {
+                background: rgba(0, 0, 0, 0.30);
             }
 
             .preview-panel {
-                -ms-overflow-style: none;
-                scrollbar-width: none;
+                scrollbar-width: thin;
+                scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
             }
 `}</style>
             </div>

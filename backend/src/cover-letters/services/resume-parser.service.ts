@@ -56,9 +56,10 @@ export class ResumeParserService {
                 throw new Error(`Unsupported file type: ${mimeType}`);
             }
 
-            // Clean up excessive whitespace: compress multiple spaces/tabs to a single space,
-            // and compress multiple empty newlines to a single newline.
+            // Clean up: strip null bytes (PostgreSQL rejects 0x00 in UTF-8 text),
+            // compress multiple spaces/tabs to a single space, and collapse multiple newlines.
             parsedText = parsedText
+                .replace(/\0/g, '')
                 .replace(/[ \t]+/g, ' ')
                 .replace(/[\r\n]+/g, '\n')
                 .trim();
@@ -100,6 +101,80 @@ export class ResumeParserService {
                 parsedText: '',
                 fileUrl: '',
                 fileName: file.originalname,
+                parsingFailed: true,
+                errorMessage: error.message,
+            };
+        }
+    }
+
+    async parseResumeFromUrl(fileUrl: string, fileName?: string): Promise<ParsedResumeData> {
+        try {
+            if (!fileUrl) {
+                throw new Error('File URL is required for parsing');
+            }
+
+            const sanitizedFileName = (fileName || '').trim() || 'resume';
+            const normalizedUrl = fileUrl.split('?')[0];
+            const ext = normalizedUrl.split('.').pop()?.toLowerCase();
+
+            let mimeType = '';
+            if (ext === 'pdf') {
+                mimeType = 'application/pdf';
+            } else if (ext === 'docx' || ext === 'doc') {
+                mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+            } else {
+                throw new Error(`Unsupported resume file extension: ${ext || 'unknown'}`);
+            }
+
+            this.logger.log(`Parsing resume from URL: ${normalizedUrl} (${mimeType})`);
+
+            const response = await fetch(normalizedUrl);
+            if (!response.ok) {
+                throw new Error(`Failed to download resume file (HTTP ${response.status})`);
+            }
+
+            const arrayBuffer = await response.arrayBuffer();
+            const buffer = Buffer.from(arrayBuffer);
+
+            let parsedText = '';
+            if (mimeType === 'application/pdf') {
+                parsedText = await this.parsePDF(buffer);
+            } else {
+                parsedText = await this.parseDOCX(buffer);
+            }
+
+            parsedText = parsedText
+                .replace(/\0/g, '')
+                .replace(/[ \t]+/g, ' ')
+                .replace(/[\r\n]+/g, '\n')
+                .trim();
+
+            this.logger.log(`Parsed ${parsedText.length} characters from ${sanitizedFileName}`);
+
+            const isValid = this.validateParsedText(parsedText);
+            if (!isValid) {
+                this.logger.warn(`Parsed text validation failed for ${sanitizedFileName} (length: ${parsedText.length})`);
+                return {
+                    parsedText: parsedText || '',
+                    fileUrl: fileUrl,
+                    fileName: sanitizedFileName,
+                    parsingFailed: true,
+                    errorMessage: 'Failed to extract meaningful text from the resume',
+                };
+            }
+
+            return {
+                parsedText,
+                fileUrl: fileUrl,
+                fileName: sanitizedFileName,
+                parsingFailed: false,
+            };
+        } catch (error) {
+            this.logger.error(`Error parsing resume from URL: ${error.message}`, error.stack);
+            return {
+                parsedText: '',
+                fileUrl: fileUrl || '',
+                fileName: fileName || 'resume',
                 parsingFailed: true,
                 errorMessage: error.message,
             };

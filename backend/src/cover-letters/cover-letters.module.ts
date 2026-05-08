@@ -41,6 +41,6 @@ import { EmailModule } from '../email/email.module';
         TemplateRendererService,
         DownloadService,
     ],
-    exports: [CoverLettersService],
+    exports: [CoverLettersService, ResumeParserService],
 })
 export class CoverLettersModule { }

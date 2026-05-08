@@ -154,6 +154,7 @@ const editorSlice = createSlice({
                 content: ResumeContent;
                 fileName?: string;
                 templateHtml?: string;
+                font?: string;
             }>
         ) => {
             state.resumeId = action.payload.resumeId;
@@ -161,6 +162,9 @@ const editorSlice = createSlice({
             state.fileName = action.payload.fileName || '';
             state.content = action.payload.content;
             state.previewContent = action.payload.content;
+
+            // Restore the saved font (fall back to 'Roboto' if none stored yet)
+            state.selectedFont = action.payload.font || 'Roboto';
 
             // Parse template HTML to set section order if provided
             if (action.payload.templateHtml) {
@@ -401,8 +405,9 @@ const editorSlice = createSlice({
                 state.sectionOrder = extractSectionOrderFromTemplate(action.payload.templateHtml);
             }
 
-            state.hasUnsavedChanges = true;
-            state.downloadBlocked = true;
+            // Template ID is already saved to DB via the switchTemplate API call
+            // before this action is dispatched. Don't mark as unsaved to avoid
+            // a spurious auto-save + "Saving..." indicator.
         },
         setTemplateHtml: (state, action: PayloadAction<string>) => {
             state.templateHtml = action.payload;
@@ -417,6 +422,7 @@ const editorSlice = createSlice({
         },
         setSelectedFont: (state, action: PayloadAction<string>) => {
             state.selectedFont = action.payload;
+            state.hasUnsavedChanges = true;
         },
         setCompleteness: (state, action: PayloadAction<number>) => {
             state.completenessPercent = action.payload;

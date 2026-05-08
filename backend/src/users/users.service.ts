@@ -860,6 +860,18 @@ export class UsersService {
         }
 
         for (const waTypeId of resolvedTypeIds) {
+            // Determine whether this type is "Other" so we can store the custom name
+            const isOtherType = await this.workAuthTypeRepository
+                .createQueryBuilder('wat')
+                .where('wat.id = :id', { id: waTypeId })
+                .getOne()
+                .then(row => row ? (row.name || '').toLowerCase().includes('other') : false)
+                .catch(() => false);
+
+            const customTypeName = isOtherType && safePayload.customTypeName
+                ? String(safePayload.customTypeName).trim().slice(0, 255) || null
+                : null;
+
             const waRow = this.userWorkAuthRepository.create({
                 user_id: user.id,
                 wa_type_id: waTypeId,
@@ -867,6 +879,7 @@ export class UsersService {
                 end_date: normalizedExpiryDate,
                 is_active: true,
                 source: 'onboarding',
+                custom_type_name: customTypeName,
             });
             await this.userWorkAuthRepository.save(waRow);
         }

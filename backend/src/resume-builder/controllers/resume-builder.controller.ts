@@ -334,6 +334,15 @@ export class ResumeBuilderController {
                     pdf_path: resume.pdf_path,
                     file_name: resume.file_name,
                     parsed_text: resume.parsed_text,
+                    // Include per-resume personal fields so the editor can load overrides
+                    first_name: resume.first_name,
+                    last_name: resume.last_name,
+                    mobile_no: resume.mobile_no,
+                    email: resume.email,
+                    linkedin_url: resume.linkedin_url,
+                    github_url: resume.github_url,
+                    website_url: resume.website_url,
+                    city: resume.city,
                     experiences: resume.experiences,
                     educations: resume.educations,
                     projects: resume.projects,
@@ -367,6 +376,14 @@ export class ResumeBuilderController {
         try {
             const delegation = await resolveEffectiveDelegation(req, this.assignmentRepo, this.usersService, 'resume.write');
             if (!delegation) throw new NotFoundException('User not found');
+
+            // Lightweight debug logging to aid in diagnosing missing personal_info persistence.
+            // These logs are safe to remove after verification.
+            try {
+                console.log('[ResumeBuilder] UPDATE RESUME REQUEST - personal_info:', JSON.stringify(dto.personal_info || {}));
+            } catch (e) {
+                console.log('[ResumeBuilder] UPDATE RESUME REQUEST - personal_info: <unserializable>');
+            }
 
             const resume = await this.resumeBuilderService.updateResume(delegation.userId, id, dto);
 
