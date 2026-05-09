@@ -13,6 +13,13 @@ export interface JobContext {
     isTailoredResumeFlow?: boolean;
 }
 
+/**
+ * Stable error codes the backend can send in 4xx responses so the UI can
+ * render category-specific call-to-action buttons without resorting to
+ * fragile string matching on the human-readable message.
+ */
+export type JobOptimizerErrorCode = 'RESUME_TEXT_UNREADABLE';
+
 export interface JobOptimizerState {
     jobContext: JobContext | null;
     selectedResumeId: number | null;
@@ -20,6 +27,7 @@ export interface JobOptimizerState {
     optimizationStatus: 'idle' | 'optimizing' | 'succeeded' | 'failed';
     optimizedResumeId: number | null;
     error: string | null;
+    errorCode: JobOptimizerErrorCode | null;
     userResumes: ResumeListItem[];
     isLoadingResumes: boolean;
     resumesError: string | null;
@@ -37,6 +45,7 @@ const initialState: JobOptimizerState = {
     optimizationStatus: 'idle',
     optimizedResumeId: null,
     error: null,
+    errorCode: null,
     userResumes: [],
     isLoadingResumes: false,
     resumesError: null,
@@ -48,17 +57,28 @@ const initialState: JobOptimizerState = {
 };
 
 // Async thunks
-export const optimizeResume = createAsyncThunk(
+export const optimizeResume = createAsyncThunk<
+    any,
+    { dto: OptimizeResumeDto; token: string },
+    { rejectValue: { message: string; code: JobOptimizerErrorCode | null } }
+>(
     'jobOptimizer/optimizeResume',
-    async ({ dto, token }: { dto: OptimizeResumeDto; token: string }, { rejectWithValue }) => {
+    async ({ dto, token }, { rejectWithValue }) => {
         try {
             const response = await resumeBuilderApi.optimizeResume(dto, token);
             return response.data.data;
         } catch (error: any) {
-            const msg = error.response?.data?.message;
-            return rejectWithValue(
-                Array.isArray(msg) ? msg.join(', ') : (msg || 'Failed to optimize resume')
-            );
+            // Backend may return either a plain string `message` or a structured
+            // object body of the form { code, message } (see RESUME_TEXT_UNREADABLE
+            // in ai-optimizer.service.ts). Handle both shapes safely.
+            const data = error.response?.data;
+            const rawMsg = data?.message;
+            const message = Array.isArray(rawMsg)
+                ? rawMsg.join(', ')
+                : (typeof rawMsg === 'string' && rawMsg) || 'Failed to optimize resume';
+            const code: JobOptimizerErrorCode | null =
+                typeof data?.code === 'string' ? (data.code as JobOptimizerErrorCode) : null;
+            return rejectWithValue({ message, code });
         }
     }
 );
@@ -115,20 +135,25 @@ const jobOptimizerSlice = createSlice({
         },
         setError: (state, action: PayloadAction<string | null>) => {
             state.error = action.payload;
+            // Plain string errors don't carry a structured code; clear any prior code.
+            state.errorCode = null;
         },
         startOptimization: (state) => {
             state.optimizationStatus = 'optimizing';
             state.error = null;
+            state.errorCode = null;
             state.reusedExistingOptimization = false;
         },
         optimizationSucceeded: (state, action: PayloadAction<number>) => {
             state.optimizationStatus = 'succeeded';
             state.optimizedResumeId = action.payload;
             state.error = null;
+            state.errorCode = null;
         },
         optimizationFailed: (state, action: PayloadAction<string>) => {
             state.optimizationStatus = 'failed';
             state.error = action.payload;
+            state.errorCode = null;
         },
         clearUploadError: (state) => {
             state.uploadError = null;
@@ -157,18 +182,24 @@ const jobOptimizerSlice = createSlice({
             .addCase(optimizeResume.pending, (state) => {
                 state.optimizationStatus = 'optimizing';
                 state.error = null;
+                state.errorCode = null;
                 state.reusedExistingOptimization = false;
             })
             .addCase(optimizeResume.fulfilled, (state, action) => {
                 state.optimizationStatus = 'succeeded';
                 state.optimizedResumeId = action.payload.id;
                 state.error = null;
+                state.errorCode = null;
                 state.reusedExistingOptimization = Boolean(action.payload.reused_existing);
                 state.templateSections = action.payload.template_sections || [];
             })
             .addCase(optimizeResume.rejected, (state, action) => {
                 state.optimizationStatus = 'failed';
-                state.error = action.payload as string;
+                // action.payload is { message, code } when produced by rejectWithValue;
+                // it can be undefined if the thunk threw before reaching the catch.
+                const payload = action.payload as { message: string; code: JobOptimizerErrorCode | null } | undefined;
+                state.error = payload?.message || (action.error?.message || 'Failed to optimize resume');
+                state.errorCode = payload?.code ?? null;
                 state.reusedExistingOptimization = false;
             });
 
@@ -249,6 +280,8 @@ export const selectOptimizedResumeId = (state: { jobOptimizer: JobOptimizerState
     state.jobOptimizer.optimizedResumeId;
 export const selectJobOptimizerError = (state: { jobOptimizer: JobOptimizerState }) =>
     state.jobOptimizer.error;
+export const selectJobOptimizerErrorCode = (state: { jobOptimizer: JobOptimizerState }) =>
+    state.jobOptimizer.errorCode;
 export const selectUserResumes = (state: { jobOptimizer: JobOptimizerState }) =>
     state.jobOptimizer.userResumes;
 export const selectIsLoadingResumes = (state: { jobOptimizer: JobOptimizerState }) =>

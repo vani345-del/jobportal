@@ -15,6 +15,8 @@ import {
     selectIsSaving,
     selectSaveError,
     selectSelectedFont,
+    selectSectionOrder,
+    markDirty,
     type ResumeContent,
 } from '../../../../store/slices/resume-builder/editorSlice';
 import { resumeBuilderApi, type UpdateResumeDto } from '../api/resumeBuilderApi';
@@ -132,6 +134,7 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
     const resumeFileName = useSelector((state: RootState) => selectResumeFileName(state));
     const content = useSelector((state: RootState) => selectResumeContent(state));
     const selectedFont = useSelector((state: RootState) => selectSelectedFont(state));
+    const sectionOrder = useSelector((state: RootState) => selectSectionOrder(state));
     const hasUnsavedChanges = useSelector((state: RootState) => selectHasUnsavedChanges(state));
     const isSaving = useSelector(selectIsSaving);
     const saveError = useSelector(selectSaveError);
@@ -143,6 +146,7 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
     const contentRef = useRef(content);
     const fileNameRef = useRef(resumeFileName);
     const fontRef = useRef(selectedFont);
+    const sectionOrderRef = useRef(sectionOrder);
     const isSavingRef = useRef(false);
     const inFlightSavePromiseRef = useRef<Promise<void> | null>(null);
 
@@ -158,6 +162,10 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
     useEffect(() => {
         fontRef.current = selectedFont;
     }, [selectedFont]);
+
+    useEffect(() => {
+        sectionOrderRef.current = sectionOrder;
+    }, [sectionOrder]);
 
     /**
      * Performs the actual save operation with retry logic.
@@ -185,16 +193,42 @@ export const useAutoSave = (options: UseAutoSaveOptions = {}) => {
                         throw new Error('Not authenticated');
                     }
 
-                    const dto = contentToDto(contentRef.current);
-                    dto.file_name = getValidFileNameForPersist(fileNameRef.current);
-                    dto.font_name = fontRef.current || undefined;
+                    // Snapshot the exact state being sent so we can detect
+                    // new changes that arrive while the API call is in-flight.
+                    const capturedContent = contentRef.current;
+                    const capturedFileName = fileNameRef.current;
+                    const capturedFont = fontRef.current;
+                    const capturedSectionOrder = sectionOrderRef.current;
+
+                    const dto = contentToDto(capturedContent);
+                    dto.file_name = getValidFileNameForPersist(capturedFileName);
+                    dto.font_name = capturedFont || undefined;
+                    dto.section_order = capturedSectionOrder.length > 0
+                        ? capturedSectionOrder
+                        : undefined;
                     await resumeBuilderApi.updateResume(resumeId, dto, token);
+
+                    // Detect if the user made new changes while the API call was in-flight.
+                    // Redux/Immer always produces new object references on mutation, so a
+                    // strict reference inequality is a reliable dirty check.
+                    const hasNewChanges =
+                        contentRef.current !== capturedContent ||
+                        fileNameRef.current !== capturedFileName ||
+                        fontRef.current !== capturedFont ||
+                        sectionOrderRef.current !== capturedSectionOrder;
 
                     // Success - reset retry count and update state
                     retryCountRef.current = 0;
                     dispatch(setSaved());
                     // Auto-refresh preview with the content that was just saved
                     dispatch(setPreviewContent(contentRef.current));
+
+                    // If the user edited during the save, re-mark dirty so the debounce
+                    // auto-save effect fires again and persists the latest content.
+                    // This prevents the "last edits lost" race condition.
+                    if (hasNewChanges) {
+                        dispatch(markDirty());
+                    }
                     return;
                 } catch (error: unknown) {
                     console.error('=== Auto-save Error ===');

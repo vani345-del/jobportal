@@ -573,8 +573,8 @@ export const AtsReportPage: React.FC = () => {
     const contentQualityIssues = pronounIssues > 0 ? 1 : 0;
     const workExperienceIssues = best_practices.experience_order_ok ? 0 : 1;
     const achievementsIssues = scores.achievements >= 75 ? 0 : 1;
-    const skillsIssues = scores.skills >= 75 ? 0 : 1;
-    const actionVerbIssues = scores.actionVerbs >= 75 ? 0 : 1;
+    const skillsIssues = scores.skills >= 60 ? 0 : 1;
+    const actionVerbIssues = scores.actionVerbs >= 50 ? 0 : 1;
 
     const missingSections = mustHaveRows.filter((item) => !must_have_sections[item.key]).map((item) => item.title);
     const backTarget = fromEditor && editorResumeId ? `/resume-builder/editor/${editorResumeId}` : "/dashboard";

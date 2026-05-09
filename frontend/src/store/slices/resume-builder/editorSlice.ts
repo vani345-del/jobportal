@@ -92,6 +92,10 @@ interface EditorState {
     isPreviewLoading: boolean;
     hiddenSections: string[];
     sectionOrder: string[];
+    // Tracks sections the user explicitly added via the "Add optional sections" panel.
+    // Distinct from sectionOrder which also contains template-native sections.
+    // Only userAddedSections are carried over when the user switches templates.
+    userAddedSections: string[];
     isSaving: boolean;
     lastSaved: number | null;
     hasUnsavedChanges: boolean;
@@ -99,6 +103,10 @@ interface EditorState {
     saveError: string | null;
     completenessPercent: number;
     selectedFont: string;
+    // Incremented (via timestamp) on every loadResume call so the template
+    // effect in ResumeEditor re-runs even when resumeId and templateId haven't
+    // changed (e.g. navigating back to the same resume that's still in Redux).
+    resumeLoadedAt: number | null;
 }
 
 const initialContent: ResumeContent = {
@@ -131,7 +139,11 @@ const initialState: EditorState = {
     previewContent: null,
     isPreviewLoading: false,
     hiddenSections: [],
-    sectionOrder: ['summary', 'skills', 'experiences', 'educations', 'projects', 'certifications', 'publications'],
+    // Empty by default so the preview falls back to the template-derived order
+    // as soon as templateHtml arrives. This prevents a brief window where the
+    // renderer tries to inject all seven sections before the template is known.
+    sectionOrder: [],
+    userAddedSections: [],
     isSaving: false,
     lastSaved: null,
     hasUnsavedChanges: false,
@@ -139,6 +151,7 @@ const initialState: EditorState = {
     saveError: null,
     completenessPercent: 0,
     selectedFont: 'Roboto',
+    resumeLoadedAt: null,
 };
 
 
@@ -155,6 +168,7 @@ const editorSlice = createSlice({
                 fileName?: string;
                 templateHtml?: string;
                 font?: string;
+                savedSectionOrder?: string[];
             }>
         ) => {
             state.resumeId = action.payload.resumeId;
@@ -169,13 +183,54 @@ const editorSlice = createSlice({
             // Parse template HTML to set section order if provided
             if (action.payload.templateHtml) {
                 state.templateHtml = action.payload.templateHtml;
+            }
+            // Always reset sectionOrder and userAddedSections on each resume load to prevent
+            // stale state from a previous resume bleeding in. The template effect in ResumeEditor
+            // re-runs (resumeId dep) and restores the correct order + repopulates userAddedSections
+            // from the DB-saved order if needed.
+            state.sectionOrder = [];
+            state.userAddedSections = [];
+            // Prefer DB-saved order (preserves user-added sections); fall back to template-derived
+            if (action.payload.savedSectionOrder && action.payload.savedSectionOrder.length > 0) {
+                state.sectionOrder = action.payload.savedSectionOrder;
+            } else if (action.payload.templateHtml) {
                 state.sectionOrder = extractSectionOrderFromTemplate(action.payload.templateHtml);
             }
 
-            state.hasUnsavedChanges = false;
+            // Data-driven recovery: if the resume has actual data in a section that is
+            // missing from sectionOrder (e.g. due to a previous DB corruption bug), add
+            // that section so the user can see their data immediately.
+            // Sets hasUnsavedChanges so the auto-save fires and persists the fixed
+            // section_order to DB, permanently correcting the corruption.
+            const c = action.payload.content;
+            const missingDataSections: string[] = [];
+            if (c.summary && c.summary.trim() && !state.sectionOrder.includes('summary')) {
+                missingDataSections.push('summary');
+            }
+            if (c.projects && c.projects.length > 0 && !state.sectionOrder.includes('projects')) {
+                missingDataSections.push('projects');
+            }
+            if (c.certifications && c.certifications.length > 0 && !state.sectionOrder.includes('certifications')) {
+                missingDataSections.push('certifications');
+            }
+            if (c.publications && c.publications.length > 0 && !state.sectionOrder.includes('publications')) {
+                missingDataSections.push('publications');
+            }
+            if (missingDataSections.length > 0) {
+                state.sectionOrder = [...state.sectionOrder, ...missingDataSections];
+            }
+
+            state.hasUnsavedChanges = missingDataSections.length > 0;
             state.downloadBlocked = false;
             state.lastSaved = Date.now();
             state.saveError = null;
+            // Reset hidden sections so a previous resume's choices don't bleed into
+            // the newly loaded resume (hiddenSections is not persisted to the DB).
+            state.hiddenSections = [];
+            // Bump timestamp so the template effect in ResumeEditor always re-runs
+            // after a loadResume dispatch — even when resumeId and templateId are
+            // unchanged (e.g. user navigated away and back to the same resume).
+            state.resumeLoadedAt = Date.now();
         },
         restoreVersion: (
             state,
@@ -396,13 +451,41 @@ const editorSlice = createSlice({
             state.hasUnsavedChanges = true;
             state.downloadBlocked = true;
         },
+        // Records a section explicitly added by the user via the "Add optional sections" panel.
+        // Unlike setSectionOrder (used for drag-reorder), this also registers the section in
+        // userAddedSections so it survives template switches.
+        addUserSection: (state, action: PayloadAction<string>) => {
+            if (!state.sectionOrder.includes(action.payload)) {
+                state.sectionOrder.push(action.payload);
+            }
+            if (!state.userAddedSections.includes(action.payload)) {
+                state.userAddedSections.push(action.payload);
+            }
+            state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
+        },
+        // Sets the full userAddedSections list — used by ResumeEditor on initial load
+        // to restore DB-saved user additions (sections beyond the template's native set).
+        setUserAddedSections: (state, action: PayloadAction<string[]>) => {
+            state.userAddedSections = action.payload;
+        },
         setTemplateId: (state, action: PayloadAction<{ templateId: number; templateHtml?: string }>) => {
             state.templateId = action.payload.templateId;
 
-            // Parse template HTML to update section order if provided
+            // Parse template HTML to update section order if provided.
+            // Also clamp hiddenSections to the new template's section set so that
+            // keys hidden under a previous template (but not present in this one)
+            // don't stay in state as ghosts. Data in content.* is never touched here,
+            // so switching templates never loses user data.
             if (action.payload.templateHtml) {
                 state.templateHtml = action.payload.templateHtml;
-                state.sectionOrder = extractSectionOrderFromTemplate(action.payload.templateHtml);
+                const newSections = extractSectionOrderFromTemplate(action.payload.templateHtml);
+                // Carry over only sections the user explicitly added via "Add optional sections".
+                // Do NOT carry over sections that arrived via a previous template switch.
+                const userAdded = state.userAddedSections.filter((s) => !newSections.includes(s));
+                const mergedOrder = [...newSections, ...userAdded];
+                state.sectionOrder = mergedOrder;
+                state.hiddenSections = state.hiddenSections.filter((k) => mergedOrder.includes(k));
             }
 
             // Template ID is already saved to DB via the switchTemplate API call
@@ -414,6 +497,12 @@ const editorSlice = createSlice({
             state.sectionOrder = extractSectionOrderFromTemplate(action.payload);
             state.hasUnsavedChanges = true;
             state.downloadBlocked = true;
+        },
+        // Syncs templateHtml to Redux for EditorPanel access without any side effects.
+        // Unlike setTemplateHtml, does NOT overwrite sectionOrder and does NOT mark dirty.
+        // Use this from the template effect during initial load / navigation.
+        syncTemplateHtml: (state, action: PayloadAction<string>) => {
+            state.templateHtml = action.payload;
         },
         setFileName: (state, action: PayloadAction<string>) => {
             state.fileName = action.payload;
@@ -493,8 +582,11 @@ export const {
     hideSection,
     showSection,
     setSectionOrder,
+    addUserSection,
+    setUserAddedSections,
     setTemplateId,
     setTemplateHtml,
+    syncTemplateHtml,
     setFileName,
     setSelectedFont,
     setCompleteness,
@@ -524,6 +616,8 @@ export const selectCertifications = (state: { resumeEditor: EditorState }) => st
 export const selectPublications = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.publications;
 export const selectHiddenSections = (state: { resumeEditor: EditorState }) => state.resumeEditor.hiddenSections;
 export const selectSectionOrder = (state: { resumeEditor: EditorState }) => state.resumeEditor.sectionOrder;
+export const selectUserAddedSections = (state: { resumeEditor: EditorState }) => state.resumeEditor.userAddedSections;
+export const selectResumeLoadedAt = (state: { resumeEditor: EditorState }) => state.resumeEditor.resumeLoadedAt;
 export const selectIsSaving = (state: { resumeEditor: EditorState }) => state.resumeEditor.isSaving;
 export const selectLastSaved = (state: { resumeEditor: EditorState }) => state.resumeEditor.lastSaved;
 export const selectHasUnsavedChanges = (state: { resumeEditor: EditorState }) => state.resumeEditor.hasUnsavedChanges;

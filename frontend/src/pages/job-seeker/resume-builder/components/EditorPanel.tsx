@@ -9,6 +9,7 @@ import {
     hideSection,
     showSection,
     setSectionOrder,
+    addUserSection,
 } from '../../../../store/slices/resume-builder/editorSlice';
 import { isSectionInTemplate } from '../utils/templateParser';
 
@@ -188,10 +189,10 @@ const EditorPanel: React.FC = () => {
         return notInTemplate && notInOrder && notHidden;
     });
 
-    // Add a section that's not in the template — appends to sectionOrder so it shows in editor + preview
+    // Add a section not in the template — appends to sectionOrder AND registers as user-added
+    // so it survives future template switches.
     const handleAddCustomSection = (key: string) => {
-        const newOrder = [...sectionOrder, key];
-        dispatch(setSectionOrder(newOrder));
+        dispatch(addUserSection(key));
     };
 
     const renderSection = (key: string) => {

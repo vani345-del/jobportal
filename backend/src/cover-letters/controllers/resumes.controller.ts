@@ -169,7 +169,7 @@ export class ResumesController {
             // Parse resume
             const parsedData = await this.resumeParserService.parseResume(file);
 
-            // If Cloudinary upload failed, surface it as an error
+            // If Cloudinary upload failed, surface it as a 5xx server error.
             if (parsedData.parsingFailed && parsedData.errorMessage?.toLowerCase().includes('cloudinary')) {
                 throw new HttpException(
                     {
@@ -179,6 +179,32 @@ export class ResumesController {
                     },
                     HttpStatus.INTERNAL_SERVER_ERROR,
                 );
+            }
+
+            // If text extraction or validation failed for any other reason
+            // (corrupted PDF, encrypted PDF, scanned image-only PDF, gibberish
+            // encoding, etc.), reject the upload at the door instead of silently
+            // persisting an unreadable row. Previously these uploads succeeded
+            // with `parsing_failed=true` and the user only discovered the
+            // failure later when they tried to optimize / score / job-match the
+            // resume \u2014 by which point the wrong template, job description, and
+            // sometimes credits had already been spent.
+            //
+            // Use the same RESUME_TEXT_UNREADABLE error code the optimizer uses
+            // so any upload UI already wired into Redux for that code (e.g.
+            // OptimizationProgress) renders a consistent message.
+            if (parsedData.parsingFailed) {
+                this.logger.warn(
+                    `Resume upload rejected for user ${delegation.userId}: ${parsedData.errorMessage || 'unknown parsing failure'} (file=${file.originalname})`,
+                );
+                throw new BadRequestException({
+                    code: 'RESUME_TEXT_UNREADABLE',
+                    message:
+                        "We couldn't read any text from this file. " +
+                        'This usually happens with scanned or image-only PDFs that have no selectable text layer, ' +
+                        'or with corrupted / password-protected files. ' +
+                        'Please upload a PDF or DOCX where the text can be selected and copied, or build a resume in the editor.',
+                });
             }
 
             // Create resume record

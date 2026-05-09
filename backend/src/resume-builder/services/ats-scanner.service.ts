@@ -480,6 +480,33 @@ The score MUST be calculated EXACTLY based on these 10 categories and weights:
 9. Action Verbs -> 3% (Bullet points start with strong action verbs)
 10. Buzzword Detection -> 2% (Avoid vague buzzwords like "hardworking", "team player")
 
+CRITICAL DETECTION RULES — follow these EXACTLY:
+
+MUST-HAVE SECTIONS DETECTION:
+- professional_summary: Set to TRUE if the resume text contains "Summary:" label OR any paragraph of 2+ sentences describing the candidate's professional background, even if not labeled. Do NOT set to false just because the summary is short or placed at the top.
+- contact_details: Set to TRUE if name, email, or phone is present anywhere.
+- education: Set to TRUE if any education/degree section is present.
+- skills: Set to TRUE if any skills are listed anywhere.
+- work_experience: Set to TRUE if any work experience section is present.
+NEVER mark a section false if the corresponding content is present in the resume text.
+
+ACTION VERB SCORING (action_verbs category):
+- A bullet point that begins with "- [word]" counts as using an action verb if that first word is a past-tense or present-tense action verb.
+- The following words are definitively action verbs: Developed, Built, Designed, Implemented, Created, Engineered, Led, Managed, Directed, Coordinated, Supervised, Mentored, Optimized, Enhanced, Improved, Streamlined, Refactored, Analyzed, Evaluated, Researched, Delivered, Launched, Deployed, Collaborated, Partnered, Facilitated, Architected, Scaled, Established, Spearheaded, Drove, Executed, Maintained, Automated, Integrated, Migrated, Configured, Monitored, Reduced, Increased, Generated, Achieved, Exceeded, Produced, Conducted, Provided, Supported, Assisted, Trained, Resolved, Diagnosed, Identified, Defined, Planned, Organized, Prioritized, Contributed, Leveraged (used as past tense verb), Utilized, Enabled, Ensured, Oversaw, Reviewed, Improved, Transformed.
+- Score action_verbs=3 if 80%+ of bullet lines start with an action verb. Score 2 if 60-80%. Score 1 if 40-60%. Score 0 if fewer than 40%.
+
+BUZZWORD DETECTION (buzzwords category):
+- ONLY flag words that are LITERALLY present in the resume text from this exact list: passionate, impactful, results-driven, hardworking, team player, self-starter, dynamic, motivated, dedicated, synergy, leverage (noun use), proactive, detail-oriented, go-getter, enthusiastic, eager.
+- Words like "effective", "results-focused", "independent", "versatile", "experienced", "solid expertise", "focused on" are NOT buzzwords.
+- If none of the banned words appear literally in the text, set detected=[] and assign buzzwords score=2.
+- Score buzzwords=2 if no banned words found. Score 1 if 1-2 found. Score 0 if 3+ found.
+
+READABILITY ISSUES (readability_issues array):
+- Do NOT flag bullet point LENGTH as a readability issue. Bullet length is not a readability problem.
+- Do NOT flag issues like "Long bullet points" or "lengthy bullets" or "bullet points are lengthy".
+- Only flag true readability issues: dense paragraphs with 5+ sentences, missing whitespace, no section headers, wall-of-text formatting.
+- If no true readability issues exist, return readability_issues=[].
+
 Return ONLY valid JSON (no markdown, no code fences) with this exact structure and field names:
 {
   "overall_score": 0-100,
@@ -598,10 +625,186 @@ Critical rules:
                 throw new Error('AI ATS response missing overall_score');
             }
 
-            return this.normalizeAtsReport(parsed);
+            const normalized = this.normalizeAtsReport(parsed);
+            return this.postProcessAtsReport(normalized, resumeText);
         } catch (error) {
             this.logger.error(`ATS analysis failed: ${error.message}`);
             throw new InternalServerErrorException('AI service failed to analyze resume for ATS');
         }
     }
-}
+
+    /**
+     * Deterministic post-processing of ATS report to fix known AI false positives.
+     *
+     * The AI prompt already instructs the model to avoid these errors, but AI output
+     * is non-deterministic. This layer enforces correctness with rules that can be
+     * verified directly against the resume text, making results reproducible.
+     */
+    private postProcessAtsReport(report: AtsAnalysisResult, resumeText: string): AtsAnalysisResult {
+        const lowerText = resumeText.toLowerCase();
+
+        // 1. Deterministically verify professional summary presence.
+        // The buildResumeText method adds "Summary: ..." when resume.about is set,
+        // so its presence in the text is a guaranteed signal.
+        if (
+            resumeText.includes('Summary:') ||
+            lowerText.includes('professional summary') ||
+            lowerText.includes('career summary')
+        ) {
+            if (report.must_have_sections) {
+                report.must_have_sections.professional_summary = true;
+            }
+            // Ensure structure score isn't penalised for a present summary
+            if (report.category_scores && report.category_scores.resume_structure < 16) {
+                // Only nudge if the AI gave a low score due to false summary-missing assumption
+                const inferredPenalty =
+                    !report.must_have_sections?.professional_summary ? 4 : 0;
+                if (inferredPenalty > 0) {
+                    report.category_scores.resume_structure = Math.min(
+                        20,
+                        report.category_scores.resume_structure + inferredPenalty,
+                    );
+                }
+            }
+        }
+
+        // 2. Remove bullet-length readability issues — the AI optimizer already
+        // enforces ≤25 words per bullet. These are always false positives.
+        if (report.grammar_readability?.readability_issues) {
+            report.grammar_readability.readability_issues =
+                report.grammar_readability.readability_issues.filter((issue) => {
+                    const label = (issue?.label || '').toLowerCase();
+                    const explanation = (issue?.explanation || '').toLowerCase();
+                    const isBulletLengthIssue =
+                        (label.includes('bullet') && (label.includes('long') || label.includes('length') || label.includes('lengt'))) ||
+                        (explanation.includes('bullet') && (explanation.includes('lengthy') || explanation.includes('too long') || explanation.includes('hinder'))) ||
+                        label === 'long bullet points' ||
+                        label === 'long bullets';
+                    return !isBulletLengthIssue;
+                });
+        }
+
+        // 3. Deterministically re-validate buzzwords — only flag words that are
+        // LITERALLY present in the resume text from the banned list.
+        const BANNED_BUZZWORDS = [
+            'passionate', 'impactful', 'results-driven', 'hardworking',
+            'team player', 'self-starter', 'dynamic', 'motivated', 'dedicated',
+            'synergy', 'proactive', 'detail-oriented', 'go-getter',
+            'enthusiastic', 'eager', 'leverage',
+        ];
+        const foundBuzzwords = BANNED_BUZZWORDS.filter((bw) => lowerText.includes(bw));
+
+        if (report.buzzwords) {
+            report.buzzwords.detected = foundBuzzwords;
+            if (foundBuzzwords.length === 0) {
+                report.buzzwords.explanation = 'No banned buzzwords detected. Excellent use of specific, measurable language.';
+            }
+        }
+        // Overwrite the AI's buzzword score with the deterministic result
+        if (report.category_scores) {
+            if (foundBuzzwords.length === 0) {
+                report.category_scores.buzzwords = 2;
+            } else if (foundBuzzwords.length <= 2) {
+                report.category_scores.buzzwords = 1;
+            } else {
+                report.category_scores.buzzwords = 0;
+            }
+        }
+
+        // 4. Deterministically score action verbs from bullet lines in the resume text.
+        // The sanitizeDesc method converts bullet chars to "- ", so all bullet lines
+        // appear as lines starting with "- " in the ATS text.
+        const ACTION_VERBS = new Set([
+            'developed', 'built', 'designed', 'implemented', 'created', 'engineered',
+            'led', 'managed', 'directed', 'coordinated', 'supervised', 'mentored',
+            'optimized', 'enhanced', 'improved', 'streamlined', 'refactored',
+            'analyzed', 'evaluated', 'researched', 'assessed', 'diagnosed',
+            'delivered', 'launched', 'deployed', 'released', 'shipped', 'executed',
+            'collaborated', 'partnered', 'facilitated', 'contributed', 'supported',
+            'architected', 'scaled', 'established', 'spearheaded', 'drove',
+            'maintained', 'automated', 'integrated', 'migrated', 'configured',
+            'monitored', 'reduced', 'increased', 'generated', 'achieved', 'exceeded',
+            'produced', 'conducted', 'provided', 'assisted', 'trained', 'resolved',
+            'identified', 'defined', 'planned', 'organized', 'prioritized',
+            'transformed', 'oversaw', 'reviewed', 'enabled', 'ensured',
+            'onboarded', 'troubleshot', 'measured', 'tracked', 'owned',
+            'built', 'coded', 'programmed', 'tested', 'validated', 'verified',
+            'prototyped', 'iterated', 'shipped', 'documented', 'presented',
+            'negotiated', 'influenced', 'advised', 'guided', 'recruited',
+            'hired', 'evaluated', 'screened', 'communicated', 'reported',
+            'updated', 'revamped', 'rearchitected', 'rewrote', 'fixed', 'patched',
+            'expanded', 'grew', 'maximized', 'amplified', 'extended',
+        ]);
+
+        const bulletLines = resumeText
+            .split('\n')
+            .map((l) => l.trim())
+            .filter((l) => {
+                if (!l.startsWith('- ') || l.length <= 3) return false;
+                const wordCount = l.split(/\s+/).length;
+                // Exclude experience/education header lines like "- Senior Engineer at Google"
+                // and "- Bachelor of Science at MIT" — they start with "- " but first word is
+                // a role/degree, not an action verb, and always contain " at ".
+                if (wordCount <= 8 && l.toLowerCase().includes(' at ')) return false;
+                // Exclude short project/cert title lines (no verb, ≤ 4 words total)
+                if (wordCount <= 4) return false;
+                return true;
+            });
+
+        if (bulletLines.length >= 3) {
+            const linesWithVerbs = bulletLines.filter((line) => {
+                const firstWord = line
+                    .replace(/^-\s*/, '')
+                    .split(' ')[0]
+                    .toLowerCase()
+                    .replace(/[^a-z]/g, '');
+                return ACTION_VERBS.has(firstWord);
+            });
+            const verbRate = linesWithVerbs.length / bulletLines.length;
+
+            if (report.category_scores) {
+                if (verbRate >= 0.8) {
+                    report.category_scores.action_verbs = 3;
+                } else if (verbRate >= 0.6) {
+                    report.category_scores.action_verbs = 2;
+                } else if (verbRate >= 0.4) {
+                    report.category_scores.action_verbs = 1;
+                } else {
+                    report.category_scores.action_verbs = 0;
+                }
+                this.logger.log(
+                    `Action verb check: ${linesWithVerbs.length}/${bulletLines.length} bullets have action verbs (${Math.round(verbRate * 100)}%) → score=${report.category_scores.action_verbs}/3`,
+                );
+            }
+        }
+
+        // 5. Recalculate overall score from the corrected category scores.
+        if (report.category_scores) {
+            const total = Object.values(report.category_scores).reduce(
+                (sum: number, v) => sum + (Number(v) || 0),
+                0,
+            );
+            report.overall_score = this.clampScore(total, 0, 100);
+        }
+
+        // 6. Re-apply the must_have_sections cap (max 75 if any section missing).
+        if (
+            report.must_have_sections &&
+            Object.values(report.must_have_sections).some((v) => v === false)
+        ) {
+            report.overall_score = Math.min(report.overall_score, 75);
+        }
+
+        // 7. Recount issues after removing false positives.
+        const grammar = report.grammar_readability;
+        if (grammar) {
+            report.issues_count =
+                this.countIssues(grammar.spelling_issues) +
+                this.countIssues(grammar.grammar_issues) +
+                this.countIssues(grammar.passive_voice) +
+                this.countIssues(grammar.bullet_point_issues) +
+                this.countIssues(grammar.readability_issues);
+        }
+
+        return report;
+    }

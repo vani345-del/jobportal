@@ -103,6 +103,13 @@ export class AIOptimizerService {
         const templateSections = this.detectTemplateSections(templateHtml);
         this.logger.log(`Template ${dto.template_id} supports sections: ${templateSections.join(', ')}`);
 
+        // Step 2.6: Detect which sections the USER actually has data for.
+        // This is the source of truth for what the AI is allowed to optimize.
+        // The template only controls visibility / ordering at render time; it must
+        // never drop user-owned data or authorize invented data.
+        const userSections = this.detectUserSections(sourceResume, sourceResume.parsed_text || '');
+        this.logger.log(`User-owned sections detected: ${userSections.join(', ')}`);
+
         // Step 3: Call AI service for optimization
         // Validates: Requirements 6.4, 6.5, 6.6, 6.7, 6.8, 6.9
         const sourceUser = sourceResume.user;
@@ -138,8 +145,49 @@ export class AIOptimizerService {
 
         this.logger.log(`Parsed text length for resume ${sourceResume.id}: ${parsedText.length} (parsing_failed=${parsingFailed})`);
 
-        if (sourceResume.is_manual && parsedText.trim().length < 50 && (!sourceResume.experiences?.length || !sourceResume.educations?.length)) {
-            throw new BadRequestException('Unable to extract resume text from the uploaded file. Please re-upload a clearer PDF or DOCX.');
+        // Decide whether the uploaded resume has enough content to optimize.
+        //
+        // We deliberately do NOT block on "missing experiences/educations" alone:
+        //  - A real candidate may legitimately have no formal work experience yet
+        //    (e.g. fresher with only projects + skills + education) or no degree
+        //    listed (bootcamp / self-taught), and the AI should still be able to
+        //    optimize what they do have.
+        //  - The previous guard punished those candidates with a generic
+        //    "re-upload a clearer PDF" error even when the file parsed perfectly.
+        //
+        // The only case we truly cannot proceed with is an uploaded file from
+        // which we extracted essentially no text AND for which we have zero
+        // structured fallback data \u2014 typically a scanned / image-only PDF that
+        // has no selectable text layer.
+        const hasParsedText = parsedText.trim().length >= 50;
+        const hasAnyStructuredData =
+            (sourceResume.experiences?.length || 0) > 0 ||
+            (sourceResume.educations?.length || 0) > 0 ||
+            (sourceResume.profile_skills?.length || 0) > 0 ||
+            (sourceResume.projects?.length || 0) > 0 ||
+            (sourceResume.certifications?.length || 0) > 0 ||
+            (sourceResume.publications?.length || 0) > 0;
+
+        if (sourceResume.is_manual && !hasParsedText && !hasAnyStructuredData) {
+            this.logger.warn(
+                `Resume ${sourceResume.id} has no usable content: parsed_text length=${parsedText.length}, parsing_failed=${parsingFailed}, no structured data found.`,
+            );
+            // Use a stable, machine-detectable code prefix so the frontend can
+            // recognise this specific error and offer the right call-to-action
+            // (re-upload), independent of any future copy edits.
+            throw new BadRequestException({
+                code: 'RESUME_TEXT_UNREADABLE',
+                message:
+                    "We couldn't read any text from your uploaded resume. " +
+                    'This usually happens with scanned or image-only PDFs that have no selectable text layer. ' +
+                    'Please upload a PDF or DOCX where the text can be selected and copied, or build a resume in the editor before optimizing.',
+            });
+        }
+
+        if (sourceResume.is_manual && !hasParsedText) {
+            this.logger.warn(
+                `Resume ${sourceResume.id} has minimal parsed_text (length=${parsedText.length}) but structured data is present. Proceeding with structured data only.`,
+            );
         }
 
         let optimizedContent = await this.callAIService({
@@ -195,12 +243,12 @@ export class AIOptimizerService {
             jobTitle: sanitizeText(dto.job_title),
             jobDescription: sanitizeText(dto.job_description),
             templateHtml: sanitizeText(templateHtml),
-            templateSections: templateSections, // Pass supported sections to AI
+            templateSections: templateSections, // Informational only (ordering metadata for the prompt)
+            userSections: userSections,         // Source of truth for what the AI may output
         });
 
-        const hasParsedText = parsedText.trim().length >= 50;
-        const needsExperience = templateSections.includes('experiences');
-        const needsEducation = templateSections.includes('educations');
+        const needsExperience = userSections.includes('experiences');
+        const needsEducation = userSections.includes('educations');
         const hasExperience = (optimizedContent.experiences || []).length > 0;
         const hasEducation = (optimizedContent.educations || []).length > 0;
 
@@ -257,6 +305,7 @@ export class AIOptimizerService {
                 jobDescription: sanitizeText(dto.job_description),
                 templateHtml: sanitizeText(templateHtml),
                 templateSections: templateSections,
+                userSections: userSections,
             }, 0, true);
         }
         this.logger.log(`Successfully optimized resume content for user ${userId}`);
@@ -272,6 +321,7 @@ export class AIOptimizerService {
             sourceResume,
             dto.job_title,
             actedByAgentId,
+            templateSections,
         );
 
         this.logger.log(`Successfully created optimized resume ${newResume.id} for user ${userId}`);
@@ -407,6 +457,55 @@ export class AIOptimizerService {
     }
 
     /**
+     * Detect which sections the user actually has data for.
+     *
+     * A section is considered "user-owned" when either:
+     *   - the corresponding structured array on the source resume is non-empty, OR
+     *   - the parsed_text contains a signal (heading/keyword) for that section.
+     *
+     * Summary is always user-owned because the renderer decides whether to
+     * display it and we want the optimized resume row to always carry an
+     * AI-generated professional summary that any future template may surface.
+     *
+     * This list gates what the AI is allowed to output and what the sanitizer
+     * zeroes out, replacing the previous template-based gate that dropped
+     * user data the selected template did not happen to support.
+     */
+    private detectUserSections(sourceResume: Resume, parsedText: string): string[] {
+        const text = (parsedText || '').toLowerCase();
+        const has = (...patterns: RegExp[]) => patterns.some(p => p.test(text));
+
+        const hasExperiences =
+            (sourceResume.experiences?.length || 0) > 0 ||
+            has(/\b(experience|work history|employment|professional experience)\b/);
+        const hasEducations =
+            (sourceResume.educations?.length || 0) > 0 ||
+            has(/\b(education|degree|university|college|school|b\.?tech|m\.?tech|bachelor|master|ph\.?d)\b/);
+        const hasSkills =
+            (sourceResume.profile_skills?.length || 0) > 0 ||
+            has(/\b(skills?|technical skills|tech stack|technologies)\b/);
+        const hasProjects =
+            (sourceResume.projects?.length || 0) > 0 ||
+            has(/\b(projects?|personal project|side project)\b/);
+        const hasCertifications =
+            (sourceResume.certifications?.length || 0) > 0 ||
+            has(/\b(certifications?|certified|license|licence)\b/);
+        const hasPublications =
+            (sourceResume.publications?.length || 0) > 0 ||
+            has(/\b(publications?|published|journal|paper|conference)\b/);
+
+        const sections: string[] = ['summary']; // always user-owned
+        if (hasSkills) sections.push('skills');
+        if (hasExperiences) sections.push('experiences');
+        if (hasEducations) sections.push('educations');
+        if (hasProjects) sections.push('projects');
+        if (hasCertifications) sections.push('certifications');
+        if (hasPublications) sections.push('publications');
+
+        return sections;
+    }
+
+    /**
      * Call AI service to optimize resume content
      * 
      * Implements retry logic with exponential backoff:
@@ -441,21 +540,20 @@ export class AIOptimizerService {
 5. PRESERVE all quantifiable achievements and metrics from the source resume
 6. STRATEGICALLY POSITION the content to address potential concerns
 7. DETECT the company type (startup vs enterprise) and adjust tone accordingly
-8. RESPECT THE TEMPLATE STRUCTURE - Only include sections that exist in the selected template
+8. PRESERVE THE USER'S REAL DATA - Only optimize sections the candidate actually has; NEVER invent missing sections
 
-CRITICAL TEMPLATE COMPLIANCE: You MUST only return content for sections that are supported by the selected template, and you MUST return them in the EXACT ORDER specified below.
+CRITICAL USER-DATA COMPLIANCE: You MUST only return optimized content for sections the candidate genuinely has data for. Template structure is informational only — it does NOT authorize you to generate new sections the candidate does not have.
 
-Template supports these sections IN THIS ORDER: ${payload.templateSections.join(' â†’ ')}.
+Sections the candidate actually has data for (USER-OWNED): ${payload.userSections.join(', ')}
+Template preferred display order (informational only, for ordering metadata): ${payload.templateSections.join(' → ')}
 
-SECTION ORDER RULES:
-1. Return sections in the EXACT order listed above
-2. If template does NOT include a section, return empty array/string for that section
-3. Do NOT reorder sections - follow the template's structure exactly
-4. The order in your JSON response MUST match the template order
+SECTION RULES (read carefully):
+1. Optimize ONLY the sections listed in USER-OWNED above. For every other section, return an empty array / empty string.
+2. NEVER invent experiences, projects, certifications, publications, educations, or skills the candidate does not have. The template wanting a section is NOT permission to fabricate one.
+3. Return every user-owned section in your JSON even if the template does not display it — downstream storage needs all user data preserved so future template switches work.
+4. The template's section order is informational only; you do not need to reorder your JSON output to match it.
 
-If the template does NOT include a section (e.g., no "summary" section), you MUST NOT include that section in your response, even if the candidate has content for it. Return empty arrays/strings for unsupported sections.
-
-CRITICAL EXCEPTION - SUMMARY SECTION: You MUST ALWAYS generate summary content in the "about" field when job role and job description are provided, regardless of whether the template contains a summary section. The summary will be stored in the database and rendered only if the template supports it. If the user later switches to a template with a summary section, the stored summary will be displayed. For all OTHER sections (experiences, educations, skills, projects, certifications, publications), follow the rule above - only include content for sections supported by the template.
+CRITICAL EXCEPTION - SUMMARY / ABOUT FIELD: You MUST ALWAYS generate summary content in the "about" field when job role and job description are provided. The summary is always considered user-owned content and must be populated regardless of whether the template currently displays a summary section.
 
 Your output must be professional, ATS-friendly, and truthful to the candidate's actual experience.
 
@@ -872,13 +970,13 @@ Job Description Keywords (CRITICAL): React, TypeScript, AWS, microservices, CI/C
 
 Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure and field names.
 
-TEMPLATE COMPLIANCE: Only include sections that are supported by the template. For unsupported sections, return empty arrays or empty strings.
+USER-DATA COMPLIANCE: Only include content for sections the candidate actually has. For sections the candidate does NOT have, return empty arrays or empty strings. NEVER fabricate sections just because the template would display them.
 
-Template supports: ${payload.templateSections.join(', ')}
+User-owned sections: ${payload.userSections.join(', ')}
 
 {
   "headline": "string â€“ Use the TARGET JOB TITLE provided in the user prompt. MUST be 2-5 words maximum. NO pipes, commas, slashes. DO NOT use the candidate's current title.",
-  "about": "string � REQUIRED: 3-4 sentence professional summary. The FIRST SENTENCE must explicitly name the target job title (e.g., 'Experienced [Target Job Title] with...'). This field MUST ALWAYS be populated when job role and description are provided, regardless of template structure.",
+  "about": "string â€“ REQUIRED: 3-4 sentence professional summary. The FIRST SENTENCE must explicitly name the target job title (e.g., 'Experienced [Target Job Title] with...'). This field MUST ALWAYS be populated when job role and description are provided, regardless of template structure.",
   "personal_info": {
     "first_name": "string",
     "last_name": "string",
@@ -888,12 +986,12 @@ Template supports: ${payload.templateSections.join(', ')}
     "linkedin_url": "string",
     "website_url": "string"
   },
-  "experiences": ${payload.templateSections.includes('experiences') ? '[{...}] â€“ Include optimized work experience' : '[] â€“ EMPTY ARRAY - template does not support experiences section'},
-  "educations": ${payload.templateSections.includes('educations') ? '[{...}] â€“ Include education history' : '[] â€“ EMPTY ARRAY - template does not support educations section'},
-  "skills": ${payload.templateSections.includes('skills') ? '[{"name": "React", "category": "Frontend"}, {"name": "Node.js", "category": "Backend"}] â€“ Array of skill OBJECTS with name and category. Assign each skill a meaningful category (e.g. Frontend, Backend, Database, Cloud & DevOps, Data & ML, Tools & Testing, Languages). Group all skills into relevant categories based on the job description.' : '[] â€“ EMPTY ARRAY - template does not support skills section'},
-  "projects": ${payload.templateSections.includes('projects') ? '[{...}] â€“ Include relevant projects' : '[] â€“ EMPTY ARRAY - template does not support projects section'},
-  "certifications": ${payload.templateSections.includes('certifications') ? '[{...}] â€“ Include certifications' : '[] â€“ EMPTY ARRAY - template does not support certifications section'},
-  "publications": ${payload.templateSections.includes('publications') ? '[{...}] â€“ Include publications' : '[] â€“ EMPTY ARRAY - template does not support publications section'}
+  "experiences": ${payload.userSections.includes('experiences') ? '[{...}] â€“ Include optimized work experience' : '[] â€“ EMPTY ARRAY - candidate does not have work experience; do NOT invent any'},
+  "educations": ${payload.userSections.includes('educations') ? '[{...}] â€“ Include education history' : '[] â€“ EMPTY ARRAY - candidate does not have education history; do NOT invent any'},
+  "skills": ${payload.userSections.includes('skills') ? '[{"name": "React", "category": "Frontend"}, {"name": "Node.js", "category": "Backend"}] â€“ Array of skill OBJECTS with name and category. Assign each skill a meaningful category (e.g. Frontend, Backend, Database, Cloud & DevOps, Data & ML, Tools & Testing, Languages). Group all skills into relevant categories based on the job description.' : '[] â€“ EMPTY ARRAY - candidate does not list any skills; do NOT invent any'},
+  "projects": ${payload.userSections.includes('projects') ? '[{...}] â€“ Include relevant projects' : '[] â€“ EMPTY ARRAY - candidate does not have projects; do NOT invent any'},
+  "certifications": ${payload.userSections.includes('certifications') ? '[{...}] â€“ Include certifications' : '[] â€“ EMPTY ARRAY - candidate does not have certifications; do NOT invent any'},
+  "publications": ${payload.userSections.includes('publications') ? '[{...}] â€“ Include publications' : '[] â€“ EMPTY ARRAY - candidate does not have publications; do NOT invent any'}
 }
 
 FIELD NAME RULES:
@@ -915,9 +1013,13 @@ CONTENT RULES:
 Title: ${payload.jobTitle}
 Description: ${payload.jobDescription}
 
-## Template Section Order
-The selected template requires sections in this EXACT order: ${payload.templateSections.join(' â†’ ')}
-You MUST return sections in this order in your JSON response.
+## User-Owned Sections (THE ONLY SECTIONS YOU MAY OPTIMIZE)
+The candidate actually has data for: ${payload.userSections.join(', ')}
+For every OTHER section, return [] (empty array) or "" (empty string). Do NOT invent sections the candidate does not have.
+
+## Template Preferred Display Order (informational only)
+The selected template would prefer to display these sections in this order: ${payload.templateSections.join(' â†’ ')}
+This ordering is informational. It does NOT authorize you to generate new sections.
 
 ## ATS TARGET: 95%+ MATCH
 This resume MUST score 95%+ when evaluated against the job description above. The skills section is the #1 ATS lever.
@@ -1009,12 +1111,18 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
                 throw new Error('AI returned invalid JSON');
             }
 
-            // Validate required fields â€” only require section-specific fields when the template actually uses them
-            const alwaysRequired = ['headline', 'about', 'personal_info', 'experiences', 'educations', 'skills', 'certifications'];
-            const conditionalFields = ['projects', 'publications'];
+            // Validate required fields â€” every array must exist on the response (even if empty);
+            // structural presence is independent of whether the user owns the section.
             const requiredFields = [
-                ...alwaysRequired,
-                ...conditionalFields.filter(f => payload.templateSections.includes(f)),
+                'headline',
+                'about',
+                'personal_info',
+                'experiences',
+                'educations',
+                'skills',
+                'projects',
+                'certifications',
+                'publications',
             ];
             for (const field of requiredFields) {
                 if ((optimizedContent as any)[field] === undefined) {
@@ -1038,8 +1146,11 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
                 this.logger.warn(`AI returned invalid headline, using job title: ${payload.jobTitle}`);
             }
 
-            // Sanitize output: remove empty entries and enforce template section boundaries
-            optimizedContent = this.sanitizeOptimizedContent(optimizedContent, payload.templateSections);
+            // Sanitize output: remove empty entries and zero out sections the user does not own.
+            // Template-based filtering is intentionally NOT applied here; that filtering happens
+            // only at render time (preview + download), so the stored resume preserves every
+            // user-owned section for future template switches.
+            optimizedContent = this.sanitizeOptimizedContent(optimizedContent, payload.userSections);
 
             return optimizedContent;
         } catch (error) {
@@ -1100,11 +1211,17 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
     /**
      * Sanitize the AI-generated content:
      * - Remove empty/stub entries from all arrays
-     * - Force empty arrays for sections the template does not support
+     * - Force empty arrays for sections the user does not actually own (so the
+     *   AI cannot hallucinate experiences/projects/etc. the candidate lacks)
      * - Ensure bullet-point format is present on description fields
+     *
+     * Note: this does NOT filter by templateSections. The stored resume must
+     * preserve every user-owned section so the user can freely switch templates
+     * without losing data. Template-based visibility is enforced only at render
+     * time (shared-renderer + useTemplateRenderer).
      */
-    private sanitizeOptimizedContent(content: OptimizedContent, templateSections: string[]): OptimizedContent {
-        const hasSection = (name: string) => templateSections.includes(name);
+    private sanitizeOptimizedContent(content: OptimizedContent, userSections: string[]): OptimizedContent {
+        const hasSection = (name: string) => userSections.includes(name);
         const normalizeUrl = (value?: string | null): string => {
             const trimmed = (value || '').trim();
             if (!trimmed) return '';
@@ -1343,6 +1460,7 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
         sourceResume?: Resume,
         jobTitle?: string,
         actedByAgentId?: number | null,
+        templateSections?: string[],
     ): Promise<Resume> {
         this.logger.log(`Creating new optimized resume for user ${userId} with template ${templateId}`);
 
@@ -1469,6 +1587,9 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             certifications: normalizedCertifications,
             publications: normalizedPublications,
             template_id: templateId,
+            // Persist the template's canonical section order so the editor opens
+            // with sections in the same order as the selected template.
+            section_order: templateSections && templateSections.length > 0 ? templateSections : undefined,
         };
 
         // Update the resume with all content
@@ -1526,7 +1647,8 @@ interface AIOptimizationPayload {
     jobTitle: string;
     jobDescription: string;
     templateHtml: string;
-    templateSections: string[]; // Sections supported by the selected template
+    templateSections: string[]; // Sections supported by the selected template (informational, for ordering metadata)
+    userSections: string[];     // Sections the candidate actually has data for (source of truth)
 }
 
 /**

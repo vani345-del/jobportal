@@ -6,6 +6,7 @@ import {
     optimizeResume,
     selectOptimizationStatus,
     selectJobOptimizerError,
+    selectJobOptimizerErrorCode,
     selectSelectedResumeId,
     selectJobOptimizerTemplateId,
     selectJobContext,
@@ -53,6 +54,7 @@ export const OptimizationProgress: React.FC = () => {
     const optimizedResumeId = useSelector((state: RootState) => selectOptimizedResumeId(state));
     const reusedExistingOptimization = useSelector((state: RootState) => selectReusedExistingOptimization(state));
     const error = useSelector((state: RootState) => selectJobOptimizerError(state));
+    const errorCode = useSelector((state: RootState) => selectJobOptimizerErrorCode(state));
 
     const [currentStepIndex, setCurrentStepIndex] = useState(0);
     const [completedSteps, setCompletedSteps] = useState<number[]>([]);
@@ -221,6 +223,20 @@ export const OptimizationProgress: React.FC = () => {
         navigate('/resume-builder/job-optimizer/select-template');
     };
 
+    const handleChooseDifferentResume = () => {
+        dispatch(setError(null));
+        // Send the user back to the input screen where they can pick another
+        // resume from the list or upload a new file. This is the right action
+        // when we couldn't read text from the previously selected file.
+        navigate('/resume-builder/job-optimizer/input');
+    };
+
+    // Whether the failure was specifically caused by an unreadable upload
+    // (e.g. a scanned PDF without selectable text). In that case the only
+    // useful next step is choosing a different resume — "Try Again" with the
+    // same file would just fail again, so we surface a tailored CTA instead.
+    const isUnreadableResumeError = errorCode === 'RESUME_TEXT_UNREADABLE';
+
     // Determine error message type
     const getErrorMessage = (): string => {
         if (!error) return '';
@@ -367,23 +383,42 @@ export const OptimizationProgress: React.FC = () => {
                         </div>
 
                         <h2 className="mb-4 text-center text-3xl font-bold text-gray-900">
-                            Optimization Failed
+                            {isUnreadableResumeError ? "We couldn't read your resume" : 'Optimization Failed'}
                         </h2>
                         <p className="mb-8 text-center text-gray-600">{getErrorMessage()}</p>
 
                         <div className="mx-auto max-w-md space-y-3">
-                            <button
-                                onClick={handleRetry}
-                                className="w-full rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white hover:bg-[#059669] shadow-md hover:shadow-lg transition-all"
-                            >
-                                Try Again
-                            </button>
-                            <button
-                                onClick={handleBackToTemplateSelection}
-                                className="w-full rounded-lg border-2 border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
-                            >
-                                Back to Template Selection
-                            </button>
+                            {isUnreadableResumeError ? (
+                                <>
+                                    <button
+                                        onClick={handleChooseDifferentResume}
+                                        className="w-full rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white hover:bg-[#059669] shadow-md hover:shadow-lg transition-all"
+                                    >
+                                        Choose a different resume
+                                    </button>
+                                    <button
+                                        onClick={handleBackToTemplateSelection}
+                                        className="w-full rounded-lg border-2 border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
+                                    >
+                                        Back to Template Selection
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    <button
+                                        onClick={handleRetry}
+                                        className="w-full rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white hover:bg-[#059669] shadow-md hover:shadow-lg transition-all"
+                                    >
+                                        Try Again
+                                    </button>
+                                    <button
+                                        onClick={handleBackToTemplateSelection}
+                                        className="w-full rounded-lg border-2 border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
+                                    >
+                                        Back to Template Selection
+                                    </button>
+                                </>
+                            )}
                         </div>
                     </>
                 ) : (

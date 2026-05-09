@@ -27,7 +27,11 @@ import {
     selectSelectedFont,
     selectSectionOrder,
     selectHiddenSections,
+    selectUserAddedSections,
+    selectResumeLoadedAt,
     setSectionOrder,
+    setUserAddedSections,
+    syncTemplateHtml,
     type ResumeContent,
 } from '../../../store/slices/resume-builder/editorSlice';
 import {
@@ -275,6 +279,8 @@ export const ResumeEditor: React.FC = () => {
     const isSaveInProgress = useSelector((state: RootState) => selectIsSaving(state));
     const sectionOrder = useSelector((state: RootState) => selectSectionOrder(state));
     const hiddenSections = useSelector((state: RootState) => selectHiddenSections(state));
+    const userAddedSections = useSelector((state: RootState) => selectUserAddedSections(state));
+    const resumeLoadedAt = useSelector((state: RootState) => selectResumeLoadedAt(state));
     const hasOpenOverlay = showSaveVersionModal || showLoadExampleModal || showVersionHistoryPanel;
     const isActionBusy = Boolean(isPreparingDownload || isPreviewLoading || isSaveInProgress || isSavingCompletedManual || hasOpenOverlay);
     const isDownloadActionBusy = Boolean(isPreparingDownload || isPreviewLoading || isSavingCompletedManual || hasOpenOverlay);
@@ -297,8 +303,29 @@ export const ResumeEditor: React.FC = () => {
     // Refs to access latest values inside the unmount cleanup
     const triggerSaveRef = useRef(triggerSave);
     const hasUnsavedChangesRef = useRef(hasUnsavedChanges);
+    // Tracks the current sectionOrder without being a dependency of the template useEffect,
+    // preventing the effect from firing on every drag-reorder and overwriting user-added sections.
+    const sectionOrderRef = useRef(sectionOrder);
+    // Tracks only sections the user explicitly added via "Add optional sections" (not template-native).
+    const userAddedSectionsRef = useRef(userAddedSections);
+    // Tracks which resumeId's initial section order has already been processed by the template effect.
+    // Using resumeId as the key (not a boolean) makes React StrictMode safe:
+    // StrictMode doubles BOTH this reset effect AND the template effect, so the reset always
+    // happens before the template effect re-runs — maintaining correct "first load vs template switch"
+    // detection even in development mode.
+    const lastProcessedResumeIdRef = useRef<number | null>(null);
     useEffect(() => { triggerSaveRef.current = triggerSave; }, [triggerSave]);
     useEffect(() => { hasUnsavedChangesRef.current = hasUnsavedChanges; }, [hasUnsavedChanges]);
+    useEffect(() => { sectionOrderRef.current = sectionOrder; }, [sectionOrder]);
+    useEffect(() => { userAddedSectionsRef.current = userAddedSections; }, [userAddedSections]);
+    // Reset lastProcessedResumeIdRef whenever resumeId changes OR whenever a fresh
+    // loadResume fires (even for the same resumeId/templateId — e.g. user navigated
+    // away and back to the same resume). resumeLoadedAt is bumped by loadResume each
+    // time so this effect fires for every load, not just resume-id switches.
+    // Being a separate effect ensures it runs BEFORE the template effect in the same
+    // commit (React runs effects in definition order). In StrictMode, React doubles
+    // both effects together, so the reset always fires before the template effect. ✓
+    useEffect(() => { lastProcessedResumeIdRef.current = null; }, [resumeId, resumeLoadedAt]);
 
     // On navigation-away (component unmount), flush any pending debounced save so changes like
     // phone number are persisted to the server before leaving the editor.
@@ -569,6 +596,18 @@ export const ResumeEditor: React.FC = () => {
                 // Extract template ID safely from populated relation or direct property
                 const resolvedTemplateId = resume.template?.id || (resume as any).template_id || 1;
 
+                // Parse persisted section order from DB (JSON string → string[])
+                const savedSectionOrder = (() => {
+                    const raw = (r as any).section_order;
+                    if (!raw) return undefined;
+                    try {
+                        const parsed = JSON.parse(raw);
+                        return Array.isArray(parsed) && parsed.length > 0 ? (parsed as string[]) : undefined;
+                    } catch {
+                        return undefined;
+                    }
+                })();
+
                 // Load resume into Redux
                 dispatch(
                     loadResume({
@@ -577,6 +616,7 @@ export const ResumeEditor: React.FC = () => {
                         content: resumeContent,
                         fileName: resolvedResumeName,
                         font: r.font_name || undefined,
+                        savedSectionOrder,
                     })
                 );
 
@@ -643,18 +683,73 @@ export const ResumeEditor: React.FC = () => {
 
             if (template) {
                 setTemplateHtml(template.html_code);
+                dispatch(syncTemplateHtml(template.html_code));
                 // Derive section order from the actual template HTML — this is the most accurate
                 // source because it reflects only the sections this template actually supports.
                 // Prevents extra sections (projects, certifications, etc.) from appearing in
                 // templates that don't define those sections.
                 const fromHtml = extractSectionOrderFromTemplate(template.html_code);
                 if (fromHtml.length > 0) {
-                    dispatch(setSectionOrder(fromHtml));
+                    // Determine whether this is the initial section-order restore for this
+                    // specific resume, or a user-initiated template switch.
+                    //
+                    // We key on resumeId (not a simple boolean) so that React StrictMode's
+                    // double-invocation of effects is safe: StrictMode doubles BOTH the
+                    // lastProcessedResumeIdRef reset effect (defined earlier) AND this template
+                    // effect, so the reset always fires before this effect re-runs — making
+                    // both StrictMode invocations correctly behave as "initial load". ✓
+                    const isInitialLoad = lastProcessedResumeIdRef.current !== resumeId;
+                    if (isInitialLoad) {
+                        lastProcessedResumeIdRef.current = resumeId;
+                        const savedOrder = sectionOrderRef.current;
+                        if (savedOrder.length > 0) {
+                            // Sections in savedOrder that are also in the template (user's ordering)
+                            const savedTemplateNative = savedOrder.filter((s) => fromHtml.includes(s));
+                            // Template-native sections missing from savedOrder — lost by a
+                            // previous bug (e.g. auto-save fired with incomplete order).
+                            // Re-insert them at the end in template order so nothing is lost.
+                            const missingFromSaved = fromHtml.filter((s) => !savedOrder.includes(s));
+                            // Sections user explicitly added that aren't in the template.
+                            const userAdded = savedOrder.filter((s) => !fromHtml.includes(s));
+
+                            if (missingFromSaved.length > 0) {
+                                // Bug recovery: rebuild full order and save to DB so the
+                                // corruption is corrected on the next auto-save.
+                                const mergedOrder = [
+                                    ...savedTemplateNative,
+                                    ...missingFromSaved,
+                                    ...userAdded,
+                                ];
+                                dispatch(setSectionOrder(mergedOrder));
+                            }
+                            // Always restore userAddedSections so future template switches
+                            // preserve them. setUserAddedSections does NOT mark dirty.
+                            if (userAdded.length > 0) {
+                                dispatch(setUserAddedSections(userAdded));
+                            }
+                        } else {
+                            // Brand-new resume (no DB saved order) — derive from template HTML.
+                            dispatch(setSectionOrder(fromHtml));
+                        }
+                    } else {
+                        // User-initiated template switch — carry over ONLY sections the user
+                        // explicitly added via "Add optional sections". Sections that were
+                        // native to the PREVIOUS template are NOT carried over.
+                        const userAdded = userAddedSectionsRef.current.filter((s) => !fromHtml.includes(s));
+                        dispatch(setSectionOrder([...fromHtml, ...userAdded]));
+                    }
                 } else {
-                    // Fallback: use canonical order for template type if HTML parsing yields nothing
-                    const canonical = TEMPLATE_TYPE_CANONICAL_ORDERS[template.template_type];
-                    if (canonical && canonical.length > 0) {
-                        dispatch(setSectionOrder(canonical));
+                    // Fallback: HTML parsing yielded no sections.
+                    // Use canonical order only for a brand-new resume (no DB-saved order).
+                    const isInitialLoad = lastProcessedResumeIdRef.current !== resumeId;
+                    if (isInitialLoad) {
+                        lastProcessedResumeIdRef.current = resumeId;
+                        if (sectionOrderRef.current.length === 0) {
+                            const canonical = TEMPLATE_TYPE_CANONICAL_ORDERS[template.template_type];
+                            if (canonical && canonical.length > 0) {
+                                dispatch(setSectionOrder(canonical));
+                            }
+                        }
                     }
                 }
                 console.log('ResumeEditor - Template HTML set successfully');
@@ -667,7 +762,13 @@ export const ResumeEditor: React.FC = () => {
                 hasTemplates: templates.length > 0,
             });
         }
-    }, [templateId, templates]);
+    // resumeId is intentionally included so this effect re-runs when the user navigates
+    // to a different resume that uses the same template — preventing stale sectionOrder
+    // from the previous resume bleeding into the new one.
+    // resumeLoadedAt is included so the effect ALSO re-runs when the user navigates
+    // back to the *same* resume (same resumeId/templateId already in Redux) — preventing
+    // the empty-panel bug where loadResume resets sectionOrder=[] but the effect skips.
+    }, [templateId, templates, resumeId, resumeLoadedAt]);
 
     /**
      * Handle undo action.

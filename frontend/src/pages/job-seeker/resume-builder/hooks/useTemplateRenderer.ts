@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import DOMPurify from 'dompurify';
 import type { ResumeContent, Experience, Education, Project, Certification, Publication, StructuredSkill } from '../types';
 import { sampleResumesData, defaultSampleResumeData } from '../utils/sampleData';
+import { extractSectionOrderFromTemplate } from '../utils/templateParser';
 
 /**
  * Escapes HTML special characters to prevent XSS attacks.
@@ -786,25 +787,25 @@ const reorderSectionsInHtml = (html: string, sectionOrder: string[]): string => 
     }
 };
 
-const removeEmptySections = (html: string, hiddenSections: string[]): string => {
-    if (!hiddenSections || hiddenSections.length === 0) {
-        // Still remove truly empty sections even when nothing is hidden
-        return html.replace(
-            /<section[^>]*>([\s\S]*?)<\/section>/gi,
-            (fullMatch, innerContent) => {
-                const withoutHeading = innerContent
-                    .replace(/<h[23][^>]*>[\s\S]*?<\/h[23]>/gi, '')
-                    .replace(/<div[^>]*class="[^"]*summary[^"]*"[^>]*>\s*<\/div>/gi, '')
-                    .replace(/<div[^>]*class="[^"]*skills-container[^"]*"[^>]*>\s*<\/div>/gi, '')
-                    .replace(/<[^>]+>/g, '')
-                    .trim();
-                if (!withoutHeading) return '';
-                return fullMatch;
-            }
-        );
-    }
-
-    // Match all <section ...>...</section> blocks
+/**
+ * Strip <section> blocks that should not render in the preview.
+ *
+ * Gate order (matches backend shared-renderer.ts exactly):
+ *   1. Not in `allowedSections`  -> remove (orphan markup the user did not ask for)
+ *   2. Explicitly hidden          -> remove (user toggled it off)
+ *   3. Empty content              -> remove (nothing to render anyway)
+ *
+ * `allowedSections` is the user's effective section ordering, which is the
+ * union of template-native sections AND any custom sections the user added
+ * via the editor. We deliberately do NOT clamp against the template's
+ * original section set — that would silently drop user-added customs.
+ * If `allowedSections` is empty (unknown / not yet derived), gate 1 is skipped.
+ */
+const removeEmptySections = (
+    html: string,
+    hiddenSections: string[],
+    allowedSections: string[] = [],
+): string => {
     return html.replace(
         /<section\s*([^>]*)>([\s\S]*?)<\/section>/gi,
         (fullMatch, attrs, innerContent) => {
@@ -821,12 +822,20 @@ const removeEmptySections = (html: string, hiddenSections: string[]): string => 
                 }
             }
 
-            // If section is explicitly hidden, remove it entirely
-            if (sectionKey && hiddenSections.includes(sectionKey)) {
+            // Gate 1: If section is not in the user's effective section order,
+            // remove it. This drops orphan markup that snuck through earlier
+            // passes but the user has no intention of showing. Custom sections
+            // the user added are in allowedSections, so they survive this gate.
+            if (sectionKey && allowedSections.length > 0 && !allowedSections.includes(sectionKey)) {
                 return '';
             }
 
-            // Check if section has real content (beyond headings and whitespace)
+            // Gate 2: If section is explicitly hidden, remove it entirely.
+            if (sectionKey && hiddenSections && hiddenSections.includes(sectionKey)) {
+                return '';
+            }
+
+            // Gate 3: Check if section has real content (beyond headings and whitespace)
             const withoutHeading = innerContent
                 .replace(/<h[23][^>]*>[\s\S]*?<\/h[23]>/gi, '')
                 .replace(/<div[^>]*class="[^"]*summary[^"]*"[^>]*>\s*<\/div>/gi, '') // empty summary div
@@ -885,6 +894,22 @@ export const useTemplateRenderer = (
             return '';
         }
 
+        // Sections the template was originally designed for (parsed from
+        // data-section attrs / {{placeholder}} markers). Used as the fallback
+        // ordering when the user hasn't customised the section list yet.
+        const templateSections = extractSectionOrderFromTemplate(templateHtml);
+
+        // The user's effective section ordering. We deliberately do NOT clamp
+        // this against templateSections — the editor exposes a UI for adding
+        // sections that aren't in the template ("custom sections"), and those
+        // must survive into the rendered HTML. We only fall back to
+        // templateSections when sectionOrder hasn't been hydrated yet (e.g.
+        // first render before loadResume populates it). Matches the backend's
+        // effectiveSectionOrder rule in shared-renderer.renderForDownload().
+        const effectiveSectionOrder = (sectionOrder && sectionOrder.length > 0)
+            ? Array.from(new Set(sectionOrder))
+            : templateSections;
+
         let placeholderMap: Record<string, string>;
 
         // If no content is provided (e.g. Template Selection preview), use sample data
@@ -928,6 +953,12 @@ export const useTemplateRenderer = (
         //   1. Only inject if the section is in sectionOrder (user explicitly added it)
         //   2. Only inject if the section has non-empty content (user typed something)
         //   3. Inject at the correct position based on sectionOrder, not always at the end
+        // Builders for every section type the editor can manage — covers both
+        // the case where a section already lives in the template (its placeholder
+        // is replaced inline above) and the case where the user has added it as
+        // a custom section (we synthesise a <section> block below). Each builder
+        // returns '' when the underlying data is empty so empty customs never
+        // pollute the output.
         const customSectionDefs: Array<{
             key: string;
             placeholders: string[];
@@ -940,6 +971,33 @@ export const useTemplateRenderer = (
                     if (!content?.summary || content.summary.trim().length === 0) return '';
                     const inner = `<span class="resume-summary-text">${sanitizeUserInput(content.summary)}</span>`;
                     return `<section data-section="summary"><h2>Summary</h2><div class="summary">${inner}</div></section>`;
+                },
+            },
+            {
+                key: 'experiences',
+                placeholders: ['{{experiences}}'],
+                buildHtml: () => {
+                    if (!content?.experiences || content.experiences.length === 0) return '';
+                    const inner = renderExperiences(content.experiences);
+                    return inner ? `<section data-section="experiences"><h2>Work Experience</h2>${inner}</section>` : '';
+                },
+            },
+            {
+                key: 'educations',
+                placeholders: ['{{educations}}'],
+                buildHtml: () => {
+                    if (!content?.educations || content.educations.length === 0) return '';
+                    const inner = renderEducations(content.educations);
+                    return inner ? `<section data-section="educations"><h2>Education</h2>${inner}</section>` : '';
+                },
+            },
+            {
+                key: 'skills',
+                placeholders: ['{{skills}}'],
+                buildHtml: () => {
+                    if (!content?.skills || content.skills.length === 0) return '';
+                    const inner = renderSkills(content.skills);
+                    return inner ? `<section data-section="skills"><h2>Skills</h2>${inner}</section>` : '';
                 },
             },
             {
@@ -971,12 +1029,29 @@ export const useTemplateRenderer = (
             },
         ];
 
-        // Build the list of sections to inject: not in template + in sectionOrder + has content
+        // Build the list of sections to inject as <section> blocks. A section
+        // is eligible only when ALL of the following hold:
+        //   1. The template did NOT already render it (no {{placeholder}} and no
+        //      <section data-section="key"> in the raw template). This prevents
+        //      double-rendering when the template handles the section inline.
+        //   2. It is part of the user's effective section order (i.e. either a
+        //      template-native section the user kept, or a custom section the
+        //      user explicitly added via the editor's "Add optional sections").
+        //   3. The user has not hidden it (hide/unhide must work uniformly for
+        //      template-native and custom sections alike).
+        //   4. Its builder produces non-empty HTML (i.e. there is real content).
+        // The previous "supportedByTemplate" gate has been intentionally dropped:
+        // forbidding injection of sections not in templateSections defeated the
+        // entire "add custom section" feature exposed in EditorPanel.tsx.
+        // This mirrors the backend filter in shared-renderer.ts.
         const sectionsToInject = customSectionDefs
             .filter(def => {
-                const notInTemplate = def.placeholders.every(p => !templateHtml.includes(p));
-                const inOrder = sectionOrder.includes(def.key);
-                return notInTemplate && inOrder;
+                const hasPlaceholder = def.placeholders.some(p => templateHtml.includes(p));
+                const hasDataSection = templateHtml.includes(`data-section="${def.key}"`);
+                const notAlreadyInTemplate = !hasPlaceholder && !hasDataSection;
+                const inOrder = effectiveSectionOrder.includes(def.key);
+                const notHidden = !hiddenSections.includes(def.key);
+                return notAlreadyInTemplate && inOrder && notHidden;
             })
             .map(def => ({ key: def.key, html: def.buildHtml() }))
             .filter(s => s.html.length > 0);
@@ -990,12 +1065,12 @@ export const useTemplateRenderer = (
         };
 
         for (const { key, html } of sectionsToInject) {
-            const keyIndex = sectionOrder.indexOf(key);
+            const keyIndex = effectiveSectionOrder.indexOf(key);
 
             // Find the closest section before this one that exists in the rendered HTML
             let insertAfterKey: string | null = null;
             for (let i = keyIndex - 1; i >= 0; i--) {
-                const prevKey = sectionOrder[i];
+                const prevKey = effectiveSectionOrder[i];
                 if (rendered.includes(`data-section="${prevKey}"`)) {
                     insertAfterKey = prevKey;
                     break;
@@ -1063,12 +1138,16 @@ export const useTemplateRenderer = (
         rendered = rendered.replace(/>\s*[|•]\s*$/g, '>');
         rendered = rendered.replace(/(<span[^>]*>)\s*[|•]\s*(<\/span>)/gi, '$1$2');
 
-        // Remove empty sections and hidden sections from the preview
-        // This ensures no empty headings are visible
-        rendered = removeEmptySections(rendered, hiddenSections);
+        // Remove sections that are not part of the user's effective ordering,
+        // that are explicitly hidden, or that are empty. We pass
+        // effectiveSectionOrder (NOT templateSections) so user-added custom
+        // sections survive Gate 1 — they are in effectiveSectionOrder but not
+        // in templateSections. This aligns the preview exactly with what
+        // renderForDownload() produces for the PDF/DOCX.
+        rendered = removeEmptySections(rendered, hiddenSections, effectiveSectionOrder);
 
-        // Keep section order in preview aligned with draggable order in editor.
-        rendered = reorderSectionsInHtml(rendered, sectionOrder);
+        // Keep section order in preview aligned with the template-derived (clamped) order.
+        rendered = reorderSectionsInHtml(rendered, effectiveSectionOrder);
 
         // Inject preview styles
         const previewStyles = getPreviewStyles(selectedFont);

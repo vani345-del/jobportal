@@ -185,9 +185,16 @@ export class ResumeParserService {
         try {
             const data = await pdfParse(buffer);
             return data.text;
-        } catch (error) {
-            this.logger.error(`PDF parsing error: ${error.message}`);
-            throw new Error('Failed to parse PDF file');
+        } catch (error: any) {
+            // Preserve the original pdf-parse error message so the controller
+            // (and ops looking at logs) can tell whether the failure was a
+            // corrupted PDF, an encrypted PDF, an unsupported PDF version,
+            // or some other deterministic reason. Previously this was masked
+            // by a generic "Failed to parse PDF file" string which made
+            // diagnosing user-reported failures effectively impossible.
+            const reason = error?.message || 'unknown error';
+            this.logger.error(`PDF parsing error: ${reason}`, error?.stack);
+            throw new Error(`Failed to parse PDF file: ${reason}`);
         }
     }
 

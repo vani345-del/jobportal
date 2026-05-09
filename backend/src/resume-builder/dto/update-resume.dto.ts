@@ -325,4 +325,9 @@ export class UpdateResumeDto {
     @IsNumber()
     @IsOptional()
     template_id?: number;
+
+    @IsArray()
+    @IsString({ each: true })
+    @IsOptional()
+    section_order?: string[];
 }

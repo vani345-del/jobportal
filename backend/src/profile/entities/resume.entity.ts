@@ -119,6 +119,11 @@ export class Resume {
     @Column({ name: 'font_name', type: 'varchar', length: 100, nullable: true })
     font_name: string | null;
 
+    // User-customized section order stored as a JSON array string (e.g. '["experiences","educations","skills","projects"]').
+    // NULL means no user customization — the editor derives order from the template HTML.
+    @Column({ name: 'section_order', type: 'text', nullable: true })
+    section_order: string | null;
+
     // Full ATS analysis report stored as JSON string. Optional.
     @Column({ name: 'ats_report', type: 'text', nullable: true })
     ats_report: string | null;

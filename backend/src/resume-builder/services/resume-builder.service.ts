@@ -283,6 +283,11 @@ export class ResumeBuilderService {
         if (dto.template_id !== undefined) resume.template_id = dto.template_id;
         if (dto.file_name !== undefined) resume.file_name = dto.file_name;
         if (dto.font_name !== undefined) resume.font_name = dto.font_name || null;
+        if (dto.section_order !== undefined) {
+            (resume as any).section_order = dto.section_order.length > 0
+                ? JSON.stringify(dto.section_order)
+                : null;
+        }
 
         // Helper: only set when incoming value is a non-empty string (prevents accidental overwrites
         // with empty values from the client). If the client intentionally wants to clear a field,
