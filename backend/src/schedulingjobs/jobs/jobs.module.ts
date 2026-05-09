@@ -13,7 +13,7 @@ import { SchedulerModule } from '../scheduler/scheduler.module';
 import { CompanyModule } from '../../company/company.module';
 import { UsersModule } from '../../users/users.module';
 import { Industry } from '../../profile/entities/industry.entity';
-import { JobRole } from '../../profile/entities/job-role.entity';
+import { JobRole } from '../../master-data/entities/job-role.entity';
 import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
 import { EmailModule } from '../../email/email.module';
 

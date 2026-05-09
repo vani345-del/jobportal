@@ -3,7 +3,7 @@ import { MasterDataService } from './master-data.service';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Company } from '../entities/company.entity';
 import { Industry } from '../../../profile/entities/industry.entity';
-import { JobRole } from '../../../profile/entities/job-role.entity';
+import { JobRole } from '../../../master-data/entities/job-role.entity';
 
 describe('MasterDataService', () => {
     let service: MasterDataService;

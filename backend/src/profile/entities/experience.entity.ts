@@ -11,7 +11,7 @@ import {
 } from 'typeorm';
 import { Resume } from './resume.entity';
 import { Skill } from './skill.entity';
-import { JobRole } from './job-role.entity';
+import { JobRole } from '../../master-data/entities/job-role.entity';
 
 @Entity({ name: 'experiences', schema: 'cp' })
 export class Experience {

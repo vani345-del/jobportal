@@ -36,6 +36,7 @@ import { UpdateVersionDto } from '../dto/update-version.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
+import { ResumeTemplate } from '../entities/resume-template.entity';
 import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 
 function normalizePreviewText(value?: string | null, maxLength = 280): string {
@@ -110,6 +111,8 @@ export class ResumeBuilderController {
         private readonly notificationService: NotificationService,
         @InjectRepository(AgentAssignment)
         private readonly assignmentRepo: Repository<AgentAssignment>,
+        @InjectRepository(ResumeTemplate)
+        private readonly templateRepository: Repository<ResumeTemplate>,
     ) { }
 
     /**
@@ -544,12 +547,24 @@ export class ResumeBuilderController {
 
             const resume = await this.resumeBuilderService.switchTemplate(delegation.userId, id, dto.template_id);
 
+            // Fetch the new template HTML to return to frontend
+            const newTemplate = await this.templateRepository.findOne({
+                where: { id: dto.template_id, templateTypeId: 1 },
+                select: ['id', 'templateName', 'htmlCode'],
+            });
+
+            if (!newTemplate) {
+                throw new NotFoundException('Template not found');
+            }
+
             return {
                 success: true,
                 message: 'Template switched successfully',
                 data: {
                     id: resume.id,
                     template_id: dto.template_id,
+                    template_html: newTemplate.htmlCode,
+                    template_name: newTemplate.templateName,
                     updated_at: resume.updated_on,
                 },
             };

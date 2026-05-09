@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Like } from 'typeorm';
-import { JobRole } from '../entities/job-role.entity';
+import { JobRole } from '../../master-data/entities/job-role.entity';
 
 @Injectable()
 export class JobRoleService {

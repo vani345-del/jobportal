@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Company } from '../entities/company.entity';
 import { Industry } from '../../../profile/entities/industry.entity';
-import { JobRole } from '../../../profile/entities/job-role.entity';
+import { JobRole } from '../../../master-data/entities/job-role.entity';
 
 @Injectable()
 export class MasterDataService {

@@ -20,7 +20,7 @@ import { Publication } from '../profile/entities/publication.entity';
 import { ProfileSkill } from '../profile/entities/profile-skill.entity';
 import { Skill } from '../profile/entities/skill.entity';
 import { User } from '../users/entities/user.entity';
-import { JobRole } from '../profile/entities/job-role.entity';
+import { JobRole } from '../master-data/entities/job-role.entity';
 import { FieldOfStudy } from '../profile/entities/field-of-study.entity';
 import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
 

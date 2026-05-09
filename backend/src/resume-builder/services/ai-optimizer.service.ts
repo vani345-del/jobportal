@@ -260,6 +260,7 @@ export class AIOptimizerService {
             }, 0, true);
         }
         this.logger.log(`Successfully optimized resume content for user ${userId}`);
+        this.logger.log(`Optimized content about field: "${optimizedContent.about?.substring(0, 100) || '(empty)'}"`);
 
         // Step 4: Create new resume with optimized content
         // Validates: Requirements 9.2, 9.4
@@ -453,6 +454,8 @@ SECTION ORDER RULES:
 4. The order in your JSON response MUST match the template order
 
 If the template does NOT include a section (e.g., no "summary" section), you MUST NOT include that section in your response, even if the candidate has content for it. Return empty arrays/strings for unsupported sections.
+
+CRITICAL EXCEPTION - SUMMARY SECTION: You MUST ALWAYS generate summary content in the "about" field when job role and job description are provided, regardless of whether the template contains a summary section. The summary will be stored in the database and rendered only if the template supports it. If the user later switches to a template with a summary section, the stored summary will be displayed. For all OTHER sections (experiences, educations, skills, projects, certifications, publications), follow the rule above - only include content for sections supported by the template.
 
 Your output must be professional, ATS-friendly, and truthful to the candidate's actual experience.
 
@@ -875,7 +878,7 @@ Template supports: ${payload.templateSections.join(', ')}
 
 {
   "headline": "string â€“ Use the TARGET JOB TITLE provided in the user prompt. MUST be 2-5 words maximum. NO pipes, commas, slashes. DO NOT use the candidate's current title.",
-  "about": "string â€“ ${payload.templateSections.includes('summary') ? '3-4 sentence professional summary. The FIRST SENTENCE must explicitly name the target job title (e.g., \'Experienced [Target Job Title] with...\')' : 'LEAVE EMPTY - template does not support summary section'}",
+  "about": "string � REQUIRED: 3-4 sentence professional summary. The FIRST SENTENCE must explicitly name the target job title (e.g., 'Experienced [Target Job Title] with...'). This field MUST ALWAYS be populated when job role and description are provided, regardless of template structure.",
   "personal_info": {
     "first_name": "string",
     "last_name": "string",
@@ -998,6 +1001,9 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             let optimizedContent: OptimizedContent;
             try {
                 optimizedContent = JSON.parse(responseText);
+                // CRITICAL DEBUG: Log the about field to verify AI is generating it
+                this.logger.log(`AI Response - about field: "${optimizedContent.about?.substring(0, 100) || '(empty)'}"`);
+                this.logger.log(`AI Response - headline field: "${optimizedContent.headline || '(empty)'}"`);
             } catch {
                 this.logger.error(`Failed to parse AI JSON response: ${responseText.substring(0, 200)}`);
                 throw new Error('AI returned invalid JSON');
@@ -1235,7 +1241,11 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
 
         // Clean buzzwords from professional summary
         if (content.about) {
+            this.logger.log(`[SANITIZE DEBUG] About field BEFORE cleanBuzzwords: "${content.about.substring(0, 150)}"`);
             content.about = cleanBuzzwords(content.about);
+            this.logger.log(`[SANITIZE DEBUG] About field AFTER cleanBuzzwords: "${content.about.substring(0, 150)}"`);
+        } else {
+            this.logger.log(`[SANITIZE DEBUG] About field is empty/null/undefined at start of sanitization`);
         }
 
         // Experiences
@@ -1302,10 +1312,9 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
                 .filter((pub: any) => (pub.title || '').trim());
         }
 
-        // Summary / about
-        if (!hasSection('summary')) {
-            content.about = '';
-        }
+        // CRITICAL: Do NOT clear the about field based on template support
+        // The about field should ALWAYS be preserved when AI generates it
+        // It will be rendered only if the template supports it, but must be stored in DB
 
         this.logger.log(`Sanitized content: ${content.experiences.length} exp, ${content.educations.length} edu, ${content.skills.length} skills, ${content.projects.length} proj, ${content.certifications.length} certs, ${content.publications.length} pubs`);
 
@@ -1358,6 +1367,10 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
         // Step 1: Create the base resume record with is_manual=false
         // We use the repository directly to set is_manual=false
         // since the ResumeBuilderService.createResume sets is_manual=true by default
+
+        // CRITICAL DEBUG: Log the about field before saving
+        this.logger.log(`Creating resume with about field: "${optimizedContent.about?.substring(0, 100) || '(empty)'}"`);
+
         const resume = this.resumeRepository.create({
             user_id: userId,
             headline: optimizedContent.headline || '',

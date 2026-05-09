@@ -18,7 +18,7 @@ import { ProfileSkill } from './entities/profile-skill.entity';
 import { Industry } from './entities/industry.entity';
 import { Degree } from './entities/degree.entity';
 import { FieldOfStudy } from './entities/field-of-study.entity';
-import { JobRole } from './entities/job-role.entity';
+import { JobRole } from '../master-data/entities/job-role.entity';
 import { WorkAuthorizationType } from './entities/work-authorization-type.entity';
 import { UserWorkAuthorization } from './entities/user-work-authorization.entity';
 import { UserWorkAuthSummary } from './entities/user-work-auth-summary.entity';

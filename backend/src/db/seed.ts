@@ -1,19 +1,81 @@
 import { DataSource } from 'typeorm';
 import { config } from 'dotenv';
-import { Role } from '../users/entities/role.entity';
-import { User } from '../users/entities/user.entity';
-import { UserSubscription } from '../users/entities/user-subscription.entity';
-import { Subscription } from '../users/entities/subscription.entity';
-import { SubscriptionConfiguration } from '../users/entities/subscription-configuration.entity';
 
+// Import all entities from datasource to avoid metadata errors
+import { User } from '../users/entities/user.entity';
+import { Referral } from '../users/entities/referral.entity';
+import { Role } from '../users/entities/role.entity';
+import { Subscription } from '../users/entities/subscription.entity';
+import { UserSubscription } from '../users/entities/user-subscription.entity';
+import { PlanCreditTracking } from '../subscriptions/entities/plan-credit-tracking.entity';
 import { Resume } from '../profile/entities/resume.entity';
+import { AtsRun } from '../profile/entities/ats-run.entity';
+import { Education } from '../profile/entities/education.entity';
 import { Experience } from '../profile/entities/experience.entity';
 import { Project } from '../profile/entities/project.entity';
-
-import { seedCoverLetterTemplates } from './seed-cover-letter-templates';
-import { seedResumeTemplates } from './seed-resume-templates';
+import { Certification } from '../profile/entities/certification.entity';
+import { Publication } from '../profile/entities/publication.entity';
+import { Skill } from '../profile/entities/skill.entity';
+import { ProfileSkill } from '../profile/entities/profile-skill.entity';
+import { Degree } from '../profile/entities/degree.entity';
+import { FieldOfStudy } from '../profile/entities/field-of-study.entity';
+import { Industry } from '../profile/entities/industry.entity';
+import { JobRole } from '../master-data/entities/job-role.entity';
+import { WorkAuthorizationType } from '../profile/entities/work-authorization-type.entity';
+import { UserWorkAuthorization } from '../profile/entities/user-work-authorization.entity';
+import { UserWorkAuthSummary } from '../profile/entities/user-work-auth-summary.entity';
+import { UserTargetRole } from '../profile/entities/user-target-role.entity';
+import { UserTargetCompany } from '../profile/entities/user-target-company.entity';
+import { Company } from '../schedulingjobs/jobs/entities/company.entity';
+import { RawJob } from '../schedulingjobs/jobs/entities/raw-job.entity';
+import { CompanyReview } from '../schedulingjobs/jobs/entities/company-review.entity';
+import { CompanySalary } from '../company/entities/company-salary.entity';
+import { BenefitsSubmission } from '../company/entities/benefits-submission.entity';
 import { ResumeTemplate } from '../resume-builder/entities/resume-template.entity';
+import { CoverLetter } from '../cover-letters/entities/cover-letter.entity';
 import { CoverLetterTemplate } from '../cover-letters/entities/cover-letter-template.entity';
+import { Job } from '../my-jobs/entities/job.entity';
+import { Post } from '../resources/entities/post.entity';
+import { PostTerm } from '../resources/entities/post-term.entity';
+import { Term } from '../resources/entities/term.entity';
+import { Taxonomy } from '../resources/entities/taxonomy.entity';
+import { Like } from '../resources/entities/like.entity';
+import { Comment } from '../resources/entities/comment.entity';
+import { Follower } from '../resources/entities/follower.entity';
+import { ListPost } from '../resources/entities/list-post.entity';
+import { ListItem } from '../resources/entities/list-item.entity';
+import { JobMatchResult } from '../job-match/entities/job-match-result.entity';
+import { ReportJob } from '../report-job/entities/report-job.entity';
+import { ConfigKey } from '../config/entities/config-key.entity';
+import { Transaction } from '../billing/entities/transaction.entity';
+import { ConsultantApplication } from '../users/entities/consultant-application.entity';
+import { ProfileRequest } from '../users/entities/profile-request.entity';
+import { ServiceCategory } from '../consultation/entities/service-category.entity';
+import { ConsultationService as MasterConsultationService } from '../consultation/entities/consultation-service.entity';
+import { ConsultantProfile } from '../consultation/entities/consultant-profile.entity';
+import { ConsultantService } from '../consultation/entities/consultant-service.entity';
+import { ConsultantAvailability } from '../consultation/entities/consultant-availability.entity';
+import { UserConsultation } from '../consultation/entities/user-consultation.entity';
+import { ConsultationFeedback } from '../consultation/entities/consultation-feedback.entity';
+import { RefundRequest } from '../consultation/entities/refund-request.entity';
+import { WithdrawalRequest } from '../consultation/entities/withdrawal-request.entity';
+import { Notification } from '../notifications/entities/notification.entity';
+import { UserNotificationPreferences } from '../users/entities/user-notification-preferences.entity';
+import { SelfMarketingRequest } from '../self-marketing/entities/self-marketing-request.entity';
+import { AgentProfile } from '../self-marketing/entities/agent-profile.entity';
+import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
+import { ReferralRequest } from '../referrals/entities/referral-request.entity';
+import { Campaign, CampaignRecipient, CampaignFailedDelivery, CampaignAuditLog } from '../campaigns/entities';
+import { CareerJob } from '../careers/entities/career-job.entity';
+import { JobApplication } from '../careers/entities/job-application.entity';
+
+// Master Data entities (md schema)
+import { Degree as MasterDegree } from '../master-data/entities/degree.entity';
+import { FieldOfStudy as MasterFieldOfStudy } from '../master-data/entities/field-of-study.entity';
+import { Industry as MasterIndustry } from '../master-data/entities/industry.entity';
+import { JobRole as MasterJobRole } from '../master-data/entities/job-role.entity';
+import { Skill as MasterSkill } from '../master-data/entities/skill.entity';
+import { Country as MasterCountry } from '../master-data/entities/country.entity';
 
 config();
 
@@ -24,17 +86,82 @@ const AppDataSource = new DataSource({
   synchronize: false,
   logging: true,
   entities: [
-    Role,
     User,
-    UserSubscription,
+    Role,
     Subscription,
+    UserSubscription,
+    PlanCreditTracking,
     Resume,
+    AtsRun,
+    Education,
     Experience,
     Project,
-    Subscription,
-    SubscriptionConfiguration,
+    Certification,
+    Publication,
+    Skill,
+    ProfileSkill,
+    Degree,
+    Referral,
+    FieldOfStudy,
+    Industry,
+    JobRole,
+    WorkAuthorizationType,
+    UserWorkAuthorization,
+    UserWorkAuthSummary,
+    UserTargetRole,
+    UserTargetCompany,
+    Company,
+    RawJob,
+    CompanyReview,
+    CompanySalary,
+    BenefitsSubmission,
     ResumeTemplate,
+    CoverLetter,
     CoverLetterTemplate,
+    Job,
+    Post,
+    PostTerm,
+    Term,
+    Taxonomy,
+    Like,
+    Comment,
+    Follower,
+    ListPost,
+    ListItem,
+    JobMatchResult,
+    ReportJob,
+    ConfigKey,
+    Transaction,
+    ConsultantApplication,
+    ProfileRequest,
+    ServiceCategory,
+    MasterConsultationService,
+    ConsultantProfile,
+    ConsultantService,
+    ConsultantAvailability,
+    UserConsultation,
+    ConsultationFeedback,
+    RefundRequest,
+    WithdrawalRequest,
+    Notification,
+    UserNotificationPreferences,
+    SelfMarketingRequest,
+    AgentProfile,
+    AgentAssignment,
+    ReferralRequest,
+    Campaign,
+    CampaignRecipient,
+    CampaignFailedDelivery,
+    CampaignAuditLog,
+    CareerJob,
+    JobApplication,
+    // Master Data entities (md schema)
+    MasterDegree,
+    MasterFieldOfStudy,
+    MasterIndustry,
+    MasterJobRole,
+    MasterSkill,
+    MasterCountry,
   ],
   ssl: { rejectUnauthorized: false },
 });
@@ -110,7 +237,7 @@ async function seed() {
       trial_duration_days: 0,
       features: [
         'Basic Resume Builder',
-        '3 Job Applications/month', 
+        '3 Job Applications/month',
         'ATS Score Check (1/week)',
         'Community Support'
       ],
@@ -124,7 +251,7 @@ async function seed() {
       features: [
         'Advanced Resume Builder',
         'Unlimited Job Applications',
-        'Unlimited ATS Checks', 
+        'Unlimited ATS Checks',
         'Cover Letter Generator',
         'Priority Support',
         'Interview Prep Tools'
@@ -139,7 +266,7 @@ async function seed() {
       features: [
         'Everything in Basic',
         '1-on-1 Consultation (2/month)',
-        'Attorney Consultation', 
+        'Attorney Consultation',
         'Salary Negotiation Guide',
         'Referral Network Access',
         'Tax Filing Assistance',
@@ -163,104 +290,7 @@ async function seed() {
     }
   }
 
-  // Seed Subscription Configurations
-  console.log('\n⚙️  Seeding Subscription Configurations...');
-  const configurationRepo = AppDataSource.getRepository(SubscriptionConfiguration);
-
-  const configurations = [
-    {
-      subscription: { name: 'free' },
-      max_resumes_per_day: 0,
-      max_resumes_per_week: 0,
-      max_resumes_per_month: 1,
-      max_cover_letters_per_day: 0,
-      max_cover_letters_per_week: 0,
-      max_cover_letters_per_month: 1,
-      max_ats_runs_per_day: 0,
-      max_ats_runs_per_week: 0,
-      max_ats_runs_per_month: 3,
-      max_job_matches_per_day: 0,
-      max_job_matches_per_week: 0,
-      max_job_matches_per_month: 5,
-      max_job_applies_per_day: 0,
-      max_job_applies_per_week: 0,
-      max_job_applies_per_month: 10,
-    },
-    {
-      subscription: { name: 'basic' },
-      max_resumes_per_day: 0,
-      max_resumes_per_week: 0,
-      max_resumes_per_month: 3,
-      max_cover_letters_per_day: 0,
-      max_cover_letters_per_week: 0,
-      max_cover_letters_per_month: 10,
-      max_ats_runs_per_day: 0,
-      max_ats_runs_per_week: 0,
-      max_ats_runs_per_month: 20,
-      max_job_matches_per_day: 0,
-      max_job_matches_per_week: 0,
-      max_job_matches_per_month: 50,
-      max_job_applies_per_day: 0,
-      max_job_applies_per_week: 0,
-      max_job_applies_per_month: 50,
-    },
-    {
-      subscription: { name: 'premium' },
-      max_resumes_per_day: 0,
-      max_resumes_per_week: 0,
-      max_resumes_per_month: 999,
-      max_cover_letters_per_day: 0,
-      max_cover_letters_per_week: 0,
-      max_cover_letters_per_month: 999,
-      max_ats_runs_per_day: 0,
-      max_ats_runs_per_week: 0,
-      max_ats_runs_per_month: 999,
-      max_job_matches_per_day: 0,
-      max_job_matches_per_week: 0,
-      max_job_matches_per_month: 999,
-      max_job_applies_per_day: 0,
-      max_job_applies_per_week: 0,
-      max_job_applies_per_month: 999,
-    },
-  ];
-
-  for (const configData of configurations) {
-    const subscription = await subscriptionRepo.findOne({
-      where: { name: (configData.subscription as any).name },
-    });
-
-    if (subscription) {
-      const existingConfig = await configurationRepo.findOne({
-        where: { subscription_id: subscription.id },
-      });
-
-      if (!existingConfig) {
-        const config = configurationRepo.create({
-          ...configData,
-          subscription,
-          subscription_id: subscription.id,
-        });
-        await configurationRepo.save(config);
-        console.log(
-          `  ✅ Created configuration for: ${subscription.name}`,
-        );
-      } else {
-        console.log(
-          `  ⏭️  Configuration already exists for: ${subscription.name}`,
-        );
-      }
-    }
-  }
-
   console.log('\n🎉 Seeding completed successfully!');
-
-  // Seed Cover Letter Templates
-  console.log('\n📝 Seeding Cover Letter Templates...');
-  await seedCoverLetterTemplates(AppDataSource);
-
-  // Seed Resume Templates
-  console.log('\n📄 Seeding Resume Templates...');
-  await seedResumeTemplates(AppDataSource);
 
   await AppDataSource.destroy();
 }

@@ -18,7 +18,7 @@ import { Certification } from '../../profile/entities/certification.entity';
 import { Publication } from '../../profile/entities/publication.entity';
 import { ProfileSkill } from '../../profile/entities/profile-skill.entity';
 import { Skill } from '../../profile/entities/skill.entity';
-import { JobRole } from '../../profile/entities/job-role.entity';
+import { JobRole } from '../../master-data/entities/job-role.entity';
 import { FieldOfStudy } from '../../profile/entities/field-of-study.entity';
 import { ResumeTemplate } from '../entities/resume-template.entity';
 import { CreateResumeDto } from '../dto/create-resume.dto';
@@ -246,7 +246,7 @@ export class ResumeBuilderService {
         // Send email notification when resume is completed (downloaded)
         if (status === 'completed' && previousStatus !== 'completed') {
             this.logger.log(`Resume ${resumeId} completed for user ${userId}, sending email notification`);
-            
+
             await this.emailNotificationService.sendToUserByTag({
                 userId,
                 customTag: EmailCustomTags.STUDENT_RESUME_GENERATED,
@@ -360,7 +360,7 @@ export class ResumeBuilderService {
         const updatedResume = await this.getResumeById(userId, resumeId);
 
         // Calculate and update completeness percentage
-        const completenessPercent = this.completenessService.calculateFromResume(updatedResume);
+        const completenessPercent = await this.completenessService.calculateFromResume(updatedResume);
         updatedResume.completeness_percent = completenessPercent;
         await this.resumeRepo.save(updatedResume);
 

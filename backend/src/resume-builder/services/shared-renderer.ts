@@ -439,25 +439,34 @@ export const buildPlaceholderMap = (content: ResumeContent): Record<string, stri
 export function extractTemplateSectionOrder(html: string): string[] {
     if (!html) return [];
 
+    console.log(`[extractTemplateSectionOrder] Analyzing template HTML (length: ${html.length})`);
+
     const KNOWN = ['summary', 'educations', 'skills', 'experiences', 'projects', 'certifications', 'publications'];
-    const positions: Array<{ name: string; pos: number }> = [];
+    const positions: Array<{ name: string; pos: number; type: string }> = [];
 
     for (const name of KNOWN) {
         // Look for data-section attribute first (most reliable)
         const attrIdx = html.indexOf(`data-section="${name}"`);
         if (attrIdx !== -1) {
-            positions.push({ name, pos: attrIdx });
+            console.log(`[extractTemplateSectionOrder] Found data-section="${name}" at position ${attrIdx}`);
+            positions.push({ name, pos: attrIdx, type: 'data-section' });
             continue;
         }
         // Fall back to {{placeholder}} position
         const phIdx = html.indexOf(`{{${name}}}`);
         if (phIdx !== -1) {
-            positions.push({ name, pos: phIdx });
+            console.log(`[extractTemplateSectionOrder] Found {{${name}}} at position ${phIdx}`);
+            positions.push({ name, pos: phIdx, type: 'placeholder' });
         }
     }
 
     positions.sort((a, b) => a.pos - b.pos);
-    return positions.map(p => p.name);
+    const sectionNames = positions.map(p => p.name);
+
+    console.log(`[extractTemplateSectionOrder] Detected sections: ${sectionNames.join(', ')}`);
+    console.log(`[extractTemplateSectionOrder] Detection details: ${positions.map(p => `${p.name}(${p.type})`).join(', ')}`);
+
+    return sectionNames;
 }
 
 const HEADING_TO_SECTION_KEY: Record<string, string> = {
@@ -488,67 +497,95 @@ const inferSectionKey = (sectionEl: Element): string | null => {
 };
 
 export const reorderSectionsInHtml = (html: string, sectionOrder: string[]): string => {
-    if (!sectionOrder || sectionOrder.length === 0) return html;
+    console.log(`[reorderSectionsInHtml] Called with sectionOrder: ${sectionOrder.join(', ')}`);
+
+    if (!sectionOrder || sectionOrder.length === 0) {
+        console.log(`[reorderSectionsInHtml] No section order provided, returning original HTML`);
+        return html;
+    }
 
     try {
         const dom = new JSDOM(html);
         const doc = dom.window.document;
         const sections = Array.from(doc.querySelectorAll('section'));
-        if (sections.length < 2) return html;
+        console.log(`[reorderSectionsInHtml] Found ${sections.length} section elements`);
+
+        if (sections.length < 2) {
+            console.log(`[reorderSectionsInHtml] Less than 2 sections, no reordering needed`);
+            return html;
+        }
 
         const keyedSections = sections
-            .map((el) => ({ el, key: inferSectionKey(el) }))
+            .map((el) => {
+                const key = inferSectionKey(el);
+                console.log(`[reorderSectionsInHtml] Section detected: key="${key}"`);
+                return { el, key };
+            })
             .filter((item): item is { el: typeof item.el; key: string } => item.key !== null);
 
-        if (keyedSections.length < 2) return html;
+        console.log(`[reorderSectionsInHtml] Keyed sections: ${keyedSections.map(s => s.key).join(', ')}`);
+
+        if (keyedSections.length < 2) {
+            console.log(`[reorderSectionsInHtml] Less than 2 keyed sections, no reordering needed`);
+            return html;
+        }
 
         const parentSet = new Set(keyedSections.map((item) => item.el.parentElement));
         if (parentSet.size !== 1) {
+            console.log(`[reorderSectionsInHtml] Sections have different parents, cannot reorder`);
             return html;
         }
 
         const parent = keyedSections[0].el.parentElement;
-        if (!parent) return html;
+        if (!parent) {
+            console.log(`[reorderSectionsInHtml] No parent element found`);
+            return html;
+        }
 
         const orderedSections = sectionOrder
-            .map((key) => keyedSections.find((item) => item.key === key)?.el)
+            .map((key) => {
+                const found = keyedSections.find((item) => item.key === key);
+                if (found) {
+                    console.log(`[reorderSectionsInHtml] Ordering section: ${key}`);
+                }
+                return found?.el;
+            })
             .filter(Boolean) as Element[];
 
-        if (orderedSections.length < 2) return html;
+        console.log(`[reorderSectionsInHtml] Ordered ${orderedSections.length} sections`);
+
+        if (orderedSections.length < 2) {
+            console.log(`[reorderSectionsInHtml] Less than 2 ordered sections, no reordering needed`);
+            return html;
+        }
 
         const leftoverSections = keyedSections
             .filter((item) => !sectionOrder.includes(item.key))
             .map((item) => item.el);
 
+        console.log(`[reorderSectionsInHtml] Leftover sections: ${leftoverSections.length}`);
+
         [...orderedSections, ...leftoverSections].forEach((el) => parent.appendChild(el));
+
+        console.log(`[reorderSectionsInHtml] Reordering complete`);
 
         const hasHtmlTag = /<html[\s>]/i.test(html);
         return hasHtmlTag ? doc.documentElement.outerHTML : doc.body.innerHTML;
-    } catch {
+    } catch (error) {
+        console.log(`[reorderSectionsInHtml] Error during reordering: ${error.message}`);
         return html;
     }
 };
 
 // ─── Empty Section Removal (matching frontend exactly) ──────────────────────
 
-export const removeEmptySections = (html: string, hiddenSections: string[]): string => {
-    if (!hiddenSections || hiddenSections.length === 0) {
-        return html.replace(
-            /<section[^>]*>([\s\S]*?)<\/section>/gi,
-            (fullMatch, innerContent) => {
-                const withoutHeading = innerContent
-                    .replace(/<h[23][^>]*>[\s\S]*?<\/h[23]>/gi, '')
-                    .replace(/<div[^>]*class="[^"]*summary[^"]*"[^>]*>\s*<\/div>/gi, '')
-                    .replace(/<div[^>]*class="[^"]*skills-container[^"]*"[^>]*>\s*<\/div>/gi, '')
-                    .replace(/<[^>]+>/g, '')
-                    .trim();
-                if (!withoutHeading) return '';
-                return fullMatch;
-            }
-        );
-    }
+export const removeEmptySections = (html: string, hiddenSections: string[], templateSections: string[] = []): string => {
+    console.log(`[removeEmptySections] Called with templateSections: ${templateSections.join(', ')}, hiddenSections: ${hiddenSections.join(', ')}`);
 
-    return html.replace(
+    let sectionsRemoved = 0;
+    let sectionsKept = 0;
+
+    const result = html.replace(
         /<section\s*([^>]*)>([\s\S]*?)<\/section>/gi,
         (fullMatch, attrs, innerContent) => {
             // 1. Try data-section attribute first
@@ -561,11 +598,24 @@ export const removeEmptySections = (html: string, hiddenSections: string[]): str
                 if (headingMatch) {
                     const headingText = headingMatch[1].replace(/<[^>]+>/g, '').trim().toLowerCase();
                     sectionKey = HEADING_TO_SECTION_KEY[headingText] || null;
+                    console.log(`[removeEmptySections] Inferred section key from heading "${headingText}": ${sectionKey}`);
                 }
             }
 
+            console.log(`[removeEmptySections] Processing section: key="${sectionKey}", hasDataSection=${!!dataSectionMatch}, templateSections.includes=${templateSections.includes(sectionKey || '')}`);
+
+            // CRITICAL FIX: If section is not supported by template, remove it entirely
+            // This ensures downloads only render template-supported sections
+            if (sectionKey && templateSections.length > 0 && !templateSections.includes(sectionKey)) {
+                console.log(`[removeEmptySections] REMOVING section "${sectionKey}" - not in template sections`);
+                sectionsRemoved++;
+                return '';
+            }
+
             // If section is explicitly hidden, remove it entirely
-            if (sectionKey && hiddenSections.includes(sectionKey)) {
+            if (sectionKey && hiddenSections && hiddenSections.includes(sectionKey)) {
+                console.log(`[removeEmptySections] REMOVING section "${sectionKey}" - explicitly hidden`);
+                sectionsRemoved++;
                 return '';
             }
 
@@ -578,12 +628,19 @@ export const removeEmptySections = (html: string, hiddenSections: string[]): str
                 .trim();
 
             if (!withoutHeading) {
+                console.log(`[removeEmptySections] REMOVING section "${sectionKey}" - empty content`);
+                sectionsRemoved++;
                 return '';
             }
 
+            console.log(`[removeEmptySections] KEEPING section "${sectionKey}"`);
+            sectionsKept++;
             return fullMatch;
         }
     );
+
+    console.log(`[removeEmptySections] Summary: ${sectionsKept} sections kept, ${sectionsRemoved} sections removed`);
+    return result;
 };
 
 // ─── Preview Styles (matching frontend exactly) ─────────────────────────────
@@ -977,11 +1034,19 @@ export function renderForDownload(
     // This is the single defensive gate that prevents non-template sections from appearing
     // regardless of what the frontend sends.
     const templateSections = extractTemplateSectionOrder(templateHtml);
+
+    // CRITICAL DEBUG: Log template sections detection
+    console.log(`[renderForDownload] Template sections detected: ${templateSections.join(', ')}`);
+    console.log(`[renderForDownload] Incoming sectionOrder: ${sectionOrder.join(', ')}`);
+    console.log(`[renderForDownload] hiddenSections: ${hiddenSections.join(', ')}`);
+
     const effectiveSectionOrder = templateSections.length > 0
         ? (sectionOrder.length > 0
             ? sectionOrder.filter(key => templateSections.includes(key))
             : templateSections)
         : sectionOrder;
+
+    console.log(`[renderForDownload] Effective section order: ${effectiveSectionOrder.join(', ')}`);
 
     // 1. Build placeholder map from resume content (identical to frontend)
     const placeholderMap = buildPlaceholderMap(resumeData);
@@ -1000,53 +1065,69 @@ export function renderForDownload(
         placeholders: string[];
         buildHtml: () => string;
     }> = [
-        {
-            key: 'summary',
-            placeholders: ['{{summary}}'],
-            buildHtml: () => {
-                if (!resumeData.summary || resumeData.summary.trim().length === 0) return '';
-                const inner = `<span class="resume-summary-text">${sanitizeUserInput(resumeData.summary)}</span>`;
-                return `<section data-section="summary"><h2>Summary</h2><div class="summary">${inner}</div></section>`;
+            {
+                key: 'summary',
+                placeholders: ['{{summary}}'],
+                buildHtml: () => {
+                    if (!resumeData.summary || resumeData.summary.trim().length === 0) return '';
+                    const inner = `<span class="resume-summary-text">${sanitizeUserInput(resumeData.summary)}</span>`;
+                    return `<section data-section="summary"><h2>Summary</h2><div class="summary">${inner}</div></section>`;
+                },
             },
-        },
-        {
-            key: 'projects',
-            placeholders: ['{{projects}}', '{{project}}'],
-            buildHtml: () => {
-                if (!resumeData.projects || resumeData.projects.length === 0) return '';
-                const inner = renderProjects(resumeData.projects);
-                return inner ? `<section data-section="projects"><h2>Projects</h2>${inner}</section>` : '';
+            {
+                key: 'projects',
+                placeholders: ['{{projects}}', '{{project}}'],
+                buildHtml: () => {
+                    if (!resumeData.projects || resumeData.projects.length === 0) return '';
+                    const inner = renderProjects(resumeData.projects);
+                    return inner ? `<section data-section="projects"><h2>Projects</h2>${inner}</section>` : '';
+                },
             },
-        },
-        {
-            key: 'certifications',
-            placeholders: ['{{certifications}}'],
-            buildHtml: () => {
-                if (!resumeData.certifications || resumeData.certifications.length === 0) return '';
-                const inner = renderCertifications(resumeData.certifications);
-                return inner ? `<section data-section="certifications"><h2>Certifications</h2>${inner}</section>` : '';
+            {
+                key: 'certifications',
+                placeholders: ['{{certifications}}'],
+                buildHtml: () => {
+                    if (!resumeData.certifications || resumeData.certifications.length === 0) return '';
+                    const inner = renderCertifications(resumeData.certifications);
+                    return inner ? `<section data-section="certifications"><h2>Certifications</h2>${inner}</section>` : '';
+                },
             },
-        },
-        {
-            key: 'publications',
-            placeholders: ['{{publications}}'],
-            buildHtml: () => {
-                if (!resumeData.publications || resumeData.publications.length === 0) return '';
-                const inner = renderPublications(resumeData.publications);
-                return inner ? `<section data-section="publications"><h2>Publications</h2>${inner}</section>` : '';
+            {
+                key: 'publications',
+                placeholders: ['{{publications}}'],
+                buildHtml: () => {
+                    if (!resumeData.publications || resumeData.publications.length === 0) return '';
+                    const inner = renderPublications(resumeData.publications);
+                    return inner ? `<section data-section="publications"><h2>Publications</h2>${inner}</section>` : '';
+                },
             },
-        },
-    ];
+        ];
 
-    // Build the list of sections to inject: not in template + in effectiveSectionOrder + has content
+    // Build the list of sections to inject: not in template + in effectiveSectionOrder + has content + NOT hidden
+    // CRITICAL FIX: Only inject sections that are explicitly in the template's supported sections
+    // This prevents adding projects/certifications to templates that don't support them
     const sectionsToInject = customSectionDefs
         .filter(def => {
-            const notInTemplate = def.placeholders.every(p => !templateHtml.includes(p));
+            // Check if section exists in template by looking for BOTH placeholders AND data-section attributes
+            const hasPlaceholder = def.placeholders.some(p => templateHtml.includes(p));
+            const hasDataSection = templateHtml.includes(`data-section="${def.key}"`);
+            const notInTemplate = !hasPlaceholder && !hasDataSection;
+
             const inOrder = effectiveSectionOrder.includes(def.key);
-            return notInTemplate && inOrder;
+            const inTemplateSections = templateSections.includes(def.key);
+            const notHidden = !hiddenSections.includes(def.key);
+
+            console.log(`[renderForDownload] Section "${def.key}": hasPlaceholder=${hasPlaceholder}, hasDataSection=${hasDataSection}, notInTemplate=${notInTemplate}, inOrder=${inOrder}, inTemplateSections=${inTemplateSections}, notHidden=${notHidden}`);
+
+            const shouldInject = notInTemplate && inOrder && inTemplateSections && notHidden;
+            console.log(`[renderForDownload] Section "${def.key}" shouldInject=${shouldInject}`);
+
+            return shouldInject;
         })
         .map(def => ({ key: def.key, html: def.buildHtml() }))
         .filter(s => s.html.length > 0);
+
+    console.log(`[renderForDownload] Sections to inject: ${sectionsToInject.map(s => s.key).join(', ')}`);
 
     // Inject each section at the correct position based on sectionOrder
     const appendToBody = (html: string) => {
@@ -1115,7 +1196,11 @@ export function renderForDownload(
     rendered = rendered.replace(/(<span[^>]*>)\s*[|•]\s*(<\/span>)/gi, '$1$2');
 
     // 6. Remove empty sections and hidden sections
-    rendered = removeEmptySections(rendered, hiddenSections);
+    // CRITICAL FIX: Pass templateSections to ensure only template-supported sections are rendered
+    console.log(`[DOWNLOAD DEBUG] Before removeEmptySections - templateSections: ${templateSections.join(', ')}`);
+    rendered = removeEmptySections(rendered, hiddenSections, templateSections);
+    console.log(`[DOWNLOAD DEBUG] After removeEmptySections - sections removed`);
+
 
     // 7. Reorder sections based on effectiveSectionOrder (template-scoped)
     rendered = reorderSectionsInHtml(rendered, effectiveSectionOrder);
