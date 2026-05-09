@@ -808,3 +808,4 @@ Critical rules:
 
         return report;
     }
+}
