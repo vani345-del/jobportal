@@ -204,7 +204,18 @@ const editorSlice = createSlice({
             // section_order to DB, permanently correcting the corruption.
             const c = action.payload.content;
             const missingDataSections: string[] = [];
-            if (c.summary && c.summary.trim() && !state.sectionOrder.includes('summary')) {
+            const hasSavedSectionOrder = Boolean(
+                action.payload.savedSectionOrder && action.payload.savedSectionOrder.length > 0
+            );
+            const templateSections = action.payload.templateHtml
+                ? extractSectionOrderFromTemplate(action.payload.templateHtml)
+                : null;
+            const templateSupportsSummary = templateSections ? templateSections.includes('summary') : null;
+            const shouldRecoverSummary =
+                !hasSavedSectionOrder &&
+                (templateSupportsSummary === null || templateSupportsSummary);
+
+            if (shouldRecoverSummary && c.summary && c.summary.trim() && !state.sectionOrder.includes('summary')) {
                 missingDataSections.push('summary');
             }
             if (c.projects && c.projects.length > 0 && !state.sectionOrder.includes('projects')) {

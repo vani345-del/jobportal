@@ -888,30 +888,42 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         return totalHeight;
     }, []);
 
+    const runPaginationForDoc = useCallback((iframeDoc: Document) => {
+        const height = paginateIframeDocument(iframeDoc);
+        setIframeHeight(Math.max(height, A4_HEIGHT));
+    }, [paginateIframeDocument]);
+
+    const schedulePagination = useCallback((iframeDoc: Document) => {
+        runPaginationForDoc(iframeDoc);
+        window.setTimeout(() => runPaginationForDoc(iframeDoc), 250);
+
+        if (iframeDoc.fonts?.ready) {
+            iframeDoc.fonts.ready
+                .then(() => {
+                    runPaginationForDoc(iframeDoc);
+                })
+                .catch(() => {
+                    // Ignore font readiness failures and keep current pagination.
+                });
+        }
+    }, [runPaginationForDoc]);
+
     const handleIframeLoad = useCallback(() => {
         const iframeDoc = iframeRef.current?.contentDocument;
         if (!iframeDoc) {
             return;
         }
 
-        const runPagination = () => {
-            const height = paginateIframeDocument(iframeDoc);
-            setIframeHeight(Math.max(height, A4_HEIGHT));
-        };
+        schedulePagination(iframeDoc);
+    }, [schedulePagination]);
 
-        runPagination();
-        window.setTimeout(runPagination, 250);
-
-        if (iframeDoc.fonts?.ready) {
-            iframeDoc.fonts.ready
-                .then(() => {
-                    runPagination();
-                })
-                .catch(() => {
-                    // Ignore font readiness failures and keep current pagination.
-                });
-        }
-    }, [paginateIframeDocument]);
+    useEffect(() => {
+        if (!renderedHtml) return;
+        const iframeDoc = iframeRef.current?.contentDocument;
+        if (!iframeDoc || !iframeDoc.body) return;
+        if (iframeDoc.readyState !== 'complete') return;
+        schedulePagination(iframeDoc);
+    }, [renderedHtml, selectedFont, hiddenSections, sectionOrder, schedulePagination]);
 
     /**
      * Generate the complete HTML document for the iframe.
@@ -1008,19 +1020,22 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 }
                 .experience-header strong,
                 .education-header strong,
-                .project-header strong,
-                .certification-header strong,
-                .publication-header strong {
+                .project-header strong {
                     font-size: var(--cp-preview-item-heading-font-size) !important;
                     line-height: 1.3;
                     font-weight: 700;
                 }
-                .certification-item,
-                .certification-item * {
-                    font-weight: 400 !important;
+                .certification-header strong,
+                .publication-header strong {
+                    font-size: var(--cp-preview-item-heading-font-size) !important;
+                    line-height: 1.3;
+                    font-weight: 400;
                 }
-                .certification-header strong {
-                    font-weight: 700 !important;
+                .certification-item,
+                .certification-item *,
+                .publication-item,
+                .publication-item * {
+                    font-weight: 400 !important;
                 }
                 html, body {
                     margin: 0;

@@ -32,6 +32,7 @@ import {
     setSectionOrder,
     setUserAddedSections,
     syncTemplateHtml,
+    markDirty,
     type ResumeContent,
 } from '../../../store/slices/resume-builder/editorSlice';
 import {
@@ -223,6 +224,37 @@ const normalizeEducationFromApi = (edu: any) => {
         location: edu.location || '',
         description: cleanedDescription,
     };
+};
+
+const parseSectionOrderValue = (value: unknown): string[] | undefined => {
+    if (!value) return undefined;
+
+    if (Array.isArray(value)) {
+        const cleaned = value.filter((item) => typeof item === 'string' && item.trim().length > 0) as string[];
+        return cleaned.length > 0 ? cleaned : undefined;
+    }
+
+    if (typeof value === 'string') {
+        const trimmed = value.trim();
+        if (!trimmed) return undefined;
+        try {
+            const parsed = JSON.parse(trimmed);
+            if (Array.isArray(parsed)) {
+                const cleaned = parsed.filter((item) => typeof item === 'string' && item.trim().length > 0) as string[];
+                return cleaned.length > 0 ? cleaned : undefined;
+            }
+        } catch {
+            return undefined;
+        }
+    }
+
+    return undefined;
+};
+
+const areSectionOrdersEqual = (a?: string[], b?: string[]): boolean => {
+    if (!a || !b) return false;
+    if (a.length !== b.length) return false;
+    return a.every((value, index) => value === b[index]);
 };
 
 /**
@@ -597,16 +629,11 @@ export const ResumeEditor: React.FC = () => {
                 const resolvedTemplateId = resume.template?.id || (resume as any).template_id || 1;
 
                 // Parse persisted section order from DB (JSON string → string[])
-                const savedSectionOrder = (() => {
-                    const raw = (r as any).section_order;
-                    if (!raw) return undefined;
-                    try {
-                        const parsed = JSON.parse(raw);
-                        return Array.isArray(parsed) && parsed.length > 0 ? (parsed as string[]) : undefined;
-                    } catch {
-                        return undefined;
-                    }
-                })();
+                const navSectionOrder = parseSectionOrderValue((location.state as any)?.sectionOrder);
+                const dbSectionOrder = parseSectionOrderValue((r as any).section_order);
+                const savedSectionOrder = (navSectionOrder && navSectionOrder.length > 0)
+                    ? navSectionOrder
+                    : dbSectionOrder;
 
                 // Load resume into Redux
                 dispatch(
@@ -619,6 +646,10 @@ export const ResumeEditor: React.FC = () => {
                         savedSectionOrder,
                     })
                 );
+
+                if (navSectionOrder && navSectionOrder.length > 0 && !areSectionOrdersEqual(navSectionOrder, dbSectionOrder)) {
+                    dispatch(markDirty());
+                }
 
                 // Initialize edit history with loaded content
                 pushState(resumeContent);

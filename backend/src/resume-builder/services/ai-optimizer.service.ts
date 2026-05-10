@@ -311,6 +311,20 @@ export class AIOptimizerService {
         this.logger.log(`Successfully optimized resume content for user ${userId}`);
         this.logger.log(`Optimized content about field: "${optimizedContent.about?.substring(0, 100) || '(empty)'}"`);
 
+        // Step 3.5: Compute the merged section order the optimized resume must
+        // render with. This includes:
+        //   - every template-native section (in template order), and
+        //   - every user-owned section the template does NOT natively render
+        //     (e.g. user has Projects but the template has none) appended at
+        //     the end, EXCEPT summary which stays template-gated.
+        const effectiveSectionOrder = this.computeOptimizedSectionOrder(
+            templateSections,
+            userSections,
+        );
+        this.logger.log(
+            `Effective section order for optimized resume (template + user extras): ${effectiveSectionOrder.join(' → ')}`,
+        );
+
         // Step 4: Create new resume with optimized content
         // Validates: Requirements 9.2, 9.4
         const newResume = await this.createOptimizedResume(
@@ -321,7 +335,7 @@ export class AIOptimizerService {
             sourceResume,
             dto.job_title,
             actedByAgentId,
-            templateSections,
+            effectiveSectionOrder,
         );
 
         this.logger.log(`Successfully created optimized resume ${newResume.id} for user ${userId}`);
@@ -336,7 +350,12 @@ export class AIOptimizerService {
             }
         }
 
-        return { resume: newResume, reusedExisting: false, templateSections };
+        // Return the merged effective section order under the existing
+        // `templateSections` field name so the frontend (jobOptimizerSlice +
+        // JobOptimizerSuccess) keeps working unchanged. The name is preserved
+        // for backwards compatibility; semantics are now "the section order
+        // the optimized resume should render with".
+        return { resume: newResume, reusedExisting: false, templateSections: effectiveSectionOrder };
     }
 
     /**
@@ -409,6 +428,51 @@ export class AIOptimizerService {
         this.logger.log(`Successfully fetched and cached template HTML for template ${templateId}`);
 
         return template.htmlCode;
+    }
+
+    /**
+     * Compute the effective section order for a job-optimized resume.
+     *
+     * Rules (matches the product spec for the job-optimizer flow):
+     *   - Use the template's section ordering as the base.
+     *   - The `summary` section is template-gated: it is only included when the
+     *     selected template natively supports a summary placeholder. If the
+     *     template has no summary, the optimized output omits it (the user's
+     *     summary data is still stored in the resume and can be re-enabled
+     *     manually from the editor's "Add optional sections" panel).
+     *   - Every OTHER user-owned section (experiences, projects, certifications,
+     *     publications, etc.) that the template does not natively render is
+     *     APPENDED after the template's sections so the optimized output still
+     *     surfaces all of the candidate's content.
+     *   - Education and skills are conventional template-native sections; they
+     *     stay in the template-defined slot and are never duplicated.
+     *
+     * The returned list is what we both persist to `resume.section_order` and
+     * return to the frontend (the success page uses it as the download section
+     * order, so PDF/DOCX render every user-owned section in the right place).
+     */
+    private computeOptimizedSectionOrder(
+        templateSections: string[],
+        userSections: string[],
+    ): string[] {
+        const order: string[] = [];
+
+        // 1. Keep template-native sections in their declared order. Summary is
+        //    naturally template-gated because it is only present in this list
+        //    when the template HTML defines a summary placeholder/data-section.
+        for (const s of templateSections) {
+            if (!order.includes(s)) order.push(s);
+        }
+
+        // 2. Append user-owned sections the template did not declare, except
+        //    `summary` (always template-gated) and personal_info (handled
+        //    separately as the page header).
+        for (const s of userSections) {
+            if (s === 'summary') continue;
+            if (!order.includes(s)) order.push(s);
+        }
+
+        return order;
     }
 
     /**
@@ -1078,8 +1142,14 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             };
 
             // Use max_completion_tokens (supported by all current OpenAI models)
-            // Reasoning models (o1, o3, o4-mini, etc.) only support temperature=1 (default)
-            if (!this.model.match(/^o\d/i)) {
+            // Some models only support the default temperature (1) and reject any custom value:
+            //   - Reasoning models: o1, o1-mini, o3, o3-mini, o4-mini, etc. (names starting with o<digit>)
+            //   - GPT-5 family: gpt-5, gpt-5-mini, gpt-5-nano, etc.
+            // For all other models we send temperature=0 for deterministic output.
+            const modelLower = (this.model || '').toLowerCase();
+            const isFixedTemperatureModel =
+                /^o\d/i.test(this.model) || modelLower.startsWith('gpt-5');
+            if (!isFixedTemperatureModel) {
                 apiParams.temperature = 0;
             }
             apiParams.max_completion_tokens = 16000;
@@ -1460,7 +1530,12 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
         sourceResume?: Resume,
         jobTitle?: string,
         actedByAgentId?: number | null,
-        templateSections?: string[],
+        // Effective section order the optimized resume should render with.
+        // This is the merged list of template-native sections + user-owned
+        // sections that the template does not declare (computed by
+        // computeOptimizedSectionOrder). Persisted to resume.section_order so
+        // the editor + downloads (PDF/DOCX) render every user-owned section.
+        effectiveSectionOrder?: string[],
     ): Promise<Resume> {
         this.logger.log(`Creating new optimized resume for user ${userId} with template ${templateId}`);
 
@@ -1587,9 +1662,15 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             certifications: normalizedCertifications,
             publications: normalizedPublications,
             template_id: templateId,
-            // Persist the template's canonical section order so the editor opens
-            // with sections in the same order as the selected template.
-            section_order: templateSections && templateSections.length > 0 ? templateSections : undefined,
+            // Persist the resolved effective section order so the editor and
+            // downloads render every user-owned section (template-native order
+            // first, then user extras the template did not declare). When the
+            // user later switches templates, this saved order is replaced by
+            // the new template's order via the editor's template-switch flow.
+            section_order:
+                effectiveSectionOrder && effectiveSectionOrder.length > 0
+                    ? effectiveSectionOrder
+                    : undefined,
         };
 
         // Update the resume with all content

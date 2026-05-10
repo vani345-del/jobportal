@@ -125,6 +125,7 @@ export async function seedResumeTemplates(dataSource: DataSource) {
     .header-left .title { font-size: 14px; color: #555; margin-top: 4px; font-weight: bold; }
     .header-right { text-align: right; font-size: 10px; color: #444; line-height: 1.6; }
     section { margin-top: 16px; }
+    section:last-of-type { border-bottom: none !important; }
     h2 { font-size: 14px; font-weight: bold; color: #000; margin: 0 0 10px 0; text-transform: uppercase; letter-spacing: 0.5px; }
     .summary { font-size: 11px; text-align: justify; }
     

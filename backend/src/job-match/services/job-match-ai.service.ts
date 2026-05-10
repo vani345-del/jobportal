@@ -66,8 +66,12 @@ export class JobMatchAiService {
                 max_completion_tokens: 2000,
             };
 
-            // Reasoning models (o1, o3, o4-mini, etc.) only support temperature=1 (default)
-            if (!this.model.match(/^o\d/i)) {
+            // Reasoning models (o1, o3, o4-mini, etc.) and the GPT-5 family
+            // (gpt-5, gpt-5-mini, gpt-5-nano, ...) only support temperature=1 (default).
+            const modelLower = (this.model || '').toLowerCase();
+            const isFixedTemperatureModel =
+                /^o\d/i.test(this.model) || modelLower.startsWith('gpt-5');
+            if (!isFixedTemperatureModel) {
                 apiParams.temperature = 0;
             }
 

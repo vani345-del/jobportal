@@ -22,11 +22,14 @@ export class AiSummaryService {
     }
 
     /**
-     * Returns true for reasoning models (o1, o3, o4-mini, etc.) that only
-     * support temperature=1 (the default) and reject any other value.
+     * Returns true for models that only support temperature=1 (the default)
+     * and reject any other value:
+     *   - Reasoning models: o1, o1-mini, o3, o3-mini, o4-mini, etc.
+     *   - GPT-5 family: gpt-5, gpt-5-mini, gpt-5-nano, etc.
      */
     private isReasoningModel(): boolean {
-        return /^o\d/i.test(this.model);
+        const modelLower = (this.model || '').toLowerCase();
+        return /^o\d/i.test(this.model) || modelLower.startsWith('gpt-5');
     }
 
     /**

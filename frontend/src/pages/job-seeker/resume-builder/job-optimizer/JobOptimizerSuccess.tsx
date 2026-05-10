@@ -115,17 +115,50 @@ export const JobOptimizerSuccess: React.FC = () => {
         return () => window.removeEventListener(RESUME_AUTH_EXPIRED_EVENT, handleAuthExpired as EventListener);
     }, [navigate]);
 
-    // Derive template section order and sync it to editorSlice so PDF/DOCX downloads
-    // use the correct order for the template that was selected during optimization.
-    // Priority: 1) templateSections stored in Redux during optimization
-    //           2) derive from template HTML if templates are loaded
+    // Derive section order and sync it to editorSlice so PDF/DOCX downloads
+    // render every user-owned section (template-native + user extras) in the
+    // correct order. The optimizer backend computes a merged order — template
+    // sections first, followed by any user-owned sections the template does
+    // not natively render (e.g. user has Projects but the template has none),
+    // EXCEPT summary which stays template-gated.
+    //
+    // Priority:
+    //   1. `templateSections` returned by the backend during this optimizer
+    //      run (most accurate, contains template + user extras).
+    //   2. The resume row's persisted `section_order` (matches #1; survives
+    //      page reload after Redux state has been cleared).
+    //   3. Derive from the template HTML (legacy fallback for direct visits
+    //      where neither #1 nor #2 is available).
     useEffect(() => {
-        // Primary: use sections detected by backend during optimization (most accurate)
+        // Priority 1: optimizer-run section order from Redux state.
         if (optimizerTemplateSections && optimizerTemplateSections.length > 0) {
             dispatch(setSectionOrder(optimizerTemplateSections));
             return;
         }
-        // Fallback: derive from template HTML when navigating to this page directly
+
+        // Priority 2: persisted section_order on the loaded resume row. The
+        // backend stores this as a JSON-stringified array on the column, so
+        // we parse defensively (already-an-array shape is also accepted).
+        const persisted = (resume as any)?.section_order;
+        if (persisted) {
+            let parsed: string[] | null = null;
+            if (Array.isArray(persisted)) {
+                parsed = persisted as string[];
+            } else if (typeof persisted === 'string') {
+                try {
+                    const maybe = JSON.parse(persisted);
+                    if (Array.isArray(maybe)) parsed = maybe;
+                } catch {
+                    parsed = null;
+                }
+            }
+            if (parsed && parsed.length > 0) {
+                dispatch(setSectionOrder(parsed));
+                return;
+            }
+        }
+
+        // Priority 3: legacy fallback — derive from the template HTML.
         if (!resume?.template_id || templates.length === 0) return;
         const template = templates.find((t: any) => t.id === resume.template_id);
         if (!template) return;
@@ -135,7 +168,7 @@ export const JobOptimizerSuccess: React.FC = () => {
         if (order.length > 0) {
             dispatch(setSectionOrder(order));
         }
-    }, [optimizerTemplateSections, resume?.template_id, templates, dispatch]);
+    }, [optimizerTemplateSections, resume, templates, dispatch]);
 
     const handleDownloadPDF = async () => {
         if (!id) return;
@@ -212,7 +245,9 @@ export const JobOptimizerSuccess: React.FC = () => {
         else if (lastFailedAction === 'docx') handleDownloadDOCX();
     };
 
-    const handleEditManually = () => navigate(`/resume-builder/editor/${id}`);
+    const handleEditManually = () => navigate(`/resume-builder/editor/${id}`, {
+        state: { sectionOrder },
+    });
 
     // Show loading state if we don't have resume data yet OR if we're loading
     const isLoading = !resume || (status === 'loading' && Number(resume.id) !== Number(id));

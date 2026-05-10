@@ -436,12 +436,17 @@ const getPreviewStyles = (selectedFont?: string): string => {
             }
             .experience-header strong,
             .education-header strong,
-            .project-header strong,
+            .project-header strong {
+                font-size: var(--cp-preview-item-heading-font-size) !important;
+                line-height: 1.3 !important;
+                font-weight: 700 !important;
+                color: var(--cp-preview-text-color) !important;
+            }
             .certification-header strong,
             .publication-header strong {
                 font-size: var(--cp-preview-item-heading-font-size) !important;
                 line-height: 1.3 !important;
-                font-weight: 700 !important;
+                font-weight: 400 !important;
                 color: var(--cp-preview-text-color) !important;
             }
             /* Force certification/publication details to normal text weight, even if template wrappers are bold. */
@@ -454,7 +459,7 @@ const getPreviewStyles = (selectedFont?: string): string => {
             }
             .certification-header strong,
             .publication-header strong {
-                font-weight: 700 !important;
+                font-weight: 400 !important;
                 color: var(--cp-preview-text-color) !important;
             }
             .experience-dates, .education-dates, .project-dates, .certification-dates {
@@ -602,12 +607,14 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 font-weight: 400 !important;
                 color: var(--cp-preview-text-color) !important;
             }
-            .certification-header strong,
-            .publication-header strong,
             .experience-header strong,
             .education-header strong,
             .project-header strong {
                 font-weight: 700 !important;
+            }
+            .certification-header strong,
+            .publication-header strong {
+                font-weight: 400 !important;
             }
             /* Force all paragraphs to use consistent font size and color */
             p {

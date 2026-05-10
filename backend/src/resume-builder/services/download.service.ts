@@ -334,9 +334,8 @@ export class DownloadService {
             ? `@import url('${fontConfig.importUrl}');`
             : '';
 
-        const pdfOnlyCss = !isDocx ? `
+        const baseParityCss = `
             ${fontImport}
-            @page { size: A4; margin: 10mm; }
             * { box-sizing: border-box; }
             html, body { margin: 0 !important; padding: 0 !important; width: 100%; }
             html, body, body * { font-family: ${fontFamily}; }
@@ -446,7 +445,11 @@ export class DownloadService {
                 orphans: 3; 
                 widows: 3; 
             }
-            
+        `;
+
+        const pdfOnlyCss = !isDocx ? `
+            ${baseParityCss}
+            @page { size: A4; margin: 10mm; }
             /* Print media rules */
             @media print {
                 html, body { 
@@ -476,70 +479,32 @@ export class DownloadService {
         ` : '';
 
         const docxOnlyCss = isDocx ? `
-            ${fontImport}
-            * { box-sizing: border-box; }
-            html, body {
-                margin: 0; padding: 0;
-                font-family: ${fontFamily};
-                font-size: 10.5pt; line-height: 1.35; color: #1f2937;
+            ${baseParityCss}
+            /* Reset the row-header containers to plain blocks for items the
+               DOCX pre-processor did NOT wrap into a 2-col table (e.g. project
+               without dates, certification without dates). Templates may apply
+               flex/floats which Word's HTML import handles poorly. */
+            .experience-header, .education-header, .project-header,
+            .certification-header, .publication-header {
+                display: block !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                position: static !important;
             }
-            section, [data-section] { margin: 0; padding: 0; border: none !important; border-bottom: none !important; border-top: none !important; }
-            h1 { font-size: 20pt; font-weight: 700; margin: 0; padding: 0; text-align: center; line-height: 1.2; border: none !important; }
-            h2, h3 {
-                font-size: 10pt; font-weight: 700; text-transform: uppercase;
-                margin: 6pt 0 0 0; padding: 0; line-height: 1.2;
-                border: none !important; border-bottom: none !important; border-top: none !important;
-            }
-            .headline { font-size: 11pt; text-align: center; display: block; margin: 1pt 0 2pt 0; padding: 0; }
-            .headline:empty { display: none; }
-            .contact, .contact-info, [class*="contact"] {
-                display: block !important; text-align: center !important;
-                width: 100% !important; white-space: normal !important;
-                font-size: 9.5pt; margin: 1pt 0 0 0; padding: 0;
-            }
-            .contact span, [class*="contact"] span { display: inline !important; }
-            .experience-header strong, .education-header strong,
-            .project-header strong, .certification-header strong,
-            .publication-header strong {
-                font-size: 11.5pt !important; font-weight: 700 !important; line-height: 1.2 !important;
-            }
-            .experience-item, .education-item, .project-item,
-            .certification-item, .publication-item { margin: 0 0 5pt 0; padding: 0; }
-            .experience-header, .education-header, .project-header, .certification-header { display: block !important; }
-            .experience-item > .experience-header, .education-item > .education-header {
-                float: left; width: 68%; display: block !important;
-            }
-            .experience-item > .experience-dates, .education-item > .education-dates {
-                float: right; width: 32%; text-align: right; white-space: nowrap;
-                font-size: 9.5pt; font-weight: 400; margin: 0; padding: 0;
-            }
-            .experience-item > .experience-description, .education-item > .education-description {
-                clear: both; margin: 1pt 0 0 0; padding: 0;
-            }
-            .experience-item::after, .education-item::after { content: ''; display: block; clear: both; }
-            .experience-description, .education-description,
-            .project-description, .publication-description { font-size: 10.5pt; margin: 1pt 0 0 0; }
-            .experience-description p, .education-description p,
-            .project-description p, .publication-description p { margin: 0; padding: 0; line-height: 1.3; }
-            .company, .institution, .certification-issuer { font-size: 10pt; font-weight: 400; }
+            /* Neutralize any float / negative-margin tricks template CSS may
+               apply to dates on items that are NOT in a row-table. The
+               row-table layout (cp-docx-row-table) handles alignment for
+               wrapped items; this rule covers the remainder so dates do not
+               overlap or float into the previous line in Word. */
             .experience-dates, .education-dates, .project-dates,
-            .certification-dates, .publication-date { font-size: 9.5pt; font-weight: 400; }
-            .skill-category-inline { display: block; font-size: 10.5pt; line-height: 1.4; }
-            .skill-category-group { margin: 0 0 2pt 0; padding: 0; }
-            .skill-tag { display: inline-block; background: #f0f0f0; padding: 1pt 4pt; border-radius: 3pt; margin: 1pt; font-size: 10pt; }
-            ul, ol { margin: 1pt 0; padding-left: 14pt; }
-            li { margin: 0; padding: 0; line-height: 1.3; font-size: 10.5pt; }
-            .description-list { margin: 1pt 0; padding-left: 14pt; }
-            .description-list li { margin: 0; line-height: 1.25; }
-            .certification-item, .certification-item * { font-weight: 400 !important; }
-            .certification-header strong { font-weight: 700 !important; font-size: 11.5pt !important; }
-            .publication-item, .publication-item * { font-weight: 400 !important; }
-            .publication-header strong { font-weight: 700 !important; font-size: 11.5pt !important; }
-            li { font-weight: 400 !important; }
-            .experience-header strong, .education-header strong, .project-header strong { font-weight: 700 !important; }
-            .summary, .resume-summary-text {
-                word-spacing: normal; letter-spacing: normal; text-align: left;
-                line-height: 1.4; font-size: 10.5pt; margin: 0; padding: 0;
+            .certification-dates, .publication-date {
+                margin: 0 !important; padding: 0 !important;
+                float: none; clear: none; position: static;
+            }
+            .experience-description, .education-description,
+            .project-description, .publication-description {
+                margin: 1pt 0 0 0 !important; padding: 0 !important;
+                clear: both !important;
             }
             .cp-docx-centered-header { width: 100% !important; border-collapse: collapse !important; margin: 0 0 4pt 0 !important; }
             .cp-docx-centered-header td { text-align: center !important; width: 100% !important; padding: 0 !important; border: none !important; }
@@ -564,36 +529,47 @@ export class DownloadService {
             .cp-docx-header-table td:last-child, .cp-docx-row-table td:last-child { text-align: right !important; }
             .cp-docx-header-table .cp-docx-header-table__right { white-space: normal !important; word-break: break-word !important; }
             .cp-docx-row-table .cp-docx-row-table__right { white-space: nowrap !important; }
+            /* Inside row tables, fully reset float/width/margin/positioning on
+               wrapped header & date elements so they sit naturally inside the
+               <td> cells. Covers all five item types now (was previously only
+               experience + education + project + certification — publications
+               were missing, which caused misaligned publication dates). */
             .cp-docx-header-table .header-left, .cp-docx-header-table .header-right,
             .cp-docx-row-table .experience-header, .cp-docx-row-table .education-header,
             .cp-docx-row-table .project-header, .cp-docx-row-table .certification-header,
+            .cp-docx-row-table .publication-header,
             .cp-docx-row-table .experience-dates, .cp-docx-row-table .education-dates,
-            .cp-docx-row-table .project-dates, .cp-docx-row-table .certification-dates {
-                float: none !important; width: auto !important; margin: 0 !important; clear: none !important;
+            .cp-docx-row-table .project-dates, .cp-docx-row-table .certification-dates,
+            .cp-docx-row-table .publication-date, .cp-docx-row-table .publication-publisher {
+                float: none !important; width: auto !important; margin: 0 !important;
+                clear: none !important; position: static !important;
+                display: block !important;
             }
         ` : '';
 
         const injectCss = isDocx ? docxOnlyCss : pdfOnlyCss;
 
         if (hasFullDoc) {
-            if (isDocx) {
-                if (/<head/i.test(html)) {
-                    return html.replace(/<head([^>]*)>/i, `<head$1><style>${injectCss}</style>`);
-                }
-                return html.replace(/<html([^>]*)>/i, `<html$1><head><style>${injectCss}</style></head>`);
-            } else {
-                // PDF: inject AFTER the last </style> so template CSS takes precedence
-                const lastStyleEnd = html.lastIndexOf('</style>');
-                if (lastStyleEnd !== -1) {
-                    return html.slice(0, lastStyleEnd + '</style>'.length)
-                        + `<style>${injectCss}</style>`
-                        + html.slice(lastStyleEnd + '</style>'.length);
-                }
-                if (/<head/i.test(html)) {
-                    return html.replace(/<head([^>]*)>/i, `<head$1><style>${injectCss}</style>`);
-                }
-                return html.replace(/<html([^>]*)>/i, `<html$1><head><style>${injectCss}</style></head>`);
+            // For BOTH formats, inject our parity/alignment CSS AFTER the
+            // template's own <style> block so the injected rules win the CSS
+            // cascade. Templates often ship layout tricks that work in a
+            // browser (e.g. `.experience-dates { float: right; margin-top:
+            // -16px }`) but render incorrectly inside Word's HTML→DOCX
+            // converter; the row-table layout in `prepareHtmlForDocx` plus the
+            // injected `float: none !important` reset only takes effect when
+            // it appears AFTER the template style. Previously DOCX inserted
+            // before <head>, so template quirks bled through and produced
+            // misaligned dates / headers in the .docx output.
+            const lastStyleEnd = html.lastIndexOf('</style>');
+            if (lastStyleEnd !== -1) {
+                return html.slice(0, lastStyleEnd + '</style>'.length)
+                    + `<style>${injectCss}</style>`
+                    + html.slice(lastStyleEnd + '</style>'.length);
             }
+            if (/<head/i.test(html)) {
+                return html.replace(/<head([^>]*)>/i, `<head$1><style>${injectCss}</style>`);
+            }
+            return html.replace(/<html([^>]*)>/i, `<html$1><head><style>${injectCss}</style></head>`);
         }
 
         return `<!DOCTYPE html>

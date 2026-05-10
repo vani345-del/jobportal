@@ -84,8 +84,12 @@ export class AiOrchestratorService {
             };
 
             // Use max_completion_tokens (supported by all current OpenAI models)
-            // Reasoning models (o1, o3, o4-mini, etc.) only support temperature=1 (default)
-            if (!/^o\d/i.test(this.model)) {
+            // Reasoning models (o1, o3, o4-mini, etc.) and the GPT-5 family
+            // (gpt-5, gpt-5-mini, gpt-5-nano, ...) only support temperature=1 (default).
+            const modelLower = (this.model || '').toLowerCase();
+            const isFixedTemperatureModel =
+                /^o\d/i.test(this.model) || modelLower.startsWith('gpt-5');
+            if (!isFixedTemperatureModel) {
                 apiParams.temperature = 0.7;
             }
             apiParams.max_completion_tokens = 4000;
