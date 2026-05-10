@@ -50,6 +50,19 @@ export class JobMatchAiService {
 
             const prompt = this.buildAnalysisPrompt(resumeText, jobTitle, jobDescription);
 
+            // Reasoning models (o1, o3, o4-mini, gpt-5-nano, gpt-5-mini, etc.) consume
+            // tokens for internal chain-of-thought (reasoning_tokens) BEFORE writing the
+            // response. With only 2000 tokens they exhaust the budget on reasoning alone
+            // and return an empty content field (finish_reason=length). We need a much
+            // larger budget so there is room for the JSON response after reasoning.
+            const modelLower = (this.model || '').toLowerCase();
+            const isReasoningModel =
+                /^o\d/i.test(this.model) || modelLower.startsWith('gpt-5');
+
+            // Reasoning models need ~4-8k for internal thinking + ~1k for the JSON output.
+            // Non-reasoning models only need the output tokens.
+            const maxTokens = isReasoningModel ? 12000 : 2000;
+
             const apiParams: any = {
                 model: this.model,
                 messages: [
@@ -63,15 +76,10 @@ export class JobMatchAiService {
                         content: prompt,
                     },
                 ],
-                max_completion_tokens: 2000,
+                max_completion_tokens: maxTokens,
             };
 
-            // Reasoning models (o1, o3, o4-mini, etc.) and the GPT-5 family
-            // (gpt-5, gpt-5-mini, gpt-5-nano, ...) only support temperature=1 (default).
-            const modelLower = (this.model || '').toLowerCase();
-            const isFixedTemperatureModel =
-                /^o\d/i.test(this.model) || modelLower.startsWith('gpt-5');
-            if (!isFixedTemperatureModel) {
+            if (!isReasoningModel) {
                 apiParams.temperature = 0;
             }
 
@@ -85,7 +93,21 @@ export class JobMatchAiService {
             const responseText = completion.choices[0]?.message?.content;
 
             if (!responseText) {
-                this.logger.error('Empty AI response, returning fallback');
+                // Log the full choice object so we can diagnose the root cause
+                const choice = completion.choices[0];
+                this.logger.error(
+                    `Empty AI response — finish_reason=${choice?.finish_reason ?? 'N/A'} ` +
+                    `refusal=${choice?.message?.refusal ?? 'none'} ` +
+                    `model=${completion.model} ` +
+                    `usage=${JSON.stringify(completion.usage ?? {})} ` +
+                    `choices_count=${completion.choices.length}`
+                );
+                // Some reasoning models surface text in reasoning_content instead of content
+                const reasoningFallback = (choice?.message as any)?.reasoning_content;
+                if (reasoningFallback) {
+                    this.logger.warn('Found text in reasoning_content — attempting parse');
+                    return this.parseAnalysisResponse(reasoningFallback);
+                }
                 return this.generateFallbackResult(resumeText, jobTitle, jobDescription);
             }
 
@@ -93,8 +115,16 @@ export class JobMatchAiService {
         } catch (error) {
             this.logger.error(`AI analysis error (attempt ${retryCount + 1}): ${error.message}`);
             
-            // Log additional error details for debugging
-            if (error.response) {
+            // Log full OpenAI error details for debugging
+            if (error?.status !== undefined || error?.error !== undefined) {
+                this.logger.error(
+                    `OpenAI API error details — status=${error.status ?? 'N/A'} ` +
+                    `type=${error.error?.type ?? 'N/A'} ` +
+                    `code=${error.error?.code ?? error.code ?? 'N/A'} ` +
+                    `param=${error.error?.param ?? 'N/A'} ` +
+                    `message=${error.error?.message ?? error.message}`
+                );
+            } else if (error.response) {
                 this.logger.error(`OpenAI API Error: ${JSON.stringify(error.response.data)}`);
             }
 

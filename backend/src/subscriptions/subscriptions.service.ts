@@ -383,18 +383,28 @@ export class SubscriptionsService {
         // 
         // Calculate current usage by counting actual usage from database
         // NOT by subtracting remaining from max (which gives negative values in config mode)
-        const [resumeCount, coverLetterCount, atsRunCount, jobMatchCount, jobApplyCount] = await Promise.all([
+        // Retry once on "Connection terminated" — Railway PgBouncer can drop idle connections
+        const retryOnConnDrop = async <T>(fn: () => Promise<T>): Promise<T> => {
+            try { return await fn(); } catch (err) {
+                if ((err?.message || '').includes('Connection terminated')) {
+                    await new Promise(r => setTimeout(r, 300));
+                    return fn();
+                }
+                throw err;
+            }
+        };
+        const [resumeCount, coverLetterCount, atsRunCount, jobMatchCount, jobApplyCount] = await retryOnConnDrop(() => Promise.all([
             this.resumeRepo.count({ where: { user_id: userId } }),
             this.coverLetterRepo.count({ where: { userId: userId } }), // FIXED: CoverLetter entity uses 'userId' not 'user_id'
             this.atsRunRepo.count({ where: { user_id: userId } }),
             this.jobMatchRepo.count({ where: { userId: userId } }), // FIXED: JobMatchResult entity uses 'userId' not 'user_id'
             this.jobRepo.count({ where: { userId: userId, applied: true } }), // FIXED: Job entity uses 'userId' and 'applied' is boolean
-        ]);
+        ]));
 
         // For job tailor, count AI-generated resumes
-        const jobTailorCount = await this.resumeRepo.count({
+        const jobTailorCount = await retryOnConnDrop(() => this.resumeRepo.count({
             where: { user_id: userId, resume_origin: 'ai_generated' }
-        });
+        }));
 
         // IMPORTANT: In config mode, remaining can be GREATER than max (merged limits)
         // So we need to show:

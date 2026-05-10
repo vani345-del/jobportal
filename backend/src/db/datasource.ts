@@ -208,14 +208,15 @@ export const connectionSource = new DataSource({
     // Reduced pool size to prevent connection exhaustion on Railway
     max: Math.min(dbPoolMax, 10),
     min: Math.min(dbPoolMin, 2),
-    // Shorter idle timeout to release connections faster
-    idleTimeoutMillis: Math.min(dbIdleTimeoutMs, 30000),
+    // Idle connections recycled every 10s — before Railway PgBouncer's ~30s proxy timeout
+    // kills them and causes "Connection terminated unexpectedly"
+    idleTimeoutMillis: 10000,
     connectionTimeoutMillis: dbConnectionTimeoutMs,
     statement_timeout: dbStatementTimeoutMs,
     query_timeout: dbStatementTimeoutMs,
-    // Keep connections alive
+    // TCP keepalive — sends keepalive probes every 10s to prevent NAT/proxy timeout
     keepAlive: true,
-    keepAliveInitialDelayMillis: 5000,
+    keepAliveInitialDelayMillis: 10000,
     // Allow connection to be destroyed and recreated on error
     allowExitOnIdle: false,
   },

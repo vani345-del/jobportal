@@ -144,11 +144,20 @@ export const OptimizationProgress: React.FC = () => {
                             job_title: jobContext.jobTitle,
                             job_description: jobContext.jobDescription,
                             job_id: jobContext.jobId,
+                            ...(jobContext.jobMatchResultId ? { job_match_result_id: jobContext.jobMatchResultId } : {}),
                         },
                         token,
                     })
                 ).unwrap();
                 setLocalOptimizedId(result.id);
+                // Persist session so the review page survives a hard refresh
+                try {
+                    sessionStorage.setItem('cp_job_optimizer_session', JSON.stringify({
+                        jobContext,
+                        selectedResumeId,
+                        optimizedResumeId: result.id,
+                    }));
+                } catch { /* non-critical */ }
             } catch (error) {
                 console.error('Optimization failed:', error);
             }
@@ -207,11 +216,19 @@ export const OptimizationProgress: React.FC = () => {
                             job_title: jobContext.jobTitle,
                             job_description: jobContext.jobDescription,
                             job_id: jobContext.jobId,
+                            ...(jobContext.jobMatchResultId ? { job_match_result_id: jobContext.jobMatchResultId } : {}),
                         },
                         token,
                     })
                 ).unwrap();
                 setLocalOptimizedId(result.id);
+                try {
+                    sessionStorage.setItem('cp_job_optimizer_session', JSON.stringify({
+                        jobContext,
+                        selectedResumeId,
+                        optimizedResumeId: result.id,
+                    }));
+                } catch { /* non-critical */ }
             }
         } catch (error) {
             console.error('Retry failed:', error);

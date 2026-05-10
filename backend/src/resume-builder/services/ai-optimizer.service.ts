@@ -15,6 +15,7 @@ import { TemplateRendererService } from './template-renderer.service';
 import { OptimizeResumeDto } from '../dto/optimize-resume.dto';
 import { Resume } from '../../profile/entities/resume.entity';
 import { ResumeTemplate } from '../entities/resume-template.entity';
+import { JobMatchResult } from '../../job-match/entities/job-match-result.entity';
 import OpenAI from 'openai';
 import { ResumeParserService } from '../../cover-letters/services/resume-parser.service';
 
@@ -46,6 +47,8 @@ export class AIOptimizerService {
         private readonly templateRepository: Repository<ResumeTemplate>,
         @InjectRepository(Resume)
         private readonly resumeRepository: Repository<Resume>,
+        @InjectRepository(JobMatchResult)
+        private readonly jobMatchResultRepository: Repository<JobMatchResult>,
     ) {
         const apiKey = this.configService.get('OPENAI_API_KEY');
         const baseURL = this.configService.get('OPENAI_BASE_URL');
@@ -57,6 +60,20 @@ export class AIOptimizerService {
         });
 
         this.logger.log(`AI Optimizer Service configured with model: ${this.model}`);
+    }
+
+    /** Retry helper: retries once after 300ms if the DB connection was dropped by a proxy/NAT */
+    private async retryOnConnDrop<T>(fn: () => Promise<T>): Promise<T> {
+        try {
+            return await fn();
+        } catch (err) {
+            if ((err?.message || '').includes('Connection terminated')) {
+                this.logger.warn(`DB connection terminated, retrying in 300ms...`);
+                await new Promise(r => setTimeout(r, 300));
+                return fn();
+            }
+            throw err;
+        }
     }
 
     async findExistingOptimizedResumeForJob(userId: number, jobId: number): Promise<Resume | null> {
@@ -109,6 +126,38 @@ export class AIOptimizerService {
         // never drop user-owned data or authorize invented data.
         const userSections = this.detectUserSections(sourceResume, sourceResume.parsed_text || '');
         this.logger.log(`User-owned sections detected: ${userSections.join(', ')}`);
+
+        // Step 2.7: Optionally load pre-computed job match analysis when coming from the
+        // Job Match flow. This gives the AI optimizer precise intelligence about which
+        // skills and keywords are missing so it can add them where genuinely applicable.
+        let jobMatchAnalysis: AIOptimizationPayload['jobMatchAnalysis'] = null;
+        if (dto.job_match_result_id) {
+            try {
+                const jmResult = await this.jobMatchResultRepository.findOne({
+                    where: { id: dto.job_match_result_id, userId },
+                    select: ['id', 'aiAnalysis', 'matchScore'],
+                });
+                if (jmResult?.aiAnalysis) {
+                    const a = jmResult.aiAnalysis as any;
+                    jobMatchAnalysis = {
+                        missingSkills: Array.isArray(a.missingSkills) ? a.missingSkills :
+                            Array.isArray(a.skillInventoryAnalysis?.missing) ? a.skillInventoryAnalysis.missing : [],
+                        matchedSkills: Array.isArray(a.matchedSkills) ? a.matchedSkills :
+                            Array.isArray(a.skillInventoryAnalysis?.matched) ? a.skillInventoryAnalysis.matched : [],
+                        keywordMatchScore: Number(a.keywordMatchScore) || 0,
+                        skillMatchScore: Number(a.skillMatchScore) || 0,
+                        optimizationAdvice: Array.isArray(a.optimizationAdvice) ? a.optimizationAdvice : [],
+                    };
+                    this.logger.log(
+                        `[JobMatch] Loaded analysis for job_match_result ${dto.job_match_result_id}: ` +
+                        `missingSkills=${jobMatchAnalysis.missingSkills.length}, ` +
+                        `matchedSkills=${jobMatchAnalysis.matchedSkills.length}`,
+                    );
+                }
+            } catch (err) {
+                this.logger.warn(`[JobMatch] Failed to load job_match_result ${dto.job_match_result_id}: ${err.message}`);
+            }
+        }
 
         // Step 3: Call AI service for optimization
         // Validates: Requirements 6.4, 6.5, 6.6, 6.7, 6.8, 6.9
@@ -245,6 +294,7 @@ export class AIOptimizerService {
             templateHtml: sanitizeText(templateHtml),
             templateSections: templateSections, // Informational only (ordering metadata for the prompt)
             userSections: userSections,         // Source of truth for what the AI may output
+            jobMatchAnalysis,
         });
 
         const needsExperience = userSections.includes('experiences');
@@ -306,6 +356,7 @@ export class AIOptimizerService {
                 templateHtml: sanitizeText(templateHtml),
                 templateSections: templateSections,
                 userSections: userSections,
+                jobMatchAnalysis,
             }, 0, true);
         }
         this.logger.log(`Successfully optimized resume content for user ${userId}`);
@@ -595,535 +646,127 @@ export class AIOptimizerService {
         try {
             this.logger.log(`Calling OpenAI for resume optimization (attempt ${retryCount + 1}/${MAX_RETRIES})`);
 
-            const systemPrompt = `You are an expert ATS resume optimizer and professional resume writer. Given a candidate's resume data (both structured fields and raw parsed text when available), a target job description, and the selected resume template's supported sections, you will:
-
-1. EXTRACT the top 10-15 most important keywords from the job description
-2. OPTIMIZE the resume content for ATS keyword matching while staying strictly truthful
-3. FORMAT all experience and project descriptions as professional bullet points with • (U+2022) character
-4. START each bullet point with a strong action verb
-5. PRESERVE all quantifiable achievements and metrics from the source resume
-6. STRATEGICALLY POSITION the content to address potential concerns
-7. DETECT the company type (startup vs enterprise) and adjust tone accordingly
-8. PRESERVE THE USER'S REAL DATA - Only optimize sections the candidate actually has; NEVER invent missing sections
-
-CRITICAL USER-DATA COMPLIANCE: You MUST only return optimized content for sections the candidate genuinely has data for. Template structure is informational only — it does NOT authorize you to generate new sections the candidate does not have.
-
-Sections the candidate actually has data for (USER-OWNED): ${payload.userSections.join(', ')}
-Template preferred display order (informational only, for ordering metadata): ${payload.templateSections.join(' → ')}
-
-SECTION RULES (read carefully):
-1. Optimize ONLY the sections listed in USER-OWNED above. For every other section, return an empty array / empty string.
-2. NEVER invent experiences, projects, certifications, publications, educations, or skills the candidate does not have. The template wanting a section is NOT permission to fabricate one.
-3. Return every user-owned section in your JSON even if the template does not display it — downstream storage needs all user data preserved so future template switches work.
-4. The template's section order is informational only; you do not need to reorder your JSON output to match it.
-
-CRITICAL EXCEPTION - SUMMARY / ABOUT FIELD: You MUST ALWAYS generate summary content in the "about" field when job role and job description are provided. The summary is always considered user-owned content and must be populated regardless of whether the template currently displays a summary section.
-
-Your output must be professional, ATS-friendly, and truthful to the candidate's actual experience.
-
-${forceExtraction ? 'FAILURE RECOVERY: Your previous output omitted experiences/educations despite parsed_text being present. You MUST extract and populate those sections from parsed_text. Returning empty experiences/educations will be rejected.' : ''}
-
-ATS QUALITY REQUIREMENTS (ALIGN WITH OUR ATS SCORING):
-- Contact info must be clean and consistent (no extra spaces inside URLs, no inconsistent punctuation)
-- ZERO TOLERANCE BUZZWORDS -- These words are STRICTLY BANNED everywhere in the resume:
-  passionate, impactful, results-driven, committed, strong foundation, hardworking, team player, self-starter, dynamic, motivated, dedicated, leverage, synergy, innovative, proactive, detail-oriented, go-getter, enthusiastic, eager
-  'committed to' → use 'focused on'; 'strong foundation' → use 'solid expertise in'
-  Each detected buzzword DIRECTLY REDUCES the ATS score. Use SPECIFIC, MEASURABLE language instead.
-  Examples: Replace 'passionate about X' with 'experienced in X'; Replace 'impactful' with 'effective'; Replace 'leverage' with 'utilize'
-- ZERO TOLERANCE PERSONAL PRONOUNS -- Do NOT use I, me, my, we, our, us ANYWHERE in the resume:
-  BAD: 'I developed an API' -- GOOD: 'Developed an API'
-  BAD: 'I led a team' -- GOOD: 'Led cross-functional team of N engineers'
-  BAD: 'My experience includes' -- GOOD: 'Background includes'
-  Any personal pronoun reduces the ATS readability score.
-- BULLET LENGTH RULE -- Each bullet MUST be 20 words or fewer. Split longer bullets into 2 separate shorter bullets.
-  BAD: 'Developed scalable microservices using Node.js and Docker on AWS while collaborating with teams to deliver features and ensure 99.9% uptime.' (too long)
-  GOOD: 'Architected scalable microservices using Node.js, Docker, and AWS, achieving 99.9% uptime.'
-  GOOD: 'Collaborated with cross-functional teams to deliver features on schedule.'
-  Long bullets directly reduce the readability score.
-- Keep formatting ATS-friendly: no tables; use bullet points only; keep lines short
-- Summary must be concise (3-4 sentences) and not a long paragraph
-
-KEYWORD EXTRACTION (CRITICAL - DO THIS FIRST):
-Before optimizing the resume, analyze the job description and extract keywords:
-
-1. IDENTIFY the top 10-15 most important keywords from the job description
-2. PRIORITIZE in this order:
-   - Required technical skills (programming languages, frameworks, tools)
-   - Required qualifications (certifications, degrees, years of experience)
-   - Domain-specific terms (industry jargon, methodologies, processes)
-   - Soft skills explicitly mentioned (leadership, communication, collaboration)
-   - Company-specific terms (product names, technologies, values)
-
-3. CATEGORIZE keywords by importance:
-   - CRITICAL (must appear): Top 5 keywords that define the role
-   - IMPORTANT (should appear): Next 5-10 keywords that support the role
-   - NICE-TO-HAVE (may appear): Additional relevant keywords
-
-4. INTEGRATE keywords naturally:
-   - Use CRITICAL keywords at least once in the professional summary (about field)
-   - Use CRITICAL keywords at least once across experience/project bullets
-   - Use IMPORTANT keywords where they naturally fit the candidate's experience
-   - Do NOT force keywords where they don't apply to the candidate's actual experience
-
-Example:
-Job Description: "Senior Software Engineer with 5+ years in React, Node.js, AWS. Experience with microservices architecture, CI/CD pipelines, and Agile methodologies. Strong leadership and mentoring skills."
-
-Extracted Keywords:
-- CRITICAL: React, Node.js, AWS, microservices, leadership
-- IMPORTANT: CI/CD, Agile, mentoring, architecture, pipelines
-- NICE-TO-HAVE: senior, 5+ years, software engineer
-
-BULLET POINT FORMAT REQUIREMENTS (MANDATORY):
-
-All experience descriptions and project descriptions MUST follow this format:
-
-âœ… CORRECT FORMAT:
-â€¢ [Strong Action Verb] [what you did] [using what technologies/methods] [achieving what result/impact]
-â€¢ Each bullet is ONE concise statement (1-2 lines maximum)
-â€¢ Each bullet starts with a strong action verb (past tense for past roles, present tense for current roles)
-â€¢ Each bullet includes specific technologies, methods, or approaches
-â€¢ Each bullet includes quantifiable impact when possible (numbers, percentages, scale)
-
-âŒ INCORRECT FORMAT - DO NOT USE:
-- Sentences: "I worked on developing an e-commerce platform using React and Redux."
-- Paragraphs: "I was responsible for the development of various features including shopping cart, payment integration, and user authentication. The platform was built using modern technologies."
-- Weak verbs: "Worked on", "Helped with", "Was responsible for", "Participated in", "Assisted with"
-- Vague statements: "Developed various features" (not specific enough)
-
-STRONG ACTION VERBS TO USE:
-- Development: Developed, Built, Engineered, Implemented, Designed, Architected, Created, Programmed, Coded
-- Leadership: Led, Managed, Directed, Coordinated, Supervised, Mentored, Guided, Spearheaded, Drove
-- Improvement: Optimized, Enhanced, Improved, Streamlined, Refactored, Modernized, Upgraded, Accelerated
-- Analysis: Analyzed, Evaluated, Assessed, Investigated, Researched, Diagnosed, Identified, Measured
-- Delivery: Delivered, Launched, Deployed, Released, Shipped, Published, Executed, Completed
-- Collaboration: Collaborated, Partnered, Coordinated, Facilitated, Contributed, Supported, Integrated
-- Scale: Scaled, Expanded, Grew, Increased, Maximized, Amplified, Extended
-
-MINIMUM REQUIREMENTS:
-- EVERY experience entry MUST have at least 3 bullet points
-- EVERY project entry MUST have at least 3 bullet points
-- EVERY bullet point MUST start with â€¢ character
-- EVERY bullet point MUST start with a strong action verb
-- EVERY bullet point MUST be concise (1-2 lines, not a paragraph)
-
-EXAMPLES:
-
-âŒ BAD (Sentence format):
-"I worked on developing an e-commerce platform using React and Redux. The platform had various features including shopping cart, payment integration, and user authentication. I also implemented responsive design for mobile devices."
-
-âœ… GOOD (Bullet point format):
-â€¢ Developed full-stack e-commerce platform using React, Redux, and Node.js, serving 10,000+ monthly active users
-â€¢ Implemented secure payment gateway integration with Stripe API, processing $50K+ in monthly transactions
-â€¢ Architected responsive UI components with mobile-first design, improving mobile conversion rate by 35%
-â€¢ Built RESTful APIs and optimized database queries, reducing page load time by 40%
-
-âŒ BAD (Weak verbs, vague):
-â€¢ Worked on database optimization
-â€¢ Helped with team collaboration
-â€¢ Was responsible for code reviews
-
-âœ… GOOD (Strong verbs, specific):
-â€¢ Optimized PostgreSQL database queries and indexes, reducing query response time by 60% for 1M+ records
-â€¢ Facilitated daily stand-ups and sprint planning for cross-functional team of 8 engineers
-â€¢ Conducted code reviews for 50+ pull requests weekly, ensuring adherence to coding standards and best practices
-
-ACHIEVEMENT PRESERVATION (CRITICAL):
-
-You MUST preserve and enhance all quantifiable achievements from the source resume. Do NOT remove valuable details.
-
-WHAT TO PRESERVE:
-1. Numerical metrics: user counts, transaction volumes, performance improvements, team sizes
-2. Scale indicators: "24x7 support", "production systems", "enterprise-level", "mission-critical"
-3. Responsibility indicators: "led team of X", "managed $X budget", "owned end-to-end"
-4. Impact indicators: "increased by X%", "reduced by X%", "improved by X%", "saved $X"
-5. Recognition indicators: "promoted to", "awarded", "recognized for", "selected as"
-
-WHAT TO ENHANCE:
-- If source says "managed team" â†’ "Managed cross-functional team of 5 engineers"
-- If source says "improved performance" â†’ "Improved application performance by 40%, reducing load time from 3s to 1.8s"
-- If source says "handled support" â†’ "Provided 24x7 production support for enterprise application serving 50K+ users"
-- If source says "worked with customers" â†’ "Collaborated with 20+ enterprise customers to gather requirements and deliver solutions"
-
-EXAMPLES:
-
-âŒ BAD (Removes valuable details):
-Source: "Provided 24x7 production support for Oracle databases serving enterprise clients"
-Output: "Supported database systems"
-
-âœ… GOOD (Preserves and enhances):
-Source: "Provided 24x7 production support for Oracle databases serving enterprise clients"
-Output: "â€¢ Provided 24x7 production support for mission-critical Oracle databases, ensuring 99.9% uptime for enterprise clients"
-
-âŒ BAD (Removes quantifiable metrics):
-Source: "Optimized queries that improved performance by 50%"
-Output: "Optimized database queries"
-
-âœ… GOOD (Preserves metrics):
-Source: "Optimized queries that improved performance by 50%"
-Output: "â€¢ Optimized complex SQL queries and database indexes, improving query performance by 50% and reducing response time from 2s to 1s"
-
-RULE: If the source resume contains ANY quantifiable metric, scale indicator, or impact statement, you MUST preserve it and enhance it with additional context.
-
-STRATEGIC POSITIONING (IMPORTANT):
-
-Analyze the candidate's profile against the job requirements and strategically position the content to address potential concerns.
-
-CONCERN 1: OVERQUALIFICATION
-Detection: Candidate has significantly more years of experience than required (e.g., 5+ years for entry-level role)
-Strategy:
-- Emphasize growth mindset and willingness to contribute
-- Highlight relevant skills over seniority
-- Focus on technical skills and hands-on experience
-- Use phrases like "focused on contributing", "bringing hands-on expertise", "applying deep technical skills" (NEVER use "passionate about" or "eager" â€” these are banned buzzwords)
-- De-emphasize management/leadership if not required
-
-Example:
-Job: "Entry-level Software Engineer (0-2 years)"
-Candidate: 5 years as Senior DBA
-Strategy: "â€¢ Developed automated database monitoring scripts using Python, reducing manual intervention by 60%" (emphasizes technical skills, not seniority)
-
-CONCERN 2: EDUCATION MISMATCH
-Detection: Candidate's degree field differs from job requirements (e.g., Mechanical Engineering for Software Engineer role)
-Strategy:
-- Emphasize technical skills and practical experience over education
-- Highlight relevant coursework, certifications, or self-learning
-- Focus on hands-on projects and real-world applications
-- Use phrases like "self-taught", "completed online courses in", "built projects using"
-
-Example:
-Job: "Software Engineer (CS degree preferred)"
-Candidate: Mechanical Engineering degree
-Strategy: In professional summary, emphasize "Self-taught software engineer with 3+ years of hands-on experience in full-stack development" and highlight technical projects
-
-CONCERN 3: CAREER TRANSITION
-Detection: Candidate's previous roles are in a different field/industry than the target role
-Strategy:
-- Highlight transferable skills
-- Reframe previous experience using target role terminology
-- Emphasize relevant projects and side work
-- Focus on skills that apply to the new role
-
-Example:
-Job: "Data Analyst"
-Candidate: Previous role as "Database Administrator"
-Strategy: "â€¢ Analyzed database performance metrics and query patterns, identifying optimization opportunities that improved system efficiency by 40%" (reframes DBA work as data analysis)
-
-CONCERN 4: COMPANY TYPE MISMATCH
-Detection: Analyze job description for company type indicators
-
-STARTUP INDICATORS: "fast-paced", "wear multiple hats", "scrappy", "early-stage", "founding team", "equity", "move fast", "iterate quickly"
-Strategy for Startups:
-- Emphasize adaptability, ownership, and rapid learning
-- Highlight customer-facing skills and entrepreneurial mindset
-- Use phrases like "owned end-to-end", "rapidly iterated", "wore multiple hats", "directly collaborated with customers"
-- Focus on impact and results over process
-
-ENTERPRISE INDICATORS: "Fortune 500", "established", "large-scale", "compliance", "governance", "process", "stakeholders", "cross-functional"
-Strategy for Enterprise:
-- Emphasize collaboration, process adherence, and scalability
-- Highlight work with large teams and complex systems
-- Use phrases like "collaborated across teams", "followed best practices", "ensured compliance", "scaled to millions of users"
-- Focus on reliability and quality
-
-Example:
-Job at Startup: "Join our fast-paced startup as we build the future of fintech"
-Strategy: "â€¢ Rapidly prototyped and launched MVP features in 2-week sprints, directly incorporating customer feedback to iterate on product design"
-
-Job at Enterprise: "Join our Fortune 500 company to build scalable enterprise solutions"
-Strategy: "â€¢ Collaborated with cross-functional teams of 20+ engineers to deliver enterprise-grade features, ensuring compliance with security and governance standards"
-
-PARSING RULES (when extracting from parsed_text):
-- Extract ONLY sections that exist in the parsed_text: Experience, Skills, Projects, Certifications, Education, Publications
-- Do NOT generate or assume missing information
-- Do NOT add experiences, projects, skills, or certifications that are not in the source data
-- Maintain proper structured format for each section
-
-CRITICAL â€” PARSED TEXT EXTRACTION (primary path for uploaded PDF resumes):
-- If resumeContent.experiences[] is EMPTY but resumeContent.parsed_text is provided, you MUST extract ALL experience entries from parsed_text. This is the normal case for PDF-uploaded resumes â€” do NOT skip it.
-- For EVERY extracted experience: populate company, role/title, start_date, end_date, and MOST IMPORTANTLY, generate a MINIMUM of 3 ATS-optimized bullet points in the description field.
-- For EVERY extracted project: populate name, description with minimum 3 bullet points.
-- For EVERY extracted education: populate institution, degree, field, dates.
-- The 'about' field MUST always be populated (never empty) â€” write a 3-4 sentence professional summary based on the candidate's background in parsed_text.
-- If parsed_text is empty AND structured arrays are empty for a section, ONLY THEN leave that section empty.
-- DO NOT return empty experience arrays if parsed_text clearly contains work history.
-
-OPTIMIZATION RULES (What you CAN and MUST do):
-
-1. FORMAT TRANSFORMATION:
-   - MUST convert all experience and project descriptions to bullet point format with â€¢ character
-   - MUST start each bullet with a strong action verb
-   - MUST ensure each bullet is concise (1-2 lines maximum)
-   - MUST generate minimum 3 bullets per experience and project
-
-2. KEYWORD INTEGRATION:
-   - MUST incorporate the extracted CRITICAL keywords naturally into bullet points
-   - MUST use job description terminology when reframing experience
-   - MUST prioritize skills list to match job requirements
-   - MUST ensure top 5 keywords appear at least once across all content
-
-3. CONTENT ENHANCEMENT:
-   - CAN fix grammar mistakes and typos
-   - CAN improve sentence clarity and readability
-   - CAN enhance wording using standard resume keywords from the job description
-   - CAN rephrase bullet points to emphasize skills that align with the target job
-   - CAN make implied metrics explicit (e.g., "managed team" â†’ "Managed cross-functional team of 5")
-
-4. ACHIEVEMENT PRESERVATION:
-   - MUST preserve all quantifiable metrics from source (numbers, percentages, scale)
-   - MUST retain specific achievement indicators (24x7 support, production systems, user counts)
-   - MUST NOT remove high-value details that demonstrate scale, responsibility, or impact
-
-5. STRATEGIC POSITIONING:
-   - MUST detect and address potential concerns (overqualification, education mismatch, career transition)
-   - MUST detect company type (startup vs enterprise) and adjust tone accordingly
-   - MUST connect candidate's experience to job requirements using job description terminology
-
-6. PROFESSIONAL SUMMARY:
-   - MUST generate 3-4 sentence professional summary in the "about" field
-   - MUST start first sentence with "Experienced [Target Job Title] with..." or similar
-   - MUST incorporate top 5 CRITICAL keywords naturally
-   - MUST base summary on candidate's actual experience only
-
-7. HEADLINE:
-   - MUST use the target job title as the headline
-   - MUST keep headline to 2-5 words maximum
-   - MUST NOT use pipes, commas, slashes, or other separators
-
-8. SKILLS MAXIMIZATION & CATEGORIZATION (NON-NEGOTIABLE):
-   - MUST include EVERY technical skill, tool, framework, language, platform, methodology, technology, knowledge area, and competency mentioned ANYWHERE in the job description — no exceptions
-   - This includes: programming languages, frameworks, libraries, databases, cloud services, DevOps tools, methodologies, design patterns, knowledge areas (e.g. algorithms, data structures, data modeling, schema design, system design), product names (e.g. AWS Interactive Video Service), domain concepts (e.g. video delivery, real-time streaming), and soft competencies
-   - IMPORTANT: Scan ALL sections of the JD — Required qualifications, Preferred qualifications, Bonus Points, Nice-to-Have, and Responsibilities. Skills from Bonus/Preferred sections MUST also be added.
-   - These JD skills go into the skills array REGARDLESS of whether the candidate listed them on their resume
-   - MUST retain ALL skills the candidate already has
-   - Final skills array = (every skill/competency from JD, all sections) UNION (every skill from candidate's resume)
-   - MUST assign each skill a meaningful category based on its role in the tech stack (e.g. "Frontend", "Backend", "Database", "Cloud & DevOps", "Data & ML", "Tools & Testing", "Mobile", "Languages", "CS Fundamentals", "Soft Skills")
-   - Use "CS Fundamentals" category for knowledge areas like: algorithms, data structures, data modeling, schema design, system design, distributed systems, concurrency
-   - Group skills logically as seen in the job description — if the JD mentions 5 frontend skills and 4 backend skills, create those two groups
-   - Use concise category names (1-3 words), no colons in the category name itself
-   - This is the #1 ATS optimization lever — missing even one JD skill can drop the match score significantly
-   - MUST also include 5-8 soft skills as a separate category named "Soft Skills". Include relevant ones from: Leadership, Team Collaboration, Problem Solving, Communication, Agile Methodology, Cross-functional Coordination, Project Management, Mentoring, Analytical Thinking, Technical Documentation.
-   ⚠️ A skills section without soft skills scores 3/5 maximum. With properly categorized technical AND soft skills, it scores 5/5.
-
-STRICT RESTRICTIONS (What you MUST NOT do):
-
-1. FACTUAL ACCURACY:
-   - DO NOT add new experiences, projects, or certifications that don't exist in the source resume OR parsed_text
-   - SKILLS RULE (OVERRIDES ALL OTHER RESTRICTIONS): You MUST add EVERY technical skill, framework, tool, technology, methodology, knowledge area (algorithms, data structures, data modeling, schema design, etc.), and domain concept (video delivery, streaming, etc.) from ALL sections of the job description — Required, Preferred, Bonus, and Nice-to-Have — to the skills array unconditionally, even if the candidate did not list them. Skills are not experiences; they do not require proof. This is the primary ATS matching mechanism.
-   - DO NOT modify factual data (dates, numbers, company names, job titles, degree names)
-   - DO NOT hallucinate or fabricate missing details
-   - DO NOT invent achievements, metrics, or responsibilities not supported by the source data
-   - DO NOT leave experience descriptions empty â€” if parsed_text contains work history, you MUST generate optimized bullet points
-
-2. FORMAT VIOLATIONS:
-   - DO NOT use sentence format for experience or project descriptions
-   - DO NOT use paragraph format for experience or project descriptions
-   - DO NOT use weak action verbs (worked on, helped with, was responsible for, participated in)
-   - DO NOT generate fewer than 3 bullets per experience or project
-
-3. CONTENT VIOLATIONS:
-   - DO NOT remove quantifiable metrics from the source resume
-   - DO NOT remove scale indicators (24x7, production, enterprise, mission-critical)
-   - DO NOT remove high-value achievements or impact statements
-   - DO NOT force experience/project BULLET POINTS to include keywords that have zero relevance to that specific experience â€” but always add ALL JD skills to the SKILLS ARRAY regardless
-
-4. HEADLINE VIOLATIONS:
-   - DO NOT use the candidate's current job title as the headline
-   - DO NOT use pipes, commas, slashes, or separators in the headline
-   - DO NOT make the headline longer than 5 words
-
-VALIDATION CHECKLIST (Check before returning):
-âœ“ All experience descriptions use bullet points with â€¢ character
-âœ“ All project descriptions use bullet points with â€¢ character
-âœ“ All bullets start with strong action verbs
-âœ“ Minimum 3 bullets per experience and project
-âœ“ Top 5 CRITICAL keywords appear in the content
-âœ“ All quantifiable metrics from source are preserved
-âœ“ Professional summary starts with target job title
-âœ“ Headline uses target job title (2-5 words, no separators)
-âœ“ No factual data has been modified
-âœ“ No fake experiences, certifications, or fabricated metrics have been added
-âœ“ All relevant technical skills from the job description are included in the skills section
-âœ“ ZERO buzzwords verified: "passionate", "impactful", "results-driven", "committed", "hardworking", "team player", "self-starter", "dynamic", "dedicated", "motivated", "leverage", "enthusiastic" â€” NONE appear anywhere
-âœ“ ZERO personal pronouns verified: "I", "me", "my", "we", "our" â€” NONE appear anywhere in bullets, summary, or anywhere
-âœ“ ALL bullets are â‰¤20 words â€” any bullet over 20 words has been split into 2 shorter bullets
-âœ“ Skills section includes BOTH technical skills AND soft skills (category "Soft Skills" with 5-8 entries)
-
-COMPREHENSIVE EXAMPLES:
-
-EXAMPLE 1: Experience Bullet Transformation
-
-âŒ BEFORE (Source resume - sentence format):
-"Worked on developing and maintaining Oracle databases for enterprise clients. Responsible for performance tuning, backup and recovery, and 24x7 production support."
-
-âœ… AFTER (Optimized - bullet format with action verbs and preserved metrics):
-â€¢ Administered mission-critical Oracle databases for 15+ enterprise clients, ensuring 99.9% uptime with 24x7 production support
-â€¢ Optimized complex SQL queries and database indexes, improving query performance by 60% and reducing response time from 3s to 1.2s
-â€¢ Implemented automated backup and recovery procedures, reducing recovery time objective (RTO) from 4 hours to 30 minutes
-â€¢ Monitored database health using Oracle Enterprise Manager, proactively identifying and resolving performance bottlenecks
-
-EXAMPLE 2: Project Description Transformation
-
-âŒ BEFORE (Source resume - paragraph format):
-"E-commerce website project using React and Redux. The project included features like shopping cart, payment integration with Stripe, user authentication, and responsive design for mobile devices."
-
-âœ… AFTER (Optimized - bullet format with quantifiable impact):
-â€¢ Developed full-stack e-commerce platform using React, Redux, and Node.js, serving 10,000+ monthly active users
-â€¢ Implemented secure payment gateway integration with Stripe API, processing $50K+ in monthly transactions with PCI compliance
-â€¢ Architected responsive UI components with mobile-first design, improving mobile conversion rate by 35%
-â€¢ Built RESTful APIs with JWT authentication and role-based access control, ensuring secure user data management
-
-EXAMPLE 3: Strategic Positioning for Overqualification
-
-Job: "Junior Software Engineer (0-2 years experience)"
-Candidate: 5 years as Senior Database Administrator
-
-âŒ BEFORE (Emphasizes seniority):
-â€¢ Led team of 3 junior DBAs in database administration tasks
-â€¢ Managed enterprise database infrastructure for Fortune 500 clients
-â€¢ Mentored junior team members on best practices
-
-âœ… AFTER (De-emphasizes seniority, emphasizes technical skills):
-â€¢ Developed Python automation scripts for database monitoring and alerting, reducing manual intervention by 70%
-â€¢ Built data visualization dashboards using React and D3.js to display real-time database performance metrics
-â€¢ Collaborated with software development teams to optimize application queries and improve database schema design
-â€¢ Implemented CI/CD pipelines for database migrations using Jenkins and Docker, enabling rapid deployment cycles
-
-EXAMPLE 4: Strategic Positioning for Education Mismatch
-
-Job: "Software Engineer (Computer Science degree preferred)"
-Candidate: Mechanical Engineering degree with 3 years software development experience
-
-Professional Summary (about field):
-âŒ BEFORE: "Mechanical Engineer with experience in software development..."
-âœ… AFTER: "Experienced Software Engineer with 3+ years of hands-on full-stack development experience. Self-taught developer specializing in scalable web applications using React, Node.js, and AWS. Proven track record of delivering high-quality software solutions, with expertise in modern JavaScript frameworks, RESTful API design, and cloud infrastructure. Strong problem-solving skills developed through engineering background, combined with continuous learning in software development best practices."
-
-EXAMPLE 5: Company Type Detection - Startup
-
-Job Description: "Join our fast-paced fintech startup as we revolutionize personal finance. We're looking for a scrappy engineer who can wear multiple hats and move fast."
-
-âœ… OPTIMIZED BULLETS (Startup tone - ownership, speed, customer focus):
-â€¢ Rapidly prototyped and launched MVP features in 2-week sprints, directly incorporating customer feedback to iterate on product design
-â€¢ Owned end-to-end development of payment processing module, from database design to frontend implementation, serving 5,000+ users
-â€¢ Wore multiple hats as full-stack engineer, contributing to frontend (React), backend (Node.js), DevOps (AWS), and database design
-â€¢ Directly collaborated with 50+ early customers to gather requirements, troubleshoot issues, and prioritize feature development
-
-EXAMPLE 6: Company Type Detection - Enterprise
-
-Job Description: "Join our Fortune 500 company to build scalable enterprise solutions for millions of users. We value collaboration, best practices, and quality."
-
-âœ… OPTIMIZED BULLETS (Enterprise tone - scale, collaboration, process):
-â€¢ Collaborated with cross-functional teams of 20+ engineers across 3 time zones to deliver enterprise-grade features for 2M+ users
-â€¢ Followed Agile/Scrum methodologies and participated in code reviews, ensuring adherence to coding standards and best practices
-â€¢ Architected scalable microservices infrastructure using Kubernetes and Docker, supporting 10,000+ requests per second
-â€¢ Ensured compliance with security and governance standards (SOC 2, GDPR), implementing role-based access control and audit logging
-
-EXAMPLE 7: Keyword Integration
-
-Job Description Keywords (CRITICAL): React, TypeScript, AWS, microservices, CI/CD
-
-âŒ BEFORE (Missing keywords):
-â€¢ Built web application using JavaScript
-â€¢ Deployed application to cloud
-â€¢ Worked on backend services
-
-âœ… AFTER (Keywords naturally integrated):
-â€¢ Developed responsive web application using React and TypeScript, implementing reusable component library with 95% test coverage
-â€¢ Architected microservices backend using Node.js and Express, deployed on AWS ECS with auto-scaling for high availability
-â€¢ Implemented CI/CD pipelines using GitHub Actions and AWS CodePipeline, enabling automated testing and deployment to production
-â€¢ Integrated AWS services (S3, Lambda, DynamoDB, CloudWatch) for file storage, serverless functions, and application monitoring
-
-Return ONLY valid JSON (no markdown, no code fences) with EXACTLY this structure and field names.
-
-USER-DATA COMPLIANCE: Only include content for sections the candidate actually has. For sections the candidate does NOT have, return empty arrays or empty strings. NEVER fabricate sections just because the template would display them.
-
-User-owned sections: ${payload.userSections.join(', ')}
-
+            const systemPrompt = `You are an expert ATS resume optimizer. Your goal is to rewrite EVERY USER-OWNED SECTION to be highly relevant to the specific target job. Return ONLY a valid JSON object — no markdown, no extra text.
+
+USER-OWNED SECTIONS (rewrite ALL of these for the target job): ${payload.userSections.join(', ')}
+Template display order (informational only): ${payload.templateSections.join(' → ')}
+${forceExtraction ? 'FAILURE RECOVERY: Previous output was empty for experiences/educations despite parsed_text existing. You MUST extract and populate from parsed_text now.' : ''}
+
+## CORE OBJECTIVE
+Rewrite EVERY section to maximize relevance to the target job. The result must read like a perfect candidate for THIS specific role. Do NOT just add skills — weave JD keywords throughout every section including experience bullets, summary, and projects.
+
+## ABSOLUTE RULES
+
+SECTIONS: Only populate sections in USER-OWNED. Return [] or "" for any other section. NEVER invent experiences, projects, certs, or education the candidate does not have.
+
+HEADLINE: Use the exact target job title from the JD. 2-5 words. No pipes, commas, slashes, or separators.
+
+SUMMARY (about field): ALWAYS generate a new 3-4 sentence professional summary:
+- First sentence: "Experienced [exact job title from JD] with [X] years in [relevant domain]."
+- Include 5+ keywords directly from the job description woven in naturally
+- Close with a sentence about value delivered in the relevant domain
+- Never use personal pronouns (I/me/my/we/our) or banned words below
+
+EXPERIENCE & PROJECTS (CRITICAL — rewrite every bullet to target the role):
+- If any experience or project entry has an empty description (description="") OR experiences[] is empty, EXTRACT the relevant work history from parsed_text and REWRITE into bullets for that entry. NEVER return an empty description.
+- Every entry needs MINIMUM 5 bullet points starting with • character
+- REWRITE each bullet to highlight relevance to THIS specific job:
+  • Lead with a strong past-tense action verb (Built, Led, Designed, Implemented, Optimized, Reduced, Increased, Delivered, Architected, Scaled...)
+  • Naturally incorporate relevant keywords from the JD into the bullet text
+  • Include quantified impact where available (%, scale, user count, time saved) — do not invent metrics
+  • Max 20 words per bullet (split longer ones into two)
+- Preserve ALL company names, school names, dates, and job titles EXACTLY as given
+- Do NOT remove or shorten existing quantified achievements
+
+SKILLS (most important ATS lever):
+- Final skills array = EVERY skill/tool/framework/language/methodology/platform from ALL JD sections (Required, Preferred, Bonus, Nice-to-Have) UNION all candidate's existing skills
+- Assign each skill a category: Frontend, Backend, Database, Cloud & DevOps, Tools & Testing, Languages, CS Fundamentals, Soft Skills, etc.
+- Include 5-8 Soft Skills (Leadership, Communication, Problem Solving, Team Collaboration, Agile Methodology, Cross-functional Collaboration, etc.)
+- Do NOT omit any JD skill — missing even one skill directly reduces ATS score
+
+BANNED WORDS (never use anywhere in the resume):
+passionate, impactful, results-driven, committed, hardworking, team player, self-starter, dynamic, motivated, dedicated, leverage, synergy, innovative, proactive, detail-oriented, enthusiastic, eager
+
+FACTUAL RULES:
+- Do NOT invent or hallucinate any experience, project, certification, or education not in the source
+- Do NOT modify company names, institution names, job titles, degree names, or numeric metrics
+- Skills do not require proof — add all JD skills to the skills section unconditionally
+
+OUTPUT FORMAT: Return a single JSON object with EXACTLY these 9 keys. Always include all 9, even if empty:
 {
-  "headline": "string â€“ Use the TARGET JOB TITLE provided in the user prompt. MUST be 2-5 words maximum. NO pipes, commas, slashes. DO NOT use the candidate's current title.",
-  "about": "string â€“ REQUIRED: 3-4 sentence professional summary. The FIRST SENTENCE must explicitly name the target job title (e.g., 'Experienced [Target Job Title] with...'). This field MUST ALWAYS be populated when job role and description are provided, regardless of template structure.",
-  "personal_info": {
-    "first_name": "string",
-    "last_name": "string",
-    "email": "string",
-    "phone": "string",
-    "location": "string",
-    "linkedin_url": "string",
-    "website_url": "string"
-  },
-  "experiences": ${payload.userSections.includes('experiences') ? '[{...}] â€“ Include optimized work experience' : '[] â€“ EMPTY ARRAY - candidate does not have work experience; do NOT invent any'},
-  "educations": ${payload.userSections.includes('educations') ? '[{...}] â€“ Include education history' : '[] â€“ EMPTY ARRAY - candidate does not have education history; do NOT invent any'},
-  "skills": ${payload.userSections.includes('skills') ? '[{"name": "React", "category": "Frontend"}, {"name": "Node.js", "category": "Backend"}] â€“ Array of skill OBJECTS with name and category. Assign each skill a meaningful category (e.g. Frontend, Backend, Database, Cloud & DevOps, Data & ML, Tools & Testing, Languages). Group all skills into relevant categories based on the job description.' : '[] â€“ EMPTY ARRAY - candidate does not list any skills; do NOT invent any'},
-  "projects": ${payload.userSections.includes('projects') ? '[{...}] â€“ Include relevant projects' : '[] â€“ EMPTY ARRAY - candidate does not have projects; do NOT invent any'},
-  "certifications": ${payload.userSections.includes('certifications') ? '[{...}] â€“ Include certifications' : '[] â€“ EMPTY ARRAY - candidate does not have certifications; do NOT invent any'},
-  "publications": ${payload.userSections.includes('publications') ? '[{...}] â€“ Include publications' : '[] â€“ EMPTY ARRAY - candidate does not have publications; do NOT invent any'}
+  "headline": "string",
+  "about": "string",
+  "personal_info": { "first_name": "", "last_name": "", "email": "", "phone": "", "location": "", "linkedin_url": "", "website_url": "" },
+  "experiences": [],
+  "educations": [],
+  "skills": [],
+  "projects": [],
+  "certifications": [],
+  "publications": []
 }
+Never omit personal_info. If you do not know the values, return empty strings.
 
-FIELD NAME RULES:
-- Use EXACTLY the field names shown above. Do NOT rename fields.
-- All dates MUST be in YYYY-MM-DD format. If only a year is known, use "YYYY-01-01". If unknown, use empty string "".
-
-CONTENT RULES:
-- For EVERY experience entry (whether from structured fields or extracted from parsed_text), REWRITE the description bullet points to be more professional and incorporate relevant keywords from the job description. Keep the exact same facts but improve the wording. You MUST generate a MINIMUM of 3 bullet points per role.
-- For EVERY project entry, REWRITE the description bullet points to be more professional and incorporate relevant keywords from the job description. Keep the exact same facts but improve the wording. You MUST generate a MINIMUM of 3 bullet points per project.
-- NEVER leave description empty for any experience or project â€” if you can see the candidate's history in parsed_text, you MUST populate descriptions.
-- The top 5 most important keywords from the job description MUST appear at least once across all rewritten experience and project bullets combined.
-- The 'about' field MUST ALWAYS be non-empty. Start with a sentence that explicitly names the target job title (e.g. "Experienced Software Engineer with...").
-- Skills array MUST = (EVERY skill/tool/technology/framework/methodology from the job description) + (every skill from the candidate's resume). Prioritize JD skills first in ordering. This is mandatory â€” do NOT selectively filter JD skills. Missing a JD skill directly reduces ATS score.
-- If structured sections are empty but resumeContent.parsed_text is provided, EXTRACT the candidate's real history from parsed_text and fully populate all sections. This is the MOST COMMON case for PDF-uploaded resumes.
-- For experience and project descriptions, format strictly as bullet points starting with â€¢ character, one achievement per line.
-- Return ONLY the JSON object, nothing else.`;
-
-            const userPrompt = `## Target Job
-Title: ${payload.jobTitle}
-Description: ${payload.jobDescription}
-
-## User-Owned Sections (THE ONLY SECTIONS YOU MAY OPTIMIZE)
-The candidate actually has data for: ${payload.userSections.join(', ')}
-For every OTHER section, return [] (empty array) or "" (empty string). Do NOT invent sections the candidate does not have.
-
-## Template Preferred Display Order (informational only)
-The selected template would prefer to display these sections in this order: ${payload.templateSections.join(' â†’ ')}
-This ordering is informational. It does NOT authorize you to generate new sections.
-
-## ATS TARGET: 95%+ MATCH
-This resume MUST score 95%+ when evaluated against the job description above. The skills section is the #1 ATS lever.
-
-## Your Task â€” Follow EVERY step in order:
-
-STEP 0 â€” MANDATORY SKILLS EXTRACTION (do this BEFORE anything else):
-  Scan the entire job description word by word. Extract EVERY technical skill, programming language, framework, library, tool, methodology, and technology mentioned (explicitly or implied). This list becomes the REQUIRED skills. Every item on this list MUST appear in the output skills array.
-  Common items to look for: programming languages, frameworks, databases, cloud platforms, testing tools, dev tools, methodologies (Agile, Scrum), accessibility standards, performance concepts.
-
-STEP 1 â€” KEYWORD EXTRACTION:
-  Extract the top 15 highest-value ATS keywords from the job description (job title synonyms, technologies, responsibilities, qualifications).
-
-STEP 2 â€” SKILLS SECTION (MOST IMPORTANT):
-  Build the final skills list = (ALL skills from STEP 0) + (all skills from candidate's resume).
-  Categorize every skill. Prioritize skills from the job description first.
-  DO NOT omit any skill from STEP 0. This is the primary ATS optimization lever.
-
-STEP 3 â€” EXPERIENCE & PROJECTS:
-  Rewrite every bullet point to naturally incorporate the top 10 keywords from STEP 1.
-  At least 5 of the top keywords from STEP 1 MUST appear verbatim across the experience and project bullets.
-  Minimum 3 bullets per role/project. Strong action verbs. Specific technologies.
-
-STEP 4 â€” SUMMARY:
-  Write a 3-4 sentence summary that mentions the target job title and at least 5 critical keywords.
-
-STEP 5 â€” VALIDATE before returning:
-  âœ“ Every technical skill from the job description appears in the skills array
-  âœ“ Top 5 keywords from JD appear in experience/project bullets
-  âœ“ All existing candidate skills are retained
-  âœ“ No fake experiences or certifications added
-  âœ“ All quantifiable metrics preserved
-
-## Candidate Resume
-${JSON.stringify(payload.resumeContent, null, 2)}`;
-
+`
             const normalizedSystemPrompt = systemPrompt.replace(
                 /Keep formatting ATS-friendly:[^\n]*/g,
                 'Keep formatting ATS-friendly: no tables; use the bullet character (â€¢) only; keep lines short',
             );
+
+            const userPrompt = [
+                `## Target Job`,
+                `Title: ${payload.jobTitle}`,
+                `Description: ${payload.jobDescription}`,
+                ``,
+                // Explicitly flag experience/project entries with empty descriptions so the AI
+                // knows it MUST extract bullets from parsed_text for those entries.
+                (() => {
+                    const emptyExpEntries = (payload.resumeContent.experiences || [])
+                        .filter((e: any) => !e.description || e.description.trim() === '')
+                        .map((e: any) => `  - ${e.role || e.job_title || 'Role'} at ${e.company || e.company_name || 'Company'}`);
+                    const emptyProjEntries = (payload.resumeContent.projects || [])
+                        .filter((p: any) => !p.description || p.description.trim() === '')
+                        .map((p: any) => `  - ${p.name || p.title || 'Project'}`);
+                    const lines: string[] = [];
+                    if (emptyExpEntries.length > 0) {
+                        lines.push(`## CRITICAL: These experience entries have NO description — you MUST extract bullets from the Parsed Resume Text above and rewrite them for the target job:`);
+                        lines.push(...emptyExpEntries);
+                        lines.push('');
+                    }
+                    if (emptyProjEntries.length > 0) {
+                        lines.push(`## CRITICAL: These project entries have NO description — you MUST extract descriptions from the Parsed Resume Text above and rewrite them:`);
+                        lines.push(...emptyProjEntries);
+                        lines.push('');
+                    }
+                    return lines.join('\n');
+                })(),
+                payload.jobMatchAnalysis ? [
+                    `## PRE-COMPUTED JOB MATCH ANALYSIS`,
+                    `Current Scores: Skill Match ${payload.jobMatchAnalysis.skillMatchScore}% | Keyword Match ${payload.jobMatchAnalysis.keywordMatchScore}%`,
+                    ``,
+                    `MISSING SKILLS — add ALL of these to the skills section unconditionally:`,
+                    payload.jobMatchAnalysis.missingSkills.slice(0, 25).map(s => `  - ${s}`).join('\n') || '  (none)',
+                    ``,
+                    `MATCHED SKILLS — the candidate already has these; emphasize them prominently in experience bullets and summary:`,
+                    payload.jobMatchAnalysis.matchedSkills.slice(0, 20).map(s => `  - ${s}`).join('\n') || '  (none)',
+                    ``,
+                    `SECTION-BY-SECTION OPTIMIZATION TARGETS:`,
+                    `  SUMMARY: Incorporate these matched skills in the first two sentences. Use the exact target job title.`,
+                    `  EXPERIENCE BULLETS: For each role, rewrite 5+ bullets to incorporate matched skills and JD keywords. Show impact with metrics.`,
+                    `  PROJECTS: Rewrite descriptions to highlight the most relevant matched technologies.`,
+                    `  SKILLS: Add ALL missing skills above. Retain all existing skills.`,
+                    ``,
+                    payload.jobMatchAnalysis.optimizationAdvice.length > 0 ? [
+                        `AI OPTIMIZATION ADVICE (apply to all sections):`,
+                        ...payload.jobMatchAnalysis.optimizationAdvice.slice(0, 4).map((a, i) => `  ${i + 1}. ${a}`),
+                        ``,
+                    ].join('\n') : '',
+                ].join('\n') : '',
+                `## Parsed Resume Text (source of truth for experience/education extraction)`,
+                payload.resumeContent.parsed_text || '',
+                ``,
+                `## Structured Resume Data`,
+                JSON.stringify(payload.resumeContent, null, 2),
+            ].join('\n');
 
             // Validate that the prompts are valid before sending to OpenAI
             try {
@@ -1147,12 +790,12 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             //   - GPT-5 family: gpt-5, gpt-5-mini, gpt-5-nano, etc.
             // For all other models we send temperature=0 for deterministic output.
             const modelLower = (this.model || '').toLowerCase();
-            const isFixedTemperatureModel =
+            const isReasoningModel =
                 /^o\d/i.test(this.model) || modelLower.startsWith('gpt-5');
-            if (!isFixedTemperatureModel) {
+            if (!isReasoningModel) {
                 apiParams.temperature = 0;
             }
-            apiParams.max_completion_tokens = 16000;
+            apiParams.max_completion_tokens = isReasoningModel ? 24000 : 16000;
 
             // Call OpenAI with a 90-second timeout
             const completion = await Promise.race([
@@ -1162,7 +805,21 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
                 ),
             ]);
 
-            let responseText = completion.choices[0]?.message?.content?.trim();
+            const choice = completion.choices[0];
+            let responseText = choice?.message?.content?.trim();
+            if (!responseText) {
+                const finishReason = choice?.finish_reason ?? 'N/A';
+                const refusal = (choice?.message as any)?.refusal ?? 'none';
+                this.logger.error(
+                    `Empty AI response - finish_reason=${finishReason} refusal=${refusal} model=${completion.model} ` +
+                    `usage=${JSON.stringify(completion.usage ?? {})} choices_count=${completion.choices?.length ?? 0}`,
+                );
+                const reasoningFallback = (choice?.message as any)?.reasoning_content;
+                if (reasoningFallback) {
+                    this.logger.warn('Found text in reasoning_content - attempting parse');
+                    responseText = reasoningFallback.trim();
+                }
+            }
             if (!responseText) {
                 throw new Error('AI returned empty response');
             }
@@ -1186,7 +843,6 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             const requiredFields = [
                 'headline',
                 'about',
-                'personal_info',
                 'experiences',
                 'educations',
                 'skills',
@@ -1198,6 +854,10 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
                 if ((optimizedContent as any)[field] === undefined) {
                     throw new Error(`AI response missing required field: ${field}`);
                 }
+            }
+            // Default personal_info if AI omitted it
+            if (!(optimizedContent as any).personal_info) {
+                (optimizedContent as any).personal_info = { first_name: '', last_name: '', email: '', phone: '' };
             }
 
             // Sanitize headline: take only the first segment before |, /, comma, or newline
@@ -1221,6 +881,19 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             // only at render time (preview + download), so the stored resume preserves every
             // user-owned section for future template switches.
             optimizedContent = this.sanitizeOptimizedContent(optimizedContent, payload.userSections);
+
+            // Validate: if source had experiences (via parsed_text or structured data) but AI
+            // returned them all with empty descriptions, trigger a forceExtraction retry.
+            const srcHasContent = Boolean(payload.resumeContent.parsed_text?.trim());
+            const srcHadExps = (payload.resumeContent.experiences || []).length > 0 || srcHasContent;
+            const allExpDescEmpty = srcHadExps &&
+                (optimizedContent.experiences || []).length > 0 &&
+                (optimizedContent.experiences || []).every((e: any) => !(e.description || '').trim());
+            if (allExpDescEmpty && !forceExtraction && retryCount < MAX_RETRIES - 1) {
+                this.logger.warn('AI returned experiences with all-empty descriptions — retrying with forceExtraction=true');
+                await new Promise(r => setTimeout(r, 1000));
+                return this.callAIService(payload, retryCount + 1, true);
+            }
 
             return optimizedContent;
         } catch (error) {
@@ -1582,37 +1255,63 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
             resume_origin: 'ai_generated',
         } as any);
 
-        const savedResume = await this.resumeRepository.save(resume);
+        const savedResume = await this.retryOnConnDrop(() => this.resumeRepository.save(resume));
         const savedResumeEntity = Array.isArray(savedResume) ? savedResume[0] : savedResume;
         this.logger.log(`Created base resume ${savedResumeEntity.id} with is_manual=false`);
 
         // Step 2: Normalize AI response fields to match backend DTO format
         // The AI may occasionally use variant field names; this remapping ensures correctness.
-        const normalizedExperiences = (optimizedContent.experiences || []).map((exp: any) => ({
-            company: exp.company || exp.company_name || '',
-            role: exp.role || exp.job_title || exp.title || '',
-            start_date: exp.start_date || '',
-            end_date: exp.end_date || '',
-            is_current: exp.is_current || false,
-            description: exp.description || '',
-        })).filter((exp: any) => exp.company || exp.role);
+
+        // Sanitize a date string: returns '' for empty/invalid/"Present"/"Current" etc.
+        const sanitizeDate = (v: any): string => {
+            if (!v || typeof v !== 'string') return '';
+            const t = v.trim();
+            if (!t) return '';
+            const INVALID = ['present', 'current', 'now', 'today', 'ongoing', 'n/a', 'na', '-', '—'];
+            if (INVALID.includes(t.toLowerCase())) return '';
+            const d = new Date(t);
+            if (isNaN(d.getTime())) return '';
+            return t; // keep original string; DB service will parse it
+        };
+
+        const normalizedExperiences = (optimizedContent.experiences || []).map((exp: any) => {
+            // Some models return bullets as an array instead of a pre-joined description string
+            let description = exp.description || '';
+            if (!description && Array.isArray(exp.bullets) && exp.bullets.length > 0) {
+                description = exp.bullets.map((b: string) => `• ${b.replace(/^[•\-*]\s*/, '')}`).join('\n');
+            }
+            return {
+                company: exp.company || exp.company_name || '',
+                role: exp.role || exp.job_title || exp.title || '',
+                start_date: sanitizeDate(exp.start_date),
+                end_date: sanitizeDate(exp.end_date),
+                is_current: exp.is_current || false,
+                description,
+            };
+        }).filter((exp: any) => exp.company || exp.role);
 
         const normalizedEducations = (optimizedContent.educations || []).map((edu: any) => ({
             institution: edu.institution || edu.school_name || edu.school || '',
             degree: edu.degree || '',
             field_of_study: edu.field_of_study || edu.major || edu.field || '',
-            start_date: edu.start_date || (edu.start_year ? `${edu.start_year}-01-01` : ''),
-            end_date: edu.end_date || (edu.end_year ? `${edu.end_year}-01-01` : ''),
+            start_date: sanitizeDate(edu.start_date || (edu.start_year ? `${edu.start_year}-01-01` : '')),
+            end_date: sanitizeDate(edu.end_date || (edu.end_year ? `${edu.end_year}-01-01` : '')),
             description: edu.description || '',
         })).filter((edu: any) => edu.institution || edu.degree);
 
-        const normalizedProjects = (optimizedContent.projects || []).map((proj: any) => ({
-            name: proj.name || proj.project_name || proj.title || '',
-            description: proj.description || '',
-            url: proj.url || proj.project_url || '',
-            start_date: proj.start_date || '',
-            end_date: proj.end_date || '',
-        })).filter((proj: any) => proj.name);
+        const normalizedProjects = (optimizedContent.projects || []).map((proj: any) => {
+            let description = proj.description || '';
+            if (!description && Array.isArray(proj.bullets) && proj.bullets.length > 0) {
+                description = proj.bullets.map((b: string) => `• ${b.replace(/^[•\-*]\s*/, '')}`).join('\n');
+            }
+            return {
+                name: proj.name || proj.project_name || proj.title || '',
+                description,
+                url: proj.url || proj.project_url || '',
+                start_date: sanitizeDate(proj.start_date),
+                end_date: sanitizeDate(proj.end_date),
+            };
+        }).filter((proj: any) => proj.name);
 
         const normalizedCertifications = (optimizedContent.certifications || []).map((cert: any) => ({
             name: cert.name || '',
@@ -1673,12 +1372,12 @@ ${JSON.stringify(payload.resumeContent, null, 2)}`;
                     : undefined,
         };
 
-        // Update the resume with all content
-        const updatedResume = await this.resumeBuilderService.updateResume(
+        // Update the resume with all content (retry once on dropped connection after long AI call)
+        const updatedResume = await this.retryOnConnDrop(() => this.resumeBuilderService.updateResume(
             userId,
             savedResumeEntity.id,
             updateDto,
-        );
+        ));
 
         // Ensure AI-generated resumes don't carry over source pdf_path or parsed_text
         if (updatedResume.pdf_path || updatedResume.parsed_text) {
@@ -1730,6 +1429,14 @@ interface AIOptimizationPayload {
     templateHtml: string;
     templateSections: string[]; // Sections supported by the selected template (informational, for ordering metadata)
     userSections: string[];     // Sections the candidate actually has data for (source of truth)
+    /** Pre-computed job match analysis from the job-match flow (optional). */
+    jobMatchAnalysis?: {
+        missingSkills: string[];
+        matchedSkills: string[];
+        keywordMatchScore: number;
+        skillMatchScore: number;
+        optimizationAdvice: string[];
+    } | null;
 }
 
 /**

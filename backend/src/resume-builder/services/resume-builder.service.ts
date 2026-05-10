@@ -67,6 +67,23 @@ export class ResumeBuilderService {
         private readonly emailNotificationService: EmailNotificationService,
     ) { }
 
+    /**
+     * Parse a date string into a valid Date, returning null if the value is empty,
+     * unparseable (e.g. "Present", "Current", "Now"), or produces an Invalid Date.
+     * This prevents "0NaN-aN-aN" errors from pg when the AI returns bad date strings.
+     */
+    private parseValidDate(value: string | null | undefined): Date | null {
+        if (!value || typeof value !== 'string') return null;
+        const trimmed = value.trim();
+        if (!trimmed) return null;
+        // Reject human-readable non-dates the AI sometimes returns
+        const INVALID_STRINGS = ['present', 'current', 'now', 'today', 'ongoing', 'n/a', 'na', '-', '—'];
+        if (INVALID_STRINGS.includes(trimmed.toLowerCase())) return null;
+        const d = new Date(trimmed);
+        if (isNaN(d.getTime())) return null;
+        return d;
+    }
+
     private isSystemGeneratedResume(resume: Resume): boolean {
         const origin = String((resume as any)?.resume_origin || '').trim().toLowerCase();
         return origin === 'system_placeholder' || origin === 'system_generated';
@@ -413,26 +430,30 @@ export class ResumeBuilderService {
 
             if (exp.id && existingIds.includes(Number(exp.id))) {
                 // Update existing
+                const parsedStart = this.parseValidDate(exp.start_date);
+                const parsedEnd = this.parseValidDate(exp.end_date);
                 const updateData: Partial<Experience> = {
                     company_name: exp.company || '',
                     job_role_id: roleId,
-                    start_date: exp.start_date ? new Date(exp.start_date) : new Date(),
+                    start_date: parsedStart ?? new Date(),
                     is_current: exp.is_current || false,
                     description: exp.description || '',
                 };
-                if (exp.end_date) {
-                    updateData.end_date = new Date(exp.end_date);
+                if (parsedEnd) {
+                    updateData.end_date = parsedEnd;
                 }
                 await this.experienceRepo.update(exp.id, updateData);
             } else {
                 // Create new
+                const parsedStart = this.parseValidDate(exp.start_date);
+                const parsedEnd = this.parseValidDate(exp.end_date);
                 const newExp = new Experience();
                 newExp.resume_id = resumeId;
                 newExp.company_name = exp.company || '';
                 newExp.job_role_id = roleId;
-                newExp.start_date = exp.start_date ? new Date(exp.start_date) : new Date();
-                if (exp.end_date) {
-                    newExp.end_date = new Date(exp.end_date);
+                newExp.start_date = parsedStart ?? new Date();
+                if (parsedEnd) {
+                    newExp.end_date = parsedEnd;
                 }
                 newExp.is_current = exp.is_current || false;
                 newExp.description = exp.description || '';
@@ -492,12 +513,10 @@ export class ResumeBuilderService {
                     location: edu.location || '',
                     gpa: edu.gpa ? parseFloat(edu.gpa) as any : null as any,
                 };
-                if (edu.start_date) {
-                    updateData.start_date = new Date(edu.start_date);
-                }
-                if (edu.end_date) {
-                    updateData.end_date = new Date(edu.end_date);
-                }
+                const eduStart = this.parseValidDate(edu.start_date);
+                const eduEnd = this.parseValidDate(edu.end_date);
+                if (eduStart) updateData.start_date = eduStart;
+                if (eduEnd) updateData.end_date = eduEnd;
                 await this.educationRepo.update(edu.id, updateData);
             } else {
                 const newEdu = new Education();
@@ -508,12 +527,10 @@ export class ResumeBuilderService {
                 newEdu.description = edu.description || '';
                 newEdu.location = edu.location || '';
                 newEdu.gpa = edu.gpa ? parseFloat(edu.gpa) as any : null as any;
-                if (edu.start_date) {
-                    newEdu.start_date = new Date(edu.start_date);
-                }
-                if (edu.end_date) {
-                    newEdu.end_date = new Date(edu.end_date);
-                }
+                const eduStart = this.parseValidDate(edu.start_date);
+                const eduEnd = this.parseValidDate(edu.end_date);
+                if (eduStart) newEdu.start_date = eduStart;
+                if (eduEnd) newEdu.end_date = eduEnd;
                 await this.educationRepo.save(newEdu);
             }
         }

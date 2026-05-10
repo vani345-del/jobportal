@@ -183,6 +183,7 @@ export interface OptimizeResumeDto {
     job_title: string;
     job_description: string;
     job_id?: number;
+    job_match_result_id?: number;
 }
 
 export interface ExistingOptimizationResponse {

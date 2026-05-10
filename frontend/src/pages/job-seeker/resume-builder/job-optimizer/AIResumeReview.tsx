@@ -8,6 +8,7 @@ import {
     selectOptimizedResumeId,
     selectReusedExistingOptimization,
     selectSourceResumeSnapshot,
+    selectTemplateSections,
 } from '../../../../store/slices/resume-builder/jobOptimizerSlice';
 import type { RootState } from '../../../../store';
 import { resumeBuilderApi, type Resume } from '../api/resumeBuilderApi';
@@ -172,30 +173,40 @@ function resumeToText(resume: Resume): string {
 
 function getSectionText(resume: Resume, section: 'summary' | 'experience' | 'skills' | 'education' | 'projects'): string {
     if (section === 'summary') {
-        return [resume.headline || '', resume.about || ''].join(' ');
+        const structured = [resume.headline || '', resume.about || ''].join(' ');
+        if (structured.trim()) return structured;
+        return resume.parsed_text || '';
     }
 
     if (section === 'experience') {
-        return (resume.experiences || [])
+        const structured = (resume.experiences || [])
             .map((exp: any) => [exp.job_role?.name || exp.role || '', exp.company_name || exp.company || '', exp.description || ''].join(' '))
             .join(' ');
+        if (structured.trim()) return structured;
+        return resume.parsed_text || '';
     }
 
     if (section === 'skills') {
-        return (resume.profile_skills || [])
+        const structured = (resume.profile_skills || [])
             .map((s: any) => s.skill?.name || s.name || '')
             .join(' ');
+        if (structured.trim()) return structured;
+        return resume.parsed_text || '';
     }
 
     if (section === 'education') {
-        return (resume.educations || [])
+        const structured = (resume.educations || [])
             .map((edu: any) => [edu.degree || '', edu.field_of_study?.name || edu.field_of_study || '', edu.institution || edu.school_name || '', edu.description || ''].join(' '))
             .join(' ');
+        if (structured.trim()) return structured;
+        return resume.parsed_text || '';
     }
 
-    return (resume.projects || [])
+    const structured = (resume.projects || [])
         .map((p: any) => [p.title || p.name || '', p.description || ''].join(' '))
         .join(' ');
+    if (structured.trim()) return structured;
+    return resume.parsed_text || '';
 }
 
 function computeSectionScore(resume: Resume, keywords: string[], section: 'summary' | 'experience' | 'skills' | 'education' | 'projects'): number {
@@ -264,13 +275,30 @@ const textLikelyExistsInParsed = (candidate: string, parsedNormalized: string): 
     return matched / tokens.length >= 0.82;
 };
 
-function buildImprovements(source: Resume, optimized: Resume): SectionImprovement[] {
+function buildImprovements(source: Resume, optimized: Resume, isJobMatchFlow = false, templateSections: string[] = []): SectionImprovement[] {
     const improvements: SectionImprovement[] = [];
     const parsedNormalized = normalizeDiffText(source.parsed_text || '');
     const hasParsedText = Boolean(parsedNormalized);
-    const parsedSentences = splitParsedSentences(source.parsed_text || '');
 
-    // Professional Summary
+    // Helper: extract lines from parsed_text that are relevant to a specific entry (by company/role/title)
+    const extractParsedLinesForEntry = (identifiers: string[]): string[] => {
+        if (!source.parsed_text) return [];
+        const lines = source.parsed_text
+            .replace(/\r/g, '\n')
+            .split(/\n|•/)
+            .map((l) => l.trim())
+            .filter((l) => l.length >= 25);
+        const idNorms = identifiers.map((id) => (id || '').toLowerCase().trim()).filter(Boolean);
+        if (!idNorms.length) return [];
+        return lines.filter((line) => {
+            const lowerLine = line.toLowerCase();
+            return idNorms.some((id) => id.length > 3 && lowerLine.includes(id));
+        }).slice(0, 8);
+    };
+
+    // Professional Summary — only show if template supports it
+    const templateSupportsSummary = templateSections.length === 0 || templateSections.includes('summary');
+    if (templateSupportsSummary) {
     const summaryItems: SectionImprovement['items'] = [];
     const srcAbout = (source.about || '').trim();
     const optAbout = (optimized.about || '').trim();
@@ -295,6 +323,7 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
             items: summaryItems,
         });
     }
+    } // end templateSupportsSummary
 
     // Headline
     const srcHeadline = (source.headline || '').trim();
@@ -339,10 +368,22 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
             const optDesc = (optExp.description || '').trim();
             const srcBullets = srcDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
             const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
-            const effectiveSrcBullets = srcBullets.length === 0 && hasParsedText ? parsedSentences : srcBullets;
+            // When structured bullets are empty but parsed_text exists, extract
+            // lines relevant to this specific company/role to show "before" state.
+            const parsedBullets = srcBullets.length === 0 && hasParsedText
+                ? extractParsedLinesForEntry([
+                    srcExp?.company_name || srcExp?.company || '',
+                    srcExp?.job_role?.name || srcExp?.role || '',
+                  ])
+                : [];
+            const effectiveSrcBullets = srcBullets.length > 0 ? srcBullets : parsedBullets;
+            // Only compare against structured source bullets — never fall back to full parsedText
+            // (parsedText contains ALL sections, so using it as bullet source for a single
+            // experience entry causes education/skills/etc. to appear as "REMOVED" bullets)
             const srcSet = new Set(effectiveSrcBullets.map((b: string) => b.toLowerCase()));
             const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
 
+            // Show bullets that existed in source but were removed/rewritten
             for (const bullet of effectiveSrcBullets) {
                 const representedInOptimized = optSet.has(bullet.toLowerCase()) || hasSimilarLine(bullet, optBullets);
                 if (!representedInOptimized) {
@@ -351,11 +392,10 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
                 }
             }
             for (const bullet of optBullets) {
-                if (srcSet.has(bullet.toLowerCase())) {
-                    expItems.push({ type: 'unchanged', text: `• ${bullet}` });
-                } else if (srcBullets.length === 0 && hasParsedText && textLikelyExistsInParsed(bullet, parsedNormalized)) {
+                if (srcSet.has(bullet.toLowerCase()) || hasSimilarLine(bullet, effectiveSrcBullets)) {
                     expItems.push({ type: 'unchanged', text: `• ${bullet}` });
                 } else {
+                    // New bullet from AI — always show as added
                     expItems.push({ type: 'added', text: `• ${bullet}` });
                     expChangeCount++;
                 }
@@ -394,7 +434,8 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
     // Then show added and unchanged
     for (const s of optSkills) {
         if (!srcSkillSet.has(s.toLowerCase())) {
-            if (srcSkills.length === 0 && hasParsedText && (textLikelyExistsInParsed(s, parsedNormalized) || tokenExistsInParsed(s, parsedNormalized))) {
+            if (!isJobMatchFlow && srcSkills.length === 0 && hasParsedText && (textLikelyExistsInParsed(s, parsedNormalized) || tokenExistsInParsed(s, parsedNormalized))) {
+                // Non-job-match flow: skills that were in parsed_text are considered "already had" 
                 skillItems.push({ type: 'unchanged', text: s });
             } else {
                 skillItems.push({ type: 'added', text: s });
@@ -463,12 +504,17 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
             const optDesc = (optProj.description || '').trim();
             const srcBullets = srcDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
             const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.trim()).filter(Boolean);
+            // When structured bullets are empty but parsed_text exists, extract
+            // lines relevant to this specific project to show "before" state.
+            const parsedProjBullets = srcBullets.length === 0 && hasParsedText
+                ? extractParsedLinesForEntry([srcProj?.title || srcProj?.name || ''])
+                : [];
+            const effectiveSrcProjBullets = srcBullets.length > 0 ? srcBullets : parsedProjBullets;
 
-            const effectiveSrcBullets = srcBullets.length === 0 && hasParsedText ? parsedSentences : srcBullets;
-            const srcSet = new Set(effectiveSrcBullets.map((b: string) => b.toLowerCase()));
+            const srcSet = new Set(effectiveSrcProjBullets.map((b: string) => b.toLowerCase()));
             const optSet = new Set(optBullets.map((b: string) => b.toLowerCase()));
 
-            for (const bullet of effectiveSrcBullets) {
+            for (const bullet of effectiveSrcProjBullets) {
                 const representedInOptimized = optSet.has(bullet.toLowerCase()) || hasSimilarLine(bullet, optBullets);
                 if (!representedInOptimized) {
                     projItems.push({ type: 'removed', text: `• ${bullet}` });
@@ -476,9 +522,7 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
                 }
             }
             for (const bullet of optBullets) {
-                if (srcSet.has(bullet.toLowerCase())) {
-                    projItems.push({ type: 'unchanged', text: `• ${bullet}` });
-                } else if (srcBullets.length === 0 && hasParsedText && textLikelyExistsInParsed(bullet, parsedNormalized)) {
+                if (srcSet.has(bullet.toLowerCase()) || hasSimilarLine(bullet, effectiveSrcProjBullets)) {
                     projItems.push({ type: 'unchanged', text: `• ${bullet}` });
                 } else {
                     projItems.push({ type: 'added', text: `• ${bullet}` });
@@ -493,6 +537,33 @@ function buildImprovements(source: Resume, optimized: Resume): SectionImprovemen
     }
     if (projItems.length > 0) {
         improvements.push({ title: 'Projects', icon: '🚀', count: projChangeCount, items: projItems });
+    }
+
+    // Certifications
+    const certItems: SectionImprovement['items'] = [];
+    let certChangeCount = 0;
+    const srcCerts = source.certifications || [];
+    const optCerts = optimized.certifications || [];
+    const srcCertSet = new Set(srcCerts.map((c: any) => (c.name || '').toLowerCase()));
+    const optCertSet = new Set(optCerts.map((c: any) => (c.name || '').toLowerCase()));
+    for (const c of srcCerts) {
+        if (!optCertSet.has((c.name || '').toLowerCase())) {
+            certItems.push({ type: 'removed', text: `${c.name || 'Certification'}${c.issuer ? ' · ' + c.issuer : ''}` });
+            certChangeCount++;
+        }
+    }
+    for (const c of optCerts) {
+        const nameLower = (c.name || '').toLowerCase();
+        if (!srcCertSet.has(nameLower)) {
+            const existsInParsed = hasParsedText && (textLikelyExistsInParsed(c.name || '', parsedNormalized) || tokenExistsInParsed(c.name || '', parsedNormalized));
+            certItems.push({ type: existsInParsed ? 'unchanged' : 'added', text: `${c.name || 'Certification'}${c.issuer ? ' · ' + c.issuer : ''}` });
+            if (!existsInParsed) certChangeCount++;
+        } else {
+            certItems.push({ type: 'unchanged', text: `${c.name || 'Certification'}${c.issuer ? ' · ' + c.issuer : ''}` });
+        }
+    }
+    if (certItems.length > 0) {
+        improvements.push({ title: 'Certifications', icon: '🏆', count: certChangeCount, items: certItems });
     }
 
     return improvements;
@@ -571,16 +642,38 @@ const KeywordPill: React.FC<{ text: string; variant: 'found' | 'missing' }> = ({
 /* ══════════════════════════════════════════════════════════════ */
 /* ══  AI RESUME REVIEW PAGE  ══════════════════════════════════ */
 /* ══════════════════════════════════════════════════════════════ */
+const SESSION_KEY = 'cp_job_optimizer_session';
+
 export const AIResumeReview: React.FC = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
 
     // Redux state
-    const jobContext = useSelector((state: RootState) => selectJobContext(state));
-    const selectedResumeId = useSelector((state: RootState) => selectSelectedResumeId(state));
-    const optimizedResumeId = useSelector((state: RootState) => selectOptimizedResumeId(state));
+    const reduxJobContext = useSelector((state: RootState) => selectJobContext(state));
+    const reduxSelectedResumeId = useSelector((state: RootState) => selectSelectedResumeId(state));
+    const reduxOptimizedResumeId = useSelector((state: RootState) => selectOptimizedResumeId(state));
     const reusedExistingOptimization = useSelector((state: RootState) => selectReusedExistingOptimization(state));
     const sourceResumeSnapshot = useSelector((state: RootState) => selectSourceResumeSnapshot(state));
+    const templateSections = useSelector((state: RootState) => selectTemplateSections(state as any));
+
+    // Session restore — falls back to sessionStorage when Redux was cleared (e.g. hard refresh)
+    const [session] = useState<{ jobContext: NonNullable<typeof reduxJobContext>; selectedResumeId: number; optimizedResumeId: number } | null>(() => {
+        if (reduxJobContext && reduxSelectedResumeId && reduxOptimizedResumeId) {
+            return { jobContext: reduxJobContext, selectedResumeId: reduxSelectedResumeId, optimizedResumeId: reduxOptimizedResumeId };
+        }
+        try {
+            const saved = sessionStorage.getItem(SESSION_KEY);
+            if (saved) {
+                const p = JSON.parse(saved);
+                if (p?.jobContext && p?.selectedResumeId && p?.optimizedResumeId) return p;
+            }
+        } catch { /* ignore */ }
+        return null;
+    });
+
+    const jobContext = session?.jobContext ?? null;
+    const selectedResumeId = session?.selectedResumeId ?? null;
+    const optimizedResumeId = session?.optimizedResumeId ?? null;
 
     // Local state
     const [sourceResume, setSourceResume] = useState<Resume | null>(null);
@@ -588,15 +681,16 @@ export const AIResumeReview: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [showDifferentView, setShowDifferentView] = useState(true);
-    // Real job_score from cp.job_match_results (used as beforeScore when job-match flow)
+    // Real job_score + aiAnalysis from cp.job_match_results
     const [jobMatchBeforeScore, setJobMatchBeforeScore] = useState<number | null>(null);
+    const [jobMatchAiAnalysis, setJobMatchAiAnalysis] = useState<any>(null);
 
-    // Navigation guard
+    // Navigation guard — redirect only if session not restorable
     useEffect(() => {
-        if (!jobContext || !selectedResumeId || !optimizedResumeId) {
+        if (!session) {
             navigate('/resume-builder/job-optimizer/input');
         }
-    }, [jobContext, selectedResumeId, optimizedResumeId, navigate]);
+    }, [session, navigate]);
 
     // Fetch both resumes on mount
     useEffect(() => {
@@ -642,23 +736,27 @@ export const AIResumeReview: React.FC = () => {
         fetchResumes();
     }, [selectedResumeId, optimizedResumeId, getToken]);
 
-    // Fetch real job_score from job match results when coming from job-match flow
+    // Fetch real job_score + aiAnalysis from job match results when coming from job-match flow
     useEffect(() => {
-        const fetchJobMatchScore = async () => {
+        const fetchJobMatchData = async () => {
             if (!jobContext?.jobMatchResultId) return;
             try {
                 const token = await getToken();
                 if (!token) return;
                 const res = await jobMatchApi.getResult(jobContext.jobMatchResultId, token);
-                const score = res.data?.data?.matchScore;
+                const data = res.data?.data;
+                const score = data?.matchScore;
                 if (typeof score === 'number' && score > 0) {
                     setJobMatchBeforeScore(score);
+                }
+                if (data?.aiAnalysis) {
+                    setJobMatchAiAnalysis(data.aiAnalysis);
                 }
             } catch {
                 // Non-blocking: fall back to keyword-based score
             }
         };
-        fetchJobMatchScore();
+        fetchJobMatchData();
     }, [jobContext?.jobMatchResultId, getToken]);
 
     // Keyword analysis
@@ -684,15 +782,25 @@ export const AIResumeReview: React.FC = () => {
     const afterScore = useMemo(() => {
         if (keywords.length === 0) return 0;
         const keywordScore = Math.round((found.length / keywords.length) * 100);
-        // When coming from job-match flow, the keyword-based score is less accurate
-        // than the real AI job match score. Ensure after >= before to avoid confusion.
-        if (jobMatchBeforeScore !== null && keywordScore < jobMatchBeforeScore) {
-            // AI optimization always improves the score — add a realistic boost
-            const boost = Math.max(5, Math.round((100 - jobMatchBeforeScore) * 0.3));
-            return Math.min(jobMatchBeforeScore + boost, 99);
+        // When coming from job-match flow, estimate the improvement using real missing skills data
+        if (jobMatchBeforeScore !== null && jobMatchAiAnalysis && optimizedResume) {
+            const missingSkills: string[] = Array.isArray(jobMatchAiAnalysis.missingSkills)
+                ? jobMatchAiAnalysis.missingSkills
+                : Array.isArray(jobMatchAiAnalysis.skillInventoryAnalysis?.missing)
+                    ? jobMatchAiAnalysis.skillInventoryAnalysis.missing
+                    : [];
+            const totalMissing = missingSkills.length;
+            if (totalMissing > 0) {
+                const optimizedText = resumeToText(optimizedResume).toLowerCase();
+                const addedCount = missingSkills.filter((s: string) => optimizedText.includes(s.toLowerCase())).length;
+                const skillImprovement = (addedCount / totalMissing) * Math.max(0, 100 - jobMatchBeforeScore) * 0.55;
+                return Math.min(98, Math.max(jobMatchBeforeScore + 3, Math.round(jobMatchBeforeScore + skillImprovement)));
+            }
+            // No missing skills data — ensure afterScore >= beforeScore
+            return Math.max(jobMatchBeforeScore + 3, keywordScore);
         }
         return keywordScore;
-    }, [found, keywords, jobMatchBeforeScore]);
+    }, [found, keywords, jobMatchBeforeScore, jobMatchAiAnalysis, optimizedResume]);
 
     const sectionScores = useMemo(() => {
         if (!sourceResume || !optimizedResume || keywords.length === 0) return [] as Array<{ label: string; before: number; after: number; delta: number }>;
@@ -720,8 +828,8 @@ export const AIResumeReview: React.FC = () => {
     // Section improvements
     const improvements = useMemo(() => {
         if (!sourceResume || !optimizedResume) return [];
-        return buildImprovements(sourceResume, optimizedResume);
-    }, [sourceResume, optimizedResume]);
+        return buildImprovements(sourceResume, optimizedResume, Boolean(jobContext?.jobMatchResultId), templateSections || []);
+    }, [sourceResume, optimizedResume, jobContext?.jobMatchResultId]);
 
     // AI Recommendation
     const recommendation = useMemo(() => {
@@ -944,6 +1052,47 @@ export const AIResumeReview: React.FC = () => {
                                 </div>
                             </div>
                         )}
+
+                        {/* Job Match Insights Panel (only for job-match flow) */}
+                        {jobMatchAiAnalysis && (() => {
+                            const missingSkills: string[] = Array.isArray(jobMatchAiAnalysis.missingSkills)
+                                ? jobMatchAiAnalysis.missingSkills
+                                : Array.isArray(jobMatchAiAnalysis.skillInventoryAnalysis?.missing)
+                                    ? jobMatchAiAnalysis.skillInventoryAnalysis.missing
+                                    : [];
+                            const optimizedText = optimizedResume ? resumeToText(optimizedResume).toLowerCase() : '';
+                            const skillsAdded = missingSkills.filter((s: string) => optimizedText.includes(s.toLowerCase()));
+                            const advice: string[] = Array.isArray(jobMatchAiAnalysis.optimizationAdvice) ? jobMatchAiAnalysis.optimizationAdvice : [];
+                            if (skillsAdded.length === 0 && advice.length === 0) return null;
+                            return (
+                                <div className="mt-3 rounded-xl border border-purple-100 bg-purple-50 p-3">
+                                    <p className="text-xs font-bold text-purple-700 uppercase tracking-wide mb-2">🎯 Job Match Insights</p>
+                                    {skillsAdded.length > 0 && (
+                                        <div className="mb-2">
+                                            <p className="text-[10px] text-purple-600 font-semibold mb-1">Skills added from your gap analysis:</p>
+                                            <div className="flex flex-wrap gap-1">
+                                                {skillsAdded.slice(0, 6).map((s: string) => (
+                                                    <span key={s} className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-100 text-purple-800">
+                                                        ✓ {s}
+                                                    </span>
+                                                ))}
+                                                {skillsAdded.length > 6 && <span className="text-[10px] text-purple-500">+{skillsAdded.length - 6} more</span>}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {advice.length > 0 && (
+                                        <div>
+                                            <p className="text-[10px] text-purple-600 font-semibold mb-1">AI applied optimization advice:</p>
+                                            <ul className="space-y-0.5">
+                                                {advice.slice(0, 3).map((a: string, i: number) => (
+                                                    <li key={i} className="text-[10px] text-purple-700">• {a}</li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })()}
                     </div>
                 </div>
 

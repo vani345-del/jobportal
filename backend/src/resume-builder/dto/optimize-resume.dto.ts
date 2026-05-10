@@ -24,4 +24,11 @@ export class OptimizeResumeDto {
     @IsOptional()
     @IsNumber()
     job_id?: number;
+
+    /** When coming from the Job Match flow, pass the job_match_result id so the
+     *  AI optimizer can use the pre-computed analysis (missing skills, keywords)
+     *  to produce more targeted improvements. */
+    @IsOptional()
+    @IsNumber()
+    job_match_result_id?: number;
 }

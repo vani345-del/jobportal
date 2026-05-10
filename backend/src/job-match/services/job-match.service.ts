@@ -118,7 +118,20 @@ export class JobMatchService {
             saved.aiAnalysis = analysis as unknown as Record<string, any>;
             saved.status = 'complete';
 
-            const completed = await this.jobMatchRepo.save(saved);
+            // Save with one retry — the DB connection may have dropped during the AI call
+            // (Railway / Supabase proxies close idle connections after ~30 s).
+            let completed: JobMatchResult;
+            try {
+                completed = await this.jobMatchRepo.save(saved);
+            } catch (saveErr) {
+                if ((saveErr.message || '').includes('Connection terminated')) {
+                    this.logger.warn(`DB connection dropped after AI call for job match ${saved.id} — retrying save once`);
+                    await new Promise(r => setTimeout(r, 500));
+                    completed = await this.jobMatchRepo.save(saved);
+                } else {
+                    throw saveErr;
+                }
+            }
 
             await this.emailNotificationService.sendToUserByTag({
                 userId,

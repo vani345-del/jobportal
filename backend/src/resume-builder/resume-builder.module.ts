@@ -23,6 +23,7 @@ import { User } from '../users/entities/user.entity';
 import { JobRole } from '../master-data/entities/job-role.entity';
 import { FieldOfStudy } from '../profile/entities/field-of-study.entity';
 import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
+import { JobMatchResult } from '../job-match/entities/job-match-result.entity';
 
 // Controllers
 import { ResumeTemplatesController } from './controllers/resume-templates.controller';
@@ -58,6 +59,7 @@ import { EmailModule } from '../email/email.module';
             JobRole,
             FieldOfStudy,
             AgentAssignment,
+            JobMatchResult,
         ]),
         ConfigModule,
         UsersModule,
