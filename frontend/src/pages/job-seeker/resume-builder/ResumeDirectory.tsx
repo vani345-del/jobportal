@@ -21,6 +21,10 @@ const formatDate = (s?: string) => {
     return formatUtcToLocal(s, { format: 'MMM D, YYYY', fallback: '' });
 };
 
+const resolveResumeDisplayName = (resume: Resume): string => {
+    return resume.file_name || resume.headline || 'Untitled Resume';
+};
+
 const mapResumeToContent = (resume: Resume | null, fallbackName: string): ResumeContent | null => {
     if (!resume) return null;
 
@@ -284,7 +288,9 @@ export const ResumeDirectory: React.FC = () => {
         .filter(r => !r.is_manual)
         .filter(r => {
             const q = search.toLowerCase();
-            return !q || (r.file_name || '').toLowerCase().includes(q);
+            const name = resolveResumeDisplayName(r).toLowerCase();
+            const headline = (r.headline || '').toLowerCase();
+            return !q || name.includes(q) || headline.includes(q);
         })
         .sort((a, b) => {
             if (sortBy === 'Highest Score') return (b.completeness_percent || 0) - (a.completeness_percent || 0);
@@ -410,7 +416,7 @@ export const ResumeDirectory: React.FC = () => {
                 {!loading && filtered.length > 0 && (
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                         {filtered.map(resume => {
-                            const name = resume.file_name || 'Untitled Resume';
+                            const name = resolveResumeDisplayName(resume);
                             const atsScore = (resume as any).ats_score;
                             const score = atsScore != null ? atsScore : (resume.completeness_percent || 0);
                             const resumeStatus = (resume as any).status || 'draft';
@@ -490,7 +496,7 @@ export const ResumeDirectory: React.FC = () => {
             {/* Delete confirmation modal */}
             {deleteConfirm && (
                 <DeleteModal
-                    resumeName={deleteConfirm.file_name || 'Untitled Resume'}
+                    resumeName={resolveResumeDisplayName(deleteConfirm)}
                     onConfirm={handleDelete}
                     onCancel={() => setDeleteConfirm(null)}
                     isDeleting={isDeleting}

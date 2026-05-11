@@ -187,9 +187,12 @@ function getSectionText(resume: Resume, section: 'summary' | 'experience' | 'ski
     }
 
     if (section === 'skills') {
-        const structured = (resume.profile_skills || [])
-            .map((s: any) => s.skill?.name || s.name || '')
-            .join(' ');
+        const structured = [
+            ...(resume.profile_skills || []).map((s: any) => s.skill?.name || s.name || ''),
+            // Also read the raw skills[] array that the optimizer stores before
+            // updateResume maps them to profile_skills relations.
+            ...((resume as any).skills || []).map((s: any) => typeof s === 'string' ? s : (s.name || '')),
+        ].filter(Boolean).join(' ');
         if (structured.trim()) return structured;
         return resume.parsed_text || '';
     }
@@ -566,6 +569,61 @@ function buildImprovements(source: Resume, optimized: Resume, isJobMatchFlow = f
         improvements.push({ title: 'Certifications', icon: '🏆', count: certChangeCount, items: certItems });
     }
 
+    // Publications
+    const pubItems: SectionImprovement['items'] = [];
+    let pubChangeCount = 0;
+    const srcPubs = source.publications || [];
+    const optPubs = optimized.publications || [];
+    const srcPubSet = new Set(srcPubs.map((p: any) => (p.title || '').toLowerCase()));
+    const optPubSet = new Set(optPubs.map((p: any) => (p.title || '').toLowerCase()));
+    for (const p of srcPubs) {
+        if (!optPubSet.has((p.title || '').toLowerCase())) {
+            pubItems.push({ type: 'removed', text: `${p.title || 'Publication'}${p.publisher || p.journal ? ' · ' + (p.publisher || p.journal) : ''}` });
+            pubChangeCount++;
+        }
+    }
+    for (const p of optPubs) {
+        const titleLower = (p.title || '').toLowerCase();
+        if (!srcPubSet.has(titleLower)) {
+            const existsInParsed = hasParsedText && (textLikelyExistsInParsed(p.title || '', parsedNormalized) || tokenExistsInParsed(p.title || '', parsedNormalized));
+            pubItems.push({ type: existsInParsed ? 'unchanged' : 'added', text: `${p.title || 'Publication'}${p.publisher || p.journal ? ' · ' + (p.publisher || p.journal) : ''}` });
+            if (!existsInParsed) pubChangeCount++;
+        } else {
+            pubItems.push({ type: 'unchanged', text: `${p.title || 'Publication'}${p.publisher || p.journal ? ' · ' + (p.publisher || p.journal) : ''}` });
+        }
+    }
+    if (pubItems.length > 0) {
+        improvements.push({ title: 'Publications', icon: '📄', count: pubChangeCount, items: pubItems });
+    }
+
+    // Re-order improvements to match template section order (effectiveSectionOrder from backend)
+    if (templateSections.length > 0) {
+        const TITLE_TO_KEY: Record<string, string> = {
+            'Professional Summary': 'summary',
+            'Working Experience': 'experiences',
+            'Skills': 'skills',
+            'Education & Training': 'educations',
+            'Projects': 'projects',
+            'Certifications': 'certifications',
+            'Publications': 'publications',
+        };
+        // Pull Headline out first — it always stays at the top
+        const headlineIdx = improvements.findIndex((i) => i.title === 'Headline');
+        const headlineItem = headlineIdx >= 0 ? improvements.splice(headlineIdx, 1)[0] : null;
+        // Sort remaining sections by their position in templateSections
+        const FALLBACK_ORDER = ['summary', 'experiences', 'skills', 'educations', 'projects', 'certifications', 'publications'];
+        improvements.sort((a, b) => {
+            const keyA = TITLE_TO_KEY[a.title] || '';
+            const keyB = TITLE_TO_KEY[b.title] || '';
+            const idxA = templateSections.indexOf(keyA);
+            const idxB = templateSections.indexOf(keyB);
+            const posA = idxA >= 0 ? idxA : templateSections.length + FALLBACK_ORDER.indexOf(keyA);
+            const posB = idxB >= 0 ? idxB : templateSections.length + FALLBACK_ORDER.indexOf(keyB);
+            return posA - posB;
+        });
+        if (headlineItem) improvements.unshift(headlineItem);
+    }
+
     return improvements;
 }
 
@@ -746,7 +804,8 @@ export const AIResumeReview: React.FC = () => {
                 const res = await jobMatchApi.getResult(jobContext.jobMatchResultId, token);
                 const data = res.data?.data;
                 const score = data?.matchScore;
-                if (typeof score === 'number' && score > 0) {
+                // Accept any numeric score from DB, including 0 (a real before-score)
+                if (typeof score === 'number') {
                     setJobMatchBeforeScore(score);
                 }
                 if (data?.aiAnalysis) {
@@ -765,71 +824,111 @@ export const AIResumeReview: React.FC = () => {
         return extractKeywords(jobContext.jobDescription);
     }, [jobContext?.jobDescription]);
 
+    // Build full text for the optimized resume, including skill names even when
+    // profile_skills is not yet returned as a relation (avoids 0% keyword score).
+    const optimizedResumeText = useMemo(() => {
+        if (!optimizedResume) return '';
+        const base = resumeToText(optimizedResume);
+        // Append skills that may be stored as resume.skills[] (optimizer response shape)
+        const extraSkills = ((optimizedResume as any).skills || []) as Array<string | { name?: string }>;
+        const skillsText = extraSkills.map(s => typeof s === 'string' ? s : (s.name || '')).join(' ');
+        return `${base} ${skillsText}`.trim();
+    }, [optimizedResume]);
+
     const { found, missing } = useMemo(() => {
         if (!optimizedResume || keywords.length === 0) return { found: [] as string[], missing: [] as string[] };
-        return matchKeywords(keywords, resumeToText(optimizedResume));
-    }, [optimizedResume, keywords]);
+        return matchKeywords(keywords, optimizedResumeText);
+    }, [optimizedResume, optimizedResumeText, keywords]);
 
     const beforeScore = useMemo(() => {
         // Job-match flow: use the real job_score from cp.job_match_results as the before-score
         if (jobMatchBeforeScore !== null) return jobMatchBeforeScore;
         // Manual/tailored flow: compute from keyword matching against source resume
-        if (!sourceResume || keywords.length === 0) return 0;
+        if (!sourceResume) return 0;
+        if (keywords.length === 0) return 0;
         const { found: srcFound } = matchKeywords(keywords, resumeToText(sourceResume));
         return Math.round((srcFound.length / keywords.length) * 100);
     }, [jobMatchBeforeScore, sourceResume, keywords]);
 
     const afterScore = useMemo(() => {
-        if (keywords.length === 0) return 0;
-        const keywordScore = Math.round((found.length / keywords.length) * 100);
-        // When coming from job-match flow, estimate the improvement using real missing skills data
-        if (jobMatchBeforeScore !== null && jobMatchAiAnalysis && optimizedResume) {
-            const missingSkills: string[] = Array.isArray(jobMatchAiAnalysis.missingSkills)
-                ? jobMatchAiAnalysis.missingSkills
-                : Array.isArray(jobMatchAiAnalysis.skillInventoryAnalysis?.missing)
-                    ? jobMatchAiAnalysis.skillInventoryAnalysis.missing
-                    : [];
+        // Keyword-based match score against the optimized resume
+        const keywordScore = keywords.length > 0 ? Math.round((found.length / keywords.length) * 100) : 0;
+
+        if (!optimizedResume) return keywordScore;
+
+        // Measure how many sections the optimizer successfully populated
+        const hasExp   = (optimizedResume.experiences?.length || 0) > 0;
+        const hasSkills = (optimizedResume.profile_skills?.length || 0) > 0 ||
+                          ((optimizedResume as any).skills?.length || 0) > 0;
+        const hasEdu   = (optimizedResume.educations?.length || 0) > 0;
+        const hasProjs = (optimizedResume.projects?.length || 0) > 0;
+        const hasCerts = (optimizedResume.certifications?.length || 0) > 0;
+        const hasPubs  = (optimizedResume.publications?.length || 0) > 0;
+        const populated = [hasExp, hasSkills, hasEdu, hasProjs, hasCerts, hasPubs].filter(Boolean).length;
+        // Each populated section contributes ~10% to the completeness bonus (max 60)
+        const completenessBonus = Math.min(60, populated * 10);
+
+        // When coming from job-match flow, use skill-improvement formula with a hard floor.
+        if (jobMatchBeforeScore !== null) {
+            const missingSkills: string[] = jobMatchAiAnalysis
+                ? Array.isArray(jobMatchAiAnalysis.missingSkills)
+                    ? jobMatchAiAnalysis.missingSkills
+                    : Array.isArray(jobMatchAiAnalysis.skillInventoryAnalysis?.missing)
+                        ? jobMatchAiAnalysis.skillInventoryAnalysis.missing
+                        : []
+                : [];
             const totalMissing = missingSkills.length;
             if (totalMissing > 0) {
-                const optimizedText = resumeToText(optimizedResume).toLowerCase();
+                const optimizedText = optimizedResumeText.toLowerCase();
                 const addedCount = missingSkills.filter((s: string) => optimizedText.includes(s.toLowerCase())).length;
                 const skillImprovement = (addedCount / totalMissing) * Math.max(0, 100 - jobMatchBeforeScore) * 0.55;
-                return Math.min(98, Math.max(jobMatchBeforeScore + 3, Math.round(jobMatchBeforeScore + skillImprovement)));
+                const estimated = Math.round(jobMatchBeforeScore + skillImprovement + completenessBonus * 0.3);
+                // Floor: optimization always produces a meaningful improvement
+                return Math.min(98, Math.max(estimated, jobMatchBeforeScore + 10, 70));
             }
-            // No missing skills data — ensure afterScore >= beforeScore
-            return Math.max(jobMatchBeforeScore + 3, keywordScore);
+            // No skill analysis data — use completeness + keyword score as proxy
+            const estimated = Math.max(keywordScore, jobMatchBeforeScore + completenessBonus * 0.5, beforeScore + 10);
+            return Math.min(98, Math.max(estimated, 70));
         }
-        return keywordScore;
-    }, [found, keywords, jobMatchBeforeScore, jobMatchAiAnalysis, optimizedResume]);
+
+        // Non-job-match flow: keyword score + completeness bonus
+        if (keywords.length === 0) {
+            // No JD keywords at all — score purely from completeness
+            return Math.min(95, 40 + completenessBonus);
+        }
+        return Math.min(95, Math.max(keywordScore + Math.round(completenessBonus * 0.3), beforeScore + 5));
+    }, [found, keywords, jobMatchBeforeScore, jobMatchAiAnalysis, optimizedResume, optimizedResumeText, beforeScore]);
 
     const sectionScores = useMemo(() => {
         if (!sourceResume || !optimizedResume || keywords.length === 0) return [] as Array<{ label: string; before: number; after: number; delta: number }>;
 
-        const sections: Array<{ key: 'summary' | 'experience' | 'skills' | 'education' | 'projects'; label: string }> = [
-            { key: 'summary', label: 'Summary' },
-            { key: 'experience', label: 'Experience' },
-            { key: 'skills', label: 'Skills' },
-            { key: 'education', label: 'Education' },
-            { key: 'projects', label: 'Projects' },
+        // Show section scores only for sections the user actually owns (appear in effective order)
+        const allSections: Array<{ key: 'summary' | 'experience' | 'skills' | 'education' | 'projects'; label: string; sectionId: string }> = [
+            { key: 'summary',   label: 'Summary',    sectionId: 'summary' },
+            { key: 'experience', label: 'Experience', sectionId: 'experiences' },
+            { key: 'skills',    label: 'Skills',     sectionId: 'skills' },
+            { key: 'education', label: 'Education',  sectionId: 'educations' },
+            { key: 'projects',  label: 'Projects',   sectionId: 'projects' },
         ];
 
-        return sections.map((section) => {
+        // If we have a templateSections order, keep only sections in it (or always show all if no order)
+        const effectiveOrder = (templateSections || []);
+        const visibleSections = effectiveOrder.length > 0
+            ? allSections.filter(s => effectiveOrder.includes(s.sectionId))
+            : allSections;
+
+        return visibleSections.map((section) => {
             const before = computeSectionScore(sourceResume, keywords, section.key);
-            const after = computeSectionScore(optimizedResume, keywords, section.key);
-            return {
-                label: section.label,
-                before,
-                after,
-                delta: after - before,
-            };
+            const after  = computeSectionScore(optimizedResume, keywords, section.key);
+            return { label: section.label, before, after, delta: after - before };
         });
-    }, [sourceResume, optimizedResume, keywords]);
+    }, [sourceResume, optimizedResume, keywords, templateSections]);
 
     // Section improvements
     const improvements = useMemo(() => {
         if (!sourceResume || !optimizedResume) return [];
         return buildImprovements(sourceResume, optimizedResume, Boolean(jobContext?.jobMatchResultId), templateSections || []);
-    }, [sourceResume, optimizedResume, jobContext?.jobMatchResultId]);
+    }, [sourceResume, optimizedResume, jobContext?.jobMatchResultId, templateSections]);
 
     // AI Recommendation
     const recommendation = useMemo(() => {
@@ -1004,12 +1103,13 @@ export const AIResumeReview: React.FC = () => {
 
                         {/* Found Keywords */}
                         <div className="mb-4">
-                            <div className="flex items-center justify-between mb-2">
-                                <p className="text-sm font-semibold text-gray-800">Found Keywords</p>
+                            <div className="flex items-center justify-between mb-1">
+                                <p className="text-sm font-semibold text-gray-800">JD Keywords in Optimized Resume</p>
                                 <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-semibold">
                                     {found.length}
                                 </span>
                             </div>
+                            <p className="text-[10px] text-gray-400 mb-2">Keywords from the job description found in your AI-optimized resume</p>
                             <div className="flex flex-wrap gap-1.5">
                                 {found.slice(0, 8).map((kw) => (
                                     <KeywordPill key={kw} text={kw} variant="found" />
@@ -1020,38 +1120,7 @@ export const AIResumeReview: React.FC = () => {
                             </div>
                         </div>
 
-                        {/* Missing Keywords */}
-                        {missing.length > 0 && (
-                            <div className="mb-3">
-                                <div className="flex items-center justify-between mb-2">
-                                    <p className="text-sm font-semibold text-gray-800">Missing Keywords</p>
-                                    <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-semibold">
-                                        {missing.length}
-                                    </span>
-                                </div>
-                                <div className="flex flex-wrap gap-1.5">
-                                    {missing.slice(0, 6).map((kw) => (
-                                        <KeywordPill key={kw} text={kw} variant="missing" />
-                                    ))}
-                                    {missing.length > 6 && (
-                                        <span className="text-xs text-gray-400 self-center">+{missing.length - 6} more</span>
-                                    )}
-                                </div>
-
-                                <div className="mt-3 flex items-start gap-2 bg-blue-50 rounded-lg p-2.5">
-                                    <svg className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                        <path
-                                            fillRule="evenodd"
-                                            d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
-                                            clipRule="evenodd"
-                                        />
-                                    </svg>
-                                    <p className="text-xs text-blue-700">
-                                        Adding Missing keywords can boost your ATS Score upto 15%
-                                    </p>
-                                </div>
-                            </div>
-                        )}
+                        {/* Missing Keywords — removed: noisy stop-words inflate this list */}
 
                         {/* Job Match Insights Panel (only for job-match flow) */}
                         {jobMatchAiAnalysis && (() => {

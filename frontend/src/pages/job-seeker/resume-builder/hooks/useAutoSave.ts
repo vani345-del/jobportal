@@ -23,7 +23,7 @@ import { resumeBuilderApi, type UpdateResumeDto } from '../api/resumeBuilderApi'
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
-const MAX_DOCUMENT_NAME_LENGTH = 35;
+const MAX_DOCUMENT_NAME_LENGTH = 80;
 
 /**
  * Maps Redux save state to user-friendly status text

@@ -266,7 +266,7 @@ const ResumeSelector: React.FC = () => {
                                         <option value="">Choose a resume...</option>
                                         {resumes.map((resume) => (
                                             <option key={resume.id} value={resume.id}>
-                                                {resume.headline || 'Untitled Resume'} - Updated {formatDate(resume.updated_on)}
+                                                {resume.file_name || resume.headline || 'Untitled Resume'} - Updated {formatDate(resume.updated_on)}
                                             </option>
                                         ))}
                                     </select>

@@ -77,18 +77,32 @@ const initialContent: ResumeContent = {
     publications: [],
 };
 
-const MAX_DOCUMENT_NAME_LENGTH = 35;
-const NAME_TOO_LONG_ERROR = '35 characters exceeded, please enter a shorter name';
+const MAX_DOCUMENT_NAME_LENGTH = 80;
+const NAME_TOO_LONG_ERROR = '80 characters exceeded, please enter a shorter name';
 
 const isSystemDefaultResumeName = (value?: string | null): boolean => {
     const normalized = (value || '').trim().toLowerCase();
-    return !normalized || normalized === 'my resume' || normalized === 'new resume' || normalized === 'untitled resume';
+    return !normalized || normalized === 'my resume' || normalized === 'new resume' || normalized === 'untitled resume' || normalized === 'resume';
 };
 
-const isLegacyRoleBasedFileName = (fileName?: string | null, roleName?: string | null): boolean => {
-    const normalizedFileName = normalizeDefaultNameSegment(fileName);
-    const normalizedRoleName = normalizeDefaultNameSegment(roleName);
-    return !!normalizedFileName && !!normalizedRoleName && normalizedFileName === normalizedRoleName;
+const normalizeForCompare = (value?: string | null): string => {
+    return normalizeDefaultNameSegment(value).toLowerCase().replace(/_/g, '');
+};
+
+const isLegacyRoleBasedFileName = (
+    fileName?: string | null,
+    roleName?: string | null,
+    companyName?: string | null,
+): boolean => {
+    const normalizedFileName = normalizeForCompare(fileName);
+    const normalizedRoleName = normalizeForCompare(roleName);
+    const normalizedCompany = normalizeForCompare(companyName);
+    if (!normalizedFileName || !normalizedRoleName) return false;
+    if (normalizedFileName === normalizedRoleName) return true;
+    if (normalizedCompany && (normalizedFileName === `${normalizedRoleName}${normalizedCompany}` || normalizedFileName === `${normalizedRoleName}with${normalizedCompany}`)) {
+        return true;
+    }
+    return false;
 };
 
 const isInvalidResumeFileNameValue = (value?: string | null): boolean => {
@@ -115,29 +129,30 @@ const normalizeDefaultNameSegment = (value?: string | null): string => {
     return (value || '')
         .toString()
         .trim()
-        .replace(/\s+/g, ' ')
         .replace(/[\r\n]/g, '')
         .replace(/[\\/:*?"<>|]/g, '')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '')
         .trim();
 };
 
 const buildDefaultResumeName = (
+    fullName?: string | null,
     role?: string | null,
     company?: string | null,
-    hasJobId?: boolean,
+    includeCompany?: boolean,
 ): string => {
-    const safeRole = normalizeDefaultNameSegment(role);
+    const safeName = normalizeDefaultNameSegment(fullName) || 'User';
+    const safeRole = normalizeDefaultNameSegment(role) || 'Resume';
     const safeCompany = normalizeDefaultNameSegment(company);
 
-    // Format: "Role with Company" or just "Role" if no company
-    let raw: string;
-    if (hasJobId && safeCompany) {
-        raw = `${safeRole || 'Role'} with ${safeCompany}`;
-    } else {
-        raw = safeRole || 'Role';
+    const parts = [safeName, safeRole];
+    if (includeCompany && safeCompany) {
+        parts.push(safeCompany);
     }
 
-    return raw.slice(0, MAX_DOCUMENT_NAME_LENGTH);
+    return parts.join('_').slice(0, MAX_DOCUMENT_NAME_LENGTH);
 };
 
 const getDownloadFilename = (headers: Record<string, string | undefined>, fallbackName: string, extension: string): string => {
@@ -173,15 +188,28 @@ const normalizeDownloadSegment = (value?: string | null, fallback = ''): string 
     return normalized || fallback;
 };
 
-const buildResumeDownloadBaseName = (content: ResumeContent, company?: string | null): string => {
+const buildResumeDownloadBaseName = (
+    content: ResumeContent,
+    company?: string | null,
+    fileName?: string | null,
+    includeCompany?: boolean,
+): string => {
+    const override = (fileName || '').trim();
+    if (override) {
+        return normalizeDownloadSegment(override, 'Resume');
+    }
+
     const fullName = normalizeDownloadSegment(
         `${content.personal_info?.first_name || ''} ${content.personal_info?.last_name || ''}`,
         'User'
     );
-    const role = normalizeDownloadSegment(content.personal_info?.headline, 'Role');
+    const role = normalizeDownloadSegment(content.personal_info?.headline, 'Resume');
+    const safeCompany = normalizeDownloadSegment(company || '', '');
 
-    // Format: "FullName_Resume_Role" (no company name)
-    const parts = [fullName, 'Resume', role];
+    const parts = [fullName, role];
+    if (includeCompany && safeCompany) {
+        parts.push(safeCompany);
+    }
 
     return parts.join('_');
 };
@@ -394,7 +422,9 @@ export const ResumeEditor: React.FC = () => {
             return;
         }
 
+        const fullName = `${content.personal_info?.first_name || ''} ${content.personal_info?.last_name || ''}`.trim();
         const recommended = buildDefaultResumeName(
+            fullName,
             content.personal_info?.headline,
             defaultNameContext.company || getPrimaryCompanyFromContent(content),
             defaultNameContext.hasJobId,
@@ -406,6 +436,7 @@ export const ResumeEditor: React.FC = () => {
     }, [
         resumeFileName,
         content.personal_info?.first_name,
+        content.personal_info?.last_name,
         content.personal_info?.headline,
         content.experiences,
         defaultNameContext.company,
@@ -424,7 +455,9 @@ export const ResumeEditor: React.FC = () => {
         let candidate = (resumeFileName || '').trim();
 
         if (!candidate && !nameManuallyEditedRef.current) {
+            const fullName = `${content.personal_info?.first_name || ''} ${content.personal_info?.last_name || ''}`.trim();
             candidate = buildDefaultResumeName(
+                fullName,
                 content.personal_info?.headline,
                 defaultNameContext.company || getPrimaryCompanyFromContent(content),
                 defaultNameContext.hasJobId,
@@ -549,18 +582,19 @@ export const ResumeEditor: React.FC = () => {
                 const stateCompany = normalizeDefaultNameSegment((location.state as any)?.companyName);
                 const experienceCompany = normalizeDefaultNameSegment((resume.experiences || [])[0]?.company_name);
                 const targetCompany = stateCompany || experienceCompany;
-                const hasJobId = Number(r.job_id || (location.state as any)?.jobId || 0) > 0;
+                const hasJobId = Number(r.job_id || (location.state as any)?.jobId || 0) > 0 || r.resume_origin === 'ai_generated';
+                const fullName = `${r.first_name || user.first_name || ''} ${r.last_name || user.last_name || ''}`.trim();
 
                 // Only auto-generate name if file_name is empty, invalid, or a system default
                 // This preserves user's custom names while providing fallback for new/legacy resumes
                 const shouldApplyDefaultResumeName =
                     !resumeNameSource || // Empty
                     isSystemDefaultResumeName(resumeNameSource) || // System default like "My Resume"
-                    isLegacyRoleBasedFileName(resumeNameSource, resolvedRoleName) || // Legacy role-based name
+                    isLegacyRoleBasedFileName(resumeNameSource, resolvedRoleName, targetCompany) || // Legacy role-based name
                     isInvalidResumeFileNameValue(resumeNameSource); // Invalid (too long, etc)
 
                 const resolvedResumeName = shouldApplyDefaultResumeName
-                    ? buildDefaultResumeName(resolvedRoleName, targetCompany, hasJobId)
+                    ? buildDefaultResumeName(fullName, resolvedRoleName, targetCompany, hasJobId)
                     : resumeNameSource.slice(0, MAX_DOCUMENT_NAME_LENGTH);
 
                 setDefaultNameContext({ hasJobId, company: targetCompany });
@@ -1011,6 +1045,8 @@ export const ResumeEditor: React.FC = () => {
             const fallbackBaseName = buildResumeDownloadBaseName(
                 content,
                 defaultNameContext.company || getPrimaryCompanyFromContent(content),
+                resumeFileName,
+                defaultNameContext.hasJobId,
             );
             const filename = getDownloadFilename(
                 response.headers as Record<string, string | undefined>,

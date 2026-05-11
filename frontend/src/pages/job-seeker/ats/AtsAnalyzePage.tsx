@@ -28,6 +28,7 @@ export const AtsAnalyzePage: React.FC = () => {
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [loadingResumes, setLoadingResumes] = useState(false);
     const [uploading, setUploading] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [uploadedFile, setUploadedFile] = useState<{ id: number; name: string } | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
@@ -118,10 +119,13 @@ export const AtsAnalyzePage: React.FC = () => {
     const handleSubmit = async () => {
         if (!selectedId) { setError("Please select a resume."); return; }
         
+        setIsSubmitting(true);
+        
         // Check ATS limit before proceeding
         const limitCheck = await checkLimit('ats');
         if (!limitCheck.allowed) {
             setShowUpgradeModal(true);
+            setIsSubmitting(false);
             return;
         }
         setShowUpgradeModal(false);
@@ -331,9 +335,7 @@ export const AtsAnalyzePage: React.FC = () => {
                                                             </span>
                                                         )}
                                                     </div>
-                                                    <p className="text-xs text-gray-500">
-                                                        {fmtDate(r.updated_on) ? `1 week ago • ${fmt(r.file_size)}` : '2.4 MB'}
-                                                    </p>
+                                                    <p className="text-xs text-gray-500">Updated {fmtDate(r.updated_on)} • {fmt(r.file_size)}</p>
                                                 </div>
                                                 {selectedId === r.id && (
                                                     <CheckCircle2 size={20} className="text-emerald-600 flex-shrink-0" />
@@ -372,15 +374,24 @@ export const AtsAnalyzePage: React.FC = () => {
                             </div>
                             <button
                                 onClick={handleSubmit}
-                                disabled={!isFormValid || uploading}
+                                disabled={!isFormValid || uploading || isSubmitting}
                                 className={`px-6 py-3 rounded-lg font-semibold text-white transition-all flex items-center gap-2 ${
-                                    isFormValid && !uploading
+                                    isFormValid && !uploading && !isSubmitting
                                         ? 'bg-emerald-600 hover:bg-emerald-700 shadow-lg shadow-emerald-600/30'
                                         : 'bg-gray-300 cursor-not-allowed'
                                 }`}
                             >
-                                <span>🚀</span>
-                                Check ATS Now!
+                                {isSubmitting ? (
+                                    <>
+                                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                        Analyzing...
+                                    </>
+                                ) : (
+                                    <>
+                                        <span>🚀</span>
+                                        Check ATS Now!
+                                    </>
+                                )}
                             </button>
                         </div>
                     </div>

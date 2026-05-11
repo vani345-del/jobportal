@@ -18,6 +18,7 @@ import { ResumeTemplate } from '../entities/resume-template.entity';
 import { JobMatchResult } from '../../job-match/entities/job-match-result.entity';
 import OpenAI from 'openai';
 import { ResumeParserService } from '../../cover-letters/services/resume-parser.service';
+import { buildDefaultResumeFileName } from '../utils/resume-naming';
 
 /**
  * AIOptimizerService
@@ -262,23 +263,6 @@ export class AIOptimizerService {
                     description: sanitizeText(exp.description),
                 })),
                 educations: (sourceResume.educations || []).map(edu => ({
-                    ...edu,
-                    school_name: sanitizeText(edu.school_name),
-                    degree: sanitizeText(edu.degree),
-                    description: sanitizeText(edu.description),
-                })),
-                skills: (sourceResume.profile_skills?.map(s => sanitizeText(s.skill?.name || '')) || []).filter(Boolean),
-                projects: (sourceResume.projects || []).map(proj => ({
-                    ...proj,
-                    title: sanitizeText(proj.title),
-                    description: sanitizeText(proj.description),
-                    project_url: sanitizeText(proj.project_url),
-                })),
-                certifications: (sourceResume.certifications || []).map(cert => ({
-                    ...cert,
-                    name: sanitizeText(cert.name),
-                    issuer: sanitizeText(cert.issuer),
-                    credential_id: sanitizeText(cert.credential_id),
                     credential_url: sanitizeText(cert.credential_url),
                 })),
                 publications: (sourceResume.publications || []).map(pub => ({
@@ -361,6 +345,160 @@ export class AIOptimizerService {
         }
         this.logger.log(`Successfully optimized resume content for user ${userId}`);
         this.logger.log(`Optimized content about field: "${optimizedContent.about?.substring(0, 100) || '(empty)'}"`);
+
+        // Fallback: If the AI dropped user-owned sections that should be preserved,
+        // restore them from the source resume. Publications and certifications are
+        // never rewritten — they are always preserved as-is from source data.
+        if (userSections.includes('publications') && !(optimizedContent.publications || []).length && (sourceResume.publications || []).length > 0) {
+            this.logger.warn(`AI dropped publications — restoring ${sourceResume.publications.length} entries from source`);
+            optimizedContent.publications = (sourceResume.publications || []).map((pub: any) => ({
+                title: pub.title || '',
+                publisher: pub.publisher || pub.journal || '',
+                publication_date: pub.publication_date || pub.issue_date || '',
+                url: pub.url || '',
+                description: pub.description || pub.abstract || '',
+            })).filter((pub: any) => pub.title);
+        }
+        // Second-level fallback: source structured data is also empty (PDF-only upload)
+        // — extract publications directly from parsed_text.
+        if (userSections.includes('publications') && !(optimizedContent.publications || []).length && parsedText) {
+            const pubTitles = this.extractParsedTextSection(parsedText, /^publications?/i);
+            if (pubTitles.length > 0) {
+                this.logger.warn(`AI + source both missing publications — extracting ${pubTitles.length} entries from parsed_text`);
+                optimizedContent.publications = pubTitles.map(title => ({
+                    title,
+                    publisher: '',
+                    publication_date: '',
+                    url: '',
+                    description: '',
+                }));
+            }
+        }
+
+        if (userSections.includes('certifications') && !(optimizedContent.certifications || []).length && (sourceResume.certifications || []).length > 0) {
+            this.logger.warn(`AI dropped certifications — restoring ${sourceResume.certifications.length} entries from source`);
+            optimizedContent.certifications = (sourceResume.certifications || []).map((cert: any) => ({
+                name: cert.name || '',
+                issuer: cert.issuer || '',
+                issue_date: cert.issue_date || '',
+                expiry_date: cert.expiry_date || '',
+                credential_id: cert.credential_id || '',
+                credential_url: cert.credential_url || '',
+            })).filter((cert: any) => cert.name);
+        }
+        // Second-level fallback: extract certifications from parsed_text.
+        if (userSections.includes('certifications') && !(optimizedContent.certifications || []).length && parsedText) {
+            const certNames = this.extractParsedTextSection(parsedText, /^certifications?/i);
+            if (certNames.length > 0) {
+                this.logger.warn(`AI + source both missing certifications — extracting ${certNames.length} entries from parsed_text`);
+                optimizedContent.certifications = certNames.map(name => ({
+                    name,
+                    issuer: '',
+                    issue_date: '',
+                    expiry_date: '',
+                    credential_id: '',
+                    credential_url: '',
+                }));
+            }
+        }
+        if (userSections.includes('projects') && !(optimizedContent.projects || []).length && (sourceResume.projects || []).length > 0) {
+            this.logger.warn(`AI dropped projects — restoring ${sourceResume.projects.length} entries from source`);
+            optimizedContent.projects = (sourceResume.projects || []).map((proj: any) => ({
+                name: proj.title || proj.name || '',
+                description: proj.description || '',
+                url: proj.project_url || proj.url || '',
+                start_date: proj.start_date || '',
+                end_date: proj.end_date || '',
+            })).filter((proj: any) => proj.name);
+        }
+        // Skills merge — ALWAYS run, regardless of how many skills the AI returned.
+        //
+        // The optimizer must produce a skills section that covers ALL JD skills.
+        // The AI sometimes returns only a subset of JD skills even when instructed to add
+        // all of them. This post-processing step guarantees full JD coverage by merging:
+        //   Layer 1: AI-returned skills (preserve AI's category assignments)
+        //   Layer 2: Source resume's existing profile_skills
+        //   Layer 3: ALL JD skills from pre-computed job match analysis (matched + missing)
+        //   Layer 4 (fallback): parsed_text skills section if still empty
+        //   Layer 5 (last resort): tech keywords extracted from JD text
+        {
+            const aiSkillsBefore = (optimizedContent.skills || []).length;
+            const skillsMap = new Map<string, { name: string; category: string }>();
+
+            // Layer 1: AI-returned skills first (preserve their category assignments)
+            for (const s of (optimizedContent.skills || [])) {
+                const name = (typeof s === 'string' ? s : s.name || '').trim();
+                if (name) {
+                    skillsMap.set(name.toLowerCase(), {
+                        name,
+                        category: (typeof s === 'object' && s.category) ? String(s.category).replace(/:$/, '').trim() : 'Skills',
+                    });
+                }
+            }
+
+            // Layer 2: source resume profile_skills (don't overwrite AI's category for existing)
+            for (const ps of (sourceResume.profile_skills || [])) {
+                const name = ((ps as any).skill?.name || (ps as any).name || '').trim();
+                if (name && !skillsMap.has(name.toLowerCase())) {
+                    skillsMap.set(name.toLowerCase(), { name, category: 'Skills' });
+                }
+            }
+
+            // Layer 3: ALL JD skills from job match analysis (matched + missing = full JD coverage).
+            // This is the key fix: even if the AI returned 5 out of 15 JD skills, the other 10
+            // are added here so the job match score reflects the full optimized skill set.
+            if (jobMatchAnalysis) {
+                const jdSkills = [
+                    ...(jobMatchAnalysis.matchedSkills || []),
+                    ...(jobMatchAnalysis.missingSkills || []),
+                ];
+                for (const name of jdSkills) {
+                    if (name && !skillsMap.has(name.toLowerCase())) {
+                        skillsMap.set(name.toLowerCase(), { name, category: 'Skills' });
+                    }
+                }
+            }
+
+            // Layer 4: extract from parsed_text Skills section (PDF-only resumes with no other source)
+            if (skillsMap.size === 0 && parsedText) {
+                const skillLines = this.extractParsedTextSection(parsedText, /^skills?/i);
+                const parsedSkillNames = skillLines
+                    .flatMap(line => line.split(/[,;]/).map(s => s.trim()))
+                    .filter(s => s.length > 1 && s.length < 60);
+                for (const name of parsedSkillNames) {
+                    skillsMap.set(name.toLowerCase(), { name, category: 'Skills' });
+                }
+                if (parsedSkillNames.length > 0) {
+                    this.logger.warn(`Layer-4 skills fallback: extracted ${parsedSkillNames.length} skills from parsed_text`);
+                }
+            }
+
+            // Layer 5 (last resort): extract tech/tool keywords from the job description text
+            if (skillsMap.size === 0 && dto.job_description) {
+                const jdSkillMatches = (dto.job_description.match(
+                    /\b(?:[A-Z][a-zA-Z0-9+#]*(?:\.js|\.py|\.ts|\.go)?|[A-Z]{2,10}|[a-z]+(?:js|\.js|ts|\.ts|\.py))\b/g,
+                ) || []).filter(w => w.length > 1 && w.length < 30 && !/^(AND|OR|THE|IN|ON|AT|TO|FOR|OF|WITH|BY|FROM|AS|IS|WAS|ARE|WE|THE)$/i.test(w));
+                const seen = new Set<string>();
+                for (const name of jdSkillMatches) {
+                    const key = name.toLowerCase();
+                    if (!seen.has(key)) { seen.add(key); skillsMap.set(key, { name, category: 'Skills' }); }
+                }
+                if (skillsMap.size > 0) {
+                    this.logger.warn(`Layer-5 skills fallback: extracted ${skillsMap.size} tech keywords from JD text`);
+                }
+            }
+
+            if (skillsMap.size > 0) {
+                optimizedContent.skills = Array.from(skillsMap.values());
+                this.logger.log(
+                    `Skills merged: ${skillsMap.size} total (AI had ${aiSkillsBefore}, ` +
+                    `source had ${sourceResume.profile_skills?.length ?? 0}, ` +
+                    `JD analysis had ${jobMatchAnalysis ? (jobMatchAnalysis.matchedSkills?.length ?? 0) + (jobMatchAnalysis.missingSkills?.length ?? 0) : 0})`,
+                );
+            } else {
+                this.logger.warn('All skill layers exhausted — skills will remain empty');
+            }
+        }
 
         // Step 3.5: Compute the merged section order the optimized resume must
         // render with. This includes:
@@ -447,6 +585,40 @@ export class AIOptimizerService {
      * 
      * Validates: Requirements 6.3
      */
+
+    /**
+     * Extract bullet-list items from a named section in the resume's parsed_text.
+     * Used as a last-resort fallback when the AI and source structured data are both empty.
+     *
+     * Example: extractParsedTextSection(text, /^certifications?/i)
+     *   → ['Meta Frontend Developer Certificate', 'JavaScript Algorithms and Data Structures']
+     */
+    private extractParsedTextSection(parsedText: string, sectionPattern: RegExp): string[] {
+        if (!parsedText) return [];
+        // Known section headings — used to detect where the target section ends.
+        const ANY_SECTION = /^(professional summary|summary|skills|education|work experience|experience|projects?|certifications?|publications?|references?|awards?|languages?|volunteer|interests?)$/i;
+        const lines = parsedText
+            .split(/\r?\n/)
+            .map(l => l.trim())
+            .filter(Boolean);
+        const items: string[] = [];
+        let inSection = false;
+        for (const line of lines) {
+            if (sectionPattern.test(line)) {
+                inSection = true;
+                continue;
+            }
+            if (inSection) {
+                // A different section heading terminates this section
+                if (ANY_SECTION.test(line) && !sectionPattern.test(line)) break;
+                // Strip leading bullet/dash characters and collect non-empty items
+                const clean = line.replace(/^[•\-*]\s*/, '').trim();
+                if (clean.length > 3) items.push(clean);
+            }
+        }
+        return items;
+    }
+
     private async fetchTemplateHtml(templateId: number): Promise<string> {
         this.logger.log(`Fetching template HTML for template ${templateId}`);
 
@@ -518,6 +690,22 @@ export class AIOptimizerService {
         // 2. Append user-owned sections the template did not declare, except
         //    `summary` (always template-gated) and personal_info (handled
         //    separately as the page header).
+        //
+        //    Extra sections (those the template does not natively render) are
+        //    always appended in this canonical order so the layout is consistent
+        //    across all templates:
+        //      1. projects  (most visually prominent extra section)
+        //      2. certifications
+        //      3. publications  (always last when present)
+        const CANONICAL_EXTRA_ORDER = ['projects', 'certifications', 'publications'];
+        for (const s of CANONICAL_EXTRA_ORDER) {
+            if (userSections.includes(s) && !order.includes(s)) {
+                order.push(s);
+            }
+        }
+
+        // Append any remaining user sections not covered by the canonical order
+        // (e.g. standard sections the template happens to omit, or future custom sections).
         for (const s of userSections) {
             if (s === 'summary') continue;
             if (!order.includes(s)) order.push(s);
@@ -610,7 +798,11 @@ export class AIOptimizerService {
             has(/\b(publications?|published|journal|paper|conference)\b/);
 
         const sections: string[] = ['summary']; // always user-owned
-        if (hasSkills) sections.push('skills');
+        // Always include 'skills' in optimizer output — the optimizer must ALWAYS produce
+        // a skills section containing all JD skills regardless of whether the source
+        // resume had any skills. Without this, the AI is told "only populate user-owned
+        // sections" and returns skills:[] for resumes with 0 profile_skills.
+        sections.push('skills');
         if (hasExperiences) sections.push('experiences');
         if (hasEducations) sections.push('educations');
         if (hasProjects) sections.push('projects');
@@ -667,9 +859,9 @@ SUMMARY (about field): ALWAYS generate a new 3-4 sentence professional summary:
 - Close with a sentence about value delivered in the relevant domain
 - Never use personal pronouns (I/me/my/we/our) or banned words below
 
-EXPERIENCE & PROJECTS (CRITICAL — rewrite every bullet to target the role):
-- If any experience or project entry has an empty description (description="") OR experiences[] is empty, EXTRACT the relevant work history from parsed_text and REWRITE into bullets for that entry. NEVER return an empty description.
-- Every entry needs MINIMUM 5 bullet points starting with • character
+EXPERIENCE (CRITICAL — rewrite every bullet to target the role):
+- If any experience entry has an empty description (description="") OR experiences[] is empty, EXTRACT the relevant work history from parsed_text and REWRITE into bullets for that entry. NEVER return an empty description.
+- Every experience entry needs MINIMUM 5 bullet points starting with • character
 - REWRITE each bullet to highlight relevance to THIS specific job:
   • Lead with a strong past-tense action verb (Built, Led, Designed, Implemented, Optimized, Reduced, Increased, Delivered, Architected, Scaled...)
   • Naturally incorporate relevant keywords from the JD into the bullet text
@@ -677,6 +869,29 @@ EXPERIENCE & PROJECTS (CRITICAL — rewrite every bullet to target the role):
   • Max 20 words per bullet (split longer ones into two)
 - Preserve ALL company names, school names, dates, and job titles EXACTLY as given
 - Do NOT remove or shorten existing quantified achievements
+
+PROJECTS (CRITICAL — rewrite every project to demonstrate relevance to the target role):
+- ALWAYS rewrite every project entry — never copy project descriptions unchanged from source.
+- If any project entry has an empty description (description="") OR projects[] is empty but parsed_text mentions projects, EXTRACT from parsed_text and REWRITE.
+- Every project entry needs MINIMUM 5 bullet points starting with • character
+- REWRITE each bullet to connect the project to THIS specific job's tech stack and responsibilities:
+  • Lead with a strong action verb (Built, Designed, Developed, Architected, Deployed, Integrated, Engineered, Implemented, Optimized...)
+  • Highlight specific technologies, frameworks, or tools from the JD that this project used or demonstrates
+  • Include quantified metrics where available (users, performance gain, scale) — do not invent metrics
+  • Max 20 words per bullet (split longer ones into two)
+- Preserve ALL project names and dates EXACTLY as given
+- Do NOT invent new projects or remove existing ones
+
+PUBLICATIONS & CERTIFICATIONS: Copy these EXACTLY — do NOT rewrite or modify any entry.
+- Look FIRST in the Structured Resume Data (certifications[] and publications[] arrays).
+- If those arrays are empty, scan the Parsed Resume Text for sections labelled "Certifications" and "Publications" and extract every item listed there verbatim.
+- Return every publication and certification you find. Missing even one entry is an error.
+
+EDUCATION: Copy EXACTLY — do NOT add, remove, or modify any field.
+- Copy every education entry VERBATIM from the Structured Resume Data (educations[] array) or from the Parsed Resume Text if the array is empty.
+- NEVER invent or add fields that are not in the source data (e.g. do NOT add a CGPA, GPA, grade, honours, or any academic result unless it is explicitly present in the source).
+- Preserve institution name, degree, field of study, start date, end date, and any description EXACTLY as given.
+- Do NOT rewrite, embellish, or "improve" education entries in any way.
 
 SKILLS (most important ATS lever):
 - Final skills array = EVERY skill/tool/framework/language/methodology/platform from ALL JD sections (Required, Preferred, Bonus, Nice-to-Have) UNION all candidate's existing skills
@@ -752,7 +967,9 @@ Never omit personal_info. If you do not know the values, return empty strings.
                     `SECTION-BY-SECTION OPTIMIZATION TARGETS:`,
                     `  SUMMARY: Incorporate these matched skills in the first two sentences. Use the exact target job title.`,
                     `  EXPERIENCE BULLETS: For each role, rewrite 5+ bullets to incorporate matched skills and JD keywords. Show impact with metrics.`,
-                    `  PROJECTS: Rewrite descriptions to highlight the most relevant matched technologies.`,
+                    `  PROJECTS: Rewrite EVERY project into 5+ bullet points (• format). Each bullet must reference matched technologies or JD keywords. Use action verbs. Connect each project explicitly to the target role's tech stack and responsibilities.`,
+                    `  PUBLICATIONS & CERTIFICATIONS: Copy every entry EXACTLY. If certifications[] / publications[] in Structured Resume Data are empty, extract them from the Parsed Resume Text instead. Do not modify or drop any entry.`,
+                    `  EDUCATION: Copy VERBATIM — do NOT add CGPA, grades, honours, or any field not already in the source data.`,
                     `  SKILLS: Add ALL missing skills above. Retain all existing skills.`,
                     ``,
                     payload.jobMatchAnalysis.optimizationAdvice.length > 0 ? [
@@ -1212,23 +1429,15 @@ Never omit personal_info. If you do not know the values, return empty strings.
     ): Promise<Resume> {
         this.logger.log(`Creating new optimized resume for user ${userId} with template ${templateId}`);
 
-        // Build a descriptive file name: firstname_jobtitle_Resume_company
-        const firstName = (
-            optimizedContent.personal_info?.first_name ||
-            sourceResume?.first_name ||
-            (sourceResume as any)?.user?.first_name ||
-            'user'
-        ).trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
-
-        const jobTitleSegment = (jobTitle || optimizedContent.headline || 'position')
-            .trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
-
-        const companySegment = (
-            (sourceResume?.experiences?.[0]?.company_name) ||
-            'company'
-        ).trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
-
-        const generatedFileName = `${firstName || 'user'}_${jobTitleSegment || 'position'}_Resume_${companySegment}`;
+        const generatedFileName = buildDefaultResumeFileName({
+            first_name: optimizedContent.personal_info?.first_name || sourceResume?.first_name || (sourceResume as any)?.user?.first_name,
+            last_name: optimizedContent.personal_info?.last_name || sourceResume?.last_name || (sourceResume as any)?.user?.last_name,
+            headline: jobTitle || optimizedContent.headline || sourceResume?.headline || '',
+            job_id: jobId || null,
+            resume_origin: 'ai_generated',
+            experiences: sourceResume?.experiences || [],
+            user: sourceResume?.user || null,
+        });
 
         // Step 1: Create the base resume record with is_manual=false
         // We use the repository directly to set is_manual=false

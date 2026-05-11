@@ -30,6 +30,7 @@ import { User } from '../../users/entities/user.entity';
 import { EmailNotificationService } from '../../email/email-notification.service';
 import { renderForDownload, ResumeContent, extractTemplateSectionOrder } from './shared-renderer';
 import { EmailCustomTags } from '../../email/email-custom-tags';
+import { buildDefaultResumeFileName, resolveResumeFileName } from '../utils/resume-naming';
 
 @Injectable()
 export class ResumeBuilderService {
@@ -128,10 +129,24 @@ export class ResumeBuilderService {
     ): Promise<Resume> {
         this.logger.log(`Creating resume for user ${userId}`);
 
+        const user = await this.userRepo.findOne({
+            where: { id: userId },
+            select: ['first_name', 'last_name'],
+        });
+
+        const resolvedFileName = (dto.file_name || '').trim()
+            ? dto.file_name
+            : buildDefaultResumeFileName({
+                first_name: user?.first_name,
+                last_name: user?.last_name,
+                headline: dto.headline || '',
+                resume_origin: 'user_builder',
+            });
+
         const resume = this.resumeRepo.create({
             user_id: userId,
             headline: dto.headline || 'New Resume',
-            file_name: dto.file_name || null,
+            file_name: resolvedFileName || null,
             about: '',
             is_default: false,
             is_manual: false,
@@ -173,6 +188,7 @@ export class ResumeBuilderService {
     async getUserResumesForSelection(userId: number): Promise<any[]> {
         const resumes = await this.resumeRepo.find({
             where: { user_id: userId, is_version: false },
+            relations: ['user', 'experiences'],
             order: { updated_on: 'DESC' },
         });
 
@@ -206,7 +222,7 @@ export class ResumeBuilderService {
                     is_manual: resume.is_manual || false,
                     is_default: resume.is_default || false,
                     resume_origin: resume.resume_origin || 'user_builder',
-                    file_name: resume.file_name || null,
+                    file_name: resolveResumeFileName(resume),
                 };
             })
         );

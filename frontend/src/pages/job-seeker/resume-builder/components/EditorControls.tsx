@@ -11,6 +11,7 @@ import {
     selectHiddenSections,
     selectIsSaving,
     selectHasUnsavedChanges,
+    selectResumeFileName,
     setSelectedFont,
     setTemplateId,
 } from '../../../../store/slices/resume-builder/editorSlice';
@@ -37,6 +38,28 @@ const AVAILABLE_FONTS = [
     'Trebuchet MS',
     'Palatino Linotype',
 ];
+
+const sanitizeFileName = (value: string): string => {
+    return value
+        .replace(/[\\/:*?"<>|]+/g, '')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_')
+        .trim();
+};
+
+const parseContentDispositionFilename = (contentDisposition?: string): string | null => {
+    if (!contentDisposition) return null;
+    const utf8Match = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i);
+    if (utf8Match?.[1]) {
+        try {
+            return decodeURIComponent(utf8Match[1]);
+        } catch {
+            return utf8Match[1];
+        }
+    }
+    const plainMatch = contentDisposition.match(/filename="?([^"]+)"?/i);
+    return plainMatch?.[1] || null;
+};
 
 interface EditorControlsProps {
     /** Whether undo is available */
@@ -74,6 +97,7 @@ const EditorControls: React.FC<EditorControlsProps> = ({
 
     // Redux state
     const resumeId = useSelector((state: RootState) => selectResumeId(state));
+    const resumeFileName = useSelector((state: RootState) => selectResumeFileName(state));
     const currentTemplateId = useSelector((state: RootState) => selectTemplateId(state));
     const selectedFont = useSelector((state: RootState) => selectSelectedFont(state));
     const sectionOrder = useSelector((state: RootState) => selectSectionOrder(state));
@@ -212,7 +236,11 @@ const EditorControls: React.FC<EditorControlsProps> = ({
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = `Resume.${format}`;
+            const cd = (response.headers as Record<string, string | undefined>)['content-disposition']
+                || (response.headers as Record<string, string | undefined>)['Content-Disposition'];
+            const headerName = parseContentDispositionFilename(cd);
+            const fallbackName = sanitizeFileName(resumeFileName || 'Resume') || 'Resume';
+            link.download = headerName || `${fallbackName}.${format}`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);

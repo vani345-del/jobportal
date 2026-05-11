@@ -134,7 +134,7 @@ export async function seedResumeTemplates(dataSource: DataSource) {
     .experience-header, .education-header { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
     .experience-header strong, .education-header strong { font-size: 13px; color: #000; }
     .company, .institution { font-size: 12px; color: #111; font-weight: 500;}
-    .experience-dates, .education-dates { float: right; font-size: 10px; color: #666; font-weight: bold; margin-top: -16px; text-transform: uppercase; }
+    .experience-dates, .education-dates, .project-dates { float: right; font-size: 10px; color: #666; font-weight: bold; margin-top: -16px; text-transform: uppercase; }
     
     .experience-description, .education-description, .project-description, .publication-description { font-size: 11px; color: #333; margin-top: 6px; }
     .publication-header strong, .project-header strong, .certification-header strong { font-size: 13px; color: #000; }

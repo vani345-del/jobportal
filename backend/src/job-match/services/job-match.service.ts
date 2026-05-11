@@ -273,7 +273,21 @@ export class JobMatchService {
             resume.parsed_text &&
             resume.parsed_text.trim().length > 150;
 
+        this.logger.log(
+            `[buildResumeText] Resume ${resume.id} — ` +
+            `hasStructured=${hasStructuredContent} ` +
+            `skills=${resume.profile_skills?.length ?? 0} ` +
+            `experiences=${resume.experiences?.length ?? 0} ` +
+            `educations=${resume.educations?.length ?? 0} ` +
+            `projects=${resume.projects?.length ?? 0} ` +
+            `parsed_text_len=${resume.parsed_text?.length ?? 0} ` +
+            `using_parsed_text=${shouldUseParsedText}`,
+        );
+
         if (shouldUseParsedText) {
+            this.logger.debug(
+                `[buildResumeText] parsed_text snippet: ${resume.parsed_text.slice(0, 300).replace(/\n/g, ' ')}`,
+            );
             return resume.parsed_text;
         }
 
@@ -330,6 +344,10 @@ export class JobMatchService {
             });
         }
 
-        return parts.join('\n\n') || 'No resume content available';
+        const builtText = parts.join('\n\n') || 'No resume content available';
+        this.logger.debug(
+            `[buildResumeText] Structured text snippet (first 400): ${builtText.slice(0, 400).replace(/\n/g, ' ')}`,
+        );
+        return builtText;
     }
 }

@@ -124,6 +124,7 @@ export interface Resume {
     id: number;
     user_id: number;
     template_id?: number;
+    job_id?: number | null;
     headline: string;
     about: string;
     preview_text?: string;

@@ -20,6 +20,28 @@ import { extractSectionOrderFromTemplate } from '../utils/templateParser';
 import { selectTemplateSections } from '../../../../store/slices/resume-builder/jobOptimizerSlice';
 import type { AppDispatch, RootState } from '../../../../store';
 
+const sanitizeFileName = (value: string): string => {
+    return value
+        .replace(/[\\/:*?"<>|]+/g, '')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_')
+        .trim();
+};
+
+const parseContentDispositionFilename = (contentDisposition?: string): string | null => {
+    if (!contentDisposition) return null;
+    const utf8Match = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i);
+    if (utf8Match?.[1]) {
+        try {
+            return decodeURIComponent(utf8Match[1]);
+        } catch {
+            return utf8Match[1];
+        }
+    }
+    const plainMatch = contentDisposition.match(/filename="?([^"]+)"?/i);
+    return plainMatch?.[1] || null;
+};
+
 export const JobOptimizerSuccess: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
@@ -179,10 +201,14 @@ export const JobOptimizerSuccess: React.FC = () => {
             if (!token) return;
             const response = await resumeBuilderApi.downloadPDF(parseInt(id), token, selectedFont, sectionOrder, hiddenSections);
             const blob = new Blob([response.data], { type: 'application/pdf' });
+            const cd = (response.headers as Record<string, string | undefined>)['content-disposition']
+                || (response.headers as Record<string, string | undefined>)['Content-Disposition'];
+            const headerName = parseContentDispositionFilename(cd);
+            const fallbackName = sanitizeFileName(resume?.file_name || resume?.headline || 'Resume') || 'Resume';
             const url = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = `${resume?.file_name || resume?.headline || 'Resume'}.pdf`;
+            link.download = headerName || `${fallbackName}.pdf`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -214,10 +240,14 @@ export const JobOptimizerSuccess: React.FC = () => {
             const blob = new Blob([response.data], {
                 type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             });
+            const cd = (response.headers as Record<string, string | undefined>)['content-disposition']
+                || (response.headers as Record<string, string | undefined>)['Content-Disposition'];
+            const headerName = parseContentDispositionFilename(cd);
+            const fallbackName = sanitizeFileName(resume?.file_name || resume?.headline || 'Resume') || 'Resume';
             const url = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = `${resume?.file_name || resume?.headline || 'Resume'}.docx`;
+            link.download = headerName || `${fallbackName}.docx`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);

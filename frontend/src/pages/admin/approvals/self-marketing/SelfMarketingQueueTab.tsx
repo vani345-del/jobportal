@@ -18,6 +18,7 @@ interface QueueItem {
     request_status: QueueStatus;
     plan: string | null;
     created_at: string;
+    assigned_at?: string | null;
     elapsed_minutes: number;
     admin_notes: string | null;
     user: {
@@ -336,6 +337,7 @@ export default function SelfMarketingQueueTab() {
                                     const fullName = `${firstName} ${lastName}`.trim() || 'Unknown';
                                     const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
                                     const payDate = new Date(item.created_at);
+                                    const assignedDate = item.assigned_at ? new Date(item.assigned_at) : null;
                                     return (
                                         <tr key={item.id} className="hover:bg-slate-50/60 transition-colors">
                                             {/* Student */}
@@ -369,7 +371,17 @@ export default function SelfMarketingQueueTab() {
                                             </td>
                                             {/* Time elapsed */}
                                             <td className="px-5 py-4">
-                                                <ElapsedTimer createdAt={item.created_at} now={now} />
+                                                {item.request_status === 'assigned' ? (
+                                                    <span className="text-sm font-semibold text-slate-600">
+                                                        {(assignedDate ?? payDate).toLocaleDateString('en-US', {
+                                                            month: 'short',
+                                                            day: 'numeric',
+                                                            year: 'numeric',
+                                                        })}
+                                                    </span>
+                                                ) : (
+                                                    <ElapsedTimer createdAt={item.created_at} now={now} />
+                                                )}
                                             </td>
                                             {/* Action */}
                                             <td className="px-5 py-4">

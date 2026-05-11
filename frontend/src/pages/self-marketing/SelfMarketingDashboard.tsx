@@ -684,18 +684,6 @@ export default function SelfMarketingDashboard() {
                                     )}
                                 </div>
                             </div>
-                            <div className="flex gap-2">
-                                {analytics.agent.linkedin_url && (
-                                    <a
-                                        href={analytics.agent.linkedin_url}
-                                        target="_blank" rel="noopener noreferrer"
-                                        className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors"
-                                    >
-                                        <ExternalLink size={13} />
-                                        LinkedIn
-                                    </a>
-                                )}
-                            </div>
                         </div>
                     )}
 

@@ -47,6 +47,15 @@ export class JobMatchAiService {
 
         try {
             this.logger.log(`Analyzing job match for: ${jobTitle} (attempt ${retryCount + 1})`);
+            this.logger.debug(
+                `[JobMatch] Resume text: ${resumeText.length} chars | JD: ${jobDescription.length} chars`,
+            );
+            this.logger.debug(
+                `[JobMatch] Resume snippet (first 300): ${resumeText.slice(0, 300).replace(/\n/g, ' ')}`,
+            );
+            this.logger.debug(
+                `[JobMatch] JD snippet (first 300): ${jobDescription.slice(0, 300).replace(/\n/g, ' ')}`,
+            );
 
             const prompt = this.buildAnalysisPrompt(resumeText, jobTitle, jobDescription);
 
@@ -91,6 +100,10 @@ export class JobMatchAiService {
             ]);
 
             const responseText = completion.choices[0]?.message?.content;
+
+            this.logger.debug(
+                `[JobMatch] Raw AI response (first 500): ${(responseText || '').slice(0, 500)}`,
+            );
 
             if (!responseText) {
                 // Log the full choice object so we can diagnose the root cause
@@ -151,45 +164,92 @@ export class JobMatchAiService {
     ): string {
         const sanitizedResume = this.sanitizeText(resumeText);
         const sanitizedJD = this.sanitizeText(jobDescription);
-        
+
+        // Resume: 6000 chars is typically plenty for a 1-page resume.
+        // JD: use up to 8000 chars — long JDs often put tech stacks (React, TypeScript, Postgres)
+        // in "Nice to Have" sections near the END. Cutting at 3000 truncates those sections.
         const truncatedResume = sanitizedResume.slice(0, 6000) || 'No resume text available';
-        const truncatedJD = sanitizedJD.slice(0, 3000) || 'No job description available';
+        const truncatedJD = sanitizedJD.slice(0, 8000) || 'No job description available';
 
-        return `Analyze the following resume against the job description for the role: ${jobTitle}
+        this.logger.debug(
+            `[JobMatch] Prompt sizes — resume=${truncatedResume.length} chars, JD=${truncatedJD.length}/${sanitizedJD.length} chars total`,
+        );
 
-RESUME TEXT:
+        return `You are a strict, honest resume screener. Your job is to give ACCURATE, REALISTIC match scores — not to encourage the candidate. A weak match must score low (30–55%). Do NOT inflate scores.
+
+ROLE: ${jobTitle}
+
+RESUME:
 ${truncatedResume}
 
 JOB DESCRIPTION:
 ${truncatedJD}
 
-Return a JSON object with EXACTLY this structure:
+=== SCORING INSTRUCTIONS ===
+
+STEP 1 — Extract from the JD before scoring:
+A) ALL technologies, frameworks, languages, and tools mentioned ANYWHERE in the JD (both required and nice-to-have sections) — this is your skill list for scoring and matchedSkills/missingSkills
+B) Which of list A are explicitly marked as REQUIRED vs which are "nice to have" / "preferred" — needed to prioritise missingSkills
+C) 10–15 key terms central to this role (tools, frameworks, concepts, domain areas) — for keyword scoring
+D) Required experience level (years and employment type: intern, junior FTE, senior, etc.)
+
+STEP 2 — Compute each score using STRICT rules:
+
+skillMatchScore (0–100):
+- Extract list A: ALL technologies, frameworks, languages, and tools mentioned ANYWHERE in the JD (required + nice to have sections combined).
+- A skill is MATCHED only if it appears EXPLICITLY in the resume (skills section, experience bullets, or project descriptions). Common abbreviation matches count: React ↔ React.js, JS ↔ JavaScript, Node ↔ Node.js, TS ↔ TypeScript, Postgres ↔ PostgreSQL.
+- Do NOT infer implied knowledge — if a skill is not written in the resume, it is missing.
+- Formula: round((matched JD tech skills / total JD tech skills) * 100)
+- If the JD mentions NO specific technologies at all, score based on domain overlap (30–65 max).
+
+experienceMatchScore (0–100) — BE STRICT about employment type and years:
+- Internship / co-op / part-time when JD requires full-time professional experience → 15–30
+- Less than 6 months of any experience when JD requires 1+ years FTE → 20–35
+- 6 months – 1 year when JD requires 1–3 years FTE → 35–50
+- ~1 year of relevant FTE experience when JD requires 1–3 years → 55–70
+- Meets or exceeds required years with directly relevant work → 72–90
+- If JD states NO experience requirement, score based purely on domain relevance (40–80).
+- Do NOT score an intern as 75+ on experience when a role requires 1+ year of full-time engineering work.
+
+keywordMatchScore (0–100):
+- Use key terms from list D (10–15 terms).
+- Count how many of those exact terms appear anywhere in the resume (case-insensitive).
+- Formula: round((matched key terms / total key terms) * 100)
+- Do NOT award credit for terms not actually present in the resume text.
+
+overallMatchScore (0–100):
+- STRICT weighted average: (skillMatchScore × 0.40) + (experienceMatchScore × 0.35) + (keywordMatchScore × 0.25)
+- Round to nearest integer.
+- NO artificial floors or boosts — the weighted average IS the score.
+- If resume text is fewer than 200 words, cap at 45.
+
+matchQualityLabel:
+- 80–100 → "Excellent Fit"
+- 65–79  → "Good Fit"
+- 50–64  → "Average Fit"
+- 0–49   → "Needs Improvement"
+
+CRITICAL RULES FOR SKILLS ARRAYS:
+matchedSkills: ALL technologies/frameworks/tools from ANYWHERE in the JD (list A combined — required AND nice-to-have) that explicitly appear in the resume. Must be non-empty whenever there is any overlap. Include abbreviation matches (React ↔ React.js, JS ↔ JavaScript, Node ↔ Node.js, TS ↔ TypeScript).
+missingSkills: technologies/frameworks/tools mentioned ANYWHERE in the JD that are NOT found in the resume. Prioritise the explicitly required ones first, then nice-to-have. Limit to the 8 most impactful gaps.
+optimizationAdvice: 3–5 tips naming EXACT gaps from the JD (e.g. "Add TypeScript to your skills — it is listed in the JD tech stack" not "Add more keywords"). At least 1 tip must reference experience level if there is a gap.
+
+Return ONLY this JSON object — no markdown, no explanation:
 {
   "overallMatchScore": <integer 0-100>,
   "skillMatchScore": <integer 0-100>,
-  "experienceMatchScore": <integer 0-100 measuring how closely the candidate's years and type of experience match what the JD requires>,
+  "experienceMatchScore": <integer 0-100>,
   "keywordMatchScore": <integer 0-100>,
   "matchQualityLabel": <"Excellent Fit" | "Good Fit" | "Average Fit" | "Needs Improvement">,
-  "matchedSkills": [<array of strings — skills that appear in BOTH the resume AND the job description>],
-  "missingSkills": [<array of strings — skills explicitly required by the JD that are NOT in the resume>],
-  "optimizationAdvice": [<array of 3-5 actionable strings — each must reference a SPECIFIC gap or keyword from the JD, not generic tips>],
+  "matchedSkills": [<ALL JD-mentioned tech skills (required + nice-to-have) that explicitly appear in the resume>],
+  "missingSkills": [<JD tech skills NOT found in the resume — required ones first, up to 8 items>],
+  "optimizationAdvice": [<3-5 specific actionable tips referencing exact JD gaps>],
   "skillInventoryAnalysis": {
-    "matched": [<array of matched skill strings>],
-    "missing": [<array of missing skill strings>],
-    "wellCovered": <boolean>
+    "matched": [<same list as matchedSkills>],
+    "missing": [<same list as missingSkills>],
+    "wellCovered": <true if skillMatchScore >= 75, else false>
   }
-}
-
-Scoring guidelines:
-- overallMatchScore: weighted average (skills 40%, experience 35%, keywords 25%). Round to nearest integer.
-- skillMatchScore: percentage of skills present in the resume vs skills listed in the JD. A skill is PRESENT if it appears in the resume's SKILLS section OR is clearly demonstrated in experience/project bullet points. Knowledge areas like 'algorithms', 'data structures', 'data modeling', 'schema design' are MATCHED if they appear anywhere in the resume (skills section, experience bullets, project descriptions). If ALL explicitly required JD skills are found anywhere in the resume, skillMatchScore MUST be 90-100. Do NOT penalize for skills present in the resume but not required by the JD.
-- experienceMatchScore: evaluate the RELEVANCE and QUALITY of experience descriptions — look for JD keywords used in bullet points, relevant domains, and demonstrated responsibilities that match the role. Do NOT reduce this score simply because exact years of experience are not stated. If experience bullets clearly align with the JD responsibilities, score 80-90.
-- keywordMatchScore: percentage of key JD keywords (technologies, methodologies, role-specific terms) found anywhere in the resume. Case-insensitive matching. If the resume clearly incorporates the major JD keywords, score 85-95.
-- matchQualityLabel: Excellent Fit (80+), Good Fit (65-79), Average Fit (50-64), Needs Improvement (<50)
-- IMPORTANT: If skillMatchScore >= 88 AND keywordMatchScore >= 85, overallMatchScore MUST be at least 82, regardless of the weighted average.
-- If the resume text is shorter than 200 words, cap overallMatchScore at 45 maximum due to insufficient content to evaluate.
-- missingSkills MUST ONLY contain skills from the REQUIRED section of the JD that are genuinely absent from the ENTIRE resume (skills section AND experience bullets). Skills listed only in 'Bonus Points', 'Nice to Have', or 'Preferred' sections of the JD must NOT appear in missingSkills — they are optional. Knowledge areas (algorithms, data structures) demonstrated anywhere in the resume count as present. Do NOT invent missing skills.
-- optimizationAdvice items MUST be specific (e.g. "Add 'Kubernetes' to your skills section — it is listed as required in the JD" not "Add more keywords"). If the resume is already a strong match, advice should focus on quantifying achievements or minor improvements, not inventing gaps.`;
+}`;
     }
 
     private parseAnalysisResponse(responseText: string): JobMatchAnalysisResult {
@@ -201,7 +261,7 @@ Scoring guidelines:
 
             const parsed = JSON.parse(cleaned);
 
-            return {
+            const result: JobMatchAnalysisResult = {
                 overallMatchScore: Math.min(100, Math.max(0, parseInt(parsed.overallMatchScore) || 0)),
                 skillMatchScore: Math.min(100, Math.max(0, parseInt(parsed.skillMatchScore) || 0)),
                 experienceMatchScore: Math.min(100, Math.max(0, parseInt(parsed.experienceMatchScore) || 0)),
@@ -211,45 +271,62 @@ Scoring guidelines:
                 missingSkills: Array.isArray(parsed.missingSkills) ? parsed.missingSkills.slice(0, 10) : [],
                 optimizationAdvice: Array.isArray(parsed.optimizationAdvice) ? parsed.optimizationAdvice.slice(0, 5) : [],
                 skillInventoryAnalysis: {
-                    matched: Array.isArray(parsed.skillInventoryAnalysis?.matched) ? parsed.skillInventoryAnalysis.matched.slice(0, 20) : [],
-                    missing: Array.isArray(parsed.skillInventoryAnalysis?.missing) ? parsed.skillInventoryAnalysis.missing.slice(0, 10) : [],
+                    matched: Array.isArray(parsed.skillInventoryAnalysis?.matched)
+                        ? parsed.skillInventoryAnalysis.matched.slice(0, 20)
+                        : (Array.isArray(parsed.matchedSkills) ? parsed.matchedSkills.slice(0, 20) : []),
+                    missing: Array.isArray(parsed.skillInventoryAnalysis?.missing)
+                        ? parsed.skillInventoryAnalysis.missing.slice(0, 10)
+                        : (Array.isArray(parsed.missingSkills) ? parsed.missingSkills.slice(0, 10) : []),
                     wellCovered: Boolean(parsed.skillInventoryAnalysis?.wellCovered),
                 },
             };
+
+            this.logger.log(
+                `[JobMatch] Parsed scores — overall=${result.overallMatchScore}% ` +
+                `skill=${result.skillMatchScore}% exp=${result.experienceMatchScore}% kw=${result.keywordMatchScore}% ` +
+                `label="${result.matchQualityLabel}"`,
+            );
+            this.logger.log(
+                `[JobMatch] Skills — matched(${result.matchedSkills.length}): [${result.matchedSkills.join(', ')}]`,
+            );
+            this.logger.log(
+                `[JobMatch] Skills — missing(${result.missingSkills.length}): [${result.missingSkills.join(', ')}]`,
+            );
+            this.logger.log(
+                `[JobMatch] Advice(${result.optimizationAdvice.length}): ${result.optimizationAdvice.map((a, i) => `${i + 1}. ${a}`).join(' | ')}`,
+            );
+
+            return result;
         } catch (error) {
             this.logger.error(`Failed to parse AI response: ${error.message}`);
+            this.logger.error(`[JobMatch] Unparseable response: ${responseText?.slice(0, 300)}`);
             return this.generateFallbackResult('', 'this role', '');
         }
     }
 
     private generateFallbackResult(
-        resumeText: string,
+        _resumeText: string,
         jobTitle: string,
         _jobDescription: string,
     ): JobMatchAnalysisResult {
         this.logger.log('Generating fallback job match result');
 
-        // Extract basic skills from resume text for a realistic fallback
-        const commonSkills = ['Communication', 'Problem Solving', 'Teamwork', 'Leadership', 'Time Management'];
-        const score = 65;
-
         return {
-            overallMatchScore: score,
-            skillMatchScore: score + 5,
-            experienceMatchScore: score - 5,
-            keywordMatchScore: score + 3,
-            matchQualityLabel: 'Good Fit',
-            matchedSkills: commonSkills,
-            missingSkills: ['Domain-specific technical skills could not be analyzed'],
+            overallMatchScore: 0,
+            skillMatchScore: 0,
+            experienceMatchScore: 0,
+            keywordMatchScore: 0,
+            matchQualityLabel: 'Needs Improvement',
+            matchedSkills: [],
+            missingSkills: [],
             optimizationAdvice: [
-                `Tailor your resume headline to specifically mention the ${jobTitle} role`,
-                'Quantify your achievements with metrics and numbers',
-                'Add any missing required keywords from the job description to your skills section',
-                'Ensure your experience section uses action verbs aligned with the job requirements',
+                `Tailor your resume to specifically mention the ${jobTitle} role`,
+                'Add the required skills and technologies listed in the job description to your resume',
+                'Quantify your achievements with metrics and numbers where possible',
             ],
             skillInventoryAnalysis: {
-                matched: commonSkills,
-                missing: ['Domain-specific skills'],
+                matched: [],
+                missing: [],
                 wellCovered: false,
             },
         };

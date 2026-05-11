@@ -63,6 +63,11 @@ function normalizeDownloadSegment(value: string, fallback: string): string {
 }
 
 function buildResumeFallbackName(resume: any): string {
+    const rawName = (resume?.file_name || '').trim();
+    if (rawName) {
+        return sanitizeFileName(rawName);
+    }
+
     const fullName = normalizeDownloadSegment(
         `${resume?.first_name || ''} ${resume?.last_name || ''}`.trim() ||
         `${resume?.user?.first_name || ''} ${resume?.user?.last_name || ''}`.trim(),
@@ -74,8 +79,9 @@ function buildResumeFallbackName(resume: any): string {
         ''
     );
 
-    const parts = [fullName, 'Resume', role];
-    if (company) parts.push(company);
+    const includeCompany = Boolean(resume?.job_id || resume?.resume_origin === 'ai_generated');
+    const parts = [fullName, role];
+    if (includeCompany && company) parts.push(company);
     return parts.join('_');
 }
 
@@ -145,7 +151,7 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
 
     const docTitle = useMemo(() => {
         if (kind === 'resume') {
-            return resume?.headline || fallbackNameByKind.resume;
+            return resume?.file_name || resume?.headline || fallbackNameByKind.resume;
         }
         return coverLetter?.job_title || fallbackNameByKind['cover-letter'];
     }, [kind, resume, coverLetter]);

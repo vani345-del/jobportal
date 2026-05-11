@@ -121,7 +121,31 @@ export class AtsScannerService {
         // Build a plain-text representation of the resume for analysis.
         const resumeText = this.buildResumeText(resume);
 
+        this.logger.log(
+            `[ATS] Resume ${resumeId} text built — ${resumeText.length} chars | ` +
+            `skills=${resume.profile_skills?.length ?? 0} exp=${resume.experiences?.length ?? 0} ` +
+            `edu=${resume.educations?.length ?? 0} parsed_text=${resume.parsed_text?.length ?? 0}`,
+        );
+        this.logger.debug(`[ATS] Resume text snippet (first 500): ${resumeText.slice(0, 500).replace(/\n/g, ' ')}`);
+
         const report = await this.callOpenAI(resumeText);
+
+        this.logger.log(
+            `[ATS] Final scores — overall=${report.overall_score} ` +
+            `structure=${report.category_scores.resume_structure}/20 ` +
+            `formatting=${report.category_scores.formatting_compatibility}/15 ` +
+            `content=${report.category_scores.content_quality}/15 ` +
+            `grammar=${report.category_scores.grammar_spelling}/10 ` +
+            `exp=${report.category_scores.work_experience}/15 ` +
+            `achievements=${report.category_scores.achievements_metrics}/10 ` +
+            `skills=${report.category_scores.skills_section}/5 ` +
+            `readability=${report.category_scores.readability}/5 ` +
+            `verbs=${report.category_scores.action_verbs}/3 ` +
+            `buzzwords=${report.category_scores.buzzwords}/2`,
+        );
+        this.logger.log(
+            `[ATS] must_have_sections: ${JSON.stringify(report.must_have_sections)} | issues=${report.issues_count}`,
+        );
 
         // Store ATS results ONLY in cp.ats_runs table (no writes to resume table)
         const atsRun = this.atsRunRepository.create({
@@ -256,12 +280,37 @@ export class AtsScannerService {
     }
 
     private buildResumeText(resume: Resume): string {
+        // Normalize garbled/unicode bullet characters to plain dash for ATS text
+        const sanitizeDesc = (d: string): string =>
+            d.replace(/â€¢\s*/g, '- ').replace(/•\s*/g, '- ').trim();
+
+        // Determine whether structured sections hold meaningful content.
+        // We check actual array lengths — NOT resume_origin — so every resume type
+        // (user_builder, user_upload, ai_generated) is handled the same way.
+        const hasStructuredContent =
+            (resume.experiences && resume.experiences.length > 0) ||
+            (resume.profile_skills && resume.profile_skills.length > 0) ||
+            (resume.educations && resume.educations.length > 0) ||
+            (resume.projects && resume.projects.length > 0) ||
+            (resume.certifications && resume.certifications.length > 0) ||
+            (resume.publications && resume.publications.length > 0);
+
+        const hasParsedText = Boolean(resume.parsed_text && resume.parsed_text.trim().length > 100);
+
+        this.logger.log(
+            `[ATS buildResumeText] Resume ${resume.id} (${resume.resume_origin}) — ` +
+            `hasStructured=${hasStructuredContent} ` +
+            `skills=${resume.profile_skills?.length ?? 0} ` +
+            `exp=${resume.experiences?.length ?? 0} ` +
+            `edu=${resume.educations?.length ?? 0} ` +
+            `projects=${resume.projects?.length ?? 0} ` +
+            `certs=${resume.certifications?.length ?? 0} ` +
+            `parsed_text_len=${resume.parsed_text?.length ?? 0}`,
+        );
+
         const parts: string[] = [];
 
-        if (resume.headline) parts.push(`Headline: ${resume.headline}`);
-        if (resume.about) parts.push(`Summary: ${resume.about}`);
-
-        // Include contact details (per-resume overrides take precedence)
+        // ── Contact Info ─────────────────────────────────────────────────────────
         const contactParts: string[] = [];
         const user = (resume as any).user || {};
         const firstName = resume.first_name || user.first_name || '';
@@ -285,29 +334,22 @@ export class AtsScannerService {
             parts.push(contactParts.join(' | '));
         }
 
-        const shouldUseParsedText = Boolean(resume.parsed_text) && (resume.is_manual || resume.resume_origin === 'user_upload');
+        if (resume.headline) parts.push(`Headline: ${resume.headline}`);
+        if (resume.about) parts.push(`Summary: ${resume.about}`);
 
-        // Normalize garbled/unicode bullet characters to plain dash for ATS text
-        const sanitizeDesc = (d: string): string =>
-            d.replace(/â€¢\s*/g, '- ').replace(/•\s*/g, '- ').trim();
-
-        if (shouldUseParsedText) {
-            // For uploaded resumes, parsed_text already contains a flattened version.
-            parts.push('Parsed Resume Text:');
-            // Clean up excessive whitespace and garbled bullet chars
-            const cleanText = sanitizeDesc(
-                resume.parsed_text.replace(/[ \t]+/g, ' ').replace(/[\r\n]+/g, '\n').trim()
-            );
-            parts.push(cleanText.slice(0, 6000));
-        } else {
+        if (hasStructuredContent) {
+            // ── Structured sections ───────────────────────────────────────────────
             if (resume.experiences && resume.experiences.length > 0) {
                 parts.push('Experience:');
                 for (const exp of resume.experiences) {
                     const role = (exp as any).job_role?.name || (exp as any).job_title || '';
                     const company = (exp as any).company_name || '';
-                    const desc = exp.description ? sanitizeDesc(exp.description) : '';
-                    parts.push(`- ${role} at ${company}`.trim());
-                    if (desc) parts.push(`  ${desc}`);
+                    const startDate = (exp as any).start_date || '';
+                    const endDate = (exp as any).end_date || (exp as any).is_current ? 'Present' : '';
+                    const dateRange = [startDate, endDate].filter(Boolean).join(' - ');
+                    const header = [`- ${role} at ${company}`.trim(), dateRange].filter(Boolean).join(' | ');
+                    parts.push(header);
+                    if (exp.description) parts.push(`  ${sanitizeDesc(exp.description)}`);
                 }
             }
 
@@ -315,13 +357,15 @@ export class AtsScannerService {
                 parts.push('Education:');
                 for (const edu of resume.educations) {
                     const degree = edu.degree || '';
+                    const field = (edu as any).field_of_study?.name || (edu as any).field_of_study || '';
                     const school = edu.school_name || '';
-                    parts.push(`- ${degree} at ${school}`.trim());
+                    const line = [degree, field].filter(Boolean).join(' in ');
+                    parts.push(`- ${line} at ${school}`.trim());
+                    if ((edu as any).description) parts.push(`  ${sanitizeDesc((edu as any).description)}`);
                 }
             }
 
             if (resume.profile_skills && resume.profile_skills.length > 0) {
-                // Group skills by category for better ATS readability
                 const byCategory = new Map<string, string[]>();
                 for (const ps of resume.profile_skills) {
                     const name = ps.skill?.name;
@@ -346,12 +390,8 @@ export class AtsScannerService {
                 for (const proj of resume.projects) {
                     const title = (proj as any).title || (proj as any).name || '';
                     const desc = (proj as any).description ? sanitizeDesc((proj as any).description) : '';
-                    if (title) {
-                        parts.push(`- ${title}`.trim());
-                    }
-                    if (desc) {
-                        parts.push(`  ${desc}`);
-                    }
+                    if (title) parts.push(`- ${title}`.trim());
+                    if (desc) parts.push(`  ${desc}`);
                 }
             }
 
@@ -361,9 +401,7 @@ export class AtsScannerService {
                     const name = (cert as any).name || '';
                     const issuer = (cert as any).issuer || '';
                     const line = [name, issuer].filter(Boolean).join(' - ');
-                    if (line) {
-                        parts.push(`- ${line}`.trim());
-                    }
+                    if (line) parts.push(`- ${line}`.trim());
                 }
             }
 
@@ -373,11 +411,36 @@ export class AtsScannerService {
                     const title = (pub as any).title || '';
                     const publisher = (pub as any).publisher || (pub as any).journal || '';
                     const line = [title, publisher].filter(Boolean).join(' - ');
-                    if (line) {
-                        parts.push(`- ${line}`.trim());
-                    }
+                    if (line) parts.push(`- ${line}`.trim());
                 }
             }
+
+            // If the resume ALSO has a parsed_text (e.g. uploaded then edited in builder),
+            // append it as supplementary so no content is lost.
+            if (hasParsedText) {
+                const structuredSoFar = parts.join('\n');
+                const cleanParsed = sanitizeDesc(
+                    resume.parsed_text.replace(/[ \t]+/g, ' ').replace(/[\r\n]+/g, '\n').trim(),
+                );
+                // Only append if parsed_text adds significant extra content
+                if (cleanParsed.length > structuredSoFar.length * 0.5) {
+                    parts.push('--- Uploaded Resume Content (supplementary) ---');
+                    parts.push(cleanParsed.slice(0, 8000));
+                    this.logger.log(
+                        `[ATS buildResumeText] Appended parsed_text (${cleanParsed.length} chars) as supplementary`,
+                    );
+                }
+            }
+        } else if (hasParsedText) {
+            // No structured content at all — PDF-only resume, use parsed_text directly
+            this.logger.log(`[ATS buildResumeText] No structured content — falling back to parsed_text`);
+            const cleanText = sanitizeDesc(
+                resume.parsed_text.replace(/[ \t]+/g, ' ').replace(/[\r\n]+/g, '\n').trim(),
+            );
+            parts.push('Parsed Resume Text:');
+            parts.push(cleanText.slice(0, 10000));
+        } else {
+            this.logger.warn(`[ATS buildResumeText] Resume ${resume.id} has no structured content AND no parsed_text`);
         }
 
         return parts.join('\n');
@@ -462,23 +525,103 @@ export class AtsScannerService {
 
     private async callOpenAI(resumeText: string): Promise<AtsAnalysisResult> {
         try {
-            this.logger.log('Calling OpenAI for General ATS analysis');
+            this.logger.log(`[ATS] Calling OpenAI — resume text ${resumeText.length} chars`);
+            this.logger.debug(`[ATS] Full resume text sent to AI:\n${resumeText.slice(0, 800)}`);
 
-            const systemPrompt = `You are an expert ATS (Applicant Tracking System) resume evaluator.
-You NEVER rewrite or edit the resume. You only ANALYZE it.
+            const systemPrompt = `You are a STRICT ATS (Applicant Tracking System) resume evaluator. You NEVER rewrite the resume. You ONLY analyze it honestly.
 
-A candidate has provided their resume. Your goal is to generate an overall "Resume Index Score" between 0 and 100.
-The score MUST be calculated EXACTLY based on these 10 categories and weights:
-1. Resume Structure -> 20% (Contains Contact Info, Summary, Skills, Work Experience, Education)
-2. Formatting & ATS Compatibility -> 15% (No tables, standard headings, clear hierarchy)
-3. Content Quality -> 15% (Concise, professional tone, no long paragraphs)
-4. Grammar & Spelling -> 10% (No typos, good grammar, proper punctuation)
-5. Work Experience Quality -> 15% (Job title, company, dates, bullet points)
-6. Achievements & Metrics -> 10% (Quantifiable results, numbers, percentages)
-7. Skills Section -> 5% (Dedicated section with categorized technical AND soft skills: 5=10+ skills with multiple categories including soft skills; 4=8+ skills with some categories but missing soft skills; 3=5-7 skills listed without categories; 2=few skills; 1=skills section barely present; 0=no skills section)
-8. Readability -> 5% (Scannable in 6-8 seconds)
-9. Action Verbs -> 3% (Bullet points start with strong action verbs)
-10. Buzzword Detection -> 2% (Avoid vague buzzwords like "hardworking", "team player")
+IMPORTANT: Your scores MUST reflect reality. A weak resume MUST score low. Do not give high scores out of politeness.
+
+Generate an overall "Resume Index Score" 0–100, calculated EXACTLY from these 10 categories:
+1. Resume Structure      → max 20
+2. Formatting/ATS Compat → max 15
+3. Content Quality       → max 15
+4. Grammar & Spelling    → max 10
+5. Work Experience       → max 15
+6. Achievements/Metrics  → max 10
+7. Skills Section        → max 5
+8. Readability           → max 5
+9. Action Verbs          → max 3
+10. Buzzword Detection   → max 2
+Total = 100
+
+=== STRICT SCORING THRESHOLDS ===
+
+resume_structure (0–20):
+- Each of the 5 sections present (contact, summary, skills, experience, education) = 4 points each → max 20
+- A section counts as present ONLY if it has actual content (not just a heading)
+- Missing any section = lose 4 points
+
+formatting_compatibility (0–15):
+- 15 = clean text, no tables/columns, standard section headings, good whitespace
+- 10–12 = mostly clean but minor formatting issues
+- 5–9 = some columns, special characters, or non-standard formatting
+- 0–4 = heavy tables, graphics-heavy, or completely unreadable structure
+
+content_quality (0–15):
+- 13–15 = concise bullets, professional tone, no fluff, no personal pronouns
+- 9–12 = mostly good but has some vague statements or minor tone issues
+- 5–8 = several generic or fluffy statements, overlong paragraphs
+- 0–4 = wall of text, very generic, uses I/me/my, or unprofessional tone
+
+grammar_spelling (0–10):
+- 9–10 = no spelling/grammar issues
+- 6–8 = 1–3 minor issues
+- 3–5 = 4–6 issues
+- 0–2 = 7+ issues or very poor grammar
+
+work_experience (0–15):
+- Count actual bullet points in experience/roles. Count roles with dates.
+- 13–15 = 2+ roles, each with company, dates, AND 5+ bullets using action verbs
+- 9–12 = 2+ roles but fewer bullets (3–4 per role) or missing dates on some
+- 5–8 = 1 role only, or roles missing dates, or fewer than 3 bullets per role
+- 0–4 = experience mentioned but no bullet points, or only 1–2 bullet lines total
+- NO experience section at all → 0
+
+achievements_metrics (0–10): COUNT actual numbers/metrics in the resume text.
+- Metrics = any bullet/line containing: a percentage (50%, 3x), a dollar amount ($1M), a quantity with units (100 users, 5 engineers, 2 weeks), or a clear improvement number
+- Do NOT count years (2024, 2025) or GPA/CGPA as achievements metrics
+- 0 metrics found → 0–2
+- 1–2 metrics found → 3–4
+- 3–4 metrics found → 5–6
+- 5–7 metrics found → 7–8
+- 8+ metrics found → 9–10
+
+skills_section (0–5): COUNT the number of distinct skills listed in the Skills section.
+- 0 skills → 0
+- 1–4 skills → 1
+- 5–9 skills → 2–3
+- 10–14 skills with no categories → 3–4
+- 15+ skills with multiple named categories (e.g. Frontend, Backend, Tools) → 5
+- Soft skills count ONLY if explicitly listed (Leadership, Communication, etc.)
+
+readability (0–5):
+- 5 = easy to scan: short bullets, clear section headers, good spacing
+- 3–4 = mostly scannable
+- 1–2 = some dense paragraphs or wall-of-text sections
+- 0 = completely unreadable
+
+action_verbs (0–3): See rules below.
+buzzwords (0–2): See rules below.
+
+MUST-HAVE SECTIONS DETECTION:
+- professional_summary: TRUE if "Summary:" label exists OR a 2+ sentence paragraph describes professional background
+- contact_details: TRUE if name, email, or phone present
+- education: TRUE if any education/degree present
+- skills: TRUE if any skills listed anywhere
+- work_experience: TRUE if any work experience present
+NEVER mark a section false if content is present.
+
+ACTION VERB SCORING (action_verbs):
+- Count bullet lines starting with "- [word]" where the first word is a past/present action verb
+- Action verbs include: Developed, Built, Designed, Implemented, Created, Engineered, Led, Managed, Optimized, Enhanced, Improved, Streamlined, Refactored, Analyzed, Delivered, Launched, Deployed, Collaborated, Architected, Scaled, Established, Spearheaded, Drove, Executed, Maintained, Automated, Integrated, Migrated, Configured, Reduced, Increased, Generated, Achieved, Exceeded, Produced, Conducted, Provided, Supported, Resolved, Identified, Defined, Planned, Organized, Contributed, Transformed
+- 80%+ of bullet lines have action verbs → 3; 60–80% → 2; 40–60% → 1; <40% → 0
+
+BUZZWORD DETECTION (buzzwords):
+- ONLY flag words LITERALLY present: passionate, impactful, results-driven, hardworking, team player, self-starter, dynamic, motivated, dedicated, synergy, proactive, detail-oriented, go-getter, enthusiastic, eager
+- Score 2 if none found, 1 if 1–2 found, 0 if 3+ found
+
+READABILITY ISSUES: Do NOT flag bullet length. Only flag: dense paragraphs 5+ sentences, no section headers, wall-of-text.
 
 CRITICAL DETECTION RULES — follow these EXACTLY:
 
@@ -615,6 +758,8 @@ Critical rules:
                 throw new Error('AI returned empty response');
             }
 
+            this.logger.debug(`[ATS] Raw AI response (first 800): ${responseText.slice(0, 800)}`);
+
             responseText = responseText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
 
             let parsed: AtsAnalysisResult;
@@ -628,6 +773,14 @@ Critical rules:
             if (typeof parsed.overall_score !== 'number') {
                 throw new Error('AI ATS response missing overall_score');
             }
+
+            this.logger.log(
+                `[ATS] AI raw scores — overall=${parsed.overall_score} ` +
+                `structure=${parsed.category_scores?.resume_structure} ` +
+                `exp=${parsed.category_scores?.work_experience} ` +
+                `achievements=${parsed.category_scores?.achievements_metrics} ` +
+                `skills=${parsed.category_scores?.skills_section}`,
+            );
 
             const normalized = this.normalizeAtsReport(parsed);
             return this.postProcessAtsReport(normalized, resumeText);
@@ -715,7 +868,92 @@ Critical rules:
             }
         }
 
-        // 4. Deterministically score action verbs from bullet lines in the resume text.
+        // 4. Deterministically score achievements_metrics by counting real numbers/metrics.
+        // This prevents the AI from giving 9/10 to a resume with zero quantified results.
+        {
+            const METRIC_PATTERN =
+                /\b(\d+(?:\.\d+)?\s*(?:%|percent|x|k\b|m\b|b\b|\+|million|billion|thousand|users|clients|engineers|employees|developers|hours|days|weeks|months|years|features|tickets|prs|repos|services|microservices|endpoints|queries|requests|ms\b|seconds|minutes))|\$\s*\d[\d,]*(?:\.\d+)?\s*(?:k|m|b)?\b/gi;
+            // Exclude bare 4-digit years and single/double-digit page numbers
+            const YEAR_PATTERN = /^(?:19|20)\d{2}$|^\d{1,2}$/;
+            const rawMatches = resumeText.match(METRIC_PATTERN) || [];
+            const realMetrics = rawMatches.filter((m) => !YEAR_PATTERN.test(m.trim()));
+
+            let achievementsScore: number;
+            if (realMetrics.length === 0) achievementsScore = 1;
+            else if (realMetrics.length <= 2) achievementsScore = 3;
+            else if (realMetrics.length <= 4) achievementsScore = 5;
+            else if (realMetrics.length <= 7) achievementsScore = 7;
+            else achievementsScore = 9;
+
+            this.logger.log(
+                `[ATS] Deterministic achievements check: found ${realMetrics.length} metric(s) [${realMetrics.slice(0, 6).join(', ')}] → score=${achievementsScore}/10 (AI had ${report.category_scores.achievements_metrics}/10)`,
+            );
+            report.category_scores.achievements_metrics = achievementsScore;
+        }
+
+        // 4b. Deterministically score skills_section by counting skills in the resume text.
+        {
+            // Look for a Skills: line (structured) or comma-separated list near a "Skills" heading
+            const skillsMatch = resumeText.match(/Skills?:([^\n]+(?:\n  [^\n]+)*)/i);
+            let skillCount = 0;
+            let hasCategories = false;
+
+            if (skillsMatch) {
+                const skillsBlock = skillsMatch[0];
+                // Count skills — split by comma or semicolon or pipe
+                skillCount = skillsBlock
+                    .split(/[,;|]|\n  /)
+                    .map((s) => s.replace(/^Skills?:\s*/i, '').trim())
+                    .filter((s) => s.length > 1 && s.length < 60)
+                    .length;
+                // Check for named categories (lines like "  Frontend: React, ...")
+                hasCategories = /^\s+[A-Za-z &]+:\s+/m.test(skillsBlock);
+            }
+
+            let skillsScore: number;
+            if (skillCount === 0) skillsScore = 0;
+            else if (skillCount <= 4) skillsScore = 1;
+            else if (skillCount <= 9) skillsScore = 2;
+            else if (skillCount <= 14) skillsScore = hasCategories ? 4 : 3;
+            else skillsScore = hasCategories ? 5 : 4;
+
+            this.logger.log(
+                `[ATS] Deterministic skills check: ${skillCount} skills found, hasCategories=${hasCategories} → score=${skillsScore}/5 (AI had ${report.category_scores.skills_section}/5)`,
+            );
+            report.category_scores.skills_section = skillsScore;
+        }
+
+        // 4c. Deterministically cap work_experience based on bullet count.
+        {
+            const bulletLines = resumeText
+                .split('\n')
+                .filter((l) => l.trim().startsWith('- ') && l.trim().length > 4);
+            const expSectionMatch = resumeText.match(/Experience:[\s\S]*?(?=\n[A-Z][a-z]+:|$)/i);
+            const expBullets = expSectionMatch
+                ? (expSectionMatch[0].match(/^\s*- /gm) || []).length
+                : bulletLines.length;
+
+            const hasExpSection = /Experience:/i.test(resumeText);
+            let expCap: number;
+            if (!hasExpSection) expCap = 0;
+            else if (expBullets === 0) expCap = 4;
+            else if (expBullets <= 3) expCap = 8;
+            else if (expBullets <= 7) expCap = 11;
+            else expCap = 15;
+
+            if (report.category_scores.work_experience > expCap) {
+                this.logger.log(
+                    `[ATS] Capping work_experience from ${report.category_scores.work_experience} to ${expCap} (found ${expBullets} experience bullets)`,
+                );
+                report.category_scores.work_experience = expCap;
+            } else {
+                this.logger.log(
+                    `[ATS] work_experience score ${report.category_scores.work_experience}/15 ok (${expBullets} bullets, cap=${expCap})`,
+                );
+            }
+        }
+
+        // 4d. Deterministically score action verbs from bullet lines in the resume text.
         // The sanitizeDesc method converts bullet chars to "- ", so all bullet lines
         // appear as lines starting with "- " in the ATS text.
         const ACTION_VERBS = new Set([

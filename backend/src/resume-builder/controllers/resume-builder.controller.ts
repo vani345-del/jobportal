@@ -38,6 +38,7 @@ import { Repository } from 'typeorm';
 import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
 import { ResumeTemplate } from '../entities/resume-template.entity';
 import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
+import { resolveResumeFileName, sanitizeFilenameBase } from '../utils/resume-naming';
 
 function normalizePreviewText(value?: string | null, maxLength = 280): string {
     const cleaned = (value || '')
@@ -55,49 +56,9 @@ function buildResumePreviewText(resume: {
     return normalizePreviewText(resume.about) || normalizePreviewText(resume.parsed_text) || normalizePreviewText(resume.headline) || '';
 }
 
-function sanitizeFilenameBase(name?: string | null): string {
-    const fallback = 'resume';
-    const raw = (name || '').trim();
-    if (!raw) return fallback;
-
-    const sanitized = raw
-        .replace(/[\\/:*?"<>|]/g, '_')
-        .replace(/[\x00-\x1f]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .replace(/[.\s]+$/g, '');
-
-    return sanitized || fallback;
-}
-
-function normalizeFilenameSegment(value?: string | null, fallback = ''): string {
-    const segment = (value || '')
-        .replace(/[\\/:*?"<>|]+/g, '')
-        .replace(/[\x00-\x1f]+/g, '')
-        .replace(/\s+/g, '_')
-        .replace(/_+/g, '_')
-        .replace(/^_+|_+$/g, '');
-    return segment || fallback;
-}
-
 function buildResumeDownloadBaseName(resume: any): string {
-    const fullName = normalizeFilenameSegment(
-        `${resume?.first_name || ''} ${resume?.last_name || ''}` ||
-        `${resume?.user?.first_name || ''} ${resume?.user?.last_name || ''}`,
-        'User',
-    );
-    const role = normalizeFilenameSegment(resume?.headline || resume?.file_name, 'Role');
-    const company = normalizeFilenameSegment(
-        resume?.experiences?.[0]?.company_name || resume?.experiences?.[0]?.company || '',
-        '',
-    );
-
-    const parts = [fullName, 'Resume', role];
-    if (company) {
-        parts.push(company);
-    }
-
-    return parts.join('_');
+    const resolvedName = resolveResumeFileName(resume);
+    return sanitizeFilenameBase(resolvedName);
 }
 
 @Controller('resume-builder/resumes')
@@ -225,7 +186,7 @@ export class ResumeBuilderController {
                     id: resume.id,
                     user_id: resume.user_id,
                     headline: resume.headline,
-                    file_name: resume.file_name,
+                    file_name: resolveResumeFileName(resume),
                     template_id: dto.template_id,
                     created_at: resume.created_on,
                 },
@@ -258,7 +219,7 @@ export class ResumeBuilderController {
                 data: resumes.map((resume) => ({
                     id: resume.id,
                     headline: resume.headline,
-                    file_name: resume.file_name,
+                    file_name: resolveResumeFileName(resume),
                     preview_text: buildResumePreviewText(resume),
                     completeness_percent: resume.completeness_percent,
                     is_default: resume.is_default,
@@ -335,7 +296,7 @@ export class ResumeBuilderController {
                     is_manual: resume.is_manual,
                     version: resume.version,
                     pdf_path: resume.pdf_path,
-                    file_name: resume.file_name,
+                    file_name: resolveResumeFileName(resume),
                     parsed_text: resume.parsed_text,
                     // Include per-resume personal fields so the editor can load overrides
                     first_name: resume.first_name,
@@ -414,7 +375,7 @@ export class ResumeBuilderController {
                     version: resume.version,
                     status: resume.status || 'draft',
                     pdf_path: resume.pdf_path,
-                    file_name: resume.file_name,
+                    file_name: resolveResumeFileName(resume),
                     parsed_text: resume.parsed_text,
                     first_name: resume.first_name,
                     last_name: resume.last_name,

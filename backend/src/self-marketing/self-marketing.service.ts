@@ -655,8 +655,20 @@ export class SelfMarketingService {
       take: limit,
     });
 
+    const requestIds = items.map((r) => r.id);
+    const assignments = requestIds.length
+      ? await this.assignmentRepo.find({
+        where: { request_id: In(requestIds), status: 'active' },
+        select: ['request_id', 'created_at'],
+      })
+      : [];
+    const assignedAtByRequestId = new Map<number, Date>();
+    for (const a of assignments) {
+      assignedAtByRequestId.set(a.request_id, a.created_at);
+    }
+
     return {
-      items: items.map((r) => this.mapRequestToAdminView(r)),
+      items: items.map((r) => this.mapRequestToAdminView(r, assignedAtByRequestId.get(r.id))),
       total,
       page,
       limit,
@@ -664,7 +676,7 @@ export class SelfMarketingService {
     };
   }
 
-  private mapRequestToAdminView(r: SelfMarketingRequest) {
+  private mapRequestToAdminView(r: SelfMarketingRequest, assignedAt?: Date) {
     const elapsed = Date.now() - new Date(r.created_at).getTime();
     const elapsedMinutes = Math.floor(elapsed / 60000);
 
@@ -677,6 +689,7 @@ export class SelfMarketingService {
       payment_date: r.payment_date,
       elapsed_minutes: elapsedMinutes,
       created_at: r.created_at,
+      assigned_at: assignedAt || null,
       user: r.user
         ? {
           id: r.user.id,
