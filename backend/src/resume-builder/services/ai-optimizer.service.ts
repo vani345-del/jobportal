@@ -263,6 +263,23 @@ export class AIOptimizerService {
                     description: sanitizeText(exp.description),
                 })),
                 educations: (sourceResume.educations || []).map(edu => ({
+                    ...edu,
+                    school_name: sanitizeText(edu.school_name),
+                    degree: sanitizeText(edu.degree),
+                    description: sanitizeText(edu.description),
+                })),
+                skills: (sourceResume.profile_skills?.map(s => sanitizeText(s.skill?.name || '')) || []).filter(Boolean),
+                projects: (sourceResume.projects || []).map(proj => ({
+                    ...proj,
+                    title: sanitizeText(proj.title),
+                    description: sanitizeText(proj.description),
+                    project_url: sanitizeText(proj.project_url),
+                })),
+                certifications: (sourceResume.certifications || []).map(cert => ({
+                    ...cert,
+                    name: sanitizeText(cert.name),
+                    issuer: sanitizeText(cert.issuer),
+                    credential_id: sanitizeText(cert.credential_id),
                     credential_url: sanitizeText(cert.credential_url),
                 })),
                 publications: (sourceResume.publications || []).map(pub => ({
