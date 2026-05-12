@@ -231,7 +231,6 @@ export class DownloadService {
             // Ã¢â€â‚¬Ã¢â€â‚¬ Experience / Education / Project rows Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
             const rowConfigs: Array<{ itemClass: string; leftClass: string; rightClass: string; rightFallbackClass?: string }> = [
                 { itemClass: 'experience-item', leftClass: 'experience-header', rightClass: 'experience-dates' },
-                { itemClass: 'education-item', leftClass: 'education-header', rightClass: 'education-dates' },
                 { itemClass: 'project-item', leftClass: 'project-header', rightClass: 'project-dates' },
                 { itemClass: 'certification-item', leftClass: 'certification-header', rightClass: 'certification-dates' },
                 { itemClass: 'publication-item', leftClass: 'publication-header', rightClass: 'publication-date', rightFallbackClass: 'publication-publisher' },
@@ -257,7 +256,76 @@ export class DownloadService {
                 });
             });
 
-            // -- Section borders for DOCX -----------------------------------------
+            // ── Education items: 2-row table when GPA is present ─────────────────────────
+            // Templates 166/167 use a CSS Grid: row1=(header|gpa), row2=(institution|dates).
+            // DOCX does not support CSS Grid, so we build a 2×2 table manually.
+            // When there is no GPA, fall back to a single-row (header | dates) table.
+            Array.from(document.querySelectorAll('.education-item')).forEach((item: any) => {
+                if (item.querySelector('table.cp-docx-row-table')) return;
+
+                const header = getDirectChildByClass(item, 'education-header') || item.querySelector('.education-header');
+                const gpa = getDirectChildByClass(item, 'education-gpa') || item.querySelector('.education-gpa');
+                const institution = getDirectChildByClass(item, 'institution') || item.querySelector('.institution');
+                const dates = getDirectChildByClass(item, 'education-dates') || item.querySelector('.education-dates');
+
+                if (gpa) {
+                    // 2-row × 2-col table: row1=(header, gpa), row2=(institution, dates)
+                    const table = document.createElement('table');
+                    table.className = 'cp-docx-row-table';
+                    table.setAttribute('role', 'presentation');
+                    table.setAttribute('border', '0');
+                    table.setAttribute('cellpadding', '0');
+                    table.setAttribute('cellspacing', '0');
+                    table.style.width = '100%';
+                    table.style.borderCollapse = 'collapse';
+                    table.style.tableLayout = 'fixed';
+                    table.style.margin = '0';
+                    table.style.padding = '0';
+                    table.style.border = 'none';
+
+                    const tbody = document.createElement('tbody');
+                    tbody.style.border = 'none';
+
+                    const makeTd = (content: any, rightAligned: boolean, widthPercent: number): any => {
+                        const td = document.createElement('td');
+                        td.style.width = `${widthPercent}%`;
+                        td.style.verticalAlign = 'top';
+                        td.style.padding = '0';
+                        td.style.textAlign = rightAligned ? 'right' : 'left';
+                        td.style.whiteSpace = rightAligned ? 'nowrap' : 'normal';
+                        td.style.border = 'none';
+                        td.style.outline = 'none';
+                        td.style.background = 'transparent';
+                        if (content) { content.parentNode?.removeChild(content); td.appendChild(content); }
+                        return td;
+                    };
+
+                    // Row 1: education-header (left) | education-gpa (right, nowrap)
+                    const tr1 = document.createElement('tr');
+                    tr1.style.border = 'none';
+                    tr1.appendChild(makeTd(header, false, 68));
+                    tr1.appendChild(makeTd(gpa, true, 32));
+                    tbody.appendChild(tr1);
+
+                    // Row 2: institution (left) | education-dates (right, nowrap) — if present
+                    if (institution || dates) {
+                        const tr2 = document.createElement('tr');
+                        tr2.style.border = 'none';
+                        tr2.appendChild(makeTd(institution, false, 68));
+                        tr2.appendChild(makeTd(dates, true, 32));
+                        tbody.appendChild(tr2);
+                    }
+
+                    table.appendChild(tbody);
+                    item.insertBefore(table, item.firstChild);
+                } else {
+                    // No GPA: single-row fallback (header | dates)
+                    if (!header || !dates) return;
+                    const t = createTwoColTable(header, dates, 'cp-docx-row-table', 32);
+                    if (!t) return;
+                    item.insertBefore(t, item.firstChild);
+                }
+            });
             // html-to-docx does not reliably render CSS border-bottom on <section> or <h2>
             // elements. We inject explicit <div> separators instead.
             //
@@ -538,6 +606,7 @@ export class DownloadService {
             .cp-docx-row-table .experience-header, .cp-docx-row-table .education-header,
             .cp-docx-row-table .project-header, .cp-docx-row-table .certification-header,
             .cp-docx-row-table .publication-header,
+            .cp-docx-row-table .education-gpa,
             .cp-docx-row-table .experience-dates, .cp-docx-row-table .education-dates,
             .cp-docx-row-table .project-dates, .cp-docx-row-table .certification-dates,
             .cp-docx-row-table .publication-date, .cp-docx-row-table .publication-publisher {

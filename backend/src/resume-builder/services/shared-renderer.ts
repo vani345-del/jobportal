@@ -1012,6 +1012,10 @@ const getPreviewStyles = (selectedFont?: string): string => {
             body.t166 section[data-section] { margin-top: 10px !important; }
             body.t166 .education-gpa {
                 display: block !important;
+                text-align: right !important;
+                white-space: nowrap !important;
+                font-size: 10.5pt !important;
+                font-weight: 700 !important;
             }
             body.t166 .education-location {
                 display: inline !important;
@@ -1045,6 +1049,10 @@ const getPreviewStyles = (selectedFont?: string): string => {
             body.t167 section[data-section] { margin-top: 12pt !important; }
             body.t167 .education-gpa {
                 display: block !important;
+                text-align: right !important;
+                white-space: nowrap !important;
+                font-size: 10pt !important;
+                font-style: italic !important;
             }
             body.t167 .education-location {
                 display: inline !important;
