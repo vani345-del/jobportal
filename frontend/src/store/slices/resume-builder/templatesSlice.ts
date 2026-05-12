@@ -17,8 +17,8 @@ const initialState: TemplatesState = {
     lastFetched: null,
 };
 
-// Cache duration: 1 hour
-const CACHE_DURATION = 60 * 60 * 1000;
+// Cache duration: disabled (always re-fetch to pick up template changes)
+const CACHE_DURATION = 0;
 
 export const fetchResumeTemplates = createAsyncThunk(
     'resumeTemplates/fetchTemplates',

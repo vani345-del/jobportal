@@ -912,7 +912,9 @@ EDUCATION: Copy EXACTLY — do NOT add, remove, or modify any field.
 
 SKILLS (most important ATS lever):
 - Final skills array = EVERY skill/tool/framework/language/methodology/platform from ALL JD sections (Required, Preferred, Bonus, Nice-to-Have) UNION all candidate's existing skills
-- Assign each skill a category: Frontend, Backend, Database, Cloud & DevOps, Tools & Testing, Languages, CS Fundamentals, Soft Skills, etc.
+- NEVER use "Skills" as a category name. Always use specific categories such as: Programming Languages, Frameworks & Libraries, Databases, Cloud & Infrastructure, DevOps & Tools, Testing, Version Control, IDEs & Tools, Methodologies, Soft Skills, etc.
+- Return every skill as a JSON object: {"name": "SkillName", "category": "CategoryName"}
+- Group related skills under the same specific category (e.g. Python and JavaScript both under "Programming Languages", not separate categories)
 - Include 5-8 Soft Skills (Leadership, Communication, Problem Solving, Team Collaboration, Agile Methodology, Cross-functional Collaboration, etc.)
 - Do NOT omit any JD skill — missing even one skill directly reduces ATS score
 
@@ -931,7 +933,7 @@ OUTPUT FORMAT: Return a single JSON object with EXACTLY these 9 keys. Always inc
   "personal_info": { "first_name": "", "last_name": "", "email": "", "phone": "", "location": "", "linkedin_url": "", "website_url": "" },
   "experiences": [],
   "educations": [],
-  "skills": [],
+  "skills": [{"name": "SkillName", "category": "CategoryName"}],
   "projects": [],
   "certifications": [],
   "publications": []
@@ -1522,6 +1524,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
             field_of_study: edu.field_of_study || edu.major || edu.field || '',
             start_date: sanitizeDate(edu.start_date || (edu.start_year ? `${edu.start_year}-01-01` : '')),
             end_date: sanitizeDate(edu.end_date || (edu.end_year ? `${edu.end_year}-01-01` : '')),
+            gpa: edu.gpa || edu.cgpa || '',
             description: edu.description || '',
         })).filter((edu: any) => edu.institution || edu.degree);
 

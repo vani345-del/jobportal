@@ -100,9 +100,9 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="experience-item">
                 <div class="experience-header">
                     <strong>Application Developer (Site Reliability Engineer)</strong>
-                    <span class="experience-dates">Aug 2025 - Present</span>
+                    <span class="company">ADP, USA</span>
                 </div>
-                <span class="company">Enterprise Solutions Corp, USA</span>
+                <div class="experience-dates">Aug 2025 - Present</div>
                 <div class="experience-description">
                     <ul>
                         <li>Built AI/ML-powered automation bot for Kubernetes operations using NLP to automate log analysis and troubleshooting</li>
@@ -114,9 +114,9 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="experience-item">
                 <div class="experience-header">
                     <strong>Associate Application Developer (Site Reliability Engineer)</strong>
-                    <span class="experience-dates">Jul 2023 - Aug 2025</span>
+                    <span class="company">ADP, USA</span>
                 </div>
-                <span class="company">Enterprise Solutions Corp, USA</span>
+                <div class="experience-dates">Jul 2023 - Aug 2025</div>
                 <div class="experience-description">
                     <ul>
                         <li>Led company-wide Disaster Recovery strategy for critical systems hosted across multiple cloud environments</li>
@@ -128,9 +128,9 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="experience-item">
                 <div class="experience-header">
                     <strong>Application Developer Intern</strong>
-                    <span class="experience-dates">Jun 2022 - Aug 2022</span>
+                    <span class="company">ADP, USA</span>
                 </div>
-                <span class="company">Enterprise Solutions Corp, USA</span>
+                <div class="experience-dates">Jun 2022 - Aug 2022</div>
                 <div class="experience-description">
                     <ul>
                         <li>Led UI development integrating Splunk logs for client-centric views using JavaScript, Node.js, HTML, and CSS</li>
@@ -142,9 +142,9 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="experience-item">
                 <div class="experience-header">
                     <strong>Software Development Intern</strong>
-                    <span class="experience-dates">May 2021 - Aug 2021</span>
+                    <span class="company">Cloud Infrastructure Inc, USA</span>
                 </div>
-                <span class="company">Cloud Infrastructure Inc, USA</span>
+                <div class="experience-dates">May 2021 - Aug 2021</div>
                 <div class="experience-description">
                     <ul>
                         <li>Developed Python scripts for automated infrastructure provisioning and configuration management</li>
@@ -156,9 +156,9 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="experience-item">
                 <div class="experience-header">
                     <strong>Junior Software Developer</strong>
-                    <span class="experience-dates">Jan 2021 - Apr 2021</span>
+                    <span class="company">Tech Startup Solutions, USA</span>
                 </div>
-                <span class="company">Tech Startup Solutions, USA</span>
+                <div class="experience-dates">Jan 2021 - Apr 2021</div>
                 <div class="experience-description">
                     <ul>
                         <li>Contributed to frontend development using React and JavaScript for web applications</li>
@@ -170,9 +170,9 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="experience-item">
                 <div class="experience-header">
                     <strong>IT Support Intern</strong>
-                    <span class="experience-dates">Sep 2020 - Dec 2020</span>
+                    <span class="company">University IT Department, USA</span>
                 </div>
-                <span class="company">University IT Department, USA</span>
+                <div class="experience-dates">Sep 2020 - Dec 2020</div>
                 <div class="experience-description">
                     <ul>
                         <li>Provided technical support for students and faculty with hardware and software issues</li>
@@ -185,17 +185,21 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
         educations: `
             <div class="education-item">
                 <div class="education-header">
-                    <strong>Master of Science in Computer Science</strong>
-                    <span class="education-dates">May 2023</span>
+                    <strong>Master of Science</strong>
+                    <span class="field">Computer Science</span>
                 </div>
-                <span class="institution">Stevens Institute of Technology, New Jersey | GPA: 3.70/4.0</span>
+                <div class="education-gpa">GPA: 3.70/4.0</div>
+                <div class="institution">Stevens Institute of Technology<span class="education-location">, New Jersey</span></div>
+                <div class="education-dates">May 2023</div>
             </div>
             <div class="education-item">
                 <div class="education-header">
-                    <strong>Bachelor of Engineering in Electronics and Communication</strong>
-                    <span class="education-dates">June 2020</span>
+                    <strong>Bachelor of Engineering</strong>
+                    <span class="field">Electronics and Communication</span>
                 </div>
-                <span class="institution">Sri Krishna College of Engineering and Technology, India | GPA: 8.00/10.0</span>
+                <div class="education-gpa">GPA: 8.00/10.0</div>
+                <div class="institution">Sri Krishna College of Engineering and Technology<span class="education-location">, India</span></div>
+                <div class="education-dates">June 2020</div>
             </div>
         `,
         skills: `
@@ -225,9 +229,9 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="experience-item">
                 <div class="experience-header">
                     <strong>Fullstack Engineer</strong>
-                    <span class="experience-dates">January 2024 - Present</span>
+                    <span class="company">Financial Services LLC</span>
                 </div>
-                <span class="company">Financial Services LLC</span>
+                <div class="experience-dates">January 2024 - Present</div>
                 <div class="experience-description">
                     <ul>
                         <li>Built React-based dashboards with TypeScript for real-time data visualization, reducing manual reporting time by 65%</li>
@@ -240,9 +244,9 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="experience-item">
                 <div class="experience-header">
                     <strong>Fullstack Engineer</strong>
-                    <span class="experience-dates">July 2021 - July 2023</span>
+                    <span class="company">Tech Solutions Private Limited</span>
                 </div>
-                <span class="company">Tech Solutions Private Limited</span>
+                <div class="experience-dates">July 2021 - July 2023</div>
                 <div class="experience-description">
                     <ul>
                         <li>Designed and deployed full stack web applications using React frontend and Python Flask backend</li>
@@ -255,9 +259,9 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="experience-item">
                 <div class="experience-header">
                     <strong>Software Engineer</strong>
-                    <span class="experience-dates">February 2020 - June 2021</span>
+                    <span class="company">Tech Solutions Private Limited</span>
                 </div>
-                <span class="company">Tech Solutions Private Limited</span>
+                <div class="experience-dates">February 2020 - June 2021</div>
                 <div class="experience-description">
                     <ul>
                         <li>Developed JavaScript-based frontend components integrated with backend APIs</li>
@@ -271,9 +275,10 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="education-item">
                 <div class="education-header">
                     <strong>M.S. Computer Science</strong>
-                    <span class="education-dates">2023</span>
                 </div>
-                <span class="institution">University of Dayton, Ohio | GPA: 3.85/4.0</span>
+                <div class="institution">University of Dayton<span class="education-location">, Ohio</span></div>
+                <div class="education-gpa">GPA: 3.85/4.0</div>
+                <div class="education-dates">2023</div>
             </div>
         `,
         skills: `
@@ -291,21 +296,45 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                 <div class="project-header">
                     <strong>Client Coverage Automation Platform</strong>
                 </div>
-                <div class="project-description">Developed full stack application using React and Flask to automate banker client coverage workflows, reducing routine task time by 55%</div>
+                <div class="project-description">
+                    <ul>
+                        <li>Developed full stack application using React and Flask to automate banker client coverage workflows, reducing routine task time by 55%</li>
+                        <li>Built data aggregation APIs integrated with PostgreSQL to consolidate client portfolio data from multiple sources, improving data accuracy by 40%</li>
+                        <li>Deployed on Kubernetes with Docker containerization, ensuring 99.9% availability and seamless scalability during peak coverage periods</li>
+                        <li>Collaborated with Public Finance bankers to identify pain points and iterate on feature design, delivering measurable productivity gains</li>
+                    </ul>
+                </div>
             </div>
             <div class="project-item">
                 <div class="project-header">
                     <strong>Deal Pipeline Analytics Dashboard</strong>
                 </div>
-                <div class="project-description">Created React-based analytics dashboard with TypeScript to visualize deal pipeline metrics, enabling real-time tracking</div>
+                <div class="project-description">
+                    <ul>
+                        <li>Created React-based analytics dashboard with TypeScript to visualize deal pipeline metrics, enabling real-time tracking of municipal bond underwriting progress</li>
+                        <li>Developed Python Flask backend integrated with kdb+ for high-performance time-series data queries, delivering insights 10x faster than legacy Excel-based reporting</li>
+                        <li>Implemented CI/CD pipeline using Jenkins for automated testing and deployment, reducing release cycle time from 2 weeks to 3 days</li>
+                    </ul>
+                </div>
             </div>
         `,
         certifications: `
-            <div class="certification-item"><strong>AWS Certified Machine Learning - Specialty</strong></div>
-            <div class="certification-item"><strong>Google Cloud Professional Machine Learning Engineer (In Progress)</strong></div>
-            <div class="certification-item"><strong>Cisco Certified Network Associate (CCNA)</strong></div>
+            <div class="certification-item"><div class="certification-header"><strong>AWS Certified Machine Learning - Specialty</strong></div></div>
+            <div class="certification-item"><div class="certification-header"><strong>Google Cloud Professional Machine Learning Engineer (In Progress)</strong></div></div>
+            <div class="certification-item"><div class="certification-header"><strong>Cisco Certified Network Associate (CCNA)</strong></div></div>
         `,
-        publications: '',
+        publications: `
+            <div class="publication-item" data-resume-item="publication">
+                <div class="publication-header"><strong>Optimizing Microservices with Event-Driven Architecture</strong></div>
+                <div class="publication-publisher">IEEE Software Engineering Journal</div>
+                <div class="publication-date">March 2023</div>
+            </div>
+            <div class="publication-item" data-resume-item="publication">
+                <div class="publication-header"><strong>PostgreSQL Performance Tuning for High-Volume Financial Systems</strong></div>
+                <div class="publication-publisher">ACM SIGMOD</div>
+                <div class="publication-date">November 2022</div>
+            </div>
+        `,
     },
 };
 

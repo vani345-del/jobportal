@@ -1,0 +1,21 @@
+﻿node : [eval]:10
+At line:1 char:50
++ cd c:\Users\vanib\Projects\CareerPanda\backend ; node -e "
++                                                  ~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([eval]:10:String) [], RemoteExcep 
+   tion
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  const r = await ds.query(" SELECT html_code FROM md.templates WHERE 
+template_name = Modern
+                           
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Expected ',', got '<eof>'
+
+SyntaxError: Invalid or unexpected token
+    at makeContextifyScript (node:internal/vm:194:14)
+    at compileScript (node:internal/process/execution:388:10)
+    at evalTypeScript (node:internal/process/execution:260:22)
+    at node:internal/main/eval_string:71:3
+
+Node.js v24.15.0

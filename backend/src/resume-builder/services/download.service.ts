@@ -329,7 +329,7 @@ export class DownloadService {
         const isDocx = format === 'docx';
 
         const fontConfig = font ? this.fontMap[font] : undefined;
-        const fontFamily = fontConfig?.family || (font ? `'${font}', sans-serif` : '"Segoe UI", Arial, sans-serif');
+        const fontFamily = font ? (fontConfig?.family || `'${font}', sans-serif`) : null;
         const fontImport = fontConfig?.importUrl
             ? `@import url('${fontConfig.importUrl}');`
             : '';
@@ -338,7 +338,7 @@ export class DownloadService {
             ${fontImport}
             * { box-sizing: border-box; }
             html, body { margin: 0 !important; padding: 0 !important; width: 100%; }
-            html, body, body * { font-family: ${fontFamily}; }
+            ${fontFamily ? `html, body, body * { font-family: ${fontFamily} !important; }` : ''}
             
             /* Section spacing - MUST match PDF_PARITY_CSS in PreviewPanel.tsx exactly
                so that page breaks occur at the same positions in both preview and PDF */

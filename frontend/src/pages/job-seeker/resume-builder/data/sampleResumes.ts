@@ -265,7 +265,6 @@ export const sampleResumesData: Record<string, string>[] = [
 // Index 0: John Smith — Infrastructure/Virtualization Administrator
 // Index 1: Sarah Johnson — Site Reliability Engineer
 // Index 2: Michael Chen — Full Stack Developer
-// Updated to match templates 165/166/167 structure (no summary field)
 export const sampleResumeContents: ResumeContent[] = [
     // 0 — John Smith
     {
@@ -516,6 +515,7 @@ export const sampleResumeContents: ResumeContent[] = [
 
     // 2 — Michael Chen
     {
+        summary: 'Full Stack Developer with 5+ years of experience building scalable web applications using React, TypeScript, Python, and Flask. Proven track record of delivering high-performance systems with clean code and modern DevOps practices.',
         personal_info: {
             first_name: 'Michael',
             last_name: 'Chen',
@@ -568,6 +568,7 @@ export const sampleResumeContents: ResumeContent[] = [
         educations: [
             {
                 institution: 'University of Dayton',
+                location: 'Ohio',
                 degree: 'M.S.',
                 field_of_study: 'Computer Science',
                 start_date: '',
@@ -642,6 +643,14 @@ export const sampleResumeContents: ResumeContent[] = [
                 credential_url: '',
             },
         ],
-        publications: [],
+        publications: [
+            {
+                title: 'Review on Latest Trends in Development of Remotely Operated Marine Robots',
+                publisher: 'ICBNA 2022',
+                publication_date: '2022',
+                url: '',
+                description: '',
+            },
+        ],
     },
 ];

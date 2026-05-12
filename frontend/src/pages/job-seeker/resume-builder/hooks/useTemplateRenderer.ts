@@ -144,6 +144,10 @@ const renderEducations = (educations: Education[]): string => {
         const start = formatDate(edu.start_date);
         const end = formatDate(edu.end_date);
         const dateRange = start && end ? `${start} - ${end}` : start || end || '';
+        const rawGpa = ((edu as any).gpa ?? '').toString().trim();
+        const gpa = rawGpa ? sanitizeUserInput(rawGpa) : '';
+        const rawLocation = ((edu as any).location ?? '').toString().trim();
+        const location = rawLocation ? sanitizeUserInput(rawLocation) : '';
 
         return `
             <div class="education-item" data-resume-item="education">
@@ -151,7 +155,8 @@ const renderEducations = (educations: Education[]): string => {
                     <strong>${sanitizeUserInput(edu.degree)}</strong>
                     <span class="field">${sanitizeUserInput(edu.field_of_study)}</span>
                 </div>
-                <div class="institution">${sanitizeUserInput(edu.institution)}</div>
+                ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
+                <div class="institution">${sanitizeUserInput(edu.institution)}${location ? `<span class="education-location">, ${location}</span>` : ''}</div>
                 ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
                 ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
             </div>
@@ -313,16 +318,20 @@ const PREVIEW_FONT_MAP: Record<string, { family: string; importUrl?: string }> =
     'Latin Modern Roman': { family: '"Latin Modern Roman", "Times New Roman", serif' },
 };
 
-const getPreviewStyles = (selectedFont?: string): string => {
+const getPreviewStyles = (selectedFont?: string, templateType?: string): string => {
     const fontConfig = selectedFont ? PREVIEW_FONT_MAP[selectedFont] : undefined;
-    const fontFamily = fontConfig?.family || selectedFont || 'Arial, sans-serif';
+    // For 'professional' templates, default to Cambria serif when no font is explicitly chosen.
+    const defaultFontFamily = templateType === 'professional'
+        ? 'Cambria, "Times New Roman", Georgia, serif'
+        : 'Arial, sans-serif';
+    const fontFamily = selectedFont ? (fontConfig?.family || selectedFont) : null;
     const fontImport = fontConfig?.importUrl ? `@import url('${fontConfig.importUrl}');` : '';
 
     return `
         <style>
             ${fontImport}
             :root {
-                --cp-preview-font-family: ${fontFamily};
+                --cp-preview-font-family: ${fontFamily ?? 'inherit'};
                 --cp-preview-base-font-size: 11pt;
                 --cp-preview-main-headline-font-size: 20pt;
                 --cp-preview-section-heading-font-size: 13pt;
@@ -332,11 +341,11 @@ const getPreviewStyles = (selectedFont?: string): string => {
             * {
                 box-sizing: border-box;
             }
-            html,
+            ${fontFamily ? `html,
             body,
             body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
-                font-family: var(--cp-preview-font-family) !important;
-            }
+                font-family: ${fontFamily} !important;
+            }` : ''}
             body {
                 line-height: 1.4;
                 color: var(--cp-preview-text-color) !important;
@@ -630,6 +639,65 @@ const getPreviewStyles = (selectedFont?: string): string => {
             span {
                 font-size: var(--cp-preview-base-font-size) !important;
                 color: var(--cp-preview-text-color) !important;
+            }
+            /*
+             * Optional education fields (GPA, location). Hidden by default so
+             * pre-existing templates that were never designed to show GPA or
+             * education-location keep their original appearance. Template 166
+             * (Modern US Tech) opts back in with body.t166 specificity.
+             */
+            .education-gpa,
+            .education-location {
+                display: none !important;
+            }
+            body.t166 .education-gpa {
+                display: block !important;
+            }
+            body.t166 .education-location {
+                display: inline !important;
+            }
+            /*
+             * Template 167: compact sizing — reduce CSS variable so all
+             * var(--cp-preview-base-font-size) !important override rules use 10.5pt.
+             */
+            body.t167 {
+                --cp-preview-base-font-size: 10.5pt;
+                --cp-preview-item-heading-font-size: 10.5pt;
+            }
+            body.t167 section[data-section] { margin-top: 12pt !important; }
+            body.t167 .education-gpa {
+                display: block !important;
+            }
+            body.t167 .education-location {
+                display: inline !important;
+            }
+            body.t166 section[data-section] > h2,
+            body.t167 section[data-section] > h2 {
+                letter-spacing: -0.03em !important;
+            }
+            /* t167: explicit font-size on project-header strong to match experience-header (0,2,1 beats 0,1,1) */
+            body.t167 .project-header strong {
+                font-size: var(--cp-preview-item-heading-font-size) !important;
+                font-weight: 700 !important;
+            }
+            /* t167: experience/education inner headlines at 10.5pt — beats PreviewPanel's PDF_PARITY_CSS
+               which injects .experience-header strong { font-size: 13px !important } at 0,1,0.
+               body.t167 prefix gives 0,2,1 which wins over 0,1,0 even with equal !important. */
+            body.t167 .experience-header strong,
+            body.t167 .education-header strong {
+                font-size: var(--cp-preview-item-heading-font-size) !important;
+            }
+            /* t167: publication always non-bold — body.t167 prefix gives 0,4,1, beats any injected rule */
+            body.t167 .publication-item .publication-header strong {
+                font-weight: 400 !important;
+                font-style: italic !important;
+            }
+            /* t167 preview layout: add same horizontal padding as body.t167 has in PDF (28px each side)
+               so grid layout width (718-56=662px) matches PDF. The .cp-resume-page-content div is
+               injected by pagination JS and only exists in the preview iframe, never in Puppeteer PDF. */
+            body.t167 .cp-resume-page-content {
+                padding-left: 28px !important;
+                padding-right: 28px !important;
             }
         </style>
     `;
@@ -1157,7 +1225,7 @@ export const useTemplateRenderer = (
         rendered = reorderSectionsInHtml(rendered, effectiveSectionOrder);
 
         // Inject preview styles
-        const previewStyles = getPreviewStyles(selectedFont);
+        const previewStyles = getPreviewStyles(selectedFont, templateType);
 
         // Insert styles into head if present, otherwise prepend
         if (rendered.includes('</head>')) {

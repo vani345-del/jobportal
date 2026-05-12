@@ -137,6 +137,7 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
         // Capture values before closing
         const capturedPersonalInfo = currentPersonalInfo;
         const capturedTemplateIndex = templates.findIndex(t => t.id === templateId);
+        const TEMPLATE_SAMPLE_MAP: Record<number, number> = { 165: 0, 166: 1, 167: 2 };
         
         // Get the current template HTML for parsing
         const currentTemplate = templates.find(t => t.id === templateId);
@@ -170,7 +171,9 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
             }
 
             // Determine sample index based on the template's index in the Redux templates array
-            const targetIndex = capturedTemplateIndex >= 0
+            const targetIndex = TEMPLATE_SAMPLE_MAP[templateId] !== undefined
+                ? TEMPLATE_SAMPLE_MAP[templateId]
+                : capturedTemplateIndex >= 0
                 ? (capturedTemplateIndex % sampleResumeContents.length)
                 : 0;
 

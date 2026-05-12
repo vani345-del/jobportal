@@ -12,7 +12,8 @@
  */
 
 import axios, { AxiosError } from 'axios';
-import toast from 'react-hot-toast';
+import { setErrorContext, logError } from './errorContext';
+import type { ErrorContext } from '../types/error.types';
 
 /**
  * Setup axios interceptors for global error handling
@@ -48,15 +49,19 @@ export function setupAxiosInterceptors() {
             // Do NOT show a toast or redirect here — that causes duplicate toasts
             break;
 
+          case 404:
+            handleNotFound(error);
+            break;
+
           case 403:
-            handleForbidden();
+            handleForbidden(error);
             break;
 
           case 500:
           case 502:
           case 503:
           case 504:
-            handleServerError(status);
+            handleServerError(status, error);
             break;
 
           default:
@@ -67,13 +72,13 @@ export function setupAxiosInterceptors() {
         // Auth retries are handled silently in axios.ts
         const isAuthRequest = error.config?.headers?.Authorization;
         if (!isAuthRequest) {
-          handleTimeout();
+          handleTimeout(error);
         }
       } else if (error.message === 'Network Error') {
         // Only show network error for non-auth requests
         const isAuthRequest = error.config?.headers?.Authorization;
         if (!isAuthRequest) {
-          handleNetworkError();
+          handleNetworkError(error);
         }
       }
 
@@ -83,46 +88,88 @@ export function setupAxiosInterceptors() {
 }
 
 /**
- * Handle 401 Unauthorized errors
- * NOTE: Actual handling is done silently in src/config/axios.ts interceptor.
- * This function is kept for backward compatibility but does nothing.
+ * Handle 404 Not Found errors
+ * Stores error context and navigates to 404 error page
  */
-function handleUnauthorized() {
-  // Intentionally silent — token refresh + redirect is handled in axios.ts
+function handleNotFound(error: AxiosError) {
+  const context: ErrorContext = {
+    statusCode: 404,
+    message: getErrorMessage(error),
+    requestUrl: error.config?.url || 'unknown',
+    timestamp: Date.now(),
+  };
+  
+  setErrorContext(context);
+  logError(context);
+  window.location.href = '/error/404';
 }
 
 /**
  * Handle 403 Forbidden errors
- * Shows access denied message
+ * Stores error context and navigates to 403 error page
  */
-function handleForbidden() {
-  toast.error('Access denied. You do not have permission to perform this action.');
+function handleForbidden(error: AxiosError) {
+  const context: ErrorContext = {
+    statusCode: 403,
+    message: getErrorMessage(error),
+    requestUrl: error.config?.url || 'unknown',
+    timestamp: Date.now(),
+  };
+  
+  setErrorContext(context);
+  logError(context);
+  window.location.href = '/error/403';
 }
 
 /**
  * Handle 5xx Server errors
- * Shows generic error message
+ * Stores error context and navigates to 500 error page
  */
-function handleServerError(status: number) {
-  toast.error(
-    `Server error (${status}). Please try again later or contact support if the problem persists.`
-  );
+function handleServerError(status: number, error: AxiosError) {
+  const context: ErrorContext = {
+    statusCode: status,
+    message: getErrorMessage(error),
+    requestUrl: error.config?.url || 'unknown',
+    timestamp: Date.now(),
+  };
+  
+  setErrorContext(context);
+  logError(context);
+  window.location.href = '/error/500';
 }
 
 /**
  * Handle timeout errors
- * Shows timeout message
+ * Stores error context and navigates to 407 error page
  */
-function handleTimeout() {
-  toast.error('Request timed out. Please check your connection and try again.');
+function handleTimeout(error: AxiosError) {
+  const context: ErrorContext = {
+    statusCode: 407,
+    message: 'Request timed out',
+    requestUrl: error.config?.url || 'unknown',
+    timestamp: Date.now(),
+  };
+  
+  setErrorContext(context);
+  logError(context);
+  window.location.href = '/error/407';
 }
 
 /**
  * Handle network errors
- * Shows network error message
+ * Stores error context and navigates to 407 error page
  */
-function handleNetworkError() {
-  toast.error('Network error. Please check your internet connection and try again.');
+function handleNetworkError(error: AxiosError) {
+  const context: ErrorContext = {
+    statusCode: 407,
+    message: 'Network error',
+    requestUrl: error.config?.url || 'unknown',
+    timestamp: Date.now(),
+  };
+  
+  setErrorContext(context);
+  logError(context);
+  window.location.href = '/error/407';
 }
 
 /**

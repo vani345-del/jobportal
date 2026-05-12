@@ -112,192 +112,305 @@ export async function seedResumeTemplates(dataSource: DataSource) {
 
     // ---------------------------------------------------------
     // Template 2: Modern US Tech Layout
-    // Section Order: Summary, Education, Skills, Work Experience, Projects, Certifications, Publications
+    // Section Order: Education, Skills, Work Experience, Projects, Certifications, Publications
     // ---------------------------------------------------------
-    const template2HTML = `
-<!DOCTYPE html>
+    const template2HTML = `<!DOCTYPE html>
 <html>
 <head>
   <style>
-    body { font-family: 'Arial', sans-serif; font-size: 11px; line-height: 1.4; color: #222; margin: 0; padding: 32px; max-width: 800px; }
-    .header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; border-bottom: 2px solid #222; padding-bottom: 12px; }
-    .header-left h1 { font-size: 32px; font-weight: bold; margin: 0; color: #000; letter-spacing: -0.5px; }
-    .header-left .title { font-size: 14px; color: #555; margin-top: 4px; font-weight: bold; }
-    .header-right { text-align: right; font-size: 10px; color: #444; line-height: 1.6; }
-    section { margin-top: 16px; }
-    section:last-of-type { border-bottom: none !important; }
-    h2 { font-size: 14px; font-weight: bold; color: #000; margin: 0 0 10px 0; text-transform: uppercase; letter-spacing: 0.5px; }
-    .summary { font-size: 11px; text-align: justify; }
-    
-    .experience-item, .education-item, .project-item, .certification-item, .publication-item { margin-bottom: 14px; page-break-inside: avoid; }
-    
-    .experience-header, .education-header { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
-    .experience-header strong, .education-header strong { font-size: 13px; color: #000; }
-    .company, .institution { font-size: 12px; color: #111; font-weight: 500;}
-    .experience-dates, .education-dates, .project-dates { float: right; font-size: 10px; color: #666; font-weight: bold; margin-top: -16px; text-transform: uppercase; }
-    
-    .experience-description, .education-description, .project-description, .publication-description { font-size: 11px; color: #333; margin-top: 6px; }
-    .publication-header strong, .project-header strong, .certification-header strong { font-size: 13px; color: #000; }
-    .publication-publisher, .certification-issuer { font-size: 11px; color: #555; }
-    .publication-date, .certification-dates, .project-dates { font-size: 10px; color: #666; }
-    .publication-link { color: #0066cc; text-decoration: none; font-size: 10px; }
-    ul { margin: 6px 0; padding-left: 20px; }
-    li { margin-bottom: 4px; }
-    
-    .skills-container { line-height: 1.8; }
-    .skill-tag { display: inline-block; padding: 3px 8px; background: #e9ecef; color: #333; border-radius: 3px; margin: 2px 4px 2px 0; font-size: 10.5px; font-weight: 500; }
-    .skill-category-group { margin-bottom: 4px; }
-    .skill-category-inline { display: block; font-size: 10.5px; line-height: 1.6; }
-    .skill-category-title { font-size: 11px; font-weight: bold; color: #111; margin-bottom: 4px; }
-    .skill-list { display: flex; flex-wrap: wrap; gap: 4px; }
-    .skill-list.has-bars { display: block; }
-    .skill-item { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-    .skill-name { font-size: 10.5px; width: 45%; color: #222; }
-    .skill-bar-container { background: #e9ecef; height: 6px; width: 50%; border-radius: 3px; overflow: hidden; }
-    .skill-bar-fill { background: #444; height: 100%; border-radius: 3px; }
+    body { font-family: Arial, sans-serif; font-size: 10.5px; line-height: 1.35; color: #000; margin: 0; padding: 20px 28px; max-width: 780px; }
+
+    /* HEADER */
+    .header { text-align: center; padding-bottom: 8px; border-bottom: 2px solid #000; margin-bottom: 0; }
+    .header h1 { font-size: 20px; font-weight: bold; margin: 0 0 2px 0; color: #000; }
+    .header-contact { font-size: 10.5px; color: #000; line-height: 1.5; }
+    .header-contact * { display: inline !important; }
+    .header-contact svg { display: none !important; }
+    .ci { display: inline; }
+    .ci:empty { display: none; }
+    .ci:not(:empty) ~ .ci:not(:empty)::before { content: " | "; }
+
+    /* SECTIONS
+       Use section[data-section] (specificity 0,1,1) to beat the frontend
+       preview override "section { margin: 0 0 12px }" (specificity 0,0,1).
+       margin-top: 10px = space between section border and next heading. */
+    section[data-section] {
+      margin-top: 10px !important;
+      padding-bottom: 5px !important;
+      margin-bottom: 0 !important;
+      border-bottom: 2px solid #000 !important;
+    }
+    section[data-section]:last-of-type {
+      border-bottom: none !important;
+      padding-bottom: 0 !important;
+      margin-bottom: 0 !important;
+    }
+
+    /* SECTION HEADINGS
+       section[data-section] > h2 (0,1,2) beats override "[data-section] > h2 { font-size: 13pt !important }" (0,1,1).
+       display: inline-block → underline only as wide as text.
+       padding-bottom: 0     → underline touches the baseline. */
+    section[data-section] > h2 {
+      display: inline-block !important;
+      font-size: 10.5px !important;
+      font-weight: bold !important;
+      color: #000 !important;
+      text-transform: uppercase !important;
+      letter-spacing: 0.5px !important;
+      border-bottom: 2px solid #000 !important;
+      padding-bottom: 0 !important;
+      margin: 0 0 4px 0 !important;
+      line-height: 1.35 !important;
+    }
+
+    /* EDUCATION
+       Row 1: [Degree | Field (bold)]   [GPA (bold, right)]
+       Row 2: [Institution, Location]   [Date (italic, right)] */
+    .education-item {
+      display: grid;
+      grid-template-areas: "eduhead edugpa" "eduinst edudates" "edudesc edudesc";
+      grid-template-columns: 1fr auto;
+      column-gap: 10px;
+      margin-bottom: 4px !important;
+      page-break-inside: avoid;
+    }
+    /* display: block !important defeats override's "display: flex; gap: 8px"
+       so Degree and Field flow inline with no flex gap before the | */
+    .education-header { grid-area: eduhead; font-weight: bold; font-size: 10.5px; display: block !important; }
+    .education-header strong { font-weight: bold; font-size: 10.5px; color: #000 !important; }
+    .education-header .field { font-weight: bold; font-size: 10.5px; color: #000 !important; }
+    .education-header .field::before { content: " | "; }
+    .education-gpa { grid-area: edugpa; font-weight: bold; font-size: 10.5px; white-space: nowrap; text-align: right; color: #000 !important; }
+    .institution { grid-area: eduinst; font-size: 10.5px; color: #000 !important; }
+    .education-location { font-size: 10.5px; }
+    .education-dates { grid-area: edudates; font-size: 10.5px; font-style: italic; white-space: nowrap; text-align: right; color: #000 !important; }
+    .education-description { grid-area: edudesc; font-size: 10.5px; }
+
+    /* SKILLS — high-specificity (.skills-container + class = 0,2,0) beats
+       override's single-class selectors (0,1,0) even with !important */
+    .skills-container .skill-category-group { margin-bottom: 0 !important; }
+    .skills-container .skill-category-inline { display: block; font-size: 10.5px; line-height: 1.3 !important; margin: 0 !important; padding: 0 !important; color: #000 !important; }
+    .skill-tag { display: none; }
+
+    /* WORK EXPERIENCE
+       display: block !important on .experience-header defeats override's
+       "display: flex; gap: 8px; flex-wrap: wrap" — role + "at" + company sit
+       on the same line. .company::before adds " at " separator.
+       .experience-item .experience-header strong (0,2,1) beats override's
+       ".experience-header strong { font-size: 11.5pt !important }" (0,1,1). */
+    .experience-item {
+      display: grid !important;
+      grid-template-areas: "exphead expdates" "expdesc expdesc";
+      grid-template-columns: 1fr auto;
+      column-gap: 10px;
+      margin-bottom: 6px !important;
+      page-break-inside: avoid;
+    }
+    .experience-header { grid-area: exphead; display: block !important; }
+    .experience-item .experience-header strong { font-weight: bold !important; font-size: 10.5px !important; color: #000 !important; }
+    /* .experience-header .company (specificity 0,2,0) > override ".company" (0,1,0)
+       so our !important color wins */
+    .experience-header .company { display: inline !important; font-size: 10.5px !important; font-weight: bold !important; color: #000 !important; }
+    .experience-header .company::before { content: " at "; font-weight: normal !important; }
+    .experience-dates { grid-area: expdates; font-size: 10.5px; font-style: italic; font-weight: normal; white-space: nowrap; text-align: right; color: #000 !important; }
+    /* margin-top: 0 !important defeats override ".experience-description { margin-top: 4px }" */
+    .experience-description { grid-area: expdesc; font-size: 10.5px; margin-top: 0 !important; }
+    /* Double gap between bullet dot and sentence start (was 20px) */
+    ul { margin: 2px 0 0 0; padding-left: 40px; }
+    li { margin-bottom: 3px; line-height: 1.4; }
+
+    /* PROJECTS */
+    .project-item {
+      display: grid;
+      grid-template-areas: "projhead projdates" "projdesc projdesc";
+      grid-template-columns: 1fr auto;
+      column-gap: 10px;
+      margin-bottom: 4px !important;
+      page-break-inside: avoid;
+    }
+    .project-header { grid-area: projhead; font-size: 10.5px; display: block !important; }
+    .project-header strong { font-weight: bold; color: #000 !important; }
+    .project-dates { grid-area: projdates; font-size: 10.5px; font-style: italic; white-space: nowrap; text-align: right; }
+    .project-description { grid-area: projdesc; font-size: 10.5px; }
+    .project-link { color: #000; font-size: 10px; text-decoration: none; }
+
+    /* CERTIFICATIONS */
+    .certification-item { margin-bottom: 3px !important; page-break-inside: avoid; }
+    .certification-header strong { font-weight: bold; font-size: 10.5px; color: #000 !important; }
+    .certification-issuer { font-size: 10.5px; }
+    .certification-dates { font-size: 10.5px; font-style: italic; }
+    .credential-id { font-size: 10px; }
+    .credential-link { color: #000; font-size: 10px; }
+
+    /* PUBLICATIONS */
+    .publication-item { margin-bottom: 3px !important; page-break-inside: avoid; }
+    .publication-header strong { font-weight: bold; font-size: 10.5px; }
+    .publication-publisher { font-size: 10.5px; }
+    .publication-date { font-size: 10.5px; font-style: italic; }
+    .publication-link { color: #000; font-size: 10px; }
+    .publication-description { font-size: 10.5px; }
   </style>
 </head>
-<body>
+<body class="t166">
   <div class="header">
-    <div class="header-left">
-        <h1>{{full_name}}</h1>
-        <div class="title">{{headline}}</div>
-    </div>
-    <div class="header-right">
-      {{email}}<br>{{phone}}<br>{{linkedin}}<br>{{address}}
+    <h1>{{full_name}}</h1>
+    <div class="header-contact">
+      <span class="ci">{{address}}</span><span class="ci">{{email}}</span><span class="ci">{{phone}}</span><span class="ci">{{linkedin}}</span><span class="ci">{{website}}</span>
     </div>
   </div>
-  
-  <section data-section="summary">
-    <h2>SUMMARY</h2>
-    <div class="summary">{{summary}}</div>
-  </section>
 
-  <section data-section="educations">
-    <h2>EDUCATION</h2>
-    {{educations}}
-  </section>
-  
-  <section data-section="skills">
-    <h2>SKILLS</h2>
-    <div class="skills-container">{{skills}}</div>
-  </section>
-  
-  <section data-section="experiences">
-    <h2>WORK EXPERIENCE</h2>
-    {{experiences}}
-  </section>
-
-  <section data-section="projects">
-    <h2>PROJECTS</h2>
-    {{projects}}
-  </section>
-
-  <section data-section="certifications">
-    <h2>CERTIFICATIONS</h2>
-    {{certifications}}
-  </section>
-
-  <section data-section="publications">
-    <h2>PUBLICATIONS</h2>
-    {{publications}}
-  </section>
+  <section data-section="educations"><h2>EDUCATION</h2>{{educations}}</section>
+  <section data-section="skills"><h2>SKILLS</h2><div class="skills-container">{{skills}}</div></section>
+  <section data-section="experiences"><h2>WORK EXPERIENCE</h2>{{experiences}}</section>
+  <section data-section="projects"><h2>PROJECTS</h2>{{projects}}</section>
+  <section data-section="certifications"><h2>CERTIFICATIONS</h2>{{certifications}}</section>
+  <section data-section="publications"><h2>PUBLICATIONS</h2>{{publications}}</section>
 </body>
-</html>
-    `.trim();
+</html>`.trim();
 
     // ---------------------------------------------------------
     // Template 3: Full Stack Developer Portfolio Layout
     // Section Order: Summary, Skills, Work Experience, Projects, Education, Certifications, Publications
     // ---------------------------------------------------------
-    const template3HTML = `
-<!DOCTYPE html>
+    const template3HTML = `<!DOCTYPE html>
 <html>
 <head>
   <style>
-    body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; line-height: 1.5; color: #2c3e50; margin: 0; padding: 32px; max-width: 800px; }
-    .header { text-align: center; margin-bottom: 24px; }
-    .header h1 { font-size: 28px; font-weight: 700; margin: 0; color: #1a252f; }
-    .header .title { font-size: 15px; font-weight: 500; color: #34495e; margin-top: 6px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px; }
-    .contact { font-size: 10.5px; color: #7f8c8d; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-    
-    section { margin-top: 20px; }
-    h2 { font-size: 15px; font-weight: 600; color: #2c3e50; margin: 0 0 12px 0; border-bottom: 2px solid #ecf0f1; display: inline-block; padding-bottom: 4px; width: 100%; text-transform: uppercase; }
-    .summary { font-size: 11.5px; text-align: justify; color: #34495e; }
-    
-    .experience-item, .project-item, .education-item, .certification-item, .publication-item { margin-bottom: 16px; page-break-inside: avoid; }
-    
-    .experience-header, .project-header, .education-header, .certification-header, .publication-header { margin-bottom: 4px; }
-    .experience-header strong, .project-header strong, .education-header strong, .certification-header strong, .publication-header strong { font-size: 13px; color: #2980b9; }
-    .company, .institution { display: block; font-size: 11.5px; font-weight: 600; color: #34495e; margin-top: 2px; }
-    .certification-issuer, .publication-publisher { font-size: 11px; color: #555; }
-    
-    .experience-dates, .education-dates, .project-dates, .certification-dates, .publication-date { float: right; font-size: 10.5px; color: #7f8c8d; margin-top: -20px; }
-    
-    .experience-description, .project-description, .education-description, .publication-description { font-size: 11px; color: #4b6584; margin-top: 6px; }
-    .publication-link { color: #2980b9; text-decoration: none; font-size: 10px; }
-    ul { margin: 6px 0; padding-left: 20px; }
-    li { margin-bottom: 4px; }
-    
-    .skills-container { line-height: 2; }
-    .skill-tag { display: inline-block; padding: 4px 10px; background: white; color: #2980b9; border: 1px solid #3498db; border-radius: 12px; margin: 2px 4px 2px 0; font-size: 10px; font-weight: 600; }
-    .skill-category-group { margin-bottom: 4px; }
-    .skill-category-inline { display: block; font-size: 11px; line-height: 1.6; color: #4b6584; }
-    .skill-category-title { font-size: 12px; font-weight: 700; color: #2980b9; margin-bottom: 4px; border-bottom: none; }
-    .skill-list { display: flex; flex-wrap: wrap; gap: 4px; }
-    .skill-list.has-bars { display: block; }
-    .skill-item { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-    .skill-name { font-size: 11px; width: 45%; }
-    .skill-bar-container { background: #ecf0f1; height: 6px; width: 50%; border-radius: 3px; overflow: hidden; }
-    .skill-bar-fill { background: #3498db; height: 100%; border-radius: 3px; }
+    body { font-family: Cambria, 'Times New Roman', Georgia, serif; font-size: 11pt; line-height: 1.5; color: #000; margin: 0; padding: 28px 36px; max-width: 780px; }
+
+    /* HEADER */
+    .header { text-align: center; margin-bottom: 6px; }
+    .header h1 { font-size: 22pt; font-weight: bold; margin: 0 !important; line-height: 1.1 !important; color: #000; }
+    .header .title { font-size: 11pt; font-weight: normal; margin: 0 !important; line-height: 1.3 !important; color: #000; }
+    .header-contact { font-size: 10.5pt; text-align: center; line-height: 1.3; margin-top: 3px; }
+    .header-address { font-size: 10.5pt; text-align: center; line-height: 1.3; margin-top: 1px; }
+    .header-address:empty { display: none; }
+    .header-contact svg { display: none !important; }
+    .ci { display: inline; }
+    .ci:empty { display: none; }
+    .ci:not(:empty) ~ .ci:not(:empty)::before { content: "\u00A0\u00A0\u00A0\u00A0"; }
+
+    /* SECTIONS: section[data-section] (specificity 0,1,1) beats the frontend
+       preview override "section { margin: 0 0 12px }" (specificity 0,0,1).
+       Top margin = gap BEFORE the heading. No bottom margin. */
+    section[data-section] { margin-top: 14pt !important; margin-bottom: 0 !important; }
+    section[data-section]:first-of-type { margin-top: 8pt !important; }
+
+    /* SECTION HEADINGS: section[data-section] > h2 (specificity 0,1,2) beats
+       override "section > h2 { font-size: 13pt !important }" (specificity 0,0,2).
+       padding: 0 → border immediately touches the heading text. */
+    section[data-section] > h2 {
+      font-size: 12pt !important;
+      font-weight: bold !important;
+      color: #000 !important;
+      display: block !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      border-bottom: 1pt solid #333;
+      line-height: 1.15 !important;
+    }
+    /* Gap between border and first element of section content */
+    section[data-section] > h2 + * { margin-top: 7pt !important; }
+
+    /* SUMMARY */
+    .summary { font-size: 11pt; line-height: 1.5; text-align: left; }
+
+    /* SKILLS */
+    .skills-container .skill-category-group { margin-bottom: 0 !important; }
+    .skills-container .skill-category-inline { display: block; font-size: 11pt; line-height: 1.4 !important; margin: 0 !important; padding: 0 !important; color: #000 !important; }
+    .skill-tag { display: none; }
+
+    /* WORK EXPERIENCE */
+    .experience-item {
+      display: grid !important;
+      grid-template-areas: "exphead expdates" "expdesc expdesc";
+      grid-template-columns: 1fr auto;
+      column-gap: 12px;
+      margin-bottom: 8pt !important;
+      page-break-inside: avoid;
+    }
+    .experience-header { grid-area: exphead; display: block !important; font-weight: bold; font-size: 11pt; }
+    .experience-header strong { font-weight: bold; font-size: 11pt; color: #000 !important; }
+    .experience-header .company { display: inline !important; font-weight: bold; font-size: 11pt !important; color: #000 !important; }
+    .experience-header .company::before { content: " | "; }
+    .experience-dates { grid-area: expdates; font-size: 11pt; font-style: italic; font-weight: normal; white-space: nowrap; text-align: right; color: #000 !important; }
+    .experience-description { grid-area: expdesc; font-size: 11pt; margin-top: 0 !important; }
+    ul { margin: 3px 0 0 0; padding-left: 20px; }
+    li { margin-bottom: 3px; line-height: 1.4; }
+
+    /* EDUCATION */
+    .education-item {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      grid-template-areas: "eduinst edudates" "eduhead edugpa" "edudesc edudesc";
+      margin-bottom: 8pt !important;
+      column-gap: 12px;
+      page-break-inside: avoid;
+    }
+    .education-item .institution { grid-area: eduinst; font-weight: bold; font-size: 11pt; color: #000 !important; display: block; }
+    .education-location { font-weight: bold; }
+    .education-header { grid-area: eduhead; display: block !important; font-style: italic; font-weight: normal; font-size: 11pt; }
+    .education-header strong { font-weight: normal; font-style: italic; font-size: 11pt; color: #000 !important; }
+    /* Override fix: (0,2,1) + !important beats override's .education-header strong (0,1,1) + !important */
+    .education-item .education-header strong { font-weight: normal !important; font-style: italic !important; font-size: 11pt !important; color: #000 !important; }
+    .education-header .field { font-style: italic; color: #000 !important; }
+    .education-header .field::before { content: ", "; }
+    .education-gpa { grid-area: edugpa; font-style: italic; font-size: 10.5pt; text-align: right; white-space: nowrap; color: #000 !important; }
+    .education-dates { grid-area: edudates; font-style: italic; font-size: 11pt; text-align: right; white-space: nowrap; color: #000 !important; }
+    .education-description { grid-area: edudesc; font-size: 11pt; }
+
+    /* PROJECTS */
+    .project-item {
+      display: grid;
+      grid-template-areas: "projhead projdates" "projdesc projdesc";
+      grid-template-columns: 1fr auto;
+      column-gap: 12px;
+      margin-bottom: 8pt !important;
+      page-break-inside: avoid;
+    }
+    .project-header { grid-area: projhead; display: block !important; font-weight: bold; font-size: 11pt; }
+    .project-header strong { font-weight: bold; color: #000 !important; }
+    .project-dates { grid-area: projdates; font-size: 11pt; font-style: italic; white-space: nowrap; text-align: right; }
+    .project-description { grid-area: projdesc; font-size: 11pt; margin-top: 0 !important; }
+    .project-link { color: #000; font-size: 10.5pt; text-decoration: none; }
+
+    /* CERTIFICATIONS: .certification-item .certification-header strong (0,3,1)
+       beats override ".certification-item * { font-weight: 400 !important }" (0,1,1) */
+    .certification-item { margin-bottom: 3pt !important; page-break-inside: avoid; }
+    .certification-item .certification-header strong { font-weight: bold !important; font-size: 11pt !important; color: #000 !important; }
+    .certification-issuer { font-size: 11pt; }
+    .certification-dates { font-size: 11pt; font-style: italic; }
+    .credential-id { font-size: 10.5pt; }
+    .credential-link { color: #000; font-size: 10.5pt; }
+
+    /* PUBLICATIONS: same specificity fix as certifications */
+    .publication-item { margin-bottom: 3pt !important; page-break-inside: avoid; }
+    .publication-item .publication-header strong { font-weight: bold !important; font-style: italic !important; font-size: 11pt !important; color: #000 !important; }
+    .publication-publisher { font-size: 11pt; }
+    .publication-date { font-size: 11pt; font-style: italic; }
+    .publication-link { color: #000; font-size: 10.5pt; text-decoration: none; }
+    .publication-description { font-size: 11pt; }
   </style>
 </head>
-<body>
+<body class="t167">
   <div class="header">
     <h1>{{full_name}}</h1>
     <div class="title">{{headline}}</div>
-    <div class="contact">
-      <span>{{email}}</span> • <span>{{phone}}</span> • <span>{{linkedin}}</span> • <span>{{website}}</span> • <span>{{address}}</span>
+    <div class="header-contact">
+      <span class="ci">{{email}}</span><span class="ci">{{phone}}</span><span class="ci">{{linkedin}}</span><span class="ci">{{github}}</span>
     </div>
+    <div class="header-address">{{address}}</div>
   </div>
-  
-  <section data-section="summary">
-    <h2>Summary</h2>
-    <div class="summary">{{summary}}</div>
-  </section>
-  
-  <section data-section="skills">
-    <h2>Skills</h2>
-    <div class="skills-container">{{skills}}</div>
-  </section>
-  
-  <section data-section="experiences">
-    <h2>Work Experience</h2>
-    {{experiences}}
-  </section>
 
-  <section data-section="projects">
-    <h2>Projects</h2>
-    {{projects}}
-  </section>
-
-  <section data-section="educations">
-    <h2>Education</h2>
-    {{educations}}
-  </section>
-
-  <section data-section="certifications">
-    <h2>Certifications</h2>
-    {{certifications}}
-  </section>
-
-  <section data-section="publications">
-    <h2>Publications</h2>
-    {{publications}}
-  </section>
+  <section data-section="summary"><h2>Summary</h2><div class="summary">{{summary}}</div></section>
+  <section data-section="skills"><h2>Skills</h2><div class="skills-container">{{skills}}</div></section>
+  <section data-section="experiences"><h2>Professional Experience</h2>{{experiences}}</section>
+  <section data-section="projects"><h2>Projects</h2>{{projects}}</section>
+  <section data-section="educations"><h2>Education</h2>{{educations}}</section>
+  <section data-section="certifications"><h2>Certifications</h2>{{certifications}}</section>
+  <section data-section="publications"><h2>Publications</h2>{{publications}}</section>
 </body>
-</html>
-    `.trim();
+</html>`.trim();
 
     const templates = [
       {

@@ -150,7 +150,7 @@ const initialState: EditorState = {
     downloadBlocked: false,
     saveError: null,
     completenessPercent: 0,
-    selectedFont: 'Roboto',
+    selectedFont: '',
     resumeLoadedAt: null,
 };
 
@@ -178,7 +178,7 @@ const editorSlice = createSlice({
             state.previewContent = action.payload.content;
 
             // Restore the saved font (fall back to 'Roboto' if none stored yet)
-            state.selectedFont = action.payload.font || 'Roboto';
+            state.selectedFont = action.payload.font || '';
 
             // Parse template HTML to set section order if provided
             if (action.payload.templateHtml) {
