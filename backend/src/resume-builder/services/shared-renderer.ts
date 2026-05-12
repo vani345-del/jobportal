@@ -1016,6 +1016,19 @@ const getPreviewStyles = (selectedFont?: string): string => {
             body.t166 .education-location {
                 display: inline !important;
             }
+            /* t166: project-header strong — template has .project-header strong (0,1,1) which ties
+               with PDF_PARITY_CSS font-size: 13px !important (0,1,1) and loses by source order.
+               body.t166 prefix gives (0,2,1) to beat PDF_PARITY_CSS unconditionally. */
+            body.t166 .project-header strong {
+                font-size: 11.5pt !important;
+                font-weight: 700 !important;
+            }
+            /* t166: publication-header strong — template uses .publication-item .publication-header strong
+               (0,2,1) which beats generic rules. Mirror here so preview CSS matches PDF. */
+            body.t166 .publication-item .publication-header strong {
+                font-size: 11.5pt !important;
+                font-weight: 700 !important;
+            }
             /*
              * Template 167 (Full Stack Portfolio): compact Morgan Stanley-style sizing.
              * Override the global --cp-preview-base-font-size CSS variable to 10.5pt so
