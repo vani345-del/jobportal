@@ -1035,54 +1035,138 @@ const getPreviewStyles = (selectedFont?: string): string => {
             }
             /*
              * Template 167 (Full Stack Portfolio): compact Morgan Stanley-style sizing.
-             * Override the global --cp-preview-base-font-size CSS variable to 10.5pt so
-             * ALL var(--cp-preview-base-font-size) references in the preview override CSS
-             * use the smaller value for this template, matching the compact reference PDF.
-             * Also preserve section margin-top (same issue as t166 — download parity CSS
-             * zeroes the first section margin; body.t167 section (0,2,1) wins over the
-             * baseParityCss section:first-of-type (0,1,1) regardless of source order).
+             * Template 167: Computer Modern / LaTeX-style academic template.
+             * All body.t167 rules override the generic !important preview rules that would
+             * otherwise clobber the template's own CSS (font sizes, line-heights, colors,
+             * border on section h2, flex layout on item headers, etc.).
+             * The body tag in the stored template HTML must have class="t167" for these rules
+             * to fire — see update_t167.ts for the DB migration that adds that class.
              */
+
+            /* ── CSS variable overrides: everything that uses var(...) picks up t167 values ── */
             body.t167 {
-                --cp-preview-base-font-size: 10.5pt;
-                --cp-preview-item-heading-font-size: 10.5pt;
+                --cp-preview-base-font-size: 9pt;
+                --cp-preview-item-heading-font-size: 9pt;
+                --cp-preview-section-heading-font-size: 11pt;
+                --cp-preview-main-headline-font-size: 24.5pt;
+                --cp-preview-text-color: #000;
+                line-height: 1.2 !important;
             }
+
+            /* ── Font family: restore Computer Modern ── */
+            body.t167,
+            body.t167 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
+                font-family: "Computer Modern Serif", "CMU Serif", Georgia, "Times New Roman", serif !important;
+            }
+
+            /* ── h1 (candidate full name) ── */
+            body.t167 h1,
+            body.t167 .full-name,
+            body.t167 .full_name,
+            body.t167 .resume-name,
+            body.t167 .candidate-name {
+                font-size: 24.5pt !important;
+                line-height: 1 !important;
+                margin-bottom: 0 !important;
+                margin-top: 0 !important;
+            }
+
+            /* ── Headline / title row below name ── */
+            body.t167 .header .title {
+                font-size: 10pt !important;
+                line-height: 1 !important;
+            }
+
+            /* ── Section h2: restore 11pt, flush border, correct spacing ── */
+            body.t166 section[data-section] > h2,
+            body.t167 section[data-section] > h2 {
+                font-size: 11pt !important;
+                line-height: 1.2 !important;
+                border-bottom: 0.5pt solid #000 !important;
+                padding-bottom: 0 !important;
+                margin-bottom: 8pt !important;
+                letter-spacing: -0.03em !important;
+            }
+
+            /* ── Section spacing ── */
             body.t167 section[data-section] { margin-top: 12pt !important; }
+
+            /* ── Summary: restore compact line-height (preview forces 1.5) ── */
+            body.t167 .resume-summary-text,
+            body.t167 [data-section="summary"] p,
+            body.t167 [data-section="summary"] li,
+            body.t167 [data-section="summary"] span {
+                line-height: 1.2 !important;
+            }
+
+            /* ── Skills: restore compact line-height (preview forces 1.6) ── */
+            body.t167 .skill-category-inline {
+                line-height: 1.2 !important;
+            }
+
+            /* ── Item-header layout: restore block display so CSS grid + ::before pipe works ── */
+            body.t167 .experience-header,
+            body.t167 .education-header,
+            body.t167 .project-header,
+            body.t167 .certification-header,
+            body.t167 .publication-header {
+                display: block !important;
+                gap: 0 !important;
+            }
+
+            /* ── Item inner headings at 9pt (hardcoded, beats PDF_PARITY_CSS 13px) ── */
+            body.t167 .experience-header strong,
+            body.t167 .education-header strong,
+            body.t167 .project-header strong {
+                font-size: 9pt !important;
+                font-weight: 700 !important;
+            }
+
+            /* ── Company / institution / field: restore #000 (preview forces #555) ── */
+            body.t167 .company,
+            body.t167 .institution,
+            body.t167 .field {
+                color: #000 !important;
+            }
+
+            /* ── Dates: restore #000 (preview forces #666) ── */
+            body.t167 .experience-dates,
+            body.t167 .education-dates,
+            body.t167 .project-dates,
+            body.t167 .certification-dates,
+            body.t167 .publication-date {
+                color: #000 !important;
+            }
+
+            /* ── Item spacing: match template values ── */
+            body.t167 .experience-item,
+            body.t167 .project-item {
+                margin-bottom: 5pt !important;
+            }
+            body.t167 .education-item {
+                margin-bottom: 4pt !important;
+            }
+            body.t167 .certification-item,
+            body.t167 .publication-item {
+                margin-bottom: 2pt !important;
+            }
+
+            /* ── Education GPA / location display ── */
             body.t167 .education-gpa {
                 display: block !important;
                 text-align: right !important;
                 white-space: nowrap !important;
-                font-size: 10pt !important;
+                font-size: 9pt !important;
                 font-style: italic !important;
             }
             body.t167 .education-location {
                 display: inline !important;
             }
-            body.t166 section[data-section] > h2,
-            body.t167 section[data-section] > h2 {
-                letter-spacing: -0.03em !important;
-            }
-            /* t167: all item inner headlines at exactly 10.5pt — hardcoded to match template/PDF.
-               Consolidated into one rule so experience, education, and project headers are always
-               consistent with each other. body.t167 prefix gives (0,2,2) specificity which beats
-               fontOverrideStyles (.project-header strong at 0,1,1) and PDF_PARITY_CSS
-               (.project-header strong { 13px } at 0,1,1) regardless of injection order. */
-            body.t167 .experience-header strong,
-            body.t167 .education-header strong,
-            body.t167 .project-header strong {
-                font-size: 10.5pt !important;
-                font-weight: 700 !important;
-            }
-            /* t167: publication always non-bold — body.t167 prefix gives 0,4,1, beats any injected rule */
+
+            /* ── Publication: non-bold italic title ── */
             body.t167 .publication-item .publication-header strong {
                 font-weight: 400 !important;
                 font-style: italic !important;
-            }
-            /* t167 preview layout: add same horizontal padding as body.t167 has in PDF (28px each side)
-               so grid layout width (718-56=662px) matches PDF. The .cp-resume-page-content div is
-               injected by pagination JS and only exists in the preview iframe, never in Puppeteer PDF. */
-            body.t167 .cp-resume-page-content {
-                padding-left: 28px !important;
-                padding-right: 28px !important;
             }
         </style>
     `;

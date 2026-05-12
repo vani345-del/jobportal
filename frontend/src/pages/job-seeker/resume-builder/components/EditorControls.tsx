@@ -39,6 +39,37 @@ const AVAILABLE_FONTS = [
     'Palatino Linotype',
 ];
 
+/**
+ * Per-template-ID default font display names (for templates with unique/CDN fonts).
+ * Selecting the default resets selectedFont to '' so the template's own CSS takes over.
+ */
+const TEMPLATE_ID_DEFAULT_FONT: Record<number, string> = {
+    167: 'Computer Modern',
+};
+
+/**
+ * Per-template-type default font display names.
+ */
+const TEMPLATE_TYPE_DEFAULT_FONT: Record<string, string> = {
+    professional: 'Cambria',
+};
+
+/**
+ * Returns the display name of the native font for a given template.
+ */
+function getTemplateDefaultFontLabel(
+    templateId: number | null | undefined,
+    templateType: string | undefined,
+): string {
+    if (templateId && TEMPLATE_ID_DEFAULT_FONT[templateId]) {
+        return TEMPLATE_ID_DEFAULT_FONT[templateId];
+    }
+    if (templateType && TEMPLATE_TYPE_DEFAULT_FONT[templateType]) {
+        return TEMPLATE_TYPE_DEFAULT_FONT[templateType];
+    }
+    return 'Arial';
+}
+
 const sanitizeFileName = (value: string): string => {
     return value
         .replace(/[\\/:*?"<>|]+/g, '')
@@ -105,6 +136,13 @@ const EditorControls: React.FC<EditorControlsProps> = ({
     const isSaving = useSelector((state: RootState) => selectIsSaving(state));
     const hasUnsavedChanges = useSelector((state: RootState) => selectHasUnsavedChanges(state));
     const templates = useSelector((state: RootState) => selectResumeTemplates(state));
+
+    // Derive the template's native/default font label for the "Default" option
+    const currentTemplate = templates.find((t) => Number(t.id) === Number(currentTemplateId));
+    const defaultFontLabel = getTemplateDefaultFontLabel(
+        currentTemplateId ?? undefined,
+        currentTemplate?.template_type,
+    );
 
     // Local state
     const [isFinishing, setIsFinishing] = useState(false);
@@ -347,6 +385,11 @@ const EditorControls: React.FC<EditorControlsProps> = ({
                         style={selectStyle}
                         aria-label="Select font"
                     >
+                        {/* Template default font — value '' resets to the template's own CSS font */}
+                        <option value="">
+                            {defaultFontLabel} (Default)
+                        </option>
+                        <option disabled style={{ color: '#9ca3af', fontSize: '11px' }}>──────────────</option>
                         {AVAILABLE_FONTS.map((font) => (
                             <option key={font} value={font} style={{ fontFamily: font }}>
                                 {font}

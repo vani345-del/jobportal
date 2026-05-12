@@ -80,6 +80,29 @@ const PDF_PARITY_CSS = `
     }
     ul, ol { margin: 1px 0 !important; }
     li { margin-bottom: 1px !important; }
+
+    /* t167: override PDF_PARITY_CSS h2 margin/padding so the border-bottom line is flush */
+    body.t167 section[data-section] > h2 {
+        margin-bottom: 8pt !important;
+        padding-bottom: 0 !important;
+    }
+    /* t167: undo item spacing overrides so they match the template's compact layout */
+    body.t167 .experience-item,
+    body.t167 .project-item {
+        margin-bottom: 5pt !important;
+    }
+    body.t167 .education-item {
+        margin-bottom: 4pt !important;
+    }
+    body.t167 .certification-item,
+    body.t167 .publication-item {
+        margin-bottom: 2pt !important;
+    }
+    body.t167 .experience-header strong,
+    body.t167 .education-header strong,
+    body.t167 .project-header strong {
+        font-size: 9pt !important;
+    }
 `;
 
 const RESUME_ITEM_SELECTOR = [
@@ -186,6 +209,34 @@ const getFontFamilyCss = (font?: string): string => {
     return getFontOption(font)?.previewFamily || 'Arial, sans-serif';
 };
 
+/** Per-template-ID native font metadata shown in the "Template Default" option */
+const TEMPLATE_DEFAULT_FONT_META: Record<number, { name: string; previewFamily: string; description: string }> = {
+    167: {
+        name: 'Computer Modern',
+        previewFamily: '"Computer Modern Serif", "CMU Serif", Georgia, serif',
+        description: 'LaTeX-style academic serif — native font for this template',
+    },
+};
+
+/** Per-template-type fallback native font metadata */
+const TEMPLATE_TYPE_DEFAULT_FONT_META: Record<string, { name: string; previewFamily: string; description: string }> = {
+    professional: {
+        name: 'Cambria',
+        previewFamily: 'Cambria, "Times New Roman", Georgia, serif',
+        description: 'Classic professional serif — native font for this template',
+    },
+};
+
+/** Returns display metadata for a template's native/default font */
+function getTemplateNativeFontMeta(
+    tplId: number | null | undefined,
+    tplType: string | undefined,
+): { name: string; previewFamily: string; description: string } {
+    if (tplId && TEMPLATE_DEFAULT_FONT_META[tplId]) return TEMPLATE_DEFAULT_FONT_META[tplId];
+    if (tplType && TEMPLATE_TYPE_DEFAULT_FONT_META[tplType]) return TEMPLATE_TYPE_DEFAULT_FONT_META[tplType];
+    return { name: 'Arial', previewFamily: 'Arial, sans-serif', description: 'Default system font for this template' };
+}
+
 const FONT_IMPORTS_CSS = Array.from(
     new Set(FONT_OPTIONS.map((font) => font.importUrl).filter(Boolean) as string[])
 )
@@ -271,6 +322,11 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     // This ensures the preview renders correctly even when the prop is temporarily null
     const templateHtml = templateHtmlProp ?? reduxTemplateHtml ?? null;
     const selectedFontOption = getFontOption(selectedFont) || FONT_OPTIONS[0];
+
+    // Derive the current template's native font for the "Default" entry in the picker
+    const currentTemplate = templates.find((t) => Number(t.id) === Number(templateId));
+    const nativeFontMeta = getTemplateNativeFontMeta(templateId ?? undefined, currentTemplate?.template_type);
+    const isUsingTemplateDefault = !selectedFont;
 
     // Debug: Log content changes
     console.log('PreviewPanel - Content updated:', {
@@ -941,6 +997,16 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         const fontImport = getFontImportCss(selectedFont);
         const fontFamily = getFontFamilyCss(selectedFont);
 
+        // When user explicitly picks a font (selectedFont !== ''), we need a rule with the same
+        // specificity as the body.t167 override in getPreviewStyles (0,1,9) but appearing LATER
+        // in source order so it wins for templates like 167 that lock in their own font via body.tNNN.
+        const explicitFontOverride = selectedFont
+            ? `body.t167,
+                body.t167 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
+                    font-family: ${fontFamily} !important;
+                }`
+            : '';
+
         // Additional font override to ensure consistency
         const fontOverrideStyles = `
             <style>
@@ -957,6 +1023,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                     font-family: ${fontFamily} !important;
                 }
+                ${explicitFontOverride}
                 h1,
                 .full-name,
                 .full_name,
@@ -1272,17 +1339,17 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                                 textOverflow: 'ellipsis',
                                 maxWidth: '280px',
                             }}>
-                                {selectedFontOption.name}
+                                {isUsingTemplateDefault ? nativeFontMeta.name : selectedFontOption.name}
                             </span>
                             <span style={{
                                 fontSize: '11px',
-                                color: selectedFontOption.atsLabel === 'Excellent ATS' ? '#166534' : '#1e40af',
-                                background: selectedFontOption.atsLabel === 'Excellent ATS' ? '#dcfce7' : '#dbeafe',
+                                color: isUsingTemplateDefault ? '#92400e' : (selectedFontOption.atsLabel === 'Excellent ATS' ? '#166534' : '#1e40af'),
+                                background: isUsingTemplateDefault ? '#fef3c7' : (selectedFontOption.atsLabel === 'Excellent ATS' ? '#dcfce7' : '#dbeafe'),
                                 padding: '2px 8px',
                                 borderRadius: '999px',
                                 fontWeight: 600,
                             }}>
-                                {selectedFontOption.atsLabel}
+                                {isUsingTemplateDefault ? 'Default' : selectedFontOption.atsLabel}
                             </span>
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2" style={{ marginLeft: 'auto' }}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
@@ -1452,6 +1519,38 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                         </div>
 
                         <div style={{ padding: '14px 16px', overflowY: 'auto' }}>
+                            {/* ── Template Default option ── */}
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: '#111827', marginBottom: '8px' }}>Template Default</div>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    dispatch(setSelectedFont(''));
+                                    setIsFontPickerOpen(false);
+                                }}
+                                style={{
+                                    width: '100%',
+                                    textAlign: 'left',
+                                    border: isUsingTemplateDefault ? '2px solid #d97706' : '1px solid #e5e7eb',
+                                    borderRadius: '10px',
+                                    padding: '10px 12px',
+                                    marginBottom: '16px',
+                                    background: isUsingTemplateDefault ? '#fffbeb' : '#ffffff',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                                    <div style={{ fontSize: '14px', fontWeight: 700, color: '#111827' }}>{nativeFontMeta.name}</div>
+                                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                        <span style={{ fontSize: '11px', color: '#92400e', background: '#fef3c7', padding: '2px 8px', borderRadius: '999px', fontWeight: 600 }}>Default</span>
+                                        {isUsingTemplateDefault && (
+                                            <span style={{ fontSize: '11px', color: '#d97706', fontWeight: 600 }}>✓ Active</span>
+                                        )}
+                                    </div>
+                                </div>
+                                <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>{nativeFontMeta.description}</div>
+                                <div style={{ fontSize: '22px', lineHeight: 1.2, color: '#111827', marginTop: '6px', fontFamily: nativeFontMeta.previewFamily }}>The quick brown fox jumps over the lazy dog</div>
+                            </button>
+
                             <div style={{ fontSize: '13px', fontWeight: 700, color: '#111827', marginBottom: '8px' }}>Sans-serif Fonts (Best for ATS)</div>
                             {FONT_OPTIONS.filter((font) => font.familyType === 'Sans-serif').map((font) => {
                                 const isSelected = selectedFont === font.value;

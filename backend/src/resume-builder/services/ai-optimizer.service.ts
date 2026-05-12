@@ -63,18 +63,43 @@ export class AIOptimizerService {
         this.logger.log(`AI Optimizer Service configured with model: ${this.model}`);
     }
 
-    /** Retry helper: retries once after 300ms if the DB connection was dropped by a proxy/NAT */
+    /**
+     * Retry helper: retries up to 3 times with exponential back-off when the DB
+     * connection is dropped by a cloud proxy/NAT (e.g. Railway PgBouncer) while
+     * waiting for a long AI call to complete.  500 ms → 1.5 s → 3 s gives the
+     * pg connection pool enough time to discard the stale socket and open a fresh
+     * connection before each subsequent attempt.
+     */
     private async retryOnConnDrop<T>(fn: () => Promise<T>): Promise<T> {
-        try {
-            return await fn();
-        } catch (err) {
-            if ((err?.message || '').includes('Connection terminated')) {
-                this.logger.warn(`DB connection terminated, retrying in 300ms...`);
-                await new Promise(r => setTimeout(r, 300));
-                return fn();
+        const MAX_RETRIES = 3;
+        const DELAYS = [500, 1500, 3000];
+
+        for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+            try {
+                return await fn();
+            } catch (err) {
+                // Check both the top-level message and the underlying pg driverError so
+                // QueryFailedError wrappers are also handled correctly.
+                const msg = `${err?.message || ''} ${err?.driverError?.message || ''}`;
+                const isConnDrop =
+                    msg.includes('Connection terminated') ||
+                    msg.includes('connection terminated') ||
+                    msg.includes('ECONNRESET') ||
+                    msg.includes('terminating connection');
+
+                if (isConnDrop && attempt < MAX_RETRIES) {
+                    const delay = DELAYS[attempt];
+                    this.logger.warn(
+                        `DB connection terminated, retrying in ${delay}ms... (attempt ${attempt + 1}/${MAX_RETRIES})`,
+                    );
+                    await new Promise(r => setTimeout(r, delay));
+                    continue;
+                }
+                throw err;
             }
-            throw err;
         }
+        // TypeScript: unreachable, but satisfies the return type
+        throw new Error('retryOnConnDrop: exhausted retries');
     }
 
     async findExistingOptimizedResumeForJob(userId: number, jobId: number): Promise<Resume | null> {
