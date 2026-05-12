@@ -675,17 +675,16 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
             body.t167 section[data-section] > h2 {
                 letter-spacing: -0.03em !important;
             }
-            /* t167: explicit font-size on project-header strong to match experience-header (0,2,1 beats 0,1,1) */
-            body.t167 .project-header strong {
-                font-size: var(--cp-preview-item-heading-font-size) !important;
-                font-weight: 700 !important;
-            }
-            /* t167: experience/education inner headlines at 10.5pt — beats PreviewPanel's PDF_PARITY_CSS
-               which injects .experience-header strong { font-size: 13px !important } at 0,1,0.
-               body.t167 prefix gives 0,2,1 which wins over 0,1,0 even with equal !important. */
+            /* t167: all item inner headlines at exactly 10.5pt — hardcoded to match template/PDF.
+               Consolidated into one rule so experience, education, and project headers are always
+               consistent with each other. body.t167 prefix gives (0,2,2) specificity which beats
+               fontOverrideStyles (.project-header strong at 0,1,1) and PDF_PARITY_CSS
+               (.project-header strong { 13px } at 0,1,1) regardless of injection order. */
             body.t167 .experience-header strong,
-            body.t167 .education-header strong {
-                font-size: var(--cp-preview-item-heading-font-size) !important;
+            body.t167 .education-header strong,
+            body.t167 .project-header strong {
+                font-size: 10.5pt !important;
+                font-weight: 700 !important;
             }
             /* t167: publication always non-bold — body.t167 prefix gives 0,4,1, beats any injected rule */
             body.t167 .publication-item .publication-header strong {
